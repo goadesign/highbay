@@ -2126,7 +2126,7 @@ failed answer update available for the Architect to take again.
 | `conflict` (`409`) | The proposal changed, the update ended, or it is waiting for a question or a document conflict to be resolved. |
 | `unprocessable` (`422`) | The replacement option or custom answer is invalid for this proposal. |
 
-#### Design updates
+#### Design history
 
 The owner's `get_change` result includes the saved edits in acceptance order
 with their current outcomes. A browser save names the exact revision or

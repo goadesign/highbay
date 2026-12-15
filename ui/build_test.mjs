@@ -3500,6 +3500,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     export { DesignDiagram } from "./src/ui/design-diagram.tsx";
     export { TerminalPane } from "./src/ui/terminal.tsx";
     export { ProposalView, nextUnansweredDecisionKey } from "./src/features/proposal/proposal-view.tsx";
+    export { ContractsView } from "./src/features/inspect/contracts-view.tsx";
+    export { agreementBlockerPersonText } from "./src/domain/roles.ts";
     export { AnswerReceipt } from "./src/features/proposal/answer-receipt.tsx";
     export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
     export { createAdoptionController } from "./src/workspace-adoption-controller.ts";
@@ -3559,7 +3561,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     Intl,
   });
   const {
-    DesignDiagram, TerminalPane, ProposalView, AnswerReceipt, nextUnansweredDecisionKey,
+    DesignDiagram, TerminalPane, ProposalView, ContractsView, AnswerReceipt, nextUnansweredDecisionKey, agreementBlockerPersonText,
     WorkspaceStageBody, createAdoptionController, React, renderToStaticMarkup,
   } = module.exports;
 
@@ -3776,6 +3778,106 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, proposalBaseProps));
   assert.ok(proposalHtml.includes('class="design-studio-head"'), "ProposalView renders unified DesignStudioHeader");
   assert.ok(proposalHtml.includes('class="decision-stepper"'), "ProposalView embeds inline DecisionStepper when questions are open");
+  // A running design check is quiet progress: the person sees the progress
+  // line, not a Design checks blocker item carrying the server's message.
+  const runningHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+    ...proposalBaseProps,
+    snapshot: {
+      ...proposalSnapshot,
+      refresh_state: "running",
+      agreement: { state: "blocked", blockers: [{ kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" }] },
+    },
+    questionsToAnswer: new Set(),
+  }));
+  assert.ok(runningHtml.includes("Highbay is checking the design…"), runningHtml);
+  assert.equal(runningHtml.includes("system design evaluation is currently running"), false);
+  assert.equal(runningHtml.includes("View design checks"), false);
+  // The failed arm is the same checked/unchecked split #528's designChecked
+  // reads: the agreement line names the failed check and links to the
+  // checks pane, never the server's message. The pane's own sentence is
+  // pinned at its owner below (static rendering does not open the pane).
+  const failedHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+    ...proposalBaseProps,
+    snapshot: {
+      ...proposalSnapshot,
+      refresh_state: "failed",
+      agreement: { state: "blocked", blockers: [{ kind: "evaluation_failed", message: "system design evaluation failed: compile error in design/refunds.go" }] },
+    },
+    questionsToAnswer: new Set(),
+  }));
+  assert.ok(failedHtml.includes("check the latest draft"), failedHtml);
+  assert.ok(failedHtml.includes("View design checks"), failedHtml);
+  assert.equal(failedHtml.includes("compile error in design/refunds.go"), false);
+  // One table walks none → running → failed → succeeded and renders BOTH
+  // readers of the same snapshot — the Agreement evaluation blocker and
+  // the Contracts empty line — so the evaluation-kind split and #528's
+  // designChecked cannot drift apart.
+  const evaluationRows = [
+    {
+      refresh_state: "none",
+      blocker: { kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" },
+      person: "Agreement opens after the design checks pass.",
+      contracts: "Contracts appear once Highbay has checked this design.",
+    },
+    {
+      refresh_state: "running",
+      blocker: { kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" },
+      person: "Highbay is checking the design…",
+      contracts: "Contracts appear once Highbay has checked this design.",
+    },
+    {
+      refresh_state: "failed",
+      blocker: { kind: "evaluation_failed", message: "system design evaluation failed: compile error in design/refunds.go" },
+      person: "check the latest draft",
+      contracts: "Contracts appear once Highbay has checked this design.",
+    },
+    {
+      refresh_state: "succeeded",
+      blocker: { kind: "decision", target_key: "q1", message: "Answer q1" },
+      person: undefined,
+      contracts: "This design has no service contracts.",
+    },
+  ];
+  for (const row of evaluationRows) {
+    const rowSnapshot = {
+      ...proposalSnapshot,
+      refresh_state: row.refresh_state, stale: false,
+      service_contracts: [], pulse_streams: [], pulse_pools: [],
+      design_docs: { files: [], source_files: {}, markdown_files: {}, service_docs: {} },
+      agreement: { state: "blocked", blockers: [row.blocker] },
+    };
+    const rowProposalHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+      ...proposalBaseProps, snapshot: rowSnapshot, questionsToAnswer: new Set(),
+    }));
+    const rowContractsHtml = renderToStaticMarkup(React.createElement(ContractsView, {
+      snapshot: rowSnapshot, position: { kind: "contracts" }, address: addr, onNavigate: () => {},
+    }));
+    assert.ok(rowContractsHtml.includes(row.contracts), row.refresh_state + " contracts shows: " + row.contracts);
+    if (row.person === undefined) {
+      assert.equal(rowProposalHtml.includes("checking the design"), false, row.refresh_state + ": no checking line");
+      assert.equal(rowProposalHtml.includes("check the design. The Architect"), false, row.refresh_state + ": no failed-check line");
+      assert.equal(rowProposalHtml.includes("checked the design yet"), false, row.refresh_state + ": no unchecked line");
+    } else {
+      assert.ok(rowProposalHtml.includes(row.person), row.refresh_state + " agreement shows: " + row.person);
+      assert.equal(rowProposalHtml.includes(row.blocker.message), false, row.refresh_state + ": the server message never reaches the person");
+    }
+  }
+  // The checks pane's sentences, pinned at their one owner: the pane is
+  // closed in static rendering, and these are what it shows each kind as.
+  assert.equal(agreementBlockerPersonText({ kind: "evaluation_failed", message: "server-only" }),
+    "Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it.");
+  assert.equal(agreementBlockerPersonText({ kind: "evaluation_running", message: "server-only" }),
+    "Highbay is checking the design…");
+  assert.equal(agreementBlockerPersonText({ kind: "evaluation_not_run", message: "server-only" }),
+    "Highbay hasn't checked the design yet.");
+  const restingHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+    ...proposalBaseProps,
+    questionsToAnswer: new Set(),
+    snapshot: { ...proposalSnapshot, decisions: [] },
+  }));
+  assert.ok(restingHtml.includes('class="req-card"'), "overview rests the submitted request as a card in the rail column");
+  assert.ok(restingHtml.includes("<h3>Your request</h3>"), "the resting card carries the request heading");
+  assert.ok(!restingHtml.includes("Read your request"), "with the card resting, no link opens the request pane onto itself");
   const waitingProps = {
     ...proposalBaseProps,
     snapshot: {
@@ -9270,13 +9372,21 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "highbay-focus-wash",
     "highbay-count-bump",
     "highbay-check-settle",
+    "highbay-pane-in",
+    // The rail pane's top travels on the window scroll timeline between
+    // its measured resting position and the app bar (detail-pane.tsx
+    // records the resting top; no scroll listener runs). top is the one
+    // permitted layout property: the timeline runs on the compositor
+    // clock and the pane is fixed, so no other element relayouts.
+    "dp-rail-top",
   ];
   const composited = new Set(["opacity", "transform", "translate", "rotate", "scale"]);
   const embeddedKeyframes = [];
   postcss.parse(css).walkAtRules("keyframes", (keyframes) => {
     embeddedKeyframes.push(keyframes.params);
     keyframes.walkDecls(({ prop }) => {
-      assert.ok(composited.has(prop), `${keyframes.params} animates ${prop}`);
+      assert.ok(composited.has(prop) || (keyframes.params === "dp-rail-top" && prop === "top"),
+        `${keyframes.params} animates ${prop}`);
     });
   });
   assert.deepEqual(embeddedKeyframes.sort(), expectedKeyframes.sort());
@@ -9801,7 +9911,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         onClose: () => {}, onNavigate: () => {}, onCancel: () => {},
         onResolve: () => {}, onUndo: () => {}, onRestore: () => {},
       })));
-      const currentRow = () => host.querySelector("#design-update-edit-1")?.closest(".request-card");
+      const currentRow = () => host.querySelector("#design-update-edit-1")?.closest(".he");
       renderUpdates(update);
       const before = currentRow();
       const read = [...before.querySelectorAll("button")].find((button) => button.textContent === "Read saved text");
@@ -9822,8 +9932,54 @@ test("Project channel and live workspace rows preserve reading and focus", async
       assert.equal(dom.window.document.activeElement, cancel);
       renderUpdates({ ...update, status: { state: "cancelled" } }, "cancel-update");
       assert.equal(cancel.isConnected, false);
-      assert.equal(dom.window.document.activeElement, currentRow().querySelector(".request-card-head"),
+      assert.equal(dom.window.document.activeElement, currentRow().querySelector(".he-top"),
         "when Cancel update disappears, focus stays in that update");
+    });
+
+    await t.test("DetailPane opens beside the work: heading focus, Escape closes, focus returns to the opener", () => {
+      const { DetailPane } = bundleModule("src/ui/detail-pane.tsx", domGlobals);
+      function Harness({ place }) {
+        const [open, setOpen] = React.useState(false);
+        return React.createElement("div", {
+          ref: (slot) => {
+            if (slot !== null) {
+              slot.getBoundingClientRect = () => ({ left: 320, top: 120, width: 480 });
+            }
+          },
+        },
+          React.createElement("button", { id: "pane-opener", onClick: () => setOpen(true) }, "Open detail"),
+          open ? React.createElement(DetailPane, {
+            place, title: "Your answers", returnTo: "your request",
+            onClose: () => setOpen(false),
+          }, React.createElement("p", null, "Saved answers")) : null,
+        );
+      }
+      for (const place of ["rail", "side"]) {
+        React.act(() => root.render(React.createElement(Harness, { key: place, place })));
+        const opener = host.querySelector("#pane-opener");
+        React.act(() => opener.focus());
+        React.act(() => opener.click());
+        const pane = host.querySelector(".dp");
+        assert.ok(pane !== null, `${place} pane renders beside the work`);
+        assert.equal(pane.style.left, place === "rail" ? "320px" : "",
+          "only the rail pane takes its horizontal position from the host column");
+        assert.equal(host.querySelector("dialog"), null, `${place} pane is not a modal dialog`);
+        const heading = pane.querySelector("h2");
+        assert.equal(dom.window.document.activeElement, heading,
+          `${place} pane opening moves focus to its heading`);
+        assert.equal(pane.querySelector(".dp-back")?.getAttribute("aria-label"), "Back to your request",
+          `${place} pane back button is named from returnTo, which the phone sheet uses`);
+        assert.equal(pane.querySelector(".dp-close")?.getAttribute("aria-label"), "Close Your answers",
+          `${place} pane close button is named Close + title`);
+        assert.equal(pane.querySelector(".dp-expand"), null,
+          `${place} pane shows no Expand control without onExpand`);
+        React.act(() => {
+          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        });
+        assert.equal(host.querySelector(".dp"), null, `${place} pane Escape closes it`);
+        assert.equal(dom.window.document.activeElement, opener,
+          `${place} pane closing returns focus to the opener`);
+      }
     });
   } finally {
     if (root !== null) React.act(() => { root.render(null); });
@@ -9865,6 +10021,98 @@ test("Project channel and live workspace rows preserve reading and focus", async
     "Send shortcut keycap derives contrast from currentColor for light/dark WCAG AA");
   assert.equal(/\.channel-send-hint\{[^}]*opacity:\s*0\.85/.test(css), false,
     "Send shortcut hint does not dim below WCAG AA contrast");
+  assert.ok(/\.req-card\{[^}]*border-radius:var\(--r-lg\)/.test(css),
+    "resting request card carries the board card shape");
+  assert.ok(/\.dp,\.dp\[data-place=(?:"overlay"|overlay)\]\{[^}]*top:var\(--topbar-h\)\s*!important/.test(css),
+    "phone sheet top overrides the rail pane's measured inline top");
+  assert.ok(/@keyframes dp-rail-top/.test(css) && /animation-timeline:[^;]*--dp-scroll/.test(css),
+    "rail pane top travels from its resting position to the app bar on the window scroll timeline");
+  assert.ok(/--dp-overlay-width:\s*480px/.test(css),
+    "overlay place width is the 480px token hosts inset their canvases by");
+  assert.ok(/\.ui-button\[data-variant=(?:"ghost"|ghost)\]\[aria-pressed=(?:"true"|true)\]/.test(css),
+    "pressed ghost buttons (History while its pane is open) carry the pressed style");
+});
+
+test("DetailPane places derive the desktop close control from the place and always carry returnTo", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      URLSearchParams,
+      Intl,
+      TextEncoder,
+      navigator: { platform: "MacIntel" },
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return uiRequire("react/jsx-runtime");
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+  const { DetailPane } = bundleModule("src/ui/detail-pane.tsx");
+  const render = (props) => renderToStaticMarkup(
+    React.createElement(DetailPane, props, React.createElement("p", null, "Body")));
+
+  // Every pane carries both names in the DOM; CSS keyed by data-place shows
+  // Back on desktop for rail/sheet and × for side/overlay, and the phone
+  // sheet bar always uses the Back name. No combination lets a host pass a
+  // place with a label and get the other control.
+  const rail = render({ place: "rail", title: "Your answers", returnTo: "Search the catalog", onClose: () => {} });
+  assert.ok(rail.includes('data-place="rail"'), "rail pane declares its place");
+  assert.ok(rail.includes("Back to Search the catalog"), "rail pane renders Back to {returnTo}");
+  assert.ok(rail.includes('aria-label="Close Your answers"'), "close control stays in the DOM for the phone bar");
+  assert.equal(rail.includes("<dialog"), false, "the pane is never a modal dialog");
+  assert.equal(rail.includes(">Expand<"), false, "no Expand control without onExpand");
+
+  const side = render({ place: "side", title: "Baseline check output", returnTo: "Build", onClose: () => {}, onExpand: () => {} });
+  assert.ok(side.includes('aria-label="Close Baseline check output"'), "side pane close is named Close + title");
+  assert.ok(side.includes('aria-label="Back to Build"'),
+    "side pane still carries returnTo for its phone-width back button");
+  assert.ok(side.includes(">Expand<"), "Expand renders when onExpand is present");
+
+  const sheet = render({ place: "sheet", title: "Your answers", returnTo: "Question 1 of 2", onClose: () => {} });
+  assert.ok(sheet.includes('data-place="sheet"'), "sheet pane declares its place");
+  assert.ok(sheet.includes('aria-label="Back to Question 1 of 2"'), "sheet back button is named from returnTo");
+
+  const page = fs.readFileSync(path.join(dirname, "../internal/controlplane/views.html"), "utf8");
+  const css = postcss.parse(page.match(/<style>([\s\S]*?)<\/style>/)[1]);
+  const hiddenBackAt = [];
+  css.walkRules((rule) => {
+    if (rule.selectors.some((selector) => /\.dp\[data-place=(?:"side"|side)\] \.dp-back$/.test(selector)) &&
+        rule.nodes.some((node) => node.type === "decl" && node.prop === "display" && node.value === "none")) {
+      hiddenBackAt.push(rule.parent.type === "atrule" && rule.parent.name === "media" ? rule.parent.params.replaceAll(" ", "") : "all widths");
+    }
+  });
+  assert.deepEqual(hiddenBackAt, ["(width>600px)"], "the side pane hides Back only above the phone breakpoint");
+
+  // A rail pane starts at the stage body's top edge, not the app bar: it
+  // measures its host column's resting top, and a pane hosted over the
+  // whole stage anchors to the first stage-body element below the design
+  // studio header.
+  const paneSource = fs.readFileSync(path.join(dirname, "src/ui/detail-pane.tsx"), "utf8");
+  assert.ok(paneSource.includes("restTop"), "rail pane measures the resting top of its host column");
+  assert.ok(paneSource.includes("new ResizeObserver"), "rail pane re-measures through a ResizeObserver on layout change");
+  assert.equal(paneSource.includes('addEventListener("scroll"'), false, "rail pane does no JavaScript work per scroll");
+  assert.ok(paneSource.includes('setProperty("--dp-rest-top"'), "rail pane records its resting top for the CSS scroll timeline");
+  assert.ok(paneSource.includes('querySelector(".design-studio-head")'),
+    "stage-hosted rail panes anchor below the design studio header");
 });
 
 test("Design reading scales diagrams into readable bounds, preserves zoom on resize, filters Flows, cleans Contracts, and docks Goa source", () => {
@@ -12434,7 +12682,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       stale: false,
       compared_with: "none",
       baseline_layout_dirty: false,
-      diagnostics: [{ message: "design/orders.go:12: unknown identifier OrderState" }],
+      diagnostics: [{ code: "compile_error", file: "design/orders.go", line: 12, message: "design/orders.go:12: unknown identifier OrderState" }],
       areas: [],
       stories: [],
       flows: [],
@@ -12472,8 +12720,15 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       }));
       assert.ok(tabHtml.includes("Design checks") && tabHtml.includes("This design could not be evaluated."),
         `InspectView failed-eval renders Design checks consistently on ${tab.kind}`);
-      assert.ok(tabHtml.includes("unknown identifier OrderState"),
-        `InspectView failed-eval shows diagnostic message on ${tab.kind}`);
+      const tabPlain = tabHtml.replaceAll("&#x27;", "'");
+      assert.ok(tabPlain.includes("The design's Goa source doesn't compile.") && tabPlain.includes("(design/orders.go:12)"),
+        `InspectView failed-eval shows one compile fact row with its source on ${tab.kind}`);
+      assert.equal(tabPlain.includes("The Architect fixes these in your next change."), false,
+        `InspectView failed-eval stands alone with no lead line on ${tab.kind}`);
+      assert.equal(tabPlain.includes("This design has a check that needs attention."), false,
+        `InspectView failed-eval shows no generic per-diagnostic rows on ${tab.kind}`);
+      assert.equal(tabHtml.includes("unknown identifier OrderState"), false,
+        `InspectView failed-eval never prints the diagnostic's raw message on ${tab.kind}`);
       assert.ok(tabHtml.includes("Browse Goa source") && tabHtml.includes("Read Design doc"),
         `InspectView failed-eval offers Goa source and Design doc links on ${tab.kind}`);
       assert.equal(tabHtml.includes("Filter flows") || tabHtml.includes("The evaluation contains no flows"), false,
@@ -12505,6 +12760,41 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     Object.assign(globalThis, prevGlobals);
     dom.window.close();
   }
+});
+
+test("agreement blocker person text names evaluation states plainly", () => {
+  const loadDomain = (entry) => {
+    const bundle = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      platform: "node",
+      format: "cjs",
+      write: false,
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
+    return module.exports;
+  };
+  const { agreementBlockerPersonText } = loadDomain("src/domain/roles.ts");
+  assert.equal(
+    agreementBlockerPersonText({ kind: "evaluation_failed", message: "system design evaluation failed: compile output" }),
+    "Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it.",
+  );
+  assert.equal(
+    agreementBlockerPersonText({ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }),
+    "Highbay hasn't checked the design yet.",
+  );
+  assert.equal(
+    agreementBlockerPersonText({ kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" }),
+    "Highbay is checking the design…",
+  );
+  assert.equal(
+    agreementBlockerPersonText({ kind: "decision", message: "choose an option before confirming Agreement" }),
+    "choose an option before confirming Agreement",
+    "other kinds keep the server's message",
+  );
+  const proposalView = fs.readFileSync(path.join(dirname, "src/features/proposal/proposal-view.tsx"), "utf8");
+  assert.ok(proposalView.includes("designCheckLines(designChecks, snapshot)"), "the Design checks pane renders through agreementCheckLines");
 });
 
 test("person-facing copy removes internal plumbing words", () => {
@@ -12656,6 +12946,7 @@ test("person-facing copy removes internal plumbing words", () => {
   assert.ok(mixedHtml.includes("Alpha reason"), mixedHtml);
   assert.ok(mixedHtml.includes("2 more checks passed"), mixedHtml);
 });
+
 // B93: the Current design landing carries no tab, resolves to the first tab
 // with content, and empty tabs show no dead search chrome.
 
@@ -12984,4 +13275,211 @@ test("contracts empty line follows whether the design was checked", async () => 
       assert.equal(rootElement.querySelector('input[placeholder="Filter contracts…"]'), null, "no filter box"); // eslint-disable-line
     } finally { await cleanup(); }
   }
+});
+
+test("card and pane build the same fact rows from one diagnostic list", () => {
+  const { designCheckFactRows, designCheckLines } = bundleForTest("src/domain/design-path.ts");
+  assert.equal(typeof designCheckFactRows, "function", "design-path exports the shared row builder");
+  const snapshot = {
+    service_contracts: [
+      { service_key: "orders", title: "Orders" },
+      { service_key: "refunds", title: "Refunds" },
+      { service_key: "settlements", title: "Settlements" },
+    ],
+    diagnostics: [
+      { code: "service_location", target_key: "orders", message: "RAW 1" },
+      { code: "missing_doc_anchor", target_key: "@service:payments", file: "docs/design/index.md", line: 3, message: "RAW 2" },
+      { code: "service_location", target_key: "refunds", message: "RAW 3" },
+      { code: "missing_service_doc", target_key: "orders", message: "RAW 4" },
+      { code: "service_location", target_key: "settlements", message: "RAW 5" },
+      { code: "missing_service_doc", target_key: "refunds", message: "RAW 6" },
+    ],
+  };
+  const rows = designCheckFactRows(snapshot.diagnostics, snapshot);
+  assert.deepEqual([...rows.map((row) => row.fact)], [
+    "Where Orders, Refunds and Settlements run isn't confirmed.",
+    "A design document links to something that isn't in the design yet.",
+    "The specification documents for Orders and Refunds are missing.",
+  ]);
+  assert.equal(rows[0].source, null, "a grouped row carries no single source");
+  assert.equal(rows[1].source, "docs/design/index.md:3", "a single-diagnostic row keeps its source");
+  assert.equal(rows[2].source, null, "a grouped row carries no single source");
+  const blockers = snapshot.diagnostics.map((diagnostic) => ({
+    kind: diagnostic.code === "missing_service_doc" ? "missing_specification" : "diagnostic",
+    target_key: diagnostic.target_key, message: diagnostic.message,
+  }));
+  assert.deepEqual([...designCheckLines(blockers, snapshot).lines], [...rows.map((row) => row.fact)],
+    "the pane shows the same rows as the card for the same diagnostics");
+});
+
+test("design checks card shows above every tab, not only All flows", async () => {
+  const snapshot = {
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [{
+      service_key: "orders", title: "Orders", container_key: "orders-container",
+      publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
+      types: [], transports: [], owned_state: [], area_keys: [],
+      methods: [{ name: "authorize", exposure_key: "authorize-http", kind: "http", description: "Authorize an order" }],
+    }],
+    pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
+    areas: [], decisions: [], model_json: "{}",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined,
+    diagnostics: [{ code: "missing_service_doc", target_key: "orders", file: "docs/design/orders.md", message: "service orders has no specification file at docs/design/orders.md" }],
+    refresh_state: "succeeded", stale: false, embedded_design_changes: undefined,
+  };
+  const props = (position) => ({
+    snapshot, request: {}, onRefresh: () => {}, position, subject: undefined, onNavigate: () => {},
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView", props({ kind: "contracts" }),
+  );
+  try {
+    assert.match(rootElement.textContent, /Design checks/);
+    assert.match(rootElement.textContent, /specification document for Orders is missing/);
+    assert.match(rootElement.textContent, /The Architect fixes these in your next change\./);
+    assert.match(rootElement.textContent, /docs\/design\/orders\.md/);
+    assert.doesNotMatch(rootElement.textContent, /has no specification file/,
+      "the diagnostic's own message is the Architect's text and never prints");
+    await rerender(props({ kind: "source" }));
+    assert.match(rootElement.textContent, /Design checks/);
+    await rerender(props({ kind: "overview" }));
+    assert.match(rootElement.textContent, /Design checks/);
+  } finally { await cleanup(); }
+});
+
+test("host design notices render above every tab, beside the failed-check line", async () => {
+  const snapshot = {
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [{
+      service_key: "orders", title: "Orders", container_key: "orders-container",
+      publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
+      types: [], transports: [], owned_state: [], area_keys: [],
+      methods: [{ name: "authorize", exposure_key: "authorize-http", kind: "http", description: "Authorize an order" }],
+    }],
+    pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined, diagnostics: [],
+    refresh_state: "failed", stale: false, embedded_design_changes: undefined,
+  };
+  const props = (position) => ({
+    snapshot, request: {}, onRefresh: () => {}, position, subject: undefined, onNavigate: () => {},
+    designNotices: "Typed dependency notice",
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView", props({ kind: "source" }),
+  );
+  try {
+    // The slot renders on Goa source, above the tab content.
+    assert.match(rootElement.textContent, /Typed dependency notice/);
+    // No snapshot carries B88's dependency block yet, so the generic
+    // failed-check line still shows on the readable-source tab; the
+    // suppression arm is proven when B88 fills dependencyUpdateNeeded.
+    assert.match(rootElement.textContent, /This design could not be evaluated\./);
+    await rerender(props({ kind: "contracts" }));
+    assert.match(rootElement.textContent, /Typed dependency notice/);
+  } finally { await cleanup(); }
+});
+
+test("design check person text states the missing fact for every code", () => {
+  const { designCheckLeadLine, designCheckPersonText } = bundleForTest("src/domain/design-path.ts");
+  assert.equal(typeof designCheckPersonText, "function", "design-path exports the person-text writer");
+  assert.equal(designCheckLeadLine("current_design"), "The Architect fixes these in your next change.");
+  assert.equal(designCheckLeadLine("agreement"), "The Architect fixes these before you can agree.");
+  const snapshot = {
+    service_contracts: [{ service_key: "orders", title: "Orders" }],
+    diagnostics: [],
+  };
+  const text = (diagnostic) => designCheckPersonText(diagnostic, snapshot);
+  assert.equal(text({ code: "client_package_name", client_package: { system_names: ["Payments Gateway"], calling_services: [] }, message: "raw" }),
+    "The client package for Payments Gateway isn't named yet.");
+  assert.equal(text({ code: "client_package_name", client_package: { system_names: ["A", "B"], calling_services: [] }, message: "raw" }),
+    "The client packages for A and B aren't named yet.");
+  assert.equal(text({ code: "client_package_name", client_package: { system_names: ["A", "B", "C"], calling_services: [] }, message: "raw" }),
+    "The client packages for A, B and C aren't named yet.");
+  assert.equal(text({ code: "client_package_name", message: "raw" }),
+    "A client package isn't named yet.");
+  assert.equal(text({ code: "service_location", target_key: "orders", message: "raw" }),
+    "Where Orders runs isn't confirmed.");
+  assert.equal(text({ code: "service_location", target_key: "gone", message: "raw" }),
+    "Where this service runs isn't confirmed.");
+  assert.equal(text({ code: "missing_service_doc", target_key: "index", message: "raw" }),
+    "The design overview document is missing.");
+  assert.equal(text({ code: "missing_service_doc", target_key: "orders", message: "raw" }),
+    "The specification document for Orders is missing.");
+  assert.equal(text({ code: "missing_service_doc", target_key: "gone", message: "raw" }),
+    "A specification document is missing.");
+  assert.equal(text({ code: "missing_doc_anchor", target_key: "@service:orders", message: "raw" }),
+    "A design document links to a section of Orders that doesn't exist yet.");
+  assert.equal(text({ code: "missing_doc_anchor", target_key: "@service:payments", message: "raw" }),
+    "A design document links to something that isn't in the design yet.");
+  assert.equal(text({ code: "missing_doc_anchor", target_key: "@method:orders.authorize", message: "raw" }),
+    "A design document links to something that isn't in the design yet.");
+  assert.equal(text({ code: "some_future_code", message: "raw" }),
+    "This design has a check that needs attention.");
+  assert.equal(text({ code: "compile_error", message: "raw" }),
+    "The design's Goa source doesn't compile.");
+  for (const line of [
+    text({ code: "missing_doc_anchor", target_key: "@service:payments", message: "x references @service:payments, not declared in the evaluated design" }),
+    text({ code: "some_future_code", message: "raw evaluated text" }),
+  ]) {
+    assert.doesNotMatch(line, /@|evaluated/, "person text carries no anchor syntax or evaluator wording");
+  }
+});
+
+test("checks pane lines group by check, lead once, evaluation state alone", () => {
+  const { designCheckLines } = bundleForTest("src/domain/design-path.ts");
+  assert.equal(typeof designCheckLines, "function", "design-path exports the pane lines writer");
+  const snapshot = {
+    service_contracts: [
+      { service_key: "orders", title: "Orders" },
+      { service_key: "refunds", title: "Refunds" },
+      { service_key: "settlements", title: "Settlements" },
+    ],
+    diagnostics: [
+      { code: "client_package_name", target_key: "orders", client_package: { system_names: ["Payments"], calling_services: [] }, message: "RAW NAMING" },
+      { code: "missing_service_doc", target_key: "orders", message: "RAW DOC" },
+      { code: "missing_doc_anchor", target_key: "@service:orders", message: "RAW ANCHOR" },
+      { code: "service_location", target_key: "orders", message: "RAW LOCATION" },
+      { code: "missing_service_doc", target_key: "refunds", message: "RAW DOC 2" },
+      { code: "service_location", target_key: "refunds", message: "RAW LOCATION 2" },
+      { code: "service_location", target_key: "settlements", message: "RAW LOCATION 3" },
+    ],
+  };
+  const blockers = [
+    { kind: "diagnostic", target_key: "orders", message: "RAW NAMING" },
+    { kind: "missing_specification", target_key: "orders", message: "RAW DOC" },
+    { kind: "diagnostic", target_key: "@service:orders", message: "RAW ANCHOR" },
+    { kind: "diagnostic", target_key: "orders", message: "RAW LOCATION" },
+    { kind: "missing_specification", target_key: "refunds", message: "RAW DOC 2" },
+    { kind: "diagnostic", target_key: "refunds", message: "RAW LOCATION 2" },
+    { kind: "diagnostic", target_key: "settlements", message: "RAW LOCATION 3" },
+    { kind: "missing_flow_or_example", message: "system design modifies no finished Flow relative to the base design; add or update a Studio Flow" },
+    { kind: "defect", target_key: "rev-1", message: "The Architect must repair it." },
+    { kind: "diagnostic", target_key: "orphan", message: "RAW ORPHAN" },
+  ];
+  const checks = designCheckLines(blockers, snapshot);
+  assert.equal(checks.lead, "The Architect fixes these before you can agree.");
+  assert.deepEqual([...checks.lines], [
+    "The client package for Payments isn't named yet.",
+    "The specification documents for Orders and Refunds are missing.",
+    "A design document links to a section of Orders that doesn't exist yet.",
+    "Where Orders, Refunds and Settlements run isn't confirmed.",
+    "No finished flow covers this change yet.",
+    "The Architect must repair it.",
+    "This design has a check that needs attention.",
+  ]);
+  for (const line of checks.lines) {
+    assert.doesNotMatch(line, /RAW|system design|Studio Flow|base design|@|evaluated|is fixing|fixes it in your next change/,
+      "no pane line carries server text or an actor claim");
+  }
+  const failed = designCheckLines([{ kind: "evaluation_failed", message: "system design evaluation failed: compile output" }], snapshot);
+  assert.equal(failed.lead, null);
+  assert.deepEqual([...failed.lines], ["Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it."]);
+  const notRun = designCheckLines([{ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }], snapshot);
+  assert.equal(notRun.lead, null);
+  assert.deepEqual([...notRun.lines], ["Highbay hasn't checked the design yet."]);
+  const running = designCheckLines([{ kind: "evaluation_running", message: "system design evaluation is currently running" }], snapshot);
+  assert.equal(running.lead, null);
+  assert.deepEqual([...running.lines], ["Highbay is checking the design…"]);
 });

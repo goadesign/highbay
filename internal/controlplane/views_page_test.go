@@ -53,8 +53,13 @@ await until(() => count()?.textContent === "1" && proposal(), "the proposal was 
 proposal().click();
 await until(() => page.text("main h1") === input.summary, "the proposal did not open for review");
 await control(origin, "act", { key: "file-defect" });
-await until(() => !page.$('#highbay-needs-you-toggle') && page.text("main").includes("Expired approval can trigger rollback"),
-  "the issue did not show on the open proposal or still invited review");
+await until(() => !page.$('#highbay-needs-you-toggle'), "the filed defect still invited review from Needs you");
+const reviewRecord = await until(() => Array.from(page.$$("main button")).find((button) => button.textContent.trim() === "Open review record"),
+  "the open proposal did not offer its review record");
+reviewRecord.click();
+await until(() => page.text(".dp").includes("Expired approval can trigger rollback"),
+  "the defect did not show in the review pane on the open proposal");
+expect(page.$("dialog[open]") === null, "the review record opened as a modal dialog instead of a pane");
 expect(page.win.location.search.includes("revision=" + input.revision), "the issue displaced the selected proposal");
 page.close();
 `)
@@ -1194,11 +1199,11 @@ await until(() => page.$(".workspace-channel") === null, "closing Project channe
 const request = await until(() => page.$$("main button").find((button) => button.textContent.trim() === "Read your request"),
   "the Proposal did not offer its submitted request");
 request.click();
-const requestSheet = await until(() => page.$("#workspace-submitted-request[open]"), "the submitted request sheet did not open");
-expect(requestSheet.textContent.includes("Require responder confirmation before production rollback."),
-  "the sheet did not show the original request");
-requestSheet.querySelector('button[aria-label="Close Your request"]').click();
-await until(() => !requestSheet.open, "closing the submitted request did not return to the proposal");
+await until(() => page.$(".dp h2")?.textContent === "Your request" && page.text(".dp").includes("Require responder confirmation before production rollback."),
+  "the submitted request pane did not open with the original request");
+expect(page.$("dialog[open]") === null, "the submitted request opened as a modal dialog instead of a pane");
+page.$(".dp").querySelector('button[aria-label="Back to the diagram"]').click();
+await until(() => page.$(".dp") === null, "closing the submitted request pane did not return to the diagram");
 
 // Inline row-request correction on a Proposal flow lane (no #workspace-design-note modal).
 const flowPen = await until(() => page.$('.overview-lane button[aria-label="Correct ' + input.flowTitle + '"]'),

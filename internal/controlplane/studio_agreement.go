@@ -181,7 +181,7 @@ func effectiveProposalRefreshState(
 // computeStudioAgreementReadiness computes the canonical StudioAgreementReadiness
 // for a proposed revision, ordering blockers by priority: unfinished Design
 // updates, user choices (decision, review_note), evaluation state (evaluation_failed,
-// evaluation_not_run), then team obligations (defect, diagnostic,
+// evaluation_running, evaluation_not_run), then team obligations (defect, diagnostic,
 // missing_specification, missing_flow_or_example), and skeptic_running last
 // only when no other blocker exists.
 func computeStudioAgreementReadiness(
@@ -281,12 +281,14 @@ func computeStudioAgreementReadiness(
 			Message: msg,
 		})
 	case evalNotRun:
+		kind := "evaluation_not_run"
 		msg := "system design has not been evaluated yet; run refresh_story before confirming Agreement"
 		if refreshState == storyRefreshStateRunning {
+			kind = "evaluation_running"
 			msg = "system design evaluation is currently running; wait for it to finish before confirming Agreement"
 		}
 		blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
-			Kind:    "evaluation_not_run",
+			Kind:    kind,
 			Message: msg,
 		})
 	}
@@ -326,22 +328,12 @@ func computeStudioAgreementReadiness(
 				t := *d.TargetKey
 				target = &t
 			}
-			message := fmt.Sprintf(
-				"system design still has unresolved diagnostic [%s]: %s; ask your Architect to resolve it and revise the change before confirming Agreement",
-				d.Code, d.Message,
-			)
-			if d.Code == "service_location" {
-				serviceName := "this service"
-				for _, service := range base.systemEval.ServiceContracts {
-					if service.ServiceKey == derefStr(target) {
-						serviceName = service.Title
-						break
-					}
-				}
-				message = fmt.Sprintf("The Architect needs to confirm where %s runs before Agreement.", serviceName)
-			}
+			// The blocker carries the evaluator's message unchanged: the
+			// same snapshot reaches model readers (the Skeptic), and the
+			// browser UI writes the person's sentence from the
+			// diagnostic's typed fields.
 			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
-				Kind: "diagnostic", TargetKey: target, Message: message,
+				Kind: "diagnostic", TargetKey: target, Message: d.Message,
 			})
 		}
 		for _, d := range nameBlockers {
@@ -350,8 +342,8 @@ func computeStudioAgreementReadiness(
 				t := *d.TargetKey
 				target = &t
 			}
-			// The predicate already rewrote this message for the person from
-			// the diagnostic's structured fields.
+			// The blocker's message stays the evaluator's text; the UI
+			// writes the person's sentence from client_package.
 			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind:      "diagnostic",
 				TargetKey: target,

@@ -26303,12 +26303,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers")},
 		JSONType:    "array",
-		Description: "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.",
+		Description: "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_running, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.",
+		Description: "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_running, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}, tools.FixedField("kind")},
@@ -80545,7 +80545,7 @@ func validateGetStudioSnapshotResultStudioAgreementReadinessTransportJSONValue(p
 		case "blockers":
 			if err := validateGetStudioSnapshotResultStudioAgreementReadinessTransportBlockersJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.",
+				typed[key], "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_running, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.",
 			); err != nil {
 				return err
 			}
