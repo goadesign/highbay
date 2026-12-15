@@ -42,10 +42,10 @@ jobs:
   compiler-inputs:
     name: Prepare compiler inputs (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # Temporary stopgap across cold compilation plus both archive saves on
-    # macos-latest (which reached the 20m job wall-clock bound right after the
-    # final compile step before saving either archive); follow up by recording
-    # hosted phase/save timings and trimming redundant cold work.
+    # Covers preparation from empty caches plus both saves on the hosted Macs
+    # that finished it (10 to 28 minutes measured). Slower Macs can stop here
+    # when no compatible compiled-package archive exists; the next push or
+    # nightly run prepares again.
     timeout-minutes: 35
     strategy:
       fail-fast: false
@@ -62,7 +62,13 @@ jobs:
         id: compiler-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
-      - name: Prepare the complete native compiler closure on a cold producer
+          # Start from the newest compiled packages for this toolchain and
+          # image family, so only changed packages compile. Go keys each entry
+          # by its inputs and drops entries unused for five days. An earlier
+          # module archive is never restored, so the saved one holds only the
+          # versions the inputs name.
+          reuse-compatible: build
+      - name: Prepare the complete native compiler closure when an archive is missing
         if: steps.compiler-cache.outputs.build-hit != 'true' || steps.compiler-cache.outputs.modules-hit != 'true'
         run: |
           # Tests that replace Highbay with this checkout build generated
