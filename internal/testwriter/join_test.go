@@ -449,6 +449,32 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 			"no misleading leftover commit reverts highbay/build-1 to base's tree")
 	})
 
+	t.Run("staged_version_is_not_a_stopped_switch", func(t *testing.T) {
+		t.Parallel()
+		repo, _ := newProject(t, map[string]string{"svc/a.go": "package svc // A\n"})
+		b1 := runGit(t, repo, "rev-parse", "HEAD")
+		wc, err := MakeCopy(t.Context(), repo, BuilderRole, BuilderRole.Branch(1), b1)
+		require.NoError(t, err)
+		writeFiles(t, repo, map[string]string{"svc/a.go": "package svc // C\n"})
+		runGit(t, repo, "commit", "--quiet", "-am", "C")
+		base := runGit(t, repo, "rev-parse", "HEAD")
+
+		// The working file already matches the new base, so the copy looks
+		// like an interrupted switch, but the index stages a third version.
+		writeFiles(t, wc.Dir(), map[string]string{"svc/a.go": "package svc // B\n"})
+		runGit(t, wc.Dir(), "add", "svc/a.go")
+		staged := runGit(t, wc.Dir(), "rev-parse", ":svc/a.go")
+		writeFiles(t, wc.Dir(), map[string]string{"svc/a.go": "package svc // C\n"})
+
+		outcome, facts, err := wc.Join(t.Context(), BuilderRole, 2, base, "exports")
+		require.NoError(t, err)
+		assert.Equal(t, Refused, outcome)
+		assert.Equal(t, []string{"svc/a.go"}, facts.StagedOnly)
+		assert.Equal(t, staged, runGit(t, wc.Dir(), "rev-parse", ":svc/a.go"))
+		assert.Equal(t, "highbay/build-1", runGit(t, wc.Dir(), "branch", "--show-current"))
+		assert.Equal(t, b1, runGit(t, repo, "rev-parse", "highbay/build-1"))
+	})
+
 	t.Run("stop_inside_git_switch_c_tests_copy_with_differing_generated_files", func(t *testing.T) {
 		t.Parallel()
 		repo, _ := newProject(t, map[string]string{

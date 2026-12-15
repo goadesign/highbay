@@ -290,10 +290,6 @@ func (w WorkingCopy) join(ctx context.Context, role Role, n int, base, changeID 
 				}
 			}
 			if err := w.commitLeftoversOnEarlier(writeCtx, rawBranch, changeID, hooks); err != nil {
-				if staged := (*stagedOnlyError)(nil); errors.As(err, &staged) {
-					facts.StagedOnly = staged.paths
-					return Refused, facts, nil
-				}
 				return w.handleJoinWriteError(writeCtx, role, err)
 			}
 		}
@@ -336,15 +332,24 @@ func indexLockStep(role Role, lockPath string) string {
 }
 
 // handleJoinWriteError handles an error from a copy-changing git command in
-// join: if writeCtx did not time out and index.lock is present (held by
-// another process that acquired the lock during join), it returns Refused with
-// the lock's recovery step. Highbay never deletes index.lock; if a timeout kills
-// a copy-changing git command while it holds index.lock, the next Join refuses
-// with the lock's recovery step.
+// join: a *stagedOnlyError becomes Refused with CopyFacts.StagedOnly, as no
+// index or branch changed; if writeCtx did not time out and index.lock is
+// present (held by another process that acquired the lock during join), it
+// returns Refused with the lock's recovery step. Highbay never deletes
+// index.lock; if a timeout kills a copy-changing git command while it holds
+// index.lock, the next Join refuses with the lock's recovery step.
 func (w WorkingCopy) handleJoinWriteError(writeCtx context.Context, role Role,
 	err error) (JoinOutcome, CopyFacts, error) {
 	if writeCtx.Err() != nil {
 		return 0, CopyFacts{}, err
+	}
+	if staged := (*stagedOnlyError)(nil); errors.As(err, &staged) {
+		_, afterFacts, fErr := w.readFacts(writeCtx)
+		if fErr != nil {
+			return 0, CopyFacts{}, errors.Join(err, fErr)
+		}
+		afterFacts.StagedOnly = staged.paths
+		return Refused, afterFacts, nil
 	}
 	lockPath := filepath.Join(w.gitDir, "index.lock")
 	if _, lErr := os.Lstat(lockPath); lErr == nil {
@@ -520,7 +525,9 @@ func (w WorkingCopy) recoverStoppedSwitch(ctx context.Context, baseCommit string
 	if err != nil || !stopped {
 		return false, err
 	}
-	if _, err := w.git(ctx, w.dir, nil, "read-tree", "-u", "--reset", baseCommit); err != nil {
+	// A version staged only in the copy's index can make the working files
+	// look like an unpacked base; resetting to base would drop it.
+	if err := replaceIndex(ctx, w, baseCommit, true); err != nil {
 		return false, fmt.Errorf("complete the interrupted switch in the working copy: %w", err)
 	}
 	return true, nil
@@ -735,7 +742,7 @@ func (w WorkingCopy) commitLeftoversOnEarlier(ctx context.Context,
 			// The working tree matches HEAD while the copy's index holds a
 			// staged or unmerged entry; align the copy's index with HEAD so
 			// git switch -c succeeds, unless that drops a staged version.
-			return replaceIndex(ctx, w, "HEAD")
+			return replaceIndex(ctx, w, "HEAD", false)
 		}
 		return nil
 	}

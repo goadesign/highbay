@@ -251,7 +251,7 @@ func commitTree(
 				"Git's index in your working copy stages entries for %s that match neither the last commit on %s nor the files Highbay is about to record, and recording replaces the index. Highbay recorded nothing. Inspect the staged versions and save any you need, reconcile them with your files, and report again.",
 				stagedOnlyNames(staged), ShownBranch(branch))}}
 		}
-		return publishIndex(ctx, wc, created, func() error {
+		return publishIndex(ctx, wc, created, false, func() error {
 			if _, err := wc.git(ctx, wc.dir, nil, "update-ref", ref, created, checkedTip); err != nil {
 				return fmt.Errorf("move %s to the new commit: %w", branch, err)
 			}
@@ -299,16 +299,31 @@ func reserveIndex(wc WorkingCopy, fn func() error) (err error) {
 }
 
 // publishIndex writes treeish into a private index and moves it over the
-// copy's own index after beforeRename succeeds. The caller holds the index
-// lock through reserveIndex.
-func publishIndex(ctx context.Context, wc WorkingCopy, treeish string, beforeRename func() error) (err error) {
+// copy's own index after beforeRename succeeds. With withFiles it also brings
+// the working files to treeish, as `git read-tree -u --reset` does, starting
+// from a copy of the current index so Git can see which files changed. The
+// caller holds the index lock through reserveIndex.
+func publishIndex(
+	ctx context.Context, wc WorkingCopy, treeish string, withFiles bool, beforeRename func() error,
+) (err error) {
 	tmp, err := os.MkdirTemp(wc.gitDir, "highbay-index-*")
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(tmp)) }()
 	index := filepath.Join(tmp, "index")
-	if _, err := wc.git(ctx, wc.dir, []string{"GIT_INDEX_FILE=" + index}, "read-tree", treeish); err != nil {
+	args := []string{"read-tree", treeish}
+	if withFiles {
+		current, err := os.ReadFile(filepath.Join(wc.gitDir, "index"))
+		if err != nil {
+			return fmt.Errorf("read the working copy's index: %w", err)
+		}
+		if err := os.WriteFile(index, current, 0o600); err != nil {
+			return err
+		}
+		args = []string{"read-tree", "-u", "--reset", treeish}
+	}
+	if _, err := wc.git(ctx, wc.dir, []string{"GIT_INDEX_FILE=" + index}, args...); err != nil {
 		return fmt.Errorf("prepare the working copy's index: %w", err)
 	}
 	if beforeRename != nil {
@@ -319,10 +334,11 @@ func publishIndex(ctx context.Context, wc WorkingCopy, treeish string, beforeRen
 	return os.Rename(index, filepath.Join(wc.gitDir, "index"))
 }
 
-// replaceIndex installs treeish as the copy's own index while holding the
-// index lock. It refuses with a *stagedOnlyError, changing nothing, when the
-// index stages an entry that matches neither HEAD nor treeish.
-func replaceIndex(ctx context.Context, wc WorkingCopy, treeish string) error {
+// replaceIndex installs treeish as the copy's own index, and with withFiles
+// its working files too, while holding the index lock. It refuses with a
+// *stagedOnlyError, changing nothing, when the index stages an entry that
+// matches neither HEAD nor treeish.
+func replaceIndex(ctx context.Context, wc WorkingCopy, treeish string, withFiles bool) error {
 	return reserveIndex(wc, func() error {
 		staged, err := stagedOnlyPaths(ctx, wc, treeish)
 		if err != nil {
@@ -331,7 +347,7 @@ func replaceIndex(ctx context.Context, wc WorkingCopy, treeish string) error {
 		if len(staged) > 0 {
 			return &stagedOnlyError{paths: staged}
 		}
-		return publishIndex(ctx, wc, treeish, nil)
+		return publishIndex(ctx, wc, treeish, withFiles, nil)
 	})
 }
 
@@ -404,7 +420,7 @@ func commitTreeWithHook(ctx context.Context, wc WorkingCopy, ref, tree, message 
 		return "", err
 	}
 	if checkedOut == ref {
-		if err := replaceIndex(ctx, wc, commit); err != nil {
+		if err := replaceIndex(ctx, wc, commit, false); err != nil {
 			return "", err
 		}
 	}
