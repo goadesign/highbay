@@ -3,7 +3,7 @@
 // tests, or verification attempts,
 // persistent repair causes, and the in-place completion hero.
 import React from "react";
-import { agentActivityRestartLabel, agentActivityTone, agentReportHistoryLine } from "../../domain/activity";
+import { agentActivityRestartLabel, agentActivityTone, agentReportHistoryLine, agentReportLabel } from "../../domain/activity";
 import type { WorkspaceAddress } from "../../domain/journey";
 import {
   agentActivityIsWorking, formatRelativeTime, formatRoleModelBadge, formatSenderName,
@@ -11,7 +11,7 @@ import {
 import { startupAttention, type StartupChanges } from "../../domain/service-startup";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress,
-  BuildWorkerBlocker, TeamRoleState, VerificationAttempt, WorkspaceAgentActivity,
+  BuildWorkerBlocker, TeamRoleState, VerificationAttempt, WorkspaceActivity, WorkspaceAgentActivity,
 } from "../../types";
 import {
   describeWorkerBlocker,
@@ -568,11 +568,13 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, ta
   const working = agentActivityIsWorking(state);
   const needsTerminal = restart === undefined && agentActivityTone(state) === "you";
   const disabled = offline || busy;
-  const lastReport = agentReportHistoryLine(state,
-    targetID === undefined ? { type: "project", value: {} } : { type: "build", value: targetID },
-    [], serviceTitles);
-  // A dated report keeps its checklist under the line that dates it.
+  const scope: WorkspaceActivity["subject"] = targetID === undefined ? { type: "project", value: {} } : { type: "build", value: targetID };
+  // A dated report keeps its checklist under a line that names only its
+  // time, as Activity does; a report without steps names its headline too.
   const steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : undefined;
+  const lastReport = state.type === "reported" && state.value.last_report.steps.length > 0
+    ? agentReportLabel(state.value.last_report, scope, [], serviceTitles)
+    : agentReportHistoryLine(state, scope, [], serviceTitles);
   return <>
     {role === undefined || actions === undefined ? null : (
       <div className="workspace-actions">

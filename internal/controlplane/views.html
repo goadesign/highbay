@@ -117818,12 +117818,7 @@ let { state } = activity, restart = role === void 0 ? void 0 : agentActivityRest
 role,
 state,
 formatSenderName(role.role, role.service_key, serviceTitles)
-), working = agentActivityIsWorking(state), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy, lastReport = agentReportHistoryLine(
-state,
-targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID },
-[],
-serviceTitles
-), steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : void 0;
+), working = agentActivityIsWorking(state), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy, scope = targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID }, steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : void 0, lastReport = state.type === "reported" && state.value.last_report.steps.length > 0 ? agentReportLabel(state.value.last_report, scope, [], serviceTitles) : agentReportHistoryLine(state, scope, [], serviceTitles);
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_jsx_runtime53.Fragment, { children: [
 role === void 0 || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Button, { variant: "secondary", disabled, onClick: () => actions.message(role), children: "Message" }),

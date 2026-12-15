@@ -7617,8 +7617,16 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
     selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
     testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
   }));
-  assert.match(html, /class="build-detail-note">Last report [^<·]+ · Prepare a library record \(2 of 2\)</);
+  assert.match(html, /class="build-detail-note">Last report [^<·]+</, "the checklist's line names only its time");
+  assert.equal(html.split("Prepare a library record").length, 2, "the current step appears once");
   assert.match(html, /Tester checklist[\s\S]*Read the acceptance examples[\s\S]*Prepare a library record/);
+  testerActivity.state.value.last_report.steps = [];
+  const headline = renderToStaticMarkup(createElement(BuildDetailPane, {
+    selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
+  }));
+  assert.match(headline, /class="build-detail-note">Last report [^<·]+ · Checking what library members see</,
+    "a report without steps names its headline");
 });
 
 test("startup comparison lists new, changed, removed, and unchanged entries with their before and after values", () => {
