@@ -23,7 +23,8 @@
 /* A terminal needs room for its live output. It uses the person's chosen
    height or the default, not the height fitted to a short Activity list.
    It never shows fewer rows than it asks the agent's screen for, so its
-   minimum, which the resize control also reads, fits 5 rows. */
+   minimum, which the resize control also reads, fits 5 rows beside a
+   waiting or view-only notice. */
 .ui-dock[data-terminal] {
   --dock-resize-minimum: var(--dock-terminal-minimum);
   block-size: var(--dock-preferred-height, var(--dock-default-height));

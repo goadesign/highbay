@@ -2872,17 +2872,7 @@ async function verifyDockPreference(tab, viewports, theme) {
   await closeAgentsDock(tab);
   await openProjectChannel(tab);
   if ((await evaluate(tab, pixels)) !== preferred) throw new Error("closing the dock lost the chosen height");
-  const reload = async () => {
-    const loaded = tab.dt.waitForEvent(
-      (message) => message.sessionId === tab.sessionId && message.method === "Page.loadEventFired",
-      "reloading the workspace",
-    );
-    await tab.dt.send("Page.reload", {}, tab.sessionId);
-    await loaded;
-    const ready = await until(tab, `document.querySelector("#highbay-agents-toggle") !== null`);
-    if (ready.timed_out) throw new Error("the workspace did not reopen after reloading");
-  };
-  await reload();
+  await reloadWorkspace(tab);
   await openProjectChannel(tab);
   if ((await evaluate(tab, pixels)) !== preferred) throw new Error("reloading lost the chosen dock height");
   await setViewportAndTheme(tab, phone, theme);
@@ -2907,7 +2897,7 @@ async function verifyDockPreference(tab, viewports, theme) {
   // the agent's screen for, and leaves the saved height to Activity.
   const small = 110;
   await evaluate(tab, `localStorage.setItem("highbay.agents.dock-height", "${small}"), true`);
-  await reload();
+  await reloadWorkspace(tab);
   await openProjectChannel(tab);
   await openActivityTerminal(tab);
   const roomy = `(() => {
@@ -2929,6 +2919,28 @@ async function verifyDockPreference(tab, viewports, theme) {
   if (fits.timed_out) {
     throw new Error(`a terminal opened at a saved ${small}px dock height lacks room for 5 rows: ${JSON.stringify(await evaluate(tab, roomy))}`);
   }
+  // Keys that cannot move the dock below the terminal minimum leave the
+  // saved height alone, as an unmoved pointer drag does.
+  for (const key of ["ArrowDown", "Home"]) {
+    await evaluate(tab, `document.querySelector(${grip}).dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", bubbles: true }))`);
+    await waitForPaint(tab);
+    const pressed = await evaluate(tab, roomy);
+    if (pressed.height !== pressed.minimum || pressed.saved !== `${small}`) {
+      throw new Error(`${key} at the terminal minimum replaced the saved dock height: ${JSON.stringify(pressed)}`);
+    }
+  }
+  // The same minimum holds at the compact widths above the phone layout.
+  for (const width of [901, 601]) {
+    await setViewportAndTheme(tab, { name: `compact-${width}`, width, height: laptop.height }, theme);
+    const compact = await until(tab, `(() => {
+      const r = ${roomy};
+      return r.height === r.minimum && r.reported === r.minimum && r.rows >= 5 && r.output && r.saved === "${small}";
+    })()`);
+    if (compact.timed_out) {
+      throw new Error(`a ${width}px-wide terminal at the dock minimum lacks room for 5 rows: ${JSON.stringify(await evaluate(tab, roomy))}`);
+    }
+  }
+  await setViewportAndTheme(tab, laptop, theme);
   await evaluate(tab, 'document.getElementById("highbay-terminal-back").click()');
   const kept = await until(tab, `${pixels} === ${small} &&
     localStorage.getItem("highbay.agents.dock-height") === "${small}"`);
@@ -2938,6 +2950,159 @@ async function verifyDockPreference(tab, viewports, theme) {
   if (cleared.timed_out) throw new Error("double-click did not clear the saved dock height");
   await closeAgentsDock(tab);
   await setViewportAndTheme(tab, viewports[0], theme);
+}
+
+// reloadWorkspace reloads the page and waits for the workspace to return.
+async function reloadWorkspace(tab) {
+  const loaded = tab.dt.waitForEvent(
+    (message) => message.sessionId === tab.sessionId && message.method === "Page.loadEventFired",
+    "reloading the workspace",
+  );
+  await tab.dt.send("Page.reload", {}, tab.sessionId);
+  await loaded;
+  const ready = await until(tab, `document.querySelector("#highbay-agents-toggle") !== null`);
+  if (ready.timed_out) throw new Error("the workspace did not reopen after reloading");
+}
+
+// terminalRoom reads the open terminal's dock edge and bottom row. The bottom
+// row holds the agent's prompt or input, so it stays inside the terminal area.
+const terminalRoom = `(() => {
+  const dock = document.querySelector("#highbay-agents");
+  const host = dock?.querySelector(".workspace-terminal .highbay-terminal-host");
+  const grid = dock?.querySelector(".workspace-terminal .xterm-rows");
+  const bottom = grid?.lastElementChild?.getBoundingClientRect().bottom;
+  const limit = host ? Math.min(host.getBoundingClientRect().bottom, innerHeight) : 0;
+  return {
+    top: Math.round(dock?.getBoundingClientRect().top ?? -1),
+    height: dock?.offsetHeight ?? 0,
+    minimum: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dock-terminal-minimum")),
+    rows: grid?.childElementCount ?? 0,
+    inside: bottom !== undefined && bottom <= limit + 0.5,
+    waiting: dock?.querySelector(".workspace-terminal .highbay-terminal-notice[data-tone='attention']") != null,
+    output: grid?.textContent.includes("Highbay scripted agent") ?? false,
+  };
+})()`;
+
+// recordTerminalRoom keeps every rendered frame where the terminal's room changed.
+async function recordTerminalRoom(reader) {
+  await evaluate(reader, `(() => {
+    const frames = window.__terminalRoomFrames = [];
+    const sample = () => {
+      if (window.__terminalRoomFrames !== frames) return;
+      const room = ${terminalRoom};
+      if (JSON.stringify(room) !== JSON.stringify(frames.at(-1))) frames.push(room);
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+    return true;
+  })()`);
+}
+
+// openBuilderTerminal opens the catalog Builder's terminal from its Build row
+// and requires the dock minimum with 5 rows and the bottom row in view.
+async function openBuilderTerminal(reader, label) {
+  await evaluate(reader, 'document.getElementById("build-tab-service:catalog")?.click()');
+  const action = `Array.from(document.querySelector('[data-build-row="service:catalog"]')?.querySelectorAll("button") ?? [])
+    .find(button => button.textContent.trim() === "Open terminal")`;
+  if ((await until(reader, `Boolean(${action})`)).timed_out) throw new Error(`${label}: Builder · catalog has no Open terminal action`);
+  await evaluate(reader, `(${action}).click(), true`);
+  const room = await until(reader, `(() => {
+    const r = ${terminalRoom};
+    return r.height === r.minimum && r.rows >= 5 && r.inside && r.output;
+  })()`);
+  if (room.timed_out) {
+    throw new Error(`${label}: the Builder terminal at the dock minimum lacks room: ${JSON.stringify(await evaluate(reader, terminalRoom))}`);
+  }
+}
+
+// openMinimumBuilderTerminal opens the Builder's terminal at the dock minimum
+// in its own browser context, with a saved height below the minimum. The
+// reader keeps recording while the Builder starts and stops waiting for input.
+async function openMinimumBuilderTerminal(tab, origin, viewport, theme) {
+  const { dt } = tab;
+  const { browserContextId } = await dt.send("Target.createBrowserContext", { disposeOnDetach: true });
+  const reader = await openTab(dt, browserContextId);
+  reader.browserContextId = browserContextId;
+  try {
+    await dt.send("Target.activateTarget", { targetId: reader.targetId });
+    await setViewportAndTheme(reader, viewport, theme);
+    const { url } = await uxRequest(origin, "POST", "/__ux/link");
+    const link = new URL(url);
+    link.search = await evaluate(tab, "location.search");
+    await navigate(reader, link.href);
+    await waitForRenderedVersion(reader, origin, "Build before the Builder waits");
+    await evaluate(reader, 'localStorage.setItem("highbay.agents.dock-height", "110"), true');
+    await reloadWorkspace(reader);
+    await openBuilderTerminal(reader, "before waiting");
+    await waitForFiniteAnimations(reader, '(document.getElementById("highbay-agents")?.getAnimations({ subtree: true }) ?? [])',
+      "the Builder terminal opening");
+    await recordTerminalRoom(reader);
+    return reader;
+  } catch (error) {
+    await closeMinimumBuilderTerminal(tab, reader);
+    throw error;
+  } finally {
+    await dt.send("Target.activateTarget", { targetId: tab.targetId });
+  }
+}
+
+// checkTerminalRoomChange waits for the Builder's waiting notice to appear
+// or clear. Every frame since recording began keeps the dock edge still and
+// the bottom row, with at least 5 rows, inside the terminal area.
+async function checkTerminalRoomChange(tab, reader, waiting, label, capture) {
+  const { dt } = tab;
+  try {
+    await dt.send("Target.activateTarget", { targetId: reader.targetId });
+    const settled = await until(reader, `${terminalRoom}.waiting === ${waiting}`);
+    await waitForPaint(reader);
+    await waitForPaint(reader);
+    const frames = await evaluate(reader, "(() => { const frames = window.__terminalRoomFrames; window.__terminalRoomFrames = null; return frames; })()");
+    const [first] = frames;
+    const moved = frames.filter((room) => room.top !== first.top || room.height !== room.minimum || room.rows < 5 || !room.inside || !room.output);
+    if (settled.timed_out || moved.length > 0 || !frames.some((room) => room.waiting === waiting)) {
+      throw new Error(`${label}: the Builder terminal lost its bottom row or moved the dock: ${JSON.stringify(frames)}`);
+    }
+    if (capture) await capturePNG(reader, capture);
+  } finally {
+    await dt.send("Target.activateTarget", { targetId: tab.targetId });
+  }
+}
+
+// checkTerminalOpenedWaiting reopens the Builder's terminal while it waits
+// for input, at the normal and compact widths, then records again.
+async function checkTerminalOpenedWaiting(tab, reader, viewport, theme, captureDir) {
+  const { dt } = tab;
+  try {
+    await dt.send("Target.activateTarget", { targetId: reader.targetId });
+    await evaluate(reader, 'document.getElementById("highbay-terminal-back").click()');
+    for (const width of [viewport.width, 901, 601]) {
+      await setViewportAndTheme(reader, { name: `waiting-${width}`, width, height: viewport.height }, theme);
+      if (width === viewport.width) await openBuilderTerminal(reader, "opened while waiting");
+      const room = await until(reader, `(() => {
+        const r = ${terminalRoom};
+        return r.waiting && r.height === r.minimum && r.rows >= 5 && r.inside && r.output;
+      })()`);
+      if (room.timed_out) {
+        throw new Error(`${width}px: a terminal opened while waiting lacks room: ${JSON.stringify(await evaluate(reader, terminalRoom))}`);
+      }
+      if (captureDir) {
+        await capturePNG(reader, path.join(captureDir, "build-turn-pause", `builder-terminal-waiting-minimum-${width}-${theme}.png`));
+      }
+    }
+    await setViewportAndTheme(reader, viewport, theme);
+    await waitForFiniteAnimations(reader, '(document.getElementById("highbay-agents")?.getAnimations({ subtree: true }) ?? [])',
+      "the waiting Builder terminal");
+    await recordTerminalRoom(reader);
+  } finally {
+    await dt.send("Target.activateTarget", { targetId: tab.targetId });
+  }
+}
+
+// closeMinimumBuilderTerminal closes the reader and its browser context.
+async function closeMinimumBuilderTerminal(tab, reader) {
+  await closeTab(reader);
+  await tab.dt.send("Target.disposeBrowserContext", { browserContextId: reader.browserContextId });
+  await tab.dt.send("Target.activateTarget", { targetId: tab.targetId });
 }
 
 // dragAgentsDock verifies the height changes under the pointer before release.
@@ -5695,6 +5860,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   let lookalikeSender = "";
   let draftPreservation = null;
   let activityReader = null;
+  let minimumTerminal = null;
   let reducedBuildReader = null;
   let validateAction = null;
 
@@ -5916,6 +6082,10 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       extraViews.push(...(await reopenCompletedProject(tab, origin, captureDir, scenarioName, viewports, themes)));
     }
     if (scenarioName === "build-turn-pause" && state.step_name === "workers-between-turns") {
+      await checkTerminalRoomChange(tab, minimumTerminal, false, "the Builder stops waiting",
+        captureDir && path.join(captureDir, scenarioName, `builder-terminal-stops-waiting-${primaryTheme}.png`));
+      await closeMinimumBuilderTerminal(tab, minimumTerminal);
+      minimumTerminal = null;
       const work = await openTab(dt);
       try {
         await setViewportAndTheme(work, primaryVP, primaryTheme);
@@ -6039,11 +6209,15 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
           JSON.stringify({ testerBefore, testerAfter, architectBefore, architectAfter, reduced }, null, 2));
       }
     } else if (scenarioName === "build-turn-pause" && state.step_name === "workers-report-progress") {
+      minimumTerminal = await openMinimumBuilderTerminal(tab, origin, primaryVP, primaryTheme);
       await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
       const before = await focusActivityAction(activityReader, "Tester", "Message", true);
       const blocked = await advanceStep(origin, "build-turn-pause/builder-needs-input");
       await dt.send("Target.activateTarget", { targetId: tab.targetId });
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${blocked.step_name}`);
+      await checkTerminalRoomChange(tab, minimumTerminal, true, "the Builder starts waiting",
+        captureDir && path.join(captureDir, scenarioName, `builder-terminal-starts-waiting-${primaryTheme}.png`));
+      await checkTerminalOpenedWaiting(tab, minimumTerminal, primaryVP, primaryTheme, captureDir);
       await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
       await waitForRenderedVersion(activityReader, origin, "the Builder needs input");
       const after = await evaluate(activityReader, focusedActivityPosition);

@@ -242,7 +242,10 @@ function DockPanel<T extends string>({
             event.preventDefault();
             const pixels = event.key === "Home" ? size.minimum : event.key === "End" ? size.maximum
               : size.height + (event.key === "ArrowUp" ? 24 : -24);
-            commitHeight(boundedDockHeight(pixels, size));
+            // Like a drag that ends where it started, a key that cannot move
+            // the dock keeps the saved height.
+            const height = boundedDockHeight(pixels, size);
+            if (height !== size.height) commitHeight(height);
           }} />
       <Tabs.Root value={value} className="ui-dock-tabs" onValueChange={(next) => {
         const selected = tabs.find((tab) => tab.id === next);

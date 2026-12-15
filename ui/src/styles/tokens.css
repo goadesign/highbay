@@ -124,10 +124,12 @@
   --dock-preferred-height: initial;
   --dock-opening-height: initial;
   --dock-resize-minimum: 180px;
-  /* A terminal asks the agent's screen for at least 5 rows. Fit them: 116px
-     of dock header, terminal toolbar and padding, 5 rows of 18px, and 18px
-     to spare. dock.tsx reads this as pixels, so keep it in px. */
-  --dock-terminal-minimum: 224px;
+  /* A live terminal asks the agent's screen for at least 5 rows. Fit them
+     while a waiting or view-only notice shows, so the notice can come and go
+     without moving the dock: 116px of dock header, terminal toolbar and
+     padding, a 28px notice, 5 rows of 18px and 18px to spare. dock.tsx
+     reads this as pixels, so keep it in px. */
+  --dock-terminal-minimum: 252px;
   --dock-maximum: min(75dvh, calc(100dvh - var(--topbar-h) - 48px));
   --split-left: 440fr;
   --split-right: 560fr;
