@@ -1218,6 +1218,7 @@ async function runDependencyUpdateScenario(dt, input) {
     .filter((button) => button.textContent.trim() === "Prepare dependency update")`;
   const showsBlock = `document.querySelector('[aria-label="Dependency update"]')?.innerText.includes("goa.design/goa/v3")
     && ${getButton}.length === 1`;
+  const genericFailure = `document.querySelector("main")?.innerText.includes("This design could not be evaluated.")`;
   if ((await until(tab, showsBlock)).timed_out) throw new Error("Discover did not show one dependency update action");
   await evaluate(tab, `(() => {
     const field = document.querySelector('textarea[name=brief]');
@@ -1231,6 +1232,7 @@ async function runDependencyUpdateScenario(dt, input) {
   await captureBriefScreens(tab, input.capture_directory, "dependency-update-discover");
   await navigate(tab, input.origin + "/views?view=current");
   if ((await until(tab, showsBlock)).timed_out) throw new Error("Current design did not show one dependency update action");
+  if (await evaluate(tab, genericFailure)) throw new Error("Current design repeated the failure the dependency card explains");
   await captureBriefScreens(tab, input.capture_directory, "dependency-update-current");
   await navigate(tab, input.origin + "/views?view=source&file=design%2Fdesign.go");
   const visibleSource = `Boolean(document.querySelector('.goa-source-code')?.textContent.includes('API')) && ${showsBlock}`;
@@ -1238,11 +1240,15 @@ async function runDependencyUpdateScenario(dt, input) {
     throw new Error("Goa source was unavailable while the dependency update was needed: " +
       await evaluate(tab, "document.querySelector('main')?.innerText.slice(0, 1000)"));
   }
+  if (await evaluate(tab, genericFailure)) throw new Error("Goa source repeated the failure the dependency card explains");
+  await captureBriefScreens(tab, input.capture_directory, "dependency-update-source");
   await evaluate(tab, `${getButton}[0].click(), true`);
   const active = `document.querySelector('.repair-card h2')?.textContent === "Dependency update" && ${getButton}.length === 0`;
   if ((await until(tab, active)).timed_out) throw new Error("Starting the update did not show its isolated repair");
   await navigate(tab, input.origin + "/views?view=overview");
   if ((await until(tab, active)).timed_out) throw new Error("Reopening Current design did not show the active update");
+  if (await evaluate(tab, genericFailure)) throw new Error("Reopening the active update repeated the design failure");
+  await captureBriefScreens(tab, input.capture_directory, "dependency-update-active");
 }
 
 // runGoaSourceScenario follows a real Markdown link into the committed Go files.

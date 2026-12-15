@@ -1,7 +1,7 @@
 // The selected case and branch identify the evaluated trace and diagram to show.
 import type { DesignPosition, WalkPath, WalkPosition } from "./journey";
 import { agreementBlockerPersonText } from "./roles";
-import type { StudioAgreementBlocker, StudioChange, StudioDesignDiagnostic, StudioFlow, StudioSnapshot, TraceTick } from "../types";
+import type { DependencyFloorBlock, StudioAgreementBlocker, StudioChange, StudioDesignDiagnostic, StudioFlow, StudioSnapshot, TraceTick } from "../types";
 
 // startFlow opens a flow at its first authored case, or at its main path.
 export function startFlow(flow: StudioFlow): Extract<WalkPosition, { kind: "flow" }> {
@@ -51,16 +51,12 @@ export function designChecked(snapshot: StudioSnapshot): boolean {
     snapshot.refresh_state === "succeeded_with_diagnostics";
 }
 
-// dependencyUpdateNeeded reports whether the snapshot carries B88's typed
-// dependency-update block: the design could not be evaluated because a
-// dependency floor needs updating, and a typed card already explains that
-// cause. The workspace stage reads it to render the card, and InspectView
-// reads it to suppress its generic could-not-be-evaluated texts, so the
-// two can never disagree. B88 fills this in when its snapshot field lands;
-// until then no snapshot carries the block.
-export function dependencyUpdateNeeded(snapshot: StudioSnapshot): boolean {
-  void snapshot;
-  return false;
+// dependencyUpdateNeeded identifies a design blocked by the Go versions
+// selected for its dependencies. The stage shows the update card in that
+// case, and InspectView lets the card explain the failed check.
+export function dependencyUpdateNeeded(snapshot: StudioSnapshot):
+    snapshot is StudioSnapshot & { dependency_floor_block: DependencyFloorBlock } {
+  return snapshot.dependency_floor_block !== undefined;
 }
 
 // serviceTitle names one service in a snapshot by its key, or undefined

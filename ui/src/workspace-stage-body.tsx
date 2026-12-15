@@ -36,7 +36,7 @@ import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domai
 import { choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import { changeRevisionKey, type DesignPosition, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
-import { designChangePosition } from "./domain/design-path";
+import { dependencyUpdateNeeded, designChangePosition } from "./domain/design-path";
 import type {
   BuildAgreement, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
@@ -339,11 +339,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   }
 
   if (address.kind === "project-design") {
-    const floor = mergedDesign?.dependency_floor_block;
     const head = mergedDesign?.head_commit;
-    const dependencyNotice = floor === undefined ? undefined : activeRepair?.reason.type === "dependency_floor"
+    const dependencyNotice = mergedDesign === null || !dependencyUpdateNeeded(mergedDesign)
+      ? undefined : activeRepair?.reason.type === "dependency_floor"
       ? renderAdoptionPanel(false, undefined, false)
-      : <DependencyUpdate block={floor} disabled={disabled || mergedDesign?.stale === true}
+      : <DependencyUpdate block={mergedDesign.dependency_floor_block} disabled={disabled || mergedDesign.stale}
           starting={adoption.state.repairPending === "start"} error={adoption.state.repairError}
           onPrepare={head === undefined || activeRepair !== undefined
             ? undefined : () => void adoption.startTestRepair(head)} />;
@@ -354,7 +354,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         position={address.design}
         subject={undefined}
         onNavigate={onNavigate}
-        notice={dependencyNotice}
+        designNotices={dependencyNotice}
         onResolveLanding={onReplaceNavigate}
         layout={disabled || mergedDesign.stale ? undefined : {
           draft: companion.diagramLayoutDraft,

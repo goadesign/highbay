@@ -13348,7 +13348,7 @@ test("design checks card shows above every tab, not only All flows", async () =>
   } finally { await cleanup(); }
 });
 
-test("host design notices render above every tab, beside the failed-check line", async () => {
+test("the typed dependency notice explains a failed check on source and contracts", async () => {
   const snapshot = {
     flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
     service_contracts: [{
@@ -13362,22 +13362,22 @@ test("host design notices render above every tab, beside the failed-check line",
     repository_documents: undefined, diagnostics: [],
     refresh_state: "failed", stale: false, embedded_design_changes: undefined,
   };
-  const props = (position) => ({
-    snapshot, request: {}, onRefresh: () => {}, position, subject: undefined, onNavigate: () => {},
-    designNotices: "Typed dependency notice",
+  const dependencyBlock = { modules: [{ module: "goa.design/goa/v3", resolved_version: "v3.35.2", floor: "v3.37.1" }] };
+  const props = (position, block) => ({
+    snapshot: { ...snapshot, dependency_floor_block: block },
+    request: {}, onRefresh: () => {}, position, subject: undefined, onNavigate: () => {},
+    designNotices: block === undefined ? undefined : "Update design dependencies",
   });
   const { rootElement, cleanup, rerender } = await renderInspectComponent(
     "src/features/inspect/inspect-view.tsx", "InspectView", props({ kind: "source" }),
   );
   try {
-    // The slot renders on Goa source, above the tab content.
-    assert.match(rootElement.textContent, /Typed dependency notice/);
-    // No snapshot carries B88's dependency block yet, so the generic
-    // failed-check line still shows on the readable-source tab; the
-    // suppression arm is proven when B88 fills dependencyUpdateNeeded.
     assert.match(rootElement.textContent, /This design could not be evaluated\./);
-    await rerender(props({ kind: "contracts" }));
-    assert.match(rootElement.textContent, /Typed dependency notice/);
+    for (const kind of ["source", "contracts"]) {
+      await rerender(props({ kind }, dependencyBlock));
+      assert.match(rootElement.textContent, /Update design dependencies/);
+      assert.doesNotMatch(rootElement.textContent, /This design could not be evaluated\./);
+    }
   } finally { await cleanup(); }
 });
 
