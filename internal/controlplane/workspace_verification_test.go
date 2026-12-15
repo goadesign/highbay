@@ -509,7 +509,8 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 // TestTestsNotAcceptedIsWordedForEachReader verifies that verify_change and
 // approve_merge, refused for the same build in the same state, each give the
 // text written for its reader: the builder's ends with the builder's own step,
-// and the user's names the builder and instructs no agent.
+// and the user's names Highbay's automatic verification (or the user's step)
+// and instructs no agent.
 func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 	t.Parallel()
 	repo := newLayoutStoryRepo(t, filepath.Join(realTempDir(t), "repo"), refundStory("Refund over the limit waits"))

@@ -763,8 +763,8 @@ func refuseTestsNotAccepted(saved testWriterAssignment) error {
 // refuseApprovalTestsNotAccepted is approve_merge's tests_not_accepted refusal
 // of a build whose tests are not accepted, worded for the user who reads it on
 // the views page: it names the test writer's state in the state's own words,
-// then who acts, and ends with the step, naming the builder rather than
-// instructing it.
+// then who acts, and ends with the step, naming Highbay's automatic
+// verification or the user's step rather than instructing an agent.
 func refuseApprovalTestsNotAccepted(saved testWriterAssignment) error {
 	var state, step string
 	switch saved.State {
