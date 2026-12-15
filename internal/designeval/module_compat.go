@@ -58,7 +58,8 @@ const (
 	// It also provides the Plan, RegisterPluginLast, and Sources exports.
 	minimumGoaVersion = "v3.35.1-0.20261103205041-35e789e8f9b1"
 	// minimumGoaAIVersion provides the MCP ToolContract the evaluator and
-	// generator use to read tool argument and result shapes.
+	// generator use to read tool argument and result shapes. The evaluator
+	// builds a target that does not require goa-ai with this release.
 	minimumGoaAIVersion = "v0.91.0"
 	// minimumModelVersion provides the stable keys and relationship
 	// contracts the evaluator and generator read from Model designs.

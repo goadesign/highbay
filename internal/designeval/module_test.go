@@ -53,19 +53,28 @@ func TestEvaluateKeepsTheTargetsOwnCoreVersions(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
-	// A target pinned at an older goa than Highbay's own is evaluated with
-	// its own version, not upgraded to Highbay's and then rejected.
-	for _, goa := range []string{preCompleteSourcesGoa, ""} {
-		res, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: testmodule.Snapshot(t, goa, minimalDesign)})
-		require.NoError(t, err, "goa %q", goa)
-		assert.Contains(t, res.Declarations, "Service:orders/Method:get_order", "goa %q", goa)
+	// A target that requires only goa, at an older version than Highbay's
+	// own, is evaluated with that version. The evaluator supplies the
+	// goa-ai it compiles, and that goa-ai must not raise the target's goa.
+	files := testmodule.Snapshot(t, preCompleteSourcesGoa, minimalDesign)
+	target, err := modfile.Parse("go.mod", []byte(files["go.mod"]), nil)
+	require.NoError(t, err)
+	required := map[string]string{}
+	for _, r := range target.Require {
+		required[r.Mod.Path] = r.Mod.Version
 	}
+	require.Equal(t, preCompleteSourcesGoa, required[harnessGoaModule], "the target keeps its older goa")
+	require.NotContains(t, required, harnessGoaAIModule, "the target does not require goa-ai")
+	res, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: files})
+	require.NoError(t, err)
+	assert.Contains(t, res.Declarations, "Service:orders/Method:get_order")
 }
 
 func TestEvaluateUsesTheTargetsOwnGeneratorVersion(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
+	// A target at Highbay's own goa that does not require goa-ai.
 	res, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: testmodule.Snapshot(t, "", minimalDesign)})
 	require.NoError(t, err)
 	assert.Contains(t, res.Declarations, "Service:orders/Method:get_order")

@@ -4701,9 +4701,13 @@ CI downloads the root module requirements and these committed profiles before
 running their respective full-suite partitions:
 
 - `internal/project/testdata/story-fixture` pins the Story and Goa target graph
-  for the succeeded Story page test.
+  that control-plane tests copy into a Story project, such as the Story refresh
+  and build start tests.
 - `internal/project/testdata/story-evaluator` pins the evaluator graph for that
   Story target, with a relative replacement pointing to the target profile.
+  The Story target does not require Goa-AI, so the evaluator builds it with the
+  oldest Goa-AI release Highbay supports, and this profile requires that
+  release.
 - `internal/testmodule/testdata/goa-goaai-dsl` pins the target graph for a
   design importing the Goa and Goa-AI DSLs, used by the architecture preview
   test.
@@ -4716,16 +4720,18 @@ fail with a fixture-input diagnostic. These profiles describe the fixed graphs
 rather than copying unrelated root requirements.
 
 After changing the root Story, Goa, Goa-AI, or Model requirements, update the
-matching versions in the profiles and refresh their checksums. For example,
-with the root requirements currently in this repository, run:
+matching versions in the profiles and refresh their checksums. The Story
+evaluator profile keeps the oldest supported Goa-AI release (`v0.91.0`) until
+Highbay's minimum changes. For example, with the root requirements currently
+in this repository, run:
 
 ```sh
-GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.37.1 </dev/null
-GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.37.1 -require=goa.design/goa-ai@v0.91.1 </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.37.1 -require=goa.design/goa-ai@v0.91.1 </dev/null
+GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b </dev/null
+GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.91.0 </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.2 </dev/null
 GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.37.1 -require=goa.design/goa-ai@v0.91.1 </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.2 </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod download all </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod download all </dev/null
 ```

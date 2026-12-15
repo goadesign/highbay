@@ -756,37 +756,37 @@ func checkErrorSpanItemValue(in *ErrorSpanItem) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkErrorSpanItemErrorSpanItemValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkErrorSpanItemErrorSpanItemValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkErrorSpanItemErrorSpanItemValue checks one generated value on the active path.
-func checkErrorSpanItemErrorSpanItemValue(in *ErrorSpanItem, field string, active map[any]bool) error {
+// checkErrorSpanItemErrorSpanItemValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkErrorSpanItemErrorSpanItemValue(in *ErrorSpanItem, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.TraceID)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "trace_id", false))
+			return generatedJSONChildPath("", "trace_id", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Operation)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "operation", false))
+			return generatedJSONChildPath("", "operation", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Release)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "release", false))
+			return generatedJSONChildPath("", "release", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.ErrorMessage)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "error_message", false))
+			return generatedJSONChildPath("", "error_message", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
-	return nil
+	return "", nil
 }
 
 // checkTimelineEventValue checks text and cycles before conversion.
@@ -795,32 +795,32 @@ func checkTimelineEventValue(in *TimelineEvent) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkTimelineEventTimelineEventValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkTimelineEventTimelineEventValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkTimelineEventTimelineEventValue checks one generated value on the active path.
-func checkTimelineEventTimelineEventValue(in *TimelineEvent, field string, active map[any]bool) error {
+// checkTimelineEventTimelineEventValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkTimelineEventTimelineEventValue(in *TimelineEvent, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.IncidentID)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "incident_id", false))
+			return generatedJSONChildPath("", "incident_id", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Stage)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "stage", false))
+			return generatedJSONChildPath("", "stage", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Summary)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
+			return generatedJSONChildPath("", "summary", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
-	return nil
+	return "", nil
 }
