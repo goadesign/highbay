@@ -179,7 +179,13 @@ func TestCheckProjectLifecycle(t *testing.T) {
 	})
 	moduleCache := newCheckModuleCache(t)
 	runsDir := realTempDir(t)
-	goProxy := []string{"GOPROXY=https://proxy.example.test", "GOPRIVATE=example.com/*"}
+	proxyDir := newCheckModuleCache(t)
+	goProxy := []string{
+		"GOPROXY=file://" + proxyDir + "|https://proxy.example.test,direct",
+		"GOPRIVATE=example.com/*", "GONOPROXY=none", "GONOSUMDB=example.com/*",
+	}
+	containerProxy := slices.Clone(goProxy)
+	containerProxy[0] = "GOPROXY=file:///highbay-goproxy/0|https://proxy.example.test,direct"
 	clients := newCheckTestServer(t, Options{
 		WorkspaceDir: project, CheckModuleCacheDir: moduleCache, GoProxyEnv: goProxy, RunsDir: runsDir,
 		WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Timeout: time.Minute},
@@ -219,18 +225,28 @@ func TestCheckProjectLifecycle(t *testing.T) {
 		assert.FileExists(t, filepath.Join(srcMount.Source, "shop_test.go"))
 		assert.Equal(t, workspace, c.WorkDir)
 
+		assert.NotContains(t, c.Env, goProxy[0])
+		if c.Network == "bridge" {
+			local := findMount(t, c, "/highbay-goproxy/0")
+			assert.Equal(t, proxyDir, local.Source)
+			assert.True(t, local.ReadOnly)
+			assert.True(t, local.NonRecursive)
+			assert.Subset(t, c.Env, containerProxy)
+		} else {
+			for _, mount := range c.Mounts {
+				assert.NotEqual(t, proxyDir, mount.Source)
+			}
+		}
 		switch {
 		case slices.Equal(c.Args, resolveArgs):
 			assert.Equal(t, "bridge", c.Network)
 			assert.False(t, srcMount.ReadOnly)
-			assert.Subset(t, c.Env, goProxy)
 			failDownload.Store(false)
 			return "dependencies resolved\n", "", 0
 		case len(c.Args) > 0 && c.Args[0] == "list":
 			assert.Equal(t, "bridge", c.Network)
 			assert.True(t, srcMount.ReadOnly)
 			assert.False(t, modMount.ReadOnly)
-			assert.Subset(t, c.Env, goProxy)
 			if failDownload.Load() {
 				// An empty template prevents package names from displacing
 				// the earlier dependency diagnostic in the bounded message.

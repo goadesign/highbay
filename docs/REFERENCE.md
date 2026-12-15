@@ -1296,6 +1296,8 @@ recorded output. Returns `conflict` (`409`) if `HEAD` moved or another baseline
 check is already running, `unprocessable` (`422`) when repository blockers must
 be resolved first, `not_implemented` (`501`) when no check runner is configured,
 or `unavailable` (`503`) during shutdown.
+If setup fails because Docker cannot fetch a private module, see
+[Using a local Go module proxy](#local-go-proxy).
 
 #### `start_test_repair`
 
@@ -2724,7 +2726,8 @@ the files (leaving out `.git` and `.highbay*`, never following a link) into a
 private folder, then runs the module in two Linux containers from
 `golang:1.27.3`: first preparing dependencies with your `GOPROXY`,
 `GOSUMDB`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB` and `GOINSECURE` and no
-credentials, then testing with no network. Dependency preparation omits package
+credentials, then testing with no network. You can supply private dependencies
+through a [local Go module proxy](#local-go-proxy). Dependency preparation omits package
 names so they cannot displace Go's errors from the failure message. A helper
 process, `highbay check-run`, owns the containers on the server's lifetime and
 finishes removing them even when the caller disconnects or the server stops.
@@ -2812,6 +2815,54 @@ retained cache directory. Projects keep separate caches.
 | `unprocessable` (`422`) | The Builder's working folder has no Go module. |
 | `unavailable` (`503`) | `docker` is missing, the engine does not answer or is not local, or the image cannot be pulled. Start Docker and call again: the server looks Docker up on every call. An engine other than the default needs `DOCKER_HOST` or the Docker context in the server's environment. |
 | An error naming a path or a container | The files changed while they were copied, or a container's removal could not be confirmed (`docker rm -f <name>`). The server checks again at every stop and start. |
+
+<a id="local-go-proxy"></a>
+
+#### Using a local Go module proxy
+
+If a baseline check, Test Repair, `check_project` or `update_dependencies`
+cannot fetch a private dependency directly, you can give Docker a local
+directory of approved modules. Highbay reads the Go settings from the shell
+that starts the project server. It does not forward your Git credentials.
+
+1. Prepare a dedicated directory in the
+   [Go module proxy format](https://go.dev/ref/mod#goproxy-protocol).
+   Include the required versions and their `.info`, `.mod` and `.zip` files,
+   plus version lists for version queries. With only a file proxy, include
+   public dependencies and any required toolchains too.
+2. Use a physical directory you own with mode `0700` or `0500`, outside the
+   project, Highbay's private state and check directories. Use an absolute
+   path without symlinks that your local Docker engine can mount. Keep it
+   stable during checks. Dependency commands can read the **entire directory**
+   through a read-only mount that excludes nested mounts. Never point it at
+   your home, a checkout, a general Go cache or a directory with credentials.
+   Tests and test inventory commands cannot see this mount.
+3. Save any work in Highbay-managed terminals. In the project folder,
+   [stop the project server](#highbay-and-highbay-stop) and start it from
+   the configured shell. Replace the path and module prefix in this example.
+
+   ```sh
+   highbay stop
+   export GOPROXY=file:///srv/approved-go-modules
+   export GOPRIVATE=example.test
+   export GONOPROXY=none
+   export GONOSUMDB=example.test
+   highbay
+   ```
+
+   `GOPRIVATE` normally makes Go bypass proxies for matching modules.
+   `GONOPROXY=none` sends them through the configured proxy instead.
+   Keep `GONOSUMDB` limited to private prefixes so public modules retain
+   checksum database verification. Preserve any other private prefixes you use.
+4. Retry the same check or resume Test Repair. To stop sharing the directory,
+   restore your previous Go settings and restart the project server.
+   Modules already downloaded stay in this project's private cache.
+
+Use a `file:///` URL without a host, credentials, query or fragment. Encode
+commas and pipes in a path as `%2C` and `%7C`. Go tries proxies in order.
+A comma allows fallback for a missing module, a pipe allows it on any error,
+and `off` or `direct` ends the list. **A fallback can send private module
+names to the next server.** Use only endpoints allowed to see those names.
 
 <a id="import-check"></a>
 
@@ -4760,13 +4811,14 @@ CI=true bash .github/scripts/test-root.sh cli-first </dev/null
 
 The [Docker checks](../.github/workflows/integration.yml) run three independent
 jobs on Ubuntu for trusted pushes, nightly and manual Docker runs. They verify
-dependency repair through one server, the three-service Studio journey, and
+dependency repair through one server, local Go proxy access during setup,
+the three-service Studio journey, and
 the container owner's execution and lifecycle contracts. Each keeps
 `-tags=e2e,docker`, race instrumentation and its own package alarm. To run the
 journey locally with a running Docker engine:
 
 ```sh
-go test -race -count=1 -timeout 40m -tags=e2e,docker -run '^TestCheckProjectRepairsDependenciesOnOneServer$' ./cmd/highbay </dev/null
+go test -race -count=1 -timeout 40m -tags=e2e,docker -run '^Test(CheckProjectRepairsDependenciesOnOneServer|CheckWithLocalModuleProxy)$' ./cmd/highbay ./internal/controlplane </dev/null
 ```
 
 ### Committed test module profiles

@@ -1085,6 +1085,16 @@ extracted cached source, and Go's build cache trusts its compiled objects on
 disk. The read-only module mount preserves the dependency write boundary;
 neither cache confines other same-user host processes.
 
+The project server reads the operator's Go proxy and checksum settings
+outside the checkout. When an active `GOPROXY` entry selects a
+[local module directory](REFERENCE.md#local-go-proxy), the check helper
+resolves private storage independently of its input and checks the directory
+before each dependency command. It mounts the directory read-only without
+nested mounts and rewrites the URL to its container path. This applies to
+baseline and Test Repair downloads, Studio package loading, dependency
+resolution and tidy. Offline tests and test inventory receive no proxy
+mount. Neither the model nor the durable operation record supplies the path.
+
 ### Project state cleanup
 
 The project state owner records the first observed absence in a private

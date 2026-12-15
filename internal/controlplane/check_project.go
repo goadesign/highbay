@@ -82,6 +82,8 @@ type (
 		// goProxyEnv is the operator's module proxy settings for download
 		// containers.
 		goProxyEnv []string
+		// operatorRoot is private Highbay state, never a Docker proxy source.
+		operatorRoot string
 		// buildCacheDir is the optional server-owned retained Linux GOCACHE.
 		buildCacheDir string
 		// storedEvaluator is true when the project verifies with stored

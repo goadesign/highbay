@@ -190,7 +190,8 @@ var errCheckTimeLimit = errors.New("the check reached its configured time limit"
 
 // RunCheckHelper runs as `highbay check-run`, the check helper process of one
 // check_project or update_dependencies operation. runner resolves the
-// engine; tp receives the helper's spans. It reads the spec from stdin,
+// engine; tp receives the helper's spans. The caller resolves operatorRoot
+// independently of stdin to protect private state. It reads the spec from stdin,
 // verifies the descriptors it inherited, and runs the operation; when stdin
 // ends before the operation does, the operation is canceled: no container
 // is started and no manifest file begun afterwards, every container is
@@ -199,7 +200,10 @@ var errCheckTimeLimit = errors.New("the check reached its configured time limit"
 // directory's lock. It returns an error, and the process should exit
 // non-zero, only when the spec or descriptors are unusable, before any
 // docker command, or when the result could not be written.
-func RunCheckHelper(runner *candidate.ContainerRunner, tp trace.TracerProvider, stdin io.Reader, stdout io.Writer) error {
+func RunCheckHelper(
+	runner *candidate.ContainerRunner, tp trace.TracerProvider, operatorRoot string,
+	stdin io.Reader, stdout io.Writer,
+) error {
 	// A write to a closed stdout or stderr must not kill the helper before
 	// it has cleaned up after a server that died; it fails instead.
 	signal.Ignore(syscall.SIGPIPE)
@@ -218,6 +222,7 @@ func RunCheckHelper(runner *candidate.ContainerRunner, tp trace.TracerProvider, 
 	}
 	// Closing the directory, last, releases the operation's lock.
 	defer dir.Close()
+	op.operatorRoot = operatorRoot
 
 	ctx := propagation.TraceContext{}.Extract(context.Background(), propagation.MapCarrier(spec.TraceContext))
 	ctx, stopSignals := signal.NotifyContext(ctx, syscall.SIGTERM)
@@ -842,6 +847,22 @@ func (op *checkOperation) runGoContainer(
 		attribute.String("highbay.check.module", mod),
 		attribute.String("highbay.check.step", step),
 	))
+	// Only dependency commands use the network and the operator's proxies.
+	// Check physical paths immediately before Docker uses them, even if
+	// preparation or an earlier command in this operation took a long time.
+	if network == "bridge" {
+		env, proxies, err := dockerGoProxy(extraEnv, op.operatorRoot, op.grantRoot,
+			filepath.Dir(filepath.Dir(op.dir)), op.moduleCacheDir, op.buildCacheDir)
+		if err == nil && len(proxies) > 0 {
+			err = checkProxyTargets(mounts)
+		}
+		if err != nil {
+			endCheckSpan(span, err)
+			return moduleOutcome{}, false, err
+		}
+		mounts = append(mounts, proxies...)
+		extraEnv = env
+	}
 	op.owner.Containers = append(op.owner.Containers, ownedContainer{Name: name, State: stateCreationPending})
 	if err := op.writeOwner(); err != nil {
 		endCheckSpan(span, err)
