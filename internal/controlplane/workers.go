@@ -188,7 +188,7 @@ func (c *ControlPlane) readTestWriterAssignment(
 		switch outcome {
 		case testwriter.ChangedDuringJoin:
 			return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(fmt.Errorf(
-				"Files in your working folder changed while Highbay moved it to change %s; nothing was lost. Call get_test_writer_assignment again.",
+				"Your working folder or branch changed while Highbay was switching to change %s. Call get_test_writer_assignment again.",
 				owned.file.ChangeID,
 			)), "join test-writer copy")
 		case testwriter.Refused:

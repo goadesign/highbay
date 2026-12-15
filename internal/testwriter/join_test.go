@@ -414,6 +414,32 @@ func TestJoinKeepsStagedPathsAroundGeneratedFiles(t *testing.T) {
 	assert.Equal(t, "project notes", runGit(t, copy.Dir(), "show", ":eval/AGENTS_QUICKSTART.md/notes"))
 }
 
+// TestJoinKeepsStagedParentWhenHeadMoves moves the branch after Highbay
+// inspected the Story path but before Git prepares the replacement index.
+// The new tip tracks a child that would displace the staged parent.
+func TestJoinKeepsStagedParentWhenHeadMoves(t *testing.T) {
+	const story = "eval/" + designeval.StoryTestsPath
+	repo, _ := newProject(t, map[string]string{story: "package design\n"})
+	tracked := runGit(t, repo, "rev-parse", "HEAD")
+	runGit(t, repo, "rm", story)
+	runGit(t, repo, "commit", "-qm", "Remove the Story table")
+	start := runGit(t, repo, "rev-parse", "HEAD")
+	branch := TestsRole.Branch(1)
+	wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, start)
+	require.NoError(t, err)
+	staged := filepath.Join(t.TempDir(), "staged")
+	require.NoError(t, os.WriteFile(staged, []byte("only in the index\n"), 0o600))
+	blob := runGit(t, repo, "hash-object", "-w", staged)
+	runGit(t, wc.Dir(), "update-index", "--add", "--cacheinfo", "100644,"+blob+",eval/design")
+	armGitMutation(t, "reset", repo, "refs/heads/"+branch, start, tracked, "")
+	outcome, _, err := wc.Join(t.Context(), TestsRole, 2, start, "refunds")
+	assert.NoError(t, err)
+	assert.Equal(t, ChangedDuringJoin, outcome)
+	assert.Equal(t, tracked, runGit(t, repo, "rev-parse", branch))
+	assert.Equal(t, branch, runGit(t, wc.Dir(), "branch", "--show-current"))
+	assert.Equal(t, blob, runGit(t, wc.Dir(), "rev-parse", ":eval/design"))
+}
+
 // TestJoinKeepsIgnoredTesterFiles stops before installing a tracked file
 // over an ignored project file. The earlier branch must remain untouched.
 func TestJoinKeepsIgnoredTesterFiles(t *testing.T) {

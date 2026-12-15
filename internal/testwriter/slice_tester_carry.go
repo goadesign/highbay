@@ -189,7 +189,7 @@ func (w WorkingCopy) rebaseTesterWithAuthoredWork(
 		return SliceRebaseConflict, "", facts, nil
 	}
 	if hasGenerated {
-		if err := w.restoreTestsGenerated(writeCtx); err != nil {
+		if err := w.restoreTestsGenerated(writeCtx, oldHead); err != nil {
 			return 0, "", CopyFacts{}, err
 		}
 	}

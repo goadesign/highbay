@@ -3899,7 +3899,7 @@ Private checks contribute only a general reason.
 | Refusal | When |
 | --- | --- |
 | `copy_off_branch` (`409`) | The working copy has a Git operation in progress, holds uncommitted files Highbay will not move, or could not be rebased onto a new base commit without conflict; the message names the step, such as committing the service's changes or running `git rebase`. |
-| `working_copy_busy` (`409`) | Another operation is using the working copy, its files changed while Highbay moved it, or a new build started. |
+| `working_copy_busy` (`409`) | Another operation is using the working copy, its files or checked-out commit changed while Highbay switched branches, or a new build started. |
 | `working_folder_missing` (`409`) | The working folder is missing or not a directory. |
 
 ### `get_test_writer_assignment`

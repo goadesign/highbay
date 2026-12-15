@@ -491,14 +491,8 @@ func (w WorkingCopy) JoinSlice(
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
 	defer cancel()
 	if onEarlier {
-		stopped, sErr := w.recoverStoppedSwitch(writeCtx, baseCommit)
-		if sErr != nil {
-			return w.handleJoinWriteError(writeCtx, role, sErr)
-		}
-		if !stopped {
-			if cErr := w.commitLeftoversOnEarlier(writeCtx, rawBranch, changeID, joinHooks{}); cErr != nil {
-				return w.handleJoinWriteError(writeCtx, role, cErr)
-			}
+		if err := w.prepareEarlierBranch(writeCtx, role, rawBranch, baseCommit, changeID, joinHooks{}); err != nil {
+			return w.handleJoinWriteError(writeCtx, role, err)
 		}
 	}
 	var switchArgs []string
@@ -649,7 +643,7 @@ func (w WorkingCopy) restorePreparedTests(ctx context.Context, branch, head stri
 			return false, facts, nil
 		}
 	}
-	return true, facts, w.restoreTestsGenerated(ctx)
+	return true, facts, w.restoreTestsGenerated(ctx, head)
 }
 
 // AdvanceCleanSliceToCommit moves w's checked-out sliceBranch and working tree

@@ -450,7 +450,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 
 	_, err = getBuilderMaterial(cp, builder)
 	assertRefused(t, err, "working_copy_busy")
-	assert.EqualError(t, err, "Files in your working folder changed while Highbay moved it to slice shop (highbay/build-2-shop); nothing was lost. Call get_builder_assignment again.")
+	assert.EqualError(t, err, "Your working folder or branch changed while Highbay was switching to slice shop (highbay/build-2-shop). Call get_builder_assignment again.")
 	assert.Equal(t, b2, productionBuildGit(t, repo, "rev-parse", "highbay/build-2-shop"),
 		"a refused join leaves the prepared slice branch at its base")
 	assert.Equal(t, "highbay/build-1-shop", productionBuildGit(t, builderDir, "symbolic-ref", "--short", "HEAD"))

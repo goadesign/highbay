@@ -65,6 +65,10 @@ const (
 	maxGitStderr = 4 << 10
 )
 
+// errHeadMoved means a concurrent Git update changed the commit during
+// index preparation. The private index was never installed.
+var errHeadMoved = errors.New("the working copy's checked-out commit changed while preparing its index")
+
 // gitFlags prevent optional read-side index refreshes and turn off what git
 // would otherwise run on the repository's or the
 // working copy's say: hooks (a repository's core.hooksPath may name a folder
@@ -242,7 +246,7 @@ func commitTree(
 			facts.IndexLock = ""
 			return &AuthorError{Finding: workingCopyFinding(branch, facts)}
 		}
-		staged, err := stagedOnlyPaths(ctx, wc, tree)
+		staged, err := stagedOnlyPaths(ctx, wc, checkedTip, tree)
 		if err != nil {
 			return err
 		}
@@ -324,31 +328,50 @@ func publishIndex(
 	if _, err := wc.git(ctx, wc.dir, []string{"GIT_INDEX_FILE=" + index}, args...); err != nil {
 		return fmt.Errorf("prepare the working copy's index: %w", err)
 	}
-	if beforeRename != nil {
-		if err := beforeRename(); err != nil {
-			return err
-		}
+	if err := beforeRename(); err != nil {
+		return err
 	}
 	return os.Rename(index, filepath.Join(wc.gitDir, "index"))
 }
 
-// replaceIndex installs treeish as the copy's own index, and with withFiles
-// its working files too, while holding the index lock. It refuses with a
+// checkIndexHead verifies the commit used to prepare an index just before
+// publication. A ref-only Git update does not take the index lock.
+func checkIndexHead(ctx context.Context, wc WorkingCopy, expected string) error {
+	current, err := wc.requireCommit(ctx, "HEAD")
+	if err != nil {
+		return err
+	}
+	if current != expected {
+		return errHeadMoved
+	}
+	return nil
+}
+
+// replaceIndex installs the pinned tree in the copy's index and, during
+// switch recovery, its working files. Under the index lock it refuses with a
 // *stagedOnlyError, changing nothing, when the index stages an entry that
 // matches neither HEAD nor treeish.
-func replaceIndex(ctx context.Context, wc WorkingCopy, treeish string, withFiles bool) error {
+func replaceIndex(ctx context.Context, wc WorkingCopy, head, treeish string, withFiles bool) error {
 	return reserveIndex(wc, func() error {
-		staged, err := stagedOnlyPaths(ctx, wc, treeish)
+		staged, err := stagedOnlyPaths(ctx, wc, head, treeish)
 		if err != nil {
 			return err
 		}
 		if len(staged) > 0 {
 			return &stagedOnlyError{paths: staged}
 		}
+		args := []string{"read-tree", treeish}
 		if withFiles {
-			return publishIndex(ctx, wc, true, []string{"read-tree", "-u", "--reset", treeish}, nil)
+			// Recovery writes working files while preparing the private
+			// index, before the final check at index publication.
+			if err := checkIndexHead(ctx, wc, head); err != nil {
+				return err
+			}
+			args = []string{"read-tree", "-u", "--reset", treeish}
 		}
-		return publishIndex(ctx, wc, false, []string{"read-tree", treeish}, nil)
+		return publishIndex(ctx, wc, withFiles, args, func() error {
+			return checkIndexHead(ctx, wc, head)
+		})
 	})
 }
 
@@ -357,10 +380,10 @@ func replaceIndex(ctx context.Context, wc WorkingCopy, treeish string, withFiles
 // file also removes a staged file in place of its parent directory, which
 // a diff limited to the restored paths would miss.
 func resetFilesToHead(
-	ctx context.Context, wc WorkingCopy, files []string, inHead map[string]bool,
+	ctx context.Context, wc WorkingCopy, head string, files []string, inHead map[string]bool,
 ) error {
 	return reserveIndex(wc, func() error {
-		raw, err := indexChanges(ctx, wc, "HEAD")
+		raw, err := indexChanges(ctx, wc, head)
 		if err != nil {
 			return err
 		}
@@ -376,7 +399,10 @@ func resetFilesToHead(
 		if len(conflicts) > 0 {
 			return &stagedOnlyError{paths: slices.Compact(conflicts)}
 		}
-		return publishIndex(ctx, wc, true, append([]string{"--literal-pathspecs", "reset", "--quiet", "HEAD", "--"}, files...), nil)
+		args := append([]string{"--literal-pathspecs", "reset", "--quiet", head, "--"}, files...)
+		return publishIndex(ctx, wc, true, args, func() error {
+			return checkIndexHead(ctx, wc, head)
+		})
 	})
 }
 
@@ -386,8 +412,8 @@ func resetFilesToHead(
 // entries, so the caller, holding the index lock, refuses instead. Rename
 // detection is off, so a staged rename keeps both of its paths. Working files
 // are not consulted: they can change at any time.
-func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, treeish string) ([]string, error) {
-	fromHead, err := indexChanges(ctx, wc, "HEAD")
+func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, head, treeish string) ([]string, error) {
+	fromHead, err := indexChanges(ctx, wc, head)
 	if err != nil || fromHead == "" {
 		return nil, err
 	}
@@ -422,20 +448,10 @@ func indexChanges(ctx context.Context, wc WorkingCopy, treeish string) (string, 
 // its previous head commit. The index update runs under the index lock and
 // refuses with a *stagedOnlyError, before ref moves, when the index stages an
 // entry that matches neither HEAD nor the new commit.
-func commitTreeWithHook(ctx context.Context, wc WorkingCopy, ref, tree, message string,
-	afterCopyIndex func() error) (string, error) {
+func commitTreeWithHook(
+	ctx context.Context, wc WorkingCopy, ref, head, tree, message string, afterCopyIndex func() error,
+) (string, error) {
 	branch := strings.TrimPrefix(ref, "refs/heads/")
-	head, err := wc.git(ctx, wc.dir, nil, "rev-parse", "--verify", "--end-of-options", ref+"^{commit}")
-	if err != nil {
-		return "", err
-	}
-	headTree, err := wc.git(ctx, wc.dir, nil, "rev-parse", "--verify", head+"^{tree}")
-	if err != nil {
-		return "", err
-	}
-	if headTree == tree {
-		return head, nil
-	}
 	commit, err := wc.git(ctx, wc.dir, nil, "commit-tree", "--no-gpg-sign", tree, "-p", head, "-m", message)
 	if err != nil {
 		return "", fmt.Errorf("commit the working copy's changes: %w", err)
@@ -445,7 +461,7 @@ func commitTreeWithHook(ctx context.Context, wc WorkingCopy, ref, tree, message 
 		return "", err
 	}
 	if checkedOut == ref {
-		if err := replaceIndex(ctx, wc, commit, false); err != nil {
+		if err := replaceIndex(ctx, wc, head, commit, false); err != nil {
 			return "", err
 		}
 	}
