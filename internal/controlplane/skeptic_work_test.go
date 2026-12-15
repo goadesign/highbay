@@ -5,6 +5,7 @@
 package controlplane
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,6 +111,78 @@ func TestDeriveSkepticOwed(t *testing.T) {
 	require.NotNil(t, snap.owed)
 	assert.Equal(t, 1, snap.remainingOwed)
 
+}
+
+// pausedSkepticAnswerLookup holds the assignment between its wait snapshot
+// and its final response while a new proposal is saved.
+type pausedSkepticAnswerLookup struct {
+	teamServiceFixture
+	started chan struct{}
+	release chan struct{}
+}
+
+// PendingPersonAnswers lets the test advance the saved proposal before the read resumes.
+func (team *pausedSkepticAnswerLookup) PendingPersonAnswers(
+	ctx context.Context, _ string,
+) ([]*genhighbay.PersonQuestionAnswer, error) {
+	close(team.started)
+	select {
+	case <-team.release:
+		return nil, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// TestGetSkepticAssignmentServesTheCurrentRevision replaces a proposal while
+// an assignment read is between selecting work and returning it.
+func TestGetSkepticAssignmentServesTheCurrentRevision(t *testing.T) {
+	t.Parallel()
+	team := &pausedSkepticAnswerLookup{started: make(chan struct{}), release: make(chan struct{})}
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: team}})
+	guide := asCaller(studioOwner, CallerGuide)
+	design := baseStudioSystemEval()
+	design.Decisions = nil
+	first := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("1", 32), "1", design, map[string]string{
+		"docs/design/commander.md": "# Approval\nA request can wait indefinitely.\n",
+	})
+	card, err := proposeWithBriefFixture(t, cp, guide, "Require approval before rollback.", &genhighbay.ProposeChangePayload{
+		ChangeID: "chg-current-skeptic", StoryRefreshOpID: &first, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	second := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("2", 32), "2", design, map[string]string{
+		"docs/design/commander.md": "# Approval\nReject requests after they expire.\n",
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	ctx = WithPrincipal(ctx, Principal{ID: studioOwner, CallerID: "skeptic", Kind: CallerSkeptic})
+	type reply struct {
+		outcome *genhighbay.SkepticAssignmentOutcome
+		err     error
+	}
+	done := make(chan reply, 1)
+	go func() {
+		outcome, err := cp.GetSkepticAssignment(ctx)
+		done <- reply{outcome, err}
+	}()
+	select {
+	case <-team.started:
+	case <-ctx.Done():
+		t.Fatal("Skeptic read did not reach the pending-answer lookup")
+	}
+	latest, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+		RevisionNote: "Reject expired approvals", StoryRefreshOpID: &second,
+		Analysis: studioCP1RevisionAnalysis(card.Examples),
+	})
+	require.NoError(t, err)
+	require.NotEqual(t, card.RequestRevision, latest.RequestRevision)
+	close(team.release)
+	result := <-done
+	require.NoError(t, result.err)
+	review, ok := result.outcome.Work.AsReviewOwed()
+	require.True(t, ok)
+	assert.Equal(t, latest.RequestRevision, review.ReviewedRevision)
 }
 
 // TestGetSkepticAssignmentOutcomes proves the served read and the submit
