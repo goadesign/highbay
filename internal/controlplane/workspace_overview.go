@@ -376,7 +376,7 @@ func (c *ControlPlane) appendProposalRequests(
 		return nil
 	}
 	if revision.systemEval != nil {
-		refreshState, diagnostics := effectiveProposalRefreshState(revision.systemEval, revision.designCommit != "", "", "")
+		refreshState, diagnostics := effectiveProposalRefreshState(revision.systemEval, revision.designCommit != "", "", nil)
 		c.mu.RLock()
 		baseline, err := c.studioAgreementBaseline(ctx, record, revision, record.proposed != nil)
 		c.mu.RUnlock()

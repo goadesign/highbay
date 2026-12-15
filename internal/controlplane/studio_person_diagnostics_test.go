@@ -61,7 +61,7 @@ func TestStudioPersonDiagnosticsScopesServiceDocs(t *testing.T) {
 		targets(studioPersonDiagnostics(diagnostics[:4], map[string]bool{"intake": true, "commander": true}, nil)))
 }
 
-func TestStudioPersonDiagnosticsRewritesClientPackageName(t *testing.T) {
+func TestStudioPersonDiagnosticsKeepsClientPackageMessage(t *testing.T) {
 	single := &genhighbay.StudioDesignDiagnostic{
 		Code:    "client_package_name",
 		Message: `Use Prop("clientPackage", "package_name") to give the client from "commander" to "Payments Gateway" a Go package name.`,
@@ -71,10 +71,8 @@ func TestStudioPersonDiagnosticsRewritesClientPackageName(t *testing.T) {
 	}
 	person := studioPersonDiagnostics([]*genhighbay.StudioDesignDiagnostic{single}, map[string]bool{}, nil)
 	require.Len(t, person, 1)
-	assert.Equal(t, "The Architect will name the client package for Payments Gateway before agreement.", person[0].Message)
-	assert.NotContains(t, person[0].Message, "Prop(")
-	assert.Contains(t, single.Message, "Prop(",
-		"the Architect's stored diagnostic keeps the design-DSL instruction")
+	assert.Equal(t, single.Message, person[0].Message,
+		"the snapshot carries the evaluator's text; the UI writes the person's sentence from client_package")
 
 	pair := &genhighbay.StudioDesignDiagnostic{
 		Code:    "client_package_name",
@@ -85,9 +83,7 @@ func TestStudioPersonDiagnosticsRewritesClientPackageName(t *testing.T) {
 	}
 	person = studioPersonDiagnostics([]*genhighbay.StudioDesignDiagnostic{pair}, map[string]bool{}, nil)
 	require.Len(t, person, 1)
-	assert.Equal(t,
-		"The Architect will name the client packages for Deploy Controller and Deploy  Controller before agreement.",
-		person[0].Message)
+	assert.Equal(t, pair.Message, person[0].Message)
 
 	triple := &genhighbay.StudioDesignDiagnostic{
 		Code:    "client_package_name",
@@ -99,15 +95,13 @@ func TestStudioPersonDiagnosticsRewritesClientPackageName(t *testing.T) {
 	}
 	person = studioPersonDiagnostics([]*genhighbay.StudioDesignDiagnostic{triple}, map[string]bool{}, nil)
 	require.Len(t, person, 1)
-	assert.Equal(t,
-		"The Architect will name the client packages for Deploy   Controller, Deploy  Controller, and Deploy Controller before agreement.",
-		person[0].Message)
+	assert.Equal(t, triple.Message, person[0].Message)
 }
 
-// TestStudioPersonDiagnosticsNoDSLInstructions scans every person-visible
-// diagnostic across all naming failure kinds and requires that none carries
-// a design-DSL instruction, while the Architect's originals keep theirs.
-func TestStudioPersonDiagnosticsNoDSLInstructions(t *testing.T) {
+// TestStudioPersonDiagnosticsKeepsEvaluatorMessages scans every surviving
+// diagnostic across all naming failure kinds and requires that each keeps
+// the evaluator's exact message: filtering and scoping never rewrite text.
+func TestStudioPersonDiagnosticsKeepsEvaluatorMessages(t *testing.T) {
 	draftKey := "draft_flow"
 	attempted := "deploy_controller"
 	naming := func(message string, names []string, attemptedPackage *string) *genhighbay.StudioDesignDiagnostic {
@@ -140,15 +134,10 @@ func TestStudioPersonDiagnosticsNoDSLInstructions(t *testing.T) {
 	}
 	person := studioPersonDiagnostics(diagnostics, map[string]bool{"intake": true}, map[string]bool{"draft_flow": true})
 	require.Len(t, person, 7, "six naming findings plus the affected service document; the draft note stays out")
-	for _, diagnostic := range person {
-		assert.NotContains(t, diagnostic.Message, "Prop(",
-			"no person-visible diagnostic carries a design-DSL instruction: %s", diagnostic.Message)
+	for i, diagnostic := range person {
+		assert.Equal(t, diagnostics[i].Message, diagnostic.Message,
+			"surviving diagnostic %d keeps the evaluator's exact text", i)
 	}
-	assert.Equal(t, "The Architect will name a client package before agreement.", person[4].Message,
-		"a missing structured field falls back to the generic person line")
-	assert.Equal(t, "The Architect will name a client package before agreement.", person[5].Message)
-	assert.Contains(t, diagnostics[0].Message, "Prop(",
-		"the Architect's stored diagnostic keeps its instruction")
 }
 
 func TestStudioPersonDiagnosticsDropsUnfinishedFlowNotes(t *testing.T) {
@@ -205,12 +194,12 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 		revisionDecisionAssessment{},
 		studioBaseline{state: baselineEvaluated, evaluation: personTestEval(nil)},
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},
-		"", "", false,
+		"", nil, false,
 	)
 	require.Error(t, err)
-	assert.Equal(t, "The Architect will name the client package for Payments Gateway before agreement.", err.Error(),
-		"the first blocker is the person-worded naming failure")
-	assert.NotContains(t, err.Error(), "Prop(")
+	assert.Equal(t, naming.Message, err.Error(),
+		"the first blocker carries the evaluator's text unchanged")
+	assert.Contains(t, err.Error(), "Prop(")
 
 	// Readiness over the same filtered list keeps documentation blockers
 	// only for the affected service (and the index), never for untouched
@@ -228,9 +217,12 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 	require.Equal(t, "blocked", readiness.State)
 	var specTargets []string
 	for _, blocker := range readiness.Blockers {
-		assert.NotContains(t, blocker.Message, "Prop(")
-		if blocker.Kind == "missing_specification" {
+		switch blocker.Kind {
+		case "missing_specification":
 			specTargets = append(specTargets, derefStr(blocker.TargetKey))
+		case "diagnostic":
+			assert.Equal(t, naming.Message, blocker.Message,
+				"the client-package blocker carries the evaluator's text unchanged")
 		}
 	}
 	assert.Equal(t, []string{"index", "intake"}, specTargets)
@@ -248,7 +240,7 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 		revisionDecisionAssessment{},
 		studioBaseline{state: baselineEvaluated, evaluation: noFlowBaseline},
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},
-		"", "", false,
+		"", nil, false,
 	)
 	require.Error(t, err)
 	assert.Equal(t, `Service "intake" is missing docs/design/intake.md.`, err.Error(),

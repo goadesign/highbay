@@ -1396,6 +1396,9 @@ func ValidateGetStoryRefreshResultTransport(body *GetStoryRefreshResultTransport
 	if body.Diagnostics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
 	}
+	if body.ServicePlacements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_placements", "body"))
+	}
 	if body.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
 	}
@@ -1428,6 +1431,13 @@ func ValidateGetStoryRefreshResultTransport(body *GetStoryRefreshResultTransport
 	for _, e := range body.Diagnostics {
 		if e != nil {
 			if err2 := ValidateStudioDesignDiagnosticTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicePlacements {
+		if e != nil {
+			if err2 := ValidateServicePlacementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -1519,6 +1529,9 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 	}
 	if body.ServiceContracts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("service_contracts", "body"))
+	}
+	if body.NewServiceCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("new_service_code", "body"))
 	}
 	if body.PulseStreams == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("pulse_streams", "body"))
@@ -1652,6 +1665,13 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 	for _, e := range body.ServiceContracts {
 		if e != nil {
 			if err2 := ValidateStudioServiceContractTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.NewServiceCode {
+		if e != nil {
+			if err2 := ValidateServicePlacementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -2574,6 +2594,9 @@ func ValidateRefreshStoryResultTransport(body *RefreshStoryResultTransport) (err
 	if body.Diagnostics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
 	}
+	if body.ServicePlacements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_placements", "body"))
+	}
 	if body.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
 	}
@@ -2606,6 +2629,13 @@ func ValidateRefreshStoryResultTransport(body *RefreshStoryResultTransport) (err
 	for _, e := range body.Diagnostics {
 		if e != nil {
 			if err2 := ValidateStudioDesignDiagnosticTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicePlacements {
+		if e != nil {
+			if err2 := ValidateServicePlacementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -7888,6 +7918,40 @@ func ValidateServiceLaunchTransport(body *ServiceLaunchTransport) (err error) {
 	return
 }
 
+// ValidateServicePlacementTransport runs the validations defined on ServicePlacementTransport.
+func ValidateServicePlacementTransport(body *ServicePlacementTransport) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.ImplementationDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("implementation_dir", "body"))
+	}
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.ImplementationDir != nil {
+		if utf8.RuneCountInString(*body.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *body.ImplementationDir, utf8.RuneCountInString(*body.ImplementationDir), 1, true))
+		}
+	}
+	if body.CommandDir != nil {
+		if utf8.RuneCountInString(*body.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *body.CommandDir, utf8.RuneCountInString(*body.CommandDir), 1, true))
+		}
+	}
+	if body.Code != nil {
+		if !(*body.Code == "existing" || *body.Code == "new") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"existing", "new"}))
+		}
+	}
+	return
+}
+
 // ValidateServiceStartupApprovedTransport runs the validations defined on ServiceStartupApprovedTransport.
 func ValidateServiceStartupApprovedTransport(body *ServiceStartupApprovedTransport) (err error) {
 	if body.Review == nil {
@@ -9195,8 +9259,8 @@ func ValidateStudioDesignDiagnosticTransport(body *StudioDesignDiagnosticTranspo
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*body.Code == "compile_error" || *body.Code == "generation_outdated" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "generation_outdated", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if body.Line != nil {

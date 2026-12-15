@@ -14438,6 +14438,20 @@ func marshalHighbayClientPackageNamingToClientPackageNamingResponseBody(v *highb
 	return res
 }
 
+// marshalHighbayServicePlacementToServicePlacementResponseBody builds a value
+// of type *ServicePlacementResponseBody from a value of type
+// *highbay.ServicePlacement.
+func marshalHighbayServicePlacementToServicePlacementResponseBody(v *highbay.ServicePlacement) *ServicePlacementResponseBody {
+	res := &ServicePlacementResponseBody{
+		ServiceKey:        v.ServiceKey,
+		ImplementationDir: v.ImplementationDir,
+		CommandDir:        v.CommandDir,
+		Code:              v.Code,
+	}
+
+	return res
+}
+
 // marshalHighbayDraftDecisionToDraftDecisionResponseBody builds a value of
 // type *DraftDecisionResponseBody from a value of type *highbay.DraftDecision.
 func marshalHighbayDraftDecisionToDraftDecisionResponseBody(v *highbay.DraftDecision) *DraftDecisionResponseBody {

@@ -44,8 +44,6 @@ type (
 		architecture *savedArchitecture
 		// systemEval holds the evaluated 4-layer SystemEvaluation when evaluated.
 		systemEval *designeval.SystemEvaluation
-		// baseline is evaluated when an unmatched service needs a comparison.
-		baseline *proposalServiceBaseline
 		// madeFrom is the provenance read alongside that exact evaluated draft.
 		madeFrom *madeFromSnapshot
 		// revisions is the saved design order observed when evaluating the draft.
@@ -107,22 +105,20 @@ type (
 		architecture *savedArchitecture
 		// systemEval retains the evaluated 4-layer SystemEvaluation.
 		systemEval *designeval.SystemEvaluation
-		// baseline belongs to this pinned draft evaluation and can be reused
-		// when the Architect proposes its result.
-		baseline *proposalServiceBaseline
 		// listWrite identifies every persisted list change, including take recovery.
 		listWrite uint64
 		// madeFrom is the immutable list read alongside the evaluated draft.
 		madeFrom *madeFromSnapshot
 		// revisions preserves the exact earlier designs available at this refresh.
 		revisions []draftDesignRevision
-		// agreed records the last accepted service locations of the dropped build.
-		agreed map[string]importguard.ServiceLocation
 		// dropNote remains visible until a revision saves this generation.
 		dropNote bool
 		// diagnostic holds the safe failure or timeout message when state is
 		// storyRefreshStateFailed.
 		diagnostic string
+		// generationOutdated identifies a published record that needs a
+		// one-time update in the project folder.
+		generationOutdated bool
 		// cancel ends this operation's evaluation context when superseded.
 		cancel context.CancelFunc
 		// done is closed after runStoryRefresh stores this operation's final state.
@@ -131,6 +127,8 @@ type (
 )
 
 const (
+	// generationUpgradeForPerson is the next action for an older published record.
+	generationUpgradeForPerson = "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated."
 	// storyRefreshStateNone reports that no Story refresh has run yet for the
 	// owner and bound workspace in this server process.
 	storyRefreshStateNone = "none"
@@ -207,7 +205,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 	c.storyRefreshMu.Lock()
 	current := c.storyRefreshes[key]
 	if current != nil && current.matchesDraft(digest, madeFrom) &&
-		slices.Equal(current.revisions, order.revisions) && maps.Equal(current.agreed, order.agreed) &&
+		slices.Equal(current.revisions, order) &&
 		(current.state == storyRefreshStateRunning || current.state == storyRefreshStateSucceeded) {
 		state := current.state
 		c.storyRefreshMu.Unlock()
@@ -237,8 +235,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		files:          files,
 		prepared:       prepared,
 		madeFrom:       &snapshot,
-		revisions:      order.revisions,
-		agreed:         order.agreed,
+		revisions:      order,
 		listWrite:      madeFrom.Write,
 		dropNote:       showDropNote,
 	}
@@ -346,7 +343,6 @@ func (c *ControlPlane) runStoryRefresh(
 	authored, manifests := splitAuthoredAndManifests(files)
 	var repo, prefix string
 	var sysEval *designeval.SystemEvaluation
-	var baseline *proposalServiceBaseline
 	var err error
 	commit := op.madeFrom.Start.ProjectCommit
 	if commit != "" {
@@ -357,7 +353,7 @@ func (c *ControlPlane) runStoryRefresh(
 	}
 	if err == nil && sysEval.Outcome != designeval.OutcomeFailed && sysEval.ModelJSON != "" &&
 		len(sysEval.ServicePackages) > 0 {
-		baseline, err = c.resolveProposalServices(spanCtx, repo, prefix, op.madeFrom.projectCommit(), authored, sysEval, op.agreed)
+		err = c.resolveProposalServices(spanCtx, repo, prefix, op.madeFrom.projectCommit(), sysEval)
 	}
 	prepared := op.prepared
 	if err == nil && sysEval.Outcome != designeval.OutcomeFailed {
@@ -391,6 +387,7 @@ func (c *ControlPlane) runStoryRefresh(
 		op.stories = nil
 		op.systemEval = sysEval
 		op.diagnostic = storyRefreshDiagnostic(err, timeout, timedOut)
+		op.generationOutdated = !timedOut && needsGenerationUpgrade(err)
 		return
 	}
 	if sysEval.Outcome == designeval.OutcomeFailed {
@@ -405,7 +402,6 @@ func (c *ControlPlane) runStoryRefresh(
 	op.prepared = prepared
 	op.evalOutcome = sysEval.Outcome
 	op.systemEval = sysEval
-	op.baseline = baseline
 	op.designDeps = maps.Clone(sysEval.DesignDeps)
 	res := sysEval.Result
 	op.stories = cloneStorySummaries(res.Stories)
@@ -476,7 +472,6 @@ func (c *ControlPlane) adoptStoryRefresh(
 		stories:      cloneStorySummaries(op.stories),
 		architecture: op.architecture,
 		systemEval:   op.systemEval,
-		baseline:     op.baseline,
 		madeFrom:     cloneMadeFromSnapshot(op.madeFrom),
 		revisions:    slices.Clone(op.revisions),
 	}, nil
@@ -695,26 +690,28 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 	folder = filepath.Join(folder, draftFolderName)
 	if op == nil {
 		return &genhighbay.StoryRefresh{
-			State:            storyRefreshStateNone,
-			DraftFolder:      folder,
-			Stories:          []*genhighbay.StorySummary{},
-			Diagnostics:      []*genhighbay.StudioDesignDiagnostic{},
-			Decisions:        []*genhighbay.DraftDecision{},
-			DecisionRemovals: []*genhighbay.DecisionRemoval{},
-			Message:          "No Story refresh has run for this workspace yet; call refresh_story to evaluate the draft design.",
+			State:             storyRefreshStateNone,
+			DraftFolder:       folder,
+			Stories:           []*genhighbay.StorySummary{},
+			Diagnostics:       []*genhighbay.StudioDesignDiagnostic{},
+			ServicePlacements: []*genhighbay.ServicePlacement{},
+			Decisions:         []*genhighbay.DraftDecision{},
+			DecisionRemovals:  []*genhighbay.DecisionRemoval{},
+			Message:           "No Story refresh has run for this workspace yet; call refresh_story to evaluate the draft design.",
 		}
 	}
 	id := op.id
 	digest := op.snapshotDigest
 	res := &genhighbay.StoryRefresh{
-		OpID:             &id,
-		DraftFolder:      folder,
-		State:            op.state,
-		SnapshotDigest:   &digest,
-		Stories:          []*genhighbay.StorySummary{},
-		Diagnostics:      []*genhighbay.StudioDesignDiagnostic{},
-		Decisions:        []*genhighbay.DraftDecision{},
-		DecisionRemovals: []*genhighbay.DecisionRemoval{},
+		OpID:              &id,
+		DraftFolder:       folder,
+		State:             op.state,
+		SnapshotDigest:    &digest,
+		Stories:           []*genhighbay.StorySummary{},
+		Diagnostics:       []*genhighbay.StudioDesignDiagnostic{},
+		ServicePlacements: []*genhighbay.ServicePlacement{},
+		Decisions:         []*genhighbay.DraftDecision{},
+		DecisionRemovals:  []*genhighbay.DecisionRemoval{},
 	}
 	if op.evalOutcome != "" {
 		outcome := op.evalOutcome
@@ -730,6 +727,9 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 			op.id, op.snapshotDigest,
 		)
 	case storyRefreshStateSucceeded:
+		if op.systemEval != nil {
+			res.ServicePlacements = servicePlacements(op.systemEval, slices.Sorted(maps.Keys(op.systemEval.ServiceLocations)))
+		}
 		res.Stories = storySummaryItems(op.stories)
 		if len(res.Stories) == 0 {
 			res.Message = fmt.Sprintf(
@@ -807,14 +807,21 @@ func storyRefreshDiagnostic(err error, timeout time.Duration, timedOut bool) str
 		}
 		return fmt.Sprintf("Story refresh timed out after %s.", timeout)
 	}
-	var manifest *genpublish.ManifestWithoutDigestsError
-	if errors.As(err, &manifest) {
-		return manifest.Error()
+	if needsGenerationUpgrade(err) {
+		return generationUpgradeForPerson + " Tell the person to run the command and commit it. Do not run it yourself. After they commit, call update_draft and refresh_story."
 	}
 	if rest, ok := strings.CutPrefix(diag, "Code generation failed while "); ok {
 		return "Story evaluation failed while " + rest
 	}
 	return diag
+}
+
+// needsGenerationUpgrade translates both older publication records to the
+// same one-time project action while leaving interrupted writes separate.
+func needsGenerationUpgrade(err error) bool {
+	var manifest *genpublish.ManifestWithoutDigestsError
+	return errors.Is(err, importguard.ErrServiceLocationsMissing) ||
+		errors.As(err, &manifest) && manifest.IsPublished()
 }
 
 // newStoryRefreshOpID returns a 32-character lowercase hex identifier.

@@ -1693,6 +1693,9 @@ type RefreshStoryResponseBody struct {
 	// unresolved Story keys, missing C4 relationships, or compile errors); empty
 	// when none exist.
 	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
+	// Existing packages selected and locations reserved for new code, in service
+	// key order. Empty until the draft has resolved service locations.
+	ServicePlacements []*ServicePlacementResponseBody `form:"service_placements,omitempty" json:"service_placements,omitempty" xml:"service_placements,omitempty"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
 	// Standing of Decisions evaluated from this draft. Empty until evaluation
@@ -1737,6 +1740,9 @@ type GetStoryRefreshResponseBody struct {
 	// unresolved Story keys, missing C4 relationships, or compile errors); empty
 	// when none exist.
 	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
+	// Existing packages selected and locations reserved for new code, in service
+	// key order. Empty until the draft has resolved service locations.
+	ServicePlacements []*ServicePlacementResponseBody `form:"service_placements,omitempty" json:"service_placements,omitempty" xml:"service_placements,omitempty"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
 	// Standing of Decisions evaluated from this draft. Empty until evaluation
@@ -3328,6 +3334,10 @@ type GetStudioSnapshotResponseBody struct {
 	TraceTicks []*TraceTickResponseBody `form:"trace_ticks,omitempty" json:"trace_ticks,omitempty" xml:"trace_ticks,omitempty"`
 	// Per-service Contract Sheet summaries.
 	ServiceContracts []*StudioServiceContractResponseBody `form:"service_contracts,omitempty" json:"service_contracts,omitempty" xml:"service_contracts,omitempty"`
+	// Locations the proposed design reserves for the Builder to write new service
+	// code. Empty when the proposal reserves none or the snapshot describes the
+	// current or agreed design.
+	NewServiceCode []*ServicePlacementResponseBody `form:"new_service_code,omitempty" json:"new_service_code,omitempty" xml:"new_service_code,omitempty"`
 	// Declared Pulse event streams.
 	PulseStreams []*StudioPulseStreamResponseBody `form:"pulse_streams,omitempty" json:"pulse_streams,omitempty" xml:"pulse_streams,omitempty"`
 	// Declared Pulse worker pools.
@@ -13185,6 +13195,20 @@ type ClientPackageNamingResponseBody struct {
 	// Derived or attempted Go package name; absent when naming was never attempted
 	// because a clientPackage override was empty.
 	AttemptedPackage *string `form:"attempted_package,omitempty" json:"attempted_package,omitempty" xml:"attempted_package,omitempty"`
+}
+
+// ServicePlacementResponseBody is used to define fields on response body types.
+type ServicePlacementResponseBody struct {
+	// Key of the Goa service in the evaluated design.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Directory of the implementation relative to the project module.
+	ImplementationDir *string `form:"implementation_dir,omitempty" json:"implementation_dir,omitempty" xml:"implementation_dir,omitempty"`
+	// Directory of the command relative to the project module. Omitted for an
+	// implementation with no command.
+	CommandDir *string `form:"command_dir,omitempty" json:"command_dir,omitempty" xml:"command_dir,omitempty"`
+	// Whether the evaluated design uses existing code or reserves the location for
+	// new code.
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 }
 
 // DraftDecisionResponseBody is used to define fields on response body types.
@@ -35205,6 +35229,14 @@ func NewRefreshStoryStoryRefreshOK(body *RefreshStoryResponseBody) *highbay.Stor
 		}
 		v.Diagnostics[i] = unmarshalStudioDesignDiagnosticResponseBodyToHighbayStudioDesignDiagnostic(val)
 	}
+	v.ServicePlacements = make([]*highbay.ServicePlacement, len(body.ServicePlacements))
+	for i, val := range body.ServicePlacements {
+		if val == nil {
+			v.ServicePlacements[i] = nil
+			continue
+		}
+		v.ServicePlacements[i] = unmarshalServicePlacementResponseBodyToHighbayServicePlacement(val)
+	}
 	v.Decisions = make([]*highbay.DraftDecision, len(body.Decisions))
 	for i, val := range body.Decisions {
 		if val == nil {
@@ -35312,6 +35344,14 @@ func NewGetStoryRefreshStoryRefreshOK(body *GetStoryRefreshResponseBody) *highba
 			continue
 		}
 		v.Diagnostics[i] = unmarshalStudioDesignDiagnosticResponseBodyToHighbayStudioDesignDiagnostic(val)
+	}
+	v.ServicePlacements = make([]*highbay.ServicePlacement, len(body.ServicePlacements))
+	for i, val := range body.ServicePlacements {
+		if val == nil {
+			v.ServicePlacements[i] = nil
+			continue
+		}
+		v.ServicePlacements[i] = unmarshalServicePlacementResponseBodyToHighbayServicePlacement(val)
 	}
 	v.Decisions = make([]*highbay.DraftDecision, len(body.Decisions))
 	for i, val := range body.Decisions {
@@ -41997,6 +42037,14 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 		}
 		v.ServiceContracts[i] = unmarshalStudioServiceContractResponseBodyToHighbayStudioServiceContract(val)
 	}
+	v.NewServiceCode = make([]*highbay.ServicePlacement, len(body.NewServiceCode))
+	for i, val := range body.NewServiceCode {
+		if val == nil {
+			v.NewServiceCode[i] = nil
+			continue
+		}
+		v.NewServiceCode[i] = unmarshalServicePlacementResponseBodyToHighbayServicePlacement(val)
+	}
 	v.PulseStreams = make([]*highbay.StudioPulseStream, len(body.PulseStreams))
 	for i, val := range body.PulseStreams {
 		if val == nil {
@@ -45775,6 +45823,9 @@ func ValidateRefreshStoryResponseBody(body *RefreshStoryResponseBody) (err error
 	if body.Diagnostics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
 	}
+	if body.ServicePlacements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_placements", "body"))
+	}
 	if body.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
 	}
@@ -45807,6 +45858,13 @@ func ValidateRefreshStoryResponseBody(body *RefreshStoryResponseBody) (err error
 	for _, e := range body.Diagnostics {
 		if e != nil {
 			if err2 := validateStudioDesignDiagnosticResponseBody(e, "body.diagnostics[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicePlacements {
+		if e != nil {
+			if err2 := validateServicePlacementResponseBody(e, "body.service_placements[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -45840,6 +45898,9 @@ func ValidateGetStoryRefreshResponseBody(body *GetStoryRefreshResponseBody) (err
 	if body.Diagnostics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
 	}
+	if body.ServicePlacements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_placements", "body"))
+	}
 	if body.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
 	}
@@ -45872,6 +45933,13 @@ func ValidateGetStoryRefreshResponseBody(body *GetStoryRefreshResponseBody) (err
 	for _, e := range body.Diagnostics {
 		if e != nil {
 			if err2 := validateStudioDesignDiagnosticResponseBody(e, "body.diagnostics[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicePlacements {
+		if e != nil {
+			if err2 := validateServicePlacementResponseBody(e, "body.service_placements[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -49548,6 +49616,9 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	if body.ServiceContracts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("service_contracts", "body"))
 	}
+	if body.NewServiceCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("new_service_code", "body"))
+	}
 	if body.PulseStreams == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("pulse_streams", "body"))
 	}
@@ -49680,6 +49751,13 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	for _, e := range body.ServiceContracts {
 		if e != nil {
 			if err2 := validateStudioServiceContractResponseBody(e, "body.service_contracts[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.NewServiceCode {
+		if e != nil {
+			if err2 := validateServicePlacementResponseBody(e, "body.new_service_code[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -66490,8 +66568,8 @@ func ValidateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*body.Code == "compile_error" || *body.Code == "generation_outdated" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "generation_outdated", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if body.Line != nil {
@@ -66527,8 +66605,8 @@ func validateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*body.Code == "compile_error" || *body.Code == "generation_outdated" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "generation_outdated", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if body.Line != nil {
@@ -66574,6 +66652,76 @@ func validateClientPackageNamingResponseBody(body *ClientPackageNamingResponseBo
 	}
 	if body.CallingServices == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", path))
+	}
+	return
+}
+
+// ValidateServicePlacementResponseBody runs the validations defined on
+// ServicePlacement
+func ValidateServicePlacementResponseBody(body *ServicePlacementResponseBody) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.ImplementationDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("implementation_dir", "body"))
+	}
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.ImplementationDir != nil {
+		if utf8.RuneCountInString(*body.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *body.ImplementationDir, utf8.RuneCountInString(*body.ImplementationDir), 1, true))
+		}
+	}
+	if body.CommandDir != nil {
+		if utf8.RuneCountInString(*body.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *body.CommandDir, utf8.RuneCountInString(*body.CommandDir), 1, true))
+		}
+	}
+	if body.Code != nil {
+		if !(*body.Code == "existing" || *body.Code == "new") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"existing", "new"}))
+		}
+	}
+	return
+}
+
+// validateServicePlacementResponseBody checks ServicePlacement and reports
+// errors using the path supplied by its caller
+func validateServicePlacementResponseBody(body *ServicePlacementResponseBody, path string) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", path))
+	}
+	if body.ImplementationDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("implementation_dir", path))
+	}
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", path))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.ImplementationDir != nil {
+		if utf8.RuneCountInString(*body.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".implementation_dir", *body.ImplementationDir, utf8.RuneCountInString(*body.ImplementationDir), 1, true))
+		}
+	}
+	if body.CommandDir != nil {
+		if utf8.RuneCountInString(*body.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".command_dir", *body.CommandDir, utf8.RuneCountInString(*body.CommandDir), 1, true))
+		}
+	}
+	if body.Code != nil {
+		if !(*body.Code == "existing" || *body.Code == "new") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"existing", "new"}))
+		}
 	}
 	return
 }

@@ -69,6 +69,16 @@ var StorySummary = Type("StorySummary", func() {
 	Required("name", "actors", "flows")
 })
 
+// ServicePlacement tells readers where a service is implemented and started.
+var ServicePlacement = Type("ServicePlacement", func() {
+	Description("A service's resolved implementation and command in the project module. Existing code has a package link, and new code has a location reserved for the Builder.")
+	Attribute("service_key", String, "Key of the Goa service in the evaluated design.", func() { MinLength(1) })
+	Attribute("implementation_dir", String, "Directory of the implementation relative to the project module.", func() { MinLength(1) })
+	Attribute("command_dir", String, "Directory of the command relative to the project module. Omitted for an implementation with no command.", func() { MinLength(1) })
+	Attribute("code", String, "Whether the evaluated design uses existing code or reserves the location for new code.", func() { Enum("existing", "new") })
+	Required("service_key", "implementation_dir", "code")
+})
+
 // StoryRefresh reports the project owner's current Story refresh operation for the guide's draft.
 var StoryRefresh = Type("StoryRefresh", func() {
 	Description("Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and structured diagnostics; or failed with a safe diagnostic.")
@@ -83,11 +93,12 @@ var StoryRefresh = Type("StoryRefresh", func() {
 	Attribute("snapshot_digest", String, "Canonical SHA-256 digest of the draft snapshot read when this refresh started; present when state is running, succeeded, or failed.")
 	Attribute("stories", ArrayOf(StorySummary), "Evaluated domain Stories in declaration order when state is succeeded (empty when the design declares no Stories or when state is none, running, or failed).")
 	Attribute("diagnostics", ArrayOf(StudioDesignDiagnostic), "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.")
+	Attribute("service_placements", ArrayOf(ServicePlacement), "Existing packages selected and locations reserved for new code, in service key order. Empty until the draft has resolved service locations.")
 	Attribute("diagnostic", String, "Safe failure or timeout diagnostic when state is failed; omitted otherwise.")
 	Attribute("decisions", ArrayOf(DraftDecision), "Standing of Decisions evaluated from this draft. Empty until evaluation succeeds.")
 	Attribute("decision_removals", ArrayOf(DecisionRemoval), "Previously accepted choices whose removal still needs a response.")
 	Attribute("message", String, "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.")
-	Required("state", "stories", "diagnostics", "decisions", "decision_removals", "message", "draft_folder")
+	Required("state", "stories", "diagnostics", "service_placements", "decisions", "decision_removals", "message", "draft_folder")
 })
 
 // DraftCorrection is one file to correct before update_draft can bring a

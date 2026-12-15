@@ -1113,11 +1113,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	if snapshot.systemEval != nil && snapshot.madeFrom != nil && snapshot.madeFrom.projectCommit() != "" {
 		baselineCommit = snapshot.madeFrom.projectCommit()
 		var baseErr error
-		if snapshot.baseline != nil {
-			baselineEval, baselineDesign = snapshot.baseline.evaluation, snapshot.baseline.design
-		} else {
-			baselineEval, baselineDesign, baseErr = c.evaluateProjectCommitBaseline(ctx, baselineCommit)
-		}
+		baselineEval, baselineDesign, baseErr = c.evaluateProjectCommitBaseline(ctx, baselineCommit)
 		if baseErr != nil {
 			span.RecordError(baseErr)
 			span.SetStatus(codes.Error, "evaluate baseline commit for cp1 change card")

@@ -55,24 +55,34 @@ eval/                                  separate evaluation module (the Tester's)
 ```
 
 `highbay gen` and the base commits Highbay makes for a build produce the same generated files.
+
+<a id="service-placement"></a>
+
 For an adopted service, generation places clients under the existing
 implementation directory. Design evaluation reads the project's pinned Go
 package imports to locate the implementation and command before Agreement.
 For a starter that only serves health checks, the command imports the
 implementation and Highbay's listener package.
-When a project module has only design source and no earlier service inventory,
-Highbay can generate its service commands even if the design is already committed.
-When package imports leave a service unresolved, the Architect selects its
-implementation or command in the service's Model container and evaluates
-again. For example, `Prop("implementationPackage", "services/orders")`
+The Architect can name an existing implementation or command in the service's
+Model container. For example, `Prop("implementationPackage", "services/orders")`
 can name a package that a main imports together with the exact Goa service
-contract. `Prop("commandPackage", "cmd/order-api")` selects an existing
-command when several match. The build uses those locations for Builders and
-verification and checks them again if the project moves to another commit.
-After the user drops a build, a service that was agreed for Highbay
-generation can still receive a generated command if the pinned project's
-inventory omits it and there is no existing package link.
-They generate HTTP, JSON-RPC, MCP and gRPC transports; gRPC generation uses the
+contract. `Prop("commandPackage", "cmd/order-api")` selects a command when
+several match.
+
+When any existing command belongs to the project, the Architect names both
+directories for a service that has no code yet. The same rule applies to a
+populated Go module with no linked commands. The proposal shows the reserved
+locations, and the Builder writes the service and its command there. Highbay
+generates commands at its standard paths for a design-only project or one
+whose linked commands all match Highbay's published output digests.
+
+Build uses the agreed paths for Builder assignments and verification. When
+the project moves to another commit, Build checks the paths against that
+commit and asks the Architect for a revised agreement if the placement has
+changed.
+
+Build and `highbay gen` generate HTTP, JSON-RPC, MCP and gRPC transports.
+gRPC generation uses the
 pinned protobuf compiler and Go plugins that `highbay up -protobuf` installs.
 Files under `gen/` and files listed in Highbay's generation record are
 read-only for Builders. The
@@ -865,6 +875,13 @@ merged build brings them onto the user's branch, and a later build's base
 commit holds them.
 
 The control plane runs one report checker per project: it starts when the server binds the team and drains before the stores close. The Builders' copy turns (one per slot) and the Tester's working-copy turn (`ControlPlane.workingCopyTurn`) guard the working copies. With the workspace lock as the outer gate, in-process locks are always taken in this order: the Builder copy turns, the working-copy turn, the report lock, the draft lock (`ControlPlane.draftMu`, which serializes the Architect's draft and its made-from list), the card lock. A build start takes the Builder copy turns and then the working-copy turn and releases them after registering the roles, without writing tests; the Tester's marking assignment read and each report check hold the working-copy turn and write the required tests, and either can take minutes. The report lock (`ControlPlane.reportMu`) makes a newly arriving report wait while the checker confirms the build is the one it checked, records the accepted tests and saves the verdict. Git and the commands that build and run the Tester's code never run under the card lock. When a Tester-only build's tests are accepted, the control plane starts its verification itself, after releasing these locks. [Story flows and the tests a build requires](STORY_TEST_DESIGN.md) describes [the copies](STORY_TEST_DESIGN.md#the-test-writers-working-copy) and [the check and its findings](STORY_TEST_DESIGN.md#how-highbay-judges-a-report).
+
+When a Builder or Tester reads an assignment, the control plane prepares the
+reply, then reloads and validates the target under the card lock before it
+records delivery. It checks the original caller's context before publishing
+the read marker. A prepared copy, a Git base update, or a saved test verdict
+can outlive the calling request. If the call ends before delivery is
+recorded, the next live read can still get the work or notice.
 
 ### Verification runs and the live target
 

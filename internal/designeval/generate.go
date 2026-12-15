@@ -4,6 +4,8 @@ package designeval
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,11 +29,7 @@ func (e *Evaluator) Generate(ctx context.Context, snapshot ModuleSnapshot) (map[
 func (e *Evaluator) GenerateSavedProject(
 	ctx context.Context, snapshot ModuleSnapshot, inventory importguard.Inventory,
 ) (map[string][]byte, error) {
-	locations := make(map[string]importguard.ServiceLocation, len(inventory))
-	for key, service := range inventory {
-		locations[key] = service.ServiceLocation
-	}
-	return e.GenerateLocatedProject(ctx, snapshot, locations)
+	return e.GenerateLocatedProject(ctx, snapshot, inventory.Locations())
 }
 
 // GenerateLocatedProject generates contracts at the locations accepted for
@@ -58,45 +56,57 @@ func (snapshot ModuleSnapshot) HasC4ServiceDesign() bool {
 // regenerates the files that owner has asked Highbay to generate.
 func (e *Evaluator) GenerateRepository(
 	ctx context.Context, root *os.Root, snapshot ModuleSnapshot,
-) (map[string][]byte, error) {
+) (map[string][]byte, *genpublish.ManifestUpgrade, error) {
+	managed, outputs, upgrade, err := genpublish.GenerationServiceOwnership(root)
+	if err != nil {
+		return nil, nil, err
+	}
 	if !snapshot.HasC4ServiceDesign() {
-		return e.Generate(ctx, snapshot)
+		generated, err := e.Generate(ctx, snapshot)
+		return generated, upgrade, err
 	}
-	managed, err := genpublish.ManagedServiceCommands(root)
-	if err != nil {
-		return nil, err
+	raw, err := root.ReadFile(importguard.InventoryPath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, err
 	}
-	previous, err := publishedServiceKeys(root, snapshot.Files)
-	if err != nil {
-		return nil, err
+	var published map[string]importguard.ServiceLocation
+	designOnly := false
+	if err == nil {
+		inventory, err := importguard.ParseInventory(raw)
+		switch {
+		case err == nil:
+			published = inventory.Locations()
+		case errors.Is(err, importguard.ErrServiceLocationsMissing):
+			// Replace the earlier file using current packages and publication
+			// digests. The earlier format supplies no placement facts.
+		default:
+			return nil, nil, err
+		}
+	} else if upgrade == nil {
+		application, err := hasWorkingApplicationGo(root)
+		if err != nil {
+			return nil, nil, err
+		}
+		designOnly = !application
 	}
 	packages, err := ReadProjectPackages(ctx, root.Name())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	locations := make(map[string]importguard.ServiceLocation, len(managed))
-	for key := range managed {
-		locations[key] = importguard.HighbayServiceLocation(key)
+	workingDir, err := filepath.Abs(root.Name())
+	if err != nil {
+		return nil, nil, err
 	}
-	return e.generateSources(ctx, snapshot, studioGeneration{
-		composition: projectComposition, packages: packages, locations: locations, previous: previous,
+	generated, err := e.generateSources(ctx, snapshot, studioGeneration{
+		composition:  projectComposition,
+		workingDir:   workingDir,
+		priorOutputs: outputs,
+		project: &ProjectServiceLayout{
+			Packages: packages, Managed: managed, Published: published,
+			UnpublishedDesignOnly: designOnly,
+		},
 	})
-}
-
-// publishedServiceKeys reads the recorded service names without interpreting
-// an earlier inventory as proof of ownership. Before the first publication,
-// a module with application code may already implement its declared services.
-func publishedServiceKeys(root *os.Root, files map[string]string) (map[string]bool, error) {
-	keys, err := importguard.ReadInventoryKeys(root)
-	if err != nil || keys != nil {
-		return keys, err
-	}
-	for name := range files {
-		if IsApplicationGoSource(name) {
-			return AuthoredServiceKeys(files), nil
-		}
-	}
-	return map[string]bool{}, nil
+	return generated, upgrade, err
 }
 
 // generateSources holds an evaluator slot until generation releases its staged inputs.

@@ -330,11 +330,10 @@ contract files of the base commit (its `design/`, `services/*/design/`,
 `diagram/`, `diagram/design.json` and `gen/` files), render the Story table
 from the build's saved Story in place of whatever the Tester left at that
 path, and generate the module with `GenerateSuite` against those contract
-files. The Tester's version of the table never counts. Highbay does this when
-`get_test_writer_assignment` marks the assignment read while the tests are
-still `assigned`, which is the Tester's first read after a build start, and
-again at each report. A build start itself writes nothing into the Tester's
-working copy. The table is replaced by renaming a new file over it, so a
+files. The Tester's version of the table never counts. Highbay does this
+while preparing the first assignment read after a build start and again at
+each report. A build start itself writes nothing into the Tester's working
+copy. The table is replaced by renaming a new file over it, so a
 symbolic link at its path is replaced, not followed. A project whose operator
 stored verification settings for another suite keeps whatever table its test
 module last received: no Tester has work there and a report is refused, and
@@ -480,7 +479,8 @@ The Tester's read joins `.highbay-tests` to `highbay/tests-<n>`:
   progress is used as it is, and any other copy is refused with
   `copy_off_branch`.
 
-A refused read marks nothing read and moves no copy. The refusal states the
+If Git refuses to join a branch, the copy stays where it is and the
+assignment stays unread. The refusal states the
 copy's branch, the build's branch, the Git operation in progress and the
 uncommitted paths, and the goal; the worker puts its work right with git and
 reads again. When the copy's folder is missing, the read is refused with
@@ -490,9 +490,11 @@ commits, so a deleted copy loses only uncommitted work.
 
 ### Writing the required tests
 
-The read of `get_test_writer_assignment` that marks the assignment read while
-the tests are still `assigned` then writes the required tests into the copy,
-within five minutes. It generates the module with the Story table, as
+While the tests are still `assigned`, the first
+`get_test_writer_assignment` read prepares the required tests in the copy
+within five minutes. Highbay records delivery once the response is ready
+and the caller is still present. If the call ends during preparation, the
+next read can receive the saved work. Highbay generates the module with the Story table, as
 [above](#from-a-story-to-the-required-tests), then writes the table and, after
 removing any `.highbay-gen-*` staging folder that a write cut short by a
 server's death left in the test module, the generated folder. A generation

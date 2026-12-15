@@ -37482,7 +37482,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -37498,7 +37498,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -37514,7 +37514,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -37530,7 +37530,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -38978,6 +38978,23 @@ paths:
                                 head_verified: false
                                 layout_json: Aspernatur suscipit suscipit.
                                 model_json: Ut commodi vitae itaque.
+                                new_service_code:
+                                    - code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
+                                    - code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
+                                    - code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
+                                    - code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
                                 proposal_flow_keys:
                                     - Iste dolores tempore iusto debitis non.
                                     - Inventore facere.
@@ -46115,7 +46132,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -46131,7 +46148,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -46147,7 +46164,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -46157,6 +46174,15 @@ paths:
                                 eval_outcome: succeeded
                                 message: Repellat necessitatibus quia.
                                 op_id: Sunt blanditiis rerum dicta aut est.
+                                service_placements:
+                                    - code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
+                                    - code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
                                 snapshot_digest: Ullam et voluptates totam adipisci est quos.
                                 state: failed
                                 stories:
@@ -47691,7 +47717,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -47707,7 +47733,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -47717,6 +47743,19 @@ paths:
                                 eval_outcome: succeeded
                                 message: Et suscipit soluta repellat.
                                 op_id: Minus voluptas qui dicta molestiae omnis reprehenderit.
+                                service_placements:
+                                    - code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
+                                    - code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
+                                    - code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
                                 snapshot_digest: Possimus nulla ut reprehenderit.
                                 state: running
                                 stories:
@@ -73927,6 +73966,41 @@ components:
                 - listeners
                 - readiness
                 - sources
+        ServicePlacement:
+            type: object
+            properties:
+                code:
+                    type: string
+                    description: Whether the evaluated design uses existing code or reserves the location for new code.
+                    example: new
+                    enum:
+                        - existing
+                        - new
+                command_dir:
+                    type: string
+                    description: Directory of the command relative to the project module. Omitted for an implementation with no command.
+                    example: nt
+                    minLength: 1
+                implementation_dir:
+                    type: string
+                    description: Directory of the implementation relative to the project module.
+                    example: "4"
+                    minLength: 1
+                service_key:
+                    type: string
+                    description: Key of the Goa service in the evaluated design.
+                    example: gja
+                    minLength: 1
+            description: A service's resolved implementation and command in the project module. Existing code has a package link, and new code has a location reserved for the Builder.
+            example:
+                code: new
+                command_dir: nt
+                implementation_dir: "4"
+                service_key: gja
+            required:
+                - service_key
+                - implementation_dir
+                - code
         ServiceStartupReview:
             type: object
             properties:
@@ -77179,7 +77253,7 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: missing_service_doc
+                          code: incomplete_c4_notation
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -77195,7 +77269,7 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: missing_service_doc
+                          code: incomplete_c4_notation
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -77221,6 +77295,24 @@ components:
                     type: string
                     description: Identifier of the owner's current Story refresh operation for the guide's draft; present when state is running, succeeded, or failed. Pass it as story_refresh_op_id to propose_change or revise_change once state is succeeded to adopt the evaluated Story into a Change Card.
                     example: Minus voluptas qui dicta molestiae omnis reprehenderit.
+                service_placements:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ServicePlacement'
+                    description: Existing packages selected and locations reserved for new code, in service key order. Empty until the draft has resolved service locations.
+                    example:
+                        - code: new
+                          command_dir: nt
+                          implementation_dir: "4"
+                          service_key: gja
+                        - code: new
+                          command_dir: nt
+                          implementation_dir: "4"
+                          service_key: gja
+                        - code: new
+                          command_dir: nt
+                          implementation_dir: "4"
+                          service_key: gja
                 snapshot_digest:
                     type: string
                     description: Canonical SHA-256 digest of the draft snapshot read when this refresh started; present when state is running, succeeded, or failed.
@@ -78746,7 +78838,7 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: missing_service_doc
+                      code: incomplete_c4_notation
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -78762,7 +78854,7 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: missing_service_doc
+                      code: incomplete_c4_notation
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -78772,6 +78864,19 @@ components:
                 eval_outcome: succeeded
                 message: Et suscipit soluta repellat.
                 op_id: Minus voluptas qui dicta molestiae omnis reprehenderit.
+                service_placements:
+                    - code: new
+                      command_dir: nt
+                      implementation_dir: "4"
+                      service_key: gja
+                    - code: new
+                      command_dir: nt
+                      implementation_dir: "4"
+                      service_key: gja
+                    - code: new
+                      command_dir: nt
+                      implementation_dir: "4"
+                      service_key: gja
                 snapshot_digest: Possimus nulla ut reprehenderit.
                 state: running
                 stories:
@@ -80203,6 +80308,7 @@ components:
                 - state
                 - stories
                 - diagnostics
+                - service_placements
                 - decisions
                 - decision_removals
                 - message
@@ -82639,9 +82745,10 @@ components:
                 code:
                     type: string
                     description: Diagnostic category.
-                    example: missing_service_doc
+                    example: incomplete_c4_notation
                     enum:
                         - compile_error
+                        - generation_outdated
                         - unresolved_key
                         - missing_c4_edge
                         - incomplete_c4_notation
@@ -82686,7 +82793,7 @@ components:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                code: missing_service_doc
+                code: incomplete_c4_notation
                 file: Quo rerum repudiandae.
                 flow_key: ddh
                 line: 8700192173967439402
@@ -86617,7 +86724,7 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: missing_service_doc
+                          code: incomplete_c4_notation
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -86633,7 +86740,7 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: missing_service_doc
+                          code: incomplete_c4_notation
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -86649,7 +86756,7 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: missing_service_doc
+                          code: incomplete_c4_notation
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -86665,7 +86772,7 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: missing_service_doc
+                          code: incomplete_c4_notation
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -88114,6 +88221,28 @@ components:
                     type: string
                     description: Evaluated goa.design/model JSON consumed by ModelViewer, including the scope and sequence views returned on this snapshot.
                     example: Ut commodi vitae itaque.
+                new_service_code:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ServicePlacement'
+                    description: Locations the proposed design reserves for the Builder to write new service code. Empty when the proposal reserves none or the snapshot describes the current or agreed design.
+                    example:
+                        - code: new
+                          command_dir: nt
+                          implementation_dir: "4"
+                          service_key: gja
+                        - code: new
+                          command_dir: nt
+                          implementation_dir: "4"
+                          service_key: gja
+                        - code: new
+                          command_dir: nt
+                          implementation_dir: "4"
+                          service_key: gja
+                        - code: new
+                          command_dir: nt
+                          implementation_dir: "4"
+                          service_key: gja
                 proposal_flow_keys:
                     type: array
                     items:
@@ -89935,7 +90064,7 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: missing_service_doc
+                      code: incomplete_c4_notation
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -89951,7 +90080,7 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: missing_service_doc
+                      code: incomplete_c4_notation
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -89967,7 +90096,7 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: missing_service_doc
+                      code: incomplete_c4_notation
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -89983,7 +90112,7 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: missing_service_doc
+                      code: incomplete_c4_notation
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -91431,6 +91560,23 @@ components:
                 head_verified: false
                 layout_json: Aspernatur suscipit suscipit.
                 model_json: Ut commodi vitae itaque.
+                new_service_code:
+                    - code: new
+                      command_dir: nt
+                      implementation_dir: "4"
+                      service_key: gja
+                    - code: new
+                      command_dir: nt
+                      implementation_dir: "4"
+                      service_key: gja
+                    - code: new
+                      command_dir: nt
+                      implementation_dir: "4"
+                      service_key: gja
+                    - code: new
+                      command_dir: nt
+                      implementation_dir: "4"
+                      service_key: gja
                 proposal_flow_keys:
                     - Iste dolores tempore iusto debitis non.
                     - Inventore facere.
@@ -92747,6 +92893,7 @@ components:
                 - defects_to_recheck
                 - trace_ticks
                 - service_contracts
+                - new_service_code
                 - pulse_streams
                 - pulse_pools
                 - design_docs

@@ -935,6 +935,13 @@ export interface ServiceLaunch {
   sources: StartupCitation[];
 }
 
+export interface ServicePlacement {
+  code: "existing" | "new";
+  command_dir?: string;
+  implementation_dir: string;
+  service_key: string;
+}
+
 export interface ServiceStartupReview {
   commands: Record<string, string>;
   development_sources: Record<string, string[]>;
@@ -1228,7 +1235,7 @@ export interface StudioDecisionOption {
 
 export interface StudioDesignDiagnostic {
   client_package?: ClientPackageNaming;
-  code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc" | "client_package_name" | "service_location";
+  code: "compile_error" | "generation_outdated" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc" | "client_package_name" | "service_location";
   file?: string;
   flow_key?: string;
   line?: number;
@@ -1442,6 +1449,7 @@ export interface StudioSnapshot {
   head_verified: boolean;
   layout_json: string;
   model_json: string;
+  new_service_code: ServicePlacement[];
   proposal_flow_keys: string[];
   proposal_view_key?: string;
   pulse_pools: StudioPulsePool[];
@@ -8764,6 +8772,33 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ServicePlacement": {
+    "type": "object",
+    "required": [
+      "service_key",
+      "implementation_dir",
+      "code"
+    ],
+    "properties": {
+      "code": {
+        "type": "string",
+        "enum": [
+          "existing",
+          "new"
+        ]
+      },
+      "command_dir": {
+        "type": "string"
+      },
+      "implementation_dir": {
+        "type": "string"
+      },
+      "service_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ServiceStartupReview": {
     "type": "object",
     "required": [
@@ -10266,6 +10301,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "compile_error",
+          "generation_outdated",
           "unresolved_key",
           "missing_c4_edge",
           "incomplete_c4_notation",
@@ -11110,6 +11146,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "defects_to_recheck",
       "trace_ticks",
       "service_contracts",
+      "new_service_code",
       "pulse_streams",
       "pulse_pools",
       "design_docs",
@@ -11214,6 +11251,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "model_json": {
         "type": "string"
+      },
+      "new_service_code": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ServicePlacement"
+        }
       },
       "proposal_flow_keys": {
         "type": "array",

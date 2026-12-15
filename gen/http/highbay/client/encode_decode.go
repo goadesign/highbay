@@ -19276,6 +19276,20 @@ func unmarshalClientPackageNamingResponseBodyToHighbayClientPackageNaming(v *Cli
 	return res
 }
 
+// unmarshalServicePlacementResponseBodyToHighbayServicePlacement builds a
+// value of type *highbay.ServicePlacement from a value of type
+// *ServicePlacementResponseBody.
+func unmarshalServicePlacementResponseBodyToHighbayServicePlacement(v *ServicePlacementResponseBody) *highbay.ServicePlacement {
+	res := &highbay.ServicePlacement{
+		ServiceKey:        *v.ServiceKey,
+		ImplementationDir: *v.ImplementationDir,
+		CommandDir:        v.CommandDir,
+		Code:              *v.Code,
+	}
+
+	return res
+}
+
 // unmarshalDraftDecisionResponseBodyToHighbayDraftDecision builds a value of
 // type *highbay.DraftDecision from a value of type *DraftDecisionResponseBody.
 func unmarshalDraftDecisionResponseBodyToHighbayDraftDecision(v *DraftDecisionResponseBody) *highbay.DraftDecision {

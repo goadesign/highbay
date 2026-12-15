@@ -112,6 +112,20 @@ func (s testWriterWorkSnapshot) needsOutcomeRead() bool {
 		(s.kind == genhighbay.TestWriterWorkKindCouldNotRun || s.kind == genhighbay.TestWriterWorkKindDropped)
 }
 
+// needsDelivery reports that this result has a cycle still owed to the Tester.
+// A waiting result does not acknowledge an assignment or verdict.
+func (s testWriterWorkSnapshot) needsDelivery() bool {
+	switch s.kind {
+	case genhighbay.TestWriterWorkKindAssigned, genhighbay.TestWriterWorkKindFindings,
+		genhighbay.TestWriterWorkKindReported, genhighbay.TestWriterWorkKindAccepted,
+		genhighbay.TestWriterWorkKindCouldNotRun, genhighbay.TestWriterWorkKindDropped,
+		genhighbay.TestWriterWorkKindReplaced:
+		return !s.cycle.read || s.needsOutcomeRead()
+	default:
+		return false
+	}
+}
+
 // fingerprint names the outcome's facts so serving can tell whether the
 // build moved while it read material. It is compared only inside one call
 // and never leaves the server.
@@ -235,16 +249,9 @@ func (c *ControlPlane) deriveTestWriterWork(
 	c.mu.RLock()
 	state, err := c.cards.loadProjectBuilds()
 	var provenance madeFromRecord
-	var hasProvenance bool
+	var hasProvenance, owned bool
 	if err == nil {
-		provenance, hasProvenance, err = c.cards.loadMadeFrom()
-	}
-	owned := true
-	if current := state.Current; err == nil && current != nil {
-		var record storedChangeCard
-		var found bool
-		record, found, err = c.cards.load(current.ChangeID)
-		owned = found && record.owner == principal.ID
+		provenance, hasProvenance, owned, err = c.testWriterWorkInputs(state, principal)
 	}
 	c.mu.RUnlock()
 	if err != nil {
@@ -254,6 +261,19 @@ func (c *ControlPlane) deriveTestWriterWork(
 		return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindNoWork}, nil
 	}
 	return c.testWriterWorkAt(ctx, workspace, state, provenance, hasProvenance)
+}
+
+// testWriterWorkInputs reads the drop record and checks that the caller may
+// see the current build. The caller holds the card lock.
+func (c *ControlPlane) testWriterWorkInputs(
+	state projectBuilds, principal Principal,
+) (provenance madeFromRecord, hasProvenance, owned bool, err error) {
+	provenance, hasProvenance, err = c.cards.loadMadeFrom()
+	if err != nil || state.Current == nil {
+		return provenance, hasProvenance, err == nil, err
+	}
+	record, found, err := c.cards.load(state.Current.ChangeID)
+	return provenance, hasProvenance, found && record.owner == principal.ID, err
 }
 
 // testWriterWorkAt first offers service startup when the open target needs a
@@ -361,8 +381,8 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	defer span.End()
 	snap, err := c.waitForTestWriterWork(ctx, principal)
 	if err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return nil, err
+		if cancelErr := ctx.Err(); cancelErr != nil {
+			return nil, cancelErr
 		}
 		return nil, recordBuildError(span, err, "derive test writer work")
 	}
@@ -407,6 +427,9 @@ func (c *ControlPlane) serveTestWriterWork(
 		if snap.carriesAssignment() {
 			read, err := c.readTestWriterAssignment(ctx, snap.cycle)
 			if err != nil {
+				if cancelErr := ctx.Err(); cancelErr != nil {
+					return nil, cancelErr
+				}
 				next, deriveErr := c.deriveTestWriterWork(ctx, principal)
 				if deriveErr == nil && next.fingerprint() != snap.fingerprint() {
 					snap = next
@@ -416,89 +439,83 @@ func (c *ControlPlane) serveTestWriterWork(
 			}
 			if read.work.carriesAssignment() {
 				read.assignment.RuntimeUpdate = snap.runtimeUpdate
-				return read.work.outcome(read.assignment), nil
 			}
-			// Preparation or a concurrent report may have changed the outcome.
-			// Serve the saved state through the usual outcome-only path.
-			snap = read.work
+			return read.work.outcome(read.assignment), nil
 		}
-		switch snap.kind {
-		case genhighbay.TestWriterWorkKindReported, genhighbay.TestWriterWorkKindAccepted,
-			genhighbay.TestWriterWorkKindCouldNotRun, genhighbay.TestWriterWorkKindDropped,
-			genhighbay.TestWriterWorkKindReplaced:
-			// A dropped or could_not_run outcome served for the first time
-			// also records that this outcome was served, so its repeats
-			// wait (see waiting) even when the material was read earlier.
-			needsOutcomeRead := snap.needsOutcomeRead()
-			if !snap.cycle.read || needsOutcomeRead {
-				marked, err := c.markTestWriterCycleRead(snap.cycle, needsOutcomeRead)
+		if snap.needsDelivery() {
+			marked, err := c.markTestWriterCycleRead(ctx, snap, principal)
+			if err != nil {
+				return nil, err
+			}
+			if !marked {
+				next, err := c.deriveTestWriterWork(ctx, principal)
 				if err != nil {
 					return nil, err
 				}
-				if !marked {
-					next, err := c.deriveTestWriterWork(ctx, principal)
-					if err != nil {
-						return nil, err
-					}
-					snap = next
-					continue
-				}
+				snap = next
+				continue
 			}
-			return snap.outcome(nil), nil
-		default:
-			return snap.outcome(nil), nil
+		} else if err := ctx.Err(); err != nil {
+			return nil, err
 		}
+		return snap.outcome(nil), nil
 	}
 	return nil, genhighbay.MakeWorkingCopyBusy(errors.New(
 		"Your test work changed while Highbay was reading it; call get_test_writer_assignment again."))
 }
 
-// markTestWriterCycleRead records that this session read the cycle's
-// outcome; outcome additionally records that a dropped or could_not_run
-// outcome was served. It reports false when the cycle's build is no
-// longer the saved one, so the caller re-derives instead of marking the
-// wrong cycle.
-func (c *ControlPlane) markTestWriterCycleRead(cycle testerCycleSnapshot, outcome bool) (bool, error) {
+// finishTestWriterRead records the exact outcome prepared while the server
+// still holds admission and the working copy turn. A stale result is refused
+// so the serving read can derive the outcome that superseded it.
+func (c *ControlPlane) finishTestWriterRead(
+	ctx context.Context, principal Principal, work *testWriterWorkSnapshot,
+) error {
+	if !work.carriesAssignment() && !work.needsDelivery() {
+		return ctx.Err()
+	}
+	marked, err := c.markTestWriterCycleRead(ctx, *work, principal)
+	if err != nil {
+		return err
+	}
+	if !marked {
+		return genhighbay.MakeWorkingCopyBusy(errors.New(
+			"Highbay changed your test work; call get_test_writer_assignment again.",
+		))
+	}
+	work.cycle.outcomeRead = work.cycle.outcomeRead || work.needsOutcomeRead()
+	work.cycle.read = true
+	return nil
+}
+
+// markTestWriterCycleRead reloads the selected outcome as part of delivering
+// it. A dropped or failed outcome is recorded independently of its material.
+// When the saved outcome changed, the caller derives the new one.
+func (c *ControlPlane) markTestWriterCycleRead(
+	ctx context.Context, served testWriterWorkSnapshot, principal Principal,
+) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if cycle.finishedIndex >= 0 {
-		state, err := c.cards.loadProjectBuilds()
-		if err != nil {
-			return false, err
-		}
-		if cycle.finishedIndex >= len(state.Finished) {
-			return false, nil
-		}
-		build := &state.Finished[cycle.finishedIndex]
-		if build.ChangeID != cycle.changeID || !build.StartedAt.Equal(cycle.startedAt) {
-			return false, nil
-		}
-		if build.TestWriterRead && (!outcome || build.TestWriterOutcomeRead) {
-			return true, nil
-		}
-		build.TestWriterRead = true
-		if outcome {
-			build.TestWriterOutcomeRead = true
-		}
-		return true, c.cards.saveProjectBuilds(state)
-	}
-	current, found, err := c.cards.loadOpenBuild()
+	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
 		return false, err
 	}
-	if !found || current.ChangeID != cycle.changeID || !current.StartedAt.Equal(cycle.startedAt) ||
-		current.RequestRevision != cycle.revision || current.ReportNumber != cycle.report ||
-		current.TestWriter.State != cycle.state || !current.TestWriter.CheckedAt.Equal(cycle.checkedAt) {
+	provenance, hasProvenance, owned, err := c.testWriterWorkInputs(state, principal)
+	if err != nil || !owned {
+		return false, err
+	}
+	latest := c.testWriterWork(state, provenance, hasProvenance)
+	if served.fingerprint() != latest.fingerprint() {
 		return false, nil
 	}
-	if current.TestWriter.Read && (!outcome || current.TestWriter.OutcomeRead) {
-		return true, nil
+	var delivery assignmentDelivery
+	outcome := latest.needsOutcomeRead()
+	if cycle := latest.cycle; cycle.finishedIndex >= 0 {
+		delivery = finishedTesterDelivery{build: &state.Finished[cycle.finishedIndex], outcome: outcome}
+	} else {
+		delivery = testerDelivery{tester: &state.Current.TestWriter, outcome: outcome}
 	}
-	current.TestWriter.Read = true
-	if outcome {
-		current.TestWriter.OutcomeRead = true
-	}
-	return true, c.cards.saveOpenBuild(current)
+	_, err = c.commitAssignmentDelivery(ctx, state, delivery)
+	return err == nil, err
 }
 
 // outcome builds the served result for one snapshot: exactly one

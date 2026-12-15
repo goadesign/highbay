@@ -238,6 +238,43 @@ func (c *ControlPlane) saveSliceConflicts(saved buildFile, service string, gener
 	return nil
 }
 
+// saveSliceBase records where Git moved a slice, even when the original
+// caller has left. It neither marks the assignment read nor clears its
+// repair notice. A replacement build or slice never inherits these facts.
+func (c *ControlPlane) saveSliceBase(
+	expected buildFile, slot int, service string, generation int,
+) (buildFile, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	state, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return buildFile{}, err
+	}
+	if state.Current == nil || !sameBuilderTarget(*state.Current, expected) {
+		return buildFile{}, builderAssignmentChanged()
+	}
+	current := state.Current
+	active, err := c.activeBuildFound(*current, true)
+	if err != nil {
+		return buildFile{}, err
+	}
+	index := activeSliceIndexForSlot(*current, slot)
+	if !active || index < 0 || current.Slices[index].ServiceKey != service ||
+		current.BaseGeneration != generation {
+		return buildFile{}, builderAssignmentChanged()
+	}
+	slice := &current.Slices[index]
+	if slice.BaseGeneration < generation {
+		slice.BaseGeneration = generation
+		slice.PendingBaseGen = nil
+		slice.ConflictPaths = nil
+		if err := c.cards.saveProjectBuilds(state); err != nil {
+			return buildFile{}, err
+		}
+	}
+	return *current, nil
+}
+
 // allSlicesCheckedAt reports whether every slice in saved is "checked" at
 // saved.BaseGeneration.
 func allSlicesCheckedAt(saved buildFile) bool {
@@ -579,6 +616,12 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 		}
 	}
 
+	if rebasedGen > sl.BaseGeneration {
+		if _, err := c.saveSliceBase(owned.file, slot, sl.ServiceKey, rebasedGen); err != nil {
+			return builderAssignmentRead{}, recordBuildError(span, err, "save slice base")
+		}
+	}
+
 	prefix, err := filepath.Rel(copyRoot, folder)
 	if err != nil {
 		return builderAssignmentRead{}, recordBuildError(span, err, "resolve the Builder module")
@@ -594,7 +637,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	}
 
 	c.mu.Lock()
-	held, err := c.workerOwnedBuild(principal, changeID)
+	held, state, err := c.loadWorkerBuild(principal, changeID)
 	if err != nil {
 		c.mu.Unlock()
 		return builderAssignmentRead{}, recordBuildError(span, err, "load build")
@@ -616,28 +659,19 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 		c.mu.Unlock()
 		return builderAssignmentRead{}, recordBuildError(span, err, "read Builder agreements")
 	}
-	changed := held.file.consumeBuilderCopyResume(owned.file, slot)
 	curSlice := &held.file.Slices[curIdx]
-	if !curSlice.Read || curSlice.RepairNoticeKind != "" {
-		curSlice.Read = true
-		curSlice.RepairNoticeKind = ""
-		changed = true
-	}
-	if rebasedGen > curSlice.BaseGeneration {
-		curSlice.BaseGeneration = rebasedGen
-		curSlice.PendingBaseGen = nil
-		curSlice.ConflictPaths = nil
-		changed = true
-	}
-	if !held.file.Builder.Read && allActiveSlicesRead(held.file) {
-		held.file.Builder.Read = true
-		changed = true
+	state.Current = &held.file
+	changed, err := c.commitAssignmentDelivery(ctx, state, studioBuilderDelivery{
+		build: &held.file, before: owned.file, index: curIdx, slot: slot,
+	})
+	if err != nil {
+		c.mu.Unlock()
+		if ctx.Err() != nil {
+			return builderAssignmentRead{}, err
+		}
+		return builderAssignmentRead{}, recordBuildError(span, err, "save build")
 	}
 	if changed {
-		if err := c.cards.saveOpenBuild(held.file); err != nil {
-			c.mu.Unlock()
-			return builderAssignmentRead{}, recordBuildError(span, err, "save build")
-		}
 		span.AddEvent("slice assignment read")
 	}
 	c.mu.Unlock()
@@ -745,7 +779,7 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 	if refusal := saved.builderCopyReviewRefusal(slot); refusal != nil {
 		return builderReadyCopy{}, refusal
 	}
-	if !sl.Read && sl.PendingBaseGen == nil {
+	if !sl.Read {
 		return builderReadyCopy{}, genhighbay.MakeAssignmentUnread(fmt.Errorf(
 			"You have not read slice %s on change %s. Call get_builder_assignment without arguments before %s.",
 			sl.ServiceKey, saved.ChangeID, operation,
@@ -798,23 +832,11 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 			if rebaseErr := c.rebaseActiveSliceCopy(work, wc, role, saved, sl, targetGen, oldBase, targetBase, operation); rebaseErr != nil {
 				return builderReadyCopy{}, rebaseErr
 			}
-			c.mu.Lock()
-			cur, curFound, loadErr := c.cards.loadOpenBuild()
-			if loadErr == nil {
-				if active, actErr := c.activeBuildFound(cur, curFound); actErr == nil && active && cur.AttemptID == saved.AttemptID {
-					if idx := activeSliceIndexForSlot(cur, slot); idx >= 0 && cur.Slices[idx].ServiceKey == sl.ServiceKey {
-						cur.Slices[idx].BaseGeneration = targetGen
-						cur.Slices[idx].PendingBaseGen = nil
-						cur.Slices[idx].ConflictPaths = nil
-						cur.Slices[idx].Read = true
-						cur.Slices[idx].RepairNoticeKind = ""
-						if saveErr := c.cards.saveOpenBuild(cur); saveErr == nil {
-							held.file = cur
-						}
-					}
-				}
+			updated, err := c.saveSliceBase(saved, slot, sl.ServiceKey, targetGen)
+			if err != nil {
+				return builderReadyCopy{}, err
 			}
-			c.mu.Unlock()
+			held.file = updated
 		}
 	}
 

@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -634,10 +635,16 @@ func observedBuildMerge(taking genhighbay.BuildDisposition) *buildMerge {
 	return &buildMerge{TargetID: string(merged.TargetID), RunID: merged.RunID}
 }
 
-// saveProjectBuilds atomically saves target acceptance and agreement
-// placement. On a directory-sync error the process can see the new record
-// but its survival across a crash is uncertain. Callers hold the card lock.
+// saveProjectBuilds saves project-owned facts even if their original caller
+// has left. Callers hold the card lock.
 func (s *cardStore) saveProjectBuilds(state projectBuilds) error {
+	return s.commitProjectBuilds(context.Background(), state)
+}
+
+// commitProjectBuilds stages a complete record and atomically publishes it
+// while ctx is live. On a directory-sync error the new record is visible,
+// but its survival across a crash is uncertain. Callers hold the card lock.
+func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds) error {
 	if s.lock == nil {
 		return errCardsClosed
 	}
@@ -669,6 +676,9 @@ func (s *cardStore) saveProjectBuilds(state projectBuilds) error {
 		err = errors.Join(err, f.Close())
 	}
 	if err == nil {
+		if cancelErr := ctx.Err(); cancelErr != nil {
+			return errors.Join(cancelErr, os.Remove(staging))
+		}
 		err = os.Rename(staging, filepath.Join(s.dir, openBuildRecordFile))
 	}
 	if err != nil {
