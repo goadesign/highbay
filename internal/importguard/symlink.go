@@ -60,7 +60,7 @@ const (
 // module-relative paths (or ctx.Err() on cancellation) so callers can display
 // them without leaking host directories.
 func CheckSymlinks(ctx context.Context, root *os.Root) error {
-	checker := newSymlinkChecker(ctx, root)
+	validate := NewSymlinkValidator(ctx, root)
 	var failed error
 	walkErr := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
 		if ctxErr := ctx.Err(); ctxErr != nil {
@@ -73,7 +73,7 @@ func CheckSymlinks(ctx context.Context, root *os.Root) error {
 			return fs.SkipDir
 		}
 		if entry.Type()&fs.ModeSymlink != 0 {
-			if err := checker.validate(name); err != nil {
+			if err := validate(name); err != nil {
 				failed = err
 				return fs.SkipAll
 			}
@@ -87,6 +87,13 @@ func CheckSymlinks(ctx context.Context, root *os.Root) error {
 		return walkErr
 	}
 	return nil
+}
+
+// NewSymlinkValidator lets a module reader apply the same link rules during
+// its own walk. Each call checks a module-relative link using confined metadata
+// reads. The reader keeps root open and uses the validator for one walk.
+func NewSymlinkValidator(ctx context.Context, root *os.Root) func(string) error {
+	return newSymlinkChecker(ctx, root).validate
 }
 
 // newSymlinkChecker constructs one per-operation symlink validator for root.

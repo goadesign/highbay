@@ -25,13 +25,15 @@ func TestReadModuleSnapshotReadsOnlyTheModulesOwnRegularFiles(t *testing.T) {
 	write("design/design_test.go", "package design\n")
 	write("design/notes.md", "notes")
 	write("internal/x/x.go", "package x\n// raw bytes \xff\xfe preserved for local preview/diff\n")
+	write("tools/format.sh", "#!/bin/sh\nexit 0\n")
+	require.NoError(t, os.Symlink("format.sh", filepath.Join(root, "tools", "format")))
 	write("nested/go.mod", "module example.com/nested\n")
 	write("nested/n.go", "package nested\n")
 	write(".git/config", "")
 	write("vendor/v/v.go", "package v\n")
 	write("testdata/t/t.go", "package t\n")
 
-	files, err := designeval.ReadModuleSnapshot(root)
+	files, err := designeval.ReadModuleSnapshot(t.Context(), root)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{
 		"go.mod":           "module example.com/design\r\n",
@@ -68,7 +70,7 @@ func TestReadModuleSnapshotRejectsSymbolicLinks(t *testing.T) {
 			require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/design\n"), 0o600))
 			target, err := link(root)
 			require.NoError(t, err)
-			_, err = designeval.ReadModuleSnapshot(target)
+			_, err = designeval.ReadModuleSnapshot(t.Context(), target)
 			assert.ErrorContains(t, err, "symbolic link")
 		})
 	}
@@ -95,7 +97,7 @@ func TestReadModuleSnapshotConfinesReadsToOpenedRoot(t *testing.T) {
 		require.NoError(t, os.RemoveAll(filepath.Join(dir, "design")))
 		require.NoError(t, os.Symlink(outsideDir, filepath.Join(dir, "design")))
 
-		_, err = designeval.ReadModuleSnapshotFromRoot(dir, root)
+		_, err = designeval.ReadModuleSnapshotFromRoot(t.Context(), dir, root)
 		require.ErrorContains(t, err, "symbolic link")
 	})
 
@@ -112,7 +114,7 @@ func TestReadModuleSnapshotConfinesReadsToOpenedRoot(t *testing.T) {
 
 		fifoPath := filepath.Join(dir, "design", "fifo.go")
 		require.NoError(t, syscall.Mkfifo(fifoPath, 0o600))
-		files, err := designeval.ReadModuleSnapshotFromRoot(dir, root)
+		files, err := designeval.ReadModuleSnapshotFromRoot(t.Context(), dir, root)
 		require.NoError(t, err)
 		assert.NotContains(t, files, "design/fifo.go")
 	})
@@ -134,7 +136,7 @@ func TestReadModuleSnapshotConfinesReadsToOpenedRoot(t *testing.T) {
 		require.NoError(t, os.MkdirAll(filepath.Join(dir, "design"), 0o750))
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/replaced\n"), 0o600))
 
-		files, err := designeval.ReadModuleSnapshotFromRoot(dir, root)
+		files, err := designeval.ReadModuleSnapshotFromRoot(t.Context(), dir, root)
 		require.NoError(t, err)
 		assert.Equal(t, map[string]string{
 			"go.mod":           "module example.com/original\n",

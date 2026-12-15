@@ -1,6 +1,7 @@
 package designeval
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -19,6 +20,7 @@ import (
 	"golang.org/x/mod/modfile"
 
 	"github.com/goadesign/highbay/internal/gomod"
+	"github.com/goadesign/highbay/internal/importguard"
 )
 
 var (
@@ -95,30 +97,38 @@ func OpenModuleRoot(dir string) (string, *os.Root, error) {
 // ReadModuleSnapshot reads the module rooted at dir into a design snapshot:
 // its go.mod, go.sum and every non-test .go file, keyed by slash-separated
 // path relative to dir. Hidden, vendor and testdata directories and nested
-// modules are skipped. A symbolic link at dir or anywhere in the module is an
-// error, and both directory inspection and regular-file reads go through one
-// os.Root handle opened on dir, so a replaced parent directory cannot escape
-// dir. Raw file bytes are preserved as read for local preview and diff.
-func ReadModuleSnapshot(dir string) (files map[string]string, err error) {
+// modules are skipped. The module root must be a real directory. The walker
+// checks symbolic links against the module's Go input and containment rules
+// and leaves them out of the snapshot. The opened root confines reads, which
+// preserve the original file bytes for local preview and diff.
+func ReadModuleSnapshot(ctx context.Context, dir string) (files map[string]string, err error) {
 	cleanDir, root, err := OpenModuleRoot(dir)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	return ReadModuleSnapshotFromRoot(cleanDir, root)
+	return ReadModuleSnapshotFromRoot(ctx, cleanDir, root)
 }
 
 // ReadModuleSnapshotFromRoot walks root and reads its module snapshot files
 // relative to root. cleanDir is used only to format diagnostic paths.
-func ReadModuleSnapshotFromRoot(cleanDir string, root *os.Root) (map[string]string, error) {
+func ReadModuleSnapshotFromRoot(
+	ctx context.Context, cleanDir string, root *os.Root,
+) (map[string]string, error) {
 	files := map[string]string{}
+	validateLink := importguard.NewSymlinkValidator(ctx, root)
 	err := fs.WalkDir(root.FS(), ".", func(rel string, d fs.DirEntry, walkErr error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if walkErr != nil {
 			return walkErr
 		}
 		if d.Type()&fs.ModeSymlink != 0 {
-			return fmt.Errorf("%s is a symbolic link; a design snapshot holds only regular files",
-				filepath.Join(cleanDir, filepath.FromSlash(rel)))
+			if err := validateLink(rel); err != nil {
+				return fmt.Errorf("%s is a symbolic link: %w", filepath.Join(cleanDir, filepath.FromSlash(rel)), err)
+			}
+			return nil
 		}
 		if d.IsDir() {
 			if shouldSkipSnapshotDir(root, ".", rel, d.Name()) {

@@ -38,7 +38,7 @@ func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, guardFindings)
 
-	allSysFiles, err := ReadModuleSnapshotFromRoot(sysDir, sysRoot)
+	allSysFiles, err := ReadModuleSnapshotFromRoot(t.Context(), sysDir, sysRoot)
 	require.NoError(t, err)
 	closureFiles := make(map[string]string)
 	for rel, content := range allSysFiles {
@@ -70,7 +70,7 @@ func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, string(wantTable), string(gotTable))
 
-	evalFiles, err := ReadModuleSnapshotFromRoot(evalDir, evalRoot)
+	evalFiles, err := ReadModuleSnapshotFromRoot(t.Context(), evalDir, evalRoot)
 	require.NoError(t, err)
 	suiteEval, err := testEvaluator.EvaluateSuite(t.Context(), base, evalFiles)
 	require.NoError(t, err)

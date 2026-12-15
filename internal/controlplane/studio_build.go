@@ -812,7 +812,7 @@ func (c *ControlPlane) generateStudioBase(
 			}
 		}
 	}
-	files, err := designeval.ReadModuleSnapshotFromRoot(stageModuleDir, stageRoot)
+	files, err := designeval.ReadModuleSnapshotFromRoot(ctx, stageModuleDir, stageRoot)
 	if err != nil {
 		return "", fmt.Errorf("read staged base module snapshot: %w", err)
 	}

@@ -267,13 +267,13 @@ func (runtime projectRuntime) preview(args []string, w, stderr io.Writer) (err e
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected arguments %q", fs.Args())
 	}
-	snapshot, root, err := openEvaluationModule(*dir)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	snapshot, root, err := openEvaluationModule(ctx, *dir)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	ev, err := runtime.newLocalEvaluator(*dir)
 	if err != nil {
 		return err
@@ -319,18 +319,18 @@ func (runtime projectRuntime) diff(args []string) (err error) {
 	if *oldDir == "" || *newDir == "" {
 		return errors.New("--old-dir and --new-dir are required")
 	}
-	old, oldRoot, err := openEvaluationModule(*oldDir)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	old, oldRoot, err := openEvaluationModule(ctx, *oldDir)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, oldRoot.Close()) }()
-	next, newRoot, err := openEvaluationModule(*newDir)
+	next, newRoot, err := openEvaluationModule(ctx, *newDir)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, newRoot.Close()) }()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	ev, err := runtime.newLocalEvaluator(*oldDir, *newDir)
 	if err != nil {
 		return err
@@ -355,12 +355,12 @@ func (runtime projectRuntime) diff(args []string) (err error) {
 
 // openEvaluationModule holds the same local root for the main snapshot and
 // any directory replacement the evaluator must stream from it.
-func openEvaluationModule(dir string) (designeval.ModuleSnapshot, *os.Root, error) {
+func openEvaluationModule(ctx context.Context, dir string) (designeval.ModuleSnapshot, *os.Root, error) {
 	cleanDir, root, err := designeval.OpenModuleRoot(dir)
 	if err != nil {
 		return designeval.ModuleSnapshot{}, nil, err
 	}
-	files, err := designeval.ReadModuleSnapshotFromRoot(cleanDir, root)
+	files, err := designeval.ReadModuleSnapshotFromRoot(ctx, cleanDir, root)
 	if err != nil {
 		return designeval.ModuleSnapshot{}, nil, errors.Join(err, root.Close())
 	}

@@ -36,6 +36,8 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected arguments %q", fs.Args())
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	cleanDir, root, err := designeval.OpenModuleRoot(*dir)
 	if err != nil {
 		return err
@@ -53,13 +55,11 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 			err = errors.Join(err, closeErr)
 		}
 	}()
-	files, err := designeval.ReadModuleSnapshotFromRoot(cleanDir, root)
+	files, err := designeval.ReadModuleSnapshotFromRoot(ctx, cleanDir, root)
 	if err != nil {
 		return err
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	parent := localSuiteParent(files["go.mod"])
 	roots := []string{cleanDir}
 	if parent != "" {

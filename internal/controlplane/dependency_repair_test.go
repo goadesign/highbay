@@ -60,10 +60,15 @@ var _ = Service("orders", func() {
 	// Repositories may label web assets for their source browser.
 	const attributes = "web/.gitattributes"
 	const metadata = "*.css linguist-generated=false\n"
+	const script = "tools/format.sh"
+	const scriptLink = "tools/format"
 	starting[attributes] = metadata
+	starting[script] = "#!/bin/sh\nexit 0\n"
 	writeWorkspaceFiles(t, module, starting)
+	require.NoError(t, os.Symlink(filepath.Base(script), filepath.Join(module, scriptLink)))
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
-	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/go.sum", "backend/"+file, "backend/"+attributes)
+	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/go.sum", "backend/"+file,
+		"backend/"+attributes, "backend/"+script, "backend/"+scriptLink)
 	adoptionTestGit(t, repo, "commit", "-m", "Commit starting design")
 	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	fixture := &teamServiceFixture{}
@@ -192,7 +197,7 @@ var _ = Service("orders", func() {
 	writeWorkspaceFiles(t, folder, map[string]string{file: corrected})
 	root, err := os.OpenRoot(folder)
 	require.NoError(t, err)
-	files, err := designeval.ReadModuleSnapshotFromRoot(folder, root)
+	files, err := designeval.ReadModuleSnapshotFromRoot(t.Context(), folder, root)
 	require.NoError(t, err)
 	generated, err := cp.evaluator.GenerateRepository(t.Context(), root, designeval.ModuleSnapshot{
 		Files: files, Source: designeval.SourceFromRoot(root),
@@ -227,6 +232,9 @@ var _ = Service("orders", func() {
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestRepairState("merged"), merged.State)
 	assert.Equal(t, head, genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD")))
+	link, err := os.Readlink(filepath.Join(module, scriptLink))
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Base(script), link)
 	studio, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{})
 	require.NoError(t, err)
 	assert.Nil(t, studio.DependencyFloorBlock)
