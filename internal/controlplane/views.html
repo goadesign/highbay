@@ -707,6 +707,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --dock-preferred-height: initial;
     --dock-opening-height: initial;
     --dock-resize-minimum: 180px;
+    --dock-terminal-minimum: 252px;
+    --dock-maximum: min(75dvh, calc(100dvh - var(--topbar-h) - 48px));
     --split-left: 440fr;
     --split-right: 560fr;
     --ease-standard: cubic-bezier(.2, 0, 0, 1);
@@ -1305,6 +1307,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     overflow: hidden;
   }
   .highbay-terminal-host {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
     inline-size: 100%;
     block-size: 100%;
   }
@@ -1969,7 +1974,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-direction: column;
     block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-default-height)));
     min-block-size: 0;
-    max-block-size: min(75dvh, calc(100dvh - var(--topbar-h) - 48px));
+    max-block-size: var(--dock-maximum);
     border-block-start: 1px solid var(--border-strong);
     background: var(--surface);
     box-shadow: var(--shadow-dock);
@@ -1977,6 +1982,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .ui-dock[hidden] {
     display: none;
+  }
+  .ui-dock[data-terminal] {
+    --dock-resize-minimum: var(--dock-terminal-minimum);
+    block-size: var(--dock-preferred-height, var(--dock-default-height));
+    min-block-size: min(var(--dock-resize-minimum), var(--dock-maximum));
   }
   .ui-dock[data-expanded=true] {
     block-size: calc(100dvh - var(--topbar-h));
@@ -44338,8 +44348,8 @@ event.button !== 0 || drag !== void 0 || size4 === void 0 || (event.preventDefau
 onKeyDown: (event) => {
 if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key) || size4 === void 0) return;
 event.preventDefault();
-let pixels = event.key === "Home" ? size4.minimum : event.key === "End" ? size4.maximum : size4.height + (event.key === "ArrowUp" ? 24 : -24);
-commitHeight(boundedDockHeight(pixels, size4));
+let pixels = event.key === "Home" ? size4.minimum : event.key === "End" ? size4.maximum : size4.height + (event.key === "ArrowUp" ? 24 : -24), height2 = boundedDockHeight(pixels, size4);
+height2 !== size4.height && commitHeight(height2);
 }
 }
 ),

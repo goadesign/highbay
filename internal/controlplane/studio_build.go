@@ -702,14 +702,19 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 				return "", nil, err
 			}
 			project.Selections = combined.ServiceSelections
-			resolved, _, issues := designeval.ResolveProjectServiceLocations(combined.ServicePackages, project)
+			resolved, newCode, issues := designeval.ResolveProjectServiceLocations(combined.ServicePackages, project)
 			if len(issues) > 0 {
 				return "", nil, buildLocationError(issues)
 			}
-			if locations != nil && !maps.Equal(locations, resolved) {
-				return "", nil, genhighbay.MakeDesignChangedOutside(errors.New(
-					"The project's service locations changed after Agreement. " + buildRevisionAction,
-				))
+			if locations != nil {
+				if err := missingAgreedServicesError(revision.systemEval.NewServiceCode, newCode); err != nil {
+					return "", nil, err
+				}
+				if !maps.Equal(locations, resolved) {
+					return "", nil, genhighbay.MakeDesignChangedOutside(errors.New(
+						"The project's service locations changed after Agreement. " + buildRevisionAction,
+					))
+				}
 			}
 			locations = resolved
 		}
@@ -730,6 +735,26 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		previous, authored, manifests, agreedAssets, locations, number, generation,
 	)
 	return commit, affected, err
+}
+
+// missingAgreedServicesError distinguishes a removed service from a service
+// the Agreement already reserved as new code. Put the cause and recovery
+// before the names so they survive the saved Build reason's length limit.
+func missingAgreedServicesError(agreedNewCode, newCode []string) error {
+	var missing []string
+	for _, key := range newCode {
+		if !slices.Contains(agreedNewCode, key) {
+			missing = append(missing, key)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	reason := fmt.Sprintf(
+		"The project commit is missing agreed code for existing services (%d affected). %s The affected services are %s.",
+		len(missing), buildRevisionAction, strings.Join(missing, ", "),
+	)
+	return genhighbay.MakeDesignChangedOutside(errors.New(boundReason(reason)))
 }
 
 // buildLocationError keeps the matching packages when they fit in the saved

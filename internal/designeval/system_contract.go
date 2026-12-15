@@ -85,6 +85,10 @@ type (
 		// ServicePackages holds the generator's exact imports during evaluation.
 		ServicePackages map[string]string `json:"-"`
 
+		// WorkerAgentPackages holds the exact generated agent roots for worker
+		// placement during proposal or Build evaluation.
+		WorkerAgentPackages map[string][]string `json:"-"`
+
 		// ServiceSelections disambiguates existing packages in the evaluated Model.
 		ServiceSelections map[string]ProjectServiceSelection `json:"-"`
 
@@ -464,6 +468,12 @@ func (e *Evaluator) EvaluateSystem(
 	for _, service := range res.Services {
 		if service.ContractImport != "" {
 			out.ServicePackages[service.ServiceKey] = service.ContractImport
+		}
+		if len(service.AgentImports) > 0 {
+			if out.WorkerAgentPackages == nil {
+				out.WorkerAgentPackages = make(map[string][]string)
+			}
+			out.WorkerAgentPackages[service.ServiceKey] = service.AgentImports
 		}
 	}
 	return out, nil
