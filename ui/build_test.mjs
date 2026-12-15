@@ -1,5 +1,6 @@
 // These tests exercise the failure consumer from both the unmodified generated
 // server contract and authored schemas for additional composition cases.
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import fs from "node:fs";
@@ -13283,6 +13284,130 @@ test("contracts empty line follows whether the design was checked", async () => 
       assert.ok(text.includes(line), JSON.stringify(over) + " shows: " + line);
       assert.equal(rootElement.querySelector('input[placeholder="Filter contracts…"]'), null, "no filter box"); // eslint-disable-line
     } finally { await cleanup(); }
+  }
+});
+
+// The generated views.html must stay mergeable: two branches that change
+// disjoint parts of ui/src have to merge their bundles without conflicts.
+// Line breaks alone were not enough while esbuild minified identifiers:
+// adding one early symbol renumbered later symbols across the bundle
+// (measured: 2,498 changed views.html lines for a two-line addition), so
+// any two UI changes conflicted on views.html. Production builds keep
+// identifiers unminified; each case below builds the real bundle from a
+// temp copy of the workspace, merges two single-edit variants against the
+// base views.html with git merge-file, and bounds how many views.html
+// lines the edit churns. The bounds are the standing proof: flipping
+// minifyIdentifiers back on breaks them (a mid-bundle new function alone
+// churns 138 lines). Case 3 measures the residual scope-hoist cascade: a
+// colliding top-level name early in the bundle still renumbers the later
+// definitions of that name (54 lines), bounded here rather than zero.
+// Case 4 is the failure the setting exists for: two branches each add a
+// new top-level function, one early (roles.ts) and one late
+// (walk-view.tsx). With identifier minification on, the early addition
+// renames everything after it, so both sides rewrite the same later
+// lines and git merge-file reports conflicts; with it off the merge is
+// clean. The test also asserts the temp workspace build (whose
+// node_modules is a symlink into this checkout) is byte-identical to the
+// committed views.html: esbuild's per-module path headers named resolved
+// paths, so builds through a symlinked node_modules used to differ by
+// checkout; build.mjs now drops those headers.
+test("views.html merges disjoint UI edits without conflicts or identifier cascades", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "views-merge-test-"));
+  try {
+    const uiDir = path.join(tmp, "ui");
+    fs.mkdirSync(path.join(tmp, "internal", "controlplane"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "gen", "http"), { recursive: true });
+    fs.cpSync(dirname, uiDir, {
+      recursive: true,
+      filter: (src) => !src.includes(`${path.sep}node_modules${path.sep}`) && path.basename(src) !== "node_modules",
+    });
+    fs.symlinkSync(path.join(dirname, "node_modules"), path.join(uiDir, "node_modules"), "dir");
+    fs.symlinkSync(openApiPath, path.join(tmp, "gen", "http", "openapi3.json"));
+    fs.symlinkSync(path.join(dirname, "..", "go.mod"), path.join(tmp, "go.mod"));
+    const viewsPath = path.join(tmp, "internal", "controlplane", "views.html");
+    const briefPath = path.join(uiDir, "src/features/brief/brief-view.tsx");
+    const walkPath = path.join(uiDir, "src/features/walk/walk-view.tsx");
+    const rolesPath = path.join(uiDir, "src/domain/roles.ts");
+    const pristine = new Map([
+      [briefPath, fs.readFileSync(briefPath, "utf8")],
+      [walkPath, fs.readFileSync(walkPath, "utf8")],
+      [rolesPath, fs.readFileSync(rolesPath, "utf8")],
+    ]);
+    const restore = () => {
+      for (const [file, text] of pristine) fs.writeFileSync(file, text);
+    };
+    const build = () => {
+      try {
+        execFileSync("node", [path.join(uiDir, "build.mjs")], { cwd: uiDir, stdio: "pipe" });
+      } catch (e) {
+        assert.fail(`bundle build failed:\n${e.stderr?.toString() ?? e.message}`);
+      }
+      return fs.readFileSync(viewsPath, "utf8");
+    };
+    const replaceOnce = (text, from, to) => {
+      const i = text.indexOf(from);
+      assert.ok(i >= 0 && text.indexOf(from, i + 1) < 0, `edit anchor must occur exactly once: ${from}`);
+      return text.slice(0, i) + to + text.slice(i + from.length);
+    };
+    const changedLines = (files) => {
+      const [a, b] = files;
+      try {
+        execFileSync("git", ["diff", "--no-index", "--numstat", a, b], { encoding: "utf8" });
+        return 0;
+      } catch (e) {
+        const fields = (e.stdout?.toString() ?? "").trim().split("\t");
+        return fields.length >= 2 ? Number(fields[0]) + Number(fields[1]) : -1;
+      }
+    };
+    const merge = (base, a, b, label, maxChurnA, maxChurnB) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "views-merge-"));
+      try {
+        const [fa, fb, fc] = ["a.html", "base.html", "b.html"].map((n) => path.join(dir, n));
+        fs.writeFileSync(fa, a);
+        fs.writeFileSync(fb, base);
+        fs.writeFileSync(fc, b);
+        const churnA = changedLines([fb, fa]);
+        const churnB = changedLines([fb, fc]);
+        try {
+          execFileSync("git", ["merge-file", fa, fb, fc], { encoding: "utf8" });
+        } catch {
+          // merge-file writes conflict markers into fa and exits nonzero.
+        }
+        const conflicts = (fs.readFileSync(fa, "utf8").match(/^<<<<<<< /gm) ?? []).length;
+        t.diagnostic(`${label}: conflicts=${conflicts} churnA=${churnA} churnB=${churnB}`);
+        assert.equal(conflicts, 0, `${label}: disjoint edits must merge without conflicts`);
+        assert.ok(churnA <= maxChurnA, `${label}: edit A churned ${churnA} views.html lines (bound ${maxChurnA})`);
+        assert.ok(churnB <= maxChurnB, `${label}: edit B churned ${churnB} views.html lines (bound ${maxChurnB})`);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    const briefTextEdit = (text) => replaceOnce(text, "hasn’t been opened yet", "hasn’t been read yet");
+    const walkTextEdit = (text) => replaceOnce(text, 'aria-label="Walk the design"', 'aria-label="Walk through the design"');
+    const appended = (name) => (text) =>
+      `${text}\nfunction ${name}() { return 1; }\nglobalThis.__viewsMerge${name} = ${name};\n`;
+    const variant = (edits) => {
+      restore();
+      for (const [file, edit] of edits) fs.writeFileSync(file, edit(pristine.get(file)));
+      return build();
+    };
+
+    const base = build();
+    const committed = fs.readFileSync(path.join(dirname, "..", "internal", "controlplane", "views.html"), "utf8");
+    assert.equal(base, committed,
+      "bundle built through a symlinked node_modules must equal the committed views.html (no resolved-path headers)");
+    const walkVariant = variant([[walkPath, walkTextEdit]]);
+    merge(base, variant([[briefPath, briefTextEdit]]), walkVariant,
+      "case1 disjoint text edits", 20, 20);
+    merge(base, variant([[briefPath, appended("mergeProofAddedFunction")]]), walkVariant,
+      "case2 new top-level function vs text edit", 20, 20);
+    merge(base, variant([[rolesPath, appended("isRecord")]]), walkVariant,
+      "case3 colliding early isRecord vs text edit", 120, 20);
+    merge(base, variant([[rolesPath, appended("mergeProofRolesFunction")]]),
+      variant([[walkPath, appended("mergeProofWalkFunction")]]),
+      "case4 early and late new top-level functions", 20, 20);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
