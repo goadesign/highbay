@@ -5162,20 +5162,30 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
         if (viewport.width === 1440 && before.dockTop !== undefined) {
           const gripReady = await until(tab, "document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip') !== null");
           if (!gripReady.timed_out) {
-            const dockHeightBefore = await evaluate(tab, "document.querySelector('.ui-dock:not([hidden])')?.getBoundingClientRect().height ?? 0");
+            // Resize the dock either way it can move (it may already sit
+            // at its maximum height), prove the pane still ends above
+            // it, then put the height back.
+            const sendArrow = async (key, code, virtualKeyCode) => {
+              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: virtualKeyCode }, tab.sessionId);
+              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: virtualKeyCode }, tab.sessionId);
+            };
+            const dockHeight = "document.querySelector('.ui-dock:not([hidden])')?.getBoundingClientRect().height ?? 0";
+            const dockHeightBefore = await evaluate(tab, dockHeight);
             await evaluate(tab, `document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip')?.focus(), true`);
-            for (let i = 0; i < 3; i++) {
-              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 }, tab.sessionId);
-              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 }, tab.sessionId);
+            let restoreArrow = null;
+            for (let i = 0; i < 3; i++) await sendArrow("ArrowUp", "ArrowUp", 38);
+            if ((await until(tab, `${dockHeight} > ${dockHeightBefore} + 40`)).timed_out) {
+              for (let i = 0; i < 3; i++) await sendArrow("ArrowDown", "ArrowDown", 40);
+              if ((await until(tab, `${dockHeight} < ${dockHeightBefore} - 40`)).timed_out) {
+                throw new Error("answer-receipt: resizing the Agents dock by keyboard did not change its height");
+              }
+              restoreArrow = ["ArrowUp", "ArrowUp", 38];
+            } else {
+              restoreArrow = ["ArrowDown", "ArrowDown", 40];
             }
-            if ((await until(tab, `document.querySelector('.ui-dock:not([hidden])')?.getBoundingClientRect().height > ${dockHeightBefore} + 40`)).timed_out) {
-              throw new Error("answer-receipt: growing the Agents dock by keyboard did not resize it");
-            }
-            await checkOverlayGeometry("with the Agents dock grown at 1440px");
-            for (let i = 0; i < 3; i++) {
-              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 }, tab.sessionId);
-              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 }, tab.sessionId);
-            }
+            await checkOverlayGeometry("with the Agents dock resized at 1440px");
+            for (let i = 0; i < 3; i++) await sendArrow(...restoreArrow);
+            await until(tab, `${dockHeight} >= ${dockHeightBefore} - 40 && ${dockHeight} <= ${dockHeightBefore} + 40`);
           }
         }
       }
