@@ -119,17 +119,25 @@ func isolatedCommitChanges(
 // separate Go module: below a directory with its own go.mod at base. The
 // selected module's tests never run that module's tests, so a repair or
 // cleanup may import it but never change it. Approval applies the same rule to
-// the candidate's saved paths, so the approval control and action always agree.
-// One Git query reads exactly the go.mod paths that could own a changed path.
-// Any answer other than a file or an absent path fails the check.
+// the candidate's saved paths, so the approval control and action always agree;
+// a saved path that is not a valid module-relative path fails the check. One
+// Git query reads exactly the go.mod paths that could own a changed path, and
+// any answer other than a file or an absent path fails the check.
 func separateModulePath(
 	ctx context.Context, repo, prefix string, base genhighbay.RepositoryCommit, paths []string,
 ) (file, module string, err error) {
 	var dirs, manifests []string
-	seen := make(map[string]bool)
+	firstFile := make(map[string]string)
 	for _, name := range paths {
-		for dir := path.Dir(name); dir != "." && !seen[dir]; dir = path.Dir(dir) {
-			seen[dir] = true
+		if !fs.ValidPath(name) || name == "." {
+			return "", "", genhighbay.MakeUnprocessable(fmt.Errorf(
+				"the candidate lists %q, which is not a path in the selected module; discard it and start again", name))
+		}
+		for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+			if _, seen := firstFile[dir]; seen {
+				break
+			}
+			firstFile[dir] = name
 			dirs = append(dirs, dir)
 			manifests = append(manifests, string(base)+":"+path.Join(prefix, dir, "go.mod"))
 		}
@@ -146,24 +154,18 @@ func separateModulePath(
 	if len(records) != len(dirs) {
 		return "", "", errors.New("Git returned an incomplete list of module manifests")
 	}
-	roots := make(map[string]bool, len(dirs))
 	for i, dir := range dirs {
 		switch records[i] {
 		case "blob":
-			roots[dir] = true
+			if file == "" {
+				file, module = firstFile[dir], dir
+			}
 		case manifests[i] + " missing":
 		default:
 			return "", "", fmt.Errorf("Git returned an unexpected entry for %q", path.Join(dir, "go.mod"))
 		}
 	}
-	for _, name := range paths {
-		for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
-			if roots[dir] {
-				return name, dir, nil
-			}
-		}
-	}
-	return "", "", nil
+	return file, module, nil
 }
 
 // repairFileCategory is shared by the reviewed change list and selection of

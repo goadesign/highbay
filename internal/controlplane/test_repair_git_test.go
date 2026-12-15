@@ -95,4 +95,11 @@ func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
 			assert.NotEmpty(t, changes)
 		})
 	}
+
+	// Approval reads these paths from a saved candidate. A path that is not
+	// module-relative fails the check instead of reaching the Git query.
+	for _, saved := range []string{"/tools/tool.go", "/", "../outside.go", "tools//tool.go", "tools/", "", "."} {
+		_, _, err := separateModulePath(t.Context(), repo, "backend", base, []string{"service.go", saved})
+		assert.ErrorContains(t, err, "not a path in the selected module", "saved path %q", saved)
+	}
 }
