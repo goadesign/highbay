@@ -359,7 +359,7 @@ func TestSkepticAssignmentAndAskPersonSubjectNameOldestOwedChange(t *testing.T) 
 func TestGetSkepticAssignmentNoWorkIsBare(t *testing.T) {
 	t.Parallel()
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
-	cp.assignmentWait, cp.assignmentPoll = 10*time.Second, 5*time.Millisecond
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 
 	outcome, err := cp.GetSkepticAssignment(asCaller(studioOwner, CallerSkeptic))
 	require.NoError(t, err)

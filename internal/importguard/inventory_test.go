@@ -7,10 +7,16 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// An incomplete inventory provides no ownership data.
+// Report every invalid location in service order, including a shared
+// directory only once. An incomplete inventory provides no ownership data.
 func TestParseInventoryRejectsMissingServiceLocation(t *testing.T) {
-	inventory, err := ParseInventory([]byte(`{"intake":{"service_package":"gen/intake","generated":[],"clients":[]}}`))
-	assert.ErrorContains(t, err, `invalid implementation directory "" for service "intake"`)
+	inventory, err := ParseInventory([]byte(`{
+		"intake":{"service_package":"gen/intake","generated":[],"clients":[]},
+		"billing":{"service_package":"gen/billing","composition":"project","implementation_dir":"shared","command_dir":"cmd/billing","generated":[],"clients":[]},
+		"alerts":{"service_package":"gen/alerts","composition":"project","implementation_dir":"shared","command_dir":"cmd/alerts","generated":[],"clients":[]}
+	}`))
+	assert.EqualError(t, err, InventoryPath+`: services "alerts" and "billing" share shared
+invalid implementation directory "" for service "intake"`)
 	assert.Nil(t, inventory)
 }
 
