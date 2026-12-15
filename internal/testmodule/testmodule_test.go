@@ -85,6 +85,15 @@ func TestSweepStaleSyntheticVersions(t *testing.T) {
 	markerOnly := "v0.99.0-test-cp.555-0123456789abcdef"
 	writeAt(filepath.Join(modVerDir, markerOnly+".ownerlock"), time.Now())
 
+	// Mixed ages: stale data from an older publication but a fresh owner
+	// file (a new helper armed its lock for this version after the data
+	// was written, or the marker is simply newer). The newest age wins,
+	// so the version survives until the marker itself ages out.
+	mixed := "v0.99.0-test-cp.666-0123456789abcdef"
+	writeAt(filepath.Join(modVerDir, mixed+".info"), stale)
+	mixedTree := makeTree(mixed, stale)
+	writeAt(filepath.Join(modVerDir, mixed+".ownerlock"), time.Now())
+
 	// Neighboring prefixed version these helpers never created.
 	neighbor := "v0.99.0-test-cp-tools"
 	writeAt(filepath.Join(modVerDir, neighbor+".info"), stale)
@@ -122,14 +131,29 @@ func TestSweepStaleSyntheticVersions(t *testing.T) {
 	assert.FileExists(t, filepath.Join(modVerDir, ownerless+".info"), "version with no owner file is unproven and survives")
 	assert.DirExists(t, ownerlessTree)
 	assert.FileExists(t, filepath.Join(modVerDir, markerOnly+".ownerlock"), "fresh lock-only marker survives")
+	assert.FileExists(t, filepath.Join(modVerDir, mixed+".info"), "fresh owner file protects stale data")
+	assert.DirExists(t, mixedTree)
 
 	// Once the owner is gone (lock released, owner file left behind as a
-	// dead publisher leaves it), the same stale version is abandoned and
-	// the next sweep removes it as a unit.
+	// dead publisher leaves it) and its marker has aged past the cutoff,
+	// the same stale version is abandoned and the next sweep removes it
+	// as a unit.
 	require.NoError(t, release(false))
+	require.NoError(t, os.Chtimes(filepath.Join(modVerDir, live+".ownerlock"), stale, stale))
 	require.NoError(t, SweepStaleSyntheticVersions(cache, "v0.99.0-test-cp", time.Hour))
 	_, err = os.Stat(filepath.Join(modVerDir, live+".info"))
 	assert.ErrorIs(t, err, os.ErrNotExist)
 	_, err = os.Stat(liveTree)
+	assert.ErrorIs(t, err, os.ErrNotExist)
+
+	// Eventual cleanup: once the mixed version's owner file ages past the
+	// cutoff too, the next sweep removes the whole version.
+	require.NoError(t, os.Chtimes(filepath.Join(modVerDir, mixed+".ownerlock"), stale, stale))
+	require.NoError(t, SweepStaleSyntheticVersions(cache, "v0.99.0-test-cp", time.Hour))
+	_, err = os.Stat(filepath.Join(modVerDir, mixed+".info"))
+	assert.ErrorIs(t, err, os.ErrNotExist)
+	_, err = os.Stat(mixedTree)
+	assert.ErrorIs(t, err, os.ErrNotExist)
+	_, err = os.Stat(filepath.Join(modVerDir, mixed+".ownerlock"))
 	assert.ErrorIs(t, err, os.ErrNotExist)
 }
