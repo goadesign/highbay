@@ -65,9 +65,25 @@ jobs:
       - name: Prepare the complete native compiler closure on a cold producer
         if: steps.compiler-cache.outputs.build-hit != 'true' || steps.compiler-cache.outputs.modules-hit != 'true'
         run: |
+          # Tests that replace Highbay with this checkout build generated
+          # evaluators with candidate build flags (designeval.GoEnv). Those
+          # evaluators import the verify packages below and the libraries
+          # their generated services use.
+          if [ "$RUNNER_OS" = macOS ]; then
+            # A few package compiles each need 2-3 GB, and three at once
+            # exceed the macOS runner's memory, so compile two at a time.
+            export GOFLAGS=-p=2
+            # No pull request job reads these entries on macOS. Main-branch
+            # and scheduled readers compile the services' libraries themselves.
+            candidate_packages=(./verify/candidate ./verify/service ./verify/suite ./verify/targetprompt)
+          else
+            # Pull request designeval jobs read these entries here, including
+            # the libraries the generated services use.
+            candidate_packages=(./...)
+          fi
           go run ./.github/scripts/modprime </dev/null
           bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -count=1 -run '^$' -- ./... </dev/null
-          CGO_ENABLED=0 go build -trimpath -buildvcs=false ./... </dev/null
+          CGO_ENABLED=0 go build -trimpath -buildvcs=false "${candidate_packages[@]}" </dev/null
           go build -o "$RUNNER_TEMP/goa-cache-primer" goa.design/goa/v3/cmd/goa </dev/null
           # Nested modules select their own dependency versions and test
           # profiles. Root ./... never visits these compilation closures.
