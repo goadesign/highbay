@@ -2,15 +2,19 @@
 package controlplane
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"path"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/repoclass"
 )
 
@@ -96,7 +100,7 @@ func isolatedCommitChanges(
 		default:
 			return nil, errors.New("Git returned an unknown file change")
 		}
-		if change != "deleted" && (path.Base(name) == "go.work" || (name != "go.mod" && path.Base(name) == "go.mod")) {
+		if change != "deleted" && (path.Base(name) == "go.work" || (name != "go.mod" && strings.EqualFold(path.Base(name), "go.mod"))) {
 			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("this commit cannot introduce or alter a module boundary at %q", name))
 		}
 		changes = append(changes, &genhighbay.RepairFileChange{
@@ -120,52 +124,118 @@ func isolatedCommitChanges(
 // selected module's tests never run that module's tests, so a repair or
 // cleanup may import it but never change it. Approval applies the same rule to
 // the candidate's saved paths, so the approval control and action always agree;
-// a saved path that is not a valid module-relative path fails the check. One
-// Git query reads exactly the go.mod paths that could own a changed path, and
-// any answer other than a file or an absent path fails the check.
+// a saved list that is empty or holds a path that is not a valid
+// module-relative path fails the check before any Git query.
 func separateModulePath(
 	ctx context.Context, repo, prefix string, base genhighbay.RepositoryCommit, paths []string,
 ) (file, module string, err error) {
-	var dirs, manifests []string
-	firstFile := make(map[string]string)
+	if len(paths) == 0 {
+		return "", "", genhighbay.MakeUnprocessable(errors.New("the candidate lists no changed files; discard it and start again"))
+	}
+	nested := false
 	for _, name := range paths {
 		if !fs.ValidPath(name) || name == "." {
 			return "", "", genhighbay.MakeUnprocessable(fmt.Errorf(
 				"the candidate lists %q, which is not a path in the selected module; discard it and start again", name))
 		}
-		for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
-			if _, seen := firstFile[dir]; seen {
-				break
-			}
-			firstFile[dir] = name
-			dirs = append(dirs, dir)
-			manifests = append(manifests, string(base)+":"+path.Join(prefix, dir, "go.mod"))
-		}
+		nested = nested || path.Dir(name) != "."
 	}
-	if len(dirs) == 0 {
+	if !nested {
 		return "", "", nil
 	}
-	raw, err := runGitReadInput(ctx, repo, strings.Join(manifests, "\x00")+"\x00",
-		"cat-file", "--batch-check=%(objecttype)", "-Z")
-	if err != nil {
+	roots, err := nestedModuleRoots(ctx, repo, prefix, base)
+	if err != nil || len(roots) == 0 {
 		return "", "", err
 	}
-	records := strings.Split(strings.TrimSuffix(string(raw), "\x00"), "\x00")
-	if len(records) != len(dirs) {
-		return "", "", errors.New("Git returned an incomplete list of module manifests")
-	}
-	for i, dir := range dirs {
-		switch records[i] {
-		case "blob":
-			if file == "" {
-				file, module = firstFile[dir], dir
+	for _, name := range paths {
+		for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+			if root, found := roots[foldPath(dir)]; found {
+				return name, root, nil
 			}
-		case manifests[i] + " missing":
-		default:
-			return "", "", fmt.Errorf("Git returned an unexpected entry for %q", path.Join(dir, "go.mod"))
 		}
 	}
-	return file, module, nil
+	return "", "", nil
+}
+
+// nestedModuleRoots lists the directories below the selected module that hold
+// their own go.mod file at commit. Go treats a directory as a module root when
+// it can stat dir/go.mod as a file, so a file spelled Go.Mod counts on a
+// case-insensitive volume and a directory named go.mod does not. The result is
+// keyed by foldPath, so a changed path spelled in another letter case still
+// finds the module such a volume would put it in. Git streams the module's
+// file list and only manifest entries are kept.
+func nestedModuleRoots(
+	ctx context.Context, repo, prefix string, commit genhighbay.RepositoryCommit,
+) (map[string]string, error) {
+	work, cancel := context.WithCancel(ctx)
+	defer cancel()
+	module := strings.TrimSuffix(prefix, "/")
+	args := []string{"ls-tree", "-r", "-z", "--full-tree", string(commit)}
+	if module != "" {
+		args = append(args, "--", module+"/")
+	}
+	cmd := gitread.Command(work, repo, args...)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	stderr := &cappedBuffer{limit: gitReadMaxStderr}
+	cmd.Stderr = stderr
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	roots, readErr := readNestedManifests(bufio.NewReader(stdout), module)
+	if readErr != nil {
+		cancel()
+	}
+	waitErr := cmd.Wait()
+	switch {
+	case ctx.Err() != nil:
+		return nil, fmt.Errorf("list module files: %w", ctx.Err())
+	case readErr != nil:
+		return nil, readErr
+	case waitErr != nil:
+		return nil, fmt.Errorf("list module files: %w: %s", waitErr, stderr.buf.String())
+	}
+	return roots, nil
+}
+
+// readNestedManifests reads `git ls-tree -r -z` entries one at a time and
+// keeps each file named go.mod, in any letter case, below the module root.
+func readNestedManifests(entries *bufio.Reader, module string) (map[string]string, error) {
+	roots := make(map[string]string)
+	for {
+		entry, err := entries.ReadString(0)
+		if err == io.EOF && entry == "" {
+			return roots, nil
+		}
+		if err != nil {
+			return nil, errors.New("Git returned an incomplete list of module files")
+		}
+		meta, name, found := strings.Cut(strings.TrimSuffix(entry, "\x00"), "\t")
+		fields := strings.Fields(meta)
+		if module != "" && found {
+			name, found = strings.CutPrefix(name, module+"/")
+		}
+		if !found || len(fields) != 3 {
+			return nil, errors.New("Git returned an invalid module file entry")
+		}
+		if dir := path.Dir(name); fields[1] == "blob" && dir != "." && strings.EqualFold(path.Base(name), "go.mod") {
+			roots[foldPath(dir)] = dir
+		}
+	}
+}
+
+// foldPath maps every spelling of a path that differs only in letter case to
+// one key, using the simple case folding of strings.EqualFold.
+func foldPath(name string) string {
+	return strings.Map(func(r rune) rune {
+		least := r
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			least = min(least, f)
+		}
+		return least
+	}, name)
 }
 
 // repairFileCategory is shared by the reviewed change list and selection of

@@ -167,9 +167,16 @@ func (c *ControlPlane) requireRepairApproval(ctx context.Context, repair testRep
 	if err := requireCleanRepairWorktree(ctx, worktree); err != nil {
 		return err
 	}
-	paths := make([]string, len(repair.Candidate.ChangedFiles))
-	for i, change := range repair.Candidate.ChangedFiles {
-		paths[i] = change.Path
+	paths := make([]string, 0, len(repair.Candidate.ChangedFiles))
+	for _, change := range repair.Candidate.ChangedFiles {
+		if change != nil {
+			paths = append(paths, change.Path)
+		}
+	}
+	if listed := len(repair.Candidate.ChangedFiles); len(paths) < listed {
+		return genhighbay.MakeUnprocessable(fmt.Errorf(
+			"the saved repair cannot read %d of the %d changed files it lists; discard it and start again",
+			listed-len(paths), listed))
 	}
 	file, module, err := separateModulePath(ctx, repair.Repo, repair.Prefix, repair.Target.Commit, paths)
 	if err != nil {

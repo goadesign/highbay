@@ -375,6 +375,32 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	_, err = cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{RepairID: started.RepairID})
 	require.NoError(t, err)
 	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	// A saved list with an unreadable entry, or with no files, cannot land
+	// either. The page still reads the candidate and explains the refusal.
+	for _, corrupt := range []struct {
+		files  []*genhighbay.RepairFileChange
+		reason string
+	}{
+		{append(slices.Clone(checkedCandidate.ChangedFiles), nil),
+			fmt.Sprintf("cannot read 1 of the %d changed files", len(checkedCandidate.ChangedFiles)+1)},
+		{[]*genhighbay.RepairFileChange{}, "lists no changed files"},
+	} {
+		cp.mu.Lock()
+		saved := checkedCandidate
+		saved.ChangedFiles = corrupt.files
+		checked.Candidate = &saved
+		require.NoError(t, cp.cards.saveTestRepair(checked))
+		cp.mu.Unlock()
+		corruptView, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		assert.NotContains(t, corruptView.TestRepair.Candidate.ChangedFiles, (*genhighbay.RepairFileChange)(nil))
+		unavailable, ok := corruptView.TestRepair.Approval.AsUnavailable()
+		require.True(t, ok)
+		assert.Contains(t, unavailable.Reason, corrupt.reason)
+		assert.Contains(t, unavailable.Reason, "discard it and start again")
+		_, err = cp.ApproveTestRepair(user, approval)
+		require.ErrorContains(t, err, corrupt.reason)
+	}
 	cp.mu.Lock()
 	checked.Candidate = &checkedCandidate
 	require.NoError(t, cp.cards.saveTestRepair(checked))

@@ -282,14 +282,7 @@ func gitEntry(ctx context.Context, repoRoot, commit, treePath string) (gitEntryK
 // takes no optional locks; and stops when ctx ends. Output past
 // gitReadMaxOutput on stdout or gitReadMaxStderr on stderr fails the query.
 func runGitRead(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	return runGitReadInput(ctx, dir, "", args...)
-}
-
-// runGitReadInput runs the same bounded read-only query as runGitRead, giving
-// it input on stdin, for a query that reads many requests in one process.
-func runGitReadInput(ctx context.Context, dir, input string, args ...string) ([]byte, error) {
 	cmd := gitread.Command(ctx, dir, args...)
-	cmd.Stdin = strings.NewReader(input)
 	stdout := &cappedBuffer{limit: gitReadMaxOutput}
 	stderr := &cappedBuffer{limit: gitReadMaxStderr}
 	cmd.Stdout, cmd.Stderr = stdout, stderr

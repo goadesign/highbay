@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -32,6 +33,8 @@ func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
 		"backend/eval/go.mod":        "module example.com/service/eval\n",
 		"backend/eval/suite.go":      "package eval\n",
 		"backend/assets/go.mod/note": "a directory, not a module manifest\n",
+		"backend/legacy/Go.Mod":      "module example.com/legacy\n",
+		"backend/legacy/old.go":      "package legacy\n",
 	})
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
 	adoptionTestGit(t, repo, "add", "--all")
@@ -43,46 +46,61 @@ func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
 		}
 	}
 	git := func(args ...string) func() { return func() { adoptionTestGit(t, repo, args...) } }
+	// stage adds a path through the index alone, so a spelling that differs
+	// only in letter case reaches the commit even on a case-insensitive disk.
+	stage := func(name string) func() {
+		return func() {
+			blob := adoptionTestGit(t, repo, "hash-object", "-w", "backend/service.go")
+			adoptionTestGit(t, repo, "update-index", "--add", "--cacheinfo", "100644,"+blob+","+name)
+		}
+	}
 
 	for _, tc := range []struct {
 		name, prefix string
 		change       func()
 		refused      string
+		staged       bool
 	}{
-		{"selected module source", "backend", edit("backend/service.go"), ""},
-		{"selected module manifest", "backend", edit("backend/go.mod"), ""},
-		{"selected module package", "backend", edit("backend/internal/a/b.go"), ""},
-		{"directory named like a separate module", "backend", edit("backend/tools2/tool.go"), ""},
+		{"selected module source", "backend", edit("backend/service.go"), "", false},
+		{"selected module manifest", "backend", edit("backend/go.mod"), "", false},
+		{"selected module package", "backend", edit("backend/internal/a/b.go"), "", false},
+		{"directory named like a separate module", "backend", edit("backend/tools2/tool.go"), "", false},
 		{"separate module source", "backend", edit("backend/tools/tool.go"),
-			`"tools/tool.go" in the separate Go module at "tools"`},
+			`"tools/tool.go" in the separate Go module at "tools"`, false},
 		{"package inside a separate module", "backend", edit("backend/tools/deep/deep.go"),
-			`"tools/deep/deep.go" in the separate Go module at "tools"`},
-		{"file added to a separate module", "backend", edit("backend/tools/new.go"), `separate Go module at "tools"`},
+			`"tools/deep/deep.go" in the separate Go module at "tools"`, false},
+		{"file added to a separate module", "backend", edit("backend/tools/new.go"), `separate Go module at "tools"`, false},
 		{"file deleted from a separate module", "backend", git("rm", "-q", "backend/tools/tool.go"),
-			`separate Go module at "tools"`},
-		{"separate module checksums", "backend", edit("backend/tools/go.sum"), `separate Go module at "tools"`},
+			`separate Go module at "tools"`, false},
+		{"separate module checksums", "backend", edit("backend/tools/go.sum"), `separate Go module at "tools"`, false},
 		{"separate module manifest deleted", "backend", git("rm", "-q", "backend/tools/go.mod"),
-			`"tools/go.mod" in the separate Go module at "tools"`},
+			`"tools/go.mod" in the separate Go module at "tools"`, false},
 		{"module replaced with a local directory", "backend", edit("backend/lib/lib.go"),
-			`separate Go module at "lib"`},
-		{"generated evaluator module", "backend", edit("backend/eval/suite.go"), `separate Go module at "eval"`},
+			`separate Go module at "lib"`, false},
+		{"generated evaluator module", "backend", edit("backend/eval/suite.go"), `separate Go module at "eval"`, false},
 		{"file moved out of a separate module", "backend", git("mv", "backend/tools/tool.go", "backend/tool.go"),
-			`"tools/tool.go" in the separate Go module at "tools"`},
+			`"tools/tool.go" in the separate Go module at "tools"`, false},
 		{"file moved into a separate module", "backend", git("mv", "backend/service.go", "backend/tools/service.go"),
-			`"tools/service.go" in the separate Go module at "tools"`},
-		{"separate module manifest edited", "backend", edit("backend/tools/go.mod"), "module boundary"},
-		{"new module manifest", "backend", edit("backend/extra/go.mod"), "module boundary"},
-		{"directory named go.mod", "backend", edit("backend/assets/logo.txt"),
-			`unexpected entry for "assets/go.mod"`},
-		{"repository root module", "", edit("README.md"), ""},
+			`"tools/service.go" in the separate Go module at "tools"`, false},
+		{"separate module manifest edited", "backend", edit("backend/tools/go.mod"), "module boundary", false},
+		{"new module manifest", "backend", edit("backend/extra/go.mod"), "module boundary", false},
+		{"directory named go.mod", "backend", edit("backend/assets/logo.txt"), "", false},
+		{"manifest spelled in another letter case", "backend", edit("backend/legacy/old.go"),
+			`"legacy/old.go" in the separate Go module at "legacy"`, false},
+		{"manifest added in another letter case", "backend", edit("backend/extra/Go.Mod"), "module boundary", false},
+		{"separate module reached in another letter case", "backend", stage("backend/TOOLS/new.go"),
+			`"TOOLS/new.go" in the separate Go module at "tools"`, true},
+		{"repository root module", "", edit("README.md"), "", false},
 		{"module below the repository root module", "", edit("backend/service.go"),
-			`"backend/service.go" in the separate Go module at "backend"`},
+			`"backend/service.go" in the separate Go module at "backend"`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			adoptionTestGit(t, repo, "switch", "-q", "--detach", string(base))
 			require.NoError(t, os.MkdirAll(filepath.Join(repo, "backend", "extra"), 0o700))
 			tc.change()
-			adoptionTestGit(t, repo, "add", "--all")
+			if !tc.staged {
+				adoptionTestGit(t, repo, "add", "--all")
+			}
 			adoptionTestGit(t, repo, "commit", "-q", "-m", tc.name)
 			commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 
@@ -102,4 +120,19 @@ func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
 		_, _, err := separateModulePath(t.Context(), repo, "backend", base, []string{"service.go", saved})
 		assert.ErrorContains(t, err, "not a path in the selected module", "saved path %q", saved)
 	}
+	_, _, err := separateModulePath(t.Context(), repo, "backend", base, []string{})
+	assert.ErrorContains(t, err, "lists no changed files")
+
+	// Thousands of deep paths need one streamed listing of the module, not a
+	// reply per directory that would grow with the paths.
+	deep := make([]string, 0, 2001)
+	for i := range 2000 {
+		deep = append(deep, fmt.Sprintf("testdata/client%04d/one/two/three/four/five/six/old.txt", i+1))
+	}
+	file, module, err := separateModulePath(t.Context(), repo, "backend", base, deep)
+	require.NoError(t, err)
+	assert.Empty(t, file+module)
+	file, module, err = separateModulePath(t.Context(), repo, "backend", base, append(deep, "tools/deep/deep.go"))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"tools/deep/deep.go", "tools"}, []string{file, module})
 }

@@ -267,6 +267,20 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	_, err = cp.GetLegacyCleanupDiff(user, &genhighbay.GetLegacyCleanupDiffPayload{CleanupID: started.CleanupID})
 	require.NoError(t, err)
 	assert.Equal(t, branchBefore, adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	// A saved cleanup that lists no files cannot land either.
+	cp.mu.Lock()
+	empty := checkedCandidate
+	empty.RetiredFiles = []string{}
+	saved.Delivery.Migration.Cleanup.Candidate = &empty
+	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	cp.mu.Unlock()
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	unavailable, ok = workspace.Migration.Cleanup.Approval.AsUnavailable()
+	require.True(t, ok)
+	assert.Contains(t, unavailable.Reason, "lists no changed files; discard it and start again")
+	_, err = cp.ApproveLegacyCleanup(user, approval)
+	require.ErrorContains(t, err, "lists no changed files")
 	cp.mu.Lock()
 	saved.Delivery.Migration.Cleanup.Candidate = &checkedCandidate
 	require.NoError(t, cp.cards.replaceBriefManifest(saved))
