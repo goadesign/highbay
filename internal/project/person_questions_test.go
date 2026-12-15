@@ -559,6 +559,21 @@ func TestWithdrawPersonQuestion(t *testing.T) {
 	assert.Equal(t, "conflict", serviceErrorName(t, err))
 }
 
+// TestDismissPersonQuestionWhileReadingAddress covers the browser dismissing
+// a question while the server reads its address for another request.
+func TestDismissPersonQuestionWhileReadingAddress(t *testing.T) {
+	server, _, asked := personAnswerFixture(t)
+	expected := server.state.Address()
+	address := make(chan string, 1)
+	go func() {
+		address <- server.state.Address()
+	}()
+
+	err := server.DismissPersonQuestion(t.Context(), asked.QuestionID)
+	assert.Equal(t, expected, <-address)
+	require.NoError(t, err)
+}
+
 // TestDismissPersonQuestionSilentAndPersistent verifies dismissal posts
 // nothing to Chorus, the dismissed record survives a reload, a repeat
 // dismissal is a no-op, and an answered question conflicts.
