@@ -4713,10 +4713,11 @@ archives remain separate from compiled-package archives. Producers populate
 archives that later PR and push checks can restore. When the exact
 compiled-package archive is missing, a producer starts from the newest one for
 the same archive version, Go toolchain, operating system, architecture and image
-family, so only changed packages compile. Go keys each entry by its inputs and
-drops entries unused for five days. A producer never restores an earlier module
-archive, so a saved module archive holds only the versions its inputs name.
-Private project state and credentials are never cached.
+family, so only packages whose inputs changed compile. Go keys each entry by its
+inputs. A Go command trims entries unused for five days, at most once a day,
+which bounds the archive's growth only on a best-effort basis. A producer never
+restores an earlier module archive, so none is carried forward into the one it
+saves. Private project state and credentials are never cached.
 
 The producer's macOS and Linux dependency lists contain only standard-library
 native inputs: `net`, `os/user`, `runtime/cgo` and the race runtime. The

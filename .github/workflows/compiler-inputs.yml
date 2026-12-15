@@ -44,8 +44,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     # Covers preparation from empty caches plus both saves on the hosted Macs
     # that finished it (10 to 28 minutes measured). Slower Macs can stop here
-    # when no compatible compiled-package archive exists; the next push or
-    # nightly run prepares again.
+    # when no compatible compiled-package archive exists; the nightly run, or
+    # the next push that changes the archive inputs, prepares again.
     timeout-minutes: 35
     strategy:
       fail-fast: false
@@ -63,10 +63,10 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           # Start from the newest compiled packages for this toolchain and
-          # image family, so only changed packages compile. Go keys each entry
-          # by its inputs and drops entries unused for five days. An earlier
-          # module archive is never restored, so the saved one holds only the
-          # versions the inputs name.
+          # image family, so only packages whose inputs changed compile. Go
+          # keys each entry by its inputs; go commands trim entries unused for
+          # five days, at most once a day, which bounds growth only on a
+          # best-effort basis. No earlier module archive is carried forward.
           reuse-compatible: build
       - name: Prepare the complete native compiler closure when an archive is missing
         if: steps.compiler-cache.outputs.build-hit != 'true' || steps.compiler-cache.outputs.modules-hit != 'true'
