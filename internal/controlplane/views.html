@@ -90967,6 +90967,114 @@ return snapshot.compared_with !== "none" || snapshot.embedded_design_changes !==
 function designChecked(snapshot) {
 return snapshot.stale || snapshot.refresh_state === "succeeded" || snapshot.refresh_state === "succeeded_with_diagnostics";
 }
+function dependencyUpdateNeeded(snapshot) {
+return !1;
+}
+function serviceTitle(snapshot, key) {
+return snapshot.service_contracts.find((service) => service.service_key === key)?.title;
+}
+function designCheckLeadLine(where) {
+return where === "agreement" ? "The Architect fixes these before you can agree." : "The Architect fixes these in your next change.";
+}
+var unknownCheckSentence = "This design has a check that needs attention.";
+function nameList(names) {
+return names.length === 0 ? "" : names.length === 1 ? names[0] : "".concat(names.slice(0, -1).join(", "), " and ").concat(names[names.length - 1]);
+}
+function designCheckPersonText(diagnostic, snapshot) {
+let target = diagnostic.target_key;
+switch (diagnostic.code) {
+case "client_package_name": {
+let names = diagnostic.client_package?.system_names ?? [];
+return names.length === 0 ? "A client package isn't named yet." : names.length === 1 ? "The client package for ".concat(names[0], " isn't named yet.") : "The client packages for ".concat(nameList(names), " aren't named yet.");
+}
+case "service_location": {
+let name = target === void 0 ? void 0 : serviceTitle(snapshot, target);
+return "Where ".concat(name ?? "this service", " runs isn't confirmed.");
+}
+case "missing_service_doc": {
+if (target === void 0 || target === "index") return "The design overview document is missing.";
+let name = serviceTitle(snapshot, target);
+return name === void 0 ? "A specification document is missing." : "The specification document for ".concat(name, " is missing.");
+}
+case "missing_doc_anchor": {
+let anchor2 = target?.startsWith("@") === !0 ? target.slice(1) : void 0, cut = anchor2?.indexOf(":") ?? -1, anchoredID = anchor2 !== void 0 && cut > 0 && anchor2.slice(0, cut) === "service" ? anchor2.slice(cut + 1) : void 0, name = anchoredID === void 0 ? void 0 : serviceTitle(snapshot, anchoredID);
+return name !== void 0 ? "A design document links to a section of ".concat(name, " that doesn't exist yet.") : "A design document links to something that isn't in the design yet.";
+}
+case "compile_error":
+return "The design's Goa source doesn't compile.";
+default:
+return unknownCheckSentence;
+}
+}
+function diagnosticSource(diagnostic) {
+return diagnostic.file === void 0 ? null : "".concat(diagnostic.file).concat(diagnostic.line === void 0 ? "" : ":".concat(diagnostic.line));
+}
+function groupedCheckKey(diagnostic) {
+return diagnostic.code === "service_location" || diagnostic.code === "missing_service_doc" && diagnostic.target_key !== void 0 && diagnostic.target_key !== "index" ? diagnostic.code : null;
+}
+function groupedCheckSentence(code, diagnostics, snapshot) {
+let names = diagnostics.map((diagnostic) => (diagnostic.target_key === void 0 ? void 0 : serviceTitle(snapshot, diagnostic.target_key)) ?? diagnostic.target_key ?? "this service");
+return code === "service_location" ? diagnostics.length === 1 ? "Where ".concat(names[0], " runs isn't confirmed.") : "Where ".concat(nameList(names), " run isn't confirmed.") : diagnostics.length === 1 ? "The specification document for ".concat(names[0], " is missing.") : "The specification documents for ".concat(nameList(names), " are missing.");
+}
+function factRowsWithSpans(diagnostics, snapshot) {
+let grouped = /* @__PURE__ */ new Map();
+for (let diagnostic of diagnostics) {
+let key = groupedCheckKey(diagnostic);
+if (key === null) continue;
+let group = grouped.get(key) ?? [];
+group.push(diagnostic), grouped.set(key, group);
+}
+let emitted = /* @__PURE__ */ new Set(), rows = [];
+return diagnostics.forEach((diagnostic, index2) => {
+let key = groupedCheckKey(diagnostic), group = key === null ? void 0 : grouped.get(key);
+if (key !== null && group !== void 0) {
+emitted.has(key) || (emitted.add(key), rows.push({
+fact: groupedCheckSentence(key, group, snapshot),
+source: group.length === 1 ? diagnosticSource(group[0]) : null,
+start: index2
+}));
+return;
+}
+rows.push({ fact: designCheckPersonText(diagnostic, snapshot), source: diagnosticSource(diagnostic), start: index2 });
+}), rows;
+}
+function designCheckFactRows(diagnostics, snapshot) {
+return factRowsWithSpans(diagnostics, snapshot).map((row) => ({ fact: row.fact, source: row.source }));
+}
+function compileFailureRow(diagnostics, snapshot) {
+let diagnostic = diagnostics.find((item) => item.code === "compile_error");
+return diagnostic === void 0 ? null : { fact: designCheckPersonText(diagnostic, snapshot), source: diagnosticSource(diagnostic) };
+}
+function designCheckLines(blockers, snapshot) {
+let evaluation = blockers.find((blocker) => blocker.kind === "evaluation_failed" || blocker.kind === "evaluation_not_run" || blocker.kind === "evaluation_running");
+if (evaluation !== void 0) return { lead: null, lines: [agreementBlockerPersonText(evaluation)] };
+let used = /* @__PURE__ */ new Set(), match = (blocker, inFamily) => {
+let index2 = snapshot.diagnostics.findIndex((diagnostic, at4) => !used.has(at4) && inFamily(diagnostic) && diagnostic.target_key === blocker.target_key);
+if (!(index2 < 0))
+return used.add(index2), snapshot.diagnostics[index2];
+}, matched = blockers.map((blocker) => {
+if (blocker.kind === "missing_specification") return match(blocker, (item) => item.code === "missing_service_doc");
+if (blocker.kind === "diagnostic")
+return match(blocker, (item) => item.code !== "missing_service_doc" && item.code !== "compile_error");
+}), matchedDiagnostics = matched.filter((diagnostic) => diagnostic !== void 0), rowByStart = new Map(factRowsWithSpans(matchedDiagnostics, snapshot).map((row) => [row.start, row.fact])), lines = [], matchedIndex = -1;
+return blockers.forEach((blocker, index2) => {
+if (blocker.kind === "missing_flow_or_example") {
+lines.push("No finished flow covers this change yet.");
+return;
+}
+if (blocker.kind === "diagnostic" || blocker.kind === "missing_specification") {
+if (matched[index2] === void 0) {
+lines.push(unknownCheckSentence);
+return;
+}
+matchedIndex += 1;
+let fact = rowByStart.get(matchedIndex);
+fact !== void 0 && lines.push(fact);
+return;
+}
+lines.push(agreementBlockerPersonText(blocker));
+}), { lead: lines.length === 0 ? null : designCheckLeadLine("agreement"), lines };
+}
 function tabHasContent(snapshot, kind) {
 switch (kind) {
 case "overview":
@@ -120226,7 +120334,8 @@ reviewHead(item),
 }
 );
 }
-return detail === "answers" ? /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(
+if (detail === "answers")
+return /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(
 DetailPane,
 {
 place: "rail",
@@ -120271,7 +120380,9 @@ closeDetail(), onNavigate(target);
 ] }, item.key))
 ]
 }
-) : detail === "assumptions" ? /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(DetailPane, { place: "rail", title: "What the Architect assumed", returnTo, onClose: closeDetail, children: [
+);
+if (detail === "assumptions")
+return /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(DetailPane, { place: "rail", title: "What the Architect assumed", returnTo, onClose: closeDetail, children: [
 /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)("p", { className: "dp-lead", children: [
 assumptions.length === 1 ? "One detail" : "".concat(assumptions.length, " details"),
 " your request leaves to common sense. Each is written as what will happen. Change any of them by saying what should happen instead."
@@ -120299,7 +120410,15 @@ children: "Correct"
 renderCorrectionBox(subject)
 ] }, item.key);
 })
-] }) : detail === "checks" ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(DetailPane, { place: "rail", title: "Design checks", returnTo, onClose: closeDetail, children: designChecks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { className: "dp-lead", children: "The design checks have passed." }) : designChecks.map((item) => /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("article", { className: "dp-entry", children: /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { children: agreementBlockerPersonText(item) }) }, item.kind + item.message)) }) : null;
+] });
+if (detail === "checks") {
+let checks = designCheckLines(designChecks, snapshot);
+return /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(DetailPane, { place: "rail", title: "Design checks", returnTo, onClose: closeDetail, children: designChecks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { className: "dp-lead", children: "The design checks have passed." }) : /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(import_jsx_runtime68.Fragment, { children: [
+checks.lead === null ? null : /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { className: "dp-lead", children: checks.lead }),
+checks.lines.map((line, index2) => /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("article", { className: "dp-entry", children: /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { children: line }) }, "".concat(index2, "-").concat(line)))
+] }) });
+}
+return null;
 }, statusNotices = /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(import_jsx_runtime68.Fragment, { children: [
 savedReceipt === null ? updateNotice : void 0,
 snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { className: "overview-status", children: "Showing the last evaluated design." }) : null,
@@ -125646,7 +125765,14 @@ for (let [index2, line] of files[file2].split("\n").entries())
 return matchingNames.concat(matchingLines);
 }
 
-var import_jsx_runtime85 = __toESM(require_jsx_runtime()), changeLabels = {
+var import_jsx_runtime85 = __toESM(require_jsx_runtime());
+function checkRow(row) {
+return /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
+row.fact,
+row.source === null ? null : " (".concat(row.source, ")")
+] });
+}
+var changeLabels = {
 added: { label: "Added", variant: "success" },
 changed: { label: "Changed", variant: "accent" },
 removed: { label: "Removed", variant: "destructive" }
@@ -125664,6 +125790,7 @@ onQuestion,
 documentEditing,
 documentHistory,
 notice,
+designNotices,
 historical,
 exportAgreed,
 onResolveLanding
@@ -125684,7 +125811,7 @@ proposal: { revision: subject.latestRevision, design: resolved }
 { label: "Design doc", view: { kind: "document" } }
 ];
 hasDesignComparison(snapshot) && navigation.push({ label: "Before and after", view: { kind: "changes" } });
-let overviewAddress = subject === void 0 ? { kind: "project-design", design: { kind: "overview" } } : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } }, overviewViewKey = snapshot.services_views[0]?.view_key ?? snapshot.proposal_view_key, evalFailed = snapshot.refresh_state === "failed" && !snapshot.stale, evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts", hasSourceFiles = tabHasContent(snapshot, "source"), hasDesignDocs = tabHasContent(snapshot, "document");
+let overviewAddress = subject === void 0 ? { kind: "project-design", design: { kind: "overview" } } : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } }, overviewViewKey = snapshot.services_views[0]?.view_key ?? snapshot.proposal_view_key, evalFailed = snapshot.refresh_state === "failed" && !snapshot.stale, explainedByUpdate = dependencyUpdateNeeded(snapshot), compileRow = compileFailureRow(snapshot.diagnostics, snapshot), evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts", hasSourceFiles = tabHasContent(snapshot, "source"), hasDesignDocs = tabHasContent(snapshot, "document");
 return /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(WorkspaceStage, { layout: "inspect", view: "inspect", section: resolved.kind, motionKey: resolved.kind, children: [
 subject === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("header", { className: "inspect-header", children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("nav", { className: "overview-tabs", "aria-label": "Evaluated design", children: navigation.map(({ label, view }) => /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(WorkspaceLink, { address: address(view), onNavigate, current: view.kind === resolved.kind, children: label }, view.kind)) }) }) : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 DesignStudioHeader,
@@ -125709,21 +125836,23 @@ actions: documentHistory
 }
 ),
 notice,
+designNotices,
 snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "inspect-status", role: "status", children: "The latest draft could not be evaluated. Showing the last evaluated design." }) : null,
 snapshot.refresh_state === "running" && !snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "inspect-status", role: "status", children: "Evaluating the design\u2026" }) : null,
 evalFailed && evaluatedTab ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("section", { className: "inspect-status surface-card", role: "status", "aria-label": "Design checks", children: [
 /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("h2", { children: "Design checks" }),
-/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { children: "This design could not be evaluated." }),
-snapshot.diagnostics.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("ul", { children: snapshot.diagnostics.map((item, index2) => /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("li", { children: item.message }, index2)) }),
+explainedByUpdate ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { children: "This design could not be evaluated." }),
+compileRow === null ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("ul", { children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("li", { children: checkRow(compileRow) }) }),
 hasSourceFiles || hasDesignDocs ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("div", { className: "workspace-actions", children: [
 hasSourceFiles ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(WorkspaceLink, { variant: "accent", address: address({ kind: "source" }), onNavigate, children: "Browse Goa source" }) : null,
 hasDesignDocs ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(WorkspaceLink, { variant: "accent", address: address({ kind: "document" }), onNavigate, children: "Read Design doc" }) : null
 ] }) : null
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
-evalFailed ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "inspect-status", role: "status", children: "This design could not be evaluated." }) : null,
-!evalFailed && snapshot.diagnostics.length > 0 && resolved.kind === "overview" ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("div", { className: "inspect-status surface-card", children: [
+evalFailed && !explainedByUpdate ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "inspect-status", role: "status", children: "This design could not be evaluated." }) : null,
+!evalFailed && snapshot.diagnostics.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("div", { className: "inspect-status surface-card", children: [
 /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("h2", { children: "Design checks" }),
-/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("ul", { children: snapshot.diagnostics.map((item, index2) => /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("li", { children: item.message }, index2)) })
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { children: designCheckLeadLine("current_design") }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("ul", { children: designCheckFactRows(snapshot.diagnostics, snapshot).map((row, index2) => /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("li", { children: checkRow(row) }, index2)) })
 ] }) : null,
 resolved.kind === "contracts" ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 ContractsView,
