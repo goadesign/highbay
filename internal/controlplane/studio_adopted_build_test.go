@@ -329,6 +329,19 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	assert.FileExists(t, filepath.Join(assigned.Assignment.WorkingFolder, "eval", "design", "story_tests.go"))
 }
 
+// Build saves one bounded reason even when several services need a decision.
+func TestBuildLocationError(t *testing.T) {
+	issues := map[string]error{"alpha": errors.New("choose the alpha command")}
+	assert.ErrorContains(t, buildLocationError(issues), "choose the alpha command")
+
+	for _, key := range []string{"beta", "gamma", "zeta"} {
+		issues[key] = errors.New(key + strings.Repeat(" matching command and implementation,", 12))
+	}
+	reason := boundedBuildReason(buildLocationError(issues).Error())
+	assert.Contains(t, reason, "alpha, beta, gamma, zeta")
+	assert.Contains(t, reason, "refresh the design")
+}
+
 // TestBuildAdoptedServiceKeepsExistingMain runs real contract generation and
 // Build. Verification is configured so this test stops at Builder delivery.
 func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {

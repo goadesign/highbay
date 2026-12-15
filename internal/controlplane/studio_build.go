@@ -700,10 +700,8 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 			}
 			project.Selections = combined.ServiceSelections
 			resolved, _, issues := designeval.ResolveProjectServiceLocations(combined.ServicePackages, project)
-			if err := importguard.JoinLocationIssues(issues); err != nil {
-				return "", nil, genhighbay.MakeUnprocessable(fmt.Errorf(
-					"Ask the Architect to refresh and revise the Agreement before building. %w", err,
-				))
+			if len(issues) > 0 {
+				return "", nil, buildLocationError(issues)
 			}
 			if locations != nil && !maps.Equal(locations, resolved) {
 				return "", nil, genhighbay.MakeDesignChangedOutside(errors.New(
@@ -730,6 +728,20 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		previous, authored, manifests, agreedAssets, locations, number, generation,
 	)
 	return commit, affected, err
+}
+
+// buildLocationError keeps the matching packages when they fit in the saved
+// setup reason. Otherwise name the services and direct the Architect to the
+// per-service diagnostics that a design refresh returns.
+func buildLocationError(issues map[string]error) error {
+	const action = "Ask the Architect to refresh the design for details and revise the Agreement before building."
+	detail := fmt.Errorf("%s %w", action, importguard.JoinLocationIssues(issues))
+	if boundedText(detail.Error(), maxCheckReason) {
+		return genhighbay.MakeUnprocessable(detail)
+	}
+	keys := slices.Sorted(maps.Keys(issues))
+	summary := fmt.Sprintf("%s Unresolved service locations (%d) — %s.", action, len(keys), strings.Join(keys, ", "))
+	return genhighbay.MakeUnprocessable(errors.New(boundReason(summary)))
 }
 
 // carryStudioRuntimeRequirements keeps additive requirements without replacing
