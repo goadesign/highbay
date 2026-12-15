@@ -10584,10 +10584,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .delivery-summary {
     font-weight: 600;
   }
-  .delivery-detail {
-    color: var(--muted);
-    font-size: 12px;
-  }
   .delivery-actions {
     display: flex;
     align-items: center;
@@ -37231,6 +37227,7 @@ if (agentActivityIsWorking(state)) return "working";
 switch (state.value.status) {
 case "waiting_to_open":
 case "between_steps":
+case "last_report":
 return "queued";
 default:
 return "you";
@@ -44710,29 +44707,8 @@ if (follow.sender_role === "service" || follow.sender_role === "you") continue;
 if ((follow.sender === agent.handle || follow.sender_role === agent.role && agent.service_key === void 0) && follow.reply_to === sent.seq)
 return;
 }
-let currentWork = agent.progress?.headline ?? agent.activity, blockedReason = roleAttentionKind(agent, roleAttention);
-if (!readByAgent) {
-if (blockedReason !== void 0)
-return { phase: "blocked", sent, agent, queuedCount, readByAgent: !1, blockedReason };
-if (agent.availability === "stopped" || agent.availability === "unknown")
-return { phase: "offline", sent, agent, queuedCount, readByAgent: !1 };
-switch (agent.state) {
-case "working":
-return { phase: "queued", sent, agent, queuedCount, currentWork, readByAgent: !1 };
-case "starting":
-return { phase: "waking", sent, agent, queuedCount, readByAgent: !1 };
-default:
-return { phase: "delivering", sent, agent, queuedCount, readByAgent: !1 };
-}
-}
-if (blockedReason !== void 0)
-return { phase: "blocked", sent, agent, queuedCount, readByAgent: !0, blockedReason };
-switch (agent.state) {
-case "working":
-return { phase: "working", sent, agent, queuedCount, currentWork, readByAgent: !0 };
-default:
-return { phase: "read", sent, agent, queuedCount, readByAgent: !0 };
-}
+let blockedReason = roleAttentionKind(agent, roleAttention);
+return readByAgent ? blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !0, blockedReason } : { phase: agent.state === "working" ? "working" : "read", sent, agent, queuedCount, readByAgent: !0 } : blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !1, blockedReason } : agent.availability === "stopped" || agent.availability === "unknown" ? { phase: "offline", sent, agent, queuedCount, readByAgent: !1 } : agent.state === "starting" ? { phase: "waking", sent, agent, queuedCount, readByAgent: !1 } : { phase: readSeq === void 0 ? "read_unknown" : "unread", sent, agent, queuedCount, readByAgent: !1 };
 }
 function contextualQuickPrompts(stage, hasWorkingAgent) {
 switch (stage) {
@@ -103192,6 +103168,7 @@ enum: [
 "reading",
 "working",
 "between_steps",
+"last_report",
 "auth",
 "permission",
 "question",
@@ -113889,7 +113866,7 @@ moreWorking,
 ] });
 }
 function ActivityCard({ subjectID, title, role }) {
-let steps = role.steps ?? [], milestones = role.milestones ?? [], inProgress = steps.findIndex((step) => step.status === "in_progress"), done = steps.filter((step) => step.status === "done").length, current = inProgress >= 0 ? inProgress : Math.min(done, steps.length - 1), first = Math.max(0, Math.min(current - 1, steps.length - 3));
+let steps = role.steps ?? [], milestones = role.milestones ?? [], inProgress = steps.findIndex((step) => step.status === "in_progress"), done = steps.filter((step) => step.status === "done").length, current = inProgress >= 0 ? inProgress : Math.min(done, steps.length - 1), first = Math.max(0, Math.min(current - 1, steps.length - 3)), besideChecklist = steps.length > 0 && (role.working || role.checklistStatus !== void 0), state = role.delivery ?? role.summary;
 return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(
 "section",
 {
@@ -113906,19 +113883,19 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { className: "activity-panel-role-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("strong", { children: role.title }),
 role.subject ?? (title === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { title, children: title })),
-steps.length === 0 || !role.working && role.checklistStatus === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
+besideChecklist ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 "span",
 {
 className: "activity-panel-step-count",
 "data-checklist-status": role.checklistStatus !== void 0 || void 0,
 children: role.checklistStatus ?? "".concat(inProgress >= 0 ? inProgress + 1 : done, " of ").concat(steps.length, " steps")
 }
-)
+) : null
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "activity-panel-work", "data-composing": role.composer !== void 0 || void 0, children: [
-role.summary === void 0 || steps.length > 0 && (role.working || role.checklistStatus !== void 0) ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { className: "activity-panel-state", "data-agent": role.status !== void 0 || void 0, children: [
-role.summary,
-role.stateDetail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { children: role.stateDetail })
+state === void 0 || besideChecklist && role.delivery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { className: "activity-panel-state", "data-agent": role.status !== void 0 || void 0, children: [
+state,
+role.stateDetail === void 0 || besideChecklist ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { children: role.stateDetail })
 ] }),
 role.error ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { className: "workspace-error", role: "alert", children: role.error }) : null,
 steps.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("ol", { className: "activity-panel-checklist", "data-reported": "", "data-compact": role.message !== void 0 || steps.length > 6 || void 0, children: steps.map((step, index2) => /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(
@@ -115080,7 +115057,7 @@ if (!onBuild && address.kind === "change" && selected?.brief.change_id === addre
 let role = roles.find(({ role: role2 }) => role2 === "guide"), actor = change?.work.map(({ actor: actor2 }) => actor2).find((item) => item.type === "agent" && item.value.handle === role?.handle);
 if (role !== void 0 && actor?.type === "agent" && actor.value.state.type === "current") {
 let { state } = actor.value;
-(agentActivityIsWorking(state) || state.value.status === "between_steps" || state.value.status === "waiting_to_open") && (guideWork = { role, state }, displayed.add(actor));
+(agentActivityIsWorking(state) || state.value.status === "between_steps" || state.value.status === "last_report" || state.value.status === "waiting_to_open") && (guideWork = { role, state }, displayed.add(actor));
 }
 }
 if (!onBuild && address.kind === "change" && selected?.brief.change_id === address.id) {
@@ -119180,6 +119157,7 @@ function UpdateBanner({
 available,
 progress,
 uiBuildChanged,
+readBlocked,
 selectedFileNames,
 disabled,
 onInstall,
@@ -119199,7 +119177,7 @@ message = "Highbay " + formatVersion(progress.version) + " is running. Reload wh
 else if (progress !== null)
 message = progress.message;
 else if (uiBuildChanged)
-message = "The workspace has updated. Reload when you are ready.";
+message = readBlocked ? "Highbay was updated. Reload this page to continue." : "The workspace has updated. Reload when you are ready.";
 else if (offerAvailable !== null) {
 let targetLabel = formatVersion(offerAvailable.latest_version);
 message = canAutoUpdate ? /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(import_jsx_runtime58.Fragment, { children: [
@@ -119301,16 +119279,16 @@ onStartRole,
 compact = !1,
 inChannel = !1
 }) {
-let { phase, agent, queuedCount, currentWork } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking"), countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", summary, detail;
+let { phase, agent, queuedCount } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking"), countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", summary;
 switch (phase) {
-case "queued":
-summary = "".concat(countPrefix, " \xB7 Waiting for ").concat(name), detail = currentWork !== void 0 ? "Busy: ".concat(currentWork, " \xB7 your message is waiting") : "".concat(name, " is busy \xB7 your message is waiting");
-break;
 case "waking":
 summary = "".concat(countPrefix, " \xB7 Starting the ").concat(name, "\u2026");
 break;
-case "delivering":
-summary = "".concat(countPrefix, " \xB7 Delivering to ").concat(name, "\u2026");
+case "unread":
+summary = "".concat(countPrefix, " \xB7 Waiting to be read");
+break;
+case "read_unknown":
+summary = "".concat(countPrefix, " \xB7 Read status unavailable");
 break;
 case "working":
 summary = "Read by ".concat(name, " \xB7 Working\u2026");
@@ -119337,10 +119315,7 @@ role: "status",
 "aria-live": "polite",
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("span", { className: "delivery-indicator", "aria-hidden": "true", children: phase === "read" ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Icon, { name: "check" }) : null }),
-/* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("span", { className: "delivery-copy", children: [
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("strong", { className: "delivery-summary", children: summary }),
-detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("span", { className: "delivery-detail", children: detail })
-] }),
+/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("span", { className: "delivery-copy", children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("strong", { className: "delivery-summary", children: summary }) }),
 /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("span", { className: "delivery-actions", children: [
 phase === "offline" && canStartRoleSession(agent) && onStartRole !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "secondary", onClick: () => onStartRole(agent), children: "Start ".concat(name) }) : null,
 compact && onOpenChannel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(LinkButton, { variant: "text", onClick: onOpenChannel, children: "Channel" }) : null
@@ -119426,7 +119401,7 @@ parsed !== void 0 && onRecipient(parsed);
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "ghost", "aria-label": "Close quick message", onClick: onClose, children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Icon, { name: "close" }) })
 ] })
 ] }),
-targetRole !== void 0 && working.has(targetRole.handle) ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "quick-message-busy", children: tracker?.phase === "queued" ? "Busy \xB7 your message is waiting" : "Busy right now \xB7 you can still leave a message" }) : null,
+targetRole !== void 0 && working.has(targetRole.handle) ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "quick-message-busy", children: "Busy right now \xB7 you can still leave a message" }) : null,
 words.trim() === "" && suggestions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "quick-message-chips", "aria-label": "Suggested prompts", children: suggestions.map((chip) => /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
 Button,
 {
@@ -122378,7 +122353,7 @@ return;
 function acknowledgeResult(runID) {
 setOpenedResult(runID), saveStoredValue(openedResultKey, runID);
 }
-let summaryRole = first?.role, summaryOnly = row !== void 0 && summaryRows.length === 1 && summaryRows[0].title === void 0 && summaryRole !== void 0 && summaryRole.title === row.title && (summaryRole.summary ?? "") === row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
+let summaryRole = first?.role, summaryOnly = row !== void 0 && summaryRows.length === 1 && summaryRows[0].title === void 0 && summaryRole !== void 0 && summaryRole.title === row.title && (summaryRole.delivery ?? summaryRole.summary ?? "") === row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
 return /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: row?.announcement }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("span", { className: "answer-handoff-dot", ref: handoffDot, "aria-hidden": "true" }),
@@ -122499,6 +122474,7 @@ waiting_to_open: "Waiting to open your request",
 reading: "Reading your request",
 working: state.value.headline ?? "Working",
 between_steps: "Between steps",
+last_report: role.progress === void 0 ? "Last report" : "Last report ".concat(formatShortDateTime(role.progress.updated_at)),
 auth: "Waiting for sign-in",
 permission: "Waiting for your permission",
 question: "Waiting for you in terminal",
@@ -122507,13 +122483,13 @@ first_turn_without_tools: firstTurnWithoutTools(name),
 input: needsYouLabel
 }[state.value.status], tone = agentActivityTone(state), action = tone === "you" ? terminal : void 0, recovery = state.type === "stopped" ? restart ?? start : firstTurnRecovery || state.type === "current" && state.value.status === "error" ? restart : void 0, shelfAction = firstTurnRecovery && recovery !== void 0 && agents.state.restartingHandle !== role.handle ? { ...recovery, compact: { verb: "Restart", subject: name } } : recovery ?? action, sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
 waking: "Sent \xB7 Starting\u2026",
-queued: "Sent \xB7 Waiting for its turn",
+unread: "Sent \xB7 Waiting to be read",
+read_unknown: "Sent \xB7 Read status unavailable",
 offline: "Sent \xB7 Project channel is offline",
-delivering: "Sent \xB7 Waiting to be read",
 blocked: "Sent \xB7 Waiting to be read",
 working: "Sent \xB7 Waiting to be read",
 read: void 0
-}[delivery.phase] : void 0, step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), checklistStatus = state.type === "current" && state.value.status === "between_steps" && state.value.steps.length > 0 ? detail : void 0, lastReport = state.type === "stopped" ? lastAgentReportLine(state.value.last_report, subject, props.changes, serviceTitles) : void 0, message = latest === void 0 ? void 0 : {
+}[delivery.phase] : void 0, step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), checklistStatus = state.type === "current" && state.value.steps.length > 0 && (state.value.status === "between_steps" || state.value.status === "last_report") ? detail : void 0, lastReport = state.type === "stopped" ? lastAgentReportLine(state.value.last_report, subject, props.changes, serviceTitles) : void 0, message = latest === void 0 ? void 0 : {
 text: rewriteTeamMentions(channelMessageContent(latest.text).prose, latest.mentions, serviceTitles, singleServiceKey),
 onOpen: () => agents.focusChannelMessage(latest.id)
 }, compose = {
@@ -122525,7 +122501,8 @@ onClick: () => agents.openAgentMessage(workspace.team, role, latest)
 handle: role.handle,
 title: name,
 status: tone,
-summary: sent ?? detail,
+summary: detail,
+delivery: sent,
 stateDetail: lastReport ?? pendingStep,
 checklistStatus,
 steps: state.type === "current" ? state.value.steps : void 0,
@@ -122653,7 +122630,7 @@ onReloadPage
 let copyUnsent = (0, import_react47.useRef)(null), unsent = fileNames.length === 0 ? "Unsent text" : unsavedLines.length === 0 ? "Unsent files" : "Unsent text and files";
 return /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)(import_jsx_runtime71.Fragment, { children: [
 sessionStatus === "ended" ? /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(SessionEndedNotice, { unsavedLines, fileNames, copyButtonRef: copyUnsent }) : null,
-showReconnecting ? /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("div", { className: "recovery-banner recovery-stack", role: "status", children: [
+showReconnecting && !uiBuildChanged ? /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("div", { className: "recovery-banner recovery-stack", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("strong", { children: "Reconnecting to the Highbay server\u2026" }),
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("p", { children: "Actions are paused until the page catches up." })
 ] }) : null,
@@ -122683,6 +122660,7 @@ UpdateBanner,
 available: updateStatus2,
 progress: updateProgress,
 uiBuildChanged,
+readBlocked: showReconnecting,
 selectedFileNames,
 disabled,
 onInstall: onInstallUpdate,
@@ -123568,6 +123546,8 @@ case "waiting_to_open":
 return "Your request is waiting to be opened";
 case "between_steps":
 return "Between steps";
+case "last_report":
+return step.title ?? "Last report";
 default:
 return step.title ?? "Working";
 }

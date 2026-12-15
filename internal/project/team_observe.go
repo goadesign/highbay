@@ -132,6 +132,8 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 			terminal, known = observedTerminal{Terminal: change.Terminal}, true
 		case hc.Restarted:
 			o.finishManagedLaunch(update.Terminal)
+			// The new program did none of the work the old one reported.
+			o.clearRoleWorkLocked(change.Terminal.Labels[labelRole], change.Terminal.Labels["chorus.handle"])
 			terminal, known = observedTerminal{Terminal: change.Terminal}, true
 		case hc.Lost:
 			o.finishManagedLaunch(update.Terminal)
@@ -174,6 +176,11 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 			terminal.Cols, terminal.Rows = change.Cols, change.Rows
 		case hc.ForegroundChanged:
 			terminal.Foreground = change.Foreground
+			// Without a reported status, the program's own Chorus watch in
+			// the foreground is the only sign that its turn ended.
+			if terminal.Status == nil {
+				o.clearGuideActivityIfWaiting(terminal.Terminal)
+			}
 		}
 		if known {
 			o.terminals[update.Terminal] = terminal
@@ -378,6 +385,9 @@ func (o *teamObservation) observeRole(
 	step := o.currentRoleActivity(state)
 	progress := o.currentRoleProgress(state)
 	watching := o.chorusConnected && o.view != nil && o.watching(role.Handle)
+	// unreported is a live terminal whose program has never reported a
+	// status, so Highbay cannot see whether it is working or waiting.
+	var unreported bool
 	switch {
 	case len(live) > 1:
 		// Two live terminals claim the role: neither can be called its state.
@@ -391,9 +401,10 @@ func (o *teamObservation) observeRole(
 		}
 		terminal := live[0]
 		state.State, state.Attention, since = terminalState(now, terminal, shell)
-		if terminal.Reason == "" && !terminal.Reported && terminal.Status == nil && terminal.CreatedMS != 0 &&
-			(state.State == "starting" || state.State == "unknown") {
-			applyUnreportedWork(now, state, step, progress, watching)
+		unreported = terminal.Reason == "" && !terminal.Reported && terminal.Status == nil && terminal.CreatedMS != 0
+		if unreported && (state.State == "starting" || state.State == "unknown") {
+			parked := watching && foregroundChorusWatch(terminal.Foreground, role.Handle)
+			applyUnreportedWork(now, state, step, progress, parked)
 		}
 		// A foreground watch blocks the terminal. A background watch can
 		// coexist with a model turn, so it does not change reported work.
@@ -434,8 +445,12 @@ func (o *teamObservation) observeRole(
 	if state.State == observedState && !since.IsZero() {
 		state.StateSince = new(since.UTC().Format(time.RFC3339Nano))
 	}
+	// A role that is not working keeps its checklist only for its current
+	// assignment, or while an unreported terminal gives no sign that the
+	// work it last described has ended.
 	if progress != nil && (state.State == "working" ||
-		((state.State == "waiting" || state.State == "needs_you") && progress.report.Assignment != nil)) {
+		((state.State == "waiting" || state.State == "needs_you") && progress.report.Assignment != nil) ||
+		(state.State == "unknown" && unreported)) {
 		state.Progress = progress.currentReport()
 	}
 	if state.State == "working" {
@@ -543,16 +558,14 @@ func applyRoleActivity(state *genhighbay.TeamRoleState, step *roleActivity) {
 	}
 }
 
-// recordRoleProgress stores the calling agent's checklist for the browser.
-// The control plane supplies the exact work it observed when accepting it.
+// recordRoleProgress stores the calling agent's checklist for the browser and
+// marks it with the reporting handle. The control plane supplies the exact
+// work it observed when accepting it.
 func (o *teamObservation) recordRoleProgress(role, callerID string, report *roleProgress) {
 	key := activityKey(role, callerID)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if report == nil {
-		delete(o.progress, key)
-		return
-	}
+	report.handle = callerID
 	if o.progress == nil {
 		o.progress = make(map[string]*roleProgress)
 	}
@@ -560,13 +573,11 @@ func (o *teamObservation) recordRoleProgress(role, callerID string, report *role
 }
 
 // currentRoleProgress selects the role's own checklist for the observed work.
-// The caller holds the observation's read lock.
+// Roles other than the Builder keep one entry per role, so an entry another
+// handle reported never describes this one. The caller holds the read lock.
 func (o *teamObservation) currentRoleProgress(state *genhighbay.TeamRoleState) *roleProgress {
 	entry := o.progress[activityKey(state.Role, state.Handle)]
-	if entry == nil {
-		entry = o.progress[state.Role]
-	}
-	if entry == nil {
+	if entry == nil || entry.handle != state.Handle {
 		return nil
 	}
 	assignment := entry.report.Assignment
@@ -610,18 +621,24 @@ func (o *teamObservation) workBelongsToRole(state *genhighbay.TeamRoleState, wor
 
 // clearGuideActivityIfWaiting clears a non-working design or maintenance role's report.
 // An idle or done design role also clears its Highbay step before the next turn.
-// o.mu is held by terminal observation writers.
+// A terminal that never reports a status is idle while its own Chorus watch
+// holds the foreground. o.mu is held by terminal observation writers.
 func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
 	role := terminal.Labels[labelRole]
-	if terminal.Status == nil {
+	handle := terminal.Labels["chorus.handle"]
+	var state string
+	switch {
+	case terminal.Status != nil:
+		state = terminal.Status.State
+	case foregroundChorusWatch(terminal.Foreground, handle):
+		state = "idle"
+	default:
 		return
 	}
-	if terminal.Status.State != "working" && !workerRole(role) {
-		key := activityKey(role, terminal.Labels["chorus.handle"])
-		delete(o.progress, key)
+	if state != "working" && !workerRole(role) {
+		o.clearProgressLocked(role, handle)
 	}
-	if (role == "guide" || role == "skeptic") &&
-		(terminal.Status.State == "idle" || terminal.Status.State == "done") {
+	if (role == "guide" || role == "skeptic") && (state == "idle" || state == "done") {
 		delete(o.activity, role)
 	}
 }
@@ -630,9 +647,24 @@ func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
 func (o *teamObservation) clearWorkerActivity(role teamRole) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	key := activityKey(role.Role, role.Handle)
-	delete(o.activity, key)
-	delete(o.progress, key)
+	o.clearRoleWorkLocked(role.Role, role.Handle)
+}
+
+// clearRoleWorkLocked removes the step and checklist a role's previous
+// program reported. o.mu is held.
+func (o *teamObservation) clearRoleWorkLocked(role, handle string) {
+	delete(o.activity, activityKey(role, handle))
+	o.clearProgressLocked(role, handle)
+}
+
+// clearProgressLocked removes the checklist the handle reported. A role-keyed
+// entry another handle reported stays: that handle's events retire it.
+// o.mu is held.
+func (o *teamObservation) clearProgressLocked(role, handle string) {
+	key := activityKey(role, handle)
+	if entry := o.progress[key]; entry != nil && entry.handle == handle {
+		delete(o.progress, key)
+	}
 }
 
 // workerAssignment is the role or worker slot's assignment state. The guide

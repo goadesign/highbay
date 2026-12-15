@@ -115,6 +115,34 @@ func TestWorkspaceActivityKeepsChecklistsBetweenSteps(t *testing.T) {
 	assert.Empty(t, current.Steps)
 }
 
+// TestWorkspaceActivityKeepsAnUnreportedChecklist keeps the last checklist of
+// a role whose terminal never reports a status, without calling it working
+// or between steps, and adds no entry for such a role without a checklist.
+func TestWorkspaceActivityKeepsAnUnreportedChecklist(t *testing.T) {
+	t.Parallel()
+	repair := &genhighbay.TeamRoleState{
+		Role: "test_repair", Handle: "test-repair-1", Availability: "running", State: "unknown",
+		Assignment: "no_work", Progress: &genhighbay.TeamRoleProgress{
+			Headline: "Updating the dependencies", UpdatedAt: "2026-12-15T18:50:50Z",
+			Steps: []*genhighbay.ProgressStep{
+				{Title: "Read the assignment", Status: "done"},
+				{Title: "Reproduce the failure", Status: "in_progress"},
+			},
+		},
+	}
+	work, _ := selectAgentActivity(repair, ObservedWorkspaceWork{}, nil, nil, "")
+	require.NotNil(t, work)
+	current, ok := work.State.AsCurrent()
+	require.True(t, ok)
+	assert.Equal(t, "last_report", current.Status)
+	assert.Equal(t, new("Updating the dependencies"), current.Headline)
+	assert.Len(t, current.Steps, 2)
+
+	repair.Progress = nil
+	work, _ = selectAgentActivity(repair, ObservedWorkspaceWork{}, nil, nil, "")
+	assert.Nil(t, work)
+}
+
 // TestWorkspaceActivityShowsWorkingBeforeAssignmentRead keeps observed
 // terminal work visible while the worker's build ownership is still unknown.
 func TestWorkspaceActivityShowsWorkingBeforeAssignmentRead(t *testing.T) {

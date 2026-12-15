@@ -4032,7 +4032,12 @@ read.
 
 Once a live terminal finishes starting, a missing agent status appears as
 `unknown` (Status unavailable in the browser). Highbay still shows `working`
-or `waiting` when it observes current work or an agent waiting for messages.
+when it recorded work from the role in the last minute, and `waiting` when the
+agent's own Chorus watch holds its terminal or the open build needs nothing
+from a Skeptic, Builder or Tester. A Chorus watch running in the background
+can coexist with a turn, so it shows no wait. While such a role is `unknown`,
+it keeps the checklist it last reported, and Activity shows it as
+**Last report** with the report's time.
 
 | Role field | Values |
 | --- | --- |
@@ -4052,7 +4057,7 @@ or `waiting` when it observes current work or an agent waiting for messages.
 | `activity_since` | UTC time when Highbay started the operation described by `activity`, when known. |
 | `observed_activity` | Short terminal status or foreground process name while the role is working, when the terminal provides displayable activity. |
 | `channel_read_seq` | Highest project-channel message sequence number Chorus reports this role has read, when known. |
-| `progress` | Latest checklist reported by this role via [`report_progress`](#report_progress). A Builder or Tester keeps the checklist between turns for the same assignment. |
+| `progress` | Latest checklist this role's handle reported via [`report_progress`](#report_progress). A Builder or Tester keeps the checklist between turns for the same assignment. A role whose terminal never reports a status keeps it while its state is `unknown`, until its own Chorus watch holds the terminal, it reports idle, or its program restarts or ends. |
 
 ### `get_team_conversation`
 

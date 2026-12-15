@@ -55,6 +55,7 @@ function architectStep(report: CurrentAgentActivity): string {
     case "reading": return "Reading your request";
     case "waiting_to_open": return "Your request is waiting to be opened";
     case "between_steps": return "Between steps";
+    case "last_report": return step.title ?? "Last report";
     default: return step.title ?? "Working";
   }
 }

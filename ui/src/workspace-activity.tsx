@@ -6,7 +6,8 @@ import {
 } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import {
-  canInspectTerminal, canStartRoleSession, firstTurnWithoutTools, formatSenderName, isConfigurableAgentRole, needsYouLabel,
+  canInspectTerminal, canStartRoleSession, firstTurnWithoutTools, formatSenderName, formatShortDateTime,
+  isConfigurableAgentRole, needsYouLabel,
 } from "./domain/roles";
 import type {
   TeamMessage, TeamRoleState,
@@ -278,7 +279,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const summaryRole = first?.role;
   const summaryOnly = row !== undefined && summaryRows.length === 1 && summaryRows[0].title === undefined &&
     summaryRole !== undefined &&
-    summaryRole.title === row.title && (summaryRole.summary ?? "") === row.detail &&
+    summaryRole.title === row.title && (summaryRole.delivery ?? summaryRole.summary ?? "") === row.detail &&
     !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
 
   return <>
@@ -396,6 +397,7 @@ function describeAgent(
     reading: "Reading your request",
     working: state.value.headline ?? "Working",
     between_steps: "Between steps",
+    last_report: role.progress === undefined ? "Last report" : `Last report ${formatShortDateTime(role.progress.updated_at)}`,
     auth: "Waiting for sign-in",
     permission: "Waiting for your permission",
     question: "Waiting for you in terminal",
@@ -414,9 +416,9 @@ function describeAgent(
   // A browser send can report immediate delivery before the next workspace read.
   const sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
     waking: "Sent · Starting…",
-    queued: "Sent · Waiting for its turn",
+    unread: "Sent · Waiting to be read",
+    read_unknown: "Sent · Read status unavailable",
     offline: "Sent · Project channel is offline",
-    delivering: "Sent · Waiting to be read",
     blocked: "Sent · Waiting to be read",
     working: "Sent · Waiting to be read",
     read: undefined,
@@ -424,8 +426,8 @@ function describeAgent(
   const step = state.type === "current" ? agentReportStep(state.value) : undefined;
   const pendingStep = tone === "working" || step?.title === undefined ? undefined
     : step.count === undefined ? step.title : `Step ${step.count} · ${step.title}`;
-  const checklistStatus = state.type === "current" && state.value.status === "between_steps" && state.value.steps.length > 0
-    ? detail : undefined;
+  const checklistStatus = state.type === "current" && state.value.steps.length > 0 &&
+    (state.value.status === "between_steps" || state.value.status === "last_report") ? detail : undefined;
   const lastReport = state.type === "stopped"
     ? lastAgentReportLine(state.value.last_report, subject, props.changes, serviceTitles) : undefined;
   const message = latest === undefined ? undefined : {
@@ -438,7 +440,7 @@ function describeAgent(
   };
   const draft = agents.state.agentComposerHandle === role.handle ? agents.state.agentMessageDrafts.get(role.handle) : undefined;
   const roleView: ActivityPanelRole = {
-    handle: role.handle, title: name, status: tone, summary: sent ?? detail,
+    handle: role.handle, title: name, status: tone, summary: detail, delivery: sent,
     stateDetail: lastReport ?? pendingStep, checklistStatus,
     steps: state.type === "current" ? state.value.steps : undefined, milestones: role.milestones, message,
     working: tone === "working",

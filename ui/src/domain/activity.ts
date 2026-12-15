@@ -49,7 +49,7 @@ export function agentActivityTone(state: WorkspaceAgentActivity["state"]): "work
   if (state.type === "idle") return "done";
   if (agentActivityIsWorking(state)) return "working";
   switch (state.value.status) {
-    case "waiting_to_open": case "between_steps": return "queued";
+    case "waiting_to_open": case "between_steps": case "last_report": return "queued";
     default: return "you";
   }
 }

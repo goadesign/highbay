@@ -61,6 +61,9 @@ type (
 		report   *savedAgentReport
 		stage    string
 		nextStep *string
+		// handle is the registration that reported the checklist. The
+		// observation sets it when it accepts the report.
+		handle string
 	}
 )
 

@@ -10,6 +10,7 @@ import (
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestArchitectForegroundWatch checks that an active background watch does
@@ -128,14 +129,109 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 		"an operation that just completed is work evidence even with a background watch")
 
 	now = now.Add(teamSilentBound)
-	assert.Equal(t, "waiting", observation.roleState(now, builder, "").State)
+	quiet := observation.roleState(now, builder, "")
+	assert.Equal(t, "unknown", quiet.State, "a background watch can run during a model turn")
+	assert.Nil(t, quiet.Progress)
 	setObservedRoleProgress(t, &observation, builder.Role, builder.Handle, &genhighbay.TeamRoleProgress{
 		Headline: "Checking the request", UpdatedAt: now.Format(time.RFC3339),
 	}, &work)
 	assert.Equal(t, "working", observation.roleState(now, builder, "").State)
 	now = now.Add(teamSilentBound)
+	between := observation.roleState(now, builder, "")
+	assert.Equal(t, "unknown", between.State)
+	require.NotNil(t, between.Progress, "the assignment's last checklist stays between reports")
 	observation.assignmentsRead(controlplane.TeamAssignments{}, true)
-	assert.Equal(t, "waiting", observation.roleState(now, builder, "").State)
+	finished := observation.roleState(now, builder, "")
+	assert.Equal(t, "waiting", finished.State, "a build that needs nothing from the Builder leaves it waiting")
+	assert.Nil(t, finished.Progress)
+}
+
+// TestUnreportedTerminalKeepsLastChecklist follows a Test repair worker whose
+// terminal never reports a status. Between reports it keeps its own handle's
+// last checklist without claiming work or a wait, until an event shows that
+// the reported work ended.
+func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1_700_000_000, 0).UTC()
+	repair := teamRole{Role: string(controlplane.CallerTestRepair), Handle: "test-repair-1"}
+	unreported := func(address, handle string) hc.Terminal {
+		return hc.Terminal{
+			Address: address, State: hc.StateLive, PID: 42,
+			CreatedMS: uint64(now.Add(-2 * teamSilentBound).UnixMilli()),
+			Labels:    map[string]string{labelRole: repair.Role, "chorus.handle": handle},
+		}
+	}
+	terminal := unreported("t1", repair.Handle)
+	var observation teamObservation
+	observation.replaceTerminals([]hc.Terminal{terminal})
+	observation.assignmentsRead(controlplane.TeamAssignments{}, true)
+	observation.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
+		{Handle: repair.Handle, WatchingOnThisServer: true},
+	}}, true)
+	report := func() {
+		setObservedRoleProgress(t, &observation, repair.Role, repair.Handle, &genhighbay.TeamRoleProgress{
+			Headline: "Updating the dependencies", UpdatedAt: now.Format(time.RFC3339),
+			Steps: []*genhighbay.ProgressStep{
+				{Title: "Read the assignment", Status: "done"},
+				{Title: "Reproduce the failure", Status: "in_progress"},
+			},
+		}, nil)
+	}
+	report()
+	assert.Equal(t, "working", observation.roleState(now, repair, "").State, "a new report is work evidence")
+
+	// Neither a background watch nor the build's assignments say the repair
+	// waits, so its state is unknown and the last checklist stays.
+	now = now.Add(teamSilentBound)
+	quiet := observation.roleState(now, repair, "")
+	assert.Equal(t, "unknown", quiet.State)
+	require.NotNil(t, quiet.Progress)
+	assert.Equal(t, "Updating the dependencies", quiet.Progress.Headline)
+	assert.Len(t, quiet.Progress.Steps, 2)
+
+	// Another registration for the same role never shows this checklist.
+	other := teamRole{Role: repair.Role, Handle: "test-repair-2"}
+	observation.replaceTerminals([]hc.Terminal{terminal, unreported("t2", other.Handle)})
+	assert.Nil(t, observation.roleState(now, other, "").Progress)
+	assert.NotNil(t, observation.roleState(now, repair, "").Progress)
+	// Nor does another registration's restart or idle retire it.
+	observation.applyTerminals(hc.Event{Terminal: "t2", Change: hc.Restarted{Terminal: unreported("t2", other.Handle)}}, "p")
+	observation.applyTerminals(hc.Event{Terminal: "t2", Change: hc.StatusChanged{
+		Reported: true, Status: &hc.Status{State: "idle"},
+	}}, "p")
+	assert.NotNil(t, observation.roleState(now, repair, "").Progress)
+
+	// Its own Chorus watch in the foreground shows the worker idle.
+	observation.applyTerminals(hc.Event{Terminal: "t1", Change: hc.ForegroundChanged{
+		Foreground: &hc.Foreground{Argv: []string{"/bin/chorus", "watch", repair.Handle}},
+	}}, "p")
+	parked := observation.roleState(now, repair, "")
+	assert.Equal(t, "waiting", parked.State)
+	assert.Nil(t, parked.Progress)
+	observation.applyTerminals(hc.Event{Terminal: "t1", Change: hc.ForegroundChanged{}}, "p")
+	assert.Nil(t, observation.roleState(now, repair, "").Progress, "the idle worker's next turn starts without it")
+
+	// A program restarted in the same terminal did none of the reported work.
+	report()
+	observation.applyTerminals(hc.Event{Terminal: "t1", Change: hc.Restarted{Terminal: terminal}}, "p")
+	assert.Nil(t, observation.roleState(now, repair, "").Progress)
+
+	// Highbay's own start of the same handle replaces the program as well.
+	report()
+	observation.clearWorkerActivity(repair)
+	assert.Nil(t, observation.roleState(now, repair, "").Progress)
+
+	// A reported idle retires it, and an ended program shows no live checklist.
+	report()
+	observation.applyTerminals(hc.Event{Terminal: "t1", Change: hc.StatusChanged{
+		Reported: true, Status: &hc.Status{State: "idle"},
+	}}, "p")
+	assert.Nil(t, observation.roleState(now, repair, "").Progress)
+	report()
+	observation.applyTerminals(hc.Event{Terminal: "t1", Change: hc.Finished{}}, "p")
+	ended := observation.roleState(now, repair, "")
+	assert.Equal(t, "ended", ended.State)
+	assert.Nil(t, ended.Progress)
 }
 
 // TestLostProgramCannotStayWorking follows the kept terminal's loss before

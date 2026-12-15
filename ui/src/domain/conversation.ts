@@ -142,12 +142,15 @@ export function teamMessageToRef(
   return { channel: message.target, seq: message.seq, sent_at_ms: message.sent_at_ms };
 }
 
-// MessageDeliveryPhase describes the truthful Chorus delivery and processing
-// state of the user's latest unanswered message in Project channel.
+// MessageDeliveryPhase states what Highbay knows about the user's latest
+// unanswered message in Project channel. An unread message is "unread" when
+// Chorus reports the addressed agent's read position below it, and
+// "read_unknown" when Chorus reports no position for that agent. Neither
+// depends on whether the agent seems busy.
 export type MessageDeliveryPhase =
-  | "queued"
   | "waking"
-  | "delivering"
+  | "unread"
+  | "read_unknown"
   | "working"
   | "blocked"
   | "offline"
@@ -160,7 +163,6 @@ export interface MessageDeliveryTracker {
   readonly sent: TeamMessage;
   readonly agent: TeamRoleState;
   readonly queuedCount: number;
-  readonly currentWork?: string;
   readonly readByAgent: boolean;
   readonly blockedReason?: ServerRoleAttentionKind;
 }
@@ -247,7 +249,6 @@ export function messageDeliveryStatus(
       return undefined;
     }
   }
-  const currentWork = agent.progress?.headline ?? agent.activity;
   const blockedReason = roleAttentionKind(agent, roleAttention);
 
   if (!readByAgent) {
@@ -257,25 +258,16 @@ export function messageDeliveryStatus(
     if (agent.availability === "stopped" || agent.availability === "unknown") {
       return { phase: "offline", sent, agent, queuedCount, readByAgent: false };
     }
-    switch (agent.state) {
-      case "working":
-        return { phase: "queued", sent, agent, queuedCount, currentWork, readByAgent: false };
-      case "starting":
-        return { phase: "waking", sent, agent, queuedCount, readByAgent: false };
-      default:
-        return { phase: "delivering", sent, agent, queuedCount, readByAgent: false };
+    if (agent.state === "starting") {
+      return { phase: "waking", sent, agent, queuedCount, readByAgent: false };
     }
+    return { phase: readSeq === undefined ? "read_unknown" : "unread", sent, agent, queuedCount, readByAgent: false };
   }
 
   if (blockedReason !== undefined) {
     return { phase: "blocked", sent, agent, queuedCount, readByAgent: true, blockedReason };
   }
-  switch (agent.state) {
-    case "working":
-      return { phase: "working", sent, agent, queuedCount, currentWork, readByAgent: true };
-    default:
-      return { phase: "read", sent, agent, queuedCount, readByAgent: true };
-  }
+  return { phase: agent.state === "working" ? "working" : "read", sent, agent, queuedCount, readByAgent: true };
 }
 
 // QuickPromptSuggestion is a contextual starter chip shown in the quick-message

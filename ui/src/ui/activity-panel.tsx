@@ -29,6 +29,10 @@ export interface ActivityPanelRole {
   title: string;
   subject?: React.ReactNode;
   summary?: string;
+  // delivery states what Highbay knows about the person's unread message to
+  // this agent. It takes the summary's place, and it shows beside a checklist,
+  // which otherwise hides the summary.
+  delivery?: string;
   status?: ActivityPanelRow["tone"];
   stateDetail?: string;
   checklistStatus?: string;
@@ -341,6 +345,9 @@ function ActivityCard({ subjectID, title, role }: ActivityPanelCard) {
   const done = steps.filter(step => step.status === "done").length;
   const current = inProgress >= 0 ? inProgress : Math.min(done, steps.length - 1);
   const first = Math.max(0, Math.min(current - 1, steps.length - 3));
+  // A checklist that is live or labeled replaces the summary and its detail.
+  const besideChecklist = steps.length > 0 && (role.working || role.checklistStatus !== undefined);
+  const state = role.delivery ?? role.summary;
   return (
     <section className="activity-panel-role" data-activity-subject={subjectID} data-activity-role={role.handle} data-status={role.status}
       data-activity-update={role.updateID} data-activity-working={role.working || undefined}
@@ -348,16 +355,16 @@ function ActivityCard({ subjectID, title, role }: ActivityPanelCard) {
       <p className="activity-panel-role-title">
         <strong>{role.title}</strong>
         {role.subject ?? (title === undefined ? null : <span title={title}>{title}</span>)}
-        {steps.length === 0 || !role.working && role.checklistStatus === undefined ? null : <span className="activity-panel-step-count"
+        {!besideChecklist ? null : <span className="activity-panel-step-count"
           data-checklist-status={role.checklistStatus !== undefined || undefined}>
           {role.checklistStatus ?? `${inProgress >= 0 ? inProgress + 1 : done} of ${steps.length} steps`}
         </span>}
       </p>
       <div className="activity-panel-work" data-composing={role.composer !== undefined || undefined}>
-        {role.summary === undefined || steps.length > 0 && (role.working || role.checklistStatus !== undefined) ? null : (
+        {state === undefined || besideChecklist && role.delivery === undefined ? null : (
           <p className="activity-panel-state" data-agent={role.status !== undefined || undefined}>
-            {role.summary}
-            {role.stateDetail === undefined ? null : <span>{role.stateDetail}</span>}
+            {state}
+            {role.stateDetail === undefined || besideChecklist ? null : <span>{role.stateDetail}</span>}
           </p>
         )}
         {role.error ? <p className="workspace-error" role="alert">{role.error}</p> : null}

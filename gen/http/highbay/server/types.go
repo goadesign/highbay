@@ -13296,9 +13296,10 @@ type TeamRoleStateResponseBody struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int `form:"channel_read_seq,omitempty" json:"channel_read_seq,omitempty" xml:"channel_read_seq,omitempty"`
-	// Last checklist for this role's current work. A Builder or Tester can wait
-	// between turns with a checklist. The state field still describes the
-	// terminal's current activity.
+	// Last checklist this role's handle reported for its current work. A Builder
+	// or Tester can wait between turns with a checklist. A role whose live
+	// terminal never reports a status keeps it while its state is unknown. The
+	// state field still describes the terminal's current activity.
 	Progress *TeamRoleProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -13613,7 +13614,9 @@ type WorkspaceAgentActivityResponseBody struct {
 // types.
 type CurrentAgentActivityResponseBody struct {
 	// Observed status. Between steps keeps the checklist while the role waits
-	// between turns.
+	// between turns. Last report keeps the checklist of a running agent whose
+	// terminal never reports whether it is working, when Highbay has seen no work
+	// from it recently: it states neither working nor waiting.
 	Status string `form:"status" json:"status" xml:"status"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`

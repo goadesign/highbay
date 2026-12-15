@@ -236,9 +236,13 @@ func selectAgentActivity(
 		current.Status = "waiting_to_open"
 	case role.State == "waiting" && role.Progress != nil:
 		current.Status = "between_steps"
+	case role.State == "unknown" && role.Progress != nil:
+		// The team snapshot keeps a checklist for an unknown state only for a
+		// live terminal that never reports whether it is working.
+		current.Status = "last_report"
 	}
 	if current.Status != "error" && role.Progress != nil &&
-		(role.State == "working" || role.State == "waiting" || attention != "") {
+		(role.State == "working" || role.State == "waiting" || role.State == "unknown" || attention != "") {
 		current.Headline = &role.Progress.Headline
 		current.Steps = nonNilSlice(role.Progress.Steps)
 	}

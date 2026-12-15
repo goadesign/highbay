@@ -331,9 +331,10 @@ type RoleStatus struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int
-	// Last checklist for this role's current work. A Builder or Tester can wait
-	// between turns with a checklist. The state field still describes the
-	// terminal's current activity.
+	// Last checklist this role's handle reported for its current work. A Builder
+	// or Tester can wait between turns with a checklist. A role whose live
+	// terminal never reports a status keeps it while its state is unknown. The
+	// state field still describes the terminal's current activity.
 	Progress *TeamRoleProgress
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -1002,9 +1003,10 @@ type jsonRoleStatusTransport struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *projectStatusIntTransport `json:"channel_read_seq,omitempty"`
-	// Last checklist for this role's current work. A Builder or Tester can wait
-	// between turns with a checklist. The state field still describes the
-	// terminal's current activity.
+	// Last checklist this role's handle reported for its current work. A Builder
+	// or Tester can wait between turns with a checklist. A role whose live
+	// terminal never reports a status keeps it while its state is unknown. The
+	// state field still describes the terminal's current activity.
 	Progress *jsonTeamRoleProgressTransport `json:"progress,omitempty"`
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -4116,7 +4118,7 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 		case "progress":
 			if err := validateProjectStatusJSONValue7(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Last checklist for this role's current work. A Builder or Tester can wait between turns with a checklist. The state field still describes the terminal's current activity.",
+				typed[key], "Last checklist this role's handle reported for its current work. A Builder or Tester can wait between turns with a checklist. A role whose live terminal never reports a status keeps it while its state is unknown. The state field still describes the terminal's current activity.",
 			); err != nil {
 				return err
 			}

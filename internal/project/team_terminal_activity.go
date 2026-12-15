@@ -53,10 +53,12 @@ func foregroundChorusWatch(foreground *hc.Foreground, handle string) bool {
 }
 
 // applyUnreportedWork supplements missing terminal status using work accepted
-// by Highbay and the observed assignment. It cannot date a state transition.
+// by Highbay, the open build's assignments, and a Chorus watch holding the
+// terminal's foreground (parked). A background watch can run during a model
+// turn, so it is no evidence of waiting. It cannot date a state transition.
 func applyUnreportedWork(
 	now time.Time, state *genhighbay.TeamRoleState, step *roleActivity,
-	progress *roleProgress, watching bool,
+	progress *roleProgress, parked bool,
 ) {
 	if step != nil && step.pending {
 		state.State, state.Attention = "working", "none"
@@ -67,9 +69,16 @@ func applyUnreportedWork(
 	}
 	if hasRecentRoleWork(now, step, progress) {
 		state.State, state.Attention = "working", "none"
-	} else if watching || state.Role != "guide" && state.Assignment == "no_work" {
+	} else if parked || buildAssignmentRole(state.Role) && state.Assignment == "no_work" {
 		state.State, state.Attention = "waiting", "none"
 	}
+}
+
+// buildAssignmentRole reports whether the open build's assignments describe
+// all of the role's work, so a build that needs nothing from it leaves it
+// nothing to do. The Architect and repository workers work outside builds.
+func buildAssignmentRole(role string) bool {
+	return role == "skeptic" || workerRole(role)
 }
 
 // hasRecentRoleWork uses only work observed by Highbay. A Chorus watcher or

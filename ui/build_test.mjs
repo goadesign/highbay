@@ -4550,11 +4550,11 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     mentions: [{ handle: "guide-1", role: "guide" }],
   };
 
-  // 1. Delivery tracker: unread + working -> queued with consecutive count + current headline.
-  const queued = conv.messageDeliveryStatus([userMsg1, userMsg2], [baseRole], "#team");
-  assert.equal(queued?.phase, "queued");
-  assert.equal(queued?.queuedCount, 2);
-  assert.equal(queued?.currentWork, "Modeling refund approval flow");
+  // 1. Delivery tracker: a known read position below the message is unread,
+  // with the consecutive count, whatever the agent seems to be doing.
+  const unread = conv.messageDeliveryStatus([userMsg1, userMsg2], [baseRole], "#team");
+  assert.equal(unread?.phase, "unread");
+  assert.equal(unread?.queuedCount, 2);
 
   // 2. Read watermark advances past userMsg2 while working -> working.
   const working = conv.messageDeliveryStatus([userMsg1, userMsg2], [{ ...baseRole, channel_read_seq: 6 }], "#team");
@@ -4568,9 +4568,12 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // 4. A role with unavailable status can still receive and read a message.
   const guidePermissionAttention = new Map([[baseRole.handle, "permission"]]);
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "starting", channel_read_seq: 4 }], "#team")?.phase, "waking");
-  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "waiting", channel_read_seq: 4 }], "#team")?.phase, "delivering");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "waiting", channel_read_seq: 4 }], "#team")?.phase, "unread");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "permission", channel_read_seq: 4 }], "#team", guidePermissionAttention)?.phase, "blocked");
-  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "unknown", attention: "none", channel_read_seq: 4 }], "#team")?.phase, "delivering");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "unknown", attention: "none", channel_read_seq: 4 }], "#team")?.phase, "unread");
+  // Without a read position from Chorus, Highbay cannot say whether it was read.
+  const readUnknown = conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, channel_read_seq: undefined }], "#team");
+  assert.equal(readUnknown?.phase, "read_unknown");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "unknown", attention: "none", channel_read_seq: 5 }], "#team")?.phase, "read");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "ended", availability: "stopped", channel_read_seq: 4 }], "#team")?.phase, "offline");
 
@@ -4742,18 +4745,47 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.deepEqual(Array.from(workingHandles), [mixedRoster[0].handle]);
   assert.equal(hasLiveManagedWork(mixedRoster, workingHandles), false, "the one active attached role does not pulse the managed Agents dot");
 
+  // A terminal that never reports a status keeps its last checklist with the
+  // time of that report, and Activity calls it neither working nor waiting.
+  const unreportedRole = {
+    ...roster[2], handle: "test-repair-1", role: "test_repair", state: "unknown",
+    progress: { ...baseRole.progress, updated_at: "2026-12-15T18:50:50Z" },
+  };
+  const unreportedWork = [agentActivityFixture(unreportedRole.handle, "last_report",
+    [{ title: "Read the assignment", status: "done" }, { title: "Reproduce the failure", status: "in_progress" }],
+    "Updating the dependencies")];
+  const unreportedActivity = renderProjectActivity(unreportedWork, [unreportedRole], true);
+  assert.match(unreportedActivity, /data-checklist-status="true">Last report [^<]+</);
+  assert.match(unreportedActivity, /Reproduce the failure/);
+  assert.doesNotMatch(unreportedActivity, /Between steps|Working|data-activity-working/);
+  // A message the agent has not read is acknowledged beside its checklist.
+  const unreadToUnreported = conv.messageDeliveryStatus([{ ...userMsg1, mentions: [{ handle: unreportedRole.handle, role: "test_repair" }] }],
+    [{ ...unreportedRole, channel_read_seq: 4 }], "#team");
+  const acknowledged = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    stageAgents: [], observed: [{ subject: { type: "project", value: {} }, work: unreportedWork }],
+    workspace: { designing: [], merged: [], waiting: [], team: { roles: [unreportedRole], recent_messages: [], channel: "#team" } },
+    address: { kind: "project" }, delivery: unreadToUnreported,
+    changes: [], serviceTitles: new Map(), agents: { state: { open: true, tab: "activity", terminal: null }, mergedMessages: () => [] },
+    disabled: false, disconnected: false,
+  }));
+  assert.match(acknowledged, /class="activity-panel-state"[^>]*>Sent · Waiting to be read</);
+  assert.match(acknowledged, /Reproduce the failure/);
+  assert.deepEqual(Array.from(workingAgentHandles([{ subject: { type: "project", value: {} }, work: unreportedWork }])), []);
+
   // 7. QuickMessagePopover uses plain labels (matching Project channel), truthful observed copy,
   // readOnly while busy so focus stays off BODY, and DeliveryStatusLine without duplicate terminal buttons.
   const popHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, {
     open: true, stage: "build", roles: [baseRole, blockedBuilder],
     working: new Set([baseRole.handle]),
     words: "", recipient: { to: "guide" }, busy: true, disabled: false, error: null,
-    tracker: queued, onClose: () => {}, onWords: () => {}, onRecipient: () => {},
+    tracker: unread, onClose: () => {}, onWords: () => {}, onRecipient: () => {},
     onSend: () => {}, onOpenChannel: () => {},
   }));
   assert.ok(popHtml.includes("Suggested prompts"));
-  assert.ok(popHtml.includes("2 messages sent · Waiting for Architect"));
-  assert.ok(popHtml.includes("Busy · your message is waiting"), "working banner must state only observed waiting status");
+  assert.ok(popHtml.includes("2 messages sent · Waiting to be read"));
+  assert.ok(popHtml.includes("Busy right now · you can still leave a message"));
+  assert.equal(popHtml.includes("your message is waiting"), false,
+    "an agent that seems busy is no evidence that the message waits for its turn");
   assert.equal(popHtml.includes("will read next"), false, "Rule 5: must not promise unread processing order");
   assert.equal(popHtml.includes("@Architect"), false, "Rule 9/10: quick message must use plain role labels matching Project channel");
   assert.ok(popHtml.includes('readOnly=""') && !/<textarea[^>]*\bdisabled\b/.test(popHtml),
@@ -4763,8 +4795,27 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.match(workingReceipt, /Read by Architect · Working…/);
   assert.doesNotMatch(workingReceipt, /delivery-detail|Modeling refund approval flow/,
     "Reading a reply must not repeat the Architect's previous work in the delivery receipt");
-  const queuedReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: queued }));
-  assert.match(queuedReceipt, /Busy: Modeling refund approval flow · your message is waiting/);
+  const unreadReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: unread }));
+  assert.match(unreadReceipt, /2 messages sent · Waiting to be read/);
+  assert.doesNotMatch(unreadReceipt, /Busy|Delivering|Modeling refund approval flow/);
+  const readUnknownReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: readUnknown }));
+  assert.match(readUnknownReceipt, /Sent · Read status unavailable/);
+
+  // A page that cannot read the workspace after the server's build changed
+  // predates the server's data: it asks for a reload instead of promising to
+  // catch up.
+  const noticeProps = {
+    sessionStatus: "active", unsavedLines: [], fileNames: [], showReconnecting: true,
+    hasPendingLink: false, openingPendingLink: false, replacementLinkRejected: false,
+    onOpenPendingLink: () => {}, onStayOnPage: () => {}, updateStatus: null, updateProgress: null,
+    selectedFileNames: [], disabled: false, onInstallUpdate: () => {}, onCheckUpdateRestart: () => {},
+    onReloadPage: () => {},
+  };
+  const reconnecting = renderToStaticMarkup(React.createElement(ov.WorkspaceNotices, { ...noticeProps, uiBuildChanged: false }));
+  assert.match(reconnecting, /Reconnecting to the Highbay server/);
+  const outdatedPage = renderToStaticMarkup(React.createElement(ov.WorkspaceNotices, { ...noticeProps, uiBuildChanged: true }));
+  assert.doesNotMatch(outdatedPage, /Reconnecting|catches up/);
+  assert.match(outdatedPage, /Highbay was updated\. Reload this page to continue\./);
 
   // 7a. Blocked DeliveryStatusLine shows calm status text without duplicating StageAttentionBanner's Open terminal button.
   const blockedTracker = conv.messageDeliveryStatus(

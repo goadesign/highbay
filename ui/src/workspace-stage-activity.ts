@@ -40,7 +40,8 @@ export function selectStageActivity(
       .find(item => item.type === "agent" && item.value.handle === role?.handle);
     if (role !== undefined && actor?.type === "agent" && actor.value.state.type === "current") {
       const { state } = actor.value;
-      if (agentActivityIsWorking(state) || state.value.status === "between_steps" || state.value.status === "waiting_to_open") {
+      if (agentActivityIsWorking(state) || state.value.status === "between_steps" || state.value.status === "last_report" ||
+        state.value.status === "waiting_to_open") {
         guideWork = { role, state };
         displayed.add(actor);
       }

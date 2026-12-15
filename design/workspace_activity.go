@@ -32,8 +32,8 @@ var WorkspaceAgentActivity = Type("WorkspaceAgentActivity", func() {
 // CurrentAgentActivity describes a running agent's work or need for input.
 var CurrentAgentActivity = Type("CurrentAgentActivity", func() {
 	Description("A registered agent's current work, waiting state, or need for input.")
-	Attribute("status", String, "Observed status. Between steps keeps the checklist while the role waits between turns.", func() {
-		Enum("starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission",
+	Attribute("status", String, "Observed status. Between steps keeps the checklist while the role waits between turns. Last report keeps the checklist of a running agent whose terminal never reports whether it is working, when Highbay has seen no work from it recently: it states neither working nor waiting.", func() {
+		Enum("starting", "waiting_to_open", "reading", "working", "between_steps", "last_report", "auth", "permission",
 			"question", "error", "input", "first_turn_without_tools")
 	})
 	Attribute("headline", String, "The latest reported or observed work description when one exists.")

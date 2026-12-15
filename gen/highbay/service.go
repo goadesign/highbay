@@ -2425,7 +2425,9 @@ type CreateTerminalTicketPayload struct {
 // A registered agent's current work, waiting state, or need for input.
 type CurrentAgentActivity struct {
 	// Observed status. Between steps keeps the checklist while the role waits
-	// between turns.
+	// between turns. Last report keeps the checklist of a running agent whose
+	// terminal never reports whether it is working, when Highbay has seen no work
+	// from it recently: it states neither working nor waiting.
 	Status string
 	// The latest reported or observed work description when one exists.
 	Headline *string
@@ -6654,9 +6656,10 @@ type TeamRoleState struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int
-	// Last checklist for this role's current work. A Builder or Tester can wait
-	// between turns with a checklist. The state field still describes the
-	// terminal's current activity.
+	// Last checklist this role's handle reported for its current work. A Builder
+	// or Tester can wait between turns with a checklist. A role whose live
+	// terminal never reports a status keeps it while its state is unknown. The
+	// state field still describes the terminal's current activity.
 	Progress *TeamRoleProgress
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -12734,7 +12737,9 @@ func validatejsonCopyOffBranchTransport(value *jsonCopyOffBranchTransport) (err 
 // jsonCurrentAgentActivityTransport stores JSON fields until they have been validated.
 type jsonCurrentAgentActivityTransport struct {
 	// Observed status. Between steps keeps the checklist while the role waits
-	// between turns.
+	// between turns. Last report keeps the checklist of a running agent whose
+	// terminal never reports whether it is working, when Highbay has seen no work
+	// from it recently: it states neither working nor waiting.
 	Status *string `json:"status"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `json:"headline,omitempty"`
@@ -12755,8 +12760,8 @@ func validatejsonCurrentAgentActivityTransport(value *jsonCurrentAgentActivityTr
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
 	if value.Status != nil {
-		if !(*value.Status == "starting" || *value.Status == "waiting_to_open" || *value.Status == "reading" || *value.Status == "working" || *value.Status == "between_steps" || *value.Status == "auth" || *value.Status == "permission" || *value.Status == "question" || *value.Status == "error" || *value.Status == "input" || *value.Status == "first_turn_without_tools") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
+		if !(*value.Status == "starting" || *value.Status == "waiting_to_open" || *value.Status == "reading" || *value.Status == "working" || *value.Status == "between_steps" || *value.Status == "last_report" || *value.Status == "auth" || *value.Status == "permission" || *value.Status == "question" || *value.Status == "error" || *value.Status == "input" || *value.Status == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "last_report", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
 		}
 	}
 	for _, e := range value.Steps {
@@ -24738,9 +24743,10 @@ type jsonTeamRoleStateTransport struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *teamRoleStateIntTransport `json:"channel_read_seq,omitempty"`
-	// Last checklist for this role's current work. A Builder or Tester can wait
-	// between turns with a checklist. The state field still describes the
-	// terminal's current activity.
+	// Last checklist this role's handle reported for its current work. A Builder
+	// or Tester can wait between turns with a checklist. A role whose live
+	// terminal never reports a status keeps it while its state is unknown. The
+	// state field still describes the terminal's current activity.
 	Progress *jsonTeamRoleProgressTransport `json:"progress,omitempty"`
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -33503,8 +33509,8 @@ func validateCurrentAgentActivityOriginal(value *CurrentAgentActivity) (err erro
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "value"))
 	}
-	if !(value.Status == "starting" || value.Status == "waiting_to_open" || value.Status == "reading" || value.Status == "working" || value.Status == "between_steps" || value.Status == "auth" || value.Status == "permission" || value.Status == "question" || value.Status == "error" || value.Status == "input" || value.Status == "first_turn_without_tools") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
+	if !(value.Status == "starting" || value.Status == "waiting_to_open" || value.Status == "reading" || value.Status == "working" || value.Status == "between_steps" || value.Status == "last_report" || value.Status == "auth" || value.Status == "permission" || value.Status == "question" || value.Status == "error" || value.Status == "input" || value.Status == "first_turn_without_tools") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "last_report", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
 	}
 	for _, e := range value.Steps {
 		if e != nil {
@@ -132244,7 +132250,7 @@ func validateCurrentAgentActivityJSONValue(path string, value any, description s
 		case "status":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Observed status. Between steps keeps the checklist while the role waits between turns.",
+				typed[key], "Observed status. Between steps keeps the checklist while the role waits between turns. Last report keeps the checklist of a running agent whose terminal never reports whether it is working, when Highbay has seen no work from it recently: it states neither working nor waiting.",
 			); err != nil {
 				return err
 			}
@@ -146817,7 +146823,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 		case "progress":
 			if err := validateTeamRoleProgressJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Last checklist for this role's current work. A Builder or Tester can wait between turns with a checklist. The state field still describes the terminal's current activity.",
+				typed[key], "Last checklist this role's handle reported for its current work. A Builder or Tester can wait between turns with a checklist. A role whose live terminal never reports a status keeps it while its state is unknown. The state field still describes the terminal's current activity.",
 			); err != nil {
 				return err
 			}

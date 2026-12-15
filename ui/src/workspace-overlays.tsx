@@ -64,7 +64,7 @@ export function WorkspaceNotices({
       {sessionStatus === "ended" ? (
         <SessionEndedNotice unsavedLines={unsavedLines} fileNames={fileNames} copyButtonRef={copyUnsent} />
       ) : null}
-      {showReconnecting ? (
+      {showReconnecting && !uiBuildChanged ? (
         <div className="recovery-banner recovery-stack" role="status">
           <strong>Reconnecting to the Highbay server…</strong>
           <p>Actions are paused until the page catches up.</p>
@@ -94,6 +94,7 @@ export function WorkspaceNotices({
         available={updateStatus}
         progress={updateProgress}
         uiBuildChanged={uiBuildChanged}
+        readBlocked={showReconnecting}
         selectedFileNames={selectedFileNames}
         disabled={disabled}
         onInstall={onInstallUpdate}

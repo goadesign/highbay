@@ -21,6 +21,9 @@ export interface UpdateBannerProps {
   available: UpdateStatusResult | null;
   progress: UpdateProgress | null;
   uiBuildChanged: boolean;
+  // readBlocked is true while this page cannot read the workspace. After a
+  // build change that usually means the server sends data this page predates.
+  readBlocked: boolean;
   selectedFileNames: string[];
   disabled: boolean;
   onInstall: () => void;
@@ -53,6 +56,7 @@ export function UpdateBanner({
   available,
   progress,
   uiBuildChanged,
+  readBlocked,
   selectedFileNames,
   disabled,
   onInstall,
@@ -87,7 +91,9 @@ export function UpdateBanner({
   } else if (progress !== null) {
     message = progress.message;
   } else if (uiBuildChanged) {
-    message = "The workspace has updated. Reload when you are ready.";
+    message = readBlocked
+      ? "Highbay was updated. Reload this page to continue."
+      : "The workspace has updated. Reload when you are ready.";
   } else if (offerAvailable !== null) {
     const targetLabel = formatVersion(offerAvailable.latest_version);
     message = canAutoUpdate ? (

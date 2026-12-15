@@ -348,7 +348,7 @@ export interface ConfirmedAnswer {
 
 export interface CurrentAgentActivity {
   headline?: string;
-  status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "auth" | "permission" | "question" | "error" | "input" | "first_turn_without_tools";
+  status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "last_report" | "auth" | "permission" | "question" | "error" | "input" | "first_turn_without_tools";
   steps: ProgressStep[];
 }
 
@@ -5176,6 +5176,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "reading",
           "working",
           "between_steps",
+          "last_report",
           "auth",
           "permission",
           "question",
