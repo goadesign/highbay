@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -36,6 +37,10 @@ func isTesterAuthoredPath(local string) bool {
 func (w WorkingCopy) classifyTesterUncommitted(
 	ctx context.Context, cleanPrefix string,
 ) (authored []string, hasGenerated, hasDisallowed bool, err error) {
+	authored, err = w.ignoredTesterFiles(ctx, cleanPrefix)
+	if err != nil {
+		return nil, false, false, err
+	}
 	out, err := w.git(ctx, w.dir, nil, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
 	if err != nil {
 		return nil, false, false, fmt.Errorf("read the working copy's status: %w", err)
@@ -47,7 +52,7 @@ func (w WorkingCopy) classifyTesterUncommitted(
 		xy := entry[:2]
 		p := entry[3:]
 		local, inProject := stripRepoPrefix(p, cleanPrefix)
-		if !inProject {
+		if !inProject || p != path.Join(cleanPrefix, local) {
 			return nil, false, true, nil
 		}
 		if isTestOutput(local) {

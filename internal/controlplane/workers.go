@@ -600,6 +600,11 @@ func copyOffBranchRefusal(
 	switch {
 	case !isTester && (facts.Operation != "none" || facts.IndexLock != ""):
 		parts = append(parts, fmt.Sprintf("Highbay kept the copy. When Git releases it, call %s again.", operation))
+	case isTester && len(facts.ConflictPaths) > 0:
+		parts = append(parts, fmt.Sprintf(
+			"Highbay kept your copy. Check %s before switching to %s. Resolve any Git conflict, save staged edits before unstaging them, and move any ignored file that the new branch would overwrite. Then call %s again.",
+			testwriter.ShownName(facts.ConflictPaths[0]), ownBranch, operation,
+		))
 	case !joined && !isTester:
 		parts = append(parts, fmt.Sprintf(
 			"Highbay kept the copy. Change %s expects branch %s. After preserving any existing changes, call %s again.",

@@ -117,7 +117,7 @@ func treeDigests(root *os.Root) (map[string]string, error) {
 	if _, err := root.Lstat("gen"); errors.Is(err, fs.ErrNotExist) {
 		return out, nil
 	}
-	err := walkGen(root, "gen", func(name string, file *os.File) error {
+	err := walkGen(root, "gen", false, func(name string, file *os.File, _ bool) error {
 		if file == nil {
 			return nil
 		}
@@ -243,7 +243,9 @@ func openLeftover(root *os.Root, name string, inspected fs.FileInfo) (*genStage,
 
 // write stages the generator outputs and their ownership record alongside
 // the existing project files. Only a complete tree can be exchanged.
-func (s *genStage) write(root *os.Root, generated map[string][]byte) error {
+func (s *genStage) write(
+	root *os.Root, generated map[string][]byte, prune obsolete,
+) error {
 	current, err := currentGenDir(root)
 	if err != nil {
 		return err
@@ -271,7 +273,7 @@ func (s *genStage) write(root *os.Root, generated map[string][]byte) error {
 	}
 	s.original = current
 	if current != nil {
-		if err := s.keepUserFiles(root, generated); err != nil {
+		if err := s.keepUserFiles(root, generated, prune); err != nil {
 			return err
 		}
 	}

@@ -56,6 +56,22 @@ var (
 // exchanging gen. Go manifests are untouched.
 func Publish(
 	ctx context.Context, root *os.Root, generated map[string][]byte,
+) (Result, error) {
+	return publish(ctx, root, generated, ownsOutput)
+}
+
+// Publish refreshes the Tester's generated files under a held module root.
+// Only obsolete files matching the pinned Build may be removed. It uses the
+// same atomic exchange, failure handling and side-file rules as Publish.
+func (o Outputs) Publish(
+	ctx context.Context, root *os.Root, generated map[string][]byte,
+) (Result, error) {
+	return publish(ctx, root, generated, o.ownsCopy)
+}
+
+// publish holds the module lock until the staged tree and side files are complete.
+func publish(
+	ctx context.Context, root *os.Root, generated map[string][]byte, prune obsolete,
 ) (result Result, err error) {
 	if err := checkGeneratedPaths(generated); err != nil {
 		return result, err
@@ -87,7 +103,7 @@ func Publish(
 			err = errors.Join(err, stage.cleanup(root))
 		}
 	}()
-	if err := stage.write(root, generated); err != nil {
+	if err := stage.write(root, generated, prune); err != nil {
 		return result, err
 	}
 	if len(side.next) > 0 {

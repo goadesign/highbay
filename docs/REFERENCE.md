@@ -731,6 +731,7 @@ When a path disappears from the design, Highbay removes the file only if
 it still matches the recorded digest. It keeps edited files. On the first
 run without this record, Highbay recognizes obsolete files only by its own
 generation header or a Goa header that names `highbay gen` as the command.
+Highbay leaves obsolete files inside a nested Go module to that module.
 Review any unmarked files left by older versions. If the record is invalid,
 a path is blocked, or `gen/` contains a symbolic link or another special
 file, generation stops before replacing the directory. Restore the record
@@ -3527,9 +3528,14 @@ clean. Starting a build creates any missing working copy and leaves existing
 copies where they are; when each worker first reads its assignment for a new
 numbered build, Highbay switches its copy to its branch (first committing any
 uncommitted files left on an earlier build branch of that role onto that
-earlier branch with `Left uncommitted when change <id> started`). Accepted
-tests are commits on `highbay/tests-<n>`, so deleting a working copy loses
-only uncommitted work: the next build recreates the folder.
+earlier branch with `Left uncommitted when change <id> started`). Highbay
+includes project files in `eval/gen/` in that commit. It leaves ignored files
+out of Git. If switching branches would overwrite one, or the index holds
+unresolved or staged changes in `eval/gen/`, Highbay stops and names a path.
+Save the staged work, resolve the conflict or move the ignored file before
+reading the assignment again. Highbay commits accepted tests on
+`highbay/tests-<n>`. Deleting a working copy loses only uncommitted work.
+The next build recreates the folder.
 
 A project has one open numbered build. The owner can add one or more ready
 agreements to it by sending the latest accepted target ID. A new target stays
@@ -3931,10 +3937,15 @@ writes the tests in `eval/` of `working_folder`, checks them with
 and then reports. It leaves the Story table, `eval/design/story_tests.go`,
 as it is: Highbay writes it from the agreed Story and generates `eval/gen/`
 while preparing the first assignment read and again at each report.
+Both steps refresh the selected outputs and keep other files under
+`eval/gen/`. Highbay removes an obsolete file only when its bytes still
+match a generated file in the build's base commit. If a file from an
+intermediate generation causes a compiler error, inspect the named file,
+move it out of the package if it is obsolete, and report again.
 After changing the test module's design, the Tester
-reports, and Highbay generates the module again; it can also run `highbay gen
--dir eval` in `working_folder` first, which writes the same files (see [the
-system's test module](#system-test-module)).
+reports, and Highbay generates the module again. The Tester can also run
+[`highbay gen -dir eval`](#hbay-gen) in `working_folder` first. That command
+uses the local output record to identify obsolete files.
 Highbay marks the cycle read when its material or verdict is ready and the
 call is still open. If the Tester disconnects during preparation, Highbay
 can finish preparing the copy and save the verdict. The next read can still

@@ -66,7 +66,7 @@ func TestPublishClearsWhatAnInterruptedPublishLeft(t *testing.T) {
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, root.Close()) })
 
-			require.NoError(t, publish(t.Context(), root, map[string][]byte{"gen/evals/suite.go": []byte("new\n")}))
+			require.NoError(t, publish(t.Context(), root, map[string][]byte{"gen/evals/suite.go": []byte("new\n")}, genpublish.Publish))
 			got := projectFiles(t, dir)
 			require.Contains(t, got, genpublish.OutputsPath)
 			delete(got, genpublish.OutputsPath)
@@ -96,7 +96,7 @@ func TestPublishRecordsWarningsWithoutFailing(t *testing.T) {
 	ctx, span := provider.Tracer("test").Start(t.Context(), "publish")
 	err = publish(ctx, root, map[string][]byte{
 		"gen/evals/suite.go": []byte("new\n"),
-	})
+	}, genpublish.Publish)
 	span.End()
 	require.NoError(t, err)
 	got := projectFiles(t, dir)
@@ -130,15 +130,27 @@ func TestALeftoverStagingFolderFailsNeitherPrepareNorCheck(t *testing.T) {
 	require.NoError(t, err)
 	module := filepath.Join(wc.Project(), "eval")
 	stage := map[string]string{leftoverStage + "/gen/evals/shop_acceptance/suite.go": "package half\n"}
+	const labels = "gen/orders/assets/labels"
+	claimProjectFile := func() {
+		t.Helper()
+		root, err := os.OpenRoot(module)
+		require.NoError(t, err)
+		_, err = genpublish.Publish(t.Context(), root, map[string][]byte{labels: []byte("project data")})
+		require.NoError(t, root.Close())
+		require.NoError(t, err)
+	}
+	claimProjectFile()
 	writeFiles(t, module, stage)
 
 	_, err = testChecker.Prepare(t.Context(), wc, fixtureSuite, branch, base, refundStories)
 	require.NoError(t, err, "a staging folder left by an interrupted publication does not fail the preparation")
 	assert.NoDirExists(t, filepath.Join(module, leftoverStage), "the preparation removed it")
+	require.FileExists(t, filepath.Join(module, labels), "the Build did not generate this file")
 	suiteGo, err := os.ReadFile(filepath.Join(module, generatedSuite))
 	require.NoError(t, err)
 	assert.Contains(t, string(suiteGo), "RefundOverLimit(context.Context) (eval.Result, error)")
 
+	claimProjectFile()
 	writeFiles(t, module, stage)
 	writeFiles(t, module, map[string]string{
 		"acceptance/acceptance.go": fixtureAcceptance(quietInit, "RefundOverLimit", "StoreCreditWithinLimit"),
@@ -157,6 +169,7 @@ func TestALeftoverStagingFolderFailsNeitherPrepareNorCheck(t *testing.T) {
 	v, err := c.Check(t.Context(), wc, fixtureSuite, branch, base, refundStories)
 	require.NoError(t, err, "a staging folder in the copy does not stop the check")
 	require.True(t, v.Accepted(), "%+v", v.Findings)
+	assert.Equal(t, "project data", runGit(t, repo, "show", v.tree+":eval/"+labels))
 	assert.NotContains(t, runGit(t, repo, "ls-tree", "-r", "--name-only", v.tree), leftoverStage,
 		"the accepted tree holds the generated folder, not the staging folder")
 }

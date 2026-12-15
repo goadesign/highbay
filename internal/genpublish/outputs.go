@@ -14,12 +14,15 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strings"
+
+	"github.com/goadesign/highbay/internal/gomod"
 )
 
 // Outputs identifies generated files in one immutable module. A Build can
 // compare its own committed records and bytes without trusting an edited copy.
-// The caller keeps the source open through the last call to Owns.
+// The caller keeps the source open through the last comparison or publication.
 type Outputs struct {
 	// source opens regular files from the same commit as the output record.
 	source outputSource
@@ -29,8 +32,12 @@ type Outputs struct {
 
 // outputSource opens only regular files, without following links.
 type outputSource interface {
+	ReadDir(string) ([]gomod.Entry, error)
 	OpenFile(string) (io.ReadCloser, error)
 }
+
+// obsolete reports whether a previously generated file is safe to prune.
+type obsolete func(previous map[string]string, name string, file io.Reader) (bool, error)
 
 // outputRecord identifies the bytes that a later publication may remove.
 type outputRecord struct {
@@ -63,18 +70,70 @@ func ReadOutputs(source outputSource) (Outputs, error) {
 // generated in this commit. Missing files and publication records are not
 // generated payloads. An unreadable or nonregular entry fails the comparison.
 func (o Outputs) Owns(name string) (bool, error) {
-	if !generatedPath(name) {
+	digest, err := o.generatedDigest(name)
+	return digest != "", err
+}
+
+// ownsCopy requires agreement between the pinned Build and the current bytes.
+// A local record may withdraw permission to prune, but cannot grant it.
+func (o Outputs) ownsCopy(previous map[string]string, name string, file io.Reader) (bool, error) {
+	if previous != nil && previous[name] == "" {
 		return false, nil
+	}
+	digest, err := o.generatedDigest(name)
+	if err != nil || digest == "" || previous != nil && previous[name] != digest {
+		return false, err
+	}
+	current, err := fileDigest(file)
+	return current == digest, err
+}
+
+// generatedDigest returns an empty digest without positive evidence from
+// this module. An embedded module owns its own generated files.
+func (o Outputs) generatedDigest(name string) (_ string, err error) {
+	if !generatedPath(name) || o.files != nil && o.files[name] == "" {
+		return "", nil
+	}
+	for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+		entries, err := o.source.ReadDir(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
+		for _, entry := range entries {
+			if gomod.IsModuleManifest(entry.Name, entry.Type.IsDir()) {
+				return "", nil
+			}
+		}
 	}
 	file, err := o.source.OpenFile(name)
 	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
+		return "", nil
 	}
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	owned, err := ownsOutput(o.files, name, file)
-	return owned, errors.Join(err, file.Close())
+	defer func() { err = errors.Join(err, file.Close()) }()
+	if o.files != nil {
+		owned, err := ownsOutput(o.files, name, file)
+		if err != nil || !owned {
+			return "", err
+		}
+		return o.files[name], nil
+	}
+	// Keep the exact bytes of a legacy output covered by the digest, including
+	// data read ahead while looking for the header.
+	hash := sha256.New()
+	owned, err := legacyOutput(io.TeeReader(file, hash))
+	if err != nil || !owned {
+		return "", err
+	}
+	if _, err := io.Copy(hash, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 // generatedPath excludes publication metadata and paths outside gen/.
@@ -203,7 +262,9 @@ func legacyOutput(file io.Reader) (bool, error) {
 // walkGen opens every directory and file without following links. A special
 // entry cannot be carried into the replacement tree or silently discarded.
 // A nil file identifies a directory so visitors can reject path conflicts.
-func walkGen(root *os.Root, dir string, visit func(string, *os.File) error) (retErr error) {
+func walkGen(
+	root *os.Root, dir string, nested bool, visit func(string, *os.File, bool) error,
+) (retErr error) {
 	parent, err := openSideDir(root, dir, false)
 	if err != nil {
 		return fmt.Errorf("open %s: %w", dir, err)
@@ -213,14 +274,17 @@ func walkGen(root *os.Root, dir string, visit func(string, *os.File) error) (ret
 	if err != nil {
 		return err
 	}
+	nested = nested || slices.ContainsFunc(entries, func(entry os.DirEntry) bool {
+		return gomod.IsModuleManifest(entry.Name(), entry.IsDir())
+	})
 	for _, entry := range entries {
 		name := dir + "/" + entry.Name()
 		switch {
 		case entry.IsDir():
-			if err := visit(name, nil); err != nil {
+			if err := visit(name, nil, nested); err != nil {
 				return err
 			}
-			if err := walkGen(root, name, visit); err != nil {
+			if err := walkGen(root, name, nested, visit); err != nil {
 				return err
 			}
 		case entry.Type().IsRegular():
@@ -228,7 +292,7 @@ func walkGen(root *os.Root, dir string, visit func(string, *os.File) error) (ret
 			if err != nil {
 				return fmt.Errorf("open %s: %w", name, err)
 			}
-			if err := errors.Join(visit(name, file), file.Close()); err != nil {
+			if err := errors.Join(visit(name, file, nested), file.Close()); err != nil {
 				return fmt.Errorf("read %s: %w", name, err)
 			}
 		default:
@@ -241,12 +305,14 @@ func walkGen(root *os.Root, dir string, visit func(string, *os.File) error) (ret
 // keepUserFiles preserves files at any depth that Highbay has no evidence
 // to remove. An edited obsolete output becomes a project file. An output
 // still selected by this generation has already been staged for replacement.
-func (s *genStage) keepUserFiles(root *os.Root, generated map[string][]byte) error {
+func (s *genStage) keepUserFiles(
+	root *os.Root, generated map[string][]byte, prune obsolete,
+) error {
 	previous, err := readOutputs(root)
 	if err != nil {
 		return err
 	}
-	return walkGen(root, "gen", func(name string, file *os.File) error {
+	return walkGen(root, "gen", false, func(name string, file *os.File, nested bool) error {
 		_, replacing := generated[name]
 		if replacing || name == ManifestPath || name == OutputsPath {
 			if file == nil {
@@ -257,9 +323,11 @@ func (s *genStage) keepUserFiles(root *os.Root, generated map[string][]byte) err
 		if file == nil {
 			return nil
 		}
-		owned, err := ownsOutput(previous, name, file)
-		if err != nil || owned {
-			return err
+		if !nested {
+			owned, err := prune(previous, name, file)
+			if err != nil || owned {
+				return err
+			}
 		}
 		info, err := file.Stat()
 		if err != nil {

@@ -115,7 +115,7 @@ func transplantOntoBase(
 	for _, c := range commits {
 		mergedTree, paths, mErr := mergeTreeOnto(ctx, project, prevParent, cur, c)
 		if mErr == nil && len(paths) > 0 && (generated.tester || generated.serviceDir != "") {
-			mergedTree, paths, mErr = generated.resolve(ctx, project, newB, mergedTree, paths)
+			mergedTree, paths, mErr = generated.resolve(ctx, project, newB, c, mergedTree, paths)
 		}
 		if mErr != nil || len(paths) > 0 {
 			return "", paths, mErr
@@ -560,7 +560,8 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 	}
 	cleanPrefix := cleanRepoPrefix(projectRel)
 	var testerAuthored []string
-	if facts.UncommittedCount > 0 && role == TestsRole {
+	// Even a clean Git status can hide an ignored file the target would overwrite.
+	if role == TestsRole {
 		var hasDisallowed bool
 		testerAuthored, _, hasDisallowed, err = w.classifyTesterUncommitted(ctx, cleanPrefix)
 		if err != nil {
@@ -644,7 +645,7 @@ func (w WorkingCopy) restorePreparedTests(ctx context.Context, branch, head stri
 	}
 	for _, name := range paths {
 		local, inProject := stripRepoPrefix(name, cleanRepoPrefix(projectRel))
-		if !inProject || !isTestOutput(local) {
+		if !inProject || name != path.Join(filepath.ToSlash(projectRel), local) || !isTestOutput(local) {
 			return false, facts, nil
 		}
 	}

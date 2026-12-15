@@ -68,7 +68,7 @@ func TestStagePublishesGeneratedFilesAndTheirDigests(t *testing.T) {
 			layout(t, dir, tc.before)
 			stage, err := newStage(root)
 			require.NoError(t, err)
-			require.NoError(t, stage.write(root, generatedFiles))
+			require.NoError(t, stage.write(root, generatedFiles, ownsOutput))
 			published, err := stage.exchange(root)
 			require.True(t, published)
 			require.NoError(t, err)
@@ -86,7 +86,7 @@ func TestStageFailureBeforeTheExchangeLeavesGenUntouched(t *testing.T) {
 	layout(t, dir, map[string]string{"gen/orders/service.go": "old\n"})
 	stage, err := newStage(root)
 	require.NoError(t, err)
-	require.NoError(t, stage.write(root, generatedFiles))
+	require.NoError(t, stage.write(root, generatedFiles, ownsOutput))
 	exchangeNames = func(int, string, int, string) error { return syscall.EIO }
 	t.Cleanup(func() { exchangeNames = defaultExchangeNames })
 
@@ -102,7 +102,7 @@ func TestStageExclusiveExchangeLosesARaceWithoutTouchingGen(t *testing.T) {
 	dir, root := moduleRoot(t)
 	stage, err := newStage(root)
 	require.NoError(t, err)
-	require.NoError(t, stage.write(root, generatedFiles))
+	require.NoError(t, stage.write(root, generatedFiles, ownsOutput))
 	// gen/ appears after staging decided there was none.
 	noReplace = func(fromfd int, from string, tofd int, to string) error {
 		layout(t, dir, map[string]string{"gen/theirs.go": "theirs\n"})
@@ -123,7 +123,7 @@ func TestStageRefusesAReplacementTree(t *testing.T) {
 	layout(t, dir, map[string]string{"gen/first": "first"})
 	stage, err := newStage(root)
 	require.NoError(t, err)
-	require.NoError(t, stage.write(root, generatedFiles))
+	require.NoError(t, stage.write(root, generatedFiles, ownsOutput))
 	require.NoError(t, root.Rename("gen", "moved"))
 	layout(t, dir, map[string]string{"gen/second": "second"})
 	published, err := stage.exchange(root)
@@ -138,7 +138,7 @@ func TestGenThatIsNotADirectoryIsRefused(t *testing.T) {
 	require.NoError(t, os.Symlink(t.TempDir(), filepath.Join(dir, "gen")))
 	stage, err := newStage(root)
 	require.NoError(t, err)
-	require.ErrorContains(t, stage.write(root, generatedFiles), "gen is not a directory")
+	require.ErrorContains(t, stage.write(root, generatedFiles, ownsOutput), "gen is not a directory")
 	require.NoError(t, stage.cleanup(root))
 }
 
@@ -164,7 +164,7 @@ func TestCleanupNeverDeletesAReplacementByName(t *testing.T) {
 			layout(t, dir, map[string]string{"gen/orders/old.go": "old\n"})
 			stage, err := newStage(root)
 			require.NoError(t, err)
-			require.NoError(t, stage.write(root, generatedFiles))
+			require.NoError(t, stage.write(root, generatedFiles, ownsOutput))
 			published, err := stage.exchange(root)
 			require.True(t, published)
 			require.NoError(t, err)
@@ -228,7 +228,7 @@ func TestKeptUserFilesKeepTheirPermissions(t *testing.T) {
 	require.NoError(t, os.Chmod(filepath.Join(dir, "gen/private.txt"), 0o600))
 	stage, err := newStage(root)
 	require.NoError(t, err)
-	require.NoError(t, stage.write(root, generatedFiles))
+	require.NoError(t, stage.write(root, generatedFiles, ownsOutput))
 	published, err := stage.exchange(root)
 	require.True(t, published)
 	require.NoError(t, err)

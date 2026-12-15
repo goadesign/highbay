@@ -106,12 +106,9 @@ const (
 	emptyBlobOID = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
 )
 
-// testsGeneratedPaths are the paths inside the test module (eval/) that Highbay
-// writes during test preparation and checking. Join restores and cleans them in
-// the test writer's copy before committing uncommitted leftovers on an earlier
-// build branch.
+// testsGeneratedPaths are individual files that preparation replaces outside
+// gen/. The mixed gen/ directory belongs in the normal Tester snapshot.
 var testsGeneratedPaths = []string{
-	"eval/gen",
 	"eval/AGENTS_QUICKSTART.md",
 	"eval/" + genpublish.PendingManifestPath,
 	"eval/" + designeval.StoryTestsPath,
@@ -192,8 +189,9 @@ func (w WorkingCopy) Head(ctx context.Context) (string, error) {
 //     otherwise it returns Refused with the copy's current facts.
 //   - When role.Branch(n) does not yet exist: if a Git operation is in
 //     progress, Join returns Refused. If the copy is on an earlier build
-//     branch of the same role (k < n), Join first restores and cleans Highbay's generated paths in
-//     the tests copy, snapshots any remaining uncommitted or untracked work in
+//     branch of the same role (k < n), Join refuses ambiguous staged work or
+//     ignored files the switch would overwrite under eval/gen. It restores
+//     the fixed test side files and snapshots remaining uncommitted work in
 //     a private index, commits that tree on the earlier build branch with the
 //     message "Left uncommitted when change <changeID> started" (updating the
 //     copy's index before advancing the branch ref), and then switches the
@@ -263,6 +261,16 @@ func (w WorkingCopy) join(ctx context.Context, role Role, n int, base, changeID 
 	}
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
 	defer cancel()
+	if role == TestsRole {
+		blocked, err := w.testerJoinConflicts(writeCtx, baseCommit)
+		if err != nil {
+			return 0, CopyFacts{}, err
+		}
+		if len(blocked) > 0 {
+			facts.ConflictPaths = blocked
+			return Refused, facts, nil
+		}
+	}
 	if onEarlier {
 		stopped, err := w.recoverStoppedSwitch(writeCtx, baseCommit)
 		if err != nil {
@@ -284,7 +292,12 @@ func (w WorkingCopy) join(ctx context.Context, role Role, n int, base, changeID 
 			return 0, CopyFacts{}, err
 		}
 	}
-	if _, err := w.git(writeCtx, w.dir, nil, "switch", "--quiet", "-c", ownBranch, baseCommit); err != nil {
+	switchArgs := []string{"switch", "--quiet"}
+	if role == TestsRole {
+		switchArgs = append(switchArgs, "--no-overwrite-ignore")
+	}
+	switchArgs = append(switchArgs, "-c", ownBranch, baseCommit)
+	if _, err := w.git(writeCtx, w.dir, nil, switchArgs...); err != nil {
 		if writeCtx.Err() == nil && exitCode(err) == 1 {
 			_, branchNowExists, lErr := w.lookupCommit(writeCtx, "refs/heads/"+ownBranch)
 			afterFacts, fErr := w.Facts(writeCtx)
@@ -578,9 +591,50 @@ func parseDiffTreeTargets(out string) (map[string]treeEntry, error) {
 	return targets, nil
 }
 
-// restoreTestsGenerated restores and cleans Highbay's generated paths in the
-// test writer's working copy (eval/gen, eval/AGENTS_QUICKSTART.md, and
-// eval/design/story_tests.go) so generated files and unmerged entries on them
+// testerJoinConflicts refuses index changes a single leftover commit cannot
+// preserve. A completed interrupted switch may already have installed the
+// target index. Ignored files never enter the snapshot, even on recovery.
+func (w WorkingCopy) testerJoinConflicts(ctx context.Context, base string) ([]string, error) {
+	rel, err := filepath.Rel(w.dir, w.project)
+	if err != nil {
+		return nil, err
+	}
+	gen := filepath.ToSlash(filepath.Join(rel, "eval", "gen"))
+	raw, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "diff", "--cached", "--no-renames", "--name-only", "-z", "HEAD", "--", gen)
+	if err != nil {
+		return nil, err
+	}
+	if raw != "" {
+		if _, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "diff", "--quiet", "--cached", base, "--", gen); err != nil {
+			if exitCode(err) == 1 {
+				return strings.Split(strings.TrimSuffix(raw, "\x00"), "\x00"), nil
+			}
+			return nil, err
+		}
+	}
+	ignored, err := w.ignoredTesterFiles(ctx, filepath.ToSlash(rel))
+	if err != nil || len(ignored) == 0 {
+		return nil, err
+	}
+	changed, err := w.changedPathsBetween(ctx, "HEAD", base)
+	if err != nil {
+		return nil, err
+	}
+	return overlappingPaths(ignored, changed), nil
+}
+
+// ignoredTesterFiles includes ignored files in conflict checks without
+// adding them to the earlier branch or the Tester's next commit.
+func (w WorkingCopy) ignoredTesterFiles(ctx context.Context, prefix string) ([]string, error) {
+	gen := filepath.ToSlash(filepath.Join(prefix, "eval", "gen"))
+	raw, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", gen)
+	if err != nil || raw == "" {
+		return nil, err
+	}
+	return strings.Split(strings.TrimSuffix(raw, "\x00"), "\x00"), nil
+}
+
+// restoreTestsGenerated restores only individual side files so unmerged entries on them
 // never enter a leftover commit. It never follows a symbolic link in a leading
 // path component out of the working copy.
 func (w WorkingCopy) restoreTestsGenerated(ctx context.Context) error {
@@ -594,11 +648,11 @@ func (w WorkingCopy) restoreTestsGenerated(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		out, err := w.git(ctx, w.dir, nil, "ls-tree", "HEAD", "--", p)
+		out, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "ls-tree", "HEAD", "--", p)
 		if err != nil {
 			return fmt.Errorf("inspect %s in HEAD of the test writer's working copy: %w", p, err)
 		}
-		if _, err := w.git(ctx, w.dir, nil, "reset", "--quiet", "HEAD", "--", p); err != nil {
+		if _, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "reset", "--quiet", "HEAD", "--", p); err != nil {
 			return fmt.Errorf("reset %s in the test writer's working copy: %w", p, err)
 		}
 		if hasNonDir {
@@ -609,12 +663,12 @@ func (w WorkingCopy) restoreTestsGenerated(ctx context.Context) error {
 		}
 		if allExist {
 			target := filepath.Join(w.dir, filepath.FromSlash(p))
-			if err := os.RemoveAll(target); err != nil {
+			if err := os.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return fmt.Errorf("remove %s in the test writer's working copy: %w", p, err)
 			}
 		}
 		if out != "" {
-			if _, err := w.git(ctx, w.dir, nil, "restore", "--source=HEAD", "--staged", "--worktree", "--", p); err != nil {
+			if _, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "restore", "--source=HEAD", "--staged", "--worktree", "--", p); err != nil {
 				return fmt.Errorf("restore %s in the test writer's working copy: %w", p, err)
 			}
 		}
