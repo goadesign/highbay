@@ -10,7 +10,7 @@ import {
   shortCommit, type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
 import { agentIsRunning, choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
-import type { ConfigurableAgentRole } from "./domain/roles";
+import { ROLE_TITLES } from "./domain/roles";
 import type { SubmittedBrief, TeamSnapshot, WorkspaceAdoption } from "./types";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { WorkspaceRequest } from "./workspace-route";
@@ -92,13 +92,21 @@ export function createBriefController(host: BriefControllerHost) {
   }
 
   function launchPlan() {
-    const guide = host.getTeam()?.roles.find((role) => role.role === "guide");
-    const roles: ConfigurableAgentRole[] = agentIsRunning(guide) ? ["skeptic"] : ["guide", "skeptic"];
-    const choices: AgentChoices = {
-      guide: state.draft.architectChoice ?? host.agents.state.options?.suggested_choices.guide,
-      skeptic: state.draft.skepticChoice ?? host.agents.state.options?.suggested_choices.skeptic,
-    };
-    return { roles, choices, agents: host.agents.state.options?.agents ?? [] };
+    const team = host.getTeam();
+    const guide = team?.roles.find((role) => role.role === "guide");
+    const roles: ("guide" | "skeptic")[] = agentIsRunning(guide) ? ["skeptic"] : ["guide", "skeptic"];
+    const options = host.agents.state.options;
+    const agents = options?.agents ?? [];
+    const overrides = { guide: state.draft.architectChoice, skeptic: state.draft.skepticChoice };
+    const choices: AgentChoices = {};
+    for (const role of roles) {
+      const saved = team?.saved_choices[role];
+      const installedSaved = installedClient(agents, saved) === undefined ? undefined : saved;
+      choices[role] = overrides[role] ?? installedSaved ?? options?.suggested_choices[role];
+    }
+    const unavailableRole = roles.find((role) => (role === "guide" || choices[role] !== undefined) &&
+      installedClient(agents, choices[role]) === undefined);
+    return { guide, roles, choices, agents, unavailableRole };
   }
 
   async function recoverDraft(openAccepted: boolean): Promise<boolean> {
@@ -135,7 +143,7 @@ export function createBriefController(host: BriefControllerHost) {
         return;
       }
       const launch = launchPlan();
-      if (launch.roles.includes("guide") && installedClient(launch.agents, launch.choices.guide) === undefined) return;
+      if (launch.unavailableRole !== undefined) return;
       const choices = choicesForLaunch(launch.roles, launch.choices, launch.agents, state.draft.skipPermissions);
       const payload = {
         ...await briefSubmission(state.draft, state.files),
@@ -213,12 +221,8 @@ export function createBriefController(host: BriefControllerHost) {
   }
 
   function renderComposer(disabled: boolean): React.ReactElement {
-    const team = host.getTeam();
-    const guide = team?.roles.find((role) => role.role === "guide");
-    const architect = guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
     const launch = launchPlan();
-    const missingArchitect = launch.roles.includes("guide") &&
-      installedClient(launch.agents, launch.choices.guide) === undefined;
+    const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
     const agentsState = host.agents.state;
     const adoption = host.getAdoption();
     const blocked = adoptionBlocksStart(adoption);
@@ -226,11 +230,14 @@ export function createBriefController(host: BriefControllerHost) {
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
     const selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : undefined;
     const repoCommitShort = shortCommit(adoption?.repository.commit);
+    const unavailableChoice = !state.draft.attempted && launch.unavailableRole !== undefined && launch.agents.length > 0
+      ? `Choose an installed client for the ${ROLE_TITLES[launch.unavailableRole]} in Design agents.`
+      : undefined;
     const submitHint = blocked
       ? adoption?.next_action === "resolve_findings"
         ? "Resolve the repository blocker above, then select Check again to start."
         : undefined
-      : canStartRepositoryBrief(adoption) && repoCommitShort !== undefined
+      : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== undefined
         ? selectedStrategy === "migrate_first"
           ? adoption?.next_action === "fix_tests"
             ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it."
@@ -240,13 +247,13 @@ export function createBriefController(host: BriefControllerHost) {
             : adoption?.next_action === "fix_tests"
               ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit."
               : undefined
-        : undefined;
+        : undefined);
     return (
       <BriefComposer
         draft={state.draft}
         files={state.files}
         saving={state.saving}
-        disabled={disabled || (!state.draft.attempted && (missingArchitect || blocked))}
+        disabled={disabled || (!state.draft.attempted && (launch.unavailableRole !== undefined || blocked))}
         architect={architect}
         submitLabel={selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
         submitHint={submitHint}
@@ -268,7 +275,7 @@ export function createBriefController(host: BriefControllerHost) {
         launchOptions={agentsState.options !== null && launch.agents.length > 0 ? (
           <LaunchChoicesBox
             roles={launch.roles}
-            runningArchitect={agentIsRunning(guide)}
+            runningArchitect={agentIsRunning(launch.guide)}
             choices={launch.choices}
             agents={launch.agents}
             skipPermissions={state.draft.skipPermissions}
@@ -280,7 +287,7 @@ export function createBriefController(host: BriefControllerHost) {
             refreshing={agentsState.refreshingOptions}
             refreshError={agentsState.optionsError}
           />
-        ) : missingArchitect ? (
+        ) : launch.unavailableRole !== undefined ? (
           <div className="model-install" role="status">
             <p>{agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents…" : agentsState.optionsError ??
               "No supported coding agent was found on this computer. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then click Refresh installed."}</p>

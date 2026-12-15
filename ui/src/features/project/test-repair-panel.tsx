@@ -210,7 +210,7 @@ export function TestRepairPanel({
           <div className="repair-alert-row">
             <span>{attentionTerminal.detail}</span>
             <Button variant="secondary" disabled={disabled} onClick={attentionTerminal.onOpen}>
-              {dependencyUpdate ? "Open Architect terminal" : "Open Test repair terminal"}
+              Open Test repair terminal
             </Button>
           </div>
         </Alert>

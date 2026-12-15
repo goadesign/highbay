@@ -3,6 +3,7 @@
 import type { BaselineOutputState } from "./domain/adoption";
 import type { CleanupStoryReportState } from "./domain/migration";
 import type { RepairDiffState } from "./domain/test-repair";
+import type { Outcome } from "./transport";
 import type { WorkspaceRequest } from "./workspace-route";
 
 export interface AdoptionControllerHost {
@@ -14,6 +15,12 @@ export interface AdoptionControllerHost {
 }
 
 const defaultOutputTitle = "Baseline check output";
+
+type ActionState<Step> = { pending: Step | null; error: string | null };
+
+function actionState<Step>(): ActionState<Step> {
+  return { pending: null, error: null };
+}
 
 function emptyOutput(): BaselineOutputState {
   return {
@@ -58,13 +65,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   let outputSeq = 0;
   let reportSeq = 0;
   const state = {
-    startingBaseline: false,
-    baselineError: null as string | null,
-    repairPending: null as "start" | "approve" | "discard" | null,
-    repairError: null as string | null,
+    baseline: actionState<"start">(),
+    repair: actionState<"start" | "approve" | "discard">(),
     confirmedRepairKey: null as string | null,
-    cleanupPending: null as "start" | "skip" | "approve" | "discard" | null,
-    cleanupError: null as string | null,
+    cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
     confirmedCleanupKey: null as string | null,
     output: emptyOutput(),
     diff: emptyDiff(),
@@ -75,13 +79,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     diffSeq += 1;
     outputSeq += 1;
     reportSeq += 1;
-    state.startingBaseline = false;
-    state.baselineError = null;
-    state.repairPending = null;
-    state.repairError = null;
+    state.baseline = actionState();
+    state.repair = actionState();
     state.confirmedRepairKey = null;
-    state.cleanupPending = null;
-    state.cleanupError = null;
+    state.cleanup = actionState();
     state.confirmedCleanupKey = null;
     state.output = emptyOutput();
     state.diff = emptyDiff();
@@ -106,22 +107,33 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     host.render();
   }
 
-  async function runBaseline(commit: string) {
-    if (state.startingBaseline || !host.canAct()) return;
-    state.startingBaseline = true;
-    state.baselineError = null;
+  // Keep the clicked action pending until the fresh workspace can replace it.
+  // Replacing action state on sign-in makes old requests stop at either await.
+  async function runAction<Result, Group extends "baseline" | "repair" | "cleanup">(
+    group: Group,
+    step: NonNullable<(typeof state)[Group]["pending"]>,
+    request: () => Promise<Outcome<Result>>,
+    accept: (result: Result) => string,
+    refreshOn = [409],
+  ) {
+    const action: ActionState<typeof step> = state[group];
+    if (action.pending !== null || !host.canAct()) return;
+    action.pending = step;
+    action.error = null;
     host.render();
-    const result = await host.request("run_baseline_check", { commit });
-    state.startingBaseline = false;
-    if (result.ok) {
-      host.announceStatus("Baseline check started.");
-      host.render();
-      void host.refresh();
-      return;
-    }
-    state.baselineError = result.message;
+    const result = await request();
+    if (state[group] !== action) return;
+    if (result.ok) host.announceStatus(accept(result.result));
+    if (result.ok || refreshOn.includes(result.status)) await host.refresh();
+    if (state[group] !== action) return;
+    action.pending = null;
+    if (!result.ok) action.error = result.message;
     host.render();
-    if (result.status === 409) void host.refresh();
+  }
+
+  function runBaseline(commit: string) {
+    return runAction("baseline", "start", () => host.request("run_baseline_check", { commit }),
+      () => "Baseline check started.");
   }
 
   async function readOutputPage(opID: string, title: string, cursor: string | undefined, append: boolean) {
@@ -170,73 +182,25 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     void readOutputPage(state.output.opID, state.output.title, state.output.nextCursor, true);
   }
 
-  async function startTestRepair(commit: string) {
-    if (state.repairPending !== null || !host.canAct()) return;
-    state.repairPending = "start";
-    state.repairError = null;
-    host.render();
-    const result = await host.request("start_test_repair", { commit });
-    state.repairPending = null;
-    if (result.ok) {
-      host.announceStatus(result.result.reason.type === "failed_baseline"
-        ? "Baseline test repair started." : "Preparing an update.");
-      host.render();
-      void host.refresh();
-      return;
-    }
-    state.repairError = result.message;
-    host.render();
-    if (result.status === 409) void host.refresh();
+  function startTestRepair(commit: string) {
+    return runAction("repair", "start", () => host.request("start_test_repair", { commit }),
+      (repair) => repair.reason.type === "failed_baseline" ? "Baseline test repair started." : "Preparing an update.");
   }
 
-  async function approveTestRepair(repairID: string, candidateCommit: string) {
-    if (state.repairPending !== null || !host.canAct()) return;
-    state.repairPending = "approve";
-    state.repairError = null;
-    host.render();
-    const result = await host.request("approve_test_repair", {
-      repair_id: repairID,
-      candidate_commit: candidateCommit,
+  function approveTestRepair(repairID: string, candidateCommit: string) {
+    return runAction("repair", "approve", () => host.request("approve_test_repair", {
+      repair_id: repairID, candidate_commit: candidateCommit,
+    }), (repair) => {
+      clearCandidateReview("repair", repairID);
+      return repair.reason.type === "failed_baseline" ? "Baseline test repair merged." : "Update applied.";
+    }, [409, 422, 503]);
+  }
+
+  function discardTestRepair(repairID: string) {
+    return runAction("repair", "discard", () => host.request("discard_test_repair", { repair_id: repairID }), (repair) => {
+      clearCandidateReview("repair", repairID);
+      return repair.reason.type === "failed_baseline" ? "Baseline test repair discarded." : "Update discarded.";
     });
-    state.repairPending = null;
-    if (result.ok) {
-      state.confirmedRepairKey = null;
-      if (state.diff.kind === "repair" && state.diff.subjectID === repairID) {
-        diffSeq += 1;
-        state.diff = emptyDiff();
-      }
-      host.announceStatus(result.result.reason.type === "failed_baseline"
-        ? "Baseline test repair merged." : "Update applied.");
-      host.render();
-      void host.refresh();
-      return;
-    }
-    state.repairError = result.message;
-    host.render();
-    if (result.status === 409 || result.status === 422 || result.status === 503) void host.refresh();
-  }
-
-  async function discardTestRepair(repairID: string) {
-    if (state.repairPending !== null || !host.canAct()) return;
-    state.repairPending = "discard";
-    state.repairError = null;
-    host.render();
-    const result = await host.request("discard_test_repair", { repair_id: repairID });
-    state.repairPending = null;
-    if (result.ok) {
-      state.confirmedRepairKey = null;
-      if (state.diff.kind === "repair" && state.diff.subjectID === repairID) {
-        diffSeq += 1;
-        state.diff = emptyDiff();
-      }
-      host.announceStatus("Baseline test repair discarded.");
-      host.render();
-      void host.refresh();
-      return;
-    }
-    state.repairError = result.message;
-    host.render();
-    if (result.status === 409) void host.refresh();
   }
 
   function setRepairConfirmed(key: string, checked: boolean) {
@@ -244,89 +208,39 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     host.render();
   }
 
-  async function startLegacyCleanup(featureChangeID: string) {
-    if (state.cleanupPending !== null || !host.canAct()) return;
-    state.cleanupPending = "start";
-    state.cleanupError = null;
-    host.render();
-    const result = await host.request("start_legacy_cleanup", { feature_change_id: featureChangeID });
-    state.cleanupPending = null;
-    if (result.ok) {
-      host.announceStatus("Legacy cleanup started.");
-      host.render();
-      void host.refresh();
-      return;
-    }
-    state.cleanupError = result.message;
-    host.render();
-    if (result.status === 409) void host.refresh();
+  function startLegacyCleanup(featureChangeID: string) {
+    return runAction("cleanup", "start", () => host.request("start_legacy_cleanup", { feature_change_id: featureChangeID }),
+      () => "Legacy cleanup started.");
   }
 
-  async function skipLegacyCleanup(featureChangeID: string) {
-    if (state.cleanupPending !== null || !host.canAct()) return;
-    state.cleanupPending = "skip";
-    state.cleanupError = null;
-    host.render();
-    const result = await host.request("skip_legacy_cleanup", { feature_change_id: featureChangeID });
-    state.cleanupPending = null;
-    if (result.ok) {
-      host.announceStatus("Kept legacy code — your saved feature is ready to start.");
-      host.render();
-      void host.refresh();
-      return;
-    }
-    state.cleanupError = result.message;
-    host.render();
-    if (result.status === 409) void host.refresh();
+  function skipLegacyCleanup(featureChangeID: string) {
+    return runAction("cleanup", "skip", () => host.request("skip_legacy_cleanup", { feature_change_id: featureChangeID }),
+      () => "Kept legacy code. Your saved feature is ready to start.");
   }
 
-  async function approveLegacyCleanup(cleanupID: string, candidateCommit: string) {
-    if (state.cleanupPending !== null || !host.canAct()) return;
-    state.cleanupPending = "approve";
-    state.cleanupError = null;
-    host.render();
-    const result = await host.request("approve_legacy_cleanup", {
-      cleanup_id: cleanupID,
-      candidate_commit: candidateCommit,
+  function approveLegacyCleanup(cleanupID: string, candidateCommit: string) {
+    return runAction("cleanup", "approve", () => host.request("approve_legacy_cleanup", {
+      cleanup_id: cleanupID, candidate_commit: candidateCommit,
+    }), () => {
+      clearCandidateReview("cleanup", cleanupID);
+      return "Legacy cleanup applied.";
+    }, [409, 422]);
+  }
+
+  function discardLegacyCleanup(cleanupID: string) {
+    return runAction("cleanup", "discard", () => host.request("discard_legacy_cleanup", { cleanup_id: cleanupID }), () => {
+      clearCandidateReview("cleanup", cleanupID);
+      return "Legacy cleanup discarded.";
     });
-    state.cleanupPending = null;
-    if (result.ok) {
-      state.confirmedCleanupKey = null;
-      if (state.diff.kind === "cleanup" && state.diff.subjectID === cleanupID) {
-        diffSeq += 1;
-        state.diff = emptyDiff();
-      }
-      host.announceStatus("Legacy cleanup applied.");
-      host.render();
-      void host.refresh();
-      return;
-    }
-    state.cleanupError = result.message;
-    host.render();
-    if (result.status === 409 || result.status === 422) void host.refresh();
   }
 
-  async function discardLegacyCleanup(cleanupID: string) {
-    if (state.cleanupPending !== null || !host.canAct()) return;
-    state.cleanupPending = "discard";
-    state.cleanupError = null;
-    host.render();
-    const result = await host.request("discard_legacy_cleanup", { cleanup_id: cleanupID });
-    state.cleanupPending = null;
-    if (result.ok) {
-      state.confirmedCleanupKey = null;
-      if (state.diff.kind === "cleanup" && state.diff.subjectID === cleanupID) {
-        diffSeq += 1;
-        state.diff = emptyDiff();
-      }
-      host.announceStatus("Legacy cleanup discarded.");
-      host.render();
-      void host.refresh();
-      return;
+  function clearCandidateReview(kind: "repair" | "cleanup", subjectID: string) {
+    if (kind === "repair") state.confirmedRepairKey = null;
+    else state.confirmedCleanupKey = null;
+    if (state.diff.kind === kind && state.diff.subjectID === subjectID) {
+      diffSeq += 1;
+      state.diff = emptyDiff();
     }
-    state.cleanupError = result.message;
-    host.render();
-    if (result.status === 409) void host.refresh();
   }
 
   function setCleanupConfirmed(key: string, checked: boolean) {

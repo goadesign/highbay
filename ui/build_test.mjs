@@ -153,6 +153,82 @@ test("launch choices retain saved permissions while the selected executable is u
   assert.equal(launch(confirmed, true).yolo, false, "an unsupported switch is not applied");
 });
 
+test("the Work brief shows and submits saved Models choices until the person overrides them", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-brief-controller.tsx")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react-dom", "react/jsx-runtime", "radix-ui", "@xterm/*", "../model-viewer/model-viewer.js"],
+  });
+  const module = { exports: {} };
+  const stored = new Map();
+  const window = { localStorage: {
+    getItem: (key) => stored.get(key) ?? null,
+    setItem: (key, value) => stored.set(key, value),
+  } };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module, exports: module.exports, window, crypto: webcrypto,
+    require: (name) => name.startsWith("@xterm/") || name.includes("model-viewer") ? {} : uiRequire(name),
+  });
+  const codex = { client: "codex", program: "/agents/codex", yolo: true };
+  const cursor = { client: "cursor", program: "/agents/cursor", model: "default", yolo: true };
+  const claude = { client: "claude", program: "/agents/claude", yolo: true };
+  const installed = [codex, cursor, claude].map(({ client, program }) => ({
+    client, program, yolo_supported: true, launch_options_status: client === "cursor" ? "unavailable" : "reported",
+  }));
+  const options = { agents: installed, suggested_choices: { guide: codex, skeptic: claude } };
+  const team = { roles: [], saved_choices: {} };
+  const calls = [];
+  const host = {
+    getTeam: () => team,
+    getAdoption: () => undefined,
+    agents: { state: { options } },
+    canAct: () => true,
+    render() {},
+    request: async (operation, payload) => {
+      calls.push({ operation, payload });
+      return { ok: false, kind: "server", status: 422, message: "Try the request again." };
+    },
+  };
+  let controller = module.exports.createBriefController(host);
+  const composer = () => controller.renderComposer(false).props;
+  const picker = () => composer().launchOptions.props;
+  const submit = async () => {
+    composer().onSubmit();
+    await new Promise(setImmediate);
+  };
+
+  composer().onWords("Let staff look up an order by its number.");
+  assert.equal(picker().choices.guide, codex);
+  picker().onPermissions(false);
+  team.saved_choices = { guide: cursor, skeptic: codex };
+  assert.equal(picker().choices.guide, cursor, "saving Models changes the existing draft's Architect");
+  assert.equal(picker().choices.skeptic, codex, "the existing draft follows the saved Skeptic too");
+  await submit();
+  assert.equal(calls[0].operation, "submit_brief");
+  assert.deepEqual({ ...calls[0].payload.architect_choice }, { ...cursor, yolo: false });
+  assert.deepEqual({ ...calls[0].payload.skeptic_choice }, { ...codex, yolo: false });
+
+  picker().onChoice("guide", claude);
+  picker().onChoice("skeptic", cursor);
+  controller = module.exports.createBriefController(host);
+  assert.equal(picker().choices.guide.client, "claude", "reopening retains an explicit Architect");
+  assert.equal(picker().choices.skeptic.client, "cursor", "reopening retains an explicit Skeptic");
+  await submit();
+  assert.deepEqual({ ...calls[1].payload.architect_choice }, { ...claude, yolo: false });
+  assert.deepEqual({ ...calls[1].payload.skeptic_choice }, { ...cursor, yolo: false });
+
+  options.agents = installed.filter(({ client }) => client !== "cursor");
+  assert.equal(picker().choices.skeptic.client, "cursor");
+  assert.match(composer().submitHint, /Choose an installed client for the Skeptic/);
+  assert.equal(composer().disabled, true);
+  await submit();
+  assert.equal(calls.length, 2, "a missing explicit choice cannot silently disappear from the request");
+  stored.clear();
+  controller = module.exports.createBriefController(host);
+  assert.equal(picker().choices.guide, codex, "a missing inherited choice uses the server suggestion");
+});
+
 test("browser storage keeps the tab usable when storage is blocked", () => {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, "src/browser-storage.ts")],
@@ -1410,13 +1486,10 @@ test("Discover views derive manual actions strictly from server brief.action and
     composer: null,
     adoption: {
       state: {
-        startingBaseline: false,
-        baselineError: null,
-        repairPending: null,
-        repairError: null,
+        baseline: { pending: null, error: null },
+        repair: { pending: null, error: null },
         confirmedRepairKey: null,
-        cleanupPending: null,
-        cleanupError: null,
+        cleanup: { pending: null, error: null },
         confirmedCleanupKey: null,
         output: { open: false, title: "Baseline check output", opID: null, loading: false, text: "", nextCursor: undefined, capturedBytes: 0, droppedBytes: 0, error: null },
         diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
@@ -3411,6 +3484,83 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   assert.equal(agentsCtrl.state.channelDraft.recipient.to, "team",
     "Opening an unreplyable peer DM must not preselect Architect");
   assert.equal(agentsCtrl.state.channelDraft.replyTo, undefined);
+});
+
+test("repository writes stay pending until the workspace read settles", async () => {
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-adoption-controller.ts")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, { module, exports: module.exports });
+  const { createAdoptionController } = module.exports;
+  const accepted = { ok: true, result: { reason: { type: "dependency_floor" } } };
+  const stale = { ok: false, kind: "server", status: 409, message: "The checked commit changed." };
+  const actions = [
+    ["runBaseline", "commit"],
+    ["startTestRepair", "commit"],
+    ["approveTestRepair", "repair", "candidate"],
+    ["discardTestRepair", "repair"],
+    ["startLegacyCleanup", "change"],
+    ["skipLegacyCleanup", "change"],
+    ["approveLegacyCleanup", "cleanup", "candidate"],
+    ["discardLegacyCleanup", "cleanup"],
+  ];
+  for (const [action, ...args] of actions) {
+    for (const result of [accepted, stale]) {
+      let writes = 0;
+      const read = Promise.withResolvers();
+      const reading = Promise.withResolvers();
+      const controller = createAdoptionController({
+        request: async () => { writes++; return result; },
+        refresh: () => { reading.resolve(); return read.promise; },
+        canAct: () => true,
+        render() {},
+        announceStatus() {},
+      });
+      const done = controller[action](...args);
+      await reading.promise;
+      const duplicate = controller[action](...args);
+      assert.equal(writes, 1, `${action} is still disabled while reading after ${result.ok ? "acceptance" : "a conflict"}`);
+      read.resolve(result.ok);
+      await Promise.all([done, duplicate]);
+      await controller[action](...args);
+      assert.equal(writes, 2, `${action} can recover once reading ends`);
+    }
+  }
+
+  // A late request and a late read each belong to the old browser session.
+  for (const resetDuringRead of [false, true]) {
+    const oldWrite = Promise.withResolvers();
+    const oldRead = Promise.withResolvers();
+    const reading = Promise.withResolvers();
+    const newWrite = Promise.withResolvers();
+    const outcomes = [oldWrite.promise, newWrite.promise];
+    let reads = 0;
+    const announcements = [];
+    const controller = createAdoptionController({
+      request: () => { assert.ok(outcomes.length, "an old completion must not reenable the new action"); return outcomes.shift(); },
+      refresh: () => { reads++; reading.resolve(); return oldRead.promise; },
+      canAct: () => true,
+      render() {},
+      announceStatus: (message) => announcements.push(message),
+    });
+    const oldAction = controller.startTestRepair("old-commit");
+    if (resetDuringRead) {
+      oldWrite.resolve(accepted);
+      await reading.promise;
+    }
+    controller.resetSession();
+    const newAction = controller.startTestRepair("new-commit");
+    oldWrite.resolve(accepted);
+    oldRead.resolve(false);
+    await oldAction;
+    assert.equal(reads, Number(resetDuringRead), "an old result must not start a new session's read");
+    assert.equal(announcements.length, Number(resetDuringRead), "an old result must not announce in the new session");
+    await controller.startTestRepair("new-commit");
+    newWrite.resolve({ ok: false, kind: "server", status: 422, message: "The commit is unavailable." });
+    await newAction;
+  }
 });
 
 test("check-output paging sends only op_id on first page, only cursor on continuation, and discards stale continuations", async () => {
@@ -6017,8 +6167,8 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
     composer: null,
     adoption: {
       state: {
-        startingBaseline: false, baselineError: null, repairPending: null, repairError: null, confirmedRepairKey: null,
-        cleanupPending: null, cleanupError: null, confirmedCleanupKey: null,
+        baseline: { pending: null, error: null }, repair: { pending: null, error: null }, confirmedRepairKey: null,
+        cleanup: { pending: null, error: null }, confirmedCleanupKey: null,
         output: { open: false, title: "", opID: null, loading: false, text: "", nextCursor: undefined, capturedBytes: 0, droppedBytes: 0, error: null },
         diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
@@ -7717,7 +7867,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WorkspaceAdoptionCards stays quiet when the worker's status is unavailable.
   const { WorkspaceAdoptionCards } = bundleModule("src/workspace-adoption-cards.tsx");
   const adoptionStub = {
-    state: { checkingBaseline: false, baselineError: null, repairBusy: false, repairError: null, cleanupBusy: false, cleanupError: null, startingMigration: false, migrationError: null, overrideBusy: false, overrideError: null },
+    state: { repair: { pending: null, error: null } },
     runBaseline: async () => {},
     startTestRepair: async () => {},
     stopTestRepair: async () => {},
@@ -7755,20 +7905,21 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   }));
   assert.equal(unknownRepairHtml.includes("Open Test repair terminal"), false,
     "unavailable test repair status must not show an Open Test repair terminal blocker");
-  const blockedRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
-    testRepair: baseRepair,
-    roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "permission", terminal_managed: true, availability: "running", has_terminal: true }],
-    roleAttention: new Map([["repair-1", "permission"]]),
-    adoption: adoptionStub,
-    disabled: false,
-    primaryBaselineAction: false,
-    onRetryArchitect: () => {},
-    onOpenTerminal: () => {},
-    onNavigate: () => {},
-    onRefresh: () => {},
-  }));
-  assert.ok(blockedRepairHtml.includes("Open Test repair terminal"),
-    "verified permission prompt on test_repair worker still offers Open Test repair terminal");
+  for (const reason of [baseRepair.reason, { type: "dependency_floor", value: { modules: [] } }]) {
+    const blockedRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
+      testRepair: { ...baseRepair, reason },
+      roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "permission", terminal_managed: true, availability: "running", has_terminal: true }],
+      roleAttention: new Map([["repair-1", "permission"]]),
+      adoption: adoptionStub,
+      disabled: false,
+      primaryBaselineAction: false,
+      onRetryArchitect: () => {},
+      onOpenTerminal: () => {},
+      onNavigate: () => {},
+      onRefresh: () => {},
+    }));
+    assert.match(blockedRepairHtml, /Open Test repair terminal/, `the ${reason.type} card names the worker it opens`);
+  }
 
   // team.css constrains .channel-body grid track so long quoted parents ellipsize instead of overflowing.
   const teamCss = fs.readFileSync(path.join(dirname, "src/styles/team.css"), "utf8");
@@ -13772,6 +13923,7 @@ test("the dependency notice names the update target", async () => {
   );
   try {
     assert.match(rootElement.textContent, /goa\.design\/goa\/v3 uses v3\.30\.0\. Highbay prepares an update to v3\.37\.1\./);
+    assert.match(rootElement.textContent, /separate agent with the Architect settings from Models/);
     assert.match(rootElement.textContent, /Prepare dependency update/);
   } finally { await cleanup(); }
 });

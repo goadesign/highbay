@@ -1254,7 +1254,42 @@ async function runDesignUpdateScenario(dt, input) {
   if (await evaluate(tab, genericFailure)) throw new Error("Goa source repeated the failure the dependency card explains");
   await assertDesignNoticeInset(tab, `[aria-label="${label}"]`);
   await captureBriefScreens(tab, input.capture_directory, `${capture}-source`);
-  await evaluate(tab, `${getButton}[0].click(), true`);
+  // Hold workspace reads after the click. The real server still admits the
+  // operation, and the Work tab starts a new read that cancels the first one.
+  await evaluate(tab, `(() => {
+    const fetch = window.fetch.bind(window);
+    const gate = Promise.withResolvers();
+    const reads = { started: 0, aborted: 0, release: gate.resolve };
+    window.dependencyUpdateReads = reads;
+    window.fetch = async (url, options) => {
+      if (url === "/workspace/overview") {
+        reads.started++;
+        await Promise.race([gate.promise, new Promise((_, reject) => {
+          options.signal.addEventListener("abort", () => {
+            reads.aborted++;
+            reject(options.signal.reason);
+          }, { once: true });
+        })]);
+      }
+      return fetch(url, options);
+    };
+    ${getButton}[0].click();
+  })()`);
+  const stillPreparing = `Boolean([...document.querySelectorAll("main button")].find((button) =>
+    button.textContent.trim() === "Preparing update…" && button.disabled))`;
+  if ((await until(tab, "window.dependencyUpdateReads.started > 0")).timed_out) {
+    throw new Error("The admitted update did not request workspace state");
+  }
+  const afterRender = (check) => `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(${check}))))`;
+  if (!await evaluate(tab, afterRender(stillPreparing))) throw new Error("Prepare reenabled before the workspace read");
+  await captureBriefScreens(tab, input.capture_directory, `${capture}-preparing-source`);
+  await evaluate(tab, `[...document.querySelectorAll("a")].find((link) => link.textContent.trim() === "Work").click(), true`);
+  if ((await until(tab, "window.dependencyUpdateReads.started > 1 && window.dependencyUpdateReads.aborted > 0")).timed_out) {
+    throw new Error("Work did not replace the first workspace read");
+  }
+  if (!await evaluate(tab, afterRender(stillPreparing))) throw new Error("Work offered Prepare during the superseding read");
+  await captureBriefScreens(tab, input.capture_directory, `${capture}-preparing-work`);
+  await evaluate(tab, "window.dependencyUpdateReads.release()");
   const active = `document.querySelector('.repair-card h2')?.textContent === ${JSON.stringify(label)} && ${getButton}.length === 0`;
   if ((await until(tab, active)).timed_out) {
     throw new Error("Starting the update did not show its isolated repair: " +
@@ -1262,6 +1297,9 @@ async function runDesignUpdateScenario(dt, input) {
   }
   await navigate(tab, input.origin + "/views?view=overview");
   if ((await until(tab, active)).timed_out) throw new Error("Reopening Current design did not show the active update");
+  if ((await until(tab, `document.querySelector(".repair-card")?.textContent.includes("A separate agent is preparing")`)).timed_out) {
+    throw new Error("The active card did not identify its separate update agent");
+  }
   if (await evaluate(tab, genericFailure)) throw new Error("Reopening the active update repeated the design failure");
   await assertDesignNoticeInset(tab, ".repair-card");
   await captureBriefScreens(tab, input.capture_directory, `${capture}-active`);
@@ -1895,13 +1933,41 @@ async function runFirstBriefScenario(dt, input, facts) {
     throw new Error("Refreshing Models must keep Codex and clear the recovered option check");
   }
   await captureBriefScreens(tab, input.capture_directory, "models-options-recovered");
-  await evaluate(tab, "document.getElementById('highbay-agents-models-close').click(), true");
+  const saveArchitectChoice = async (client) => {
+    const savesChoice = (request) => request.method === "PUT" && request.url.endsWith("/team/roles/guide/choice");
+    const count = tab.requests.filter(savesChoice).length;
+    await evaluate(tab, `(${architectChoice}).querySelector("button").click(), true`);
+    const option = `document.querySelector('[role=group][aria-label=${JSON.stringify(client)}] [role=option]')`;
+    if ((await until(tab, `Boolean(${option})`)).timed_out) throw new Error(`Models did not offer ${client}`);
+    await evaluate(tab, `${option}.click(), true`);
+    if (!await settle(tab, savesChoice, count + 1) || tab.requests.filter(savesChoice).at(-1).status !== 204) {
+      throw new Error(`Models did not save ${client}`);
+    }
+  };
+  const closeModels = "document.getElementById('highbay-agents-models-close').click(), true";
+  await saveArchitectChoice("Claude Code");
+  await evaluate(tab, closeModels);
   if ((await until(tab, `document.activeElement === (${designAgentsButton})`)).timed_out) {
     throw new Error("Closing Models did not return to the launch settings trigger");
   }
   await evaluate(tab, `(${designAgentsButton}).click(), true`);
   if ((await until(tab, `${launchPermissions}?.checked === ${!initialPermissions}`)).timed_out) {
     throw new Error("Opening Models discarded the unsent launch settings");
+  }
+  const briefArchitect = `document.querySelector('[role=dialog][aria-label="Design agents"] .model-control-row[aria-label="Architect"] .model-picker')`;
+  const inherited = await until(tab, `${briefArchitect}?.textContent.includes("Claude Code")`);
+  await captureBriefScreens(tab, input.capture_directory, "brief-saved-architect");
+  if (inherited.timed_out) throw new Error("Design agents did not use the Architect saved in Models");
+  await evaluate(tab, `(${launchModels}).focus(), (${launchModels}).click(), true`);
+  if ((await until(tab, modelsFocused)).timed_out) throw new Error("Models did not reopen");
+  await saveArchitectChoice("Codex");
+  await evaluate(tab, closeModels);
+  if ((await until(tab, `document.activeElement === (${designAgentsButton})`)).timed_out) {
+    throw new Error("Closing Models after restoring the Architect did not return focus");
+  }
+  await evaluate(tab, `(${designAgentsButton}).click(), true`);
+  if ((await until(tab, `${briefArchitect}?.textContent.includes("Codex")`)).timed_out) {
+    throw new Error("Design agents did not show the restored Architect choice");
   }
   // The permission summary states only what Highbay itself will do. With the
   // launch options checked, it is absent while skipping is off (each agent's
