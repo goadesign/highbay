@@ -8,6 +8,7 @@ package controlplane
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -45,8 +46,7 @@ import (
 //   - StartLiveTarget enforces checkStudioCandidateContracts before stopping an
 //     already-running live target.
 func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
-	const localHighbayVer = "v0.99.0-test"
-	configureStudioGateHighbayProxy(t, localHighbayVer)
+	localHighbayVer := configureStudioGateHighbayProxy(t)
 
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
 		if opts.BuildCacheDir == "" {
@@ -1132,14 +1132,26 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 }
 
 // configureStudioGateHighbayProxy serves the local Highbay tree from a
-// temporary file:// GOPROXY backed by the host module cache without polluting
-// GOMODCACHE or adding local replace directives to the test module.
-func configureStudioGateHighbayProxy(t *testing.T, ver string) {
+// temporary file:// GOPROXY backed by the host module cache without adding
+// local replace directives to the test module. The host cache is shared,
+// never copied: fixture commands keep the ambient GOMODCACHE, whose
+// extracted trees need no writes, and cleanup removes only the synthetic
+// module version this test downloaded into it. The synthetic version is
+// unique per call (testmodule.UniqueSyntheticVersion) and versions older
+// than a day are swept at startup, so concurrent runs from different
+// working trees never read each other's module from the shared cache and
+// a killed run leaves no residue. It returns that version.
+func configureStudioGateHighbayProxy(t *testing.T) string {
 	t.Helper()
 	origCacheBytes, err := exec.CommandContext(t.Context(), "go", "env", "GOMODCACHE").Output()
 	require.NoError(t, err)
 	origCache := strings.TrimSpace(string(origCacheBytes))
 	require.NotEmpty(t, origCache)
+	ver, err := testmodule.UniqueSyntheticVersion("v0.99.0-test-cp")
+	require.NoError(t, err)
+	if err := testmodule.SweepStaleSyntheticVersions(origCache, "v0.99.0-test-cp", 24*time.Hour); err != nil {
+		t.Logf("sweep stale synthetic module versions: %v", err)
+	}
 
 	repoRoot, err := filepath.Abs("../..")
 	require.NoError(t, err)
@@ -1171,23 +1183,30 @@ func configureStudioGateHighbayProxy(t *testing.T, ver string) {
 	require.NoError(t, zipErr)
 	require.NoError(t, closeErr)
 
-	tmpCache := t.TempDir()
+	// Share the host cache instead of copying it into a temp GOMODCACHE:
+	// extracted trees serve every real module read-only, so a run writes
+	// only the synthetic module's download and extraction. Cleanup removes
+	// exactly that residue (chmod first: extracted trees are read-only).
 	t.Cleanup(func() {
-		walkErr := filepath.WalkDir(tmpCache, func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return nil
+		modVerDir := filepath.Join(origCache, "cache", "download", "github.com", "goadesign", "highbay", "@v")
+		for _, ext := range []string{".info", ".lock", ".mod", ".zip", ".ziphash"} {
+			if err := os.Remove(filepath.Join(modVerDir, ver+ext)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				t.Logf("remove synthetic module cache file: %v", err)
 			}
-			mode := fs.FileMode(0o600)
-			if d.IsDir() {
-				mode = 0o700
-			}
-			if chErr := os.Chmod(p, mode); chErr != nil {
-				t.Logf("chmod %s: %v", p, chErr)
+		}
+		extracted := filepath.Join(origCache, "github.com", "goadesign", "highbay@"+ver)
+		if err := filepath.WalkDir(extracted, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && d.IsDir() {
+				if chErr := os.Chmod(p, 0o700); chErr != nil {
+					t.Logf("chmod synthetic module tree: %v", chErr)
+				}
 			}
 			return nil
-		})
-		if walkErr != nil {
-			t.Logf("walk temp modcache: %v", walkErr)
+		}); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Logf("walk synthetic module tree: %v", err)
+		}
+		if err := os.RemoveAll(extracted); err != nil {
+			t.Logf("remove synthetic module tree: %v", err)
 		}
 	})
 	origProxyBytes, err := exec.CommandContext(t.Context(), "go", "env", "GOPROXY").Output()
@@ -1197,10 +1216,10 @@ func configureStudioGateHighbayProxy(t *testing.T, ver string) {
 	if origProxy != "" && origProxy != "off" {
 		proxy += "," + origProxy
 	}
-	t.Setenv("GOMODCACHE", tmpCache)
 	t.Setenv("GOPROXY", proxy)
 	t.Setenv("GONOSUMDB", "*")
 	t.Setenv("GOSUMDB", "off")
+	return ver
 }
 
 // commitStudioMutation exports baseCommit into a temporary staging tree, writes
