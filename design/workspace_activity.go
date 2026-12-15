@@ -88,8 +88,10 @@ var AgentBuildReportSubject = Type("AgentBuildReportSubject", func() {
 	Description("The build target and, for a Builder, the service it worked on when it reported.")
 	Attribute("target_id", BuildTargetID, "Exact build target the report describes.")
 	Attribute("service_key", String, "Service this Builder was assigned when it reported.", func() { MinLength(1) })
-	Attribute("current_assignment", Boolean, "Whether the report still belongs to this agent's exact current assignment.")
-	Required("target_id", "current_assignment")
+	Attribute("assignment", String, "How the reported assignment relates to the agent's assignment now: current when it is the same, earlier when Highbay has read a different or ended assignment, and unknown while Highbay has not read the build's assignments.", func() {
+		Enum("current", "earlier", "unknown")
+	})
+	Required("target_id", "assignment")
 })
 
 // EmptyAgentReport means this registered role has no accepted report.

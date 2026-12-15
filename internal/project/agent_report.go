@@ -163,14 +163,16 @@ func (r *savedAgentReport) retired() *savedAgentReport {
 }
 
 // pastReport returns the last accepted checklist with its original subject,
-// for a stopped role or as dated history.
-func (r *savedAgentReport) pastReport(current controlplane.BuildWork) *genhighbay.AgentReport {
+// for a stopped role or as dated history. assignment says how a build
+// report's assignment relates to the role's assignment now (see
+// assignmentNow), or is "unknown" while Highbay has not read the assignments.
+func (r *savedAgentReport) pastReport(assignment string) *genhighbay.AgentReport {
 	report := &genhighbay.AgentReport{
 		Headline: r.Headline, ReportedAt: r.ReportedAt.Format(time.RFC3339), Steps: r.checklist(),
 	}
 	if work := r.Assignment; work != nil && work.TargetID != "" {
 		subject := &genhighbay.AgentBuildReportSubject{
-			TargetID: genhighbay.BuildTargetID(work.TargetID), CurrentAssignment: *work == reportAssignment(current),
+			TargetID: genhighbay.BuildTargetID(work.TargetID), Assignment: assignment,
 		}
 		if work.ServiceKey != "" {
 			subject.ServiceKey = new(work.ServiceKey)
@@ -182,6 +184,17 @@ func (r *savedAgentReport) pastReport(current controlplane.BuildWork) *genhighba
 		report.Subject = genhighbay.NewAgentReportSubjectProject(&genhighbay.ProjectActivitySubject{})
 	}
 	return report
+}
+
+// assignmentNow says how the report's build assignment relates to current,
+// the role's assignment as Highbay has read it: "current" when they are the
+// same assignment, and "earlier" when the role has moved on or its build
+// paused, merged or was dropped.
+func (r *savedAgentReport) assignmentNow(current controlplane.BuildWork) string {
+	if r.Assignment != nil && *r.Assignment == reportAssignment(current) {
+		return "current"
+	}
+	return "earlier"
 }
 
 // checklist gives each caller its own wire steps in the accepted order.

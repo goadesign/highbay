@@ -99,7 +99,7 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 	var observation teamObservation
 	observation.replaceTerminals([]hc.Terminal{terminal})
 	build := controlplane.BuildIdentity{ChangeID: "change", StartedAt: now.Add(-2 * teamSilentBound)}
-	work := controlplane.BuildWork{BuildIdentity: build, ServiceKey: "catalog"}
+	work := controlplane.BuildWork{BuildIdentity: build, TargetID: "target-catalog", ServiceKey: "catalog"}
 	observation.assignmentsRead(controlplane.TeamAssignments{
 		BuildIdentity: &build, BuilderHasWork: true,
 		WorkerTasks: map[string]controlplane.BuildWork{builder.Handle: work},
@@ -141,7 +141,10 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 	reported, _, _, observed := observation.observeRole(now, builder, "")
 	assert.Equal(t, "unknown", reported.State, "a report is no proof of work")
 	assert.Nil(t, reported.Progress)
-	assert.NotNil(t, observed.LastReport, "the assignment's report is the Builder's dated last report")
+	require.NotNil(t, observed.LastReport, "the assignment's report is the Builder's dated last report")
+	subject, ok := observed.LastReport.Subject.AsBuild()
+	require.True(t, ok)
+	assert.Equal(t, "current", subject.Assignment)
 	assert.Equal(t, "unknown", observation.roleState(early, builder, "").State,
 		"the program's own report shows it has started")
 	// Its own watch in the foreground shows the Builder waiting between steps
@@ -158,7 +161,10 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 	observation.assignmentsRead(controlplane.TeamAssignments{}, false)
 	unread, _, _, observed := observation.observeRole(now, builder, "")
 	assert.Nil(t, unread.Progress)
-	assert.NotNil(t, observed.LastReport, "Highbay cannot tell whether the assignment changed")
+	require.NotNil(t, observed.LastReport, "Highbay cannot tell whether the assignment changed")
+	subject, ok = observed.LastReport.Subject.AsBuild()
+	require.True(t, ok)
+	assert.Equal(t, "unknown", subject.Assignment, "an unread assignment is not an earlier one")
 	observation.assignmentsRead(assignments, true)
 	// A program Highbay did not see start did not make the report, which
 	// stays the Builder's history until the assignment ends.

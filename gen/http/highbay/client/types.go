@@ -1832,6 +1832,13 @@ type SendTeamMessageResponseBody struct {
 	Mentions []*TeamMessageMentionResponseBody `form:"mentions,omitempty" json:"mentions,omitempty" xml:"mentions,omitempty"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
+	// Whom the message addresses, as Chorus wakes its readers: in a channel, every
+	// handle its text mentions, everyone for @all, and the author of the message
+	// it replies to, even after that message is no longer retained; in a
+	// direct-message thread, the thread's owner. The sender, the person, Highbay
+	// and its role service senders do not count, and a handle the project does not
+	// know does.
+	Recipient *MessageRecipientResponseBody `form:"recipient,omitempty" json:"recipient,omitempty" xml:"recipient,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
 }
@@ -13403,6 +13410,13 @@ type TeamMessageResponseBody struct {
 	Mentions []*TeamMessageMentionResponseBody `form:"mentions,omitempty" json:"mentions,omitempty" xml:"mentions,omitempty"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
+	// Whom the message addresses, as Chorus wakes its readers: in a channel, every
+	// handle its text mentions, everyone for @all, and the author of the message
+	// it replies to, even after that message is no longer retained; in a
+	// direct-message thread, the thread's owner. The sender, the person, Highbay
+	// and its role service senders do not count, and a handle the project does not
+	// know does.
+	Recipient *MessageRecipientResponseBody `form:"recipient,omitempty" json:"recipient,omitempty" xml:"recipient,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
 }
@@ -13416,6 +13430,15 @@ type TeamMessageMentionResponseBody struct {
 	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 	// Assigned service key when the mentioned handle is a service-scoped Builder.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+}
+
+// SeveralRecipientsResponseBody is used to define fields on response body
+// types.
+type SeveralRecipientsResponseBody struct {
+}
+
+// NoRecipientResponseBody is used to define fields on response body types.
+type NoRecipientResponseBody struct {
 }
 
 // ProjectTeamRoleResponseBody is used to define fields on response body types.
@@ -13653,8 +13676,10 @@ type AgentBuildReportSubjectResponseBody struct {
 	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
 	// Service this Builder was assigned when it reported.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
-	// Whether the report still belongs to this agent's exact current assignment.
-	CurrentAssignment *bool `form:"current_assignment,omitempty" json:"current_assignment,omitempty" xml:"current_assignment,omitempty"`
+	// How the reported assignment relates to the agent's assignment now: current
+	// when it is the same, earlier when Highbay has read a different or ended
+	// assignment, and unknown while Highbay has not read the build's assignments.
+	Assignment *string `form:"assignment,omitempty" json:"assignment,omitempty" xml:"assignment,omitempty"`
 }
 
 // StoppedAgentActivityResponseBody is used to define fields on response body
@@ -23525,6 +23550,202 @@ func (u *MergeableTestSuiteResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("source", raw.Type, []any{
 			string(MergeableTestSuiteResponseBodyKindEvaluator),
 			string(MergeableTestSuiteResponseBodyKindWrittenTests),
+		})
+	}
+	return nil
+}
+
+// MessageRecipientResponseBody holds exactly one of its branch values.
+type MessageRecipientResponseBody struct {
+	kind    MessageRecipientResponseBodyKind
+	one     string
+	several *SeveralRecipientsResponseBody
+	none    *NoRecipientResponseBody
+}
+
+// MessageRecipientResponseBodyKind records which MessageRecipientResponseBody branch is selected.
+type MessageRecipientResponseBodyKind string
+
+const (
+	// MessageRecipientResponseBodyKindOne identifies the one branch.
+	MessageRecipientResponseBodyKindOne MessageRecipientResponseBodyKind = "one"
+	// MessageRecipientResponseBodyKindSeveral identifies the several branch.
+	MessageRecipientResponseBodyKindSeveral MessageRecipientResponseBodyKind = "several"
+	// MessageRecipientResponseBodyKindNone identifies the none branch.
+	MessageRecipientResponseBodyKindNone MessageRecipientResponseBodyKind = "none"
+)
+
+// Kind returns the selected branch.
+func (u MessageRecipientResponseBody) Kind() MessageRecipientResponseBodyKind {
+	return u.kind
+}
+
+// NewMessageRecipientResponseBodyOne constructs MessageRecipientResponseBody with the one branch set.
+func NewMessageRecipientResponseBodyOne(v string) MessageRecipientResponseBody {
+	return MessageRecipientResponseBody{
+		kind: MessageRecipientResponseBodyKindOne,
+		one:  v,
+	}
+}
+
+// AsOne returns the value when the one branch is selected.
+func (u MessageRecipientResponseBody) AsOne() (_ string, ok bool) {
+	if u.kind != MessageRecipientResponseBodyKindOne {
+		return
+	}
+	return u.one, true
+}
+
+// SetOne selects the one branch and stores v.
+func (u *MessageRecipientResponseBody) SetOne(v string) {
+	*u = MessageRecipientResponseBody{
+		kind: MessageRecipientResponseBodyKindOne,
+		one:  v,
+	}
+}
+
+// NewMessageRecipientResponseBodySeveral constructs MessageRecipientResponseBody with the several branch set.
+func NewMessageRecipientResponseBodySeveral(v *SeveralRecipientsResponseBody) MessageRecipientResponseBody {
+	return MessageRecipientResponseBody{
+		kind:    MessageRecipientResponseBodyKindSeveral,
+		several: v,
+	}
+}
+
+// AsSeveral returns the value when the several branch is selected.
+func (u MessageRecipientResponseBody) AsSeveral() (_ *SeveralRecipientsResponseBody, ok bool) {
+	if u.kind != MessageRecipientResponseBodyKindSeveral {
+		return
+	}
+	return u.several, true
+}
+
+// SetSeveral selects the several branch and stores v.
+func (u *MessageRecipientResponseBody) SetSeveral(v *SeveralRecipientsResponseBody) {
+	*u = MessageRecipientResponseBody{
+		kind:    MessageRecipientResponseBodyKindSeveral,
+		several: v,
+	}
+}
+
+// NewMessageRecipientResponseBodyNone constructs MessageRecipientResponseBody with the none branch set.
+func NewMessageRecipientResponseBodyNone(v *NoRecipientResponseBody) MessageRecipientResponseBody {
+	return MessageRecipientResponseBody{
+		kind: MessageRecipientResponseBodyKindNone,
+		none: v,
+	}
+}
+
+// AsNone returns the value when the none branch is selected.
+func (u MessageRecipientResponseBody) AsNone() (_ *NoRecipientResponseBody, ok bool) {
+	if u.kind != MessageRecipientResponseBodyKindNone {
+		return
+	}
+	return u.none, true
+}
+
+// SetNone selects the none branch and stores v.
+func (u *MessageRecipientResponseBody) SetNone(v *NoRecipientResponseBody) {
+	*u = MessageRecipientResponseBody{
+		kind: MessageRecipientResponseBodyKindNone,
+		none: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u MessageRecipientResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u MessageRecipientResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(MessageRecipientResponseBodyKindOne),
+			string(MessageRecipientResponseBodyKindSeveral),
+			string(MessageRecipientResponseBodyKindNone),
+		})
+	case MessageRecipientResponseBodyKindOne:
+		return u.one, nil
+	case MessageRecipientResponseBodyKindSeveral:
+		if u.several == nil {
+			return nil, goa.MissingFieldError("value", "MessageRecipientResponseBody")
+		}
+		return u.several, nil
+	case MessageRecipientResponseBodyKindNone:
+		if u.none == nil {
+			return nil, goa.MissingFieldError("value", "MessageRecipientResponseBody")
+		}
+		return u.none, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(MessageRecipientResponseBodyKindOne),
+			string(MessageRecipientResponseBodyKindSeveral),
+			string(MessageRecipientResponseBodyKindNone),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u MessageRecipientResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *MessageRecipientResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "MessageRecipientResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(MessageRecipientResponseBodyKindOne):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOne(v)
+	case string(MessageRecipientResponseBodyKindSeveral):
+		var v *SeveralRecipientsResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSeveral(v)
+	case string(MessageRecipientResponseBodyKindNone):
+		var v *NoRecipientResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNone(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "MessageRecipientResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(MessageRecipientResponseBodyKindOne),
+			string(MessageRecipientResponseBodyKindSeveral),
+			string(MessageRecipientResponseBodyKindNone),
 		})
 	}
 	return nil
@@ -35762,6 +35983,33 @@ func NewSendTeamMessageTeamMessageCreated(body *SendTeamMessageResponseBody) *hi
 		}
 		v.Mentions[i] = unmarshalTeamMessageMentionResponseBodyToHighbayTeamMessageMention(val)
 	}
+	switch string(body.Recipient.Kind()) {
+	case "one":
+		actual, _ := body.Recipient.AsOne()
+		obj := highbay.MessageRecipientBranchOne(actual)
+
+		u := v.Recipient
+		u.SetOne((highbay.MessageRecipientBranchOne)(obj))
+		v.Recipient = u
+	case "several":
+		actual, _ := body.Recipient.AsSeveral()
+		var obj *highbay.SeveralRecipients
+		if actual != nil {
+			obj = unmarshalSeveralRecipientsResponseBodyToHighbaySeveralRecipients(actual)
+		}
+		u := v.Recipient
+		u.SetSeveral((*highbay.SeveralRecipients)(obj))
+		v.Recipient = u
+	case "none":
+		actual, _ := body.Recipient.AsNone()
+		var obj *highbay.NoRecipient
+		if actual != nil {
+			obj = unmarshalNoRecipientResponseBodyToHighbayNoRecipient(actual)
+		}
+		u := v.Recipient
+		u.SetNone((*highbay.NoRecipient)(obj))
+		v.Recipient = u
+	}
 
 	return v
 }
@@ -46342,6 +46590,9 @@ func ValidateSendTeamMessageResponseBody(body *SendTeamMessageResponseBody) (err
 	if body.Mentions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("mentions", "body"))
 	}
+	if body.Recipient == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recipient", "body"))
+	}
 	if body.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
 	}
@@ -46366,6 +46617,21 @@ func ValidateSendTeamMessageResponseBody(body *SendTeamMessageResponseBody) (err
 		if *body.ReplyTo < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.reply_to", *body.ReplyTo, 1, true))
 		}
+	}
+	if body.Recipient != nil {
+
+		if err2 := body.Recipient.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Recipient.Kind()) {
+			case "one":
+				actual, _ := body.Recipient.AsOne()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.recipient.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -67799,6 +68065,9 @@ func ValidateTeamMessageResponseBody(body *TeamMessageResponseBody) (err error) 
 	if body.Mentions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("mentions", "body"))
 	}
+	if body.Recipient == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recipient", "body"))
+	}
 	if body.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
 	}
@@ -67823,6 +68092,21 @@ func ValidateTeamMessageResponseBody(body *TeamMessageResponseBody) (err error) 
 		if *body.ReplyTo < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.reply_to", *body.ReplyTo, 1, true))
 		}
+	}
+	if body.Recipient != nil {
+
+		if err2 := body.Recipient.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Recipient.Kind()) {
+			case "one":
+				actual, _ := body.Recipient.AsOne()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.recipient.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -67851,6 +68135,9 @@ func validateTeamMessageResponseBody(body *TeamMessageResponseBody, path string)
 	if body.Mentions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("mentions", path))
 	}
+	if body.Recipient == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recipient", path))
+	}
 	if body.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", path))
 	}
@@ -67875,6 +68162,21 @@ func validateTeamMessageResponseBody(body *TeamMessageResponseBody, path string)
 		if *body.ReplyTo < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".reply_to", *body.ReplyTo, 1, true))
 		}
+	}
+	if body.Recipient != nil {
+
+		if err2 := body.Recipient.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Recipient.Kind()) {
+			case "one":
+				actual, _ := body.Recipient.AsOne()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError(path+".recipient.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -69122,8 +69424,8 @@ func ValidateAgentBuildReportSubjectResponseBody(body *AgentBuildReportSubjectRe
 	if body.TargetID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
 	}
-	if body.CurrentAssignment == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("current_assignment", "body"))
+	if body.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
 	}
 	if body.TargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
@@ -69131,6 +69433,11 @@ func ValidateAgentBuildReportSubjectResponseBody(body *AgentBuildReportSubjectRe
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Assignment != nil {
+		if !(*body.Assignment == "current" || *body.Assignment == "earlier" || *body.Assignment == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.assignment", *body.Assignment, []any{"current", "earlier", "unknown"}))
 		}
 	}
 	return
@@ -69142,8 +69449,8 @@ func validateAgentBuildReportSubjectResponseBody(body *AgentBuildReportSubjectRe
 	if body.TargetID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
 	}
-	if body.CurrentAssignment == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("current_assignment", path))
+	if body.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
 	}
 	if body.TargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
@@ -69151,6 +69458,11 @@ func validateAgentBuildReportSubjectResponseBody(body *AgentBuildReportSubjectRe
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Assignment != nil {
+		if !(*body.Assignment == "current" || *body.Assignment == "earlier" || *body.Assignment == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".assignment", *body.Assignment, []any{"current", "earlier", "unknown"}))
 		}
 	}
 	return

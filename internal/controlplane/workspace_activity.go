@@ -81,6 +81,12 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 					}
 					current.Headline = nil
 					current.Steps = []*genhighbay.ProgressStep{}
+				} else if build, ok := reportedBuild(work); ok && state.target != nil && build == state.target.Target.ID {
+					// A dated report on the build this stage shows stays with
+					// that build while Highbay cannot read whether it is still
+					// the role's assignment. It claims no current work.
+					subject = genhighbay.NewWorkspaceActivitySubjectBuild(build)
+					key = "build:" + string(build)
 				} else if attention[role.Handle] == "" {
 					// A report from a completed assignment does not create new
 					// work after the project's build has finished.
@@ -305,4 +311,17 @@ func workspaceActiveDesignUpdate(update *savedDesignUpdate) bool {
 // assigned target is current and the build is open for work.
 func workerHasActiveTarget(facts ObservedWorkspaceWork, current genhighbay.BuildTargetID, paused bool) bool {
 	return !paused && current != "" && facts.AssignedTarget == current
+}
+
+// reportedBuild names the build a worker's dated last report describes.
+func reportedBuild(work *genhighbay.WorkspaceAgentActivity) (genhighbay.BuildTargetID, bool) {
+	reported, ok := work.State.AsReported()
+	if !ok {
+		return "", false
+	}
+	build, ok := reported.LastReport.Subject.AsBuild()
+	if !ok {
+		return "", false
+	}
+	return build.TargetID, true
 }

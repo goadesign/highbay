@@ -450,7 +450,11 @@ func (o *teamObservation) observeRole(
 	// role, a changed assignment and a completed turn end it instead.
 	if report := role.LastReport; report != nil && (state.Availability == "stopped" ||
 		state.Progress == nil && !report.Retired && !ended) {
-		work.LastReport = report.pastReport(assigned)
+		assignment := "unknown"
+		if o.assignmentsKnown {
+			assignment = report.assignmentNow(assigned)
+		}
+		work.LastReport = report.pastReport(assignment)
 	}
 	if state.State == "working" {
 		if len(live) == 1 && live[0].Reason == "" {

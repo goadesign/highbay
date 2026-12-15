@@ -19546,6 +19546,33 @@ func unmarshalTeamMessageResponseBodyToHighbayTeamMessage(v *TeamMessageResponse
 		}
 		res.Mentions[i] = unmarshalTeamMessageMentionResponseBodyToHighbayTeamMessageMention(val)
 	}
+	switch string(v.Recipient.Kind()) {
+	case "one":
+		actual, _ := v.Recipient.AsOne()
+		obj := highbay.MessageRecipientBranchOne(actual)
+
+		u := res.Recipient
+		u.SetOne((highbay.MessageRecipientBranchOne)(obj))
+		res.Recipient = u
+	case "several":
+		actual, _ := v.Recipient.AsSeveral()
+		var obj *highbay.SeveralRecipients
+		if actual != nil {
+			obj = unmarshalSeveralRecipientsResponseBodyToHighbaySeveralRecipients(actual)
+		}
+		u := res.Recipient
+		u.SetSeveral((*highbay.SeveralRecipients)(obj))
+		res.Recipient = u
+	case "none":
+		actual, _ := v.Recipient.AsNone()
+		var obj *highbay.NoRecipient
+		if actual != nil {
+			obj = unmarshalNoRecipientResponseBodyToHighbayNoRecipient(actual)
+		}
+		u := res.Recipient
+		u.SetNone((*highbay.NoRecipient)(obj))
+		res.Recipient = u
+	}
 
 	return res
 }
@@ -19559,6 +19586,23 @@ func unmarshalTeamMessageMentionResponseBodyToHighbayTeamMessageMention(v *TeamM
 		Role:       *v.Role,
 		ServiceKey: v.ServiceKey,
 	}
+
+	return res
+}
+
+// unmarshalSeveralRecipientsResponseBodyToHighbaySeveralRecipients builds a
+// value of type *highbay.SeveralRecipients from a value of type
+// *SeveralRecipientsResponseBody.
+func unmarshalSeveralRecipientsResponseBodyToHighbaySeveralRecipients(v *SeveralRecipientsResponseBody) *highbay.SeveralRecipients {
+	res := &highbay.SeveralRecipients{}
+
+	return res
+}
+
+// unmarshalNoRecipientResponseBodyToHighbayNoRecipient builds a value of type
+// *highbay.NoRecipient from a value of type *NoRecipientResponseBody.
+func unmarshalNoRecipientResponseBodyToHighbayNoRecipient(v *NoRecipientResponseBody) *highbay.NoRecipient {
+	res := &highbay.NoRecipient{}
 
 	return res
 }
@@ -20363,9 +20407,9 @@ func unmarshalAgentReportResponseBodyToHighbayAgentReport(v *AgentReportResponse
 // *AgentBuildReportSubjectResponseBody.
 func unmarshalAgentBuildReportSubjectResponseBodyToHighbayAgentBuildReportSubject(v *AgentBuildReportSubjectResponseBody) *highbay.AgentBuildReportSubject {
 	res := &highbay.AgentBuildReportSubject{
-		TargetID:          highbay.BuildTargetID(*v.TargetID),
-		ServiceKey:        v.ServiceKey,
-		CurrentAssignment: *v.CurrentAssignment,
+		TargetID:   highbay.BuildTargetID(*v.TargetID),
+		ServiceKey: v.ServiceKey,
+		Assignment: *v.Assignment,
 	}
 
 	return res

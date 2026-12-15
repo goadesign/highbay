@@ -140,9 +140,12 @@ export function agentReportLabel(
       break;
     case "build": {
       const build = subject.value;
-      if (scope.type !== "build" || scope.value !== build.target_id || !build.current_assignment) {
+      // Only an assignment Highbay has read as ended is earlier; one it has
+      // not read yet is still this build's.
+      const earlier = build.assignment === "earlier";
+      if (scope.type !== "build" || scope.value !== build.target_id || earlier) {
         const service = build.service_key === undefined ? undefined : services?.get(build.service_key);
-        const assignment = build.current_assignment ? "the build" : "an earlier build assignment";
+        const assignment = earlier ? "an earlier build assignment" : "the build";
         where = service === undefined ? ` for ${assignment}` : ` for ${service} in ${assignment}`;
       }
       break;

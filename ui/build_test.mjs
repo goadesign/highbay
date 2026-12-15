@@ -3394,7 +3394,7 @@ test("silent dismissal calls dismiss_person_question without posting to Chorus a
   };
   const second = { ...first, id: target + ":2", seq: 2, text: "May I reuse the endpoint?", sent_at_ms: 1500 };
   const update = {
-    id: target + ":3", seq: 3, target, sender: "you", sender_role: "you",
+    id: target + ":3", seq: 3, target, sender: "you", sender_role: "you", recipient: { type: "several", value: {} },
     text: "@all The demo moved.", mentions: [], sent_at_ms: 2000,
   };
   const team = { team: "team", channel: target, roles: [role], recent_messages: [first, second, update] };
@@ -4675,12 +4675,12 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     },
   };
   const userMsg1 = {
-    id: "#team:5", seq: 5, target: "#team", sender: "you", sender_role: "you",
+    id: "#team:5", seq: 5, target: "#team", sender: "you", sender_role: "you", recipient: { type: "one", value: "guide-1" },
     text: "@guide-1 please also check partial refunds", sent_at_ms: Date.now() - 5000,
     mentions: [{ handle: "guide-1", role: "guide" }],
   };
   const userMsg2 = {
-    id: "#team:6", seq: 6, target: "#team", sender: "you", sender_role: "you",
+    id: "#team:6", seq: 6, target: "#team", sender: "you", sender_role: "you", recipient: { type: "one", value: "guide-1" },
     text: "@guide-1 and cap retries at 3", sent_at_ms: Date.now() - 2000,
     mentions: [{ handle: "guide-1", role: "guide" }],
   };
@@ -4729,43 +4729,32 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const otherReply = { ...directReply, sender: "guide-0" };
   assert.equal(conv.messageDeliveryStatus([userMsg1, userMsg2, otherReply], [baseRole], "#team")?.phase, "unread",
     "another Architect's reply does not answer guide-1's message");
-  // A live handle matches as the server matches a mention, ignoring case.
-  const capitalized = { ...userMsg1, mentions: [{ handle: "Guide-1", role: "guide" }] };
+  // The server names the one participant Chorus addressed; the live role
+  // with that handle, in any letter case, holds the receipt.
+  const capitalized = { ...userMsg1, recipient: { type: "one", value: "Guide-1" } };
   assert.equal(conv.messageDeliveryStatus([capitalized], [replacement, baseRole], "#team")?.agent.handle, "guide-1");
-  // A reply without a mention went to the author of the message it answers.
-  // When that message is outside the loaded page, the recipient is unknown.
-  const builderNote = {
-    id: "#team:3", seq: 3, target: "#team", sender: "builder-1", sender_role: "builder",
-    text: "The orders handler is ready.", sent_at_ms: Date.now() - 9000, mentions: [],
-  };
+  // A reply goes to the author of the message it answers, which the server
+  // names even when that message is outside the loaded page.
   const builderRole = {
     role: "builder", handle: "builder-1", service_key: "orders", state: "working", assignment: "active",
     has_terminal: true, terminal_managed: true, availability: "running", attention: "none", channel_read_seq: 2,
   };
-  const replyToBuilder = { ...userMsg1, text: "Thanks, go ahead.", mentions: [], reply_to: 3 };
-  const toBuilder = conv.messageDeliveryStatus([builderNote, replyToBuilder], [baseRole, builderRole], "#team");
+  const replyToBuilder = { ...userMsg1, text: "Thanks, go ahead.", mentions: [], reply_to: 3,
+    recipient: { type: "one", value: "builder-1" } };
+  const toBuilder = conv.messageDeliveryStatus([replyToBuilder], [baseRole, builderRole], "#team");
   assert.equal(toBuilder?.agent.handle, "builder-1");
   assert.equal(toBuilder?.phase, "unread");
-  assert.equal(conv.messageDeliveryStatus([replyToBuilder], [baseRole, builderRole], "#team"), undefined,
-    "a reply to a message outside the page has no known recipient, not the Architect");
-  // Highbay addresses every post it sends; a post with no recipient, such as
-  // one to @all, has no single reader whose position could answer it.
-  const toAll = { ...userMsg1, text: "@all please pause", mentions: [] };
-  assert.equal(conv.messageDeliveryStatus([toAll], [baseRole, builderRole], "#team"), undefined,
-    "an unaddressed post is not the Architect's");
-  // The person picked the Builder and wrote "@Skeptic, can @Builder proceed?":
-  // both agents are woken and the stored message cannot say which was picked.
+  // A message to several agents, or to @all, has no single reader whose
+  // position could answer it, whichever agents its text names; nor has one
+  // that addresses nobody.
   const skepticRole = { ...builderRole, role: "skeptic", handle: "skeptic-1", service_key: undefined, channel_read_seq: 9 };
-  const toTwo = { ...userMsg1, text: "@skeptic-1, can @builder-1 proceed?", mentions: [
-    { handle: "skeptic-1", role: "skeptic" }, { handle: "builder-1", role: "builder" },
-  ] };
-  assert.equal(conv.messageDeliveryStatus([toTwo], [baseRole, builderRole, skepticRole], "#team"), undefined,
-    "a message to two agents claims neither agent's receipt");
-  const repeated = { ...toTwo, text: "@builder-1 and @Builder-1 again", mentions: [
-    { handle: "builder-1", role: "builder" }, { handle: "Builder-1", role: "builder" },
-  ] };
-  assert.equal(conv.messageDeliveryStatus([repeated], [baseRole, builderRole], "#team")?.agent.handle, "builder-1",
-    "one agent mentioned twice is still that agent");
+  const toAllAndSkeptic = { ...userMsg1, text: "@all please review this with @skeptic-1",
+    mentions: [{ handle: "skeptic-1", role: "skeptic" }], recipient: { type: "several", value: {} } };
+  assert.equal(conv.messageDeliveryStatus([toAllAndSkeptic], [baseRole, builderRole, skepticRole], "#team"), undefined,
+    "a broadcast claims no mentioned agent's receipt");
+  const toNobody = { ...userMsg1, text: "Notes for later", mentions: [], recipient: { type: "none", value: {} } };
+  assert.equal(conv.messageDeliveryStatus([toNobody], [baseRole, builderRole], "#team"), undefined,
+    "a post that addresses no one is not the Architect's");
 
   const blockedBuilder = {
     role: "builder", handle: "builder-2", service_key: "billing",
@@ -4953,7 +4942,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.doesNotMatch(reportedActivity, /Stopped|Between steps|Working|data-activity-working/);
   assert.deepEqual(Array.from(workingAgentHandles([{ subject: { type: "project", value: {} }, work: reportedWork }])), []);
   // A message the agent has not read is acknowledged beside the dated checklist.
-  const unreadToReported = conv.messageDeliveryStatus([{ ...userMsg1, mentions: [{ handle: reportedRole.handle, role: "test_repair" }] }],
+  const unreadToReported = conv.messageDeliveryStatus([{ ...userMsg1, mentions: [{ handle: reportedRole.handle, role: "test_repair" }], recipient: { type: "one", value: reportedRole.handle } }],
     [{ ...reportedRole, channel_read_seq: 4 }], "#team");
   const acknowledged = renderReported(reportedWork, unreadToReported);
   assert.match(acknowledged, /class="activity-panel-state"[^>]*>Sent · Waiting to be read</);
@@ -5049,7 +5038,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // 7a. Blocked DeliveryStatusLine shows calm status text without duplicating StageAttentionBanner's Open terminal button.
   const blockedTracker = conv.messageDeliveryStatus(
-    [{ id: "#team:40", seq: 40, target: "#team", sender: "you", sender_role: "you", text: "@builder-2 status?", mentions: [{ handle: "builder-2", role: "builder", service_key: "billing" }], sent_at_ms: Date.now() }],
+    [{ id: "#team:40", seq: 40, target: "#team", sender: "you", sender_role: "you", recipient: { type: "one", value: "builder-2" }, text: "@builder-2 status?", mentions: [{ handle: "builder-2", role: "builder", service_key: "billing" }], sent_at_ms: Date.now() }],
     [blockedBuilder],
     "#team",
     blockedBuilderAttention,
@@ -5066,7 +5055,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // 7aa. resolveAddressedRole never falls back to roles[0] when no Architect or addressed role exists.
   assert.equal(
     conv.messageDeliveryStatus(
-      [{ id: "#team:41", seq: 41, target: "#team", sender: "you", sender_role: "you", text: "Hello?", mentions: [], sent_at_ms: Date.now() }],
+      [{ id: "#team:41", seq: 41, target: "#team", sender: "you", sender_role: "you", recipient: { type: "none", value: {} }, text: "Hello?", mentions: [], sent_at_ms: Date.now() }],
       [blockedBuilder],
       "#team",
     ),
@@ -5075,7 +5064,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   );
   assert.equal(
     conv.messageDeliveryStatus(
-      [{ id: "#team:42", seq: 42, target: "#team", sender: "you", sender_role: "you", text: "@skeptic check", mentions: [{ handle: "skeptic-1", role: "skeptic" }], sent_at_ms: Date.now() }],
+      [{ id: "#team:42", seq: 42, target: "#team", sender: "you", sender_role: "you", recipient: { type: "one", value: "skeptic-1" }, text: "@skeptic check", mentions: [{ handle: "skeptic-1", role: "skeptic" }], sent_at_ms: Date.now() }],
       [baseRole],
       "#team",
     ),
@@ -5107,7 +5096,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     has_terminal: false, terminal_managed: false, availability: "stopped", channel_read_seq: 5,
   };
   const newerBuilderMsg = {
-    id: "#team:27", seq: 27, target: "#team", sender: "you", sender_role: "you",
+    id: "#team:27", seq: 27, target: "#team", sender: "you", sender_role: "you", recipient: { type: "one", value: "builder-intake" },
     text: "@builder-intake check timeout", sent_at_ms: Date.now() - 10000,
     mentions: [{ handle: "builder-intake", role: "builder", service_key: "intake" }],
   };
@@ -5538,7 +5527,7 @@ test("a posted person reply clears the send draft when saving the answer fails",
     text: "Which amount is allowed?", mentions: [], sent_at_ms: 1000,
   };
   const posted = {
-    id: "#demo:2", target: channel, seq: 2, sender: "you", sender_role: "you",
+    id: "#demo:2", target: channel, seq: 2, sender: "you", sender_role: "you", recipient: { type: "one", value: "builder-1" },
     text: "Use $50 maximum.", reply_to: 1, mentions: [], sent_at_ms: 2000,
   };
   const team = { team: "demo", channel, roles: [role], recent_messages: [parent] };
@@ -7618,7 +7607,7 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
   };
   const testerActivity = { handle: tester.handle, state: { type: "reported", value: { last_report: {
     headline: "Checking what library members see", reported_at: "2026-12-15T18:50:50Z",
-    subject: { type: "build", value: { target_id: "target", current_assignment: true } },
+    subject: { type: "build", value: { target_id: "target", assignment: "unknown" } },
     steps: [{ title: "Read the acceptance examples", status: "done" }, { title: "Prepare a library record", status: "in_progress" }],
   } } } };
   const html = renderToStaticMarkup(createElement(BuildDetailPane, {
@@ -7626,6 +7615,7 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
     testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
   }));
   assert.match(html, /class="build-detail-note">Last report [^<·]+</, "the checklist's line names only its time");
+  assert.doesNotMatch(html, /earlier/, "an assignment Highbay has not read yet is still this build's");
   assert.equal(html.split("Prepare a library record").length, 2, "the current step appears once");
   assert.match(html, /Tester checklist[\s\S]*Read the acceptance examples[\s\S]*Prepare a library record/);
   testerActivity.state.value.last_report.steps = [];
@@ -7635,6 +7625,13 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
   }));
   assert.match(headline, /class="build-detail-note">Last report [^<·]+ · Checking what library members see</,
     "a report without steps names its headline");
+  testerActivity.state.value.last_report.subject.value.assignment = "earlier";
+  const earlier = renderToStaticMarkup(createElement(BuildDetailPane, {
+    selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
+  }));
+  assert.match(earlier, /Last report [^<·]+ for an earlier build assignment · Checking/,
+    "only an assignment Highbay has read as ended is earlier");
 });
 
 test("startup comparison lists new, changed, removed, and unchanged entries with their before and after values", () => {
@@ -9585,7 +9582,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
 
   // 5. Truthful DeliveryStatusLine for crashed roles (before and after read) and terminal prompts.
   const msgToBuilder = {
-    id: "#shop:10", seq: 10, target: "#shop", sender: "you", sender_role: "you",
+    id: "#shop:10", seq: 10, target: "#shop", sender: "you", sender_role: "you", recipient: { type: "one", value: "builder-billing" },
     text: "@builder-billing status?", mentions: [{ handle: "builder-billing", role: "builder", service_key: "billing" }],
     sent_at_ms: Date.now(),
   };
@@ -10626,7 +10623,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     currentMessages = [
       ...longMessages,
       {
-        id: "#proj:25", seq: 25, target: "#proj", sender: "you", sender_role: "you",
+        id: "#proj:25", seq: 25, target: "#proj", sender: "you", sender_role: "you", recipient: { type: "none", value: {} },
         text: "Expire after 24 hours.", mentions: [], sent_at_ms: now + 30_000,
       },
     ];
@@ -13452,7 +13449,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
           messages: [
             chanMsg,
             {
-              id: "#shop:2", seq: 2, target: "#shop", sender: "you", sender_role: "you",
+              id: "#shop:2", seq: 2, target: "#shop", sender: "you", sender_role: "you", recipient: { type: "none", value: {} },
               text: "Confirmed — the window stays.", mentions: [], reply_to: 1,
               sent_at_ms: 1700000002000,
             },

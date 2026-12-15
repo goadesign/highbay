@@ -167,27 +167,14 @@ export interface MessageDeliveryTracker {
   readonly blockedReason?: ServerRoleAttentionKind;
 }
 
-// resolveAddressedRole finds the live role a user's message is for, as the
-// project server addressed it: the one agent the message mentions, else the
-// author of the message it replies to. A handle no live role holds any more
-// names a retired agent, so the message has no live recipient. Highbay adds
-// the Architect's handle to every unaddressed post it sends, so a message
-// with neither, such as one to @all or one posted outside Highbay, has no
-// single recipient; neither has a reply to a message outside the loaded page.
-// A message that mentions two agents wakes both, and its stored text does not
-// say which one the person picked, so it has no single recipient either.
-function resolveAddressedRole(
-  message: TeamMessage,
-  channelMessages: readonly TeamMessage[],
-  roles: readonly TeamRoleState[],
-): TeamRoleState | undefined {
-  const mentioned = new Set(message.mentions.flatMap((mention) =>
-    mention.role === "you" || mention.role === "service" ? [] : [mention.handle.toLowerCase()]));
-  if (mentioned.size > 1) return undefined;
-  const handle = mentioned.values().next().value ??
-    (message.reply_to === undefined ? undefined : channelMessages.find((item) => item.seq === message.reply_to)?.sender);
-  if (handle === undefined) return undefined;
-  return roles.find((role) => sameHandle(role.handle, handle));
+// resolveAddressedRole finds the live role a user's message is for: the one
+// participant the project server resolved as its only recipient, the way
+// Chorus wakes readers. A message to several participants or @all, to no
+// one, or to a handle no live role holds any more has no single recipient.
+function resolveAddressedRole(message: TeamMessage, roles: readonly TeamRoleState[]): TeamRoleState | undefined {
+  const recipient = message.recipient;
+  if (recipient.type !== "one") return undefined;
+  return roles.find((role) => sameHandle(role.handle, recipient.value));
 }
 
 // sameHandle compares Chorus handles the way the project server matches a
@@ -223,7 +210,7 @@ export function messageDeliveryStatus(
   }
   if (latestUserIndex < 0) return undefined;
   const sent = channelMessages[latestUserIndex];
-  const agent = resolveAddressedRole(sent, channelMessages, roles);
+  const agent = resolveAddressedRole(sent, roles);
   if (agent === undefined) return undefined;
 
   const readSeq = agent.channel_read_seq;
@@ -236,7 +223,7 @@ export function messageDeliveryStatus(
     const prev = channelMessages[i];
     if (prev.sender_role === "service") continue;
     if (prev.sender_role === "you") {
-      const sameTarget = resolveAddressedRole(prev, channelMessages, roles)?.handle === agent.handle;
+      const sameTarget = resolveAddressedRole(prev, roles)?.handle === agent.handle;
       const stillUnread = readByAgent || readSeq === undefined || prev.seq > readSeq;
       if (sameTarget && stillUnread) {
         queuedCount++;

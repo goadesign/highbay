@@ -1143,6 +1143,9 @@ paths:
                                               role: test_writer
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
+                                          recipient:
+                                            type: one
+                                            value: "73"
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
                                           sender_role: test_repair
@@ -1165,6 +1168,9 @@ paths:
                                               role: test_writer
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
+                                          recipient:
+                                            type: one
+                                            value: "73"
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
                                           sender_role: test_repair
@@ -1187,6 +1193,9 @@ paths:
                                               role: test_writer
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
+                                          recipient:
+                                            type: one
+                                            value: "73"
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
                                           sender_role: test_repair
@@ -2081,6 +2090,9 @@ paths:
                                               role: test_writer
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
+                                          recipient:
+                                            type: one
+                                            value: "73"
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
                                           sender_role: test_repair
@@ -2103,6 +2115,9 @@ paths:
                                               role: test_writer
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
+                                          recipient:
+                                            type: one
+                                            value: "73"
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
                                           sender_role: test_repair
@@ -2125,6 +2140,9 @@ paths:
                                               role: test_writer
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
+                                          recipient:
+                                            type: one
+                                            value: "73"
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
                                           sender_role: test_repair
@@ -8702,6 +8720,9 @@ paths:
                                               role: test_writer
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
+                                          recipient:
+                                            type: one
+                                            value: "73"
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
                                           sender_role: test_repair
@@ -8724,6 +8745,9 @@ paths:
                                               role: test_writer
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
+                                          recipient:
+                                            type: one
+                                            value: "73"
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
                                           sender_role: test_repair
@@ -8746,6 +8770,9 @@ paths:
                                               role: test_writer
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
+                                          recipient:
+                                            type: one
+                                            value: "73"
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
                                           sender_role: test_repair
@@ -24546,6 +24573,9 @@ paths:
                                           role: test_writer
                                           service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
+                                      recipient:
+                                        type: one
+                                        value: "73"
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
                                       sender_role: test_repair
@@ -24568,6 +24598,9 @@ paths:
                                           role: test_writer
                                           service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
+                                      recipient:
+                                        type: one
+                                        value: "73"
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
                                       sender_role: test_repair
@@ -24590,6 +24623,9 @@ paths:
                                           role: test_writer
                                           service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
+                                      recipient:
+                                        type: one
+                                        value: "73"
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
                                       sender_role: test_repair
@@ -25156,6 +25192,9 @@ paths:
                                           role: test_writer
                                           service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
+                                      recipient:
+                                        type: one
+                                        value: "73"
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
                                       sender_role: test_repair
@@ -25178,6 +25217,9 @@ paths:
                                           role: test_writer
                                           service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
+                                      recipient:
+                                        type: one
+                                        value: "73"
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
                                       sender_role: test_repair
@@ -25201,6 +25243,9 @@ paths:
                                           role: test_writer
                                           service_key: Reiciendis vitae sed consequuntur.
                                     model: Ipsum assumenda ratione et ipsum.
+                                    recipient:
+                                        type: one
+                                        value: "73"
                                     reply_to: 8299287873643414131
                                     sender: Eos saepe.
                                     sender_role: test_repair
@@ -25287,6 +25332,9 @@ paths:
                                       role: test_writer
                                       service_key: Reiciendis vitae sed consequuntur.
                                 model: Quos non.
+                                recipient:
+                                    type: several
+                                    value: {}
                                 reply_to: 343874678268020017
                                 sender: Sed eaque illo aut incidunt aut.
                                 sender_role: builder
@@ -25371,6 +25419,9 @@ paths:
                                           role: test_writer
                                           service_key: Reiciendis vitae sed consequuntur.
                                     model: Ipsum assumenda ratione et ipsum.
+                                    recipient:
+                                        type: one
+                                        value: "73"
                                     reply_to: 8299287873643414131
                                     sender: Eos saepe.
                                     sender_role: test_repair
@@ -29827,6 +29878,9 @@ paths:
                                               role: test_writer
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
+                                          recipient:
+                                            type: one
+                                            value: "73"
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
                                           sender_role: test_repair
@@ -29849,6 +29903,9 @@ paths:
                                               role: test_writer
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
+                                          recipient:
+                                            type: one
+                                            value: "73"
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
                                           sender_role: test_repair
@@ -29871,6 +29928,9 @@ paths:
                                               role: test_writer
                                               service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
+                                          recipient:
+                                            type: one
+                                            value: "73"
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
                                           sender_role: test_repair
@@ -31125,10 +31185,14 @@ components:
         AgentBuildReportSubject:
             type: object
             properties:
-                current_assignment:
-                    type: boolean
-                    description: Whether the report still belongs to this agent's exact current assignment.
-                    example: false
+                assignment:
+                    type: string
+                    description: 'How the reported assignment relates to the agent''s assignment now: current when it is the same, earlier when Highbay has read a different or ended assignment, and unknown while Highbay has not read the build''s assignments.'
+                    example: unknown
+                    enum:
+                        - current
+                        - earlier
+                        - unknown
                 service_key:
                     type: string
                     description: Service this Builder was assigned when it reported.
@@ -31138,12 +31202,12 @@ components:
                     $ref: '#/components/schemas/BuildTargetID'
             description: The build target and, for a Builder, the service it worked on when it reported.
             example:
-                current_assignment: false
+                assignment: unknown
                 service_key: j
                 target_id: 592dfbd056af2253afdd30b581624d0a
             required:
                 - target_id
-                - current_assignment
+                - assignment
         AgentPolicy:
             type: object
             properties:
@@ -31259,7 +31323,7 @@ components:
                                 enum:
                                     - request
                             value:
-                                $ref: '#/components/schemas/QuestionSubjectChangeID'
+                                $ref: '#/components/schemas/MessageRecipientOne'
                           required:
                             - type
                             - value
@@ -43985,6 +44049,11 @@ components:
                 - summary
                 - target_id
                 - run_id
+        MessageRecipientOne:
+            type: string
+            description: Exact handle of the only participant the message addresses.
+            example: zcn
+            minLength: 1
         ModelConfig:
             type: object
             properties:
@@ -44206,6 +44275,10 @@ components:
         NewService:
             type: object
             description: Add a service alongside the existing code, without selecting an existing main package.
+            example: {}
+        NoRecipient:
+            type: object
+            description: The message mentions no one and replies to no one other than its sender, the person or Highbay.
             example: {}
         NoSavedBrief:
             type: object
@@ -44845,7 +44918,7 @@ components:
                                 enum:
                                     - change_id
                             value:
-                                $ref: '#/components/schemas/QuestionSubjectChangeID'
+                                $ref: '#/components/schemas/MessageRecipientOne'
                           required:
                             - type
                             - value
@@ -47206,11 +47279,6 @@ components:
                 - previous
                 - decision_key
                 - option
-        QuestionSubjectChangeID:
-            type: string
-            description: Saved change the question is about.
-            example: t
-            minLength: 1
         ReadCheckOutputPayload:
             type: object
             properties:
@@ -50690,6 +50758,10 @@ components:
                     yolo: true
             required:
                 - choice
+        SeveralRecipients:
+            type: object
+            description: The message addresses more than one participant, or everyone through @all, so no single reader's position tells whether it was read.
+            example: {}
         SkepticAssignmentOutcome:
             type: object
             properties:
@@ -65326,6 +65398,9 @@ components:
                               role: test_writer
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
+                          recipient:
+                            type: one
+                            value: "73"
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
                           sender_role: test_repair
@@ -65348,6 +65423,9 @@ components:
                               role: test_writer
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
+                          recipient:
+                            type: one
+                            value: "73"
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
                           sender_role: test_repair
@@ -65381,6 +65459,9 @@ components:
                           role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
+                      recipient:
+                        type: one
+                        value: "73"
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
                       sender_role: test_repair
@@ -65403,6 +65484,9 @@ components:
                           role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
+                      recipient:
+                        type: one
+                        value: "73"
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
                       sender_role: test_repair
@@ -65426,6 +65510,9 @@ components:
                           role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                     model: Ipsum assumenda ratione et ipsum.
+                    recipient:
+                        type: one
+                        value: "73"
                     reply_to: 8299287873643414131
                     sender: Eos saepe.
                     sender_role: test_repair
@@ -65468,6 +65555,46 @@ components:
                     type: string
                     description: Reported model or participant kind (for example human, service, or model name).
                     example: Ipsum assumenda ratione et ipsum.
+                recipient:
+                    type: object
+                    description: 'Whom the message addresses, as Chorus wakes its readers: in a channel, every handle its text mentions, everyone for @all, and the author of the message it replies to, even after that message is no longer retained; in a direct-message thread, the thread''s owner. The sender, the person, Highbay and its role service senders do not count, and a handle the project does not know does.'
+                    example:
+                        type: one
+                        value: "73"
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - one
+                            value:
+                                $ref: '#/components/schemas/MessageRecipientOne'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - several
+                            value:
+                                $ref: '#/components/schemas/SeveralRecipients'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - none
+                            value:
+                                $ref: '#/components/schemas/NoRecipient'
+                          required:
+                            - type
+                            - value
                 reply_to:
                     type: integer
                     description: Optional sequence number in target that this message replies to.
@@ -65528,6 +65655,9 @@ components:
                       role: test_writer
                       service_key: Reiciendis vitae sed consequuntur.
                 model: Ipsum assumenda ratione et ipsum.
+                recipient:
+                    type: one
+                    value: "73"
                 reply_to: 8299287873643414131
                 sender: Eos saepe.
                 sender_role: test_repair
@@ -65543,6 +65673,7 @@ components:
                 - sender_role
                 - text
                 - mentions
+                - recipient
                 - sent_at_ms
         TeamMessageAttachment:
             type: object
@@ -66025,6 +66156,9 @@ components:
                               role: test_writer
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
+                          recipient:
+                            type: one
+                            value: "73"
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
                           sender_role: test_repair
@@ -66047,6 +66181,9 @@ components:
                               role: test_writer
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
+                          recipient:
+                            type: one
+                            value: "73"
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
                           sender_role: test_repair
@@ -66069,6 +66206,9 @@ components:
                               role: test_writer
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
+                          recipient:
+                            type: one
+                            value: "73"
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
                           sender_role: test_repair
@@ -66410,6 +66550,9 @@ components:
                           role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
+                      recipient:
+                        type: one
+                        value: "73"
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
                       sender_role: test_repair
@@ -66432,6 +66575,9 @@ components:
                           role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
+                      recipient:
+                        type: one
+                        value: "73"
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
                       sender_role: test_repair
@@ -66454,6 +66600,9 @@ components:
                           role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
+                      recipient:
+                        type: one
+                        value: "73"
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
                       sender_role: test_repair
@@ -70576,6 +70725,9 @@ components:
                           role: test_writer
                           service_key: Reiciendis vitae sed consequuntur.
                     model: Ipsum assumenda ratione et ipsum.
+                    recipient:
+                        type: one
+                        value: "73"
                     reply_to: 8299287873643414131
                     sender: Eos saepe.
                     sender_role: test_repair
@@ -73496,7 +73648,7 @@ components:
                                 enum:
                                     - change
                             value:
-                                $ref: '#/components/schemas/QuestionSubjectChangeID'
+                                $ref: '#/components/schemas/MessageRecipientOne'
                           required:
                             - type
                             - value
@@ -75226,6 +75378,9 @@ components:
                               role: test_writer
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
+                          recipient:
+                            type: one
+                            value: "73"
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
                           sender_role: test_repair
@@ -75248,6 +75403,9 @@ components:
                               role: test_writer
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
+                          recipient:
+                            type: one
+                            value: "73"
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
                           sender_role: test_repair
@@ -75270,6 +75428,9 @@ components:
                               role: test_writer
                               service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
+                          recipient:
+                            type: one
+                            value: "73"
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
                           sender_role: test_repair

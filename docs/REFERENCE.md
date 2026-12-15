@@ -1607,8 +1607,12 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   assignment changes, or the program that made the report completes that
   turn. A stopped state has a `last_report` with `reported` or `none`. A
   report carries the saved headline, checklist, timestamp, and its original
-  subject. The page labels a report from an earlier build assignment as past
-  work. Passing results that need your review appear in `waiting`. While
+  subject. A build report's `assignment` is `current`, `earlier` when Highbay
+  has read that the role's assignment changed or its build ended, or
+  `unknown` while Highbay has not read the build's assignments. The page
+  labels only an `earlier` report as past work. While the assignments are
+  unread, a Builder's or Tester's report on the build this page shows stays
+  with that build. Passing results that need your review appear in `waiting`. While
   Highbay evaluates the workspace draft, `evaluating_design` appears on the
   active open proposal.
   A change in activity can wake the browser through `wait_for_changes`.
@@ -4075,8 +4079,16 @@ connection status, chronological channel and user direct messages, and
 its optional pin. Every message includes its sender, sender role, target,
 sequence within the target, text, and timestamp in Unix milliseconds.
 A reply includes `reply_to`, the original message's sequence in the same
-target. New messages, answers to person questions, and silent question
-dismissals advance `wait_for_changes`.
+target. `recipient` says whom the message addresses, the way Chorus wakes
+its readers: in the channel, every handle its text mentions, everyone for
+`@all`, and the author of the message it replies to, even after that
+message is no longer retained; in a direct-message thread, its owner. The
+sender, you, and Highbay's own senders do not count. `recipient` is `one`
+with that handle, `several`, or `none`. For example, `@all please review
+this with @Skeptic` addresses `several`, and so does a reply to the
+Builder that names the Skeptic. The page shows whether a message was read
+only for a message with `one` recipient. New messages, answers to person
+questions, and silent question dismissals advance `wait_for_changes`.
 
 ### `send_team_message`
 

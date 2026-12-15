@@ -37286,9 +37286,9 @@ where = request === void 0 ? " for an earlier request" : " for ".concat(request.
 }
 break;
 case "build": {
-let build = subject.value;
-if (scope.type !== "build" || scope.value !== build.target_id || !build.current_assignment) {
-let service = build.service_key === void 0 ? void 0 : services?.get(build.service_key), assignment = build.current_assignment ? "the build" : "an earlier build assignment";
+let build = subject.value, earlier = build.assignment === "earlier";
+if (scope.type !== "build" || scope.value !== build.target_id || earlier) {
+let service = build.service_key === void 0 ? void 0 : services?.get(build.service_key), assignment = earlier ? "an earlier build assignment" : "the build";
 where = service === void 0 ? " for ".concat(assignment) : " for ".concat(service, " in ").concat(assignment);
 }
 break;
@@ -44689,12 +44689,10 @@ return message.target === ref.channel && message.seq === ref.seq && message.sent
 function teamMessageToRef(message) {
 return { channel: message.target, seq: message.seq, sent_at_ms: message.sent_at_ms };
 }
-function resolveAddressedRole(message, channelMessages, roles) {
-let mentioned = new Set(message.mentions.flatMap((mention) => mention.role === "you" || mention.role === "service" ? [] : [mention.handle.toLowerCase()]));
-if (mentioned.size > 1) return;
-let handle = mentioned.values().next().value ?? (message.reply_to === void 0 ? void 0 : channelMessages.find((item) => item.seq === message.reply_to)?.sender);
-if (handle !== void 0)
-return roles.find((role) => sameHandle(role.handle, handle));
+function resolveAddressedRole(message, roles) {
+let recipient = message.recipient;
+if (recipient.type === "one")
+return roles.find((role) => sameHandle(role.handle, recipient.value));
 }
 function sameHandle(a2, b3) {
 return a2.toLowerCase() === b3.toLowerCase();
@@ -44710,14 +44708,14 @@ latestUserIndex = i2;
 break;
 }
 if (latestUserIndex < 0) return;
-let sent = channelMessages[latestUserIndex], agent = resolveAddressedRole(sent, channelMessages, roles);
+let sent = channelMessages[latestUserIndex], agent = resolveAddressedRole(sent, roles);
 if (agent === void 0) return;
 let readSeq = agent.channel_read_seq, readByAgent = readSeq !== void 0 && readSeq >= sent.seq, queuedCount = 1;
 for (let i2 = latestUserIndex - 1; i2 >= 0; i2--) {
 let prev = channelMessages[i2];
 if (prev.sender_role !== "service") {
 if (prev.sender_role === "you") {
-let sameTarget = resolveAddressedRole(prev, channelMessages, roles)?.handle === agent.handle, stillUnread = readByAgent || readSeq === void 0 || prev.seq > readSeq;
+let sameTarget = resolveAddressedRole(prev, roles)?.handle === agent.handle, stillUnread = readByAgent || readSeq === void 0 || prev.seq > readSeq;
 sameTarget && stillUnread && queuedCount++;
 continue;
 }
@@ -101296,11 +101294,16 @@ AgentBuildReportSubject: {
 type: "object",
 required: [
 "target_id",
-"current_assignment"
+"assignment"
 ],
 properties: {
-current_assignment: {
-type: "boolean"
+assignment: {
+type: "string",
+enum: [
+"current",
+"earlier",
+"unknown"
+]
 },
 service_key: {
 type: "string"
@@ -105522,6 +105525,10 @@ NewService: {
 type: "object",
 additionalProperties: !1
 },
+NoRecipient: {
+type: "object",
+additionalProperties: !1
+},
 OpenDesignDocumentRequestBody: {
 type: "object",
 required: [
@@ -107187,6 +107194,10 @@ choice: {
 $ref: "#/$defs/RoleAgentChoice"
 }
 },
+additionalProperties: !1
+},
+SeveralRecipients: {
+type: "object",
 additionalProperties: !1
 },
 SkepticDissentResponse: {
@@ -109822,6 +109833,7 @@ required: [
 "sender_role",
 "text",
 "mentions",
+"recipient",
 "sent_at_ms"
 ],
 properties: {
@@ -109836,6 +109848,68 @@ $ref: "#/$defs/TeamMessageMention"
 },
 model: {
 type: "string"
+},
+recipient: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"one"
+]
+},
+value: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"several"
+]
+},
+value: {
+$ref: "#/$defs/SeveralRecipients"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"none"
+]
+},
+value: {
+$ref: "#/$defs/NoRecipient"
+}
+},
+additionalProperties: !1
+}
+]
 },
 reply_to: {
 type: "integer",
