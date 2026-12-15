@@ -25,8 +25,33 @@ env:
   CI: "true"
 
 jobs:
+  # The one prime per run: on an exact-key miss this job primes the module
+  # cache and saves it under a key scoped to this run; the fixture-bearing
+  # partitions below need it and restore that archive instead of priming
+  # per partition. On an exact hit it does nothing and partitions restore
+  # the producer archive. Saving the exact archive stays with the
+  # compiler-inputs producer on main.
+  prime:
+    name: Linux / prime module cache once
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        id: go
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: ./.github/actions/go-cache
+        with:
+          go-version: ${{ steps.go.outputs.go-version }}
+          cold: ${{ inputs.cold == true }}
+          prime-on-miss: 'true'
+          save-run-scoped: 'true'
+
   root:
     name: Linux / root-${{ matrix.group }}
+    needs: prime
     runs-on: ubuntu-24.04
     # Existing full-root bounds remain cold/hang backstops, not timing claims.
     timeout-minutes: 30
@@ -45,6 +70,7 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          prime-on-miss: 'true'
       # The pages group runs controlplane page tests. The other-concurrency
       # group runs project page tests.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -82,10 +108,9 @@ jobs:
 
   root-shards:
     name: Linux / root test coverage
+    needs: prime
     runs-on: ubuntu-24.04
-    # 30m: on an exact-key miss this job primes the full fixture cache
-    # (graph materialization included) before the coverage run.
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
@@ -97,11 +122,13 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          prime-on-miss: 'true'
       - name: Verify that every test has one shard
         run: bash .github/scripts/test-root.sh --check-shards </dev/null
 
   small-modules:
     name: Linux / Story and Incidents evaluator
+    needs: prime
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -115,6 +142,7 @@ jobs:
         with:
           go-version: ${{ steps.story-go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          prime-on-miss: 'true'
       - name: Run all Story tests
         working-directory: story
         run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 3m -json -- ./... </dev/null
@@ -129,6 +157,7 @@ jobs:
 
   incidents:
     name: Linux / Incidents
+    needs: prime
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -142,6 +171,7 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          prime-on-miss: 'true'
       - name: Run all ordinary Incidents tests
         working-directory: examples/incidents
         run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 20m -json -- ./... </dev/null
@@ -163,7 +193,6 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
-          prime-fixtures: 'false'
       - name: Build products and vet every added profile
         # Preserve product linking and test-file vet for every profile.
         # docker alone adds no files: the real container profile needs both tags.
@@ -192,7 +221,6 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
-          prime-fixtures: 'false'
           # Go can reuse valid package builds while main prepares the exact
           # archive. Every generator and consumer check still runs.
           reuse-compatible: 'true'

@@ -71,6 +71,9 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          # These test jobs tidy hermetic fixtures; prime on a miss instead
+          # of resolving them from the network.
+          prime-on-miss: 'true'
       - name: Configure the Docker Hub mirror
         if: inputs.docker
         run: |

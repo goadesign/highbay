@@ -90,6 +90,7 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          prime-on-miss: 'true'
       - name: Prefetch fixed compiler fixture inputs
         run: |
           GOWORK=off go mod download </dev/null
@@ -133,6 +134,7 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          prime-on-miss: 'true'
       # The pages groups run controlplane page tests. The other-concurrency
       # group runs project page tests.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -185,6 +187,7 @@ jobs:
         with:
           go-version: ${{ steps.story-go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          prime-on-miss: 'true'
       - name: Run all Story tests
         working-directory: story
         run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 3m -json -- ./... </dev/null
@@ -214,6 +217,7 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          prime-on-miss: 'true'
       - name: Run all ordinary Incidents tests
         working-directory: examples/incidents
         run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 20m -json -- ./... </dev/null
@@ -244,7 +248,6 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
-          prime-fixtures: 'false'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 26.0.0
@@ -327,15 +330,38 @@ jobs:
       docker: true
 
 
+  # The one prime per run for the Linux browser partition: on an exact-key
+  # miss this job primes the module cache and saves it under a key scoped
+  # to this run; the browser job needs it and restores that archive instead
+  # of priming itself. On an exact hit it does nothing. The native suite's
+  # prime stays with the compiler-inputs producer above.
+  prime:
+    name: Full / prime module cache once
+    if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","browser"]'), inputs.suite)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        id: go
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: ./.github/actions/go-cache
+        with:
+          go-version: ${{ steps.go.outputs.go-version }}
+          cold: ${{ inputs.cold == true }}
+          prime-on-miss: 'true'
+          save-run-scoped: 'true'
+
   browser:
     name: Full / browser (Linux)
+    needs: prime
     if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","browser"]'), inputs.suite)
     runs-on: ubuntu-24.04
     # Runs the real-Chrome layout, overlap, contrast, focus, and session checks
     # on every pull request as well as pushes and scheduled runs.
-    # 30m: on an exact-key miss this job primes the full fixture cache
-    # before the browser run.
-    timeout-minutes: 30
+    timeout-minutes: 10
     env:
       BROWSER_TESTS: '^(TestViewsPageInARealBrowser|TestRealBrowserEndsWithItsTest|TestViewsPageMilestonesInARealBrowser)$'
     steps:
@@ -349,6 +375,7 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          prime-on-miss: 'true'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 26.0.0
@@ -378,9 +405,7 @@ jobs:
       fail-fast: false
       matrix:
         group: [build-and-channel, verify-and-reopen, activity-and-design]
-    # 30m: on an exact-key miss this job primes the full fixture cache
-    # before the scenario run.
-    timeout-minutes: 30
+    timeout-minutes: 15
     env:
       HIGHBAY_UX_SCENARIO_GROUP: ${{ matrix.group }}
     steps:
@@ -437,6 +462,7 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          prime-on-miss: 'true'
       - name: Install the pinned headless Herdr Core
         run: |
           herdr_archive="$RUNNER_TEMP/herdr-core-linux-x86_64.tar.gz"
