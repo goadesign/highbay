@@ -496,11 +496,14 @@ export function LaunchChoicesBox({
   const isDesignGroup = roles.some((role) => role === "guide" || role === "skeptic");
   const groupLabel = isDesignGroup ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build agents";
   const canChoosePermissions = effects.length > 0 || savedPermissionNeedsCheck;
-  let permissionSummary = "Permission prompts enabled";
-  if (skipPermissions) {
-    if (savedPermissionNeedsCheck) permissionSummary = "Permission settings need a check";
-    else if (supportedCount === roles.length) permissionSummary = "Permission prompts skipped";
-    else permissionSummary = "Some permission prompts skipped";
+  // Highbay controls only whether it skips prompts; each agent's own settings
+  // decide the rest. Say something only when Highbay skips prompts or a saved
+  // skip can't be checked.
+  let permissionSummary: string | null = null;
+  if (savedPermissionNeedsCheck) {
+    permissionSummary = "Permission settings need a check";
+  } else if (skipPermissions) {
+    permissionSummary = supportedCount === roles.length ? "Permission prompts skipped" : "Some permission prompts skipped";
   }
 
   return (
@@ -556,7 +559,7 @@ export function LaunchChoicesBox({
           </div>
         </div>
       </Popover>
-      {canChoosePermissions ? <span>{permissionSummary}</span> : null}
+      {canChoosePermissions && permissionSummary !== null ? <span>{permissionSummary}</span> : null}
     </div>
   );
 }
