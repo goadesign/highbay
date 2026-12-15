@@ -1,8 +1,5 @@
-// This file implements the Wave 1.5 pre-DSL module version and Goa generator
-// API probe (Plan §1.2): before compiling or running a 4-layer system/suite
-// harness, it verifies effective resolved module versions (respecting Replace)
-// and inspects goa.design/goa/v3/codegen/generator's Go AST exports so targets
-// lacking RegisterPluginLast or Plan fail fast with an exact go get command.
+// This file checks the dependency versions Go selected for a project.
+// Discover, Current design, and the evaluator use the same minimums.
 package designeval
 
 import (
@@ -56,9 +53,19 @@ type (
 	}
 )
 
-// minimumStoryVersion is the oldest Story version that exposes the causal
-// expressions read by the evaluator. The starter can require a newer version.
-const minimumStoryVersion = "v0.0.0-20261206235228-f92b7124876d"
+const (
+	// minimumGoaVersion adds CompleteSources, which suite generation uses.
+	// It also provides the Plan, RegisterPluginLast, and Sources exports.
+	minimumGoaVersion = "v3.35.1-0.20261103205041-35e789e8f9b1"
+	// minimumGoaAIVersion provides the MCP ToolContract the evaluator and
+	// generator use to read tool argument and result shapes.
+	minimumGoaAIVersion = "v0.91.0"
+	// minimumModelVersion provides the stable keys and relationship
+	// contracts the evaluator and generator read from Model designs.
+	minimumModelVersion = "v1.16.12-0.20261202183701-121f780f5bae"
+	// minimumStoryVersion provides the causal expressions read by the evaluator.
+	minimumStoryVersion = "v0.0.0-20261206235228-f92b7124876d"
+)
 
 // ModuleFloorBlocks returns the version failures from an evaluation error.
 // Other failures, such as a local replacement missing generator exports, have
@@ -84,10 +91,6 @@ func (e *Evaluator) InspectModuleFloors(
 	if err != nil {
 		return nil, err
 	}
-	evalMod, err := evaluatorGoMod()
-	if err != nil {
-		return nil, err
-	}
 	var blocks []ModuleFloorBlock
 	err = e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
 		dir, err := os.MkdirTemp(workDir, "module-floors-")
@@ -110,7 +113,7 @@ func (e *Evaluator) InspectModuleFloors(
 		if err != nil {
 			return fmt.Errorf("resolve committed dependencies: %w", err)
 		}
-		blocks = systemModuleFloorBlocks(evalMod, mod, resolved)
+		blocks = systemModuleFloorBlocks(mod, resolved)
 		return nil
 	})
 	return blocks, err
@@ -125,26 +128,23 @@ func CheckSystemModuleCompatibility(
 	ctx context.Context,
 	gocmd goCommand,
 	dir, logDir string,
-	evalMod, harnessMod *modfile.File,
+	harnessMod *modfile.File,
 	resolved map[string]listedModule,
 ) error {
-	if err := checkSystemModuleFloors(evalMod, harnessMod, resolved); err != nil {
+	if err := checkSystemModuleFloors(harnessMod, resolved); err != nil {
 		return err
 	}
 	var details []string
 	var upgrades []string
 	if _, present := resolved[harnessGoaModule]; !present {
-		if floor, required := requiredVersion(evalMod, harnessGoaModule); required {
-			details = append(details, fmt.Sprintf("%s is not resolved (need >= %s)", harnessGoaModule, floor))
-			upgrades = append(upgrades, moduleUpgradeCommand(harnessGoaModule, floor, listedModule{}))
-		}
+		details = append(details, fmt.Sprintf("%s is not resolved (need >= %s)", harnessGoaModule, minimumGoaVersion))
+		upgrades = append(upgrades, moduleUpgradeCommand(harnessGoaModule, minimumGoaVersion, listedModule{}))
 	}
 
 	if goaMod, hasGoa := resolved[harnessGoaModule]; hasGoa {
 		if missing, err := probeGoaGeneratorExports(ctx, gocmd, dir, logDir); err != nil {
 			return fmt.Errorf("probe %s/codegen/generator exports: %w", harnessGoaModule, err)
 		} else if len(missing) > 0 {
-			wantGoa, hasWantGoa := requiredVersion(evalMod, harnessGoaModule)
 			if goaMod.Replace != nil {
 				details = append(details, fmt.Sprintf(
 					"%s/codegen/generator (active replace %s; upgrade the replaced %s checkout/fork or drop the replace directive) lacks required export(s): %s",
@@ -160,9 +160,7 @@ func CheckSystemModuleCompatibility(
 					strings.Join(missing, ", "),
 				))
 			}
-			if hasWantGoa {
-				upgrades = append(upgrades, moduleUpgradeCommand(harnessGoaModule, wantGoa, goaMod))
-			}
+			upgrades = append(upgrades, moduleUpgradeCommand(harnessGoaModule, minimumGoaVersion, goaMod))
 		}
 	}
 
@@ -177,8 +175,8 @@ func CheckSystemModuleCompatibility(
 
 // checkSystemModuleFloors reports version failures before Go can select
 // different versions while loading the evaluator harness.
-func checkSystemModuleFloors(evalMod, mod *modfile.File, resolved map[string]listedModule) error {
-	floors := systemModuleFloorBlocks(evalMod, mod, resolved)
+func checkSystemModuleFloors(mod *modfile.File, resolved map[string]listedModule) error {
+	floors := systemModuleFloorBlocks(mod, resolved)
 	if len(floors) == 0 {
 		return nil
 	}
@@ -212,21 +210,28 @@ func moduleUpgradeCommand(module, floor string, resolved listedModule) string {
 // this manifest requires. Go's wider graph may also show a dependency of an
 // unrelated package, such as Goa-AI under the project's runtime library.
 // Main modules and local directories have no selected version to compare.
-func systemModuleFloorBlocks(evalMod, mod *modfile.File, resolved map[string]listedModule) []ModuleFloorBlock {
+func systemModuleFloorBlocks(mod *modfile.File, resolved map[string]listedModule) []ModuleFloorBlock {
+	minimums := [...]struct {
+		module  string
+		version string
+	}{
+		{harnessGoaModule, minimumGoaVersion},
+		{harnessGoaAIModule, minimumGoaAIVersion},
+		{harnessModelModule, minimumModelVersion},
+		{harnessStoryModule, minimumStoryVersion},
+	}
 	var blocks []ModuleFloorBlock
-	for _, module := range []string{harnessGoaModule, harnessGoaAIModule, harnessModelModule, harnessStoryModule} {
-		floor, required := requiredVersion(evalMod, module)
-		got, present := resolved[module]
-		_, belongs := requiredVersion(mod, module)
-		if !required || !belongs || !present || got.Main {
+	for _, minimum := range minimums {
+		got, present := resolved[minimum.module]
+		_, belongs := requiredVersion(mod, minimum.module)
+		if !belongs || !present || got.Main {
 			continue
 		}
-		if module == harnessStoryModule {
-			floor = minimumStoryVersion
-		}
 		version, local := effectiveModuleVersion(got)
-		if !local && semver.Compare(version, floor) < 0 {
-			blocks = append(blocks, ModuleFloorBlock{Module: module, ResolvedVersion: version, Floor: floor})
+		if !local && semver.Compare(version, minimum.version) < 0 {
+			blocks = append(blocks, ModuleFloorBlock{
+				Module: minimum.module, ResolvedVersion: version, Floor: minimum.version,
+			})
 		}
 	}
 	return blocks
