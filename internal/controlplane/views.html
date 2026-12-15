@@ -115167,12 +115167,12 @@ diffSeq += 1, state.diff = emptyDiff(), host.render();
 function closeCleanupStoryReport() {
 reportSeq += 1, state.storyReport = emptyStoryReport(), host.render();
 }
-async function runAction(group, step, request, accept, refreshOn = [409]) {
+async function runAction(group, step, request, accept) {
 let action = state[group];
 if (action.pending !== null || !host.canAct()) return;
 action.pending = step, action.error = null, host.render();
 let result = await request();
-state[group] === action && (result.ok && host.announceStatus(accept(result.result)), (result.ok || refreshOn.includes(result.status)) && await host.refresh(), state[group] === action && (action.pending = null, result.ok || (action.error = result.message), host.render()));
+state[group] === action && (result.ok && host.announceStatus(accept(result.result)), await host.refresh(), state[group] === action && (action.pending = null, result.ok || (action.error = result.message), host.render()));
 }
 function runBaseline(commit) {
 return runAction(
@@ -115234,7 +115234,7 @@ function approveTestRepair(repairID, candidateCommit) {
 return runAction("repair", "approve", () => host.request("approve_test_repair", {
 repair_id: repairID,
 candidate_commit: candidateCommit
-}), (repair) => (clearCandidateReview("repair", repairID), repair.reason.type === "failed_baseline" ? "Baseline test repair merged." : "Update applied."), [409, 422, 503]);
+}), (repair) => (clearCandidateReview("repair", repairID), repair.reason.type === "failed_baseline" ? "Baseline test repair merged." : "Update applied."));
 }
 function discardTestRepair(repairID) {
 return runAction("repair", "discard", () => host.request("discard_test_repair", { repair_id: repairID }), (repair) => (clearCandidateReview("repair", repairID), repair.reason.type === "failed_baseline" ? "Baseline test repair discarded." : "Update discarded."));
@@ -115262,7 +115262,7 @@ function approveLegacyCleanup(cleanupID, candidateCommit) {
 return runAction("cleanup", "approve", () => host.request("approve_legacy_cleanup", {
 cleanup_id: cleanupID,
 candidate_commit: candidateCommit
-}), () => (clearCandidateReview("cleanup", cleanupID), "Legacy cleanup applied."), [409, 422]);
+}), () => (clearCandidateReview("cleanup", cleanupID), "Legacy cleanup applied."));
 }
 function discardLegacyCleanup(cleanupID) {
 return runAction("cleanup", "discard", () => host.request("discard_legacy_cleanup", { cleanup_id: cleanupID }), () => (clearCandidateReview("cleanup", cleanupID), "Legacy cleanup discarded."));
