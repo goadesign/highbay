@@ -1,7 +1,7 @@
 // Global notices, modal dialogs, and the docked Agents room rendered across /views.
 import React, { useLayoutEffect, useRef } from "react";
 import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSelection } from "./features/build/build-view";
-import { BaselineOutputDialog } from "./features/project/adoption-panel";
+import { BaselineOutputPane } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
 import { RepairDiffDialog } from "./features/project/test-repair-panel";
 import { WorkspaceReference } from "./features/project/project-view";
@@ -236,7 +236,7 @@ export function WorkspaceOverlays({
     <>
       {proposalArrival === undefined ? null : <ProposalArrivalFocus proposalArrival={proposalArrival} workspace={workspace} />}
       <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />
-      <BaselineOutputDialog
+      <BaselineOutputPane
         output={adoption.state.output}
         disabled={disabled}
         onClose={adoption.closeOutput}

@@ -5197,6 +5197,28 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
       // The scripted Skeptic recorded a checked finding and a kept
       // dissent on this proposal; open its review record beside the
       // focused question and capture the pane at every size and theme.
+      // One reading detail at a time: opening the review record clears
+      // the answers detail, so closing the review returns to the rail
+      // instead of resurrecting the answers pane under it.
+      const answersOpener = `Array.from(document.querySelectorAll("main button")).find((el) => /^(Design decisions|\\d+ answers?)$/.test(el.innerText.trim()))`;
+      if ((await until(tab, `Boolean(${answersOpener})`)).timed_out) {
+        throw new Error("answer-receipt: the reviewed proposal offers no answers link");
+      }
+      await evaluate(tab, `(${answersOpener}).click(), true`);
+      if ((await until(tab, "document.querySelector('.dp[data-place=\"rail\"]') !== null")).timed_out) {
+        throw new Error("answer-receipt: the answers pane did not open beside the proposal");
+      }
+      await evaluate(tab, `Array.from(document.querySelectorAll("main button")).find((el) => el.innerText.trim() === "Review record")?.click(), true`);
+      if ((await until(tab, "document.querySelector('.dp[data-place=\"rail\"] h2')?.textContent.includes('Independent review')")).timed_out) {
+        throw new Error("answer-receipt: the review record did not replace the answers pane");
+      }
+      await evaluate(tab, `document.querySelector('.dp [aria-label="Close Independent review"]')?.click(), true`);
+      if ((await until(tab, "document.querySelector('.dp') === null")).timed_out) {
+        throw new Error("answer-receipt: closing the review reopened the answers pane instead of the rail");
+      }
+      if ((await evaluate(tab, `(${answersOpener})?.getAttribute('aria-pressed')`)) !== "false") {
+        throw new Error("answer-receipt: the answers link stayed pressed after the review opened over it");
+      }
       const reviewOffered = await until(tab, `Array.from(document.querySelectorAll("main button")).some((el) => el.innerText.trim() === "Review record")`);
       if (reviewOffered.timed_out) throw new Error("answer-receipt: the reviewed proposal offers no Review record link");
       await evaluate(tab, `Array.from(document.querySelectorAll("main button")).find((el) => el.innerText.trim() === "Review record")?.click(), true`);

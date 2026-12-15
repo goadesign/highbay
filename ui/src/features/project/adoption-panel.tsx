@@ -297,18 +297,18 @@ export function StrategyChoiceSection({
   );
 }
 
-interface BaselineOutputDialogProps {
+interface BaselineOutputPaneProps {
   output: BaselineOutputState;
   disabled: boolean;
   onClose: () => void;
   onLoadMore: () => void;
 }
 
-// BaselineOutputDialog displays bounded pages of captured baseline check
+// BaselineOutputPane displays bounded pages of captured baseline check
 // output in a detail pane docked beside the Work column (which slides by
 // transform, never resized; see detail-pane.css). Expand widens the pane to
 // the full sheet place for long logs; Collapse returns it to the side.
-export function BaselineOutputDialog({ output, disabled, onClose, onLoadMore }: BaselineOutputDialogProps) {
+export function BaselineOutputPane({ output, disabled, onClose, onLoadMore }: BaselineOutputPaneProps) {
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     if (!output.open) setExpanded(false);

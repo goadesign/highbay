@@ -118,20 +118,20 @@
    same frame, so nothing sits under the pane. */
 #highbay-workspace-view:has(> .dp[data-place="side"]) > main {
   min-width: 0;
-  margin-right: calc(min(480px, 100vw) + 24px);
+  margin-right: calc(var(--dp-side-width) + 24px);
 }
 
 /* The project column keeps its 760 px cap beside the pane only while
    the stage is wider than the pane plus its gutter. */
 #highbay-workspace-view:has(> .dp[data-place="side"]) > main.workspace-main[data-layout="project"] {
-  width: min(760px, calc(100vw - min(480px, 100vw) - 24px));
+  width: min(760px, calc(100vw - var(--dp-side-width) - 24px));
 }
 
 /* Baseline output docks beside the Work column (760 px, centred): the
    column slides left by transform just enough to keep a 24 px gutter
    before the pane; it is never resized. */
 #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]) .workspace-main[data-layout="project"] {
-  transform: translateX(calc(-1 * max(0px, calc(min(480px, 100vw) + 24px - (100vw - min(760px, 100vw)) / 2))));
+  transform: translateX(calc(-1 * max(0px, calc(var(--dp-side-width) + 24px - (100vw - min(760px, 100vw)) / 2))));
 }
 
 .dp[data-place="overlay"] {

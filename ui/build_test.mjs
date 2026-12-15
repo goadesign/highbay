@@ -4799,8 +4799,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // Baseline check output docks as a side detail pane beside the Work
   // column with an Expand action, never a modal dialog.
-  const { BaselineOutputDialog } = bundleModule("src/features/project/adoption-panel.tsx");
-  const baselineHtml = renderToStaticMarkup(React.createElement(BaselineOutputDialog, {
+  const { BaselineOutputPane } = bundleModule("src/features/project/adoption-panel.tsx");
+  const baselineHtml = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
     output: {
       open: true, title: "Baseline check output", opID: "op-1", loading: false,
       text: "go test ok", capturedBytes: 10, droppedBytes: 0, error: null,

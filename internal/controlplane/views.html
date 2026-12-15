@@ -6082,13 +6082,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   #highbay-workspace-view:has(> .dp[data-place=side]) > main {
     min-width: 0;
-    margin-right: calc(min(480px, 100vw) + 24px);
+    margin-right: calc(var(--dp-side-width) + 24px);
   }
   #highbay-workspace-view:has(> .dp[data-place=side]) > main.workspace-main[data-layout=project] {
-    width: min(760px, calc(100vw - min(480px, 100vw) - 24px));
+    width: min(760px, calc(100vw - var(--dp-side-width) - 24px));
   }
   #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]) .workspace-main[data-layout=project] {
-    transform: translate(calc(-1 * max(0px, calc(min(480px, 100vw) + 24px - ((100vw - min(760px, 100vw)) / 2)))));
+    transform: translate(calc(-1 * max(0px, calc(var(--dp-side-width) + 24px - (100vw - min(760px, 100vw)) / 2))));
   }
   .dp[data-place=overlay] {
     position: fixed;
@@ -116772,7 +116772,7 @@ disabled || onChange("migrate_first");
 )
 ] });
 }
-function BaselineOutputDialog({ output: output2, disabled, onClose, onLoadMore }) {
+function BaselineOutputPane({ output: output2, disabled, onClose, onLoadMore }) {
 let [expanded, setExpanded] = (0, import_react29.useState)(!1);
 return (0, import_react29.useEffect)(() => {
 output2.open || setExpanded(!1);
@@ -121621,6 +121621,8 @@ onSendNote
 }) {
 let [declining, setDeclining] = (0, import_react45.useState)(!1), [detail, setDetail] = (0, import_react45.useState)(), toggleDetail = (kind) => {
 reviewOpen && onToggleReview(), setDetail((current) => current === kind ? void 0 : kind);
+}, toggleReview = () => {
+reviewOpen || setDetail(void 0), onToggleReview();
 }, [flowKey, setFlowKey] = (0, import_react45.useState)(), [inlineDrafts, setInlineDrafts] = (0, import_react45.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react45.useState)(), [preview, setPreview] = (0, import_react45.useState)(), previewTriggerRef = (0, import_react45.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), overviewAddress = { kind: "change", id: changeID, proposal: { revision: revision.request_revision } }, canAgree = snapshot.agreement?.state === "ready", firstWalk = snapshot.compared_with === "none", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), fixes = findings.filter((item) => !repairIDs.has(item.id) && item.addressed_by_decision_key === void 0 && item.rechecks.at(-1)?.outcome === "passed").length, editScope = JSON.stringify([revision.request_revision, receipt]), openEdit = answerEdit?.scope === editScope ? answerEdit : void 0, editingAnswer = openEdit?.key, laterAnswer = openEdit?.later, questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), removedAnswers = readProposalRevisionDrafts(changeID, revision.request_revision).filter((draft2) => !questions.some((item) => item.key === draft2.decisionKey)), stagedQuestion = questions.find((item) => {
 let key = proposalDecisionStorageKey(changeID, revision.request_revision, item.key), saved = inlineDrafts[key] ?? readProposalAnswer(key);
 return saved.choice !== "" || saved.words !== "";
@@ -121766,7 +121768,7 @@ onLeaveRemoval: decisionKey === void 0 ? void 0 : () => onNavigate(designAddress
 ), assumptions.length > 0 && metadataItems.push(
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "assumptions", onClick: () => toggleDetail("assumptions"), children: assumptions.length === 1 ? "1 assumption" : "".concat(assumptions.length, " assumptions") }, "assumptions")
 ), findings.length > 0 && metadataItems.push(
-/* @__PURE__ */ (0, import_jsx_runtime69.jsx)(LinkButton, { variant: "text", "aria-pressed": reviewOpen, onClick: () => onToggleReview(), children: fixes === 0 ? "Review record" : fixes === 1 ? "1 review fix" : "".concat(fixes, " review fixes") }, "review")
+/* @__PURE__ */ (0, import_jsx_runtime69.jsx)(LinkButton, { variant: "text", "aria-pressed": reviewOpen, onClick: () => toggleReview(), children: fixes === 0 ? "Review record" : fixes === 1 ? "1 review fix" : "".concat(fixes, " review fixes") }, "review")
 ), privateSources != null && metadataItems.push(/* @__PURE__ */ (0, import_jsx_runtime69.jsx)(import_react45.default.Fragment, { children: privateSources }, "sources"));
 let declineDialog = /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
 ModalDialog,
@@ -122030,7 +122032,7 @@ repairs.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("section", {
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("h2", { children: "Independent review" }),
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Badge, { variant: "warning", children: repairs.length === 1 ? "1 item being addressed" : "".concat(repairs.length, " items being addressed") })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "ghost", "aria-pressed": reviewOpen, onClick: () => onToggleReview(), children: "Open review record" })
+/* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "ghost", "aria-pressed": reviewOpen, onClick: () => toggleReview(), children: "Open review record" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)("p", { className: "overview-status", children: [
 "The independent reviewer noted ",
@@ -122673,7 +122675,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)(import_jsx_runtime71.Fragm
 proposalArrival === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(ProposalArrivalFocus, { proposalArrival, workspace }),
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(PauseBuildDialog, { build: buildToPause, busy: buildBusy, onClose: onClosePauseBuild }),
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(
-BaselineOutputDialog,
+BaselineOutputPane,
 {
 output: adoption.state.output,
 disabled,

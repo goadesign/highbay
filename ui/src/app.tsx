@@ -61,7 +61,8 @@ export function bootstrapViewsPage() {
   const status = statusElement;
   const viewRoot = createRoot(viewElement);
   const notices = createRoot(noticesElement);
-  let address = addressFromURL(window.location.search); const review = createReviewOpenState(address, render);
+  let address = addressFromURL(window.location.search);
+  const review = createReviewOpenState(address, render);
   let lastScrollKey: string | null = null;
   let workspace: WorkspaceOverview | null = null;
   let buildDetails: ChangeBuild["build"] | null = null;

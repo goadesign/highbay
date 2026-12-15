@@ -201,6 +201,13 @@ export function ProposalView({
     if (reviewOpen) onToggleReview();
     setDetail((current) => current === kind ? undefined : kind);
   };
+  // Opening the review record clears the local detail, so closing the
+  // review returns to the rail instead of resurrecting the detail that
+  // was open under it. Closing the review leaves detail alone.
+  const toggleReview = () => {
+    if (!reviewOpen) setDetail(undefined);
+    onToggleReview();
+  };
   const [flowKey, setFlowKey] = useState<string>();
   const [inlineDrafts, setInlineDrafts] = useState<Record<string, QuestionDraft>>({});
   const [answerEdit, setAnswerEdit] = useState<{
@@ -464,7 +471,7 @@ export function ProposalView({
   }
   if (findings.length > 0) {
     metadataItems.push(
-      <LinkButton key="review" variant="text" aria-pressed={reviewOpen} onClick={() => onToggleReview()}>
+      <LinkButton key="review" variant="text" aria-pressed={reviewOpen} onClick={() => toggleReview()}>
         {fixes === 0 ? "Review record" : fixes === 1 ? "1 review fix" : `${fixes} review fixes`}
       </LinkButton>,
     );
@@ -755,7 +762,7 @@ export function ProposalView({
                     {repairs.length === 1 ? "1 item being addressed" : `${repairs.length} items being addressed`}
                   </Badge>
                 </div>
-                <Button variant="ghost" aria-pressed={reviewOpen} onClick={() => onToggleReview()}>
+                <Button variant="ghost" aria-pressed={reviewOpen} onClick={() => toggleReview()}>
                   Open review record
                 </Button>
               </div>
