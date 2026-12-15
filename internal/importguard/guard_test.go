@@ -5,12 +5,15 @@ package importguard
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/goadesign/highbay/verify/candidate"
 )
 
 // TestCheckGeneratedBoundaries verifies the import inventory against ordinary
@@ -80,9 +83,20 @@ func main() {}
 	for name, content := range files {
 		writeFixture(t, dir, name, content)
 	}
+	t.Setenv("GOCACHE", t.TempDir())
+	t.Setenv("GOFLAGS", "-invalid-caller-flag")
 	findings, err := Check(t.Context(), dir, inventory, nil)
 	require.NoError(t, err)
 	assert.Empty(t, findings)
+
+	// A candidate build must reuse the client and its dependency compiled
+	// during type inspection, even when the caller supplied different flags.
+	cmd := exec.CommandContext(t.Context(), "go", "build", "-x", "-mod=readonly", "./services/intake/clients/correlator")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS="+candidate.CompileGOFLAGS)
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", out)
+	assert.NotContains(t, string(out), "compile -o")
 
 	writeFixture(t, dir, "services/intake/leak.go", `package intake
 
