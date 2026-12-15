@@ -484,7 +484,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -506,57 +506,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                    - subject:
-                                        type: verification
-                                        value:
-                                            change_id: gt1
-                                            run_id: "5"
-                                      work:
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: current
-                                                    value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: current
-                                                    value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -584,7 +534,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -606,7 +556,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -634,7 +584,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -656,7 +606,57 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
+                                                        steps:
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: current
+                                                    value:
+                                                        headline: Deleniti repellendus.
+                                                        status: permission
+                                                        steps:
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: current
+                                                    value:
+                                                        headline: Deleniti repellendus.
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -1554,7 +1554,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -1576,7 +1576,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -1604,7 +1604,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -1626,7 +1626,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -10500,7 +10500,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -10522,57 +10522,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                    - subject:
-                                        type: verification
-                                        value:
-                                            change_id: gt1
-                                            run_id: "5"
-                                      work:
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: current
-                                                    value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: current
-                                                    value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -10600,7 +10550,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -10622,7 +10572,57 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
+                                                        steps:
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: current
+                                                    value:
+                                                        headline: Deleniti repellendus.
+                                                        status: permission
+                                                        steps:
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: current
+                                                    value:
+                                                        headline: Deleniti repellendus.
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -45366,7 +45366,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -45388,7 +45388,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -45416,7 +45416,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -45438,7 +45438,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
+                                                        status: permission
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -52195,18 +52195,17 @@ components:
                             reason:
                                 type: string
                                 description: The request or condition observed in the session.
-                                example: error
+                                example: permission
                                 enum:
                                     - auth
                                     - permission
                                     - question
-                                    - silent
                                     - unknown
                                     - error
                                     - first_turn_without_tools
                           description: A managed or attached session needs the owner. The worker's handle identifies the session that needs input or recovery.
                           example:
-                            reason: error
+                            reason: permission
                           required:
                             - reason
                             - kind
@@ -61881,7 +61880,7 @@ components:
                 status:
                     type: string
                     description: Observed status. Between steps keeps the checklist while the role waits between turns.
-                    example: first_turn_without_tools
+                    example: permission
                     enum:
                         - starting
                         - waiting_to_open
@@ -61891,7 +61890,6 @@ components:
                         - auth
                         - permission
                         - question
-                        - silent
                         - error
                         - input
                         - first_turn_without_tools
@@ -61916,7 +61914,7 @@ components:
             description: A registered agent's current work, waiting state, or need for input.
             example:
                 headline: Deleniti repellendus.
-                status: first_turn_without_tools
+                status: permission
                 steps:
                     - detail: "12"
                       status: pending
@@ -73592,7 +73590,7 @@ components:
                         - opencode
                 attention:
                     type: string
-                    description: Reported block kind when the role needs the user (for example permission, question, auth, or silent after 60 seconds without progress).
+                    description: Reported block kind when the role needs the user. A role with unavailable terminal status has no attention. Only the previous server build sends silent for a live terminal without a status report. The CLI displays that role's status as unknown.
                     example: question
                     enum:
                         - none
@@ -94268,7 +94266,7 @@ components:
                         - opencode
                 attention:
                     type: string
-                    description: Reported block kind when the role needs the user (for example permission, question, auth, or silent after 60 seconds without progress).
+                    description: Reported block kind when the role needs the user. A role with unavailable terminal status has no attention. Only the previous server build sends silent for a live terminal without a status report. The CLI displays that role's status as unknown.
                     example: permission
                     enum:
                         - none
@@ -112797,7 +112795,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
+                                        status: permission
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -112819,7 +112817,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
+                                        status: permission
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -112850,7 +112848,7 @@ components:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: first_turn_without_tools
+                                    status: permission
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -112872,7 +112870,7 @@ components:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: first_turn_without_tools
+                                    status: permission
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -112903,7 +112901,7 @@ components:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: first_turn_without_tools
+                                    status: permission
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -112970,7 +112968,7 @@ components:
                             type: current
                             value:
                                 headline: Deleniti repellendus.
-                                status: first_turn_without_tools
+                                status: permission
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -113065,7 +113063,7 @@ components:
                         type: current
                         value:
                             headline: Deleniti repellendus.
-                            status: first_turn_without_tools
+                            status: permission
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -113120,7 +113118,7 @@ components:
                     type: current
                     value:
                         headline: Deleniti repellendus.
-                        status: first_turn_without_tools
+                        status: permission
                         steps:
                             - detail: "12"
                               status: pending
@@ -113152,7 +113150,6 @@ components:
                         - auth
                         - permission
                         - question
-                        - silent
                         - unknown
                         - error
                         - first_turn_without_tools
@@ -113616,7 +113613,7 @@ components:
                                         type: current
                                         value:
                                             headline: Deleniti repellendus.
-                                            status: first_turn_without_tools
+                                            status: permission
                                             steps:
                                                 - detail: "12"
                                                   status: pending
@@ -113638,7 +113635,7 @@ components:
                                         type: current
                                         value:
                                             headline: Deleniti repellendus.
-                                            status: first_turn_without_tools
+                                            status: permission
                                             steps:
                                                 - detail: "12"
                                                   status: pending
@@ -113666,7 +113663,7 @@ components:
                                         type: current
                                         value:
                                             headline: Deleniti repellendus.
-                                            status: first_turn_without_tools
+                                            status: permission
                                             steps:
                                                 - detail: "12"
                                                   status: pending
@@ -113688,7 +113685,7 @@ components:
                                         type: current
                                         value:
                                             headline: Deleniti repellendus.
-                                            status: first_turn_without_tools
+                                            status: permission
                                             steps:
                                                 - detail: "12"
                                                   status: pending
@@ -113969,7 +113966,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
+                                        status: permission
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -113991,7 +113988,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
+                                        status: permission
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -114019,7 +114016,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
+                                        status: permission
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -114041,7 +114038,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
+                                        status: permission
                                         steps:
                                             - detail: "12"
                                               status: pending

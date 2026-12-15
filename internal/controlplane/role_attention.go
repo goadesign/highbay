@@ -13,7 +13,6 @@ type roleAttentionContext struct {
 	activeTargetID    genhighbay.BuildTargetID
 	restartingWorkers map[string]genhighbay.BuildTargetID
 	architectOwesWork bool
-	helperOwesWork    map[string]bool
 }
 
 // workerIsRestarting reports whether handle has an automatic restart due or
@@ -47,7 +46,7 @@ func roleSuppressed(role *genhighbay.TeamRoleState, ctx roleAttentionContext) bo
 
 // roleNeedsUserInput reports whether role is waiting for terminal input and
 // returns the canonical attention kind ("auth", "permission", "question",
-// "unknown", or "silent").
+// or "unknown").
 //
 // Explicit terminal prompts ("auth", "permission", "question") always surface
 // on GetWorkspace and ProjectStatus unless suppressed—even for a finished
@@ -58,7 +57,6 @@ func roleSuppressed(role *genhighbay.TeamRoleState, ctx roleAttentionContext) bo
 // An unspecified blocked terminal ("unknown") surfaces for the Architect
 // while design work is owed, for helper roles, and for assignment-bearing
 // workers only while their assignment is active ("unread" or "nothing_owed").
-// Silent terminals ("silent") surface only when the role currently owes work.
 func roleNeedsUserInput(role *genhighbay.TeamRoleState, ctx roleAttentionContext) (string, bool) {
 	if roleSuppressed(role, ctx) || role.State != "needs_you" {
 		return "", false
@@ -69,11 +67,6 @@ func roleNeedsUserInput(role *genhighbay.TeamRoleState, ctx roleAttentionContext
 	case "unknown":
 		if roleOwesUnknownBlock(role, ctx) {
 			return "unknown", true
-		}
-		return "", false
-	case "silent":
-		if roleOwesSilentWork(role, ctx) {
-			return "silent", true
 		}
 		return "", false
 	default:
@@ -93,23 +86,6 @@ func roleOwesUnknownBlock(role *genhighbay.TeamRoleState, ctx roleAttentionConte
 		return ctx.architectOwesWork
 	default:
 		return true
-	}
-}
-
-// roleOwesSilentWork reports whether a silent role currently owes work to the
-// project owner (an active unread or nothing_owed assignment for
-// Builder/Tester/Skeptic, pending design work for Architect, or an active
-// repair/cleanup for helper roles).
-func roleOwesSilentWork(role *genhighbay.TeamRoleState, ctx roleAttentionContext) bool {
-	switch role.Role {
-	case "builder", "test_writer", "skeptic":
-		return role.Assignment == "unread" || role.Assignment == "nothing_owed"
-	case "guide":
-		return ctx.architectOwesWork
-	case "test_repair", "legacy_cleanup":
-		return ctx.helperOwesWork[role.Role]
-	default:
-		return false
 	}
 }
 
@@ -145,8 +121,6 @@ func workspaceRoleAttention(role *genhighbay.TeamRoleState, ctx roleAttentionCon
 			return "question", "Question for you", true
 		case "unknown":
 			return "unknown", "Waiting for input in terminal", true
-		case "silent":
-			return "silent", "No status reported yet in terminal", true
 		}
 	}
 	if !roleSuppressed(role, ctx) && role.FirstTurnWithoutTools {
@@ -331,26 +305,4 @@ func hasOpenSkepticFollowup(findings []*genhighbay.SkepticFinding) bool {
 		}
 	}
 	return false
-}
-
-// helperRolesOweWork reports which one-off repository helper roles
-// (test_repair, legacy_cleanup) currently owe active worker progress from the
-// saved repair state and persisted briefs.
-func helperRolesOweWork(testRepairWorking bool, briefs []briefRecord) map[string]bool {
-	var owed map[string]bool
-	if testRepairWorking {
-		owed = map[string]bool{"test_repair": true}
-	}
-	for _, brief := range briefs {
-		if brief.Delivery != nil && brief.Delivery.Migration != nil &&
-			brief.Delivery.Migration.Cleanup != nil &&
-			brief.Delivery.Migration.Cleanup.State == "working" {
-			if owed == nil {
-				owed = make(map[string]bool, 1)
-			}
-			owed["legacy_cleanup"] = true
-			break
-		}
-	}
-	return owed
 }

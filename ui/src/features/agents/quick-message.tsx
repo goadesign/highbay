@@ -64,10 +64,6 @@ export function DeliveryStatusLine({
         summary = tracker.readByAgent
           ? `Read by ${name} · Stopped with an error`
           : `${countPrefix} · ${name} stopped with an error`;
-      } else if (tracker.blockedReason === "silent") {
-        summary = tracker.readByAgent
-          ? `Read by ${name} · Not responding`
-          : `${countPrefix} · ${name} is not responding`;
       } else if (tracker.blockedReason !== undefined) {
         summary = tracker.readByAgent
           ? `Read by ${name} · Waiting for you in terminal`

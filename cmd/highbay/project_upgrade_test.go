@@ -361,7 +361,7 @@ func serveUpgradeFixture(
 				ProjectName: "fixture", Directory: state.Record.Directory, Team: state.Record.Team, Stage: "describe",
 				Roles: []*genproject.RoleStatus{{
 					Role: "builder", Handle: "builder-example", ServiceKey: new("api"),
-					State: "needs_you", Attention: "silent", Assignment: "unknown",
+					State: "unknown", Attention: "none", Assignment: "unknown",
 				}},
 			})))
 		default:

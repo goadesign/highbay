@@ -149,7 +149,6 @@ func workspaceTerminalRequests(state *projectChanges) []*genhighbay.WorkspaceAge
 		activeTargetID:    activeTargetID,
 		restartingWorkers: state.workspaceTeam.RestartingWorkers,
 		architectOwesWork: architectOwesWork(state.pendingBriefs, state.records),
-		helperOwesWork:    helperRolesOweWork(state.testRepair != nil && state.testRepair.State == "working", state.pendingBriefs),
 	}
 	var requests []*genhighbay.WorkspaceAgentRequest
 	for _, role := range state.workspaceTeam.Snapshot.Roles {

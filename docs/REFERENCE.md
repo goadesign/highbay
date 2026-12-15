@@ -529,6 +529,8 @@ project or its server is stopped. It creates no project state or server.
 If a server holds the project, the command authenticates and verifies its
 project ID, directory and owner. It can read a compatible server started by
 a different build. An identity or status error is reported as an error.
+If the previous server build reports `silent` for a role, the CLI shows
+that role with `state: unknown` and `attention: none`.
 
 When running, the response includes `running: true`, `project_name`,
 `directory`, `team`, `stage`, `change_id`, `change_title`,
@@ -537,9 +539,8 @@ When running, the response includes `running: true`, `project_name`,
 selected change. Roles use the same fields as [`get_team`](#get_team). When no
 change-level prompt takes precedence, `attention` reports the first role that
 needs terminal input or active error recovery using the same rule as
-[`get_workspace`](#get_workspace) and `BuildTargetProgress` (idle silent roles,
-settled workers, automatically restarting workers, and paused build workers
-stay quiet).
+[`get_workspace`](#get_workspace) and `BuildTargetProgress`. Settled workers,
+automatically restarting workers, and paused build workers stay quiet.
 
 #### Project management status
 
@@ -1612,7 +1613,7 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   `verification_blocked`, `verification_failed`, `repairing`, or
   `review_ready`), `paused`, `running_attached_workers`, `worker_blockers`
   (`ended_managed`, `needs_attention` with `reason` in `auth`, `permission`,
-  `question`, `silent`, `unknown`, or `error`, `unavailable`, or
+  `question`, `unknown`, `error`, or `first_turn_without_tools`, `unavailable`, or
   `working_copy_review` with the observed commit, an `on_branch` or `detached`
   checkout, expected branch
   and base, relative copy folder, bounded path list and total), optional
@@ -1631,13 +1632,11 @@ verification of the open build's agreed revision. Agent requests use `kind`
 values `auth`, `permission`, `question`
 (always surfaced unless suppressed, including for a finished worker asked to
 start a live target on **Try it live**), `unknown` (a blocked terminal without
-a specific prompt kind — always surfaced for the Architect and helper roles,
-and for Builders, Testers, and Skeptics while their assignment is `unread` or
-`nothing_owed`), `silent` (an agent that has not reported status after startup
-while owing work — an active assignment (`unread` or `nothing_owed`) for a
-Builder, Tester, or Skeptic, pending design work for the Architect, or an
-active repair/cleanup), and `error` (a failed session that still owes active
-work). A `person_question` request is an open question an agent saved with
+a specific prompt kind, shown for helper roles and for the Architect,
+Builders, Testers, and Skeptics while they owe work), `error` (a failed
+session that still owes work), and `first_turn_without_tools` (a managed agent
+that finished its first assigned turn without using Highbay tools). A
+`person_question` request is an open question an agent saved with
 [`ask_person`](#ask_person): it carries `question_id`, the asking agent's
 `role`, `handle`, and optional `service_key`, the `subject` (the change the
 question is about, or the project), the typed `question` text without its
@@ -3991,6 +3990,10 @@ Roles appear in `guide`, `skeptic`, `builder`, `test_writer` order, Builders sor
 by working folder. This read starts no processes and marks no assignments
 read.
 
+Once a live terminal finishes starting, a missing agent status appears as
+`unknown` (Status unavailable in the browser). Highbay still shows `working`
+or `waiting` when it observes current work or an agent waiting for messages.
+
 | Role field | Values |
 | --- | --- |
 | `role` | `guide`, `skeptic`, `builder`, or `test_writer`. |
@@ -4001,7 +4004,7 @@ read.
 | `terminal_managed` | Whether the browser can interact with a Highbay-managed terminal, including one that has returned to its shell. |
 | `state` | `not_started`, `ended`, `starting`, `needs_you`, `working`, `waiting`, `error`, or `unknown`. |
 | `state_since` | UTC time for the current state when known. Uses the terminal's recorded transition time or when Highbay observed the change in the live terminal stream. |
-| `attention` | `none`, `permission`, `question`, `auth`, `silent`, or `unknown`. |
+| `attention` | `none`, `permission`, `question`, `auth`, or `unknown` for a terminal reporting a block without a prompt kind. |
 | `assignment` | `unread` when the role owes a read, `nothing_owed` when a working role owes none, `no_work` when the build needs nothing from the role, or `unknown`. The Architect reads `no_work`. |
 | `choice` | The role's saved agent choice, when set. |
 | `active_change_id` | The Change Card the active role is currently working on, when Highbay knows it. |

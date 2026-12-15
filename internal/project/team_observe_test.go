@@ -202,7 +202,7 @@ func TestRoleState(t *testing.T) {
 				t.Reported, t.Status = false, nil
 				t.CreatedMS = uint64(now.Add(-teamSilentBound).UnixMilli())
 			})},
-			want: want{availability: "connected", state: "needs_you", attention: "silent", terminal: true},
+			want: want{availability: "connected", state: "unknown", attention: "none", terminal: true},
 		},
 		{
 			name: "a prior report with no current root status",

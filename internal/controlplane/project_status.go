@@ -108,13 +108,8 @@ func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, 
 	if err != nil {
 		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
 	}
-	repair, hasRepair, err := c.cards.loadTestRepair()
-	if err != nil {
-		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
-	}
 	workCtx := roleAttentionContext{
 		architectOwesWork: architectOwesWork(briefs.pending, ownedRecords),
-		helperOwesWork:    helperRolesOweWork(hasRepair && repair.State == "working", briefs.pending),
 	}
 	if build := state.Current; build != nil {
 		active, err := c.activeBuildFound(*build, true)

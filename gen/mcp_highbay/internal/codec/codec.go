@@ -11719,8 +11719,8 @@ func ValidateGetBuildResultBuildWorkerBlockNeedsAttentionTransport(value *GetBui
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
 	if value.Reason != nil {
-		if !(*value.Reason == "auth" || *value.Reason == "permission" || *value.Reason == "question" || *value.Reason == "silent" || *value.Reason == "unknown" || *value.Reason == "error" || *value.Reason == "first_turn_without_tools") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error", "first_turn_without_tools"}))
+		if !(*value.Reason == "auth" || *value.Reason == "permission" || *value.Reason == "question" || *value.Reason == "unknown" || *value.Reason == "error" || *value.Reason == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"auth", "permission", "question", "unknown", "error", "first_turn_without_tools"}))
 		}
 	}
 	return err

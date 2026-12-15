@@ -27,7 +27,7 @@ func TestWorkspaceDeliversDistinctRequests(t *testing.T) {
 		snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
 			{Role: "test_repair", Handle: handle, Availability: "connected", State: "needs_you", Attention: "permission", Assignment: "no_work", HasTerminal: true},
 			{Role: "guide", Handle: "architect", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
-			{Role: "builder", Handle: "builder-idle", Availability: "connected", State: "needs_you", Attention: "silent", Assignment: "no_work", HasTerminal: true},
+			{Role: "builder", Handle: "builder-idle", Availability: "connected", State: "unknown", Attention: "none", Assignment: "no_work", HasTerminal: true},
 			{Role: "builder", Handle: "builder-settled", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
 			{Role: "test_writer", Handle: "tester-settled", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
 			{Role: "skeptic", Handle: "skeptic-settled", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},

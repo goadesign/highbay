@@ -11144,12 +11144,11 @@ definitions:
                         reason:
                             type: string
                             description: The request or condition observed in the session.
-                            example: error
+                            example: permission
                             enum:
                                 - auth
                                 - permission
                                 - question
-                                - silent
                                 - unknown
                                 - error
                                 - first_turn_without_tools
@@ -20121,7 +20120,7 @@ definitions:
             status:
                 type: string
                 description: Observed status. Between steps keeps the checklist while the role waits between turns.
-                example: first_turn_without_tools
+                example: permission
                 enum:
                     - starting
                     - waiting_to_open
@@ -20131,7 +20130,6 @@ definitions:
                     - auth
                     - permission
                     - question
-                    - silent
                     - error
                     - input
                     - first_turn_without_tools
@@ -20156,7 +20154,7 @@ definitions:
         description: A registered agent's current work, waiting state, or need for input.
         example:
             headline: Deleniti repellendus.
-            status: first_turn_without_tools
+            status: permission
             steps:
                 - detail: "12"
                   status: pending
@@ -52494,7 +52492,7 @@ definitions:
                     - opencode
             attention:
                 type: string
-                description: Reported block kind when the role needs the user (for example permission, question, auth, or silent after 60 seconds without progress).
+                description: Reported block kind when the role needs the user. A role with unavailable terminal status has no attention. Only the previous server build sends silent for a live terminal without a status report. The CLI displays that role's status as unknown.
                 example: question
                 enum:
                     - none
@@ -72302,7 +72300,7 @@ definitions:
                     - opencode
             attention:
                 type: string
-                description: Reported block kind when the role needs the user (for example permission, question, auth, or silent after 60 seconds without progress).
+                description: Reported block kind when the role needs the user. A role with unavailable terminal status has no attention. Only the previous server build sends silent for a live terminal without a status report. The CLI displays that role's status as unknown.
                 example: permission
                 enum:
                     - none
@@ -83791,7 +83789,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: first_turn_without_tools
+                                    status: permission
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -83813,7 +83811,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: first_turn_without_tools
+                                    status: permission
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -83844,7 +83842,7 @@ definitions:
                             type: current
                             value:
                                 headline: Deleniti repellendus.
-                                status: first_turn_without_tools
+                                status: permission
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -83866,7 +83864,7 @@ definitions:
                             type: current
                             value:
                                 headline: Deleniti repellendus.
-                                status: first_turn_without_tools
+                                status: permission
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -83898,7 +83896,7 @@ definitions:
                             type: current
                             value:
                                 headline: Deleniti repellendus.
-                                status: first_turn_without_tools
+                                status: permission
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -83963,7 +83961,7 @@ definitions:
                         type: current
                         value:
                             headline: Deleniti repellendus.
-                            status: first_turn_without_tools
+                            status: permission
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -84060,7 +84058,7 @@ definitions:
                     type: current
                     value:
                         headline: Deleniti repellendus.
-                        status: first_turn_without_tools
+                        status: permission
                         steps:
                             - detail: "12"
                               status: pending
@@ -84115,7 +84113,7 @@ definitions:
                 type: current
                 value:
                     headline: Deleniti repellendus.
-                    status: first_turn_without_tools
+                    status: permission
                     steps:
                         - detail: "12"
                           status: pending
@@ -84148,7 +84146,6 @@ definitions:
                     - auth
                     - permission
                     - question
-                    - silent
                     - unknown
                     - error
                     - first_turn_without_tools
@@ -84618,7 +84615,7 @@ definitions:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
+                                        status: permission
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -84640,7 +84637,7 @@ definitions:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
+                                        status: permission
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -84668,7 +84665,7 @@ definitions:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
+                                        status: permission
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -84690,7 +84687,7 @@ definitions:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
+                                        status: permission
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -84971,7 +84968,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: first_turn_without_tools
+                                    status: permission
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -84993,7 +84990,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: first_turn_without_tools
+                                    status: permission
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -85021,7 +85018,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: first_turn_without_tools
+                                    status: permission
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -85043,7 +85040,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: first_turn_without_tools
+                                    status: permission
                                     steps:
                                         - detail: "12"
                                           status: pending
