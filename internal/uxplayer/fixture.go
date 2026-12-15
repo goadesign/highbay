@@ -21,16 +21,81 @@ const fixtureModule = "example.com/library"
 
 var fixtureServices = []string{"catalog", "loans", "notices"}
 
+// PrepareVerificationFixture writes the three-service fixture and generates
+// its evaluator for the browser archive. The caller owns the empty scratch
+// directory and its sibling compiler workspace. A generation or dependency
+// error prevents publication of an incomplete archive.
+func PrepareVerificationFixture(ctx context.Context, source, dir, cache string) (err error) {
+	const name = "verify-repair-recovery"
+	if _, err := writeFixture(ctx, source, dir, name, cache, scenarios[name]); err != nil {
+		return err
+	}
+
+	// The browser generates the evaluator during the Build. Prepare the same
+	// package inputs here without starting a server or running a scenario.
+	evaluator, err := designeval.NewEvaluatorWithCache(filepath.Join(filepath.Dir(dir), "compiler"), cache)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, evaluator.Close()) }()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	suite, err := root.OpenRoot(designeval.TestModuleDir)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, suite.Close()) }()
+	files, err := designeval.ReadModuleSnapshotFromRoot(suite.Name(), suite)
+	if err != nil {
+		return err
+	}
+	generated, err := evaluator.GenerateSystemSuite(ctx, root, suite, files, fixtureModule)
+	if err != nil {
+		return err
+	}
+	if _, err := genpublish.Publish(ctx, suite, generated); err != nil {
+		return err
+	}
+	_, err = command(ctx, suite.Name(), "go", "mod", "tidy")
+	return err
+}
+
 // prepareRepository creates a committed fixture with its own Git identity.
 func prepareRepository(
 	ctx context.Context, source, dir, scenario, cache string, definition scenarioDefinition,
 ) error {
+	paths, err := writeFixture(ctx, source, dir, scenario, cache, definition)
+	if err != nil {
+		return err
+	}
+	for _, step := range [][]string{
+		{"init", "--initial-branch=main"},
+		{"config", "user.name", "Highbay Preview"},
+		{"config", "user.email", "preview@example.com"},
+		{"config", "commit.gpgsign", "false"},
+		{"config", "core.hooksPath", os.DevNull},
+	} {
+		if _, err := command(ctx, dir, "git", step...); err != nil {
+			return err
+		}
+	}
+	return commit(ctx, dir, "Add library fixture", paths...)
+}
+
+// writeFixture resolves the scenario's modules and returns the files the
+// player commits when it opens a workspace.
+func writeFixture(
+	ctx context.Context, source, dir, scenario, cache string, definition scenarioDefinition,
+) ([]string, error) {
 	files := map[string]string{"README.md": "# Library\n\nA scripted review project.\n"}
 	designFixture := scenario != "identity-wake-spoof" && scenario != reopenArchitectScenario
 	if designFixture {
 		design, err := designFiles(source, scenario)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		for name, content := range design {
 			files[name] = content
@@ -69,38 +134,27 @@ func main() {
 	for name, content := range files {
 		file := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
-			return err
+			return nil, err
 		}
 		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if designFixture {
 		if _, err := command(ctx, dir, "go", "mod", "tidy"); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if build {
 		if err := generateFixtureServices(ctx, dir, cache, definition.suiteVersion); err != nil {
-			return err
+			return nil, err
 		}
 		suite := filepath.Join(dir, "eval")
 		if _, err := command(ctx, suite, "go", "list", "-mod=mod", "-deps", "./design"); err != nil {
-			return err
+			return nil, err
 		}
 		if _, err := command(ctx, suite, "go", "mod", "download", "all"); err != nil {
-			return err
-		}
-	}
-	for _, step := range [][]string{
-		{"init", "--initial-branch=main"},
-		{"config", "user.name", "Highbay Preview"},
-		{"config", "user.email", "preview@example.com"},
-		{"config", "commit.gpgsign", "false"},
-		{"config", "core.hooksPath", os.DevNull},
-	} {
-		if _, err := command(ctx, dir, "git", step...); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	paths := []string{"README.md"}
@@ -116,7 +170,7 @@ func main() {
 	if build {
 		paths = append(paths, "gen")
 	}
-	return commit(ctx, dir, "Add library fixture", paths...)
+	return paths, nil
 }
 
 // generateFixtureServices uses the same generator as Highbay's build setup

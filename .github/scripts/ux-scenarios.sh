@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The producer runs every scenario. Browser CI jobs set the group to run.
+# Each Integration job selects its group with HIGHBAY_UX_SCENARIO_GROUP.
 set -euo pipefail
 exec </dev/null
 

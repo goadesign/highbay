@@ -20,7 +20,7 @@ runs:
       working-directory: ${{ github.workspace }}
       env:
         BROWSER_GO_VERSION: ${{ inputs.go-version }}
-        BROWSER_DEPENDENCIES: ${{ hashFiles('go.mod', 'go.sum', 'internal/uxplayer/fixture.go', 'internal/uxplayer/library_fixture.go', 'internal/testmodule/testmodule.go', 'internal/scaffold/templates/**', '.github/scripts/ux-scenarios.sh') }}
+        BROWSER_DEPENDENCIES: ${{ hashFiles('go.mod', 'go.sum', 'internal/uxplayer/fixture.go', 'internal/uxplayer/library_fixture.go', 'internal/uxplayer/scenarios.go', 'internal/testmodule/testmodule.go', 'internal/scaffold/templates/**', '.github/scripts/browserprime/main.go', '.github/scripts/ux-scenarios.sh') }}
       run: |
         exec </dev/null
         : "${ImageOS:?hosted runner image family is required}"
@@ -31,4 +31,4 @@ runs:
           "$browser_build" "$browser_modules" "$browser_build" >> "$GITHUB_ENV"
         printf 'paths<<browser_cache_paths\n%s\n%s\nbrowser_cache_paths\n' \
           "$browser_build" "$browser_modules" >> "$GITHUB_OUTPUT"
-        echo "key=highbay-browser-v1-race-browser-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-$BROWSER_GO_VERSION-$BROWSER_DEPENDENCIES" >> "$GITHUB_OUTPUT"
+        echo "key=highbay-browser-v2-race-browser-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-$BROWSER_GO_VERSION-$BROWSER_DEPENDENCIES" >> "$GITHUB_OUTPUT"
