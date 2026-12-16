@@ -34,14 +34,15 @@ func TestRepairChecksSharePreparedTools(t *testing.T) {
 	})
 	root := proof.path("committed-module")
 	const module = "module example.test/checktools\n\ngo 1.24\n"
+	const script = "#!/bin/sh\nexec jq --null-input '40 + 2'\n"
 	const originalTest = `package checktools
-import ("net"; "os/exec"; "testing")
+import ("net"; "os"; "os/exec"; "testing")
 
 func TestTool(t *testing.T) {
-    tool, err := exec.LookPath("jq")
-    if err != nil { t.Fatal(err) }
-    result, err := exec.Command(tool, "--null-input", "40 + 2").Output()
-    if err != nil || string(result) != "42\n" { t.Fatalf("jq returned %q: %v", result, err) }
+    checkScript(t)
+    if _, err := os.Stat("/src/scripts/setup-test.sh"); !os.IsNotExist(err) {
+        t.Fatal("the test can see setup evidence outside the selected module")
+    }
     ifaces, err := net.Interfaces()
     if err != nil { t.Fatal(err) }
     for _, iface := range ifaces {
@@ -50,13 +51,21 @@ func TestTool(t *testing.T) {
         }
     }
 }
+
+func checkScript(t *testing.T) {
+    result, err := exec.Command("/bin/sh", "./testdata/check.sh").CombinedOutput()
+    if err != nil { t.Fatalf("script failed: %v: %s", err, result) }
+    if string(result) != "42\n" { t.Fatalf("script returned %q", result) }
+}
 `
 	for _, dir := range []string{"base", "hybrid"} {
-		writeTree(t, filepath.Join(root, dir), map[string]string{"go.mod": module, "tool_test.go": originalTest})
+		writeTree(t, filepath.Join(root, dir), map[string]string{
+			"go.mod": module, "tool_test.go": originalTest, "testdata/check.sh": script,
+		})
 	}
 	writeTree(t, filepath.Join(root, repairCandidateModule), map[string]string{
 		"go.mod":   module,
-		"check.sh": "#!/bin/sh\nexec jq --null-input '40 + 2'\n",
+		"check.sh": script,
 		"tool_test.go": `package checktools
 import ("os/exec"; "testing")
 func TestScript(t *testing.T) {
@@ -65,18 +74,34 @@ func TestScript(t *testing.T) {
 }
 `,
 	})
+	repository := realTempDir(t)
+	writeTree(t, repository, map[string]string{
+		"service/go.mod":        module,
+		"scripts/setup-test.sh": "#!/bin/sh\nsudo apt-get install -y jq shellcheck\n",
+	})
+	adoptionTestGit(t, repository, "init", "--initial-branch=main")
+	adoptionTestGit(t, repository, "add", "service/go.mod", "scripts/setup-test.sh")
+	adoptionTestGit(t, repository, "commit", "-m", "Declare test tools in repository setup")
+	commit := adoptionTestGit(t, repository, "rev-parse", "HEAD")
+	toolSetup, err := committedCheckToolSetup(t.Context(), repository, "service", commit)
+	require.NoError(t, err)
 	check := &checkOperation{id: newOperationID(), grantFD: -1, workspaceFD: -1}
 	check.dir = filepath.Join(cp.checkWorkDir, check.id)
 	checkLock, err := lockNewOperationDir(check.dir)
 	require.NoError(t, err)
 	result, err := cp.runBoundModuleCheck(t.Context(), check, checkToolRepair, checkLock,
-		exportedModuleSnapshot{root: root, repairModule: repairCandidateModule})
+		exportedModuleSnapshot{root: root, repairModule: repairCandidateModule, toolSetup: toolSetup})
 	if err != nil {
 		output, readErr := os.ReadFile(check.path(outputFile))
 		require.NoError(t, err, "check output (%v)\n%s", readErr, output[max(0, len(output)-6000):])
 	}
 	require.Equal(t, "passed", result.Repair.State, result.Repair.Message)
 	require.Regexp(t, `^sha256:[a-f0-9]{64}$`, result.ToolsImage)
+	candidateOutput, err := os.ReadFile(check.path(outputFile))
+	require.NoError(t, err)
+	require.Contains(t, string(candidateOutput), `test tool jq required at "hybrid/testdata/check.sh":2`)
+	require.Contains(t, string(candidateOutput), `test setup declares jq at "scripts/setup-test.sh":2`)
+	require.NotContains(t, string(candidateOutput), "test tool shellcheck")
 
 	bound := proofLock
 	proofLock = nil

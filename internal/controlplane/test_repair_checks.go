@@ -83,8 +83,13 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 				return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
 			}
 		}
+		toolSetup, err := committedCheckToolSetup(work, repair.Repo, repair.Prefix,
+			string(repair.Target.Commit), string(repair.Candidate.Commit))
+		if err != nil {
+			return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
+		}
 		return c.runBoundModuleCheck(work, op, checkToolRepair, lock,
-			exportedModuleSnapshot{root: root, repairModule: repairCandidateModule})
+			exportedModuleSnapshot{root: root, repairModule: repairCandidateModule, toolSetup: toolSetup})
 	})
 	candidate.CandidateCheck = check
 	if check.State != "passed" {
@@ -121,10 +126,12 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 
 // runRepairModuleCheck runs the committed Go module for Legacy cleanup.
 func (c *ControlPlane) runRepairModuleCheck(
-	ctx context.Context, opID, tool string, export func(context.Context, string) error,
+	ctx context.Context, opID, tool string, export func(context.Context, string) (map[string]checkToolSource, error),
 ) *genhighbay.RepairCheck {
 	check, _ := c.runRepairVerdict(ctx, opID, func(work context.Context) (checkHelperResult, error) {
-		return c.runExportedModuleCheck(work, opID, tool, func(dir string) error { return export(work, dir) })
+		return c.runExportedModuleCheck(work, opID, tool, func(dir string) (map[string]checkToolSource, error) {
+			return export(work, dir)
+		})
 	})
 	return check
 }
@@ -394,13 +401,13 @@ func (op *checkOperation) checkRepair(
 		if err != nil {
 			return nil, op.finish(err)
 		}
-		if candidateModule != "" && op.moduleDeclaresCheckTools("hybrid") {
-			if outcome, err := op.downloadRepairModules(ctx, "hybrid"); err != nil || outcome != nil {
-				return outcome, op.finish(err)
-			}
-			originalNeeds, err := op.checkModuleToolRequirements(ctx, "hybrid")
+		if candidateModule != "" {
+			originalNeeds, outcome, err := op.checkRepairOriginalToolRequirements(ctx)
 			if err != nil {
 				return nil, op.finish(err)
+			}
+			if outcome != nil {
+				return outcome, op.finish(nil)
 			}
 			needs = append(needs, originalNeeds...)
 		}
@@ -441,6 +448,22 @@ func (op *checkOperation) checkRepair(
 		}
 	}
 	return &result.Check, op.finish(nil)
+}
+
+// checkRepairOriginalToolRequirements inventories the hybrid only when
+// the original tests may require a command in the paired image.
+func (op *checkOperation) checkRepairOriginalToolRequirements(
+	ctx context.Context,
+) ([]checkToolRequirement, *genhighbay.RepairCheck, error) {
+	needed, err := op.moduleNeedsToolInventory("hybrid")
+	if err != nil || !needed {
+		return nil, nil, err
+	}
+	if outcome, err := op.downloadRepairModules(ctx, "hybrid"); err != nil || outcome != nil {
+		return nil, outcome, err
+	}
+	needs, err := op.inventoryModuleCheckTools(ctx, "hybrid")
+	return needs, nil, err
 }
 
 // downloadRepairModules separates dependency preparation from test outcomes.

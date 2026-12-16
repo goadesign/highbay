@@ -96,6 +96,9 @@ type (
 		// ToolsImage is the exact image received from the candidate check for
 		// the same repair. An empty identity means it used the pinned base.
 		ToolsImage string `json:"tools_image,omitempty"`
+		// ToolSetup holds package declarations read from the same committed
+		// repository outside a nested exported module.
+		ToolSetup map[string]checkToolSource `json:"tool_setup,omitempty"`
 		// StoredEvaluator is true when the project verifies with stored
 		// verification settings, so check_project and update_dependencies
 		// include eval/.
@@ -365,6 +368,7 @@ func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerR
 		goProxyEnv:                spec.GoProxyEnv,
 		moduleCacheDir:            spec.ModuleCacheDir,
 		buildCacheDir:             spec.BuildCacheDir,
+		toolSetup:                 spec.ToolSetup,
 		storedEvaluator:           spec.StoredEvaluator,
 		sliceServiceKey:           spec.SliceServiceKey,
 		studioImportInventory:     inventory,

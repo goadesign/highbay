@@ -22,12 +22,14 @@ type checkToolRequirement struct {
 	line    int
 }
 
-// checkToolHint notices the lookup spelling while a test is being copied. It
-// retains only enough bytes to match a lookup split across two writes.
+// checkToolHint screens copied files for relevant tool or setup spellings.
+// It keeps only enough bytes to match a word split across two writes.
 type checkToolHint struct {
-	found bool
-	tail  [len(checkToolLookupName) - 1]byte
-	size  int
+	found   bool
+	command bool
+	setup   bool
+	tail    [len(checkToolLookupName) - 1]byte
+	size    int
 }
 
 // checkToolLookupName is the os/exec selector the syntax check recognizes.
@@ -44,6 +46,29 @@ func checkToolRequirements(filename string, source []byte) []checkToolRequiremen
 	if err != nil {
 		return nil
 	}
+	packages := checkToolImports(file)
+	if packages["os/exec"] == "" || packages["testing"] == "" {
+		return nil
+	}
+
+	var requirements []checkToolRequirement
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Recv != nil || fn.Body == nil {
+			continue
+		}
+		if !checkToolTestName(fn.Name.Name) {
+			continue
+		}
+		if test := checkTestingParameter(fn.Type, packages["testing"]); test != nil {
+			requirements = appendTestToolRequirements(requirements, positions, fn.Body, test, packages)
+		}
+	}
+	return requirements
+}
+
+// checkToolImports identifies the lexical package names in a Go source file.
+func checkToolImports(file *ast.File) map[string]string {
 	packages := make(map[string]string, len(file.Imports))
 	for _, spec := range file.Imports {
 		importPath, err := strconv.Unquote(spec.Path.Value)
@@ -56,38 +81,29 @@ func checkToolRequirements(filename string, source []byte) []checkToolRequiremen
 		}
 		packages[importPath] = name
 	}
-	if packages["os/exec"] == "" || packages["testing"] == "" {
-		return nil
-	}
+	return packages
+}
 
-	var requirements []checkToolRequirement
-	for _, decl := range file.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Recv != nil || fn.Body == nil {
-			continue
-		}
-		suffix, ok := strings.CutPrefix(fn.Name.Name, "Test")
-		first, _ := utf8.DecodeRuneInString(suffix)
-		if !ok || unicode.IsLower(first) {
-			continue
-		}
-		if test := checkTestingParameter(fn.Type, packages["testing"]); test != nil {
-			requirements = appendTestToolRequirements(requirements, positions, fn.Body, test, packages)
-		}
-	}
-	return requirements
+// checkToolTestName follows Go's test function naming rule.
+func checkToolTestName(name string) bool {
+	suffix, found := strings.CutPrefix(name, "Test")
+	first, _ := utf8.DecodeRuneInString(suffix)
+	return found && !unicode.IsLower(first)
 }
 
 // Write observes one chunk of copied source without keeping its contents.
 func (hint *checkToolHint) Write(chunk []byte) (int, error) {
-	if hint.found || len(chunk) == 0 {
+	if hint.found && hint.command && hint.setup || len(chunk) == 0 {
 		return len(chunk), nil
 	}
 	var boundary [2 * len(hint.tail)]byte
 	n := copy(boundary[:], hint.tail[:hint.size])
 	n += copy(boundary[n:], chunk[:min(len(chunk), len(hint.tail))])
-	hint.found = bytes.Contains(chunk, []byte(checkToolLookupName)) ||
+	hint.found = hint.found || bytes.Contains(chunk, []byte(checkToolLookupName)) ||
 		bytes.Contains(boundary[:n], []byte(checkToolLookupName))
+	hint.command = hint.command || bytes.Contains(chunk, []byte("Command")) ||
+		bytes.Contains(boundary[:n], []byte("Command"))
+	hint.setup = hint.setup || bytes.Contains(chunk, []byte("apt")) || bytes.Contains(boundary[:n], []byte("apt"))
 	if len(chunk) >= len(hint.tail) {
 		hint.size = copy(hint.tail[:], chunk[len(chunk)-len(hint.tail):])
 	} else {
@@ -204,19 +220,24 @@ func missingCheckToolFails(stmt ast.Stmt, test, lookupError *ast.Object, require
 		return ok && len(call.Args) >= 2 && checkSelector(call.Fun, requirePkg, nil, "NoError") &&
 			checkIdentifier(call.Args[0], test.Name, test) && checkIdentifier(call.Args[1], lookupError.Name, lookupError)
 	case *ast.IfStmt:
-		condition, ok := next.Cond.(*ast.BinaryExpr)
-		if !ok || next.Init != nil || condition.Op != token.NEQ || len(next.Body.List) != 1 ||
-			!checkIdentifier(condition.X, lookupError.Name, lookupError) || !checkIdentifier(condition.Y, "nil", nil) {
-			return false
-		}
-		failure, ok := next.Body.List[0].(*ast.ExprStmt)
-		if !ok {
-			return false
-		}
-		call, ok := failure.X.(*ast.CallExpr)
-		return ok && (checkSelector(call.Fun, test.Name, test, "Fatal") || checkSelector(call.Fun, test.Name, test, "Fatalf"))
+		return next.Init == nil && checkFatalOnError(next, test, lookupError)
 	}
 	return false
+}
+
+// checkFatalOnError accepts a direct fatal failure on the same local error.
+func checkFatalOnError(guard *ast.IfStmt, test, checkedError *ast.Object) bool {
+	condition, ok := guard.Cond.(*ast.BinaryExpr)
+	if !ok || condition.Op != token.NEQ || len(guard.Body.List) != 1 ||
+		!checkIdentifier(condition.X, checkedError.Name, checkedError) || !checkIdentifier(condition.Y, "nil", nil) {
+		return false
+	}
+	failure, ok := guard.Body.List[0].(*ast.ExprStmt)
+	if !ok {
+		return false
+	}
+	call, ok := failure.X.(*ast.CallExpr)
+	return ok && (checkSelector(call.Fun, test.Name, test, "Fatal") || checkSelector(call.Fun, test.Name, test, "Fatalf"))
 }
 
 // checkSelector matches the member of an imported package or the exact local
