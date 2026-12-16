@@ -122,12 +122,16 @@ func TestWorkspaceKeepsStoppedReportAfterServerRestart(t *testing.T) {
 func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	t.Helper()
 	server, fakes := teamServer(t)
+	// program is what the Architect's relay sends with each call: nothing for
+	// a program Highbay started, the attach program for an attached session.
+	program := ""
 	if managed {
 		_, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 			To: "guide", Text: "Review the delivery options.",
 		}, nil)
 		require.NoError(t, err)
 	} else {
+		program = attachingProgram
 		attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 		require.NoError(t, err)
 		require.False(t, attached.HasTerminal)
@@ -139,7 +143,7 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	observeCore(t, server, fakes)
 	cp := progressControlPlane(t, server)
 	agent := controlplane.WithPrincipal(t.Context(), controlplane.Principal{
-		ID: record.Owner, CallerID: guide.Handle, Kind: controlplane.CallerGuide,
+		ID: record.Owner, CallerID: guide.Handle, Kind: controlplane.CallerGuide, Program: program,
 	})
 	report, err := cp.ReportProgress(agent, &genhighbay.ReportProgressPayload{
 		Stage: "designing", Headline: "Reviewing delivery options",
@@ -223,8 +227,9 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	}
 
 	// A new session attaches for the stopped Architect.
+	newProgram := strings.Repeat("b", 32)
 	attached, err := reopened.AttachGuide(teamContext(saved), &genproject.AttachGuidePayload{
-		ProgramID: strings.Repeat("b", 32),
+		ProgramID: newProgram,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, guide.Handle, attached.Handle)
@@ -233,7 +238,10 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	require.NoError(t, err)
 	assert.Empty(t, duringAttach.Activity, "the stopped report does not become live when the role attaches")
 
-	replacement, err := next.ReportProgress(agent, &genhighbay.ReportProgressPayload{
+	newSession := controlplane.WithPrincipal(t.Context(), controlplane.Principal{
+		ID: record.Owner, CallerID: guide.Handle, Kind: controlplane.CallerGuide, Program: newProgram,
+	})
+	replacement, err := next.ReportProgress(newSession, &genhighbay.ReportProgressPayload{
 		Stage: "designing", Headline: "Reviewing the new delivery request",
 	})
 	require.NoError(t, err)
