@@ -592,7 +592,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 			switch outcome {
 			case testwriter.ChangedDuringJoin:
 				return builderAssignmentRead{}, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(fmt.Errorf(
-					"Files in your working folder changed while Highbay moved it to slice %s (%s); nothing was lost. Call get_builder_assignment again.",
+					"Your working folder or branch changed while Highbay was switching to slice %s (%s). Call get_builder_assignment again.",
 					sl.ServiceKey, sliceBranch,
 				)), "join slice copy")
 			case testwriter.Refused:

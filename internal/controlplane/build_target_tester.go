@@ -60,7 +60,10 @@ func carryTesterWork(ctx context.Context, copy testwriter.WorkingCopy, repo stri
 	var message string
 	switch outcome {
 	case testwriter.SliceRebaseDirty:
-		message = "Your test working copy has changes outside eval/, conflicting staged and unstaged edits, or an unfinished Git operation. Clean up those changes (without committing tests), then read your assignment again. Highbay kept your working copy."
+		message = facts.Step
+		if message == "" {
+			message = "Your test working copy has changes outside eval/, conflicting staged and unstaged edits, or an unfinished Git operation. Clean up those changes (without committing tests), then read your assignment again. Highbay kept your working copy."
+		}
 	case testwriter.SliceRebaseConflict:
 		message = fmt.Sprintf("Your tests conflict with the new build target in %s. Finish or discard the conflicting test edits in eval/, then read your assignment again. Highbay kept your working copy.", strings.Join(facts.ConflictPaths, ", "))
 	default:

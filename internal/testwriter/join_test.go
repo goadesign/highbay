@@ -167,6 +167,23 @@ func TestJoinCommitsLeftoversAndReplacesIgnoredFile(t *testing.T) {
 	runGit(t, repo, "commit", "--quiet", "-m", "B2")
 	b2 := runGit(t, repo, "rev-parse", "HEAD")
 
+	// A version staged apart from the working files matches neither HEAD nor
+	// the leftover commit. Join refuses before writing: the earlier branch
+	// gets no leftover commit and the index keeps the staged version.
+	writeFiles(t, wc.Dir(), map[string]string{"svc/a.go": "package svc // staged only\n"})
+	runGit(t, wc.Dir(), "add", "svc/a.go")
+	staged := runGit(t, wc.Dir(), "rev-parse", ":svc/a.go")
+	writeFiles(t, wc.Dir(), map[string]string{"svc/a.go": "package svc // edit\n"})
+	earlier := runGit(t, repo, "rev-parse", "highbay/build-1")
+	refused, refusedFacts, err := wc.Join(t.Context(), BuilderRole, 2, b2, "exports")
+	require.NoError(t, err)
+	assert.Equal(t, Refused, refused)
+	assert.Equal(t, []string{"svc/a.go"}, refusedFacts.StagedOnly)
+	assert.Equal(t, earlier, runGit(t, repo, "rev-parse", "highbay/build-1"))
+	assert.Equal(t, staged, runGit(t, wc.Dir(), "rev-parse", ":svc/a.go"))
+	assert.Equal(t, "highbay/build-1", runGit(t, wc.Dir(), "branch", "--show-current"))
+	runGit(t, wc.Dir(), "add", "svc/a.go")
+
 	// S1: join build 2 (and N1: skip to build 3 later).
 	outcome, facts, err := wc.Join(t.Context(), BuilderRole, 2, b2, "exports")
 	require.NoError(t, err)
@@ -192,6 +209,19 @@ func TestJoinCommitsLeftoversAndReplacesIgnoredFile(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, AlreadyJoined, outcome)
 	assert.Equal(t, "highbay/build-2", facts.Branch)
+
+	// Files that match HEAD with a different version staged: aligning the
+	// index with HEAD would drop that version, so Join refuses there too.
+	atHead := runGit(t, wc.Dir(), "show", "HEAD:svc/a.go") + "\n"
+	writeFiles(t, wc.Dir(), map[string]string{"svc/a.go": "package svc // staged again\n"})
+	runGit(t, wc.Dir(), "add", "svc/a.go")
+	writeFiles(t, wc.Dir(), map[string]string{"svc/a.go": atHead})
+	refused, refusedFacts, err = wc.Join(t.Context(), BuilderRole, 4, b2, "invoices")
+	require.NoError(t, err)
+	assert.Equal(t, Refused, refused)
+	assert.Equal(t, []string{"svc/a.go"}, refusedFacts.StagedOnly)
+	assert.Equal(t, "package svc // staged again", runGit(t, wc.Dir(), "show", ":svc/a.go"))
+	runGit(t, wc.Dir(), "reset", "--quiet", "--", "svc/a.go")
 
 	// S4 + N1: joining build 4 with nothing uncommitted on highbay/build-2 makes
 	// no leftover commit on highbay/build-2.
@@ -250,13 +280,14 @@ func TestJoinRestoresAndCleansGeneratedPathsInTestsCopy(t *testing.T) {
 	outcome, facts, err := tw.Join(t.Context(), TestsRole, 2, b1, "refunds")
 	require.NoError(t, err)
 	require.Equal(t, Refused, outcome, "an unresolved project file must stay in the index")
+	assert.Equal(t, []string{"eval/gen/evals/suite.go"}, facts.StagedOnly)
 	assert.NotEmpty(t, runGit(t, tw.Dir(), "ls-files", "--unmerged", "--", "eval/gen/evals/suite.go"))
 	runGit(t, tw.Dir(), "add", "--", "eval/gen/evals/suite.go")
 	writeFiles(t, tw.Dir(), map[string]string{"eval/gen/evals/suite.go": "package evals // later edit\n"})
 	outcome, facts, err = tw.Join(t.Context(), TestsRole, 2, b1, "refunds")
 	require.NoError(t, err)
 	require.Equal(t, Refused, outcome)
-	assert.Equal(t, []string{"eval/gen/evals/suite.go"}, facts.ConflictPaths)
+	assert.Equal(t, []string{"eval/gen/evals/suite.go"}, facts.StagedOnly)
 	assert.Equal(t, "package evals // prepared", runGit(t, tw.Dir(), "show", ":eval/gen/evals/suite.go"))
 	runGit(t, tw.Dir(), "restore", "--staged", "--", "eval/gen/evals/suite.go")
 	outcome, facts, err = tw.Join(t.Context(), TestsRole, 2, b1, "refunds")
@@ -318,6 +349,95 @@ func TestJoinRestoresAndCleansGeneratedPathsInTestsCopy(t *testing.T) {
 		assert.FileExists(t, filepath.Join(outside, "precious.txt"),
 			"Join must not delete outside files through link %s", linkRel)
 	}
+}
+
+// TestJoinKeepsStagedPathsAroundGeneratedFiles checks that restoring a
+// generated file never drops a staged parent or child. A generated name
+// that HEAD holds as a folder stays untouched.
+func TestJoinKeepsStagedPathsAroundGeneratedFiles(t *testing.T) {
+	t.Parallel()
+	const child = "eval/AGENTS_QUICKSTART.md/private.txt"
+	const link = "eval/AGENTS_QUICKSTART.md/vendor"
+	repo, _ := newProject(t, map[string]string{
+		"eval/" + designeval.StoryTestsPath: "package design\n",
+		"eval/acceptance/a_test.go":         "package acceptance // A\n",
+		".gitmodules":                       "[submodule \"vendor\"]\n\tpath = " + link + "\n\tignore = all\n",
+	})
+	base := runGit(t, repo, "rev-parse", "HEAD")
+	tw, err := MakeCopy(t.Context(), repo, TestsRole, TestsRole.Branch(1), base)
+	require.NoError(t, err)
+	blob := runGit(t, repo, "hash-object", "-w", filepath.Join(tw.Dir(), "eval/acceptance/a_test.go"))
+	runGit(t, tw.Dir(), "update-index", "--add", "--cacheinfo", "100644,"+blob+","+child)
+	runGit(t, tw.Dir(), "update-index", "--add", "--cacheinfo", "160000,"+base+","+link)
+
+	outcome, facts, err := tw.Join(t.Context(), TestsRole, 2, base, "refunds")
+	require.NoError(t, err)
+	require.Equal(t, Refused, outcome)
+	assert.Equal(t, []string{child, link}, facts.StagedOnly)
+	assert.Equal(t, base, runGit(t, tw.Dir(), "rev-parse", ":"+link))
+	assert.Equal(t, blob, runGit(t, tw.Dir(), "rev-parse", ":"+child))
+	assert.Equal(t, "highbay/tests-1", runGit(t, tw.Dir(), "branch", "--show-current"))
+	assert.Equal(t, base, runGit(t, repo, "rev-parse", "highbay/tests-1"))
+
+	// The working tree still has the Story table. Restoring that tracked
+	// file in the index would replace its staged parent with a directory.
+	runGit(t, tw.Dir(), "update-index", "--force-remove", "--", child, link)
+	runGit(t, tw.Dir(), "update-index", "--add", "--replace", "--cacheinfo", "100644,"+blob+",eval/design")
+	outcome, facts, err = tw.Join(t.Context(), TestsRole, 2, base, "refunds")
+	require.NoError(t, err)
+	require.Equal(t, Refused, outcome)
+	assert.Equal(t, []string{"eval/design"}, facts.StagedOnly)
+	assert.Equal(t, blob, runGit(t, tw.Dir(), "rev-parse", ":eval/design"))
+	assert.Equal(t, "highbay/tests-1", runGit(t, tw.Dir(), "branch", "--show-current"))
+	assert.Equal(t, base, runGit(t, repo, "rev-parse", "highbay/tests-1"))
+
+	// Every side file committed as a folder: nothing is reset, so a version
+	// staged elsewhere still reaches the leftover check instead of vanishing.
+	folders, _ := newProject(t, map[string]string{
+		"eval/AGENTS_QUICKSTART.md/notes":                   "project notes\n",
+		"eval/" + designeval.StoryTestsPath + "/notes":      "project notes\n",
+		"eval/" + genpublish.PendingManifestPath + "/notes": "project notes\n",
+		"eval/acceptance/a_test.go":                         "package acceptance // A\n",
+	})
+	start := runGit(t, folders, "rev-parse", "HEAD")
+	copy, err := MakeCopy(t.Context(), folders, TestsRole, TestsRole.Branch(1), start)
+	require.NoError(t, err)
+	writeFiles(t, copy.Dir(), map[string]string{"eval/acceptance/a_test.go": "package acceptance // B\n"})
+	runGit(t, copy.Dir(), "add", "eval/acceptance/a_test.go")
+	staged := runGit(t, copy.Dir(), "rev-parse", ":eval/acceptance/a_test.go")
+	writeFiles(t, copy.Dir(), map[string]string{"eval/acceptance/a_test.go": "package acceptance // C\n"})
+	outcome, facts, err = copy.Join(t.Context(), TestsRole, 2, start, "refunds")
+	require.NoError(t, err)
+	require.Equal(t, Refused, outcome)
+	assert.Equal(t, []string{"eval/acceptance/a_test.go"}, facts.StagedOnly)
+	assert.Equal(t, staged, runGit(t, copy.Dir(), "rev-parse", ":eval/acceptance/a_test.go"))
+	assert.Equal(t, "project notes", runGit(t, copy.Dir(), "show", ":eval/AGENTS_QUICKSTART.md/notes"))
+}
+
+// TestJoinKeepsStagedParentWhenHeadMoves moves the branch after Highbay
+// inspected the Story path but before Git prepares the replacement index.
+// The new tip tracks a child that would displace the staged parent.
+func TestJoinKeepsStagedParentWhenHeadMoves(t *testing.T) {
+	const story = "eval/" + designeval.StoryTestsPath
+	repo, _ := newProject(t, map[string]string{story: "package design\n"})
+	tracked := runGit(t, repo, "rev-parse", "HEAD")
+	runGit(t, repo, "rm", story)
+	runGit(t, repo, "commit", "-qm", "Remove the Story table")
+	start := runGit(t, repo, "rev-parse", "HEAD")
+	branch := TestsRole.Branch(1)
+	wc, err := MakeCopy(t.Context(), repo, TestsRole, branch, start)
+	require.NoError(t, err)
+	staged := filepath.Join(t.TempDir(), "staged")
+	require.NoError(t, os.WriteFile(staged, []byte("only in the index\n"), 0o600))
+	blob := runGit(t, repo, "hash-object", "-w", staged)
+	runGit(t, wc.Dir(), "update-index", "--add", "--cacheinfo", "100644,"+blob+",eval/design")
+	armGitMutation(t, "reset", repo, "refs/heads/"+branch, start, tracked, "")
+	outcome, _, err := wc.Join(t.Context(), TestsRole, 2, start, "refunds")
+	assert.NoError(t, err)
+	assert.Equal(t, ChangedDuringJoin, outcome)
+	assert.Equal(t, tracked, runGit(t, repo, "rev-parse", branch))
+	assert.Equal(t, branch, runGit(t, wc.Dir(), "branch", "--show-current"))
+	assert.Equal(t, blob, runGit(t, wc.Dir(), "rev-parse", ":eval/design"))
 }
 
 // TestJoinKeepsIgnoredTesterFiles stops before installing a tracked file
@@ -417,6 +537,32 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		assert.Equal(t, base, runGit(t, wc.Dir(), "rev-parse", "HEAD"))
 		assert.Equal(t, c1, runGit(t, repo, "rev-parse", "highbay/build-1"),
 			"no misleading leftover commit reverts highbay/build-1 to base's tree")
+	})
+
+	t.Run("staged_version_is_not_a_stopped_switch", func(t *testing.T) {
+		t.Parallel()
+		repo, _ := newProject(t, map[string]string{"svc/a.go": "package svc // A\n"})
+		b1 := runGit(t, repo, "rev-parse", "HEAD")
+		wc, err := MakeCopy(t.Context(), repo, BuilderRole, BuilderRole.Branch(1), b1)
+		require.NoError(t, err)
+		writeFiles(t, repo, map[string]string{"svc/a.go": "package svc // C\n"})
+		runGit(t, repo, "commit", "--quiet", "-am", "C")
+		base := runGit(t, repo, "rev-parse", "HEAD")
+
+		// The working file already matches the new base, so the copy looks
+		// like an interrupted switch, but the index stages a third version.
+		writeFiles(t, wc.Dir(), map[string]string{"svc/a.go": "package svc // B\n"})
+		runGit(t, wc.Dir(), "add", "svc/a.go")
+		staged := runGit(t, wc.Dir(), "rev-parse", ":svc/a.go")
+		writeFiles(t, wc.Dir(), map[string]string{"svc/a.go": "package svc // C\n"})
+
+		outcome, facts, err := wc.Join(t.Context(), BuilderRole, 2, base, "exports")
+		require.NoError(t, err)
+		assert.Equal(t, Refused, outcome)
+		assert.Equal(t, []string{"svc/a.go"}, facts.StagedOnly)
+		assert.Equal(t, staged, runGit(t, wc.Dir(), "rev-parse", ":svc/a.go"))
+		assert.Equal(t, "highbay/build-1", runGit(t, wc.Dir(), "branch", "--show-current"))
+		assert.Equal(t, b1, runGit(t, repo, "rev-parse", "highbay/build-1"))
 	})
 
 	t.Run("stop_inside_git_switch_c_tests_copy_with_differing_generated_files", func(t *testing.T) {

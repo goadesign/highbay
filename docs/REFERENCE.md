@@ -3554,12 +3554,17 @@ numbered build, Highbay switches its copy to its branch (first committing any
 uncommitted files left on an earlier build branch of that role onto that
 earlier branch with `Left uncommitted when change <id> started`). Highbay
 includes project files in `eval/gen/` in that commit. It leaves ignored files
-out of Git. If switching branches would overwrite one, or the index holds
-unresolved or staged changes in `eval/gen/`, Highbay stops and names a path.
-Save the staged work, resolve the conflict or move the ignored file before
-reading the assignment again. Highbay commits accepted tests on
-`highbay/tests-<n>`. Deleting a working copy loses only uncommitted work.
-The next build recreates the folder.
+out of Git and stops if switching would overwrite one there. Before saving the
+Tester's work, Highbay restores its generated guide, Story table and pending
+publication record from the earlier branch.
+
+If you stage a project file and then edit it again, the staged version can
+differ from both the last commit and the files Highbay would record. Highbay
+keeps that staged version, names a path and stops before moving the branch.
+Save the staged work, resolve any conflict or move the ignored file before
+reading the assignment again. Highbay applies the same check when recording
+accepted tests on `highbay/tests-<n>`. Deleting a working copy loses only
+uncommitted work. The next build recreates the folder.
 
 A project has one open numbered build. The owner can add one or more ready
 agreements to it by sending the latest accepted target ID. A new target stays
@@ -3894,7 +3899,7 @@ Private checks contribute only a general reason.
 | Refusal | When |
 | --- | --- |
 | `copy_off_branch` (`409`) | The working copy has a Git operation in progress, holds uncommitted files Highbay will not move, or could not be rebased onto a new base commit without conflict; the message names the step, such as committing the service's changes or running `git rebase`. |
-| `working_copy_busy` (`409`) | Another operation is using the working copy, its files changed while Highbay moved it, or a new build started. |
+| `working_copy_busy` (`409`) | Another operation is using the working copy, its files or checked-out commit changed while Highbay switched branches, or a new build started. |
 | `working_folder_missing` (`409`) | The working folder is missing or not a directory. |
 
 ### `get_test_writer_assignment`
