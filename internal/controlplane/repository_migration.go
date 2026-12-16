@@ -90,6 +90,7 @@ func (c *ControlPlane) admitRepositoryStrategy(
 		}
 		if *delivery.Strategy == "leave_as_is" {
 			delivery.ImportCheck = adoption.Baseline.OpID
+			delivery.KeptServiceImports = new(adoption.ServiceImports.Total)
 		}
 	case adoption.NextAction == "send_request" && adoption.ServiceImports != nil:
 		if delivery.Strategy != nil {

@@ -6,7 +6,7 @@ import {
 } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
-import { currentServiceImports, isUnblockedNewWorkspace, needsServiceChoice, shortCommit } from "../../domain/adoption";
+import { isUnblockedNewWorkspace, needsServiceChoice, shortCommit } from "../../domain/adoption";
 import { migrationHeadingForBrief } from "../../domain/migration";
 import { isActiveTestRepair, repairHeadingForBrief } from "../../domain/test-repair";
 import { agentIsRunning } from "../../domain/launch-choices";
@@ -109,9 +109,7 @@ export function BriefView({
   const showManualRetry = !architectStopped && brief.action === "retry" &&
     (waitingOnAdoption || !running);
   const requestLeads = direction === undefined && !hasDesign;
-  const kept = delivery?.strategy === "leave_as_is" && !staleDelivery && adoption?.next_action === "send_request"
-    ? currentServiceImports(adoption)?.findings.total : undefined;
-  const original = <OriginalBrief brief={brief} kept={kept} />;
+  const original = <OriginalBrief brief={brief} stale={staleDelivery} />;
   const requestStatus = architectWork ?? (heldByMigration ? null :
     <p className="stage-subtitle">{read ? "The Architect read this request."
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
@@ -290,8 +288,9 @@ export function BriefView({
 }
 
 // OriginalBrief keeps the submitted words and files available while the design changes around them.
-export function OriginalBrief({ brief, kept }: { brief: SubmittedBrief; kept?: number }) {
+export function OriginalBrief({ brief, stale }: { brief: SubmittedBrief; stale?: boolean }) {
   const delivery = brief.delivery;
+  const kept = stale ? undefined : delivery?.kept_service_imports;
   return (
     <section className="brief-original" aria-label="Submitted request">
       <p>{brief.brief}</p>
@@ -308,7 +307,7 @@ export function OriginalBrief({ brief, kept }: { brief: SubmittedBrief; kept?: n
         <div className="brief-scope">
           <span>Commit <code>{shortCommit(delivery.commit)}</code></span>
           {delivery.strategy === "migrate_first" ? <span>Migrate first</span> : null}
-          {kept === undefined ? null : <span>{kept} boundary {kept === 1 ? "exception" : "exceptions"} kept</span>}
+          {kept === undefined ? null : <span>{kept} boundary {kept === 1 ? "exception" : "exceptions"} kept at start</span>}
           {delivery.service?.type === "existing" ? (
             <span>Adopting <code>{delivery.service.value.package_dir}</code></span>
           ) : delivery.service?.type === "new_service" ? (

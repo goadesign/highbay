@@ -2833,10 +2833,19 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   queued.props.importReview.props.onChoose("leave_as_is");
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is"]);
   const kept = {
-    ...pending, brief: { ...pending.brief, action: "none", delivery: { commit: migrationCommit, strategy: "leave_as_is", state: "sent" } },
+    ...pending, brief: {
+      ...pending.brief, action: "none",
+      delivery: { commit: migrationCommit, strategy: "leave_as_is", state: "sent", kept_service_imports: 2 },
+    },
     workspaceAdoption: { ...reviewAdoption, next_action: "send_request" },
   };
   assert.match(renderToStaticMarkup(WorkspaceBriefStage(kept)), /2 boundary exceptions kept/);
+  // The first proposal replaces repository setup. The saved request still shows the original decision.
+  const reopened = renderToStaticMarkup(WorkspaceBriefStage({
+    ...kept, workspaceAdoption: undefined,
+    designAddress: { kind: "change", id: kept.brief.change_id, proposal: { revision: 1 } },
+  }));
+  assert.match(reopened, /2 boundary exceptions kept at start/);
   const held = renderToStaticMarkup(WorkspaceBriefStage({
     ...briefStageProps, workspaceAdoption: kept.workspaceAdoption,
     brief: { ...briefStageProps.brief, action: "none", delivery: { ...briefStageProps.brief.delivery, commit: migrationCommit } },

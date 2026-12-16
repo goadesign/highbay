@@ -567,5 +567,6 @@ func (delivery *briefDelivery) result() *genhighbay.BriefDelivery {
 	scope := delivery.briefRepositoryScope.result()
 	return &genhighbay.BriefDelivery{
 		Commit: scope.Commit, Service: scope.Service, Strategy: scope.Strategy, State: delivery.State,
+		KeptServiceImports: delivery.KeptServiceImports,
 	}
 }

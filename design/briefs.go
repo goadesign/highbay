@@ -66,6 +66,9 @@ var BriefAction = Type("BriefAction", String, func() {
 var BriefDelivery = Type("BriefDelivery", func() {
 	Description("Highbay's notification of the Architect for a saved request made against an existing repository.")
 	Extend(RepositoryScope)
+	Attribute("kept_service_imports", Int, "Number of existing service boundary exceptions the owner chose to keep at the starting commit. Present only for leave_as_is.", func() {
+		Minimum(1)
+	})
 	Attribute("state", String, "Notification progress. Retry means the server could not confirm delivery.", func() {
 		Enum("queued", "sending", "sent", "retry")
 	})
