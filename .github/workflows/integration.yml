@@ -525,10 +525,11 @@ jobs:
       runner: ${{ matrix.os }}
       packages: ./internal/designeval ./verify/suite
       tests: '^Test(GenerateFinalizesGRPC|NativeInfrastructureOutlivesStartup)$'
-      test-timeout: 5m
-      # Without compiled packages, the test builds the generated evaluator
-      # and services from scratch on a three-core macOS runner.
-      cold-macos-test-timeout: 15m
+      # The test compiles a generated evaluator and services with the real Go
+      # compiler. On the three-core macOS runner that took 130 to over 300
+      # seconds in nightly runs, whether or not compiled packages were
+      # restored. The limit still stops a hung test with a goroutine dump.
+      test-timeout: ${{ matrix.os == 'macos-latest' && '10m' || '5m' }}
       job-timeout: ${{ matrix.os == 'macos-latest' && 20 || 10 }}
       temporal: true
       redis: true
