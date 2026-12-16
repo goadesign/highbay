@@ -297,14 +297,18 @@ func (s *State) setGuideTerminalLocked(handle string, agent agentRecord, termina
 	agent.Terminal = terminal
 	s.Record.Agents[handle] = agent
 	if err := s.save(); err != nil {
-		s.Record.Agents[handle] = before
+		if !fileReplaced(err) {
+			s.Record.Agents[handle] = before
+		}
 		return err
 	}
 	return nil
 }
 
 // saveManagedSessionLocked writes one lifecycle change and restores the old
-// value on error. The zero session removes the entry.
+// value when the write left the file as it was; a file it replaced keeps the
+// change in memory too (see fileReplaced). The zero session removes the
+// entry.
 func (s *State) saveManagedSessionLocked(handle string, session managedAgentSession) error {
 	before, had := s.sessions[handle]
 	if before == session {
@@ -315,7 +319,10 @@ func (s *State) saveManagedSessionLocked(handle string, session managedAgentSess
 	} else {
 		s.sessions[handle] = session
 	}
-	if err := writeJSON(filepath.Join(s.Dir, managedSessionsName), s.sessions); err != nil {
+	if err := writeJSON(filepath.Join(s.Dir, managedSessionsName), s.sessions, s.syncFolder); err != nil {
+		if fileReplaced(err) {
+			return err
+		}
 		if had {
 			s.sessions[handle] = before
 		} else {

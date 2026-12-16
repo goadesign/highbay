@@ -132,7 +132,7 @@ func TestServerOfAnotherBuildNamesRestartStep(t *testing.T) {
 			serveFixtureIdentity(t, state, build)
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
-			_, _, err = attachOrStartProject(ctx, state, func(context.Context, *project.State) (string, error) {
+			_, _, err = attachOrStartProject(ctx, state, createOrLoadProject, func(context.Context, *project.State) (string, error) {
 				t.Error("a running server is never started again")
 				return "", nil
 			}, nil)

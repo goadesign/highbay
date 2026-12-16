@@ -418,7 +418,7 @@ func (s *State) savePersonQuestions(ctx context.Context, questions []personQuest
 	if err != nil {
 		return err
 	}
-	published, err := publishPrivate(ctx, filepath.Join(s.Dir, "project.json"), data)
+	published, err := publishPrivate(ctx, filepath.Join(s.Dir, "project.json"), data, s.syncFolder)
 	if !published {
 		return err
 	}

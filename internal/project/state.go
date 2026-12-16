@@ -36,6 +36,10 @@ type (
 		Record Record
 		// sessions holds the project's managed-agent lifecycle record under mu.
 		sessions map[string]managedAgentSession
+		// syncFolder makes the state folder's entries durable after a file
+		// in it was replaced. Every State this package returns uses
+		// syncDirectory; a test replaces it to make that step fail.
+		syncFolder func(dir string) error
 		// mu serializes the running server's credential and record changes.
 		// Progress reporting takes the control plane's lock before mu.
 		// Read assignments before taking mu.
@@ -115,6 +119,15 @@ type (
 		// ManagementCredential is accepted only by the server that published this record.
 		ManagementCredential string `json:"management_credential"`
 	}
+	// unsyncedReplace reports a private file whose new content replaced the
+	// old content, so every reader on this machine already sees it, but whose
+	// folder could not be synced afterwards: the replacement may not survive
+	// a power loss or an operating-system crash. writePrivate and writeJSON
+	// return it; fileReplaced recognizes it.
+	unsyncedReplace struct {
+		// err is the failure to open, sync or close the folder.
+		err error
+	}
 )
 
 const (
@@ -137,6 +150,9 @@ const (
 )
 
 var (
+	// ErrProjectReplaced reports that a project's state folder was removed, or
+	// now holds another project, since the caller read it. Reopen returns it.
+	ErrProjectReplaced = errors.New("the project's state folder was removed or now holds another project")
 	// errNotPrivateFolder refuses a state folder that is a link, can be opened by another
 	// account, or belongs to another account; stateFolderError names its repair.
 	errNotPrivateFolder = errors.New("project state directory must be private and owned by this account")
@@ -170,7 +186,7 @@ func Discover(root, directory string) (*State, error) {
 			if err := validateRecord(record, candidate); err != nil {
 				return nil, stateFileError(dir, candidate, err)
 			}
-			return &State{Dir: dir, Record: record}, nil
+			return &State{Dir: dir, Record: record, syncFolder: syncDirectory}, nil
 		}
 		if !errors.Is(err, os.ErrNotExist) {
 			return nil, recordReadError(dir, candidate, err)
@@ -179,7 +195,7 @@ func Discover(root, directory string) (*State, error) {
 			break
 		}
 	}
-	return &State{Dir: projectDirectory(root, physical), Record: Record{Directory: physical}}, nil
+	return &State{Dir: projectDirectory(root, physical), Record: Record{Directory: physical}, syncFolder: syncDirectory}, nil
 }
 
 // Open loads the initialized project whose private state folder dir the
@@ -240,7 +256,7 @@ func Open(dir string) (*State, error) {
 	if inside {
 		return nil, fmt.Errorf("project state folder %s must lie outside the project folder %s", dir, record.Directory)
 	}
-	return &State{Dir: dir, Record: record}, nil
+	return &State{Dir: dir, Record: record, syncFolder: syncDirectory}, nil
 }
 
 // InspectProjects reads the saved records of every project folder in root, the
@@ -297,40 +313,66 @@ func InspectProjects(root string) ([]*State, []error) {
 			errs = append(errs, stateFileError(dir, record.Directory, err))
 			continue
 		}
-		states = append(states, &State{Dir: dir, Record: record})
+		states = append(states, &State{Dir: dir, Record: record, syncFolder: syncDirectory})
 	}
 	return states, errs
 }
 
 // StartLock bounds waiting for a concurrent start and serializes start, attach,
-// stop and project-state removal. Each attempt opens the current lock path.
+// stop and project-state removal. Each attempt opens the current lock path,
+// creating the state folder when it is missing.
 func (s *State) StartLock(ctx context.Context) (*Lock, error) {
-	for {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
+	return awaitStartLock(ctx, func() (*Lock, error) {
 		if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 			return nil, fmt.Errorf("project state folder %s could not be created: %w; make %s a folder this account can write, then try again", s.Dir, err, filepath.Dir(s.Dir))
 		}
 		lock, err := s.tryStartLock()
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, err
+		if errors.Is(err, os.ErrNotExist) {
+			// A removal took the folder after MkdirAll: the next attempt
+			// creates it again.
+			return nil, nil
 		}
-		if lock != nil {
-			return lock, nil
+		return lock, err
+	})
+}
+
+// Reopen takes the start lock of a project this process read earlier and
+// reloads its record under that lock, as a reconnecting `highbay stdio`
+// session does before it starts the project's server. It refuses with
+// ErrProjectReplaced when the state folder or its record is gone, or when the
+// record now names a project other than id: a removal, or a new project for
+// the same folder, finished since the earlier read. Unlike StartLock and
+// Initialize, it never creates a folder or a record. The caller closes the
+// returned lock.
+func (s *State) Reopen(ctx context.Context, id string) (*Lock, error) {
+	lock, err := awaitStartLock(ctx, func() (*Lock, error) {
+		lock, err := s.tryStartLock()
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, ErrProjectReplaced
 		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(25 * time.Millisecond):
-		}
+		return lock, err
+	})
+	if err != nil {
+		return nil, err
 	}
+	if err := s.reload(id); err != nil {
+		return nil, errors.Join(err, lock.Close())
+	}
+	return lock, nil
 }
 
 // Close releases a start lock after the server has answered or the attempt has failed.
 func (l *Lock) Close() error {
 	return errors.Join(syscall.Flock(int(l.file.Fd()), syscall.LOCK_UN), l.file.Close())
 }
+
+// Error says that the file was replaced and why its folder was not synced.
+func (e *unsyncedReplace) Error() string {
+	return "the file was replaced but its folder could not be synced: " + e.err.Error()
+}
+
+// Unwrap returns the folder failure.
+func (e *unsyncedReplace) Unwrap() error { return e.err }
 
 // LockGuideLaunch serializes a managed guide's terminal launch and terminal-ID
 // persistence against early-starting `highbay stdio` children in the same project.
@@ -392,17 +434,13 @@ func (s *State) Initialize(owner string) (bool, error) {
 func (s *State) initialize(owner string, freePort func() (int, error)) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var record Record
-	err := readJSON(filepath.Join(s.Dir, "project.json"), &record)
-	if err == nil {
-		if err := validateRecord(record, s.Record.Directory); err != nil {
-			return false, stateFileError(s.Dir, s.Record.Directory, err)
-		}
+	record, found, err := s.readRecord()
+	if err != nil {
+		return false, err
+	}
+	if found {
 		s.Record = record
 		return false, s.clearObservedAbsence()
-	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return false, recordReadError(s.Dir, s.Record.Directory, err)
 	}
 	id, err := randomCredential()
 	if err != nil {
@@ -487,7 +525,7 @@ func (s *State) SaveRunning(record Running) error {
 	if err := s.clearObservedAbsence(); err != nil {
 		return err
 	}
-	return writeJSON(filepath.Join(s.Dir, "running.json"), record)
+	return writeJSON(filepath.Join(s.Dir, "running.json"), record, s.syncFolder)
 }
 
 // RemoveRunning withdraws management access before the listener closes, or removes stale startup state.
@@ -563,7 +601,7 @@ func (s *State) otherProjects() ([]*State, error) {
 		if err := readJSON(filepath.Join(dir, "project.json"), &record); err != nil {
 			continue
 		}
-		others = append(others, &State{Dir: dir, Record: record})
+		others = append(others, &State{Dir: dir, Record: record, syncFolder: syncDirectory})
 	}
 	return others, nil
 }
@@ -763,7 +801,9 @@ func validateRecord(r Record, directory string) error {
 }
 
 // save persists the single project record while its owning lock is held.
-func (s *State) save() error { return writeJSON(filepath.Join(s.Dir, "project.json"), s.Record) }
+func (s *State) save() error {
+	return writeJSON(filepath.Join(s.Dir, "project.json"), s.Record, s.syncFolder)
+}
 
 // randomCredential provides opaque credentials; no durable key can recreate browser sessions.
 func randomCredential() (string, error) {
@@ -794,13 +834,14 @@ func readJSON(path string, value any) error {
 	return nil
 }
 
-// writeJSON writes the complete owner-private current-format document.
-func writeJSON(path string, value any) error {
+// writeJSON writes the complete owner-private current-format document, then
+// syncs its folder with syncFolder (see replacePrivate).
+func writeJSON(path string, value any, syncFolder func(string) error) error {
 	raw, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
-	return writePrivate(path, raw)
+	return replacePrivate(path, raw, syncFolder)
 }
 
 // privateDirectory refuses symlinks, permissive directories, and another account's state.
@@ -839,16 +880,48 @@ func readPrivate(path string) (raw []byte, err error) {
 	return io.ReadAll(f)
 }
 
-// writePrivate atomically publishes and syncs a private file, never following a destination symlink.
+// writePrivate atomically publishes and syncs a private file, never following
+// a destination symlink (see replacePrivate).
 func writePrivate(path string, raw []byte) error {
-	_, err := publishPrivate(context.Background(), path, raw)
+	return replacePrivate(path, raw, syncDirectory)
+}
+
+// replacePrivate atomically replaces a private file, never following a
+// destination symlink, then syncs its folder with syncFolder. When the file
+// was replaced but that sync failed, it returns an *unsyncedReplace: the
+// caller already changed what every reader sees, so it keeps any matching
+// change it made in memory.
+func replacePrivate(path string, raw []byte, syncFolder func(string) error) error {
+	published, err := publishPrivate(context.Background(), path, raw, syncFolder)
+	if published && err != nil {
+		return &unsyncedReplace{err: err}
+	}
 	return err
 }
 
+// fileReplaced reports whether a write that failed with err still replaced
+// its file: only syncing the file's folder failed. Memory the caller changed
+// before writing then matches the file and stays.
+func fileReplaced(err error) bool {
+	var unsynced *unsyncedReplace
+	return errors.As(err, &unsynced)
+}
+
+// syncDirectory makes the entries of the folder dir durable.
+func syncDirectory(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	return errors.Join(d.Sync(), d.Close())
+}
+
 // publishPrivate stages a private file before checking the caller at the
-// replacement. It reports whether the replacement went through even if
-// syncing the containing directory afterward failed.
-func publishPrivate(ctx context.Context, path string, raw []byte) (published bool, err error) {
+// replacement, then syncs the containing folder with syncFolder. It reports
+// whether the replacement went through even if that sync failed.
+func publishPrivate(
+	ctx context.Context, path string, raw []byte, syncFolder func(string) error,
+) (published bool, err error) {
 	f, err := os.CreateTemp(filepath.Dir(path), ".write-")
 	if err != nil {
 		return false, err
@@ -873,11 +946,7 @@ func publishPrivate(ctx context.Context, path string, raw []byte) (published boo
 	if err = os.Rename(name, path); err != nil {
 		return false, err
 	}
-	d, err := os.Open(filepath.Dir(path))
-	if err != nil {
-		return true, err
-	}
-	return true, errors.Join(d.Sync(), d.Close())
+	return true, syncFolder(filepath.Dir(path))
 }
 
 // readCredential validates the persisted random-token format without exposing credential bytes in errors.
@@ -937,6 +1006,58 @@ func validAgentRole(role string) bool {
 	default:
 		return false
 	}
+}
+
+// awaitStartLock repeats attempt every 25ms until it returns a lock or an
+// error, or ctx ends. attempt returns neither while another process holds the
+// lock.
+func awaitStartLock(ctx context.Context, attempt func() (*Lock, error)) (*Lock, error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		lock, err := attempt()
+		if err != nil || lock != nil {
+			return lock, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(25 * time.Millisecond):
+		}
+	}
+}
+
+// reload replaces the record in memory with the saved record of project id,
+// under the start lock Reopen holds.
+func (s *State) reload(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	record, found, err := s.readRecord()
+	if err != nil {
+		return err
+	}
+	if !found || record.ID != id {
+		return ErrProjectReplaced
+	}
+	s.Record = record
+	return s.clearObservedAbsence()
+}
+
+// readRecord reads and checks the saved project.json; found is false when
+// the state folder holds none. The caller holds s.mu.
+func (s *State) readRecord() (record Record, found bool, err error) {
+	err = readJSON(filepath.Join(s.Dir, "project.json"), &record)
+	if errors.Is(err, os.ErrNotExist) {
+		return Record{}, false, nil
+	}
+	if err != nil {
+		return Record{}, false, recordReadError(s.Dir, s.Record.Directory, err)
+	}
+	if err := validateRecord(record, s.Record.Directory); err != nil {
+		return Record{}, false, stateFileError(s.Dir, s.Record.Directory, err)
+	}
+	return record, true, nil
 }
 
 // tryStartLock acquires the current project start lock without waiting or creating

@@ -90,6 +90,12 @@ type replaceProjectServer func(
 	context.Context, *project.State, *genproject.Client, *genproject.ProjectIdentity,
 ) error
 
+// openProject takes a project's start lock and loads its saved record under
+// that lock, before attachOrStartProject checks or starts the project's
+// server. created reports a record it wrote. createOrLoadProject and
+// reopenProject are the two ways to open a project.
+type openProject func(context.Context, *project.State) (lock *project.Lock, created bool, err error)
+
 const (
 	// projectIdleWindow is the quiet period before a project can stop on its own.
 	projectIdleWindow = 30 * time.Minute
@@ -170,7 +176,7 @@ func (runtime projectRuntime) startProject(stdout, diagnostics io.Writer, openBr
 			return err
 		}
 	}
-	client, created, err := runtime.attachProject(context.Background(), state, replace)
+	client, created, err := runtime.attachProject(context.Background(), state, createOrLoadProject, replace)
 	if created {
 		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
 	}
@@ -214,10 +220,11 @@ func (runtime projectRuntime) startProject(stdout, diagnostics io.Writer, openBr
 	return err
 }
 
-// attachProject waits for the project's authenticated owner. It observes only the
-// server this command launches and leaves a working server under its own lifetime.
+// attachProject opens the project with open and waits for its authenticated
+// owner. It observes only the server this command launches and leaves a
+// working server under its own lifetime.
 func (runtime projectRuntime) attachProject(
-	parent context.Context, state *project.State, replace replaceProjectServer,
+	parent context.Context, state *project.State, open openProject, replace replaceProjectServer,
 ) (client *genproject.Client, created bool, err error) {
 	ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 	defer cancel()
@@ -239,7 +246,7 @@ func (runtime projectRuntime) attachProject(
 
 	var terminal string
 	var daemon *projectDaemon
-	client, created, err = attachOrStartProject(ctx, state, func(ctx context.Context, state *project.State) (string, error) {
+	client, created, err = attachOrStartProject(ctx, state, open, func(ctx context.Context, state *project.State) (string, error) {
 		var err error
 		terminal, err = runtime.startTerminal(ctx, state)
 		if errors.Is(err, errProjectHerdrMissing) {
@@ -310,22 +317,20 @@ func writeProjectCreatedNotice(stdout io.Writer) error {
 	return err
 }
 
-// attachOrStartProject holds the start lock until one authenticated server answers.
+// attachOrStartProject opens the project with open, which takes its start
+// lock, and holds that lock until one authenticated server answers.
 func attachOrStartProject(
 	ctx context.Context,
 	state *project.State,
+	open openProject,
 	launch func(context.Context, *project.State) (string, error),
 	replace replaceProjectServer,
 ) (client *genproject.Client, created bool, err error) {
-	lock, err := state.StartLock(ctx)
-	if err != nil {
-		return nil, false, err
-	}
-	defer func() { err = errors.Join(err, lock.Close()) }()
-	created, err = state.Initialize(fmt.Sprintf("uid:%d", os.Geteuid()))
+	lock, created, err := open(ctx, state)
 	if err != nil {
 		return nil, created, err
 	}
+	defer func() { err = errors.Join(err, lock.Close()) }()
 	inUse, err := controlplane.CardStoreInUse(state.CardsDir())
 	if err != nil {
 		return nil, created, err
@@ -367,6 +372,32 @@ func attachOrStartProject(
 		return nil, created, err
 	}
 	return client, created, nil
+}
+
+// createOrLoadProject opens a project as highbay and a coding session's first
+// connection do: it creates the state folder and the record when none exist,
+// and otherwise loads the saved record.
+func createOrLoadProject(ctx context.Context, state *project.State) (*project.Lock, bool, error) {
+	lock, err := state.StartLock(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	created, err := state.Initialize(fmt.Sprintf("uid:%d", os.Geteuid()))
+	if err != nil {
+		return nil, created, errors.Join(err, lock.Close())
+	}
+	return lock, created, nil
+}
+
+// reopenProject opens only the project with ID id, as a reconnecting coding
+// session does: it creates nothing, and refuses with
+// project.ErrProjectReplaced a state folder that was removed, or that holds
+// another project, since the session read it.
+func reopenProject(id string) openProject {
+	return func(ctx context.Context, state *project.State) (*project.Lock, bool, error) {
+		lock, err := state.Reopen(ctx, id)
+		return lock, false, err
+	}
 }
 
 // takenPortError reports a listener failure without changing the project's saved address.

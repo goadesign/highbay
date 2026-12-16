@@ -474,12 +474,30 @@ place:
   or launch takes to save the new program, so a call already in flight from
   the replaced session is refused too. The `program_id` only narrows what a
   credential can do; it never grants anything. A managed launch that Herdr
-  Core refuses starts no program, so Highbay gives the role back the session
-  the launch replaced and that session's report, keeping any report that
-  arrived meanwhile. A session attaches once: after the project server
-  restarts, `highbay stdio` reconnects it under the same `program_id`
-  without attaching, so it keeps its report.
+  Core refuses with an error it returns only before creating a terminal,
+  such as a name another live terminal holds, starts no program, so Highbay
+  gives the role back the session the launch replaced and that session's
+  report, keeping any report that arrived meanwhile. Any other failure may
+  have started the program, so the replaced session stays refused: Core
+  also answers `unavailable` after a start whose terminals it could not
+  save. A session attaches once: after the project server restarts,
+  `highbay stdio` reconnects it under the same `program_id` without
+  attaching, so it keeps its report. The reconnect reopens the project under
+  its start lock and refuses, before it creates or starts anything, a state
+  folder that was removed or now holds another project.
 - The role's build assignment changes.
+
+An `attach_guide` is committed when it saves the new program. Every refusal
+comes before that save, or from a save that left the file as it was, so a
+refused session attached nothing and its next call attaches. A save that
+replaced the file but could not sync its folder has attached the program,
+since every reader already sees it: `attach_guide` answers with success and
+records the sync failure on its span. That attach may not survive a power
+loss or an operating-system crash before the folder reaches the disk; the
+previous program is then the attached one, and the session's reports are
+refused until the user restarts it. Each write to the project's saved state
+keeps its change in memory once the file was replaced, so memory never
+disagrees with the files.
 
 A later turn of the program that made the report does not end it: Herdr
 Core orders a terminal's turns but not a report against them, so the report

@@ -735,7 +735,8 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 		}()
 		return reopened.RestartRole(userContext(reopened.state), "guide", nil)
 	}
-	assert.Equal(t, "team_unavailable", errorName(restart(&hc.KindError{Code: -32000, Kind: "internal", Message: "launch refused"})))
+	refusal := &hc.KindError{Code: -32000, Kind: "name_taken", Message: "a live terminal is already named \"guide\""}
+	assert.Equal(t, "team_unavailable", errorName(restart(refusal)))
 	require.NotNil(t, history(reopened), "a refused start keeps the attached session's report")
 	assert.Equal(t, "Booking the carrier", history(reopened).Headline)
 	require.NoError(t, report(reopened, handle, second, "Confirming the booking"),
@@ -747,15 +748,28 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 		assert.NoError(t, report(reopened, handle, "", "Reported during the start"))
 	}
 	fakes.core.mu.Unlock()
-	assert.Equal(t, "team_unavailable", errorName(restart(&hc.KindError{Code: -32000, Kind: "internal", Message: "launch refused"})))
+	assert.Equal(t, "team_unavailable", errorName(restart(refusal)))
 	fakes.core.mu.Lock()
 	fakes.core.onRun = nil
 	fakes.core.mu.Unlock()
 	require.NotNil(t, history(reopened))
 	assert.Equal(t, "Reported during the start", history(reopened).Headline)
-	require.NoError(t, report(reopened, handle, second, "Paying the carrier"))
-	assert.Equal(t, "team_unavailable", errorName(restart(hc.ErrClosed)))
-	replaced(report(reopened, handle, second, "Still paying the carrier"))
+	// Herdr Core answers "unavailable" after a start whose terminals it could
+	// not save, and a closed connection says nothing: either start may run a
+	// program, so the attached session no longer reports.
+	for _, start := range []struct {
+		program string
+		outcome error
+	}{
+		{program: second, outcome: &hc.KindError{Code: -32000, Kind: "unavailable",
+			Message: "cannot save terminals: no space left on device; the operation may already have completed"}},
+		{program: first, outcome: hc.ErrClosed},
+	} {
+		attach(reopened, start.program)
+		require.NoError(t, report(reopened, handle, start.program, "Paying the carrier"))
+		assert.Equal(t, "team_unavailable", errorName(restart(start.outcome)))
+		replaced(report(reopened, handle, start.program, "Still paying the carrier"))
+	}
 }
 
 // TestAttachedArchitectReportNeedsItsOwnTerminal attaches a second Architect

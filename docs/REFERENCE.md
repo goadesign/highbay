@@ -4677,7 +4677,9 @@ client provides them from a direct Herdr Core session. Every call also sends
 chooses once per process. A session attaches once and keeps the Architect's
 last report: after the project server restarts, `highbay stdio` reconnects it
 under the same `program_id` without attaching. It sends `attach_guide` again
-only after the server refused it. When the answer is lost after the request
+only after the server refused it: a refusal attached nothing, so once the
+step its error names is repaired, the session's next call attaches. When the
+answer is lost after the request
 was sent, the server may have saved the attach, so `highbay stdio` connects
 the session as the project's Architect under its `program_id` without
 attaching; its reports count only if that attach was saved and no session

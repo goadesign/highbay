@@ -99,10 +99,12 @@ func bindStdioGuideWithLineage(
 // never attaches: a session attaches once, so one that another session
 // replaced since, or whose lost attach never reached the server, cannot take
 // the Architect by reconnecting, and its reports stay refused. It finds the
-// project at dir without writing anything, and refuses one that replaced the
-// session's project before it initializes or starts it. Otherwise it starts
-// the server when needed and hands over model settings as the first bind
-// does, then reads the guide's current credential.
+// project's state folder at dir without writing anything, then reopens that
+// project under its start lock: a folder that was removed or now holds
+// another project is refused there, before anything is created or started,
+// even when the removal or replacement finished after this lookup.
+// Otherwise it starts the server when needed and hands over model settings
+// as the first bind does, then reads the guide's current credential.
 func reconnectStdioGuide(
 	ctx context.Context, runtime projectRuntime, dir, projectID, program string, diagnostics io.Writer,
 ) (*stdioRelay, error) {
@@ -113,15 +115,16 @@ func reconnectStdioGuide(
 	if err != nil {
 		return nil, err
 	}
-	if state.Record.ID != projectID {
+	_, _, err = runtime.attachProject(ctx, state, reopenProject(projectID), nil)
+	if errors.Is(err, project.ErrProjectReplaced) {
 		return nil, errStdioProjectReplaced
+	}
+	if err != nil {
+		return nil, err
 	}
 	handle, found := registeredGuide(state)
 	if !found {
 		return nil, errors.New("this project has no Architect registered, so this session cannot connect as its Architect; ask the user to restart this coding session so it attaches again")
-	}
-	if _, _, err := runtime.attachProject(ctx, state, nil); err != nil {
-		return nil, err
 	}
 	return connectStdioGuide(ctx, state, handle, program, diagnostics)
 }
@@ -139,7 +142,7 @@ func openStdioGuideProject(
 	if err != nil {
 		return nil, nil, err
 	}
-	management, created, err := runtime.attachProject(ctx, state, nil)
+	management, created, err := runtime.attachProject(ctx, state, createOrLoadProject, nil)
 	if created {
 		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
 	}

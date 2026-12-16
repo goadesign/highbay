@@ -166,7 +166,9 @@ func (s *Server) SaveParallelBuilderLimit(ctx context.Context, limit int) error 
 	}
 	record.MaxParallelBuilders = limit
 	if err := s.state.save(); err != nil {
-		record.MaxParallelBuilders = previous
+		if !fileReplaced(err) {
+			record.MaxParallelBuilders = previous
+		}
 		return userTeamError(stateUnavailable(ctx, "save_builder_limit", s.recordWriteFailure(err)))
 	}
 	return nil
@@ -491,7 +493,9 @@ func (s *Server) saveTeamName(ctx context.Context, team string) error {
 	before := s.state.Record.Team
 	s.state.Record.Team = team
 	if err := s.state.save(); err != nil {
-		s.state.Record.Team = before
+		if !fileReplaced(err) {
+			s.state.Record.Team = before
+		}
 		return stateUnavailable(ctx, "save_team", s.recordWriteFailure(err))
 	}
 	return nil

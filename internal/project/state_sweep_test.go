@@ -146,7 +146,7 @@ func TestSweepRemovedProjectsPreservesUnknownTargets(t *testing.T) {
 	root := physicalTempDir(t)
 	require.NoError(t, os.Chmod(root, 0o700))
 	workspace := filepath.Join("/Volumes", "missing-highbay-"+filepath.Base(physicalTempDir(t)), "repo")
-	state := &State{Dir: projectDirectory(root, workspace), Record: Record{Directory: workspace}}
+	state := &State{Dir: projectDirectory(root, workspace), Record: Record{Directory: workspace}, syncFolder: syncDirectory}
 	lock, err := state.StartLock(t.Context())
 	require.NoError(t, err)
 	_, initErr := state.Initialize("uid:test")

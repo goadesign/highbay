@@ -600,13 +600,26 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "t2", reopened.Record.Agents[handle].Terminal)
 
-	// A detached editor cannot claim the running managed Architect's role.
+	// A detached editor cannot claim the running managed Architect's role,
+	// and its refused attach writes nothing, so it can attach later.
 	credential, err := reopened.AgentCredential(handle)
 	require.NoError(t, err)
+	stateFiles := func() map[string][]byte {
+		t.Helper()
+		files := map[string][]byte{}
+		for _, name := range []string{"project.json", managedSessionsName} {
+			raw, err := os.ReadFile(filepath.Join(server.state.Dir, name))
+			require.NoError(t, err)
+			files[name] = raw
+		}
+		return files
+	}
+	beforeRefusal := stateFiles()
 	other, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram, Client: new("codex")})
 	require.ErrorContains(t, err, "The Architect is already running")
 	assert.Equal(t, "architect_active", errorName(err))
 	assert.Nil(t, other)
+	assert.Equal(t, beforeRefusal, stateFiles(), "a refused attach writes no state file")
 	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
 	require.NoError(t, err)
 	assert.Equal(t, managedID, reopened.Record.Agents[handle].Terminal)
