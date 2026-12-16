@@ -126,9 +126,10 @@ export function BriefView({
     (waitingOnAdoption || !running);
   const requestLeads = direction === undefined && !hasDesign;
   const original = <OriginalBrief brief={brief} stale={staleDelivery} />;
-  const requestStatus = check !== undefined || heldImportReview || (canStartSaved && notice !== undefined) ? (
+  const showSavedStatus = check !== undefined || heldImportReview || (canStartSaved && notice !== undefined);
+  const requestStatus = architectWork ?? (showSavedStatus ? (
     <p className="stage-subtitle">Your request is saved.</p>
-  ) : architectWork ?? (heldByMigration ? null :
+  ) : heldByMigration ? null :
     <p className="stage-subtitle">{read ? "The Architect read this request."
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
         : importReview !== undefined ? "Your request is saved. Choose how to handle the existing service boundaries."

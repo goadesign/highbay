@@ -1364,6 +1364,18 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.ok(sentHtml.includes("cmd/orders"), "right rail must show the bound service scope");
   assert.equal(sentHtml.includes("Send to Architect"), false, "durable sent state must never show manual Send");
   assert.equal(sentHtml.includes("Start designing"), false, "durable sent state must never show Start designing");
+  const attachedHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    brief: { ...sentBrief, action: "start", delivery: undefined, architect_read_at: sentBrief.submitted_at },
+    adoption: {
+      ...passingAdoption,
+      repository: { ...passingAdoption.repository, class: "goa_golden_path" },
+      next_action: "prepare_service_imports",
+    },
+    architectWork: React.createElement("p", { className: "architect-work" }, "Trace how reservations expire"),
+  }));
+  assert.match(attachedHtml, /class="architect-work">Trace how reservations expire/);
+  assert.match(attachedHtml, /your file and network access[\s\S]*>Start designing</);
   const startingHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     brief: sentBrief,
