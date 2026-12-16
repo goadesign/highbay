@@ -600,9 +600,9 @@ type Service interface {
 	// cursor binds the repair and commit so a page from a replaced candidate is
 	// refused.
 	GetTestRepairDiff(context.Context, *GetTestRepairDiffPayload) (res *RepairDiffPage, err error)
-	// Read the working copy and failed baseline assigned to the authenticated
-	// repair worker. Waits for an active repair check to finish or for the caller
-	// to cancel.
+	// Read the working copy, starting evidence, and check progress assigned to the
+	// authenticated repair worker. Highbay waits up to 30 seconds for active
+	// preparation or checking, then returns the latest saved progress.
 	GetTestRepairAssignment(context.Context) (res *TestRepairAssignment, err error)
 	// Check the clean commit in the authenticated repair worker's copy. Highbay
 	// tests that candidate and, when it passes, tests it again with the starting

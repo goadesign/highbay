@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -47,6 +48,106 @@ func TestTestRepairIgnoresRemovedFields(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, repair.ID, got.ID)
+}
+
+// TestTestRepairAssignmentReturnsPendingProgress proves that a worker can
+// read saved progress while the server owns a longer preparation or check.
+func TestTestRepairAssignmentReturnsPendingProgress(t *testing.T) {
+	const wait = 10 * time.Second
+	for _, state := range []genhighbay.TestRepairState{"preparing", "checking"} {
+		t.Run(string(state), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				cards, err := openCardStore(t.TempDir())
+				require.NoError(t, err)
+				t.Cleanup(func() { assert.NoError(t, cards.close()) })
+				serverCtx, stopServer := context.WithCancel(t.Context())
+				cp := &ControlPlane{
+					cards: cards, team: *testTeamBinding(), serverCtx: serverCtx, assignmentWait: wait,
+				}
+				defer func() {
+					stopServer()
+					cp.work.wait(checkWork)
+				}()
+				commit := genhighbay.RepositoryCommit(strings.Repeat("a", 40))
+				repair := testRepairRecord{
+					ID:     genhighbay.TestRepairID(strings.Repeat("ab", 16)),
+					Target: adoptionTarget{Directory: "/repo", Device: 1, Inode: 2, Commit: commit, Module: "example.com/shop"},
+					Baseline: &genhighbay.BaselineCheck{
+						OpID: strings.Repeat("cd", 16), Commit: commit, ModulePath: "example.com/shop", State: "tests_failed",
+					},
+					Repo: "/repo", TargetRef: "refs/heads/main", State: state,
+				}
+				if state == "checking" {
+					repair = repair.withCandidateCheck(genhighbay.RepositoryCommit(strings.Repeat("b", 40)),
+						[]*genhighbay.RepairFileChange{{Path: "service.go", Change: "modified", Category: "production"}})
+				}
+				require.NoError(t, cards.saveTestRepair(repair))
+				worker := WithPrincipal(t.Context(), Principal{
+					ID: cp.team.Owner, CallerID: repair.workerHandle(), Kind: CallerTestRepair,
+				})
+				finish := make(chan struct{})
+				proofID := strings.Repeat("ef", 16)
+				cp.mu.Lock()
+				cp.startRepositoryWork(worker, string(repair.ID), func(ctx context.Context) {
+					time.Sleep(wait / 2)
+					if state == "checking" {
+						cp.updateTestRepair(repair.ID, state, func(current *testRepairRecord) {
+							current.Candidate.CandidateCheck.State = "passed"
+							proof := repairSetupFailure(proofID, "Checking the original tests.")
+							proof.State = "running"
+							current.Candidate.OriginalTestProof = proof
+						})
+					}
+					select {
+					case <-ctx.Done():
+						return
+					case <-finish:
+						cp.updateTestRepair(repair.ID, state, func(current *testRepairRecord) {
+							current.State = "working"
+							if state == "checking" {
+								current.Candidate.OriginalTestProof.State = "failed"
+							}
+						})
+					}
+				})
+				cp.mu.Unlock()
+
+				short, cancelShort := context.WithTimeout(worker, wait/4)
+				_, err = cp.GetTestRepairAssignment(short)
+				cancelShort()
+				require.ErrorIs(t, err, context.DeadlineExceeded)
+
+				call, cancel := context.WithTimeout(worker, 2*wait)
+				defer cancel()
+				start := time.Now()
+				assignment, err := cp.GetTestRepairAssignment(call)
+				require.NoError(t, err)
+				assert.Equal(t, wait, time.Since(start))
+				assert.Equal(t, state, assignment.Progress.State)
+				if state == "checking" {
+					require.NotNil(t, assignment.Progress.OriginalTestProof)
+					assert.Equal(t, proofID, assignment.Progress.OriginalTestProof.OpID)
+					assert.Equal(t, "running", assignment.Progress.OriginalTestProof.State)
+					assert.Equal(t, repair.Candidate.CandidateCheck.OpID, assignment.Progress.CandidateCheck.OpID)
+					assert.Equal(t, "passed", assignment.Progress.CandidateCheck.State)
+				}
+
+				go func() {
+					time.Sleep(wait / 4)
+					close(finish)
+				}()
+				start = time.Now()
+				assignment, err = cp.GetTestRepairAssignment(call)
+				require.NoError(t, err)
+				assert.Equal(t, wait/4, time.Since(start))
+				assert.Equal(t, genhighbay.TestRepairState("working"), assignment.Progress.State)
+				if state == "checking" {
+					require.NotNil(t, assignment.Progress.OriginalTestProof)
+					assert.Equal(t, "failed", assignment.Progress.OriginalTestProof.State)
+				}
+			})
+		})
+	}
 }
 
 // TestTestRepairChecksOriginalTestsAndApprovesOneCommit follows the owner

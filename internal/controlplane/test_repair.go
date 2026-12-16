@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"path/filepath"
@@ -46,9 +47,17 @@ func (c *ControlPlane) StartTestRepair(
 	return c.testRepairResult(ctx, repair), nil
 }
 
-// GetTestRepairAssignment exposes only the repair bound to this credential.
+// GetTestRepairAssignment reads the repair bound to this credential. While the
+// repair is preparing or checking, it waits for that task or the assignment
+// wait budget, then reads the latest saved progress. The read never cancels
+// the task.
 func (c *ControlPlane) GetTestRepairAssignment(ctx context.Context) (*genhighbay.TestRepairAssignment, error) {
+	wait, stopWaiting := context.WithTimeout(ctx, cmp.Or(c.assignmentWait, defaultAssignmentWait))
+	defer stopWaiting()
 	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		c.mu.RLock()
 		repair, err := c.ownedTestRepair(ctx)
 		task := c.repositoryTask(string(repair.ID))
@@ -56,7 +65,13 @@ func (c *ControlPlane) GetTestRepairAssignment(ctx context.Context) (*genhighbay
 		if err != nil {
 			return nil, err
 		}
-		if task == nil || (repair.State != "checking" && repair.State != "preparing") {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if err := c.serverCtx.Err(); err != nil {
+			return nil, err
+		}
+		if wait.Err() != nil || task == nil || (repair.State != "checking" && repair.State != "preparing") {
 			return &genhighbay.TestRepairAssignment{
 				Folder: filepath.Join(repair.worktree(c.cards.dir), filepath.FromSlash(repair.Prefix)),
 				Branch: repair.branch(), Reason: repair.reason(), Progress: repair.progress(),
@@ -65,8 +80,9 @@ func (c *ControlPlane) GetTestRepairAssignment(ctx context.Context) (*genhighbay
 		}
 		select {
 		case <-task.done:
-		case <-ctx.Done():
-			return nil, ctx.Err()
+		case <-wait.Done():
+		case <-c.stopping:
+			stopWaiting()
 		case <-c.serverCtx.Done():
 			return nil, c.serverCtx.Err()
 		}

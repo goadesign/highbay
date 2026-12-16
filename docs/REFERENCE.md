@@ -1388,8 +1388,11 @@ module `folder`, repair `branch`, `reason`, and check `progress`. A
 [`read_check_output`](#read_check_output). A `dependency_floor` contains each
 module's Go-selected version and exact update target (the `floor` field).
 When the design check fails, `design_output` gives the worker the compiler's
-diagnostic. The assignment waits while a repair preparation or check runs. Returns
-`not_found` (`404`) when the credential has no active repair.
+diagnostic. During preparation or checking, Highbay waits up to 30 seconds
+and returns the latest saved progress, including any available check IDs.
+A worker that receives `preparing` or `checking` can read the assignment again
+to wait for the same operation. Returns `not_found` (`404`) when the credential
+has no active repair.
 
 #### `check_test_repair`
 

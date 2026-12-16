@@ -248,10 +248,10 @@ func testRepairMethods() {
 		})
 	})
 	Method("get_test_repair_assignment", func() {
-		Description("Read the working copy and failed baseline assigned to the authenticated repair worker. Waits for an active repair check to finish or for the caller to cancel.")
+		Description("Read the working copy, starting evidence, and check progress assigned to the authenticated repair worker. Highbay waits up to 30 seconds for active preparation or checking, then returns the latest saved progress.")
 		Result(TestRepairAssignment)
 		Error("not_found", ErrorResult, "This credential has no active test repair.")
-		Tool("get_test_repair_assignment", "Read the isolated folder, branch, and failed baseline for your repair. Use the baseline operation ID with read_check_output before editing.")
+		Tool("get_test_repair_assignment", "Read your repair folder, branch, starting evidence, and check progress. During preparation or a check, Highbay waits up to 30 seconds before returning the current progress.")
 		HTTP(func() {
 			GET("/workspace/adoption/repair-assignment")
 			Response(StatusOK)

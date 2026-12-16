@@ -28084,7 +28084,7 @@ paths:
             tags:
                 - highbay
             summary: get_test_repair_assignment highbay
-            description: Read the working copy and failed baseline assigned to the authenticated repair worker. Waits for an active repair check to finish or for the caller to cancel.
+            description: Read the working copy, starting evidence, and check progress assigned to the authenticated repair worker. Highbay waits up to 30 seconds for active preparation or checking, then returns the latest saved progress.
             operationId: highbay#get_test_repair_assignment
             responses:
                 "200":

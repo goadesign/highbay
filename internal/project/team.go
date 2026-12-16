@@ -244,12 +244,12 @@ func roleFirstMessage(role teamRole, team string) string {
 func roleInstructions(role string) string {
 	switch role {
 	case string(controlplane.CallerTestRepair):
-		return `Read get_test_repair_assignment and work only in its folder. Use report_progress at the start and when a step finishes so the person can follow on the Highbay page.
+		return `Read get_test_repair_assignment and work only in its folder. While progress.state is preparing or checking, call get_test_repair_assignment again to wait for the current operation. If the repair is ready_for_approval, stop for the person's review. Use report_progress at the start and when a step finishes so the person can follow on the Highbay page.
 
 If reason is failed_baseline, read its check output and fix the failure while preserving the behavior the original tests cover.
 If reason is dependency_floor, act as the Architect for this update. Raise each listed module to its listed version in go.mod and go.sum. Retain the project's replacement modules and update a versioned fork in place. Run highbay gen in the assigned module. If Goa rejects an authored example, use the compiler's complete message to correct the example in the same branch. Preserve the example's intended case and keep it in the design.
 
-Leave any test or fixture edits visible in the diff. Commit directly on the starting commit and call check_test_repair. Read get_test_repair_assignment for the result. If the candidate needs changes, amend the single commit and check it again. The person reviews the diff and check results before anything reaches their branch.`
+Leave any test or fixture edits visible in the diff. Commit directly on the starting commit and call check_test_repair. Read get_test_repair_assignment for the result. While progress.state is checking, use the same bounded read to wait for that check. If the candidate needs changes, amend the single commit and check it again. The person reviews the diff and check results before anything reaches their branch.`
 	case string(controlplane.CallerLegacyCleanup):
 		return "Read get_legacy_cleanup_assignment now. Keep the person informed on the Highbay page by calling report_progress at the start of your work and at each milestone with a short plain-English headline and ordered step statuses. In that folder, compare the starting and migration commits to identify files replaced by the verified migration. Delete only those retired files. Preserve the migrated services, design, diagram, generated code, evaluator, and Go module files. Commit once directly on the migration commit and call check_legacy_cleanup. Read the assignment for the selected module and migration Story results. Correct any cleanup findings in the same isolated branch. The person reviews the diff and decides whether to apply it."
 	case "guide":
