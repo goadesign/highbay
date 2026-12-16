@@ -200,7 +200,7 @@ func TestMain(m *testing.M) {
 		case "verify-run":
 			runHelper = runVerifyRun
 		case "check-run":
-			runHelper = runCheckRun
+			runHelper = testProjectRuntime().runCheckRun
 		}
 		if runHelper != nil {
 			if err := runHelper(os.Args[2:]); err != nil {

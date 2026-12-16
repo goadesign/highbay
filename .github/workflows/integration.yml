@@ -306,8 +306,8 @@ jobs:
       matrix:
         check:
           - name: dependency repair
-            packages: ./cmd/highbay
-            tests: '^TestCheckProjectRepairsDependenciesOnOneServer$'
+            packages: ./cmd/highbay ./internal/controlplane
+            tests: '^Test(CheckProjectRepairsDependenciesOnOneServer|CheckWithLocalModuleProxy)$'
             test-timeout: 40m
             job-timeout: 50
           - name: three-service Studio

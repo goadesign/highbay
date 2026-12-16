@@ -24,7 +24,7 @@ const checkRunFlushTimeout = 5 * time.Second
 // and its trace provider from the environment highbay serve passed on, runs
 // the operation highbay serve sent on stdin, and flushes the helper's spans.
 // It takes no arguments.
-func runCheckRun(args []string) (err error) {
+func (runtime projectRuntime) runCheckRun(args []string) (err error) {
 	if len(args) != 0 {
 		return fmt.Errorf("check-run takes no arguments, got %q", args)
 	}
@@ -37,7 +37,13 @@ func runCheckRun(args []string) (err error) {
 		defer cancel()
 		err = errors.Join(err, tracerProvider.Shutdown(flushCtx))
 	}()
-	return controlplane.RunCheckHelper(candidate.NewContainerRunner(), tracerProvider, os.Stdin, os.Stdout)
+	// A helper invocation must not be able to name a different private
+	// storage root in its input and mount the real one as a file proxy.
+	operatorRoot, err := runtime.operatorRootCandidate("")
+	if err != nil {
+		return err
+	}
+	return controlplane.RunCheckHelper(candidate.NewContainerRunner(), tracerProvider, operatorRoot, os.Stdin, os.Stdout)
 }
 
 // checkHelperCommand returns the controlplane.CheckHelper that starts

@@ -783,7 +783,7 @@ func runTestCheckHelper() int {
 			return errors.Join(err, prior(fd))
 		}
 	}
-	if err := RunCheckHelper(candidate.NewContainerRunner(), tp, os.Stdin, os.Stdout); err != nil {
+	if err := RunCheckHelper(candidate.NewContainerRunner(), tp, "", os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}

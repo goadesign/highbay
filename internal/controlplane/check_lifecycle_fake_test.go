@@ -279,6 +279,8 @@ func parseCreateContainer(args []string, dockerConfig string) (*recordedContaine
 				m.Target = v
 			} else if f == "readonly" {
 				m.ReadOnly = true
+			} else if f == "bind-recursive=disabled" {
+				m.NonRecursive = true
 			}
 		}
 		c.Mounts = append(c.Mounts, m)
