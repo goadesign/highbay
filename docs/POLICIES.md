@@ -17,15 +17,15 @@ so it can make the call without importing `services/correlator`.
 
 Each Builder’s [project check](REFERENCE.md#check_project) scans direct imports
 across all services, including tests, platform-specific files and files behind
-build tags. It checks client types and mocks for the assigned service. Highbay
-checks all services and their clients before it verifies the assembled build
-or starts a live copy.
+build tags. It checks client types and mocks for the assigned service. When
+Builders change the implementation, Highbay checks all services and their
+clients before it verifies the assembled result or starts a live copy of it.
 
 | Where | What stops the check | How to proceed |
 | --- | --- | --- |
 | Service source | Go code under `services/` that belongs to no declared service | Declare the service and its location in the design, or move unrelated code out of `services/`. |
 | Service implementation and tests | Importing another service’s packages or using its generated types directly | Declare the call and transport in the model. Use the caller’s generated client. |
-| Business logic | Importing design or diagram code, a package elsewhere in the same module (even shared constants), or `goa.design/pulse` directly | Use local code, the service’s generated contract and its allowed shared types. Use the generated Pulse client for streams and worker pools. |
+| Business logic | Importing design or diagram code, a module package outside the service and its generated contract, or `goa.design/pulse` directly | Use the service’s own packages and allowed shared types. Use the generated Pulse client for streams and worker pools. |
 | Client packages | Missing or undeclared clients, hand-written internal clients or extra files in generated mocks | Match each client to a model relationship. Regenerate internal clients. Implement external clients in their declared packages. |
 | Client API | Exposing a type from `gen/`, even through an alias or nested field | Define the public type in the client package. |
 | External clients | A missing or generic `Client` interface or a stale mock | Declare `Client` without type parameters and run [`generate_code`](REFERENCE.md#generate_code). |
@@ -91,11 +91,12 @@ its command and shared packages. Other Builders check their own services.
 
 ## Verifying a build
 
-Before running the assembled services, Highbay compares the candidate with
-the agreed design, documentation and generated contracts. It rejects changes
-to dependencies that the design uses, new nested modules outside `eval/` and
-committed Go workspace files. Revise the agreement to change a contract.
-See [candidate checks](REFERENCE.md#studio-candidate-checks).
+For a build with implementation changes, Highbay compares the assembled
+candidate with the agreed design, documentation and generated contracts.
+It rejects changes to design dependencies, new nested modules outside
+`eval/` and committed Go workspace files. Revise the agreement to change a
+contract. Rerunning tests on the already accepted project commit skips this
+[assembly comparison](REFERENCE.md#studio-candidate-checks).
 
 When a Tester writes tests, Highbay limits changes to the test module and
 regenerates the [required scenarios](STORY_TEST_DESIGN.md) from finished
@@ -107,11 +108,12 @@ Highbay builds the suite separately against the agreed contracts and checks
 that it resolves the same design dependencies. A Builder cannot change the
 accepted tests to make the candidate pass.
 
-If the project provides its own service commands, approve their startup
-settings before the first run and whenever the inputs change. **Try it live**
-uses the same approval. An optional
+When the project’s test suite uses project-owned service commands, approve
+their startup settings before the first run and whenever the inputs change.
+**Try it live** uses the same approval. An optional
 [external evaluator](REFERENCE.md#highbay-verification-and-highbay-promotion)
-supplies its own scenarios and starts the services itself.
+supplies its own scenarios and starts the services itself without this
+approval.
 
 Every declared scenario must run, pass and report the exact set of binaries
 Highbay built, with matching digests. A missing result, a different binary
