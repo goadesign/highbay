@@ -58,7 +58,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **Go 1.27.3 or later** | `highbay` is a Go program, and the project's checks use Go. Highbay runs Goa with each module's own versions, so no `goa` binary is needed. | [go.dev/dl](https://go.dev/dl/) |
 | **Highbay** | The `highbay` command. | [Install](../README.md#install) lists Homebrew, npm, shell, and Go installation. |
 | **Herdr Core 0.1.22 or later** (`hc`) | Runs the agents' interactive terminals. | `highbay up` verifies and installs it if needed. |
-| **Chorus 1.11.3 or later** | Carries project messages, keeps agent handles through terminal replacements, and reminds agents about unread work when their watches stop. If a read fails partway, remaining messages stay available. | Installed by Homebrew or npm with Highbay. `highbay up` installs it if needed. |
+| **Chorus 1.11.3 or later** | Carries project messages and keeps agent handles through terminal replacements. An agent learns of new messages through its running Chorus watch. If a read fails partway, remaining messages stay available. | Installed by Homebrew or npm with Highbay. `highbay up` installs it if needed. |
 | **A coding agent** | The Architect helps you design a change. One installed agent family can fill every role; when another family is installed, Highbay prefers it for the Skeptic (other than the Architect's) and for the Tester (other than the Builder's). | Run `highbay up` to register Highbay with installed clients. |
 | **Git 2.45 or newer**, with a name and address | Startup requires support for `--no-lazy-fetch`, so Highbay's Git reads do not download missing objects. Every build needs the project in a Git repository with a first commit and a Git name and address, with or without stored verification settings, and so does verification, which needs the build. Without stored verification settings, live targets need the repository too. Highbay records accepted tests, and any uncommitted files a working copy holds when it joins a new build, as commits under your Git identity. | Install Git 2.45 or newer on `PATH`; `git config --global user.name …` and `user.email …` configure its identity. |
 | **Docker** (Docker Desktop, or another local engine on a `unix://` socket) | `check_project` and `update_dependencies` run Go in Linux containers. The first check pulls `golang:1.27.3`. | [docker.com](https://www.docker.com/) |
@@ -5190,10 +5190,10 @@ in this repository, run:
 ```sh
 GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.91.0 </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.3-0.20261216011714-2aafe7a4ce03 </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.4 </dev/null
 GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.3-0.20261216011714-2aafe7a4ce03 </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.4 </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod download all </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod download all </dev/null
 ```

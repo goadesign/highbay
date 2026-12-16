@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	github.com/anthropics/anthropic-sdk-go v1.84.0
-	github.com/goadesign/chorus v1.13.0
+	github.com/goadesign/chorus v1.13.1
 	github.com/goadesign/highbay/story v0.0.0-20261215084349-5da7ea3d2d23
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
@@ -22,7 +22,7 @@ require (
 	go.temporal.io/api v1.64.6
 	go.temporal.io/sdk v1.53.0
 	go.yaml.in/yaml/v3 v3.0.6
-	goa.design/goa-ai v0.92.3-0.20261216011714-2aafe7a4ce03
+	goa.design/goa-ai v0.92.4
 	goa.design/goa/v3 v3.37.2-0.20261214233037-fa6fb2f7120b
 	goa.design/model v1.16.12-0.20261214060932-e084941a9c44
 	goa.design/pulse v1.11.2-0.20261123230349-30f952eba62c
