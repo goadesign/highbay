@@ -3025,11 +3025,11 @@ checks all services and clients. It uses the base commit's
 
 | Service code that | Finding |
 | --- | --- |
-| Belongs to no service of the design | `package belongs to a service absent from the system design` |
+| Belongs to no service of the design and sits outside a `services/<folder>/design/` folder | `package belongs to a service absent from the system design` |
 | Sits directly in `clients/` | `client source must belong to a declared client package` |
 | Sits in `clients/<pkg>/` for a client without a C4 relationship, or beside the client and its `mocks/` | `client package "<pkg>" has no declared C4 relationship`, `client packages may contain only the client and its generated mocks` |
 | Adds a hand-written file to a generated (non-external) client, or to a `mocks/` package | `internal client packages contain only generated source`, `the mocks package contains only its generated mock` |
-| Imports another service's packages | `imports <package> from another service. Call it through services/<svc>/clients`; from a service design, `imports <package> from another service. A design can import another service's design package or a shared constants package` |
+| Imports another service's packages | `imports <package> from another service. Call it through services/<svc>/clients`; from a service design, `imports <package> from another service. A design can import another service's design package or a shared constants package`; from a design no service owns, `imports <package>, which is service code, not a design. A design can import a service's design package or a shared constants package` |
 | Imports a design package (`design/`, `diagram/`, `services/*/design/`) outside design code | `imports authored design package <package>. Runtime code uses the generated contract` |
 | Imports generated code outside the service's own contract and its shared types (the service's `cmd/<svc>` and its generated clients may) | `imports generated package <package> outside this service's contract. Use a declared client` |
 | Imports another main-module package outside the service that does not qualify for [shared constants](#shared-constants), except in a project-owned command | `imports module package <package> outside this service's directory and generated contract` |
@@ -3038,6 +3038,17 @@ checks all services and clients. It uses the base commit's
 | Has a client whose exported signatures use generated types | `exposes generated type <type>. Define the client-facing type in this package` |
 | Has an external client's mock that no longer matches its `client.go` | `external client mock is outdated. Run generate_code before checking again` |
 | Declares a client whose package is missing | `declared client package is missing` |
+
+A `services/<folder>/design/` folder holds design code even when no service of
+the design is implemented in `services/<folder>`. For example, an adopted
+service implemented in `apps/orders` can keep its design in
+`services/orders/design/`. Every Go file in that folder and below, tests,
+`_gen.go` and build-tagged files included, follows the rules for service
+designs without a service of its own: it can import a service's design
+package and [shared constants](#shared-constants), and Highbay refuses its
+imports of runtime or generated code of any service, `apps/orders` included.
+Runtime code beside it, such as `services/orders/handler.go`, still belongs to
+no service.
 
 ##### Shared constants
 
@@ -3100,6 +3111,15 @@ occurrences that still exist in the build's starting project commit:
   exposing `gen/` types; missing or outdated external client mocks; missing
   declared client packages; symbolic-link violations; and Go or `go.mod`
   parse or package-load errors—are never exempted.
+- A check before Highbay judged `services/<folder>/design/` folders as design
+  code refused each file there that no service owned as an undeclared service
+  package. While such a reviewed file keeps its reviewed bytes, Highbay exempts
+  exactly the import findings the current rules report for that file in the
+  reviewed commit. For example, a design in `services/orders/design/` for a
+  service implemented in `apps/orders` keeps its reviewed import of
+  `apps/orders`. If a later commit makes another of its imports refused, for
+  example by adding a variable to an imported shared constants package, that
+  finding is new and is refused.
 - Another checkout, an unrelated Git history, or missing saved check evidence
   receives the strict check with zero exceptions.
 
@@ -4418,7 +4438,10 @@ both are empty). `to` accepts `team`, `guide` (the default), `skeptic`,
 `builder`, or `test_writer`; with several Builders, `to: "builder"` also
 needs `service_key` to choose one. Highbay resolves role mentions in `text`
 to the project's Chorus handles. Use `@Builder` for one registered Builder,
-or `@Builder(billing-v2)` for the Builder assigned to `billing-v2`. `@all`
+or `@Builder(billing-v2)` for the Builder assigned to `billing-v2`. Use
+`@Test repair` or `@Legacy cleanup` for that registered repository worker.
+Highbay resolves these names when you send and returns `422` when one does
+not identify a single worker. `@all`
 addresses the channel's agents. Supply `reply_to` to reply to a message in
 the channel. A team message with no mention or reply to a present agent
 addresses the Architect. Highbay writes uploaded attachments as `0600`
