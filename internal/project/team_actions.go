@@ -151,8 +151,9 @@ func (s *Server) readTeam(
 }
 
 // SaveParallelBuilderLimit records the owner's future build limit. The
-// caller validates its bound before this operation. On a write failure the
-// previous limit continues to apply.
+// caller validates its bound before this operation. When the save fails and
+// leaves project.json as it was, the previous limit continues to apply; a
+// save that replaced the file keeps the new limit (see fileReplaced).
 func (s *Server) SaveParallelBuilderLimit(ctx context.Context, limit int) error {
 	if err := ctx.Err(); err != nil {
 		return err

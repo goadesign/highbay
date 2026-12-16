@@ -1,5 +1,5 @@
 // This file tests that the team view shows what project.json holds after a
-// saved team preference fails partway through its save.
+// team setting's save to it fails partway.
 package project
 
 import (
@@ -16,18 +16,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestTeamPreferencesFollowTheSavedRecord dismisses a notice and saves a
-// role choice through a project.json save that fails. A save that left the
+// TestTeamSettingsFollowTheSavedRecord dismisses a notice, saves a role
+// choice, sets the builder limit and saves the team name, each through a
+// project.json save that fails. A save that left the
 // file as it was changes nothing: the team view and the reopened record both
 // lack the change. A save that replaced the file but could not sync its
 // folder is refused too, yet the team view and the reopened record both show
 // the change, because every reader of project.json already sees it.
-func TestTeamPreferencesFollowTheSavedRecord(t *testing.T) {
+func TestTeamSettingsFollowTheSavedRecord(t *testing.T) {
 	t.Parallel()
-	const notice = "single_agent_family"
+	const (
+		notice = "single_agent_family"
+		limit  = 2
+		team   = "renamed-team"
+	)
 	writers := []struct {
 		name string
-		// write changes the preference through its owning writer.
+		// write changes the setting through its owning writer.
 		write func(context.Context, *Server) error
 		// shown reports whether a team snapshot or a record holds the change.
 		shown func(*genhighbay.TeamSnapshot, Record) (live, saved bool)
@@ -53,6 +58,24 @@ func TestTeamPreferencesFollowTheSavedRecord(t *testing.T) {
 				_, live := team.SavedChoices["builder"]
 				_, saved := record.SavedChoices["builder"]
 				return live, saved
+			},
+		},
+		{
+			name: "builder limit",
+			write: func(ctx context.Context, server *Server) error {
+				return server.SaveParallelBuilderLimit(ctx, limit)
+			},
+			shown: func(snapshot *genhighbay.TeamSnapshot, record Record) (bool, bool) {
+				return snapshot.MaxParallelBuilders == limit, record.MaxParallelBuilders == limit
+			},
+		},
+		{
+			name: "team name",
+			write: func(ctx context.Context, server *Server) error {
+				return server.saveTeamName(ctx, team)
+			},
+			shown: func(snapshot *genhighbay.TeamSnapshot, record Record) (bool, bool) {
+				return snapshot.Team == team, record.Team == team
 			},
 		},
 	}
