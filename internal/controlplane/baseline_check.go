@@ -78,6 +78,13 @@ func (c *ControlPlane) runBaselineCheck(
 			if err := c.saveCheckedAdoption(saved); err != nil {
 				return nil, err
 			}
+			// Completing the earlier pass can record a setup failure instead.
+			if saved, err = c.cards.loadAdoption(); err != nil {
+				return nil, err
+			}
+			if saved.Baseline.State != "passed" {
+				return saved.Baseline, nil
+			}
 			c.work.start(checkWork, func() { c.notifyQueuedBriefs(c.serverCtx, commit) })
 		}
 		switch state.Baseline.State {

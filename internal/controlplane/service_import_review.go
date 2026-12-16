@@ -19,9 +19,17 @@ import (
 
 // saveCheckedAdoption records only a summary in the workspace. The check owns
 // the exact evidence, including the identities that a later build must match.
+// A pass whose commit holds a Go file the import scan cannot parse becomes the
+// setup failure a fresh check records; the check's own output stays as it was.
 func (c *ControlPlane) saveCheckedAdoption(saved savedAdoption) error {
 	if saved.Baseline.State == "passed" {
 		scan, err := c.baselineImports(saved)
+		if unparsable := (*importguard.UnparsableSourceError)(nil); errors.As(err, &unparsable) {
+			failed := *saved.Baseline
+			failed.State, failed.Message = "setup_failed", new(incompleteImportReview(err).Error())
+			saved.Baseline = &failed
+			return c.cards.saveAdoption(saved)
+		}
 		if err != nil {
 			return err
 		}
