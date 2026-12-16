@@ -178,8 +178,9 @@ flowchart LR
 The team of coding agents that builds it runs on two more:
 
 - **[Chorus](https://github.com/goadesign/chorus)** carries project messages
-  between the browser and agents. An agent learns that a message addressed to
-  it arrived through its running Chorus watch.
+  between the browser and agents. An agent receives new messages on its next
+  Chorus call, and a running Chorus watch tells it as soon as a message
+  addressed to it arrives.
 - **[Herdr Core](https://herdr.dev/core/)** owns interactive terminals. The
   server asks its `hc` API to start an agent, and the browser connects through
   Highbay to see and interact with its terminal.
