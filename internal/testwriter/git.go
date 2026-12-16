@@ -69,6 +69,10 @@ const (
 // index preparation. The private index was never installed.
 var errHeadMoved = errors.New("the working copy's checked-out commit changed while preparing its index")
 
+// copyStatusArgs lists each working-copy change separately, including both
+// ends of a rename and submodule edits hidden by the project's Git settings.
+var copyStatusArgs = []string{"status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=none"}
+
 // gitFlags prevent optional read-side index refreshes and turn off what git
 // would otherwise run on the repository's or the
 // working copy's say: hooks (a repository's core.hooksPath may name a folder
@@ -155,7 +159,8 @@ func changedSince(ctx context.Context, wc WorkingCopy, index, base string) ([]ch
 	if err != nil {
 		return nil, fmt.Errorf("record the working copy's files: %w", err)
 	}
-	out, err := wc.git(ctx, wc.dir, nil, "diff-tree", "-r", "-z", "--name-status", "--no-renames", base, tree)
+	out, err := wc.git(ctx, wc.dir, nil, "diff-tree", "-r", "-z", "--name-status", "--no-renames",
+		"--ignore-submodules=none", base, tree)
 	if err != nil {
 		return nil, fmt.Errorf("compare the working copy with its base: %w", err)
 	}

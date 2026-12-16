@@ -163,13 +163,24 @@ func walkWorkingTree(ctx context.Context, physDir string, limits Limits) (walkSn
 }
 
 // WorkingTreeVersion describes a folder without committed Git history by the
-// file metadata the classification walk observes. It never opens source files.
+// file metadata and first-commit readiness the classifier observes. A change
+// in staging alone can unblock initialization without touching a working file.
 func WorkingTreeVersion(ctx context.Context, dir string) (string, error) {
-	snapshot, err := walkWorkingTree(ctx, dir, DefaultLimits())
+	limits := DefaultLimits()
+	snapshot, err := walkWorkingTree(ctx, dir, limits)
 	if err != nil {
 		return "", err
 	}
 	hash := sha256.New()
+	if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+		staged, err := unbornIndexHasChanges(ctx, dir, limits.GitTimeout)
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintf(hash, "staged %t\n", staged)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
 	fmt.Fprintf(hash, "%t %q\n", snapshot.ScanComplete, snapshot.IncompleteAt)
 	for _, entry := range snapshot.Entries {
 		fmt.Fprintf(hash, "%q %t %t %d\n", entry.RelPath, entry.Regular, entry.Symlink, entry.Modified)

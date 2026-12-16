@@ -389,7 +389,7 @@ func fingerprintCheckCopy(ctx context.Context, dir string) string {
 		buf = append(buf, branch...)
 	}
 	buf = append(buf, 0)
-	status, err := runGitRead(probe, dir, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+	status, err := readWorktreeStatus(probe, dir)
 	if err != nil {
 		return ""
 	}

@@ -65,7 +65,7 @@ func isolatedCommitChanges(
 	ctx context.Context, repo, prefix string, base, commit genhighbay.RepositoryCommit,
 ) ([]*genhighbay.RepairFileChange, error) {
 	raw, err := runGitRead(ctx, repo, "diff-tree", "--no-commit-id", "-r", "-z", "--name-status",
-		"--no-renames", string(base), string(commit), "--")
+		"--no-renames", "--ignore-submodules=none", string(base), string(commit), "--")
 	if err != nil {
 		return nil, err
 	}
@@ -120,6 +120,15 @@ func isolatedCommitChanges(
 	return changes, nil
 }
 
+// reviewedCommitError gives the owner a way out of a saved review whose
+// commit fails current scope rules. Git read failures can be retried.
+func reviewedCommitError(err error) error {
+	if expectedRequestRefusal(err) {
+		return genhighbay.MakeUnprocessable(fmt.Errorf("%w; discard it and start again", err))
+	}
+	return err
+}
+
 // changesModuleBoundary reports whether adding or editing name would create or
 // alter a module boundary: any go.work, or a go.mod other than the selected
 // module's own. Go finds either file in any letter case on a case-insensitive
@@ -135,23 +144,17 @@ func changesModuleBoundary(name, change string) bool {
 // separateModulePath returns the first module-relative path that lies in a
 // separate Go module: below a directory with its own go.mod at base. The
 // selected module's tests never run that module's tests, so a repair or
-// cleanup may import it but never change it. Approval applies the same rule to
-// the candidate's saved paths, so the approval control and action always agree;
-// a saved list that is empty or holds a path that is not a valid
-// module-relative path fails the check before any Git query.
+// cleanup may import it but never change it. The caller supplies validated
+// paths from the commit, including when checking an earlier review.
 func separateModulePath(
 	ctx context.Context, repo, prefix string, base genhighbay.RepositoryCommit, paths []string,
 ) (file, module string, err error) {
-	if len(paths) == 0 {
-		return "", "", genhighbay.MakeUnprocessable(errors.New("the candidate lists no changed files; discard it and start again"))
-	}
 	nested := false
 	for _, name := range paths {
-		if !fs.ValidPath(name) || name == "." {
-			return "", "", genhighbay.MakeUnprocessable(fmt.Errorf(
-				"the candidate lists %q, which is not a path in the selected module; discard it and start again", name))
+		if strings.Contains(name, "/") {
+			nested = true
+			break
 		}
-		nested = nested || path.Dir(name) != "."
 	}
 	if !nested {
 		return "", "", nil

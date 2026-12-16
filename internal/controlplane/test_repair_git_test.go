@@ -18,6 +18,7 @@ import (
 func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
 	repo := realTempDir(t)
 	writeTree(t, repo, map[string]string{
+		".gitmodules":                "[submodule \"lib\"]\n path = lib\n ignore = all\n",
 		"go.mod":                     "module example.com/root\n",
 		"README.md":                  "repository notes\n",
 		"backend/go.mod":             "module example.com/service\n\nreplace example.com/lib => ./lib\n",
@@ -57,6 +58,30 @@ func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
 				"update-index", "--add", "--cacheinfo", "100644,"+blob+","+name)
 		}
 	}
+
+	// A valid edit cannot hide a sibling submodule in either the scope
+	// check or the patch the owner would review.
+	t.Run("selected module edit and ignored sibling submodule", func(t *testing.T) {
+		edit("backend/service.go")()
+		adoptionTestGit(t, repo, "add", "backend/service.go")
+		adoptionTestGit(t, repo, "update-index", "--add", "--cacheinfo", "160000,"+string(base)+",lib")
+		adoptionTestGit(t, repo, "commit", "-m", "Edit service and add library")
+		commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+		_, err := isolatedCommitChanges(t.Context(), repo, "backend", base, commit)
+		assert.ErrorContains(t, err, `"lib" outside the selected module`)
+		repair := testRepairRecord{
+			Repo: repo, Prefix: "backend", Target: adoptionTarget{Commit: base},
+			Candidate: &genhighbay.RepairCandidate{Commit: commit, ChangedFiles: []*genhighbay.RepairFileChange{
+				{Path: "service.go", Change: "modified", Category: "production"},
+			}},
+		}
+		assert.ErrorContains(t, repair.requireReviewedChanges(t.Context()), `"lib" outside the selected module; discard it and start again`)
+		evidence := t.TempDir()
+		require.NoError(t, captureRepositoryDiff(t.Context(), repo, string(base), string(commit), evidence))
+		diff, err := os.ReadFile(filepath.Join(evidence, testRepairDiffFile))
+		require.NoError(t, err)
+		assert.Contains(t, string(diff), "diff --git a/lib b/lib")
+	})
 
 	for _, tc := range []struct {
 		name, prefix string
@@ -120,15 +145,6 @@ func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
 		})
 	}
 
-	// Approval reads these paths from a saved candidate. A path that is not
-	// module-relative fails the check instead of reaching the Git query.
-	for _, saved := range []string{"/tools/tool.go", "/", "../outside.go", "tools//tool.go", "tools/", "", "."} {
-		_, _, err := separateModulePath(t.Context(), repo, "backend", base, []string{"service.go", saved})
-		assert.ErrorContains(t, err, "not a path in the selected module", "saved path %q", saved)
-	}
-	_, _, err := separateModulePath(t.Context(), repo, "backend", base, []string{})
-	assert.ErrorContains(t, err, "lists no changed files")
-
 	// Thousands of deep paths need one streamed listing of the module, not a
 	// reply per directory that would grow with the paths.
 	deep := make([]string, 0, 2001)
@@ -141,7 +157,7 @@ func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
 	file, module, err = separateModulePath(t.Context(), repo, "backend", base, append(deep, "tools/deep/deep.go"))
 	require.NoError(t, err)
 	assert.Equal(t, []string{"tools/deep/deep.go", "tools"}, []string{file, module})
-	// A saved path finds the module under the same key as a staged one.
+	// An alternate Unicode spelling still identifies the same module.
 	file, module, err = separateModulePath(t.Context(), repo, "backend", base, []string{"CAFE\u0301/new.go"})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"CAFE\u0301/new.go", "caf\u00e9"}, []string{file, module})

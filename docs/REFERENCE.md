@@ -4715,8 +4715,14 @@ closure. Archive keys include the exact Go toolchain, operating system and
 architecture, module inputs, starter templates and published fixture versions;
 compiler keys also include the hosted OS image family and race profile. Module
 archives remain separate from compiled-package archives. Producers populate
-archives that later PR and push checks can restore. Private
-project state and credentials are never cached.
+archives that later PR and push checks can restore. When the exact
+compiled-package archive is missing, a producer starts from the newest one for
+the same archive version, Go toolchain, operating system, architecture and image
+family, so only packages whose inputs changed compile. Go keys each entry by its
+inputs. A Go command trims entries unused for five days, at most once a day,
+which bounds the archive's growth only on a best-effort basis. A producer never
+restores an earlier module archive, so none is carried forward into the one it
+saves. Private project state and credentials are never cached.
 
 The producer's macOS and Linux dependency lists contain only standard-library
 native inputs: `net`, `os/user`, `runtime/cgo` and the race runtime. The
@@ -4738,7 +4744,7 @@ Race instrumentation follows
 The wrapper uses Go's active `TestGoFiles` and `XTestGoFiles` metadata to
 instrument listed packages with tests. A listed package without tests still
 builds and vets in the plain group; adding its first test automatically
-selects race instrumentation. The cold producer uses the same selection.
+selects race instrumentation. The producer uses the same selection.
 [The syntax check](../.github/scripts/racecheck/main.go) rejects handwritten
 production goroutines, synchronization imports or channel operations outside
 that list, and rejects listed owners that no longer contain them. It checks

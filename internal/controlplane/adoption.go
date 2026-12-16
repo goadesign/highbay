@@ -249,7 +249,8 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 	}
 	var status []byte
 	if commit != "" {
-		status, err = runGitRead(ctx, ref, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=normal")
+		status, err = runGitRead(ctx, ref, "status", "--porcelain", "-z", "--no-renames",
+			"--untracked-files=normal", "--ignore-submodules=none")
 	} else {
 		var tree string
 		tree, err = repoclass.WorkingTreeVersion(ctx, dir)
