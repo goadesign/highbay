@@ -145,6 +145,11 @@
   gap: var(--s2);
 }
 
+.adoption-policies {
+  color: var(--accent);
+  font-size: 14px;
+}
+
 .adoption-service {
   display: grid;
   gap: var(--s2);

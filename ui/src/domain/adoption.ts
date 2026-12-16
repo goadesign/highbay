@@ -1,6 +1,7 @@
 // Pure presentation helpers for first-use existing-repository Discover state.
 import type {
-  BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration, TestRepair, WorkspaceAdoption, WorkspaceChange,
+  BaselineCheck, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration, ServiceImportReview,
+  TestRepair, WorkspaceAdoption, WorkspaceChange,
 } from "../types";
 import { migrationRowLabel } from "./migration";
 import { repairRowLabel } from "./test-repair";
@@ -10,6 +11,20 @@ export type AdoptionBadgeVariant = "default" | "accent" | "success" | "warning" 
 export type AdoptionService = NonNullable<BriefDelivery["service"]>;
 
 export type AdoptionStrategy = NonNullable<BriefDelivery["strategy"]>;
+
+export type BoundaryChoice = Extract<AdoptionStrategy, "leave_as_is" | "migrate_first">;
+
+export interface BoundaryReview {
+  baseline: BaselineCheck;
+  findings: ServiceImportReview;
+}
+
+// A decision is valid only for the findings on the passing commit in view.
+export function currentServiceImports(adoption: WorkspaceAdoption | undefined): BoundaryReview | undefined {
+  if (adoption?.baseline?.state !== "passed" || adoption.baseline.commit !== adoption.repository.commit ||
+    adoption.service_imports === undefined) return undefined;
+  return { baseline: adoption.baseline, findings: adoption.service_imports };
+}
 
 export interface BaselineSummary {
   badgeVariant: AdoptionBadgeVariant;
@@ -61,7 +76,7 @@ export function isGoRepositoryClass(cls: RepositoryInspection["class"]): boolean
 // outside the Golden Path where the owner chooses between adopting with their
 // request or migrating existing behavior first.
 export function needsAdoptionStrategy(adoption: WorkspaceAdoption | undefined): boolean {
-  if (adoption === undefined) return false;
+  if (adoption === undefined || adoption.next_action === "review_service_imports") return false;
   return adoption.repository.class === "go" || adoption.repository.class === "goa_off_path";
 }
 
@@ -104,6 +119,7 @@ export function canStartRepositoryBrief(adoption: WorkspaceAdoption | undefined)
   return adoption.next_action === "run_baseline" ||
     adoption.next_action === "wait_for_baseline" ||
     adoption.next_action === "fix_tests" ||
+    adoption.next_action === "review_service_imports" ||
     adoption.next_action === "send_request";
 }
 
@@ -143,6 +159,8 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
       return { variant: "accent", label: "Checking baseline" };
     case "run_baseline":
       return { variant: "warning", label: "Baseline needed" };
+    case "review_service_imports":
+      return { variant: "warning", label: "Review boundaries" };
     case "send_request":
     case "write_request":
       return { variant: "success", label: "Ready" };
@@ -288,6 +306,7 @@ export function deliveryRowLabel(
   }
   const currentCommit = adoption?.repository.commit;
   if (change.action === "start") {
+    if (adoption?.next_action === "review_service_imports") return "Review existing service boundaries";
     if (change.delivery !== undefined && currentCommit !== undefined && change.delivery.commit !== currentCommit) {
       return "Commit changed";
     }

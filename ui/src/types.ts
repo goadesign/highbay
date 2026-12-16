@@ -129,7 +129,7 @@ export interface BriefDelivery {
   commit: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   state: "queued" | "sending" | "sent" | "retry";
-  strategy?: "adopt_with_request" | "migrate_first";
+  strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
 }
 
 export interface BriefDesignDirection {
@@ -952,6 +952,18 @@ export interface ServerError {
   timeout: boolean;
 }
 
+export interface ServiceImportGroup {
+  count: number;
+  detail: string;
+  file: string;
+  policy: string;
+}
+
+export interface ServiceImportReview {
+  groups: ServiceImportGroup[];
+  total: number;
+}
+
 export interface ServiceLaunch {
   args: StartupValue[];
   env: Record<string, StartupValue>;
@@ -1030,14 +1042,14 @@ export interface StartRepositoryBriefRequestBody {
   commit: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   skeptic_choice?: RoleAgentChoice;
-  strategy?: "adopt_with_request" | "migrate_first";
+  strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
   submission_key: string;
 }
 
 export interface StartSavedRepositoryBriefRequestBody {
   commit: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
-  strategy?: "adopt_with_request" | "migrate_first";
+  strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
 }
 
 export interface StartTeamRoleRequestBody {
@@ -1914,8 +1926,9 @@ export interface WorkspaceActivityWork {
 
 export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
-  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "send_request";
+  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "review_service_imports" | "send_request";
   repository: RepositoryInspection;
+  service_imports?: ServiceImportReview;
 }
 
 export interface WorkspaceAgentActivity {
@@ -3779,7 +3792,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "adopt_with_request",
-          "migrate_first"
+          "migrate_first",
+          "leave_as_is"
         ]
       }
     },
@@ -8849,6 +8863,51 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ServiceImportGroup": {
+    "type": "object",
+    "required": [
+      "policy",
+      "count",
+      "file",
+      "detail"
+    ],
+    "properties": {
+      "count": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "detail": {
+        "type": "string"
+      },
+      "file": {
+        "type": "string"
+      },
+      "policy": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceImportReview": {
+    "type": "object",
+    "required": [
+      "total",
+      "groups"
+    ],
+    "properties": {
+      "groups": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ServiceImportGroup"
+        }
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false
+  },
   "ServiceLaunch": {
     "type": "object",
     "required": [
@@ -9337,7 +9396,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "adopt_with_request",
-          "migrate_first"
+          "migrate_first",
+          "leave_as_is"
         ]
       },
       "submission_key": {
@@ -9403,7 +9463,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "adopt_with_request",
-          "migrate_first"
+          "migrate_first",
+          "leave_as_is"
         ]
       }
     },
@@ -14388,11 +14449,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "wait_for_baseline",
           "fix_tests",
           "prepare_dependency_update",
+          "review_service_imports",
           "send_request"
         ]
       },
       "repository": {
         "$ref": "#/$defs/RepositoryInspection"
+      },
+      "service_imports": {
+        "$ref": "#/$defs/ServiceImportReview"
       }
     },
     "additionalProperties": false

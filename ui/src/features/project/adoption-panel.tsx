@@ -7,7 +7,7 @@ import type { DependencyFloorBlock, WorkspaceAdoption } from "../../types";
 import {
   adoptionReadinessBadge, baselineSummary, findingBadge, isGoRepositoryClass,
   repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
-  type AdoptionService, type AdoptionStrategy, type BaselineOutputState,
+  type AdoptionService, type AdoptionStrategy, type BaselineOutputState, type BoundaryChoice, type BoundaryReview,
 } from "../../domain/adoption";
 
 interface AdoptionPanelProps {
@@ -129,7 +129,8 @@ export function AdoptionPanel({
             {repository.dirty ? <span>Uncommitted changes</span> : null}
           </div>
         </div>
-        {showBaseline || (requestSaved && headBadge.label === "Ready") ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
+        {(showBaseline && next !== "review_service_imports") || (requestSaved && headBadge.label === "Ready")
+          ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
       </header>
 
       {findings.length > 0 ? (
@@ -210,6 +211,58 @@ export function AdoptionPanel({
           </Button>
         </div>
       ) : null}
+    </section>
+  );
+}
+
+// ServiceBoundaryReview keeps the evidence and both explicit choices together
+// for a new request and for a saved request waiting on its baseline.
+export function ServiceBoundaryReview({
+  review, disabled, outputOpen, onChoose, onOpenOutput,
+}: {
+  review: BoundaryReview;
+  disabled: boolean;
+  outputOpen: boolean;
+  onChoose: (choice: BoundaryChoice) => void;
+  onOpenOutput: (opID: string, title: string) => void;
+}) {
+  const { baseline, findings: { total, groups } } = review;
+  return (
+    <section className="adoption-service" data-embedded="true" aria-label="Service boundary exceptions">
+      <div className="adoption-baseline-head">
+        <strong>Service boundary exceptions</strong>
+        <Badge variant="warning">{total} in commit {shortCommit(baseline.commit)}</Badge>
+      </div>
+      <p className="adoption-baseline-copy">
+        Tests passed. Only these existing exceptions can be left as is. Highbay always blocks new violations.
+      </p>
+      <ul className="adoption-findings">
+        {groups.map((group) => (
+          <li key={group.policy}>
+            <div className="adoption-finding-head"><strong>{group.policy} ({group.count})</strong></div>
+            <p className="adoption-finding-detail"><code>{group.file}</code> {group.detail}</p>
+          </li>
+        ))}
+      </ul>
+      <div className="adoption-actions">
+        <Button variant="ghost" aria-pressed={outputOpen || undefined}
+          onClick={() => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output")}>
+          {total === 1 ? "View 1 exception" : `View all ${total} exceptions`}
+        </Button>
+        <a className="adoption-policies" href="https://github.com/goadesign/highbay/blob/main/docs/POLICIES.md#service-imports-and-clients"
+          target="_blank" rel="noopener noreferrer">See which policies Highbay enforces</a>
+      </div>
+      <div className="adoption-actions">
+        <Button variant="primary" disabled={disabled} onClick={() => onChoose("migrate_first")}>
+          Migrate boundaries first
+        </Button>
+        <Button variant="secondary" disabled={disabled} onClick={() => onChoose("leave_as_is")}>
+          Leave existing as is and start design
+        </Button>
+      </div>
+      <p className="adoption-baseline-copy">
+        Migrating first keeps your request queued while Highbay opens a separate migration change for your review.
+      </p>
     </section>
   );
 }
