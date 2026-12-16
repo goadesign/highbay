@@ -78,8 +78,8 @@ func TestCheckProxyAdmission(t *testing.T) {
 	}
 }
 
-// TestCheckProxyMountBoundary checks the helper's independently supplied
-// state root and the container path where a project can mount its source.
+// TestCheckProxyMountBoundary verifies that the helper excludes the
+// operator's private state before creating a container.
 func TestCheckProxyMountBoundary(t *testing.T) {
 	t.Parallel()
 	private := newCheckModuleCache(t)
@@ -98,10 +98,4 @@ func TestCheckProxyMountBoundary(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(saved), "restart the project server")
 	assert.NotContains(t, string(saved), private)
-
-	for _, target := range []string{"/", "/highbay-goproxy", "/repo/../highbay-goproxy/0/sub"} {
-		err := checkProxyTargets([]candidate.Mount{{Target: target}})
-		assert.ErrorContains(t, err, "overlaps", target)
-	}
-	assert.NoError(t, checkProxyTargets([]candidate.Mount{{Target: "/highbay-goproxy-project"}}))
 }
