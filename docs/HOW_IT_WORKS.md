@@ -130,11 +130,33 @@ observed repository class, module path, commit, and any readiness findings:
   a fast-forward merge onto your local branch (requiring explicit confirmation
   whenever tests or fixtures changed or original tests did not pass) or discard
   the repair without changing your branch.
+- **Service boundary exceptions:** When baseline tests or an approved test
+  repair pass on a commit whose committed `gen/highbay_imports.json` reports
+  existing service-source violations, Discover pauses before waking the
+  Architect and shows **Service boundary exceptions** (**Review boundaries** on
+  a draft, or **Review existing service boundaries** on an already saved
+  request). Each policy group shows how many findings matched alongside the
+  first affected file and detail. Select **View all _N_ exceptions** (**View 1
+  exception** for a single finding, or **View check output**) to read every
+  `Service import` line recorded ahead of the Go test logs, or **See which
+  policies Highbay enforces** to open
+  [Policies Highbay enforces](POLICIES.md#service-imports-and-clients). Choose
+  **Migrate boundaries first** to keep your feature request queued while the
+  Architect opens a separate migration change for your review, or choose
+  **Leave existing as is and start design** to keep only those exact reviewed
+  service-source occurrences (`N boundary exceptions kept` on **Your request**)
+  while Highbay blocks new or moved imports, edits to files refused as a whole
+  by location, and client signature, external mock, missing-client, or local
+  `replace` violations. Once a later commit removes a kept exception, later
+  builds cannot bring it back. Fresh projects and repositories without a
+  committed `gen/highbay_imports.json` always run strict checks with no
+  exceptions. If the repository moves to a new commit before the first
+  proposal, reopen the request in Discover to check and confirm the new commit.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
 saves your request and returns the current setup state. Finish any baseline
-check or service selection in Discover before the Architect saves its first
-proposal.
+check, boundary review, or service selection in Discover before the Architect
+saves its first proposal.
 
 Before starting, **Design agents** shows the coding client, model, and effort for
 the Architect and Skeptic. The Architect starts when needed after the request

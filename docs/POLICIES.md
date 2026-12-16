@@ -41,12 +41,15 @@ also import local setup packages outside the service. Moving an import through
 a local module replacement does not grant access to another service’s code.
 Highbay refuses imports of service, design or generated code from `testdata`,
 `vendor`, hidden folders or folders starting with `_`.
-See [the import findings](REFERENCE.md#the-import-check).
+See [the import findings](REFERENCE.md#the-import-check) and how
+[existing projects review committed exceptions](#starting-a-project).
 
 ## Starting a project
 
-A new project skips baseline tests. If Git has no commits yet, commit or
-unstage any staged files before Highbay creates the starter.
+A new project skips baseline tests and enforces every
+[service import and client policy](#service-imports-and-clients) with no
+exceptions. If Git has no commits yet, commit or unstage any staged files
+before Highbay creates the starter.
 
 For an [existing Go module](HOW_IT_WORKS.md#existing-go-and-goa-repositories),
 open the module root and commit the code you want to check.
@@ -59,6 +62,21 @@ open the module root and commit the code you want to check.
   Fix failing tests and check the new commit. Commit pending changes to the
   design, diagram layout and Go manifests the draft reads. Discover also
   checks minimum dependency versions for existing Goa designs.
+- **Service boundary exceptions** require your choice when baseline tests or an
+  approved test repair pass on a commit that has a committed
+  `gen/highbay_imports.json` inventory with existing service-source findings.
+  Modules without that inventory get strict checks with no exceptions. Highbay
+  writes every finding at the start of the check output and groups them by
+  policy in Discover. **Migrate boundaries first** keeps your request queued
+  and opens a separate migration change for your review. **Leave existing as is
+  and start design** admits only those exact reviewed service-source findings
+  while they remain in that checkout’s commit history (once removed, an
+  exception cannot return). It never admits client signatures that expose
+  `gen/` types, missing or stale external client mocks, missing declared
+  clients, forbidden imports through local module replacements, symbolic-link
+  or parse failures, new or moved imports (or extra copies of one), or any edit
+  to a file refused as a whole before its imports were inspected. See
+  [existing exceptions](REFERENCE.md#existing-service-import-exceptions).
 
 ## Agreeing to a design
 
