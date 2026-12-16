@@ -12,7 +12,13 @@ import (
 	"github.com/goadesign/highbay/internal/hc"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 )
+
+// ProgramHeader carries, on every call a guide's `highbay stdio` relay makes
+// after it attached, the program_id it attached with. Highbay compares it with
+// the program attached last before it saves the role's report or activity.
+const ProgramHeader = "X-Highbay-Program"
 
 // AttachGuide registers the calling coding session as this project's guide
 // and returns the team name and the guide's Chorus handle.
@@ -24,6 +30,17 @@ import (
 // session anywhere else, such as an editor, can attach only when no project
 // terminal runs the Architect. A conflict preserves the live Architect's
 // terminal and credential.
+//
+// The attach is committed when the program is saved in the project's managed
+// agent sessions. Every refusal comes before that save, or from a save that
+// left the file as it was, so a refused session has attached nothing and its
+// next call attaches again. A save that replaced the file but could not sync
+// its folder has attached the program: every reader on this machine sees it,
+// so AttachGuide returns success and records the sync failure on its span.
+// That success does not promise the attach survives a power loss or an
+// operating-system crash before the folder reaches the disk; after one, the
+// previous program may be the attached one, and this session's reports are
+// refused until the user restarts it.
 func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePayload) (*genproject.AttachGuideResult, error) {
 	if err := managementOnly(ctx, "attach_guide"); err != nil {
 		return nil, err
@@ -39,14 +56,20 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	}
 	record, roles := s.currentTeam()
 	guide := s.guide(record, roles)
-	attached := false
-	managedTerminal := ""
+	// terminal is the address of the Herdr terminal the session runs in,
+	// and empty when it attaches from anywhere else.
+	var terminal, managedTerminal string
 	if p.HcTerminalID != nil || len(p.AncestorPids) > 0 {
+		var managed bool
 		var err error
-		if attached, managedTerminal, err = s.labelGuideTerminal(ctx, record, guide, p); err != nil {
+		if terminal, managed, err = s.labelGuideTerminal(ctx, record, guide, p); err != nil {
 			return nil, teamUnavailable(ctx, "label_guide", "hc")
 		}
+		if managed {
+			managedTerminal = terminal
+		}
 	}
+	attached := terminal != ""
 	if !attached {
 		if err := s.admitGuideWithoutTerminal(ctx, record, guide.Handle); err != nil {
 			return nil, err
@@ -65,12 +88,25 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	if !attached {
 		s.forgetEndedGuideTerminals(ctx)
 	}
-	s.team.observed.clearWorkerActivity(guide)
+	// The user's own shell can keep its terminal and PID across programs, so
+	// only the program_id tells a new program apart from the one that
+	// attached last.
 	var clientFamily string
 	if p.Client != nil {
 		clientFamily = *p.Client
 	}
-	s.team.observed.guideBegan(clientFamily)
+	newProgram, err := s.state.attachProgram(handle, p.ProgramID, terminal, clientFamily)
+	if err != nil && !fileReplaced(err) {
+		return nil, stateUnavailable(ctx, "bind_guide", s.recordWriteFailure(err))
+	}
+	if err != nil {
+		// The program is attached, so nothing below may refuse this call.
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "the attached program was saved but its folder could not be synced")
+	}
+	if newProgram {
+		s.team.observed.clearWorkerActivity(teamRole{Role: "guide", Handle: handle})
+	}
 	span.SetAttributes(attribute.Bool("team.guide_terminal", attached))
 	return &genproject.AttachGuideResult{Team: record.Team, Handle: handle, HasTerminal: attached}, nil
 }
@@ -100,6 +136,20 @@ func (s *Server) admitGuideWithoutTerminal(ctx context.Context, record Record, h
 	return nil
 }
 
+// validProgramID accepts what attach_guide's program_id pattern accepts:
+// 32 lowercase hexadecimal digits.
+func validProgramID(program string) bool {
+	if len(program) != 32 {
+		return false
+	}
+	for _, r := range program {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
 // guideSessionTerminal reports whether terminal is the one the calling
 // session runs in: it is named by the session's terminal ID, or its program
 // or foreground process is one of the session's processes, and it works in
@@ -122,21 +172,22 @@ func guideSessionTerminal(terminal hc.Terminal, directory string, p *genproject.
 }
 
 // labelGuideTerminal finds the herdr-core terminal the calling session runs
-// in and labels it as the guide. It reports false, without an error, when
-// the session runs in no terminal of this project folder or herdr-core
-// cannot be reached: the session is then a guide without a terminal. Other
-// terminals that stood for the guide stop doing so.
+// in, labels it as the guide and returns its address, and whether Highbay
+// started that terminal. It returns no address, without an error, when the
+// session runs in no terminal of this project folder or herdr-core cannot be
+// reached: the session is then a guide without a terminal. Other terminals
+// that stood for the guide stop doing so.
 func (s *Server) labelGuideTerminal(
 	ctx context.Context, record Record, guide teamRole, p *genproject.AttachGuidePayload,
-) (bool, string, error) {
+) (address string, managed bool, err error) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
 		// Without herdr-core the session cannot be inside one of its terminals.
-		return false, "", nil
+		return "", false, nil
 	}
 	live, err := client.List(ctx, hc.ListRequest{})
 	if err != nil {
-		return false, "", err
+		return "", false, err
 	}
 	var found []hc.Terminal
 	for _, terminal := range live {
@@ -146,12 +197,12 @@ func (s *Server) labelGuideTerminal(
 	}
 	if len(found) != 1 {
 		// None, or several that cannot be told apart: label nothing.
-		return false, "", nil
+		return "", false, nil
 	}
 	// The session's own terminal is kept: a guide Highbay started calls
 	// this from inside the terminal that already stands for the guide.
 	if err := s.replaceWorkerTerminals(ctx, client, record, guide, found[0].Address); err != nil {
-		return false, "", err
+		return "", false, err
 	}
 	terminal := found[0]
 	labels := roleLabels(record, guide)
@@ -160,13 +211,9 @@ func (s *Server) labelGuideTerminal(
 		labels = map[string]string{labelProject: record.ID, labelRole: guide.Role}
 	}
 	if _, err := client.Label(ctx, terminal.Address, labels); err != nil {
-		return false, "", err
+		return "", false, err
 	}
-	managedTerminal := ""
-	if found[0].Labels[labelManaged] == "true" {
-		managedTerminal = found[0].Address
-	}
-	return true, managedTerminal, nil
+	return terminal.Address, terminal.Labels[labelManaged] == "true", nil
 }
 
 // forgetEndedGuideTerminals removes the guide's terminals whose program has

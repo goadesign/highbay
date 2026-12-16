@@ -227,7 +227,7 @@ func TestAttachTerminal(t *testing.T) {
 			Cwd:     record.Directory,
 		})
 		id := "user-guide"
-		_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{HcTerminalID: &id})
+		_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram, HcTerminalID: &id})
 		require.NoError(t, err)
 
 		ctx := userContext(server.state)

@@ -2160,7 +2160,9 @@ async function runFirstBriefScenario(dt, input, facts) {
   const readHeading = await briefHeadingPositions(tab);
   await captureBriefScreens(tab, input.capture_directory, "brief-reading");
   if (opened) {
-    await reportBriefActivity(input.origin, input.brief_guide, id);
+    const terminal = await fetch(input.origin + "/__test/architect-terminal");
+    if (!terminal.ok) throw new Error("The browser fixture could not find the managed Architect's terminal: " + terminal.status);
+    await reportBriefActivity(input.origin, input.brief_guide, id, await terminal.text());
     const step = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Check the requested behavior')`);
     if (step.timed_out) throw new Error("The Architect's current step did not appear with the saved request");
     const progressHeading = await briefHeadingPositions(tab);
@@ -3036,10 +3038,14 @@ async function briefHeadingPositions(tab) {
 }
 
 // Publish a real progress report for the same saved brief through its guide credential.
-async function reportBriefActivity(origin, credential, id) {
+// terminal names the terminal Highbay runs the guide in, sent as the guide's relay
+// sends HC_TERMINAL_ID; it is empty for a guide that no terminal runs.
+async function reportBriefActivity(origin, credential, id, terminal) {
+  const headers = { Authorization: "Bearer " + credential, "Content-Type": "application/json" };
+  if (terminal) headers["X-Highbay-Terminal"] = terminal;
   const response = await fetch(origin + "/team/progress", {
     method: "POST",
-    headers: { Authorization: "Bearer " + credential, "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({
       change_id: id, stage: "discovering", headline: "Reviewing the saved request",
       steps: [

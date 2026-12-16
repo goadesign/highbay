@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/modelsettings"
@@ -46,48 +47,125 @@ func stdioWorkerRole(dir string) (controlplane.CallerKind, string) {
 
 // bindStdioGuide starts or attaches to the project server of the physical
 // folder dir (the nearest project at or above it, else a new one for dir),
-// hands it this process's model provider settings, attaches the agent as the
-// project's guide (labeling its herdr-core terminal when it runs in one) and
-// returns a relay with the guide's credential.
+// hands it this process's model provider settings, attaches the agent program
+// identified by program as the project's guide (labeling its herdr-core
+// terminal when it runs in one) and returns a relay with the guide's
+// credential. It returns reconnect once the attach succeeded, also when a
+// later step fails, and when the attach's answer was lost: the server may
+// have saved that attach, or may still save it. The session connects again
+// through reconnect and never attaches again, so a session that attached
+// since keeps the Architect. A refused attach saved nothing and returns no
+// reconnect, so the session's next call attaches again.
 func bindStdioGuide(
-	ctx context.Context, runtime projectRuntime, dir, terminal, client string, diagnostics io.Writer,
-) (*stdioRelay, error) {
-	return bindStdioGuideWithLineage(ctx, runtime, dir, terminal, client, diagnostics, defaultStdioLineageInspector())
+	ctx context.Context, runtime projectRuntime, dir, terminal, client, program string, diagnostics io.Writer,
+) (*stdioRelay, guideReconnect, error) {
+	return bindStdioGuideWithLineage(ctx, runtime, dir, terminal, client, program, diagnostics,
+		defaultStdioLineageInspector())
 }
 
 // bindStdioGuideWithLineage is bindStdioGuide using an explicit process lineage
 // inspector for testing and session consistency.
 func bindStdioGuideWithLineage(
-	ctx context.Context, runtime projectRuntime, dir, terminal, client string, diagnostics io.Writer,
+	ctx context.Context, runtime projectRuntime, dir, terminal, client, program string, diagnostics io.Writer,
 	lineage stdioLineageInspector,
+) (*stdioRelay, guideReconnect, error) {
+	state, management, err := openStdioGuideProject(ctx, runtime, dir, diagnostics)
+	if err != nil {
+		return nil, nil, err
+	}
+	projectID := state.Record.ID
+	reconnect := func(ctx context.Context) (*stdioRelay, error) {
+		return reconnectStdioGuide(ctx, runtime, dir, projectID, program, diagnostics)
+	}
+	payload := lineage.attachPayload(ctx, terminal, client, program)
+	attached, err := management.AttachGuide(ctx, payload)
+	if err != nil {
+		err = fmt.Errorf("attach this agent as the project's guide: %w", err)
+		if unanswered := new(unansweredCall); errors.As(err, &unanswered) {
+			return nil, reconnect, err
+		}
+		return nil, nil, err
+	}
+	relay, err := connectStdioGuide(ctx, state, attached.Handle, program, diagnostics)
+	if err != nil {
+		return nil, reconnect, err
+	}
+	return relay, reconnect, nil
+}
+
+// reconnectStdioGuide connects a guide session that sent its attach to the
+// project with ID projectID again, as the project's registered guide under
+// its own program, for example after a restart or a credential change. It
+// never attaches: a session attaches once, so one that another session
+// replaced since, or whose lost attach never reached the server, cannot take
+// the Architect by reconnecting, and its reports stay refused. It finds the
+// project's state folder at dir without writing anything, then reopens that
+// project under its start lock: a folder that was removed or now holds
+// another project is refused there, before anything is created or started,
+// even when the removal or replacement finished after this lookup.
+// Otherwise it starts the server when needed and hands over model settings
+// as the first bind does, then reads the guide's current credential.
+func reconnectStdioGuide(
+	ctx context.Context, runtime projectRuntime, dir, projectID, program string, diagnostics io.Writer,
 ) (*stdioRelay, error) {
 	if err := runtime.preflight(false); err != nil {
 		return nil, err
 	}
-	state, err := runtime.admitAndDiscover(ctx, dir)
+	state, err := findStdioProject(runtime, dir, errStdioProjectReplaced)
 	if err != nil {
 		return nil, err
 	}
-	management, created, err := runtime.attachProject(ctx, state, nil)
+	_, _, err = runtime.attachProject(ctx, state, reopenProject(projectID), nil)
+	if errors.Is(err, project.ErrProjectReplaced) {
+		return nil, errStdioProjectReplaced
+	}
+	if err != nil {
+		return nil, err
+	}
+	handle, found := registeredGuide(state)
+	if !found {
+		return nil, errors.New("this project has no Architect registered, so this session cannot connect as its Architect; ask the user to restart this coding session so it attaches again")
+	}
+	return connectStdioGuide(ctx, state, handle, program, diagnostics)
+}
+
+// openStdioGuideProject checks the host, then starts or attaches to the
+// project server of the physical folder dir and returns the project and its
+// management client.
+func openStdioGuideProject(
+	ctx context.Context, runtime projectRuntime, dir string, diagnostics io.Writer,
+) (*project.State, *genproject.Client, error) {
+	if err := runtime.preflight(false); err != nil {
+		return nil, nil, err
+	}
+	state, err := runtime.admitAndDiscover(ctx, dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	management, created, err := runtime.attachProject(ctx, state, createOrLoadProject, nil)
 	if created {
 		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	payload := lineage.attachPayload(ctx, terminal, client)
-	attached, err := management.AttachGuide(ctx, payload)
-	if err != nil {
-		return nil, fmt.Errorf("attach this agent as the project's guide: %w", err)
-	}
+	return state, management, nil
+}
+
+// connectStdioGuide hands the project server this process's model provider
+// settings and returns a relay with the current credential of the guide
+// handle, sending program on every call.
+func connectStdioGuide(
+	ctx context.Context, state *project.State, handle, program string, diagnostics io.Writer,
+) (*stdioRelay, error) {
 	if err := handOverModelSettings(ctx, state, modelsettings.Select(os.Environ()), diagnostics); err != nil {
 		return nil, err
 	}
-	credential, err := state.AgentCredential(attached.Handle)
+	credential, err := state.AgentCredential(handle)
 	if err != nil {
 		return nil, fmt.Errorf("read the guide's credential: %w", err)
 	}
-	return newStdioRelay(state, credential), nil
+	return newStdioRelay(state, credential, program), nil
 }
 
 // discoverRunningStdioProject resolves the nearest initialized project for dir
@@ -96,6 +174,27 @@ func bindStdioGuideWithLineage(
 func discoverRunningStdioProject(
 	ctx context.Context, runtime projectRuntime, dir string, missingErr error,
 ) (*project.State, error) {
+	state, err := findStdioProject(runtime, dir, missingErr)
+	if err != nil {
+		return nil, err
+	}
+	inUse, err := controlplane.CardStoreInUse(state.CardsDir())
+	if err != nil {
+		return nil, err
+	}
+	if !inUse {
+		return nil, errStdioServerStopped
+	}
+	if _, err := confirmProject(ctx, state, projectClient(state)); err != nil {
+		return nil, fmt.Errorf("%s: %w", projectHolder(state), err)
+	}
+	return state, nil
+}
+
+// findStdioProject reads the nearest initialized project at or above dir
+// without creating or changing any file, and returns missingErr when there is
+// none.
+func findStdioProject(runtime projectRuntime, dir string, missingErr error) (*project.State, error) {
 	root, err := runtime.operatorRootCandidate(dir)
 	if err != nil {
 		return nil, err
@@ -112,17 +211,18 @@ func discoverRunningStdioProject(
 	if state.Record.ID == "" {
 		return nil, missingErr
 	}
-	inUse, err := controlplane.CardStoreInUse(state.CardsDir())
-	if err != nil {
-		return nil, err
-	}
-	if !inUse {
-		return nil, errStdioServerStopped
-	}
-	if _, err := confirmProject(ctx, state, projectClient(state)); err != nil {
-		return nil, fmt.Errorf("%s: %w", projectHolder(state), err)
-	}
 	return state, nil
+}
+
+// registeredGuide returns the handle of the guide registered in state's
+// project. A project registers at most one guide.
+func registeredGuide(state *project.State) (string, bool) {
+	for handle, agent := range state.Record.Agents {
+		if agent.Role == string(controlplane.CallerGuide) {
+			return handle, true
+		}
+	}
+	return "", false
 }
 
 // managedGuideRegistered reports read-only whether terminal matches the
@@ -207,7 +307,7 @@ func bindStdioManagedGuide(
 	if err != nil {
 		return nil, fmt.Errorf("read the guide's credential: %w", err)
 	}
-	return newStdioRelay(state, credential), nil
+	return newStdioRelay(state, credential, ""), nil
 }
 
 // bindStdioWorker finds the project whose working copy named folder holds
@@ -273,7 +373,7 @@ func bindStdioWorker(
 	if err != nil {
 		return nil, fmt.Errorf("read the %s credential: %w", role, err)
 	}
-	return newStdioRelay(state, credential), nil
+	return newStdioRelay(state, credential, ""), nil
 }
 
 // stdioWithin reports whether dir is in root's physical subtree; a missing
@@ -288,9 +388,12 @@ func stdioWithin(root, dir string) (bool, error) {
 
 // newStdioRelay connects to state's server as the agent holding credential,
 // with the management transport's proxy and redirect refusal but no overall
-// timeout: the request's context ends it.
-func newStdioRelay(state *project.State, credential string) *stdioRelay {
+// timeout: the request's context ends it. program is the program_id the
+// session attached with as the guide, or empty when it did not attach.
+func newStdioRelay(state *project.State, credential, program string) *stdioRelay {
 	client := projectHTTPClient()
 	client.Timeout = 0
-	return &stdioRelay{endpoint: state.Origin() + "/mcp", credential: credential, http: client}
+	return &stdioRelay{
+		endpoint: state.Origin() + "/mcp", credential: credential, program: program, http: client,
+	}
 }

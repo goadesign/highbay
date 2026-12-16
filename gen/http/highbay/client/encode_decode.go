@@ -5972,6 +5972,7 @@ func EncodeReportProgressRequest(encoder func(*http.Request) goahttp.Encoder) fu
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "architect_replaced" (type *goa.ServiceError): http.StatusConflict
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeReportProgressResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -6052,6 +6053,20 @@ func DecodeReportProgressResponse(decoder func(*http.Response) goahttp.Decoder, 
 				return nil, goahttp.ErrValidationError("highbay", "report_progress", err)
 			}
 			return nil, NewReportProgressTeamUnavailable(&body)
+		case http.StatusConflict:
+			var (
+				body ReportProgressArchitectReplacedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "report_progress", err)
+			}
+			err = ValidateReportProgressArchitectReplacedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "report_progress", err)
+			}
+			return nil, NewReportProgressArchitectReplaced(&body)
 		case http.StatusForbidden:
 			var (
 				body ReportProgressForbiddenResponseBody
@@ -19546,6 +19561,33 @@ func unmarshalTeamMessageResponseBodyToHighbayTeamMessage(v *TeamMessageResponse
 		}
 		res.Mentions[i] = unmarshalTeamMessageMentionResponseBodyToHighbayTeamMessageMention(val)
 	}
+	switch string(v.Recipient.Kind()) {
+	case "one":
+		actual, _ := v.Recipient.AsOne()
+		obj := highbay.MessageRecipientBranchOne(actual)
+
+		u := res.Recipient
+		u.SetOne((highbay.MessageRecipientBranchOne)(obj))
+		res.Recipient = u
+	case "several":
+		actual, _ := v.Recipient.AsSeveral()
+		var obj *highbay.SeveralRecipients
+		if actual != nil {
+			obj = unmarshalSeveralRecipientsResponseBodyToHighbaySeveralRecipients(actual)
+		}
+		u := res.Recipient
+		u.SetSeveral((*highbay.SeveralRecipients)(obj))
+		res.Recipient = u
+	case "none":
+		actual, _ := v.Recipient.AsNone()
+		var obj *highbay.NoRecipient
+		if actual != nil {
+			obj = unmarshalNoRecipientResponseBodyToHighbayNoRecipient(actual)
+		}
+		u := res.Recipient
+		u.SetNone((*highbay.NoRecipient)(obj))
+		res.Recipient = u
+	}
 
 	return res
 }
@@ -19559,6 +19601,23 @@ func unmarshalTeamMessageMentionResponseBodyToHighbayTeamMessageMention(v *TeamM
 		Role:       *v.Role,
 		ServiceKey: v.ServiceKey,
 	}
+
+	return res
+}
+
+// unmarshalSeveralRecipientsResponseBodyToHighbaySeveralRecipients builds a
+// value of type *highbay.SeveralRecipients from a value of type
+// *SeveralRecipientsResponseBody.
+func unmarshalSeveralRecipientsResponseBodyToHighbaySeveralRecipients(v *SeveralRecipientsResponseBody) *highbay.SeveralRecipients {
+	res := &highbay.SeveralRecipients{}
+
+	return res
+}
+
+// unmarshalNoRecipientResponseBodyToHighbayNoRecipient builds a value of type
+// *highbay.NoRecipient from a value of type *NoRecipientResponseBody.
+func unmarshalNoRecipientResponseBodyToHighbayNoRecipient(v *NoRecipientResponseBody) *highbay.NoRecipient {
+	res := &highbay.NoRecipient{}
 
 	return res
 }
@@ -20250,6 +20309,15 @@ func unmarshalWorkspaceAgentActivityResponseBodyToHighbayWorkspaceAgentActivity(
 		u := res.State
 		u.SetIdle((*highbay.IdleAgentActivity)(obj))
 		res.State = u
+	case "reported":
+		actual, _ := v.State.AsReported()
+		var obj *highbay.ReportedAgentActivity
+		if actual != nil {
+			obj = unmarshalReportedAgentActivityResponseBodyToHighbayReportedAgentActivity(actual)
+		}
+		u := res.State
+		u.SetReported((*highbay.ReportedAgentActivity)(obj))
+		res.State = u
 	case "stopped":
 		actual, _ := v.State.AsStopped()
 		var obj *highbay.StoppedAgentActivity
@@ -20293,33 +20361,12 @@ func unmarshalIdleAgentActivityResponseBodyToHighbayIdleAgentActivity(v *IdleAge
 	return res
 }
 
-// unmarshalStoppedAgentActivityResponseBodyToHighbayStoppedAgentActivity
-// builds a value of type *highbay.StoppedAgentActivity from a value of type
-// *StoppedAgentActivityResponseBody.
-func unmarshalStoppedAgentActivityResponseBodyToHighbayStoppedAgentActivity(v *StoppedAgentActivityResponseBody) *highbay.StoppedAgentActivity {
-	res := &highbay.StoppedAgentActivity{
-		Reason: *v.Reason,
-	}
-	switch string(v.LastReport.Kind()) {
-	case "reported":
-		actual, _ := v.LastReport.AsReported()
-		var obj *highbay.AgentReport
-		if actual != nil {
-			obj = unmarshalAgentReportResponseBodyToHighbayAgentReport(actual)
-		}
-		u := res.LastReport
-		u.SetReported((*highbay.AgentReport)(obj))
-		res.LastReport = u
-	case "none":
-		actual, _ := v.LastReport.AsNone()
-		var obj *highbay.EmptyAgentReport
-		if actual != nil {
-			obj = unmarshalEmptyAgentReportResponseBodyToHighbayEmptyAgentReport(actual)
-		}
-		u := res.LastReport
-		u.SetNone((*highbay.EmptyAgentReport)(obj))
-		res.LastReport = u
-	}
+// unmarshalReportedAgentActivityResponseBodyToHighbayReportedAgentActivity
+// builds a value of type *highbay.ReportedAgentActivity from a value of type
+// *ReportedAgentActivityResponseBody.
+func unmarshalReportedAgentActivityResponseBodyToHighbayReportedAgentActivity(v *ReportedAgentActivityResponseBody) *highbay.ReportedAgentActivity {
+	res := &highbay.ReportedAgentActivity{}
+	res.LastReport = unmarshalAgentReportResponseBodyToHighbayAgentReport(v.LastReport)
 
 	return res
 }
@@ -20375,9 +20422,40 @@ func unmarshalAgentReportResponseBodyToHighbayAgentReport(v *AgentReportResponse
 // *AgentBuildReportSubjectResponseBody.
 func unmarshalAgentBuildReportSubjectResponseBodyToHighbayAgentBuildReportSubject(v *AgentBuildReportSubjectResponseBody) *highbay.AgentBuildReportSubject {
 	res := &highbay.AgentBuildReportSubject{
-		TargetID:          highbay.BuildTargetID(*v.TargetID),
-		ServiceKey:        v.ServiceKey,
-		CurrentAssignment: *v.CurrentAssignment,
+		TargetID:   highbay.BuildTargetID(*v.TargetID),
+		ServiceKey: v.ServiceKey,
+		Assignment: *v.Assignment,
+	}
+
+	return res
+}
+
+// unmarshalStoppedAgentActivityResponseBodyToHighbayStoppedAgentActivity
+// builds a value of type *highbay.StoppedAgentActivity from a value of type
+// *StoppedAgentActivityResponseBody.
+func unmarshalStoppedAgentActivityResponseBodyToHighbayStoppedAgentActivity(v *StoppedAgentActivityResponseBody) *highbay.StoppedAgentActivity {
+	res := &highbay.StoppedAgentActivity{
+		Reason: *v.Reason,
+	}
+	switch string(v.LastReport.Kind()) {
+	case "reported":
+		actual, _ := v.LastReport.AsReported()
+		var obj *highbay.AgentReport
+		if actual != nil {
+			obj = unmarshalAgentReportResponseBodyToHighbayAgentReport(actual)
+		}
+		u := res.LastReport
+		u.SetReported((*highbay.AgentReport)(obj))
+		res.LastReport = u
+	case "none":
+		actual, _ := v.LastReport.AsNone()
+		var obj *highbay.EmptyAgentReport
+		if actual != nil {
+			obj = unmarshalEmptyAgentReportResponseBodyToHighbayEmptyAgentReport(actual)
+		}
+		u := res.LastReport
+		u.SetNone((*highbay.EmptyAgentReport)(obj))
+		res.LastReport = u
 	}
 
 	return res

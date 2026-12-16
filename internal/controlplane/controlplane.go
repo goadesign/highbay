@@ -54,6 +54,20 @@ type (
 		CallerID string
 		// Kind is established by the credential owner, never by request payloads.
 		Kind CallerKind
+		// Program is the program_id a guide's `highbay stdio` relay drew and
+		// attached with, sent beside the guide's credential on every call it
+		// relays. It is empty for every other caller, and for a guide whose
+		// relay attached without one. It grants nothing: the team owner only
+		// refuses a report or activity from a program that is no longer the
+		// one attached as the Architect.
+		Program string
+		// Terminal is the Herdr terminal address an agent's `highbay stdio`
+		// relay names on its calls, from the HC_TERMINAL_ID its coding agent
+		// passed on, and empty when the relay names none or for any other
+		// caller. It grants nothing: the team owner counts a report as made
+		// in that terminal only when it is the terminal Highbay started for
+		// the caller's role.
+		Terminal string
 	}
 
 	// RequestAuthenticator verifies an incoming HTTP request and returns the

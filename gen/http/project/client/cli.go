@@ -27,12 +27,35 @@ func BuildAttachGuidePayload(projectAttachGuideBody *string) (*project.AttachGui
 		}
 		err = json.Unmarshal([]byte(*projectAttachGuideBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"ancestor_pids\": [\n         7543639950017729695,\n         2348984008513872403,\n         5979814599123546776\n      ],\n      \"client\": \"codex\",\n      \"hc_terminal_id\": \"q\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"ancestor_pids\": [\n         7543639950017729695,\n         2348984008513872403,\n         5979814599123546776\n      ],\n      \"client\": \"codex\",\n      \"hc_terminal_id\": \"q\",\n      \"program_id\": \"9fc614a883ed4a4293a154fa4fed9896\"\n   }'")
+		}
+		if body.HcTerminalID != nil {
+			if utf8.RuneCountInString(*body.HcTerminalID) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.hc_terminal_id", *body.HcTerminalID, utf8.RuneCountInString(*body.HcTerminalID), 1, true))
+			}
+		}
+		if body.Client != nil {
+			if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+			}
+		}
+		if len(body.AncestorPids) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ancestor_pids", body.AncestorPids, len(body.AncestorPids), 64, false))
+		}
+		for _, e := range body.AncestorPids {
+			if e < 1 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.ancestor_pids[*]", e, 1, true))
+			}
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.program_id", body.ProgramID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
 		}
 	}
 	v := &project.AttachGuidePayload{
 		HcTerminalID: body.HcTerminalID,
 		Client:       body.Client,
+		ProgramID:    body.ProgramID,
 	}
 	if body.AncestorPids != nil {
 		v.AncestorPids = make([]int, len(body.AncestorPids))

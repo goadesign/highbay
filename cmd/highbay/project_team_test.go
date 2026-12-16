@@ -172,7 +172,7 @@ func TestAttachGuideTeamFailureIsFixed(t *testing.T) {
 		const garbage = "not-a-credential-value"
 		require.NoError(t, os.WriteFile(state.AgentFile(guide.Handle), []byte(garbage), 0o600))
 
-		_, err = projectClient(state).AttachGuide(t.Context(), &genproject.AttachGuidePayload{})
+		_, err = projectClient(state).AttachGuide(t.Context(), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "a file in this project's private state "+state.Dir+" could not be used")
 		assert.Contains(t, err.Error(), "chmod 600 on that file")
@@ -194,7 +194,7 @@ func TestAttachGuideTeamFailureIsFixed(t *testing.T) {
 		defer api.Close()
 		state.Record.Port = api.Listener.Addr().(*net.TCPAddr).Port
 		require.NoError(t, state.SaveRunning(project.Running{ManagementCredential: strings.Repeat("a", 64)}))
-		_, err = projectClient(state).AttachGuide(t.Context(), &genproject.AttachGuidePayload{})
+		_, err = projectClient(state).AttachGuide(t.Context(), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 		require.ErrorContains(t, err, "the project server is stopping; call the Highbay tool again to start it (HTTP 503)")
 	})
 }

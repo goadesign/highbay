@@ -211,6 +211,13 @@ approved version. The browser's **Update & Restart** button also targets
 the displayed release. The page waits for the restarted server and offers
 **Reload** when new assets are ready. You can finish editing before reloading.
 
+A coding agent that you connected to Highbay yourself, rather than one
+Highbay started, keeps its Highbay connection across the update. When that
+connection began before Highbay required [`program_id`](#attach_guide), the
+agent's next Highbay call can fail with *`"program_id" is missing from
+body`*. Reconnect the agent's `highbay` MCP server, or restart the agent,
+once. Agents that Highbay started are not affected.
+
 <a id="hbay-setup--global"></a>
 ### `highbay setup -global`
 
@@ -1690,12 +1697,22 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   change, exact build target, or verification run, in that order. Subjects of
   the same kind follow ID order. Each subject lists agents in team order,
   followed by saved Design updates in queue order and Highbay operations.
-  An agent's `state` is `current` or `stopped`. A stopped state has a
-  `last_report` with `reported` or `none`. A report carries the saved
-  headline, checklist, timestamp, and its original subject. The page labels
-  a report from an earlier build assignment as past work. Passing
-  results that need your review appear in `waiting`. While Highbay evaluates
-  the workspace draft, `evaluating_design` appears on the active open proposal.
+  An agent's `state` is `current`, `idle` (only its completed milestone rows
+  remain), `reported`, or `stopped`. A `reported` state carries the
+  `last_report` of a running role that Highbay does not see working. It
+  stays until Highbay starts a new program for the role or the role's build
+  assignment changes; a later turn of the same program does not end it, and
+  that program's next report replaces it. A stopped state has a
+  `last_report` with `reported` or `none`. A
+  report carries the saved headline, checklist, timestamp, and its original
+  subject. A build report's `assignment` is `current`, `earlier` when Highbay
+  has read that the role's assignment changed or its build ended, or
+  `unknown` while Highbay has not read the build's assignments. The page
+  labels only an `earlier` report as past work. While the assignments are
+  unread, a Builder's or Tester's report on the build this page shows stays
+  with that build. Passing results that need your review appear in `waiting`. While
+  Highbay evaluates the workspace draft, `evaluating_design` appears on the
+  active open proposal.
   A change in activity can wake the browser through `wait_for_changes`.
 - `has_current_design` is `true` when the project has at least one merged
   change or a committed Goa Golden Path repository design readable under
@@ -4346,7 +4363,13 @@ read.
 
 Once a live terminal finishes starting, a missing agent status appears as
 `unknown` (Status unavailable in the browser). Highbay still shows `working`
-or `waiting` when it observes current work or an agent waiting for messages.
+while a Highbay operation the role called is pending, and `waiting` when the
+agent's own Chorus watch holds its terminal or the open build needs nothing
+from a Skeptic, Builder or Tester. A Chorus watch running in the background
+can coexist with a turn, so it shows no wait. A report or a finished
+operation says what the agent did, not what it does now, so neither shows
+`working`. Activity shows such a role's last report as **Last report** with
+its time, step and checklist.
 
 | Role field | Values |
 | --- | --- |
@@ -4366,7 +4389,7 @@ or `waiting` when it observes current work or an agent waiting for messages.
 | `activity_since` | UTC time when Highbay started the operation described by `activity`, when known. |
 | `observed_activity` | Short terminal status or foreground process name while the role is working, when the terminal provides displayable activity. |
 | `channel_read_seq` | Highest project-channel message sequence number Chorus reports this role has read, when known. |
-| `progress` | Latest checklist reported by this role via [`report_progress`](#report_progress). A Builder or Tester keeps the checklist between turns for the same assignment. |
+| `progress` | Latest checklist reported via [`report_progress`](#report_progress) by the program now running for this role, while the role is `working`, or `waiting` between turns of the build assignment the checklist belongs to. A new program, including one started in the same terminal, starts without it. A report accepted while Highbay could not tell which program made it never appears here. Activity shows any other report as the role's **Last report**. |
 
 ### `get_team_conversation`
 
@@ -4375,8 +4398,16 @@ connection status, chronological channel and user direct messages, and
 its optional pin. Every message includes its sender, sender role, target,
 sequence within the target, text, and timestamp in Unix milliseconds.
 A reply includes `reply_to`, the original message's sequence in the same
-target. New messages, answers to person questions, and silent question
-dismissals advance `wait_for_changes`.
+target. `recipient` says whom the message addresses, the way Chorus wakes
+its readers: in the channel, every handle its text mentions, everyone for
+`@all`, and the author of the message it replies to, even after that
+message is no longer retained; in a direct-message thread, its owner. The
+sender, you, and Highbay's own senders do not count. `recipient` is `one`
+with that handle, `several`, or `none`. For example, `@all please review
+this with @Skeptic` addresses `several`, and so does a reply to the
+Builder that names the Skeptic. The page shows whether a message was read
+only for a message with `one` recipient. New messages, answers to person
+questions, and silent question dismissals advance `wait_for_changes`.
 
 ### `send_team_message`
 
@@ -4571,13 +4602,15 @@ Highbay derives the calling role and Chorus handle from authentication,
 validates or derives `change_id` from the caller's work, and saves the last
 accepted report for this registration. A later report replaces it. If the
 write fails, callers receive a server error and can retry. The previous
-report remains available.
+report remains available. A report from an Architect session that another
+session replaced is refused; see [`attach_guide`](#attach_guide).
 
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | The supplied `change_id` does not match a saved Change Card or brief owned by this caller. |
 | `unprocessable` (`422`) | The supplied `change_id` is not part of this worker's active build. |
 | `team_unavailable` (`503`) | The project team is not configured to accept agent progress updates. |
+| `architect_replaced` (`409`) | The caller's session does not run the Architect: another coding session attached after it, Highbay started the Architect, or the session's attach never reached the project server. Highbay saves nothing; the work continues in the session that runs the Architect. |
 
 ### `ask_person`
 
@@ -4652,7 +4685,27 @@ server's management client. The call only reads project team metadata.
 
 `POST /project/attach-guide` registers an existing coding session as the
 Architect. Send its `client`, `hc_terminal_id`, and `ancestor_pids` when the
-client provides them from a direct Herdr Core session. Highbay matches a
+client provides them from a direct Herdr Core session. Every call also sends
+`program_id`, 32 lowercase hexadecimal characters that `highbay stdio`
+chooses once per process. A session attaches once and keeps the Architect's
+last report: after the project server restarts, `highbay stdio` reconnects it
+under the same `program_id` without attaching. It sends `attach_guide` again
+only after the server refused it: a refusal attached nothing, so once the
+step its error names is repaired, the session's next call attaches. When the
+answer is lost after the request
+was sent, the server may have saved the attach, so `highbay stdio` connects
+the session as the project's Architect under its `program_id` without
+attaching; its reports count only if that attach was saved and no session
+attached since. Another value is a new program: the last report then stops
+describing current work. `highbay stdio` also sends its `program_id`
+with every call it relays, so the session the new program replaced, even one
+still connected or with a call in flight, can no longer report as the
+Architect ([`report_progress`](#report_progress) refuses it with
+`architect_replaced`), and Activity shows none of its work as the
+Architect's. When Highbay starts the Architect itself, an attached session is
+replaced the same way. A call without `program_id` is refused as
+invalid; it comes from a connection that began before an update (see
+[`highbay update`](#highbay-update)). Highbay matches a
 live local terminal to the project and registers `has_terminal: true`
 when it can label that terminal. The result also includes `team` and the
 Architect's `handle`. A coding session registered without a matching terminal

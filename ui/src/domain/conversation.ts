@@ -142,12 +142,15 @@ export function teamMessageToRef(
   return { channel: message.target, seq: message.seq, sent_at_ms: message.sent_at_ms };
 }
 
-// MessageDeliveryPhase describes the truthful Chorus delivery and processing
-// state of the user's latest unanswered message in Project channel.
+// MessageDeliveryPhase states what Highbay knows about the user's latest
+// unanswered message in Project channel. An unread message is "unread" when
+// Chorus reports the addressed agent's read position below it, and
+// "read_unknown" when Chorus reports no position for that agent. Neither
+// depends on whether the agent seems busy.
 export type MessageDeliveryPhase =
-  | "queued"
   | "waking"
-  | "delivering"
+  | "unread"
+  | "read_unknown"
   | "working"
   | "blocked"
   | "offline"
@@ -160,31 +163,24 @@ export interface MessageDeliveryTracker {
   readonly sent: TeamMessage;
   readonly agent: TeamRoleState;
   readonly queuedCount: number;
-  readonly currentWork?: string;
   readonly readByAgent: boolean;
   readonly blockedReason?: ServerRoleAttentionKind;
 }
 
-// resolveAddressedRole selects the primary project role addressed by a user's
-// channel message from its server-resolved mentions, defaulting to the
-// Architect only when the message has no explicit role mention.
-function resolveAddressedRole(
-  message: TeamMessage,
-  roles: readonly TeamRoleState[],
-): TeamRoleState | undefined {
-  const roleMentions = message.mentions.filter((mention) => mention.role !== "you" && mention.role !== "service");
-  if (roleMentions.length > 0) {
-    for (const mention of roleMentions) {
-      const byHandle = roles.find((role) => role.handle === mention.handle);
-      if (byHandle !== undefined) return byHandle;
-      const byRole = roles.find((role) =>
-        role.role === mention.role &&
-        (mention.service_key === undefined || role.service_key === mention.service_key));
-      if (byRole !== undefined) return byRole;
-    }
-    return undefined;
-  }
-  return roles.find((role) => role.role === "guide");
+// resolveAddressedRole finds the live role a user's message is for: the one
+// participant the project server resolved as its only recipient, the way
+// Chorus wakes readers. A message to several participants or @all, to no
+// one, or to a handle no live role holds any more has no single recipient.
+function resolveAddressedRole(message: TeamMessage, roles: readonly TeamRoleState[]): TeamRoleState | undefined {
+  const recipient = message.recipient;
+  if (recipient.type !== "one") return undefined;
+  return roles.find((role) => sameHandle(role.handle, recipient.value));
+}
+
+// sameHandle compares Chorus handles the way the project server matches a
+// mention to a registered agent: without regard to letter case.
+function sameHandle(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
 }
 
 // messageDeliveryStatus computes the truthful delivery state of the user's
@@ -237,17 +233,14 @@ export function messageDeliveryStatus(
     break;
   }
 
-  // If the addressed agent already replied after sent.seq, tracking is complete.
+  // If the addressed agent already replied after sent.seq, tracking is
+  // complete. Another agent in the same role is not that agent.
   for (let i = latestUserIndex + 1; i < channelMessages.length; i++) {
     const follow = channelMessages[i];
-    if (follow.sender_role === "service" || follow.sender_role === "you") continue;
-    const sameAgent = follow.sender === agent.handle ||
-      (follow.sender_role === agent.role && agent.service_key === undefined);
-    if (sameAgent && follow.reply_to === sent.seq) {
+    if (follow.reply_to === sent.seq && sameHandle(follow.sender, agent.handle)) {
       return undefined;
     }
   }
-  const currentWork = agent.progress?.headline ?? agent.activity;
   const blockedReason = roleAttentionKind(agent, roleAttention);
 
   if (!readByAgent) {
@@ -257,25 +250,16 @@ export function messageDeliveryStatus(
     if (agent.availability === "stopped" || agent.availability === "unknown") {
       return { phase: "offline", sent, agent, queuedCount, readByAgent: false };
     }
-    switch (agent.state) {
-      case "working":
-        return { phase: "queued", sent, agent, queuedCount, currentWork, readByAgent: false };
-      case "starting":
-        return { phase: "waking", sent, agent, queuedCount, readByAgent: false };
-      default:
-        return { phase: "delivering", sent, agent, queuedCount, readByAgent: false };
+    if (agent.state === "starting") {
+      return { phase: "waking", sent, agent, queuedCount, readByAgent: false };
     }
+    return { phase: readSeq === undefined ? "read_unknown" : "unread", sent, agent, queuedCount, readByAgent: false };
   }
 
   if (blockedReason !== undefined) {
     return { phase: "blocked", sent, agent, queuedCount, readByAgent: true, blockedReason };
   }
-  switch (agent.state) {
-    case "working":
-      return { phase: "working", sent, agent, queuedCount, currentWork, readByAgent: true };
-    default:
-      return { phase: "read", sent, agent, queuedCount, readByAgent: true };
-  }
+  return { phase: agent.state === "working" ? "working" : "read", sent, agent, queuedCount, readByAgent: true };
 }
 
 // QuickPromptSuggestion is a contextual starter chip shown in the quick-message

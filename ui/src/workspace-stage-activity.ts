@@ -4,12 +4,17 @@ import { backgroundActivity } from "./domain/activity";
 import type { WorkspaceAddress } from "./domain/journey";
 import { agentActivityIsWorking, workingAgentHandles } from "./domain/roles";
 import { buildStageWork } from "./features/build/build-model";
-import type { ChangeBuild, TeamRoleState, WorkspaceActivityWork, WorkspaceAgentActivity, WorkspaceOverview } from "./types";
+import type {
+  ChangeBuild, TeamRoleState, WorkspaceActivity, WorkspaceActivityWork, WorkspaceAgentActivity, WorkspaceOverview,
+} from "./types";
 import type { SelectedChangeContent, VerdictRead } from "./workspace-route";
 
 export interface GuideStageWork {
   role: TeamRoleState;
-  state: Extract<WorkspaceAgentActivity["state"], { type: "current" }>;
+  // subject is the request whose overview shows this work, which a dated
+  // report names when it belongs to other work.
+  subject: WorkspaceActivity["subject"];
+  state: Extract<WorkspaceAgentActivity["state"], { type: "current" | "reported" }>;
 }
 
 // selectStageActivity gives the live Build its own current target and a request
@@ -38,12 +43,12 @@ export function selectStageActivity(
     const role = roles.find(({ role }) => role === "guide");
     const actor = change?.work.map(({ actor }) => actor)
       .find(item => item.type === "agent" && item.value.handle === role?.handle);
-    if (role !== undefined && actor?.type === "agent" && actor.value.state.type === "current") {
-      const { state } = actor.value;
-      if (agentActivityIsWorking(state) || state.value.status === "between_steps" || state.value.status === "waiting_to_open") {
-        guideWork = { role, state };
-        displayed.add(actor);
-      }
+    const state = actor?.type === "agent" ? actor.value.state : undefined;
+    if (role !== undefined && change !== undefined && actor !== undefined && state !== undefined && (
+      state.type === "reported" || state.type === "current" &&
+        (agentActivityIsWorking(state) || state.value.status === "between_steps" || state.value.status === "waiting_to_open"))) {
+      guideWork = { role, subject: change.subject, state };
+      displayed.add(actor);
     }
   }
   if (!onBuild && address.kind === "change" && selected?.brief.change_id === address.id) {
@@ -65,8 +70,8 @@ export function selectStageActivity(
       if (actor.type === "highbay" && actor.value === "verification_running") displayed.add(actor);
     }
   }
-  const stageHandles = new Set(Array.from(displayed).flatMap((actor) =>
-    actor.type === "agent" && actor.value.state.type === "current" ? [actor.value.handle] : []));
+  const stageHandles = new Set(Array.from(displayed).flatMap((actor) => actor.type === "agent" &&
+    (actor.value.state.type === "current" || actor.value.state.type === "reported") ? [actor.value.handle] : []));
   return {
     buildWork, guideWork, backgroundWork: backgroundActivity(activity, displayed),
     stageAgents: roles.filter(({ handle }) => stageHandles.has(handle)),

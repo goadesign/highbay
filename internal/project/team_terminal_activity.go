@@ -52,33 +52,30 @@ func foregroundChorusWatch(foreground *hc.Foreground, handle string) bool {
 	return argv[2] == handle || len(argv) > 3 && argv[2] == "-agent" && argv[3] == handle
 }
 
-// applyUnreportedWork supplements missing terminal status using work accepted
-// by Highbay and the observed assignment. It cannot date a state transition.
-func applyUnreportedWork(
-	now time.Time, state *genhighbay.TeamRoleState, step *roleActivity,
-	progress *roleProgress, watching bool,
-) {
-	if step != nil && step.pending {
+// applyUnreportedWork supplements missing terminal status with what Highbay
+// observes itself: an operation still pending is work, and a Chorus watch
+// holding the terminal's foreground (parked) or a build that needs nothing
+// from the role is a wait. A finished operation or a report says what the
+// program did, not what it does now, and a background watch can run during a
+// model turn, so none of them decides the state. It cannot date a state
+// transition.
+func applyUnreportedWork(state *genhighbay.TeamRoleState, step *roleActivity, parked bool) {
+	switch {
+	case step != nil && step.pending:
 		state.State, state.Attention = "working", "none"
 		if step.step == controlplane.WaitingForBuilderAssignment {
 			state.State = "waiting"
 		}
-		return
-	}
-	if hasRecentRoleWork(now, step, progress) {
-		state.State, state.Attention = "working", "none"
-	} else if watching || state.Role != "guide" && state.Assignment == "no_work" {
+	case parked || buildAssignmentRole(state.Role) && state.Assignment == "no_work":
 		state.State, state.Attention = "waiting", "none"
 	}
 }
 
-// hasRecentRoleWork uses only work observed by Highbay. A Chorus watcher or
-// presence refresh is not work evidence.
-func hasRecentRoleWork(now time.Time, step *roleActivity, progress *roleProgress) bool {
-	if step != nil && (step.pending || now.Sub(step.finishedAt) < teamSilentBound) {
-		return true
-	}
-	return progress != nil && now.Sub(progress.report.ReportedAt) < teamSilentBound
+// buildAssignmentRole reports whether the open build's assignments describe
+// all of the role's work, so a build that needs nothing from it leaves it
+// nothing to do. The Architect and repository workers work outside builds.
+func buildAssignmentRole(role string) bool {
+	return role == "skeptic" || workerRole(role)
 }
 
 // activityLine converts a terminal string into one bounded line for the user's

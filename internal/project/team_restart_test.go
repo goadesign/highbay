@@ -118,7 +118,7 @@ func TestAttachGuideFromItsOwnManagedTerminal(t *testing.T) {
 		labelProject: record.ID, labelRole: "guide", labelManaged: "true",
 	}})
 
-	attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{HcTerminalID: &started.Address})
+	attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram, HcTerminalID: &started.Address})
 	require.NoError(t, err)
 	assert.True(t, attached.HasTerminal)
 	kept, found := fakes.core.record("t1")
@@ -147,7 +147,7 @@ func TestAttachGuideFromOutsideForgetsEndedTerminals(t *testing.T) {
 	fakes.core.add(hc.Terminal{Address: "ended-managed", State: hc.StateFinished, Labels: labels(true)})
 	fakes.core.add(hc.Terminal{Address: "ended-attached", State: hc.StateFinished, Labels: labels(false)})
 
-	attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+	attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 	require.NoError(t, err)
 	assert.False(t, attached.HasTerminal)
 	_, found := fakes.core.record("ended-managed")
@@ -224,7 +224,7 @@ func TestEndedGuideIsNotAtWork(t *testing.T) {
 		assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, "guide", nil)))
 		fakes.core.runErr = nil
 		observeCore(t, server, fakes)
-		_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+		_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 		require.NoError(t, err)
 		guidePresentInChorus(server, server.now())
 		assert.Equal(t, "unknown", roleOf(t, server, "guide").State, "presence establishes reachability but no work")
@@ -328,7 +328,7 @@ func TestManagedGuideEndSurvivesBindingWriteFailure(t *testing.T) {
 func TestStartAgentsDoesNotDuplicateAnAttachedGuide(t *testing.T) {
 	server, fakes := teamServer(t)
 	fixtureAssignments(server, false)
-	_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+	_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 	require.NoError(t, err)
 	guidePresentInChorus(server, server.now())
 	_, err = server.StartAgents(userContext(server.state), map[string]*genhighbay.RoleAgentChoice{
@@ -360,7 +360,7 @@ func TestGuideActionsRespectAttachedAgent(t *testing.T) {
 				}
 				fakes.core.add(original)
 				attached, err := server.AttachGuide(teamContext(server.state),
-					&genproject.AttachGuidePayload{HcTerminalID: &original.Address})
+					&genproject.AttachGuidePayload{ProgramID: attachingProgram, HcTerminalID: &original.Address})
 				require.NoError(t, err)
 				require.True(t, attached.HasTerminal)
 				labeled, found := fakes.core.record(original.Address)
@@ -501,7 +501,7 @@ func TestRestartRole(t *testing.T) {
 		{
 			name: "a guide present in Chorus without a terminal", role: "guide",
 			arrange: func(t *testing.T, server *Server, _ *teamFakes) {
-				_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+				_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 				require.NoError(t, err)
 				guidePresentInChorus(server, server.now())
 			},

@@ -384,14 +384,14 @@ func (f *workflowTeamFixture) BindAssignments(controlplane.AssignmentReader) {}
 
 // RecordRoleActivity ignores activity in the promotion fixture.
 func (f *workflowTeamFixture) RecordRoleActivity(
-	string, string, string, string, *controlplane.BuildIdentity,
+	string, string, string, string, string, *controlplane.BuildIdentity,
 ) func(bool, string, string) {
 	return nil
 }
 
 // RecordRoleProgress stamps the acceptance time and retains no report in the fixture.
 func (f *workflowTeamFixture) RecordRoleProgress(
-	_, _ string, report *genhighbay.TeamRoleProgress, _ *controlplane.BuildWork,
+	_, _, _, _ string, report *genhighbay.TeamRoleProgress, _ *controlplane.BuildWork,
 ) error {
 	report.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 	return nil

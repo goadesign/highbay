@@ -20,6 +20,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// attachingProgram is the attach_guide program_id of a test's coding
+// session. A test that starts a second program gives it another value.
+const attachingProgram = "0123456789abcdef0123456789abcdef"
+
 // errorName returns the generated error name of err, or "" when it has none.
 func errorName(err error) string {
 	var named interface{ GoaErrorName() string }
@@ -369,13 +373,13 @@ func TestAttachGuide(t *testing.T) {
 		dialErr   error
 		labeled   string
 	}{
-		{name: "a session outside herdr-core", payload: genproject.AttachGuidePayload{}},
+		{name: "a session outside herdr-core", payload: genproject.AttachGuidePayload{ProgramID: attachingProgram}},
 		{
 			name: "named by its terminal ID, in the project folder",
 			terminals: func(directory string) []hc.Terminal {
 				return []hc.Terminal{{Address: "t7", State: hc.StateLive, Cwd: directory}}
 			},
-			payload: genproject.AttachGuidePayload{HcTerminalID: terminalID("t7")},
+			payload: genproject.AttachGuidePayload{ProgramID: attachingProgram, HcTerminalID: terminalID("t7")},
 			labeled: "t7",
 		},
 		{
@@ -383,7 +387,7 @@ func TestAttachGuide(t *testing.T) {
 			terminals: func(directory string) []hc.Terminal {
 				return []hc.Terminal{{Address: "t7", State: hc.StateLive, Cwd: "/elsewhere", Foreground: &hc.Foreground{Cwd: filepath.Join(directory, "service")}}}
 			},
-			payload: genproject.AttachGuidePayload{HcTerminalID: terminalID("t7")},
+			payload: genproject.AttachGuidePayload{ProgramID: attachingProgram, HcTerminalID: terminalID("t7")},
 			labeled: "t7",
 		},
 		{
@@ -391,14 +395,14 @@ func TestAttachGuide(t *testing.T) {
 			terminals: func(directory string) []hc.Terminal {
 				return []hc.Terminal{{Address: "t7", State: hc.StateLive, Cwd: filepath.Dir(directory)}}
 			},
-			payload: genproject.AttachGuidePayload{HcTerminalID: terminalID("t7")},
+			payload: genproject.AttachGuidePayload{ProgramID: attachingProgram, HcTerminalID: terminalID("t7")},
 		},
 		{
 			name: "a folder that only shares the project folder's prefix",
 			terminals: func(directory string) []hc.Terminal {
 				return []hc.Terminal{{Address: "t7", State: hc.StateLive, Cwd: directory + "-copy"}}
 			},
-			payload: genproject.AttachGuidePayload{HcTerminalID: terminalID("t7")},
+			payload: genproject.AttachGuidePayload{ProgramID: attachingProgram, HcTerminalID: terminalID("t7")},
 		},
 		{
 			name: "found by the terminal's own process",
@@ -408,7 +412,7 @@ func TestAttachGuide(t *testing.T) {
 					{Address: "t4", State: hc.StateLive, PID: 900, Cwd: directory},
 				}
 			},
-			payload: genproject.AttachGuidePayload{AncestorPids: []int{402, 401, 400}},
+			payload: genproject.AttachGuidePayload{ProgramID: attachingProgram, AncestorPids: []int{402, 401, 400}},
 			labeled: "t3",
 		},
 		{
@@ -416,7 +420,7 @@ func TestAttachGuide(t *testing.T) {
 			terminals: func(directory string) []hc.Terminal {
 				return []hc.Terminal{{Address: "t3", State: hc.StateLive, PID: 400, Cwd: directory, Foreground: &hc.Foreground{PID: 401, Cwd: directory}}}
 			},
-			payload: genproject.AttachGuidePayload{AncestorPids: []int{402, 401}},
+			payload: genproject.AttachGuidePayload{ProgramID: attachingProgram, AncestorPids: []int{402, 401}},
 			labeled: "t3",
 		},
 		{
@@ -427,18 +431,18 @@ func TestAttachGuide(t *testing.T) {
 					{Address: "t4", State: hc.StateLive, PID: 401, Cwd: directory},
 				}
 			},
-			payload: genproject.AttachGuidePayload{AncestorPids: []int{401, 400}},
+			payload: genproject.AttachGuidePayload{ProgramID: attachingProgram, AncestorPids: []int{401, 400}},
 		},
 		{
 			name: "a finished terminal",
 			terminals: func(directory string) []hc.Terminal {
 				return []hc.Terminal{{Address: "t7", State: hc.StateFinished, Cwd: directory}}
 			},
-			payload: genproject.AttachGuidePayload{HcTerminalID: terminalID("t7")},
+			payload: genproject.AttachGuidePayload{ProgramID: attachingProgram, HcTerminalID: terminalID("t7")},
 		},
 		{
 			name:    "herdr-core cannot be reached",
-			payload: genproject.AttachGuidePayload{HcTerminalID: terminalID("t7")},
+			payload: genproject.AttachGuidePayload{ProgramID: attachingProgram, HcTerminalID: terminalID("t7")},
 			dialErr: errors.New("hc is not installed"),
 		},
 	} {
@@ -481,7 +485,7 @@ func TestAttachGuide(t *testing.T) {
 		}})
 		fakes.core.add(hc.Terminal{Address: "t7", State: hc.StateLive, Cwd: record.Directory})
 		id := "t7"
-		result, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{HcTerminalID: &id})
+		result, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram, HcTerminalID: &id})
 		require.NoError(t, err)
 		assert.True(t, result.HasTerminal)
 		assert.Equal(t, []string{"managed"}, fakes.core.removes, "the guide Highbay started ends")
@@ -501,7 +505,7 @@ func TestAttachGuide(t *testing.T) {
 		fakes.core.add(hc.Terminal{Address: first, State: hc.StateLive, Cwd: record.Directory, Labels: other})
 		fakes.core.add(hc.Terminal{Address: second, State: hc.StateLive, Cwd: record.Directory})
 		for _, address := range []string{first, second} {
-			result, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{HcTerminalID: &address})
+			result, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram, HcTerminalID: &address})
 			require.NoError(t, err)
 			require.True(t, result.HasTerminal)
 			terminal, found := fakes.core.record(first)
@@ -524,7 +528,7 @@ func TestAttachGuide(t *testing.T) {
 			Foreground: &hc.Foreground{Argv: []string{"/bin/codex"}},
 		})
 		ctx := teamContext(server.state)
-		result, err := server.AttachGuide(ctx, &genproject.AttachGuidePayload{HcTerminalID: &address})
+		result, err := server.AttachGuide(ctx, &genproject.AttachGuidePayload{ProgramID: attachingProgram, HcTerminalID: &address})
 		require.NoError(t, err)
 		require.True(t, result.HasTerminal)
 		before, present := fakes.core.record(address)
@@ -533,7 +537,7 @@ func TestAttachGuide(t *testing.T) {
 		credential, err := server.state.AgentCredential(result.Handle)
 		require.NoError(t, err)
 
-		detached, err := server.AttachGuide(ctx, &genproject.AttachGuidePayload{Client: new("cursor")})
+		detached, err := server.AttachGuide(ctx, &genproject.AttachGuidePayload{ProgramID: attachingProgram, Client: new("cursor")})
 		require.Error(t, err)
 		assert.Equal(t, "architect_active", errorName(err))
 		assert.Nil(t, detached)
@@ -550,10 +554,10 @@ func TestAttachGuide(t *testing.T) {
 
 	t.Run("refusals", func(t *testing.T) {
 		server, _ := teamServer(t)
-		_, err := server.AttachGuide(userContext(server.state), &genproject.AttachGuidePayload{})
+		_, err := server.AttachGuide(userContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 		assert.Equal(t, "forbidden", errorName(err), "only the highbay command attaches a guide")
 		require.NoError(t, server.Close())
-		_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+		_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 		var unavailable *genproject.TeamUnavailable
 		require.ErrorAs(t, err, &unavailable)
 		assert.Equal(t, "stopping", unavailable.Cause)
@@ -589,20 +593,33 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	// A managed guide self-attaching inside its own managed terminal preserves
 	// its persisted Terminal instead of wiping it.
 	managedID := "t2"
-	_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{HcTerminalID: &managedID})
+	_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram, HcTerminalID: &managedID})
 	require.NoError(t, err)
 	assert.Equal(t, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t2"}, server.state.Record.Agents[handle])
 	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
 	require.NoError(t, err)
 	assert.Equal(t, "t2", reopened.Record.Agents[handle].Terminal)
 
-	// A detached editor cannot claim the running managed Architect's role.
+	// A detached editor cannot claim the running managed Architect's role,
+	// and its refused attach writes nothing, so it can attach later.
 	credential, err := reopened.AgentCredential(handle)
 	require.NoError(t, err)
-	other, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{Client: new("codex")})
+	stateFiles := func() map[string][]byte {
+		t.Helper()
+		files := map[string][]byte{}
+		for _, name := range []string{"project.json", managedSessionsName} {
+			raw, err := os.ReadFile(filepath.Join(server.state.Dir, name))
+			require.NoError(t, err)
+			files[name] = raw
+		}
+		return files
+	}
+	beforeRefusal := stateFiles()
+	other, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram, Client: new("codex")})
 	require.ErrorContains(t, err, "The Architect is already running")
 	assert.Equal(t, "architect_active", errorName(err))
 	assert.Nil(t, other)
+	assert.Equal(t, beforeRefusal, stateFiles(), "a refused attach writes no state file")
 	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
 	require.NoError(t, err)
 	assert.Equal(t, managedID, reopened.Record.Agents[handle].Terminal)
@@ -619,7 +636,7 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	fakes.core.mu.Lock()
 	fakes.core.callErr = hc.ErrClosed
 	fakes.core.mu.Unlock()
-	other, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+	other, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 	require.Error(t, err)
 	assert.Equal(t, "team_unavailable", errorName(err))
 	assert.Nil(t, other)
@@ -631,7 +648,7 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	delete(fakes.core.terminals, managedID)
 	fakes.core.mu.Unlock()
 
-	attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+	attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 	require.NoError(t, err)
 	assert.Equal(t, handle, attached.Handle)
 	assert.False(t, attached.HasTerminal)
@@ -771,7 +788,8 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 
 		claudeClient := "claude"
 		_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{
-			Client: &claudeClient,
+			ProgramID: attachingProgram,
+			Client:    &claudeClient,
 		})
 		require.NoError(t, err)
 

@@ -20,7 +20,7 @@ export interface AddToBuildRequestBody {
 }
 
 export interface AgentBuildReportSubject {
-  current_assignment: boolean;
+  assignment: "current" | "earlier" | "unknown";
   service_key?: string;
   target_id: string;
 }
@@ -671,6 +671,8 @@ export interface ModuleFloorBlock {
 
 export type NewService = Record<string, never>;
 
+export type NoRecipient = Record<string, never>;
+
 export interface OpenDesignDocumentRequestBody {
   path: string;
   request_revision: string;
@@ -835,6 +837,10 @@ export interface RepairFileChange {
   category: "production" | "test" | "manifest";
   change: "added" | "modified" | "deleted";
   path: string;
+}
+
+export interface ReportedAgentActivity {
+  last_report: AgentReport;
 }
 
 export interface RepositoryDocumentCatalog {
@@ -1019,6 +1025,8 @@ export interface SetParallelBuilderLimitRequestBody {
 export interface SetTeamAgentChoiceRequestBody {
   choice: RoleAgentChoice;
 }
+
+export type SeveralRecipients = Record<string, never>;
 
 export interface SkepticDissentResponse {
   reason: string;
@@ -1580,6 +1588,7 @@ export interface TeamMessage {
   id: string;
   mentions: TeamMessageMention[];
   model?: string;
+  recipient: ({ "type": "one"; "value": string } | { "type": "several"; "value": SeveralRecipients } | { "type": "none"; "value": NoRecipient });
   reply_to?: number;
   sender: string;
   sender_role: "you" | "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup" | "service" | "peer";
@@ -1942,7 +1951,7 @@ export interface WorkspaceAdoption {
 
 export interface WorkspaceAgentActivity {
   handle: string;
-  state: ({ "type": "current"; "value": CurrentAgentActivity } | { "type": "idle"; "value": IdleAgentActivity } | { "type": "stopped"; "value": StoppedAgentActivity });
+  state: ({ "type": "current"; "value": CurrentAgentActivity } | { "type": "idle"; "value": IdleAgentActivity } | { "type": "reported"; "value": ReportedAgentActivity } | { "type": "stopped"; "value": StoppedAgentActivity });
 }
 
 export interface WorkspaceAgentRequest {
@@ -3309,11 +3318,16 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "target_id",
-      "current_assignment"
+      "assignment"
     ],
     "properties": {
-      "current_assignment": {
-        "type": "boolean"
+      "assignment": {
+        "type": "string",
+        "enum": [
+          "current",
+          "earlier",
+          "unknown"
+        ]
       },
       "service_key": {
         "type": "string"
@@ -7544,6 +7558,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "NoRecipient": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "OpenDesignDocumentRequestBody": {
     "type": "object",
     "required": [
@@ -8292,6 +8310,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "path": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ReportedAgentActivity": {
+    "type": "object",
+    "required": [
+      "last_report"
+    ],
+    "properties": {
+      "last_report": {
+        "$ref": "#/$defs/AgentReport"
       }
     },
     "additionalProperties": false
@@ -9304,6 +9334,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "$ref": "#/$defs/RoleAgentChoice"
       }
     },
+    "additionalProperties": false
+  },
+  "SeveralRecipients": {
+    "type": "object",
     "additionalProperties": false
   },
   "SkepticDissentResponse": {
@@ -11941,6 +11975,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "sender_role",
       "text",
       "mentions",
+      "recipient",
       "sent_at_ms"
     ],
     "properties": {
@@ -11955,6 +11990,68 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "model": {
         "type": "string"
+      },
+      "recipient": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "one"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "several"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/SeveralRecipients"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/NoRecipient"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       },
       "reply_to": {
         "type": "integer",
@@ -14588,6 +14685,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/IdleAgentActivity"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "reported"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ReportedAgentActivity"
               }
             },
             "additionalProperties": false

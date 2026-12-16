@@ -3717,9 +3717,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .activity-panel-state > span {
     grid-column: 2;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
     color: var(--muted);
     font: 450 12.5px/1.45 var(--font);
   }
@@ -10596,10 +10593,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .delivery-summary {
     font-weight: 600;
-  }
-  .delivery-detail {
-    color: var(--muted);
-    font-size: 12px;
   }
   .delivery-actions {
     display: flex;
@@ -37247,6 +37240,7 @@ return { subject, rows: rows.sort((a2, b3) => rowPriority(a2) - rowPriority(b3))
 function agentActivityTone(state) {
 if (state.type === "stopped") return "stopped";
 if (state.type === "idle") return "done";
+if (state.type === "reported") return "queued";
 if (agentActivityIsWorking(state)) return "working";
 switch (state.value.status) {
 case "waiting_to_open":
@@ -37268,9 +37262,23 @@ title: current >= 0 ? steps[current].title : headline,
 count: position === 0 ? void 0 : "".concat(position, " of ").concat(steps.length)
 };
 }
-function lastAgentReportLine(last, scope, changes = [], services) {
-if (last.type === "none") return;
-let report = last.value, subject = report.subject, where = "";
+function agentReportHistoryLine(state, scope, changes = [], services) {
+if (state.type === "reported") return agentReportLine(state.value.last_report, scope, changes, services);
+if (!(state.type !== "stopped" || state.value.last_report.type === "none"))
+return "Stopped \xB7 ".concat(agentReportLine(state.value.last_report.value, scope, changes, services));
+}
+function agentReportLine(report, scope, changes = [], services) {
+return "".concat(agentReportLabel(report, scope, changes, services), " \xB7 ").concat(agentReportStepLine(report));
+}
+function agentReportHeading(report, scope, checklist, changes = [], services) {
+return checklist && report.steps.length > 0 ? agentReportLabel(report, scope, changes, services) : agentReportLine(report, scope, changes, services);
+}
+function agentReportStepLine(report) {
+let step = agentReportStep(report), count3 = step.count === void 0 ? "" : " (".concat(step.count, ")");
+return "".concat(step.title ?? report.headline).concat(count3);
+}
+function agentReportLabel(report, scope, changes = [], services) {
+let subject = report.subject, where = "";
 switch (subject.type) {
 case "project":
 scope.type !== "project" && (where = " for the project");
@@ -37282,16 +37290,15 @@ where = request === void 0 ? " for an earlier request" : " for ".concat(request.
 }
 break;
 case "build": {
-let build = subject.value;
-if (scope.type !== "build" || scope.value !== build.target_id || !build.current_assignment) {
-let service = build.service_key === void 0 ? void 0 : services?.get(build.service_key), assignment = build.current_assignment ? "the build" : "an earlier build assignment";
+let build = subject.value, earlier = build.assignment === "earlier";
+if (scope.type !== "build" || scope.value !== build.target_id || earlier) {
+let service = build.service_key === void 0 ? void 0 : services?.get(build.service_key), assignment = earlier ? "an earlier build assignment" : "the build";
 where = service === void 0 ? " for ".concat(assignment) : " for ".concat(service, " in ").concat(assignment);
 }
 break;
 }
 }
-let step = agentReportStep(report), count3 = step.count === void 0 ? "" : " (".concat(step.count, ")");
-return "Stopped \xB7 Last report ".concat(formatShortDateTime(report.reported_at)).concat(where, " \xB7 ").concat(step.title ?? report.headline).concat(count3);
+return "Last report ".concat(formatShortDateTime(report.reported_at)).concat(where);
 }
 function rowPriority(row) {
 if (row.type === "agent") {
@@ -44687,17 +44694,12 @@ function teamMessageToRef(message) {
 return { channel: message.target, seq: message.seq, sent_at_ms: message.sent_at_ms };
 }
 function resolveAddressedRole(message, roles) {
-let roleMentions = message.mentions.filter((mention) => mention.role !== "you" && mention.role !== "service");
-if (roleMentions.length > 0) {
-for (let mention of roleMentions) {
-let byHandle = roles.find((role) => role.handle === mention.handle);
-if (byHandle !== void 0) return byHandle;
-let byRole = roles.find((role) => role.role === mention.role && (mention.service_key === void 0 || role.service_key === mention.service_key));
-if (byRole !== void 0) return byRole;
+let recipient = message.recipient;
+if (recipient.type === "one")
+return roles.find((role) => sameHandle(role.handle, recipient.value));
 }
-return;
-}
-return roles.find((role) => role.role === "guide");
+function sameHandle(a2, b3) {
+return a2.toLowerCase() === b3.toLowerCase();
 }
 function messageDeliveryStatus(messages, roles, channel, roleAttention = /* @__PURE__ */ new Map()) {
 if (roles.length === 0 || messages.length === 0) return;
@@ -44726,33 +44728,11 @@ break;
 }
 for (let i2 = latestUserIndex + 1; i2 < channelMessages.length; i2++) {
 let follow = channelMessages[i2];
-if (follow.sender_role === "service" || follow.sender_role === "you") continue;
-if ((follow.sender === agent.handle || follow.sender_role === agent.role && agent.service_key === void 0) && follow.reply_to === sent.seq)
+if (follow.reply_to === sent.seq && sameHandle(follow.sender, agent.handle))
 return;
 }
-let currentWork = agent.progress?.headline ?? agent.activity, blockedReason = roleAttentionKind(agent, roleAttention);
-if (!readByAgent) {
-if (blockedReason !== void 0)
-return { phase: "blocked", sent, agent, queuedCount, readByAgent: !1, blockedReason };
-if (agent.availability === "stopped" || agent.availability === "unknown")
-return { phase: "offline", sent, agent, queuedCount, readByAgent: !1 };
-switch (agent.state) {
-case "working":
-return { phase: "queued", sent, agent, queuedCount, currentWork, readByAgent: !1 };
-case "starting":
-return { phase: "waking", sent, agent, queuedCount, readByAgent: !1 };
-default:
-return { phase: "delivering", sent, agent, queuedCount, readByAgent: !1 };
-}
-}
-if (blockedReason !== void 0)
-return { phase: "blocked", sent, agent, queuedCount, readByAgent: !0, blockedReason };
-switch (agent.state) {
-case "working":
-return { phase: "working", sent, agent, queuedCount, currentWork, readByAgent: !0 };
-default:
-return { phase: "read", sent, agent, queuedCount, readByAgent: !0 };
-}
+let blockedReason = roleAttentionKind(agent, roleAttention);
+return readByAgent ? blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !0, blockedReason } : { phase: agent.state === "working" ? "working" : "read", sent, agent, queuedCount, readByAgent: !0 } : blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !1, blockedReason } : agent.availability === "stopped" || agent.availability === "unknown" ? { phase: "offline", sent, agent, queuedCount, readByAgent: !1 } : agent.state === "starting" ? { phase: "waking", sent, agent, queuedCount, readByAgent: !1 } : { phase: readSeq === void 0 ? "read_unknown" : "unread", sent, agent, queuedCount, readByAgent: !1 };
 }
 function contextualQuickPrompts(stage, hasWorkingAgent) {
 switch (stage) {
@@ -101318,11 +101298,16 @@ AgentBuildReportSubject: {
 type: "object",
 required: [
 "target_id",
-"current_assignment"
+"assignment"
 ],
 properties: {
-current_assignment: {
-type: "boolean"
+assignment: {
+type: "string",
+enum: [
+"current",
+"earlier",
+"unknown"
+]
 },
 service_key: {
 type: "string"
@@ -105553,6 +105538,10 @@ NewService: {
 type: "object",
 additionalProperties: !1
 },
+NoRecipient: {
+type: "object",
+additionalProperties: !1
+},
 OpenDesignDocumentRequestBody: {
 type: "object",
 required: [
@@ -106301,6 +106290,18 @@ enum: [
 },
 path: {
 type: "string"
+}
+},
+additionalProperties: !1
+},
+ReportedAgentActivity: {
+type: "object",
+required: [
+"last_report"
+],
+properties: {
+last_report: {
+$ref: "#/$defs/AgentReport"
 }
 },
 additionalProperties: !1
@@ -107313,6 +107314,10 @@ choice: {
 $ref: "#/$defs/RoleAgentChoice"
 }
 },
+additionalProperties: !1
+},
+SeveralRecipients: {
+type: "object",
 additionalProperties: !1
 },
 SkepticDissentResponse: {
@@ -109950,6 +109955,7 @@ required: [
 "sender_role",
 "text",
 "mentions",
+"recipient",
 "sent_at_ms"
 ],
 properties: {
@@ -109964,6 +109970,68 @@ $ref: "#/$defs/TeamMessageMention"
 },
 model: {
 type: "string"
+},
+recipient: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"one"
+]
+},
+value: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"several"
+]
+},
+value: {
+$ref: "#/$defs/SeveralRecipients"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"none"
+]
+},
+value: {
+$ref: "#/$defs/NoRecipient"
+}
+},
+additionalProperties: !1
+}
+]
 },
 reply_to: {
 type: "integer",
@@ -112611,6 +112679,25 @@ properties: {
 type: {
 type: "string",
 enum: [
+"reported"
+]
+},
+value: {
+$ref: "#/$defs/ReportedAgentActivity"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
 "stopped"
 ]
 },
@@ -114041,7 +114128,7 @@ moreWorking,
 ] });
 }
 function ActivityCard({ subjectID, title, role }) {
-let steps = role.steps ?? [], milestones = role.milestones ?? [], inProgress = steps.findIndex((step) => step.status === "in_progress"), done = steps.filter((step) => step.status === "done").length, current = inProgress >= 0 ? inProgress : Math.min(done, steps.length - 1), first = Math.max(0, Math.min(current - 1, steps.length - 3));
+let steps = role.steps ?? [], milestones = role.milestones ?? [], inProgress = steps.findIndex((step) => step.status === "in_progress"), done = steps.filter((step) => step.status === "done").length, current = inProgress >= 0 ? inProgress : Math.min(done, steps.length - 1), first = Math.max(0, Math.min(current - 1, steps.length - 3)), besideChecklist = steps.length > 0 && (role.working || role.checklistStatus !== void 0), state = role.delivery ?? role.summary;
 return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(
 "section",
 {
@@ -114058,19 +114145,19 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { className: "activity-panel-role-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("strong", { children: role.title }),
 role.subject ?? (title === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { title, children: title })),
-steps.length === 0 || !role.working && role.checklistStatus === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
+besideChecklist ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 "span",
 {
 className: "activity-panel-step-count",
 "data-checklist-status": role.checklistStatus !== void 0 || void 0,
 children: role.checklistStatus ?? "".concat(inProgress >= 0 ? inProgress + 1 : done, " of ").concat(steps.length, " steps")
 }
-)
+) : null
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "activity-panel-work", "data-composing": role.composer !== void 0 || void 0, children: [
-role.summary === void 0 || steps.length > 0 && (role.working || role.checklistStatus !== void 0) ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { className: "activity-panel-state", "data-agent": role.status !== void 0 || void 0, children: [
-role.summary,
-role.stateDetail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { children: role.stateDetail })
+state === void 0 || besideChecklist && role.delivery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { className: "activity-panel-state", "data-agent": role.status !== void 0 || void 0, children: [
+state,
+role.stateDetail === void 0 || besideChecklist ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { children: role.stateDetail })
 ] }),
 role.error ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { className: "workspace-error", role: "alert", children: role.error }) : null,
 steps.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("ol", { className: "activity-panel-checklist", "data-reported": "", "data-compact": role.message !== void 0 || steps.length > 6 || void 0, children: steps.map((step, index2) => /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(
@@ -115259,11 +115346,8 @@ change.change_id
 function selectStageActivity(address, workspace, selected, buildDetails, onBuild, disconnected, verdict) {
 let activity = disconnected ? [] : workspace.activity, { roles } = workspace.team, buildWork = buildStageWork(workspace.open_build?.target_progress, buildDetails, roles, activity), change = address.kind === "change" ? activity.find(({ subject }) => subject.type === "change" && subject.value === address.id) : void 0, displayed = new Set(onBuild ? buildWork?.displayed : void 0), guideWork;
 if (!onBuild && address.kind === "change" && selected?.brief.change_id === address.id && selected.newerProposal === void 0 && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && address.proposal?.walk === void 0 && address.proposal?.decision === void 0) {
-let role = roles.find(({ role: role2 }) => role2 === "guide"), actor = change?.work.map(({ actor: actor2 }) => actor2).find((item) => item.type === "agent" && item.value.handle === role?.handle);
-if (role !== void 0 && actor?.type === "agent" && actor.value.state.type === "current") {
-let { state } = actor.value;
-(agentActivityIsWorking(state) || state.value.status === "between_steps" || state.value.status === "waiting_to_open") && (guideWork = { role, state }, displayed.add(actor));
-}
+let role = roles.find(({ role: role2 }) => role2 === "guide"), actor = change?.work.map(({ actor: actor2 }) => actor2).find((item) => item.type === "agent" && item.value.handle === role?.handle), state = actor?.type === "agent" ? actor.value.state : void 0;
+role !== void 0 && change !== void 0 && actor !== void 0 && state !== void 0 && (state.type === "reported" || state.type === "current" && (agentActivityIsWorking(state) || state.value.status === "between_steps" || state.value.status === "waiting_to_open")) && (guideWork = { role, subject: change.subject, state }, displayed.add(actor));
 }
 if (!onBuild && address.kind === "change" && selected?.brief.change_id === address.id) {
 let receipt = address.proposal?.receipt;
@@ -115277,7 +115361,7 @@ let running = activity.find(({ subject }) => subject.type === "verification" && 
 for (let { actor } of running?.work ?? [])
 actor.type === "highbay" && actor.value === "verification_running" && displayed.add(actor);
 }
-let stageHandles = new Set(Array.from(displayed).flatMap((actor) => actor.type === "agent" && actor.value.state.type === "current" ? [actor.value.handle] : []));
+let stageHandles = new Set(Array.from(displayed).flatMap((actor) => actor.type === "agent" && (actor.value.state.type === "current" || actor.value.state.type === "reported") ? [actor.value.handle] : []));
 return {
 buildWork,
 guideWork,
@@ -118035,12 +118119,7 @@ let { state } = activity, restart = role === void 0 ? void 0 : agentActivityRest
 role,
 state,
 formatSenderName(role.role, role.service_key, serviceTitles)
-), working = agentActivityIsWorking(state), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy, lastReport = state.type === "stopped" ? lastAgentReportLine(
-state.value.last_report,
-targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID },
-[],
-serviceTitles
-) : void 0;
+), working = agentActivityIsWorking(state), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy, scope = targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID }, steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : void 0, lastReport = state.type === "reported" ? agentReportHeading(state.value.last_report, scope, !0, [], serviceTitles) : agentReportHistoryLine(state, scope, [], serviceTitles);
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_jsx_runtime53.Fragment, { children: [
 role === void 0 || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Button, { variant: "secondary", disabled, onClick: () => actions.message(role), children: "Message" }),
@@ -118056,8 +118135,8 @@ children: restart
 ) : null
 ] }),
 lastReport === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { className: "build-detail-note", children: lastReport }),
-state.type === "current" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(ProgressChecklist, { label, steps: state.value.steps, milestones: role?.milestones, animate: !offline && working }) : null,
-state.type === "current" || role?.milestones === void 0 || role.milestones.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(ProgressChecklist, { label, steps: [], milestones: role.milestones, animate: !offline && working }),
+steps === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(ProgressChecklist, { label, steps, milestones: role?.milestones, animate: !offline && working }),
+steps !== void 0 || role?.milestones === void 0 || role.milestones.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(ProgressChecklist, { label, steps: [], milestones: role.milestones, animate: !offline && working }),
 state.type === "stopped" || !role?.has_terminal || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
 Button,
 {
@@ -118302,28 +118381,28 @@ settled: !1
 });
 }
 for (let service of services) {
-let isAttention = !paused && (service.blocker !== void 0 || !service.checked && (service.attention === !0 || service.conflicts.length > 0)), isChecked = service.checked && !isAttention, isActive = !isChecked && !isAttention && !paused && (service.active ?? !0), status = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep = isActive ? buildWorkerStep(service.activity) : void 0;
+let isAttention = !paused && (service.blocker !== void 0 || !service.checked && (service.attention === !0 || service.conflicts.length > 0)), isChecked = service.checked && !isAttention, isActive = !isChecked && !isAttention && !paused && (service.active ?? !0), status = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep2 = isActive ? buildWorkerStep(service.activity) : void 0;
 rows.push({
 key: "service:".concat(service.id),
 kind: "service",
 title: service.title,
 summary: isChecked ? "Checked" : service.detail,
-currentStep,
+currentStep: currentStep2,
 status,
-pulse: currentStep !== void 0 && !offline,
+pulse: currentStep2 !== void 0 && !offline,
 settled: isChecked
 });
 }
 if (!preparing && testerStatus !== void 0) {
-let isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== void 0), isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active, status = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep = isActive ? buildWorkerStep(testerActivity) : void 0;
+let isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== void 0), isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active, status = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep2 = isActive ? buildWorkerStep(testerActivity) : void 0;
 rows.push({
 key: "tests",
 kind: "tests",
 title: "Acceptance tests",
 summary: testerStatus.ready ? "Tests accepted" : testerStatus.label,
-currentStep,
+currentStep: currentStep2,
 status,
-pulse: status === "active" && !offline && (currentStep !== void 0 || testerStatus.state === "reported"),
+pulse: status === "active" && !offline && (currentStep2 !== void 0 || testerStatus.state === "reported"),
 settled: testerStatus.ready
 });
 }
@@ -119432,6 +119511,7 @@ function UpdateBanner({
 available,
 progress,
 uiBuildChanged,
+readBlocked,
 selectedFileNames,
 disabled,
 onInstall,
@@ -119451,7 +119531,7 @@ message = "Highbay " + formatVersion(progress.version) + " is running. Reload wh
 else if (progress !== null)
 message = progress.message;
 else if (uiBuildChanged)
-message = "The workspace has updated. Reload when you are ready.";
+message = readBlocked ? "Highbay was updated. Reload this page to continue." : "The workspace has updated. Reload when you are ready.";
 else if (offerAvailable !== null) {
 let targetLabel = formatVersion(offerAvailable.latest_version);
 message = canAutoUpdate ? /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(import_jsx_runtime58.Fragment, { children: [
@@ -119553,16 +119633,16 @@ onStartRole,
 compact = !1,
 inChannel = !1
 }) {
-let { phase, agent, queuedCount, currentWork } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking"), countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", summary, detail;
+let { phase, agent, queuedCount } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking"), countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", summary;
 switch (phase) {
-case "queued":
-summary = "".concat(countPrefix, " \xB7 Waiting for ").concat(name), detail = currentWork !== void 0 ? "Busy: ".concat(currentWork, " \xB7 your message is waiting") : "".concat(name, " is busy \xB7 your message is waiting");
-break;
 case "waking":
 summary = "".concat(countPrefix, " \xB7 Starting the ").concat(name, "\u2026");
 break;
-case "delivering":
-summary = "".concat(countPrefix, " \xB7 Delivering to ").concat(name, "\u2026");
+case "unread":
+summary = "".concat(countPrefix, " \xB7 Waiting to be read");
+break;
+case "read_unknown":
+summary = "".concat(countPrefix, " \xB7 Read status unavailable");
 break;
 case "working":
 summary = "Read by ".concat(name, " \xB7 Working\u2026");
@@ -119589,10 +119669,7 @@ role: "status",
 "aria-live": "polite",
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("span", { className: "delivery-indicator", "aria-hidden": "true", children: phase === "read" ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Icon, { name: "check" }) : null }),
-/* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("span", { className: "delivery-copy", children: [
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("strong", { className: "delivery-summary", children: summary }),
-detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("span", { className: "delivery-detail", children: detail })
-] }),
+/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("span", { className: "delivery-copy", children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("strong", { className: "delivery-summary", children: summary }) }),
 /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("span", { className: "delivery-actions", children: [
 phase === "offline" && canStartRoleSession(agent) && onStartRole !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "secondary", onClick: () => onStartRole(agent), children: "Start ".concat(name) }) : null,
 compact && onOpenChannel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(LinkButton, { variant: "text", onClick: onOpenChannel, children: "Channel" }) : null
@@ -119678,7 +119755,7 @@ parsed !== void 0 && onRecipient(parsed);
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "ghost", "aria-label": "Close quick message", onClick: onClose, children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Icon, { name: "close" }) })
 ] })
 ] }),
-targetRole !== void 0 && working.has(targetRole.handle) ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "quick-message-busy", children: tracker?.phase === "queued" ? "Busy \xB7 your message is waiting" : "Busy right now \xB7 you can still leave a message" }) : null,
+targetRole !== void 0 && working.has(targetRole.handle) ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "quick-message-busy", children: "Busy right now \xB7 you can still leave a message" }) : null,
 words.trim() === "" && suggestions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "quick-message-chips", "aria-label": "Suggested prompts", children: suggestions.map((chip) => /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
 Button,
 {
@@ -122646,7 +122723,7 @@ return;
 function acknowledgeResult(runID) {
 setOpenedResult(runID), saveStoredValue(openedResultKey, runID);
 }
-let summaryRole = first?.role, summaryOnly = row !== void 0 && summaryRows.length === 1 && summaryRows[0].title === void 0 && summaryRole !== void 0 && summaryRole.title === row.title && (summaryRole.summary ?? "") === row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
+let summaryRole = first?.role, summaryOnly = row !== void 0 && summaryRows.length === 1 && summaryRows[0].title === void 0 && summaryRole !== void 0 && summaryRole.title === row.title && (summaryRole.delivery ?? summaryRole.summary ?? "") === row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
 return /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: row?.announcement }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("span", { className: "answer-handoff-dot", ref: handoffDot, "aria-hidden": "true" }),
@@ -122761,7 +122838,7 @@ id: "recovery",
 label: agents.state.restartingHandle === role.handle ? "Restarting\u2026" : restartLabel,
 disabled: disabled || agents.state.restartRole,
 onClick: () => void agents.restartTerminal(role)
-} : void 0, detail = state.type === "stopped" ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped" : state.type === "idle" ? "Finished" : {
+} : void 0, history = agentReportHistoryLine(state, subject, props.changes, serviceTitles), detail = state.type === "stopped" ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped" : state.type === "idle" ? "Finished" : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !1, props.changes, serviceTitles) : {
 starting: "Starting\u2026",
 waiting_to_open: "Waiting to open your request",
 reading: "Reading your request",
@@ -122775,13 +122852,13 @@ first_turn_without_tools: firstTurnWithoutTools(name),
 input: needsYouLabel
 }[state.value.status], tone = agentActivityTone(state), action = tone === "you" ? terminal : void 0, recovery = state.type === "stopped" ? restart ?? start : firstTurnRecovery || state.type === "current" && state.value.status === "error" ? restart : void 0, shelfAction = firstTurnRecovery && recovery !== void 0 && agents.state.restartingHandle !== role.handle ? { ...recovery, compact: { verb: "Restart", subject: name } } : recovery ?? action, sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
 waking: "Sent \xB7 Starting\u2026",
-queued: "Sent \xB7 Waiting for its turn",
+unread: "Sent \xB7 Waiting to be read",
+read_unknown: "Sent \xB7 Read status unavailable",
 offline: "Sent \xB7 Project channel is offline",
-delivering: "Sent \xB7 Waiting to be read",
 blocked: "Sent \xB7 Waiting to be read",
 working: "Sent \xB7 Waiting to be read",
 read: void 0
-}[delivery.phase] : void 0, step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), checklistStatus = state.type === "current" && state.value.status === "between_steps" && state.value.steps.length > 0 ? detail : void 0, lastReport = state.type === "stopped" ? lastAgentReportLine(state.value.last_report, subject, props.changes, serviceTitles) : void 0, message = latest === void 0 ? void 0 : {
+}[delivery.phase] : void 0, step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : [], checklistStatus = steps.length === 0 ? void 0 : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !0, props.changes, serviceTitles) : state.type === "current" && state.value.status === "between_steps" ? detail : void 0, message = latest === void 0 ? void 0 : {
 text: rewriteTeamMentions(channelMessageContent(latest.text).prose, latest.mentions, serviceTitles, singleServiceKey),
 onOpen: () => agents.focusChannelMessage(latest.id)
 }, compose = {
@@ -122793,10 +122870,12 @@ onClick: () => agents.openAgentMessage(workspace.team, role, latest)
 handle: role.handle,
 title: name,
 status: tone,
-summary: sent ?? detail,
-stateDetail: lastReport ?? pendingStep,
+summary: detail,
+delivery: sent,
+// History stays beside a delivery line, which takes the summary's place.
+stateDetail: state.type === "stopped" || state.type === "reported" && sent !== void 0 ? history : pendingStep,
 checklistStatus,
-steps: state.type === "current" ? state.value.steps : void 0,
+steps,
 milestones: role.milestones,
 message,
 working: tone === "working",
@@ -122921,7 +123000,7 @@ onReloadPage
 let copyUnsent = (0, import_react47.useRef)(null);
 return /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)(import_jsx_runtime71.Fragment, { children: [
 sessionStatus === "ended" ? /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(SessionEndedNotice, { unsavedLines, fileNames, copyButtonRef: copyUnsent }) : null,
-showReconnecting ? /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("div", { className: "recovery-banner recovery-stack", role: "status", children: [
+showReconnecting && !uiBuildChanged ? /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("div", { className: "recovery-banner recovery-stack", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("strong", { children: "Reconnecting to the Highbay server\u2026" }),
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("p", { children: "Actions are paused until the page catches up." })
 ] }) : null,
@@ -122953,6 +123032,7 @@ UpdateBanner,
 available: updateStatus2,
 progress: updateProgress,
 uiBuildChanged,
+readBlocked: showReconnecting,
 selectedFileNames,
 disabled,
 onInstall: onInstallUpdate,
@@ -123835,25 +123915,32 @@ source.read_at === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)
 
 var import_jsx_runtime73 = __toESM(require_jsx_runtime());
 function ArchitectWork({ work, showChecklist = !1, onMessage, onTerminal }) {
-let report = work.state.value, working = agentActivityIsWorking(work.state);
+let working = agentActivityIsWorking(work.state), steps = work.state.type === "reported" ? work.state.value.last_report.steps : work.state.value.steps;
 return /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("section", { className: "architect-work", "aria-label": "Architect activity", children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "architect-work-heading", children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(RoleAvatar, { role: "guide" }),
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("h2", { children: "Architect" }),
 onMessage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "secondary", disabled: onMessage.disabled, onClick: onMessage.open, children: "Message" })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { children: architectStep(report) }),
-showChecklist ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(ProgressChecklist, { steps: report.steps, milestones: work.role.milestones, label: "Architect checklist", animate: working }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { children: architectStep(work, showChecklist) }),
+showChecklist ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(ProgressChecklist, { steps, milestones: work.role.milestones, label: "Architect checklist", animate: working }) : null,
 onTerminal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "secondary", disabled: onTerminal.disabled, onClick: (event) => onTerminal.toggle(event.currentTarget), children: onTerminal.open ? "Close terminal" : "Open terminal" }) })
 ] });
 }
 function ArchitectWorkSummary({ work }) {
+let { state, subject } = work;
 return /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("p", { className: "architect-work-summary", children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("strong", { children: "Architect" }),
-/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { children: architectStep(work.state.value) })
+state.type === "reported" ? /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_jsx_runtime73.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { children: agentReportLabel(state.value.last_report, subject) }),
+/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { children: agentReportStepLine(state.value.last_report) })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { children: currentStep(state.value) })
 ] });
 }
-function architectStep(report) {
+function architectStep({ state, subject }, checklist) {
+return state.type === "reported" ? agentReportHeading(state.value.last_report, subject, checklist) : currentStep(state.value);
+}
+function currentStep(report) {
 let step = agentReportStep(report);
 if (step.count !== void 0 && step.title !== void 0) return "".concat(step.title, " \xB7 ").concat(step.count);
 switch (report.status) {
@@ -129122,6 +129209,7 @@ try {
 for (; !controller.signal.aborted && sessionCtrl.isActive() && !document.hidden; ) {
 if (workspace === null || reconnecting) {
 if (await refresh()) continue;
+sessionCtrl.probe();
 } else {
 let version2 = workspace.version, result = await request("wait_for_changes", { since: version2 }, controller.signal);
 if (result.ok) {
