@@ -6,8 +6,9 @@ import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyCho
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
-  currentServiceImports, isUnblockedNewWorkspace, needsAdoptionStrategy, needsServiceChoice,
-  resolveServiceSelection, resolveStrategySelection,
+  adoptionReadinessBadge, currentServiceImports, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
+  needsAdoptionStrategy, needsServiceChoice,
+  resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit,
   type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
 import type { WorkspaceAddress } from "./domain/journey";
@@ -17,7 +18,7 @@ import {
 import { canStartTestRepair, isActiveTestRepair } from "./domain/test-repair";
 import type {
   RepositoryMigration, SubmittedBrief, TeamRoleState,
-  TeamSnapshot, TestRepair, WorkspaceAdoption,
+  TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceChange,
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { DesignNoteDraft } from "./workspace-route";
@@ -33,12 +34,21 @@ export interface WorkspaceAdoptionCardsProps {
   workspaceAdoption: WorkspaceAdoption | undefined;
   testRepair: TestRepair | undefined;
   migration: RepositoryMigration | undefined;
+  designing?: readonly Pick<WorkspaceChange, "change_id" | "summary" | "state" | "action" | "delivery">[];
   roles: readonly TeamRoleState[];
   roleAttention: RoleAttentionMap;
   adoption: AdoptionController;
   disabled: boolean;
   primaryBaselineAction: boolean;
   options?: AdoptionCardsOptions;
+  startingSavedBrief?: boolean;
+  startSavedBriefMessage?: string | null;
+  onStartSavedBrief?: (
+    changeID: string,
+    commit: string,
+    service: AdoptionService | undefined,
+    strategy: AdoptionStrategy | undefined,
+  ) => void;
   onRetryArchitect?: (featureChangeID: string) => void;
   onOpenTerminal: (role: TeamRoleState) => void;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -70,12 +80,16 @@ export function WorkspaceAdoptionCards({
   workspaceAdoption,
   testRepair,
   migration,
+  designing,
   roles,
   roleAttention,
   adoption,
   disabled,
   primaryBaselineAction,
   options,
+  startingSavedBrief,
+  startSavedBriefMessage,
+  onStartSavedBrief,
   onRetryArchitect,
   onOpenTerminal,
   onNavigate,
@@ -85,11 +99,50 @@ export function WorkspaceAdoptionCards({
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption) &&
     !(activeRepair !== undefined && activeRepair.reason.type !== "failed_baseline" &&
       workspaceAdoption.next_action === "prepare_dependency_update");
+  const migrationCheckAction = migration?.state === "waiting_for_baseline"
+    ? serviceCheckStep(workspaceAdoption)
+    : undefined;
+  const migrationCheck = migrationCheckAction !== undefined ? workspaceAdoption : undefined;
+  const migrationReviewInBrief = migration?.state === "unowned_files" &&
+    workspaceAdoption?.next_action === "review_service_imports";
   const showMigrationPanel = migration !== undefined &&
-    !(options?.inFeatureBrief && migration.state === "restart");
+    !(options?.inFeatureBrief && (migration.state === "restart" || migrationCheck !== undefined ||
+      migrationReviewInBrief || (migration.state === "ready" && migration.migration_commit === undefined)));
   if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel) return null;
   const repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal);
   const cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal);
+  const serviceCheckCommit = workspaceAdoption?.repository.commit;
+  const serviceCheckBrief = workspaceAdoption !== undefined && hasServiceCheck(workspaceAdoption) &&
+    serviceCheckCommit !== undefined
+    ? designing?.find((item) =>
+      item.state !== "proposal" && item.delivery?.commit === serviceCheckCommit &&
+      (migration === undefined || item.change_id === migration.feature_change_id))
+    : undefined;
+  const onRetryServiceCheck = onStartSavedBrief !== undefined && serviceCheckCommit !== undefined &&
+    (serviceCheckBrief !== undefined ? serviceCheckBrief.action === "start" : migration !== undefined)
+    ? () => {
+      const id = serviceCheckBrief?.change_id ?? migration?.feature_change_id;
+      if (id !== undefined) {
+        onStartSavedBrief(
+          id,
+          serviceCheckCommit,
+          serviceCheckBrief?.delivery?.service,
+          migration !== undefined ? undefined : serviceCheckBrief?.delivery?.strategy,
+        );
+      }
+    }
+    : undefined;
+  const checkedCommit = shortCommit(migrationCheck?.baseline?.commit);
+  const homeServiceAction = !options?.inFeatureBrief && migration === undefined &&
+    workspaceAdoption?.next_action === "retry_service_imports"
+    ? {
+      brief: serviceCheckBrief,
+      starting: startingSavedBrief,
+      error: startSavedBriefMessage,
+      onRetry: onRetryServiceCheck,
+      onNavigate,
+    }
+    : undefined;
   return (
     <>
       {activeRepair === undefined ? null : (
@@ -118,6 +171,18 @@ export function WorkspaceAdoptionCards({
           error={adoption.state.cleanup.error}
           confirmedKey={adoption.state.confirmedCleanupKey}
           baselineFailed={workspaceAdoption?.next_action === "fix_tests"}
+          serviceCheck={migrationCheck === undefined || migrationCheckAction === undefined || checkedCommit === undefined
+            ? undefined
+            : {
+              ...adoptionReadinessBadge(migrationCheck),
+              action: migrationCheckAction,
+              summary: `Tests passed on commit ${checkedCommit}. Your request stays saved while you check its service boundaries.`,
+              failure: migrationCheck.import_check_failure?.message,
+              notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
+              starting: startingSavedBrief,
+              retryError: startSavedBriefMessage,
+              onRetry: onRetryServiceCheck,
+            }}
           inFeatureBrief={options?.inFeatureBrief}
           placement={options?.placement}
           attentionTerminal={cleanupAttention}
@@ -146,6 +211,7 @@ export function WorkspaceAdoptionCards({
           primaryBaselineAction={primaryBaselineAction}
           hideServiceNotice={options?.hideServiceNotice}
           requestSaved={options?.requestSaved}
+          serviceCheckAction={homeServiceAction}
           outputOpen={adoption.state.output.open && adoption.state.output.opID === workspaceAdoption.baseline?.op_id}
           placement={options?.placement}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
@@ -212,16 +278,21 @@ export function WorkspaceBriefStage({
   const postMigrationReady = migrationForBrief?.state === "ready" && migrationForBrief.feature_commit !== undefined;
   const migrationRestart = migrationForBrief?.state === "restart";
   const currentCommit = postMigrationReady ? migrationForBrief.feature_commit : workspaceAdoption?.repository.commit;
-  const showSavedStrategy = !postMigrationReady && !migrationRestart && brief.action === "start" &&
+  const serviceStep = postMigrationReady ? undefined : serviceCheckStep(workspaceAdoption);
+  // Retrying the check cannot change an already accepted service or start a second migration.
+  const savedScope = serviceStep !== undefined &&
+    (brief.delivery?.commit === currentCommit || migrationForBrief !== undefined) ? brief.delivery : undefined;
+  const showSavedStrategy = savedScope === undefined && !postMigrationReady && !migrationRestart && brief.action === "start" &&
     needsAdoptionStrategy(workspaceAdoption);
   const chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy;
-  const resolvedSavedStrategy = showSavedStrategy ? resolveStrategySelection(chosenSavedStrategy) : undefined;
-  const showSavedService = !postMigrationReady && brief.action === "start" && workspaceAdoption !== undefined &&
+  const resolvedSavedStrategy = showSavedStrategy ? resolveStrategySelection(chosenSavedStrategy)
+    : migrationForBrief === undefined ? savedScope?.strategy : undefined;
+  const showSavedService = savedScope === undefined && !postMigrationReady && brief.action === "start" && workspaceAdoption !== undefined &&
     needsServiceChoice(workspaceAdoption);
   const chosenSavedService = savedServiceChoices[changeID] ?? brief.delivery?.service;
   const resolvedSavedService = showSavedService && workspaceAdoption !== undefined
     ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService)
-    : undefined;
+    : savedScope?.service;
   const canStartSaved = brief.action === "start" && currentCommit !== undefined;
   const review = canStartSaved && !postMigrationReady && !migrationRestart && workspaceAdoption?.next_action === "review_service_imports"
     ? currentServiceImports(workspaceAdoption) : undefined;
@@ -296,11 +367,15 @@ export function WorkspaceBriefStage({
       sending={waking}
       message={wakeMessage}
       startingSaved={startingSavedBrief}
-      startSavedLabel={migrationRestart
-        ? "Restart migration"
-        : resolvedSavedStrategy === "migrate_first"
-          ? "Start migration"
-          : "Start designing"}
+      startSavedLabel={savedScope !== undefined && serviceStep === "retry_service_imports"
+        ? "Retry boundary check"
+        : migrationForBrief !== undefined && serviceStep === "prepare_service_imports"
+          ? "Check service boundaries"
+          : migrationRestart
+            ? "Restart migration"
+            : (!postMigrationReady && migrationForBrief !== undefined) || resolvedSavedStrategy === "migrate_first"
+              ? "Start migration"
+              : "Start designing"}
       startSavedMessage={startSavedBriefMessage}
       activeNote={activeNote}
       sendingNote={sendingNote}
@@ -312,6 +387,7 @@ export function WorkspaceBriefStage({
       onDraftNote={onDraftNote}
       onCancelNote={onCancelNote}
       onSendNote={onSendNote}
+      onRefresh={onRefresh}
     />
   );
 }

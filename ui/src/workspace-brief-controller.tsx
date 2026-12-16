@@ -6,7 +6,7 @@ import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { Button, LaunchChoicesBox } from "./ui";
 import {
-  adoptionBlocksStart, canStartRepositoryBrief, currentServiceImports, needsAdoptionStrategy,
+  adoptionBlocksStart, canStartRepositoryBrief, currentServiceImports, designStartNotice, hasServiceCheck, needsAdoptionStrategy,
   needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
   shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
 } from "./domain/adoption";
@@ -89,10 +89,10 @@ export function createBriefController(host: BriefControllerHost) {
     host.announceStatus(
       brief.delivery?.strategy === "migrate_first"
         ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
-        : brief.delivery?.state === "queued"
+        : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
           ? adoption?.next_action === "fix_tests"
             ? "Request saved — fix the failing baseline tests and commit before starting design."
-            : "Request saved — running baseline checks before notifying the Architect."
+            : "Request saved. Highbay checks this commit before notifying the Architect."
           : "Request saved.",
     );
     host.onBriefAccepted(brief);
@@ -136,15 +136,16 @@ export function createBriefController(host: BriefControllerHost) {
     }
   }
 
-  async function submitDraft(decision?: { commit: string; strategy: BoundaryChoice }) {
+  async function submitDraft(shown: WorkspaceAdoption | undefined, decision?: BoundaryChoice) {
     if (action !== null || !host.canAct()) return;
     const adoption = host.getAdoption();
-    if (!state.draft.attempted && adoptionBlocksStart(adoption)) return;
-    // A shortcut or a click rendered for an earlier commit cannot answer
-    // this review. Checking a previous submission never makes a new choice.
-    if (!state.draft.attempted && (adoption?.next_action === "review_service_imports"
-      ? decision === undefined || decision.commit !== adoption.repository.commit
-      : decision !== undefined)) return;
+    // Only authorize the commit and action shown with this button. Checking
+    // a previous submission never starts design or answers a review.
+    if (!state.draft.attempted && (
+      adoptionBlocksStart(adoption) || shown?.repository.commit !== adoption?.repository.commit ||
+      shown?.next_action !== adoption?.next_action ||
+      (adoption?.next_action === "review_service_imports") !== (decision !== undefined)
+    )) return;
     action = state.draft.attempted ? "check" : "submit";
     state.draftMessage = null;
     host.render();
@@ -173,7 +174,7 @@ export function createBriefController(host: BriefControllerHost) {
       const service = useAdoptionStart && adoption !== undefined && needsServiceChoice(adoption)
         ? resolveServiceSelection(adoption.repository.main_packages, state.draft.service)
         : undefined;
-      const strategy = decision?.strategy ?? (useAdoptionStart && needsAdoptionStrategy(adoption)
+      const strategy = decision ?? (useAdoptionStart && needsAdoptionStrategy(adoption)
         ? resolveStrategySelection(state.draft.strategy)
         : undefined);
       const attempt = markAttempted(true);
@@ -221,7 +222,9 @@ export function createBriefController(host: BriefControllerHost) {
       return;
     }
     const short = shortCommit(commit) ?? commit;
-    host.announceStatus(strategy === "migrate_first"
+    host.announceStatus(result.result.delivery?.state === "queued"
+      ? `Request saved for commit ${short}.`
+      : strategy === "migrate_first"
       ? `Started migration for commit ${short}. Your request stays queued.`
       : `Started design for commit ${short}.`);
     host.onBriefUpdated(result.result);
@@ -254,6 +257,9 @@ export function createBriefController(host: BriefControllerHost) {
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
     const selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : undefined;
     const repoCommitShort = shortCommit(adoption?.repository.commit);
+    const startNotice = state.draft.attempted
+      ? undefined
+      : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" });
     const unavailableChoice = !state.draft.attempted && launch.unavailableRole !== undefined && launch.agents.length > 0
       ? `Choose an installed client for the ${ROLE_TITLES[launch.unavailableRole]} in Design agents.`
       : undefined;
@@ -265,8 +271,10 @@ export function createBriefController(host: BriefControllerHost) {
         ? selectedStrategy === "migrate_first"
           ? adoption?.next_action === "fix_tests"
             ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it."
-            : `Saves your request, checks commit ${repoCommitShort}, and migrates existing behavior to the Golden Path first.`
-          : adoption?.next_action === "run_baseline"
+            : startNotice === undefined
+              ? `Saves your request, checks commit ${repoCommitShort}, and migrates existing behavior to the Golden Path first.`
+              : undefined
+          : adoption?.next_action === "run_baseline" && startNotice === undefined
             ? "Highbay runs your existing tests first."
             : adoption?.next_action === "fix_tests"
               ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit."
@@ -280,11 +288,12 @@ export function createBriefController(host: BriefControllerHost) {
         disabled={disabled || (!state.draft.attempted && (launch.unavailableRole !== undefined || blocked))}
         architect={architect}
         submitLabel={selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
+        startNotice={startNotice}
         submitHint={submitHint}
         reviewActions={review === undefined ? undefined : (inactive) => (
           <ServiceBoundaryReview review={review} disabled={inactive} outputOpen={openOutputID === review.baseline.op_id}
             onOpenOutput={host.openOutput}
-            onChoose={(strategy) => void submitDraft({ commit: review.baseline.commit, strategy })} />
+            onChoose={(strategy) => void submitDraft(adoption, strategy)} />
         )}
         strategySelector={showStrategyChoice ? (
           <StrategyChoiceSection
@@ -333,7 +342,7 @@ export function createBriefController(host: BriefControllerHost) {
           state.files = next;
           editDraft({ ...state.draft, fileNames: [...next.map((file) => file.name), ...missingNames] });
         }}
-        onSubmit={() => void submitDraft()}
+        onSubmit={() => void submitDraft(adoption)}
       />
     );
   }

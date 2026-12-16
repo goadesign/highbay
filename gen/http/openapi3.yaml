@@ -677,7 +677,9 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: review_service_imports
+                                    import_check_failure:
+                                        message: f
+                                    next_action: send_request
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -1663,7 +1665,9 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: review_service_imports
+                                    import_check_failure:
+                                        message: f
+                                    next_action: send_request
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -8291,7 +8295,9 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: review_service_imports
+                                    import_check_failure:
+                                        message: f
+                                    next_action: send_request
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -12333,7 +12339,9 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: review_service_imports
+                                    import_check_failure:
+                                        message: f
+                                    next_action: send_request
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -12711,7 +12719,9 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: review_service_imports
+                                    import_check_failure:
+                                        message: f
+                                    next_action: send_request
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -15955,7 +15965,9 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: review_service_imports
+                                    import_check_failure:
+                                        message: f
+                                    next_action: send_request
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -26806,7 +26818,7 @@ paths:
             tags:
                 - highbay
             summary: run_baseline_check highbay
-            description: Start or rejoin a baseline check for the selected module and observed commit. The server keeps running the check if the browser disconnects. Read the workspace for progress and the outcome.
+            description: Start or rejoin a baseline check for the selected module and observed commit. The server runs tests in Docker and reads any committed service inventory without evaluating the design. Read the workspace for progress and the outcome, even after disconnecting.
             operationId: highbay#run_baseline_check
             requestBody:
                 description: Request body for run_baseline_check.
@@ -26900,7 +26912,7 @@ paths:
             tags:
                 - highbay
             summary: start_repository_brief highbay
-            description: Save the owner's brief and attachments with the observed Go commit and any required service selection. The project server starts or joins that module's baseline and notifies the Architect after it passes. Repeating the submission key with the same words, files, commit, and service returns the saved brief.
+            description: Save the owner's request for the observed commit and start or join its baseline. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. The Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, and choices returns the saved brief.
             operationId: highbay#start_repository_brief
             requestBody:
                 description: Request body for start_repository_brief.
@@ -27077,7 +27089,7 @@ paths:
             tags:
                 - highbay
             summary: start_saved_repository_brief highbay
-            description: Start design for a saved request or choose a newer commit before its first proposal. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.
+            description: Start design for a saved request, retry a failed service check, or choose a newer commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.
             operationId: highbay#start_saved_repository_brief
             parameters:
                 - name: change_id
@@ -29471,7 +29483,9 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: review_service_imports
+                                    import_check_failure:
+                                        message: f
+                                    next_action: send_request
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -31873,7 +31887,9 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
-                    next_action: review_service_imports
+                    import_check_failure:
+                        message: f
+                    next_action: send_request
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -32588,7 +32604,9 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
-                    next_action: review_service_imports
+                    import_check_failure:
+                        message: f
+                    next_action: send_request
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -33019,7 +33037,7 @@ components:
                 action:
                     type: string
                     description: The workspace next step from the brief's adoption.
-                    example: review_service_imports
+                    example: send_request
                     enum:
                         - write_request
                         - resolve_findings
@@ -33027,11 +33045,14 @@ components:
                         - wait_for_baseline
                         - fix_tests
                         - prepare_dependency_update
+                        - prepare_service_imports
+                        - checking_service_imports
+                        - retry_service_imports
                         - review_service_imports
                         - send_request
             description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
             example:
-                action: review_service_imports
+                action: send_request
             required:
                 - action
         BrowserLinkResponseBody:
@@ -49725,6 +49746,19 @@ components:
             required:
                 - count
                 - file
+        ServiceImportCheckFailure:
+            type: object
+            properties:
+                message:
+                    type: string
+                    description: What prevented the check and what the project owner can do before trying again.
+                    example: f
+                    minLength: 1
+            description: Highbay could not check the services in the committed design. The passing test result remains valid.
+            example:
+                message: f
+            required:
+                - message
         ServiceImportGroup:
             type: object
             properties:
@@ -74118,10 +74152,12 @@ components:
             properties:
                 baseline:
                     $ref: '#/components/schemas/BaselineCheck'
+                import_check_failure:
+                    $ref: '#/components/schemas/ServiceImportCheckFailure'
                 next_action:
                     type: string
                     description: The one next step for this workspace, derived by the server from the inspection and baseline.
-                    example: review_service_imports
+                    example: send_request
                     enum:
                         - write_request
                         - resolve_findings
@@ -74129,6 +74165,9 @@ components:
                         - wait_for_baseline
                         - fix_tests
                         - prepare_dependency_update
+                        - prepare_service_imports
+                        - checking_service_imports
+                        - retry_service_imports
                         - review_service_imports
                         - send_request
                 repository:
@@ -74143,7 +74182,9 @@ components:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next_action: review_service_imports
+                import_check_failure:
+                    message: f
+                next_action: send_request
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -75206,7 +75247,9 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
-                    next_action: review_service_imports
+                    import_check_failure:
+                        message: f
+                    next_action: send_request
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9

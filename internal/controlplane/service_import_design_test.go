@@ -1,0 +1,160 @@
+// This file exercises the authority to evaluate a committed service design.
+package controlplane
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/verify/candidate"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestRepositoryBriefChecksUnindexedDesign uses real generation and a fake
+// Docker daemon. The first host evaluation records itself and fails. Only an
+// owner retry can complete the check, and it must read the original commit.
+func TestRepositoryBriefChecksUnindexedDesign(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the staged Go generator")
+	}
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	repo := realTempDir(t)
+	first := filepath.Join(t.TempDir(), "first-evaluation")
+	const sensitive = "fixture-sensitive-inventory-output"
+	files := studioTwoServiceModule(t)
+	files["design/probe.go"] = fmt.Sprintf(`package design
+import "os"
+func init() {
+	if err := os.Mkdir(%q, 0700); err == nil { panic(%q) }
+}
+`, first, sensitive)
+	const source = "services/legacy/handler_test.go"
+	files[source] = "package legacy\n"
+	writeWorkspaceFiles(t, repo, files)
+	require.NoError(t, initCommittedFixtureGit(repo))
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	team := testTeamBinding()
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
+	}
+	cp := newControlPlane(t, opts)
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, CallerID: "guide", Kind: CallerGuide})
+	check, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Equal(t, "passed", view.Adoption.Baseline.State)
+	require.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), view.Adoption.NextAction)
+	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add health reports."})
+	require.NoError(t, err)
+	assert.Equal(t, "person", brief.NextAction.Actor)
+	assert.ErrorContains(t, cp.SendBriefToArchitect(user, &genhighbay.SendBriefToArchitectPayload{
+		ChangeID: brief.ChangeID,
+	}), "finish repository setup")
+	assert.NoDirExists(t, first)
+
+	// An older server stored a pass without distinguishing an unindexed
+	// design from a project with no design. Its queued request has no
+	// permission to run the design, even after Highbay checks the old commit.
+	stored, found, err := cp.cards.loadBrief(brief.ChangeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	stored.Delivery = queuedRepositoryDelivery(commit, genhighbay.AdoptionService{})
+	require.NoError(t, cp.cards.replaceBriefManifest(stored))
+	saved, err := cp.cards.loadAdoption()
+	require.NoError(t, err)
+	saved.ImportScan = "no_inventory"
+	operationDir := filepath.Join(cp.checkWorkDir, check.OpID)
+	require.NoError(t, (serviceImportScan{Outcome: saved.ImportScan}).save(operationDir))
+	require.NoError(t, cp.cards.saveAdoption(saved))
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, opts)
+	cp.work.wait(checkWork)
+	reopened, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), reopened.Adoption.NextAction)
+	assert.Equal(t, view.Adoption.Baseline, reopened.Adoption.Baseline)
+	scan, err := readServiceImports(operationDir)
+	require.NoError(t, err)
+	assert.Equal(t, needsDesignInventory, scan.Outcome)
+	assert.NoDirExists(t, first)
+	assert.NotContains(t, team.Service.(*teamServiceFixture).calls, "wake:"+brief.ChangeID)
+	// Another module's permission at the same commit cannot start generation.
+	_, target, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	other := target
+	other.Inode++
+	stored.Delivery.DesignTarget = &other
+	require.NoError(t, cp.cards.replaceBriefManifest(stored))
+	cp.advanceRepositoryBriefs(user, commit)
+	cp.work.wait(checkWork)
+	assert.NoDirExists(t, first)
+
+	// A browser disconnect does not cancel the accepted check. An
+	// uncommitted fix cannot make the existing finding disappear.
+	require.NoError(t, os.Remove(filepath.Join(repo, source)))
+	request := &genhighbay.StartSavedRepositoryBriefPayload{ChangeID: brief.ChangeID, Commit: commit}
+	browser, cancel := context.WithCancel(user)
+	_, err = cp.StartSavedRepositoryBrief(browser, request)
+	cancel()
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	require.DirExists(t, first)
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, opts)
+	cp.work.wait(checkWork)
+	failed, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.WorkspaceNextAction("retry_service_imports"), failed.Adoption.NextAction)
+	require.NotNil(t, failed.Adoption.ImportCheckFailure)
+	assert.Contains(t, failed.Adoption.ImportCheckFailure.Message, "evaluating the design and generating files")
+	assert.Contains(t, failed.Adoption.ImportCheckFailure.Message, "retry")
+	assert.NotContains(t, failed.Adoption.ImportCheckFailure.Message, "panic")
+	assert.NotContains(t, failed.Adoption.ImportCheckFailure.Message, sensitive)
+	assert.NotContains(t, failed.Adoption.ImportCheckFailure.Message, first)
+	assert.Equal(t, view.Adoption.Baseline, failed.Adoption.Baseline)
+	adoptionTestGit(t, repo, "switch", "-c", "other")
+	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "New commit")
+	_, err = cp.StartSavedRepositoryBrief(user, request)
+	require.ErrorContains(t, err, "workspace commit changed")
+	adoptionTestGit(t, repo, "switch", "-")
+	retry, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.BriefAction("start"), retry.Action)
+	action, err := cp.NextArchitectTask(guide)
+	require.NoError(t, err)
+	assert.Empty(t, action)
+
+	_, err = cp.StartSavedRepositoryBrief(user, request)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	ready, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Nil(t, ready.Adoption.ImportCheckFailure)
+	require.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), ready.Adoption.NextAction)
+	require.NotNil(t, ready.Adoption.ServiceImports)
+	assert.Equal(t, 1, ready.Adoption.ServiceImports.Total)
+	out, err := cp.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{OpID: &check.OpID})
+	require.NoError(t, err)
+	assert.Contains(t, out.Text, source)
+	assert.NoFileExists(t, filepath.Join(repo, importguard.InventoryPath))
+	assert.Len(t, daemon.createdContainers(), 2)
+	teamCalls := team.Service.(*teamServiceFixture)
+	assert.NotContains(t, teamCalls.calls, "wake:"+brief.ChangeID)
+	request.Strategy = new(genhighbay.RepositoryStrategy("leave_as_is"))
+	_, err = cp.StartSavedRepositoryBrief(user, request)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	assert.Equal(t, 1, slicesCount(teamCalls.calls, "wake:"+brief.ChangeID))
+}

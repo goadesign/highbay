@@ -81,13 +81,20 @@ observed repository class, module path, commit, and any readiness findings:
   example, the update shows the owning declaration so the agent can correct it
   on the same branch. Review the diff, design check, and test results before
   choosing **Approve and merge**.
-- **Baseline tests** run `GOWORK=off go test ./...` against an immutable copy of
-  the observed commit inside the project server. The check can
-  [prepare commands that the tests require](REFERENCE.md#test-commands) before
-  it runs them offline. You can select **Check baseline
-  tests** before writing a request (which wakes nothing), or write your request
-  and select **Start designing** to save it, run or join that commit's baseline
-  check, and have the server notify the Architect automatically once tests pass.
+- **Check baseline tests** runs `GOWORK=off go test ./...` in Docker on a copy
+  of the selected commit. Highbay can [prepare commands the tests require](REFERENCE.md#test-commands)
+  before running them offline. You can check the tests before writing a request.
+  This action does not run the design on your computer or wake the Architect.
+- **Start designing** saves your request and files and runs or joins the
+  baseline tests. Highbay checks service boundaries using the committed list
+  of services and allowed imports (`gen/highbay_imports.json`). If an existing
+  Goa system design has no such list, starting design authorizes Highbay to
+  run that commit's design code **on your computer with your file and network
+  access** after the tests pass. The same applies to **Start migration**.
+  Highbay generates the list in a temporary copy. If the check fails, open
+  the saved request and select **Retry boundary check** to try the same commit
+  again. If you changed the design, commit the fix and start on the new commit.
+  Highbay contacts the Architect once the checks and any review are complete.
 - When you start designing in a project that has no test module or configured
   evaluator, Highbay prepares `eval/` in the Architect's draft. Highbay
   resolves the test module's dependencies when it checks the design, and the
@@ -102,11 +109,14 @@ observed repository class, module path, commit, and any readiness findings:
   separate migration preserving existing behavior on the Golden Path
   (if a baseline test repair lands a newer passing commit on that branch before
   the migration opens, Discover offers **Restart migration** on the new commit
-  while keeping your request queued). If the baseline finds Go files that no
-  service in your design owns, the migration waits: your request stays saved,
-  and Discover shows those files with **Leave existing as is and start
-  design**. Giving each file a service and committing makes the migration
-  possible again. On a Golden Path project, a newer passing commit with no
+  while keeping your request queued). If the boundary check finds Go files that no
+  service in your design owns, the migration waits. Your request stays saved,
+  and Discover shows an example file and offers **Leave existing as is and
+  start design**. To continue with migration, move each file into a service or
+  delete it, commit, and select **Check commit**. If the passing commit needs
+  a service inventory, choose **Check service boundaries** on the saved
+  request. That check leaves your request saved so you can decide what to do
+  with the result. On a Golden Path project, a newer passing commit with no
   service boundary exceptions left needs no migration: Discover shows **Ready
   for feature**, and **Start designing** sends the same saved request to the
   Architect on that commit.
@@ -142,15 +152,14 @@ observed repository class, module path, commit, and any readiness findings:
   If a repair check stops during testing, Discover shows the package failures
   Go confirmed and keeps the saved output. Approval stays unavailable until
   both checks finish.
-- **Service boundary exceptions:** When baseline tests or an approved test
-  repair pass on a commit whose committed `gen/highbay_imports.json` reports
-  existing service-source violations, Discover pauses before waking the
+- **Service boundary exceptions:** When the checked code violates a service
+  boundary policy, Discover pauses before waking the
   Architect and shows **Service boundary exceptions** (**Review boundaries** on
   a draft, or **Review existing service boundaries** on an already saved
   request). Each policy group shows how many findings matched alongside the
   first affected file and detail. Select **View all _N_ exceptions** (**View 1
   exception** for a single finding, or **View check output**) to read every
-  `Service import` line recorded ahead of the Go test logs, or **See which
+  `Service import` line in the check output, or **See which
   policies Highbay enforces** to open
   [Policies Highbay enforces](POLICIES.md#service-imports-and-clients). Choose
   **Migrate boundaries first** to keep your feature request queued while the
@@ -158,12 +167,12 @@ observed repository class, module path, commit, and any readiness findings:
   it only when every finding is in a file a designed service owns; otherwise it
   says how many files no service owns and how to make a migration possible. Or
   choose **Leave existing as is and start design** to keep only those exact reviewed
-  service-source occurrences (`N boundary exceptions kept` on **Your request**)
+  service-source occurrences (`N boundary exceptions kept at start` on **Your request**)
   while Highbay blocks new or moved imports, edits to files refused as a whole
   by location, and client signature, external mock, missing-client, or local
   `replace` violations. A build cannot bring back an import missing from its
-  starting commit. Fresh projects and repositories without a
-  committed `gen/highbay_imports.json` always run strict checks with no
+  starting commit. Fresh projects and modules with neither a service
+  inventory nor a system design to generate one enforce the rules with no
   exceptions. If the repository moves to a new commit before the first
   proposal, reopen the request in Discover to check and confirm the new commit.
 

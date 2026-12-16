@@ -266,6 +266,39 @@ test("the Work brief shows and submits saved Models choices until the person ove
   assert.equal(composer().strategySelector, undefined, "another tab already settled this commit");
   await submit();
   assert.equal(calls[5].payload.strategy, undefined);
+  assert.equal(composer().startNotice, undefined);
+  const earlierStart = composer().onSubmit;
+  host.getAdoption = () => ({
+    repository: { ...adoption.repository, class: "go", commit: "b".repeat(40) }, next_action: "run_baseline",
+  });
+  earlierStart();
+  await new Promise(setImmediate);
+  assert.equal(calls.length, 6, "a previous Start cannot authorize code from a newer commit");
+  assert.equal(composer().startNotice, undefined, "a plain Go baseline never triggers a design evaluation");
+
+  // A baseline can finish before or after the owner starts design. Both
+  // paths disclose the host check and bind the request to the observed commit.
+  for (const next_action of ["run_baseline", "wait_for_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports"]) {
+    host.getAdoption = () => ({
+      repository: adoption.repository, next_action,
+      baseline: next_action === "run_baseline" ? undefined
+        : next_action === "wait_for_baseline" ? { ...adoption.baseline, state: "running" } : adoption.baseline,
+      import_check_failure: next_action === "retry_service_imports" ? { message: "Fix the design." } : undefined,
+    });
+    assert.match(composer().startNotice, /your file and network access/);
+    if (next_action === "run_baseline") assert.match(composer().startNotice, /Docker/);
+    const count = calls.length;
+    await submit();
+    assert.equal(calls.length, count + 1);
+    assert.equal(calls.at(-1).operation, "start_repository_brief");
+    assert.equal(calls.at(-1).payload.commit, adoption.repository.commit);
+  }
+  // Selecting Migrate first on a custom-layout Goa repository matches Start migration without a duplicate submitHint.
+  host.getAdoption = () => ({ repository: { ...adoption.repository, class: "goa_off_path" }, next_action: "run_baseline" });
+  composer().strategySelector.props.onChange("migrate_first");
+  assert.equal(composer().submitLabel, "Start migration");
+  assert.match(composer().startNotice, /Starting migration may also run committed design code/);
+  assert.equal(composer().submitHint, undefined);
 });
 
 // importReviewFixture describes a tested service with two uses of the same
@@ -2360,7 +2393,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     });
     return module.exports;
   };
-  const { deliveryRowLabel, needsAdoptionStrategy } = bundleModule("src/domain/adoption.ts");
+  const { adoptionLeadsProjectHome, deliveryRowLabel, needsAdoptionStrategy } = bundleModule("src/domain/adoption.ts");
   const {
     cleanupConfirmationKey, partitionRetiredFiles, requiresDeliberateCleanupConfirmation,
   } = bundleModule("src/domain/migration.ts");
@@ -2371,7 +2404,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const {
     RepositoryMigrationPanel, CleanupStoryReportDialog,
   } = bundleModule("src/features/project/migration-panel.tsx");
-  const { WorkspaceBriefStage } = bundleModule("src/workspace-adoption-cards.tsx");
+  const { WorkspaceAdoptionCards, WorkspaceBriefStage } = bundleModule("src/workspace-adoption-cards.tsx");
   const { WorkspaceStageBody } = bundleModule("src/workspace-stage-body.tsx");
 
   const startCommit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -2821,6 +2854,127 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     brief: { ...briefStageProps.brief, delivery: { commit: startCommit, state: "queued" } },
   };
   const queued = WorkspaceBriefStage(pending);
+  const checkedCommit = {
+    ...pending,
+    brief: { ...pending.brief, attachments: [{ name: "refund.csv", size_bytes: 80 }],
+      delivery: { commit: migrationCommit, strategy: "adopt_with_request", state: "queued" } },
+    workspaceAdoption: { repository: reviewAdoption.repository, baseline: reviewAdoption.baseline, next_action: "prepare_service_imports" },
+  };
+  const prepare = renderToStaticMarkup(WorkspaceBriefStage(checkedCommit));
+  assert.match(prepare, /your file and network access[\s\S]*>Start designing</);
+  assert.doesNotMatch(prepare, /Adopt with my request|send it to the Architect/);
+  const checking = {
+    ...checkedCommit, brief: { ...checkedCommit.brief, action: "none" },
+    workspaceAdoption: { ...checkedCommit.workspaceAdoption, next_action: "checking_service_imports" },
+  };
+  const active = renderToStaticMarkup(WorkspaceBriefStage(checking));
+  assert.match(active, /Checking service boundaries/);
+  assert.match(active, /your file and network access/);
+  assert.doesNotMatch(active, /Start designing|Send to Architect|Checking baseline tests/);
+  assert.equal(deliveryRowLabel({ ...checking.brief, state: "brief_saved" }, checking.workspaceAdoption), "Checking service boundaries");
+  const serverDiagnostic = "Code generation failed while loading the design module dependencies.\n" +
+    "In the folder that holds go.mod, run: go get goa.design/story@v1.2.3, then try again.\n" +
+    "Commit any fixes, then retry.";
+  const failed = {
+    ...checkedCommit, workspaceAdoption: { ...checkedCommit.workspaceAdoption, next_action: "retry_service_imports",
+      import_check_failure: { message: serverDiagnostic } },
+  };
+  const retry = WorkspaceBriefStage(failed);
+  const retryMarkup = renderToStaticMarkup(retry);
+  assert.ok(retryMarkup.includes(serverDiagnostic), "full multiline server phase and remedy must survive intact");
+  assert.match(retryMarkup, /refund.csv/);
+  assert.match(retryMarkup, /your file and network access[\s\S]*>Retry boundary check<[\s\S]*>Check again</);
+  assert.match(retryMarkup, />View baseline test output</);
+  assert.doesNotMatch(retryMarkup, />View check output<|Adopt with my request|Send to Architect/);
+  retry.props.onStartSaved();
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "adopt_with_request"]);
+
+  // ProjectHome leads with the failed service boundary check, preserves the saved feature, and wires explicit retry.
+  assert.equal(adoptionLeadsProjectHome(failed.workspaceAdoption, false, false), true);
+  const homeRetryCards = renderToStaticMarkup(WorkspaceAdoptionCards({
+    workspaceAdoption: failed.workspaceAdoption,
+    testRepair: undefined,
+    migration: undefined,
+    designing: [{ ...failed.brief, state: "brief_saved", summary: "Add refund alerts" }],
+    roles: [],
+    roleAttention: {},
+    adoption: briefStageProps.adoption,
+    disabled: false,
+    primaryBaselineAction: false,
+    startingSavedBrief: false,
+    startSavedBriefMessage: null,
+    onStartSavedBrief: briefStageProps.onStartSavedBrief,
+    onOpenTerminal: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(homeRetryCards.includes(serverDiagnostic));
+  assert.match(homeRetryCards, /Service boundary check failed/);
+  assert.match(homeRetryCards, /Saved request: <strong>Add refund alerts<\/strong>/);
+  assert.match(homeRetryCards, /your file and network access[\s\S]*>Retry boundary check<[\s\S]*Open saved request[\s\S]*>Check again</);
+  assert.match(homeRetryCards, />View baseline test output</);
+
+  // An older held request offers the check on the newer passing commit.
+  // Checking it does not offer to start the migration or send the request.
+  const queuedMigration = {
+    state: "waiting_for_baseline", feature_change_id: "chg-feature", starting_commit: startCommit, target_branch: "main",
+  };
+  const heldCheckBrief = { ...checkedCommit.brief, delivery: { ...briefStageProps.brief.delivery, commit: startCommit } };
+  const homeHeldRetry = renderToStaticMarkup(WorkspaceAdoptionCards({
+    workspaceAdoption: failed.workspaceAdoption,
+    testRepair: undefined,
+    migration: queuedMigration,
+    designing: [{ ...heldCheckBrief, state: "brief_saved", summary: "Add refund alerts" }],
+    roles: [],
+    roleAttention: {},
+    adoption: briefStageProps.adoption,
+    disabled: false,
+    primaryBaselineAction: false,
+    options: { requestSaved: true, placement: "above" },
+    startingSavedBrief: false,
+    startSavedBriefMessage: null,
+    onStartSavedBrief: briefStageProps.onStartSavedBrief,
+    onOpenTerminal: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(homeHeldRetry.includes(`Tests passed on commit ${migrationCommit.slice(0, 7)}. Your request stays saved`));
+  assert.ok(homeHeldRetry.includes(serverDiagnostic));
+  assert.match(homeHeldRetry, /your file and network access[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
+  assert.doesNotMatch(homeHeldRetry, /Waiting for baseline|Start migration|>Check again</);
+  const heldPrepare = WorkspaceBriefStage({
+    ...checkedCommit,
+    brief: heldCheckBrief,
+    migration: queuedMigration,
+  });
+  const heldPrepareMarkup = renderToStaticMarkup(heldPrepare);
+  assert.match(heldPrepareMarkup, /Your request is saved\.[\s\S]*your file and network access[\s\S]*>Check service boundaries</);
+  assert.doesNotMatch(heldPrepareMarkup, /Checking baseline tests|Waiting for baseline|Start migration|Send to Architect/);
+  heldPrepare.props.onStartSaved();
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, briefStageProps.brief.delivery.service, undefined]);
+  assert.equal(
+    deliveryRowLabel({ ...heldCheckBrief, state: "brief_saved" }, checkedCommit.workspaceAdoption, undefined, queuedMigration),
+    "Check service boundaries",
+  );
+
+  // Changed-commit recovery names the new target commit alongside the accurate Docker/host notice.
+  const staleGoaMarkup = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit,
+    workspaceAdoption: {
+      repository: { ...reviewAdoption.repository, class: "goa_golden_path", commit: cleanupCommitA },
+      baseline: undefined,
+      next_action: "run_baseline",
+    },
+  }));
+  assert.match(staleGoaMarkup, new RegExp(`Start designing on commit ${cleanupCommitA.slice(0, 7)} to run baseline tests in Docker[\\s\\S]*your file and network access[\\s\\S]*>Start designing<`));
+
+  const heldRetry = WorkspaceBriefStage({
+    ...failed, brief: heldCheckBrief,
+    migration: queuedMigration,
+  });
+  assert.doesNotMatch(renderToStaticMarkup(heldRetry), /Waiting for baseline|Checking baseline tests|Start migration/);
+  heldRetry.props.onStartSaved();
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, briefStageProps.brief.delivery.service, undefined]);
   const reviewHtml = renderToStaticMarkup(queued);
   assert.match(reviewHtml, /Review existing service boundaries/);
   assert.match(reviewHtml, /Add refund alerts/);
@@ -2841,7 +2995,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(unownedHtml, /Leave existing as is and start design/);
   assert.match(unownedHtml, /3 Go files are outside every service in your design, so a migration can&#x27;t fix them/);
   assert.match(unownedHtml, /Choose how to handle the existing service boundaries/);
-  assert.match(unownedHtml, /move each one into a service or delete it, then commit/);
+  assert.match(unownedHtml, /move each one into a service or delete it, commit your changes,[\s\S]*Check commit/);
   assert.equal(deliveryRowLabel({ ...pending.brief, state: "brief_saved" }, reviewAdoption), "Review existing service boundaries");
   queued.props.importReview.props.onChoose("leave_as_is");
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is"]);
@@ -2993,6 +3147,11 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const heldReview = importReviewFixture(migrationCommit);
   const blockedAdoption = { ...heldReview, service_imports: {
     ...heldReview.service_imports,
+    total: 3,
+    groups: [...heldReview.service_imports.groups, {
+      policy: "Go files outside a declared service", count: 1, file: "services/stray/helper.go",
+      detail: "package belongs to a service absent from the system design",
+    }],
     migration: { type: "unowned_files", value: { count: 1, file: "services/stray/helper.go" } },
   } };
   assert.equal(
@@ -3004,11 +3163,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   const heldHtml = renderToStaticMarkup(heldElement);
   assert.match(heldHtml, /Give every Go file a service before migrating/);
-  assert.match(heldHtml, /Files need a service/);
-  assert.match(heldHtml, /so the migration can&#x27;t start\. Your request stays saved/);
+  assert.doesNotMatch(heldHtml, /Migrate to Golden Path first/);
+  assert.match(heldHtml, /Your request is saved\.[\s\S]*Service boundary exceptions/);
   assert.doesNotMatch(heldHtml, /Migrate boundaries first|Restart migration|Start migration/);
   assert.match(heldHtml, /Leave existing as is and start design/);
   assert.match(heldHtml, /One Go file is outside every service in your design, so a migration can&#x27;t fix it\. To migrate instead, move it into a service or delete it/);
+  assert.match(heldHtml, /Go files outside a declared service[\s\S]*services\/stray\/helper\.go/);
   heldElement.props.importReview.props.onChoose("leave_as_is");
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is"]);
   const heldPanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
@@ -3039,7 +3199,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   assert.match(releasedHtml, /No migration needed — ready to start your request/);
   assert.match(releasedHtml, /with no service boundary exceptions left/);
-  assert.doesNotMatch(releasedHtml, /Migration and cleanup settled|Migration and legacy cleanup settled/);
+  assert.doesNotMatch(releasedHtml, /Migration and cleanup settled|Migration and legacy cleanup settled|Migrate to Golden Path first/);
   assert.match(releasedHtml, />Start designing</);
 
   // Baseline-failed migration copy aligns across Designing row and migration card.

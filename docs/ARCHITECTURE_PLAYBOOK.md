@@ -605,9 +605,14 @@ commit's inventory. A symbolic link that leaves the module or links a Go
 input stops the slice check with an error before the guard runs, rather than
 producing a finding.
 
-When the owner checks an existing module, the control plane scans the
-committed service sources against the inventory in that same commit. The
-baseline or test repair check stores the exact findings with its output.
+The baseline or test repair check scans the committed service sources against
+the same commit's inventory when present. A passing test result alone never
+authorizes running the design on the host. For an existing Goa system design
+without an inventory, the project server waits for the owner's request to
+start design on that commit. It runs the committed design with the owner's
+file and network access in a temporary copy, then checks the original sources
+against the generated inventory. The server keeps the findings with the
+passing check. A failure leaves the request saved for an explicit retry.
 Discover groups them by policy and waits for the owner's choice. A migration
 opens a separate Change Card and keeps the feature queued. If the owner
 leaves the findings in place, the saved request identifies the passing check.

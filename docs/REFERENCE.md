@@ -1295,11 +1295,12 @@ committed `gen/highbay_imports.json`, Highbay scans service sources against that
 inventory (applying [shared constants](#shared-constants) eligibility), saves
 any service-source findings with the check, and writes every finding
 (`Service import "<file>": <message>`) at the start of the captured output ahead
-of Go test logs, failing the check if truncation would drop any finding; a
-snapshot without `gen/highbay_imports.json` records no exceptions. A Go file
-whose package clause or imports do not parse, such as a broken service test
-file, leaves Go's result in place (usually `tests_failed`), but a check whose
-tests pass without readable service imports ends `setup_failed` naming that
+of Go test logs. The check fails if truncation would drop a finding.
+Baseline tests run in Docker. If the inventory is absent, the baseline does
+not run the design to generate one. An existing Goa system design can then
+require [starting design](#start_repository_brief) to check its services. A Go file whose package clause
+or imports do not parse leaves a failing Go test result in place. If tests pass
+without readable service imports, the check returns `setup_failed` naming the
 file and records no exceptions. When tests
 pass with recorded findings and no pending brief for that commit has recorded a
 boundary strategy, `adoption.next_action` becomes `review_service_imports` and
@@ -1421,16 +1422,23 @@ current commit (`service_imports` is present and `next_action` is
 `send_request`), omit `strategy`. A second choice returns `conflict` (409).
 For modules without a review, omit `strategy` on Golden Path repositories and
 choose `adopt_with_request` or `migrate_first` on other Go modules.
-Highbay saves the request and scope atomically, starts or
-joins the baseline check for that exact commit, and notifies the Architect
-automatically once that commit's baseline passes and needs no boundary review.
+Highbay saves the request and scope atomically and starts or joins the
+baseline check for that exact commit. If the committed Goa system design
+has no `gen/highbay_imports.json`, starting design authorizes Highbay to run
+the committed design code on the host with the owner's file and network
+access after tests pass. Highbay generates the inventory in a temporary
+copy and checks the committed service sources against it. It does not write
+generated files to the checkout. The Architect waits until the checks and
+any [boundary review](#existing-service-import-exceptions) are complete.
 Choosing `leave_as_is` binds the saved request to that commit's passing baseline
 check `op_id` (see [existing service-import exceptions](#existing-service-import-exceptions))
-and wakes the Architect. When `strategy` is `migrate_first`, the passing
-baseline delivers a migration-only notice so the Architect opens a separate
+and wakes the Architect. When `strategy` is `migrate_first`, Highbay sends a
+migration-only notice so the Architect opens a separate
 migration change while the feature request stays held. Returns `SubmittedBrief`
 (`202 Accepted`) including `delivery` (`commit`, optional `strategy`, optional
 `service`, and `state`: `queued`, `sending`, `sent`, or `retry`) and `action`.
+Only a `leave_as_is` delivery includes `kept_service_imports`, the number of
+exceptions accepted at the starting commit.
 Replaying the same `submission_key` with the same words, files, `commit`,
 `strategy`, and `service` returns the saved brief.
 
@@ -1438,7 +1446,19 @@ Replaying the same `submission_key` with the same words, files, `commit`,
 
 `POST /workspace/adoption/briefs/{change_id}/start`, the browser user. Input is
 `change_id`, current `commit`, optional `strategy` (`adopt_with_request`,
-`migrate_first`, or `leave_as_is`), and optional `service`. Attaches or updates
+`migrate_first`, or `leave_as_is`), and optional `service`. This authorizes the
+same [host design check](#start_repository_brief) as starting a new request.
+For `prepare_service_imports` or `retry_service_imports` on the same commit,
+reuse the saved service and strategy. Omit `strategy` for a migration already
+in progress. A retry keeps the saved words, files and passing baseline.
+
+For a held migration that has yet to open, a newer passing commit may still
+need a service inventory. Submit the newer `commit` and omit `strategy` to
+authorize the boundary check. Highbay keeps the held request on its original
+commit while checking the newer commit. Once the check completes, the owner
+starts the request or chooses a migration based on the result.
+
+The method attaches or updates
 the repository scope on an existing unproposed brief (such as a request saved
 through `begin_change` in an attached coding session, a queued request whose
 commit passed baseline checks with `adoption.next_action` set to
@@ -1451,7 +1471,7 @@ delivering only the migration notice—or a held feature request after a
 `migrate_first` migration and cleanup settle, where both `strategy` and
 `service` are omitted), clears any prior `architect_read_at` for the superseded
 commit, starts or joins the baseline check for `commit`, and notifies the
-Architect once it passes and needs no boundary review.
+Architect once the checks and any review are complete.
 
 A held `migrate_first` request starts its migration only while the current
 checkout is the migration's branch and commit, its baseline passed, and its
@@ -1718,9 +1738,14 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   optional `service_imports` (`ServiceImportReview`), and the single workspace
   step `next_action` (`write_request`, `resolve_findings`, `run_baseline`,
   `wait_for_baseline`, `fix_tests`, `prepare_dependency_update`,
-  `review_service_imports`, or `send_request`). When `baseline` passed on the
-  current `repository.commit` with service-source findings from a committed
-  `gen/highbay_imports.json`, `service_imports` gives `total` and `groups` (each
+  `prepare_service_imports`, `checking_service_imports`, `retry_service_imports`,
+  `review_service_imports`, or `send_request`). After the baseline passes,
+  `prepare_service_imports` waits for the owner to start design, and
+  `checking_service_imports` means the server is checking the committed design.
+  On `retry_service_imports`, `import_check_failure.message` explains why the
+  check stopped. Retry from the [saved request](#start_saved_repository_brief).
+  When Highbay finds existing violations on the current `repository.commit`,
+  `service_imports` gives `total` and `groups` (each
   `ServiceImportGroup` carrying `policy`, `count`, `file`, and `detail` for the
   first affected file in source order), and `next_action` is
   `review_service_imports` until a pending brief for that commit records
@@ -3037,12 +3062,12 @@ path to fix.
 
 ##### Existing service-import exceptions
 
-New projects and commits without a regular committed `gen/highbay_imports.json`
-enforce every rule in the table above with no exceptions.
+New projects enforce every rule in the table above. For an existing module,
+Highbay reads the inventory committed with the service sources or, when
+the owner [starts design](#start_repository_brief), generates it from the
+committed Goa system design. A module with neither gets no exceptions.
 
-When a passing baseline check ([`run_baseline_check`](#run_baseline_check)) or
-merged test repair ([`approve_test_repair`](#approve_test_repair)) records
-service-source findings from `gen/highbay_imports.json` and the project owner
+When a passing commit has service-source findings and the project owner
 chooses `strategy: "leave_as_is"` on [`start_repository_brief`](#start_repository_brief)
 or [`start_saved_repository_brief`](#start_saved_repository_brief), Highbay binds
 that decision to the saved check `op_id`, the physical module directory (path,
@@ -3123,7 +3148,9 @@ operation captured (`check_project`, `update_dependencies`, baseline checks,
 test-repair checks, or legacy-cleanup checks; for baseline and candidate
 test-repair checks on commits with committed `gen/highbay_imports.json`
 findings, every `Service import "<file>": <message>` line appears at the start
-of the output ahead of Go test logs). Pass only `op_id` for the first
+of the output ahead of Go test logs). When Highbay generates a missing
+inventory after the tests pass, it appends the findings to the same check's
+output. Earlier cursors remain valid. Pass only `op_id` for the first
 page, and pass only `cursor` (using the previous page's `next_cursor`) for any
 later page; `next_cursor` is absent at the end. Each operation keeps at most
 64 MiB; `dropped_bytes` counts the rest.
@@ -4765,9 +4792,11 @@ design doc. **Start designing** uses [`submit_brief`](#submit_brief) in a new or
 established project and [`start_repository_brief`](#start_repository_brief) in
 an existing Go or Goa repository; saved requests needing a service scope or a
 newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief).
-**Check baseline tests** uses [`run_baseline_check`](#run_baseline_check),
-**View check output** / **View test output** / **View candidate test output** /
-**View original test output** read pages via
+**Check service boundaries** and **Retry boundary check** use
+[`start_saved_repository_brief`](#start_saved_repository_brief) with the tested
+commit. **Check baseline tests** uses [`run_baseline_check`](#run_baseline_check),
+**View check output** / **View baseline test output** / **View test output** /
+**View candidate test output** / **View original test output** read pages via
 [`read_check_output`](#read_check_output), **Have Highbay fix tests first**
 starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
 diff** reads commit-bound diff pages via

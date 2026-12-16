@@ -114,7 +114,15 @@ var BaselineCheck = Type("BaselineCheck", func() {
 // WorkspaceNextAction names the one next step Discover offers for the bound workspace.
 var WorkspaceNextAction = Type("WorkspaceNextAction", String, func() {
 	Description("The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one.")
-	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request")
+	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update",
+		"prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request")
+})
+
+// ServiceImportCheckFailure explains why design cannot begin after a passing baseline.
+var ServiceImportCheckFailure = Type("ServiceImportCheckFailure", func() {
+	Description("Highbay could not check the services in the committed design. The passing test result remains valid.")
+	Attribute("message", String, "What prevented the check and what the project owner can do before trying again.", func() { MinLength(1) })
+	Required("message")
 })
 
 // ServiceImportGroup summarizes one rule and shows a concrete example from the tested commit.
@@ -158,6 +166,7 @@ var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
 	Description("The repository inspection and baseline evidence before the project's first design.")
 	Attribute("repository", RepositoryInspection, "Facts about the currently bound workspace.")
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
+	Attribute("import_check_failure", ServiceImportCheckFailure, "Why the service check stopped. Present when the next action is retry_service_imports.")
 	Attribute("service_imports", ServiceImportReview, "Existing service source findings on this commit. When the next action is review_service_imports, choose whether to migrate or leave them in place before design.")
 	Attribute("next_action", WorkspaceNextAction, "The one next step for this workspace, derived by the server from the inspection and baseline.")
 	Required("repository", "next_action")
@@ -217,7 +226,7 @@ var BriefNextActionOutcome = Type("BriefNextActionOutcome", func() {
 // adoptionMethods declares the project owner's Discover operations.
 func adoptionMethods() {
 	Method("run_baseline_check", func() {
-		Description("Start or rejoin a baseline check for the selected module and observed commit. The server keeps running the check if the browser disconnects. Read the workspace for progress and the outcome.")
+		Description("Start or rejoin a baseline check for the selected module and observed commit. The server runs tests in Docker and reads any committed service inventory without evaluating the design. Read the workspace for progress and the outcome, even after disconnecting.")
 		Payload(func() {
 			Attribute("commit", RepositoryCommit, "Current commit returned by get_workspace.")
 			Required("commit")

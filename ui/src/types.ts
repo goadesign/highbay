@@ -960,6 +960,10 @@ export interface ServiceFilesWithoutOwner {
   file: string;
 }
 
+export interface ServiceImportCheckFailure {
+  message: string;
+}
+
 export interface ServiceImportGroup {
   count: number;
   detail: string;
@@ -1935,7 +1939,8 @@ export interface WorkspaceActivityWork {
 
 export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
-  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "review_service_imports" | "send_request";
+  import_check_failure?: ServiceImportCheckFailure;
+  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "prepare_service_imports" | "checking_service_imports" | "retry_service_imports" | "review_service_imports" | "send_request";
   repository: RepositoryInspection;
   service_imports?: ServiceImportReview;
 }
@@ -8898,6 +8903,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ServiceImportCheckFailure": {
+    "type": "object",
+    "required": [
+      "message"
+    ],
+    "properties": {
+      "message": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ServiceImportGroup": {
     "type": "object",
     "required": [
@@ -14519,6 +14536,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "baseline": {
         "$ref": "#/$defs/BaselineCheck"
       },
+      "import_check_failure": {
+        "$ref": "#/$defs/ServiceImportCheckFailure"
+      },
       "next_action": {
         "type": "string",
         "enum": [
@@ -14528,6 +14548,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "wait_for_baseline",
           "fix_tests",
           "prepare_dependency_update",
+          "prepare_service_imports",
+          "checking_service_imports",
+          "retry_service_imports",
           "review_service_imports",
           "send_request"
         ]

@@ -29,7 +29,7 @@ import {
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
-  canStartRepositoryBrief, isUnblockedNewWorkspace, isUnsupportedRepository,
+  adoptionLeadsProjectHome, canStartRepositoryBrief, isUnblockedNewWorkspace, isUnsupportedRepository,
   needsServiceChoice, type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
@@ -187,10 +187,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const workspaceMigration = workspace.migration;
   const activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : undefined;
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
-  const adoptionLeadsHome = activeRepair !== undefined || workspaceMigration !== undefined ||
-    (workspaceAdoption !== undefined &&
-      (workspaceAdoption.next_action === "resolve_findings" || workspaceAdoption.next_action === "fix_tests" ||
-        workspaceAdoption.next_action === "prepare_dependency_update"));
+  const adoptionLeadsHome = adoptionLeadsProjectHome(workspaceAdoption, activeRepair !== undefined, workspaceMigration !== undefined);
   const renderAdoptionPanel = (primaryBaselineAction: boolean, options?: AdoptionCardsOptions, showMigration = true) => {
     const migrationForCard = showMigration ? workspaceMigration : undefined;
     if (!showAdoptionPanel && activeRepair === undefined && migrationForCard === undefined) return undefined;
@@ -199,12 +196,16 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         workspaceAdoption={workspaceAdoption}
         testRepair={workspace.test_repair}
         migration={migrationForCard}
+        designing={workspace.designing}
         roles={team.roles}
         roleAttention={roleAttention}
         adoption={adoption}
         disabled={disabled}
         primaryBaselineAction={primaryBaselineAction}
         options={options}
+        startingSavedBrief={startingSavedBrief}
+        startSavedBriefMessage={startSavedBriefMessage}
+        onStartSavedBrief={onStartSavedBrief}
         onRetryArchitect={onSendBrief}
         onOpenTerminal={agents.openTerminal}
         onNavigate={onNavigate}

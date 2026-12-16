@@ -609,6 +609,8 @@ button.workspace-link:disabled {
   background: var(--danger-soft);
   color: var(--danger);
   font-size: 14px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .workspace-status {

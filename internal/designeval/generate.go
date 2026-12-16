@@ -57,39 +57,40 @@ func (snapshot ModuleSnapshot) HasC4ServiceDesign() bool {
 func (e *Evaluator) GenerateRepository(
 	ctx context.Context, root *os.Root, snapshot ModuleSnapshot,
 ) (map[string][]byte, error) {
+	const serviceLayout = "reading the repository's service layout"
 	managed, outputs, err := genpublish.ServiceOwnership(root)
 	if err != nil {
-		return nil, err
+		return nil, &phaseError{phase: serviceLayout, err: err}
 	}
 	if !snapshot.HasC4ServiceDesign() {
 		return e.Generate(ctx, snapshot)
 	}
 	raw, err := root.ReadFile(importguard.InventoryPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
+		return nil, &phaseError{phase: serviceLayout, err: err}
 	}
 	var published map[string]importguard.ServiceLocation
 	designOnly := false
 	if err == nil {
 		inventory, err := importguard.ParseInventory(raw)
 		if err != nil {
-			return nil, err
+			return nil, &phaseError{phase: serviceLayout, err: err}
 		}
 		published = inventory.Locations()
 	} else {
 		application, err := hasWorkingApplicationGo(root)
 		if err != nil {
-			return nil, err
+			return nil, &phaseError{phase: serviceLayout, err: err}
 		}
 		designOnly = !application
 	}
 	packages, err := ReadProjectPackages(ctx, root.Name())
 	if err != nil {
-		return nil, err
+		return nil, &phaseError{phase: "reading the module's Go packages", err: err}
 	}
 	workingDir, err := filepath.Abs(root.Name())
 	if err != nil {
-		return nil, err
+		return nil, &phaseError{phase: serviceLayout, err: err}
 	}
 	return e.generateSources(ctx, snapshot, studioGeneration{
 		composition:  projectComposition,

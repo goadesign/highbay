@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
@@ -30,8 +31,12 @@ const (
 	serviceImportsFile = "service-imports.json"
 	// importReportFile extends a completed check without changing its log or cursors.
 	importReportFile = "service-imports.log"
-	// noImportInventory means this module had no service inventory to check.
-	noImportInventory importScanOutcome = "no_inventory"
+	// legacyNoImportInventory did not distinguish a missing design from an unindexed one.
+	legacyNoImportInventory importScanOutcome = "no_inventory"
+	// noServiceDesign means no inventory or C4 service design was present.
+	noServiceDesign importScanOutcome = "no_service_design"
+	// needsDesignInventory requires an owner's Start before the generator runs.
+	needsDesignInventory importScanOutcome = "needs_design"
 	// importsChecked includes a completed scan with zero findings.
 	importsChecked importScanOutcome = "checked"
 )
@@ -62,11 +67,36 @@ func captureServiceImports(ctx context.Context, source, evidenceDir string) (unp
 func scanServiceImports(ctx context.Context, snapshot string) (serviceImportScan, error) {
 	raw, found, err := readNoFollow(snapshot, importguard.InventoryPath)
 	if errors.Is(err, os.ErrNotExist) || (err == nil && !found) {
-		return serviceImportScan{Outcome: noImportInventory}, nil
+		// The same design roots determine whether generation can supply
+		// service ownership. Nothing from this module runs during a test check.
+		info, err := os.Lstat(filepath.Join(snapshot, "diagram"))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return serviceImportScan{}, err
+		}
+		if err == nil && info.IsDir() {
+			root, err := os.OpenRoot(snapshot)
+			if err != nil {
+				return serviceImportScan{}, err
+			}
+			files, _, err := designeval.ReadSystemDesignFromRoot(root)
+			if err := errors.Join(err, root.Close()); err != nil {
+				return serviceImportScan{}, err
+			}
+			if (designeval.ModuleSnapshot{Files: files}).HasC4ServiceDesign() {
+				return serviceImportScan{Outcome: needsDesignInventory}, nil
+			}
+		}
+		return serviceImportScan{Outcome: noServiceDesign}, nil
 	}
 	if err != nil {
 		return serviceImportScan{}, fmt.Errorf("read %s: %w", importguard.InventoryPath, err)
 	}
+	return checkServiceSources(ctx, snapshot, raw)
+}
+
+// checkServiceSources applies the same rules to a published inventory and
+// one generated in private for the first design request.
+func checkServiceSources(ctx context.Context, snapshot string, raw []byte) (serviceImportScan, error) {
 	inventory, err := importguard.ParseInventory(raw)
 	if err != nil {
 		return serviceImportScan{}, err
@@ -92,10 +122,15 @@ func readServiceImports(dir string) (serviceImportScan, error) {
 	if err := decodeObject(data, &scan); err != nil {
 		return serviceImportScan{}, fmt.Errorf("read checked service imports: %w", err)
 	}
-	if scan.Outcome != importsChecked && (scan.Outcome != noImportInventory || len(scan.Findings) != 0) {
-		return serviceImportScan{}, errors.New("saved service import evidence has an invalid outcome")
+	switch scan.Outcome {
+	case importsChecked:
+		return scan, nil
+	case legacyNoImportInventory, noServiceDesign, needsDesignInventory:
+		if len(scan.Findings) == 0 {
+			return scan, nil
+		}
 	}
-	return scan, nil
+	return serviceImportScan{}, errors.New("saved service import evidence has an invalid outcome")
 }
 
 // save publishes the completed scan atomically in the private operation directory.

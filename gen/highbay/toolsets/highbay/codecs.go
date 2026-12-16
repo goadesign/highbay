@@ -5689,6 +5689,16 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Result or recovery instructions after the operation ends.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure")},
+		JSONType:    "object",
+		Description: "Why the service check stopped. Present when the next action is retry_service_imports.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "What prevented the check and what the project owner can do before trying again.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports")},
 		JSONType:    "object",
 		Description: "Existing service source findings on this commit. When the next action is review_service_imports, choose whether to migrate or leave them in place before design.",
@@ -6081,6 +6091,16 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Result or recovery instructions after the operation ends.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure")},
+		JSONType:    "object",
+		Description: "Why the service check stopped. Present when the next action is retry_service_imports.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "What prevented the check and what the project owner can do before trying again.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports")},
@@ -13527,6 +13547,16 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Result or recovery instructions after the operation ends.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure")},
+		JSONType:    "object",
+		Description: "Why the service check stopped. Present when the next action is retry_service_imports.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "What prevented the check and what the project owner can do before trying again.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports")},
@@ -80344,6 +80374,13 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
+		case "import_check_failure":
+			if err := validateBeginChangeResultServiceImportCheckFailureTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why the service check stopped. Present when the next action is retry_service_imports.",
+			); err != nil {
+				return err
+			}
 		case "next_action":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -80368,6 +80405,7 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"baseline",
+				"import_check_failure",
 				"next_action",
 				"repository",
 				"service_imports",
@@ -80439,6 +80477,42 @@ func validateBeginChangeResultBaselineCheckTransportJSONValue(path string, value
 				"module_path",
 				"op_id",
 				"state",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultServiceImportCheckFailureTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultServiceImportCheckFailureTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "message":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What prevented the check and what the project owner can do before trying again.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"message",
 			})
 		}
 	}
@@ -95467,6 +95541,9 @@ func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *toolhttp.WorkspaceAd
 	if v.Baseline != nil {
 		res.Baseline = decodeBaselineCheckTransportToBaselineCheck(v.Baseline)
 	}
+	if v.ImportCheckFailure != nil {
+		res.ImportCheckFailure = decodeServiceImportCheckFailureTransportToServiceImportCheckFailure(v.ImportCheckFailure)
+	}
 	if v.ServiceImports != nil {
 		res.ServiceImports = decodeServiceImportReviewTransportToServiceImportReview(v.ServiceImports)
 	}
@@ -95541,6 +95618,13 @@ func decodeBaselineCheckTransportToBaselineCheck(v *toolhttp.BaselineCheckTransp
 		ModulePath: *v.ModulePath,
 		State:      *v.State,
 		Message:    v.Message,
+	}
+
+	return res
+}
+func decodeServiceImportCheckFailureTransportToServiceImportCheckFailure(v *toolhttp.ServiceImportCheckFailureTransport) *ServiceImportCheckFailure {
+	res := &ServiceImportCheckFailure{
+		Message: *v.Message,
 	}
 
 	return res
@@ -95699,6 +95783,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBaselineCheckTransport(v.Baseline)
 	}
+	if v.ImportCheckFailure != nil {
+		res.ImportCheckFailure = encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(v.ImportCheckFailure)
+	}
 	if v.ServiceImports != nil {
 		res.ServiceImports = encodeServiceImportReviewToServiceImportReviewTransport(v.ServiceImports)
 	}
@@ -95775,6 +95862,13 @@ func encodeBaselineCheckToBaselineCheckTransport(v *BaselineCheck) *toolhttp.Bas
 	}
 	commit := toolhttp.RepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+
+	return res
+}
+func encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(v *ServiceImportCheckFailure) *toolhttp.ServiceImportCheckFailureTransport {
+	res := &toolhttp.ServiceImportCheckFailureTransport{
+		Message: &v.Message,
+	}
 
 	return res
 }

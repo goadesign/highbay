@@ -208,38 +208,58 @@ func (c *ControlPlane) migrationReady(
 // prepareMigrationRestart records a new passing baseline for the same saved
 // migration, before an Architect has opened its separate Change Card. A
 // Golden Path commit with no service import findings releases the hold
-// instead, so the feature starts on that commit as an ordinary request.
-func (c *ControlPlane) prepareMigrationRestart(ctx context.Context, feature briefRecord, delivery *briefDelivery) error {
+// instead, so the feature starts on that commit as an ordinary request. If
+// the commit still needs a boundary check, return its separate authorization
+// without changing the held request's commit or starting the migration.
+func (c *ControlPlane) prepareMigrationRestart(
+	ctx context.Context, feature briefRecord, delivery *briefDelivery,
+) (*adoptionTarget, error) {
 	migration := feature.Delivery.Migration
 	if _, found, err := c.cards.loadBrief(migrationChangeID(feature)); err != nil {
-		return err
+		return nil, err
 	} else if found || migration.Cleanup != nil {
-		return genhighbay.MakeConflict(errors.New("the separate migration has already started on its saved commit"))
+		return nil, genhighbay.MakeConflict(errors.New("the separate migration has already started on its saved commit"))
 	}
 	saved, err := c.reviewedAdoption()
 	if err != nil {
-		return err
+		return nil, err
+	}
+	if delivery.Commit != saved.BaselineTarget.Commit {
+		return nil, genhighbay.MakeConflict(errors.New("use the current commit that passed its baseline"))
+	}
+	if saved.needsDesignCheck() {
+		insp, err := c.migrationRestartCheckout(ctx, *migration, saved)
+		if err != nil {
+			return nil, err
+		}
+		adoption, err := c.adoptionForDesign(ctx, insp, saved.BaselineTarget, saved, c.activeAdoptionBaseline)
+		if err != nil {
+			return nil, err
+		}
+		switch adoption.NextAction {
+		case "prepare_service_imports", "checking_service_imports", "retry_service_imports":
+			return &saved.BaselineTarget, nil
+		default:
+			return nil, migrationHoldsFeature()
+		}
 	}
 	insp, resolved, err := c.migrationRestartPoint(ctx, *migration, saved)
 	if err != nil {
-		return err
-	}
-	if delivery.Commit != saved.BaselineTarget.Commit {
-		return genhighbay.MakeConflict(errors.New("restart the migration on the current commit that passed its baseline"))
+		return nil, err
 	}
 	if err := validateRepositoryService(insp, delivery.Service); err != nil {
-		return err
+		return nil, err
 	}
 	if resolved {
 		// Nothing is left to migrate: the same request starts on this commit,
 		// and its original submission keeps the migrate-first choice.
 		delivery.Strategy, delivery.Migration = nil, nil
-		return nil
+		return nil, nil
 	}
 	restarted := *migration
 	restarted.Target, restarted.Notice = saved.BaselineTarget, "queued"
 	delivery.Migration = &restarted
-	return nil
+	return nil, nil
 }
 
 // leaveHeldMigration lets the owner keep existing exceptions instead of a
@@ -276,25 +296,12 @@ func (c *ControlPlane) migrationRestartPoint(
 	ctx context.Context, migration repositoryMigration, saved savedAdoption,
 ) (_ repoclass.Inspection, resolved bool, _ error) {
 	target := saved.BaselineTarget
-	if saved.Baseline == nil || saved.Baseline.State != "passed" || target.Commit == migration.Target.Commit ||
-		migration.Notice == "sending" || c.serverCtx.Err() != nil {
-		return repoclass.Inspection{}, false, migrationHoldsFeature()
-	}
-	if err := c.requirePendingAdoption(); err != nil {
-		return repoclass.Inspection{}, false, err
-	}
-	insp, observed, err := c.inspectAdoption(ctx)
+	insp, err := c.migrationRestartCheckout(ctx, migration, saved)
 	if err != nil {
 		return repoclass.Inspection{}, false, err
 	}
-	if observed != target || insp.GitRoot != migration.Repo || insp.ModulePrefix != migration.Prefix ||
-		target.Module != migration.Target.Module || !target.Class.IsGo() {
-		return repoclass.Inspection{}, false, migrationHoldsFeature()
-	}
-	// Without a completed import scan, as when the commit has no service
-	// inventory, Highbay cannot tell whether boundary findings remain.
 	goldenPath := target.Class == repoclass.ClassGoaGoldenPath
-	if goldenPath && saved.ServiceImports == nil && saved.ImportScan != importsChecked {
+	if goldenPath && saved.ImportScan != importsChecked {
 		return repoclass.Inspection{}, false, migrationHoldsFeature()
 	}
 	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, c.activeAdoptionBaseline)
@@ -307,10 +314,34 @@ func (c *ControlPlane) migrationRestartPoint(
 	if err := migrationBlocker(adoption.ServiceImports); err != nil {
 		return repoclass.Inspection{}, false, err
 	}
-	if err := c.requireMigrationCheckout(ctx, migration, target.Commit); err != nil {
-		return repoclass.Inspection{}, false, err
-	}
 	return insp, goldenPath && saved.ServiceImports == nil, nil
+}
+
+// migrationRestartCheckout binds both the check and the later decision to a
+// newer passing commit on the same module and branch.
+func (c *ControlPlane) migrationRestartCheckout(
+	ctx context.Context, migration repositoryMigration, saved savedAdoption,
+) (repoclass.Inspection, error) {
+	target := saved.BaselineTarget
+	if saved.Baseline == nil || saved.Baseline.State != "passed" || target.Commit == migration.Target.Commit ||
+		migration.Notice == "sending" || c.serverCtx.Err() != nil {
+		return repoclass.Inspection{}, migrationHoldsFeature()
+	}
+	if err := c.requirePendingAdoption(); err != nil {
+		return repoclass.Inspection{}, err
+	}
+	insp, observed, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return repoclass.Inspection{}, err
+	}
+	if observed != target || insp.GitRoot != migration.Repo || insp.ModulePrefix != migration.Prefix ||
+		target.Module != migration.Target.Module || !target.Class.IsGo() {
+		return repoclass.Inspection{}, migrationHoldsFeature()
+	}
+	if err := c.requireMigrationCheckout(ctx, migration, target.Commit); err != nil {
+		return repoclass.Inspection{}, err
+	}
+	return insp, nil
 }
 
 // deliverMigrationNotice sends the Architect a separate request after the
@@ -421,6 +452,9 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 		} else if !expectedRequestRefusal(err) {
 			return nil, err
 		}
+		return result, nil
+	}
+	if saved.needsDesignCheck() {
 		return result, nil
 	}
 	// The last baseline checked the migration's own commit. A checkout that

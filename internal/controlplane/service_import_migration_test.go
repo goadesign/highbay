@@ -340,6 +340,9 @@ func setMigrationNotice(t *testing.T, cp *ControlPlane, featureID, notice string
 // claiming the Architect is opening it. Once it passes with no findings,
 // nothing is left to migrate: the same request starts on that commit.
 func TestCleanCommitReleasesHeldMigration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the staged Go generator")
+	}
 	startFakeGoTests(t, "", 0)
 	repo := realTempDir(t)
 	project := studioTwoServiceFiles()
@@ -362,10 +365,12 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	adoptionTestGit(t, repo, "commit", "-q", "-m", "Golden Path services with a shared import")
 	held := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	fixture := &teamServiceFixture{}
-	cp := newControlPlane(t, Options{
-		WorkspaceDir: repo, Team: &TeamBinding{Owner: "owner", Service: fixture}, ObserveWorkspace: ObserveLocalWorkspace,
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
-	})
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: &TeamBinding{Owner: "owner", Service: fixture},
+		ObserveWorkspace: ObserveLocalWorkspace, Checker: candidate.NewContainerRunner(),
+		CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
+	}
+	cp := newControlPlane(t, opts)
 	user := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerUser})
 	guide := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerGuide, CallerID: "architect"})
 	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: held})
@@ -383,8 +388,8 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	cp.work.wait(checkWork)
 	require.Contains(t, fixture.calls, "wake-migration")
 
-	// Removing the inventory proves nothing: the import is still there, so
-	// the request stays held and cannot start on that commit.
+	// Removing the inventory proves nothing. The held request offers the
+	// boundary check but baseline testing alone does not generate evidence.
 	adoptionTestGit(t, repo, "rm", "-q", importguard.InventoryPath)
 	adoptionTestGit(t, repo, "commit", "-q", "-m", "Drop the service inventory")
 	bare := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
@@ -395,19 +400,16 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Migration)
 	assert.Equal(t, "waiting_for_baseline", workspace.Migration.State)
-	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
-		ChangeID: feature.ChangeID, Commit: bare,
-	})
-	assert.Equal(t, "unprocessable", goaErrorName(err))
+	require.NotNil(t, workspace.Adoption)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), workspace.Adoption.NextAction)
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
 	_, migrating, err := cp.savedRepositoryMigration()
 	require.NoError(t, err)
 	assert.True(t, migrating, "missing evidence keeps the migrate-first hold")
 
-	// The fix restores the inventory and removes the import, not yet checked.
-	writeTree(t, repo, map[string]string{
-		"services/alpha/handler.go": "package alpha\n", importguard.InventoryPath: string(raw),
-	})
-	adoptionTestGit(t, repo, "add", "services/alpha/handler.go", importguard.InventoryPath)
+	// This design-only project removes its two placeholder source files but
+	// still has no inventory. Only the accepted check evaluates its design.
+	adoptionTestGit(t, repo, "rm", "-q", "services/alpha/handler.go", "shared/state.go")
 	adoptionTestGit(t, repo, "commit", "-q", "-m", "Stop importing shared state")
 	clean := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	workspace, err = cp.GetWorkspace(user)
@@ -415,16 +417,42 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	require.NotNil(t, workspace.Migration)
 	assert.Equal(t, "waiting_for_baseline", workspace.Migration.State)
 
-	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: clean})
+	baseline, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: clean})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	require.NoError(t, cp.Close())
+	fixture.calls = nil
+	cp = newControlPlane(t, opts)
+	cp.work.wait(checkWork)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Adoption)
+	require.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), workspace.Adoption.NextAction)
+	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
+	assert.NotContains(t, fixture.calls, "wake-migration")
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: clean,
+	})
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Migration)
-	assert.Equal(t, "ready", workspace.Migration.State)
+	require.NotNil(t, workspace.Adoption)
+	assert.Equal(t, baseline.OpID, workspace.Adoption.Baseline.OpID)
+	require.Equal(t, "ready", workspace.Migration.State, "boundary check: %+v", workspace.Adoption.ImportCheckFailure)
 	assert.Equal(t, &clean, workspace.Migration.FeatureCommit)
 	assert.Nil(t, workspace.Migration.MigrationCommit, "no migration ran")
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
+	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
+	assert.NotContains(t, fixture.calls, "wake-migration")
+	unchanged, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: feature.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, unchanged.Delivery)
+	assert.Equal(t, held, unchanged.Delivery.Commit)
+	assert.Equal(t, feature.Brief, unchanged.Brief)
+	assert.Equal(t, feature.Attachments, unchanged.Attachments)
+	assert.NoFileExists(t, filepath.Join(repo, importguard.InventoryPath))
 
 	fixture.calls = nil
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
@@ -432,7 +460,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	})
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
-	assert.Contains(t, fixture.calls, "wake:"+feature.ChangeID)
+	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+feature.ChangeID))
 	assert.NotContains(t, fixture.calls, "wake-migration")
 	_, migrating, err = cp.savedRepositoryMigration()
 	require.NoError(t, err)

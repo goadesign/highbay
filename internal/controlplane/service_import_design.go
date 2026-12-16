@@ -1,0 +1,208 @@
+// This file prepares the import review for a committed system that has never
+// published an inventory. Only a saved owner request can run its design.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/repoclass"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+)
+
+// needsDesignCheck keeps evaluation separate from the static baseline scan.
+func (saved savedAdoption) needsDesignCheck() bool {
+	return saved.Baseline != nil && saved.Baseline.State == "passed" &&
+		saved.BaselineTarget.Class.IsGoa() && saved.ImportScan == needsDesignInventory
+}
+
+// startAcceptedBrief resumes a failed check only after a new owner action.
+// Ordinary recovery and a repeated browser submission never retry an error.
+func (c *ControlPlane) startAcceptedBrief(ctx context.Context, delivery *briefDelivery) {
+	c.work.start(checkWork, func() {
+		commit := delivery.Commit
+		if target := delivery.DesignTarget; target != nil {
+			commit = target.Commit
+			c.mu.Lock()
+			saved, err := c.cards.loadAdoption()
+			if err == nil && saved.ImportCheckFailure != nil && saved.BaselineTarget == *target {
+				saved.ImportCheckFailure = nil
+				err = c.cards.saveAdoption(saved)
+			}
+			c.mu.Unlock()
+			if err != nil {
+				otel.Handle(err)
+				return
+			}
+		}
+		c.advanceRepositoryBriefs(context.WithoutCancel(ctx), commit)
+	})
+}
+
+// startDesignImports claims one generation for the existing operation.
+// The caller holds the workspace read lock until the check is admitted.
+func (c *ControlPlane) startDesignImports(
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, opID string,
+) error {
+	if !opIDPattern.MatchString(opID) || c.checkWorkDir == "" {
+		return errors.New("missing service import check operation")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, err := c.cards.loadAdoption()
+	if err != nil || c.activeAdoptionBaseline != "" || !saved.needsDesignCheck() ||
+		saved.BaselineTarget != target || saved.Baseline.OpID != opID || saved.ImportCheckFailure != nil {
+		return err
+	}
+	if err := c.requireDesignStart(ctx, target); err != nil {
+		return err
+	}
+	c.activeAdoptionBaseline = opID
+	c.work.start(checkWork, func() {
+		err := c.finishDesignImports(context.WithoutCancel(ctx), insp, target, opID)
+		if err == nil {
+			// Include any requests that joined during generation.
+			c.notifyQueuedBriefs(c.serverCtx, target.Commit)
+		} else if !expectedRequestRefusal(err) {
+			otel.Handle(err)
+		}
+	})
+	return nil
+}
+
+// finishDesignImports runs without holding either workspace or card locks.
+// It publishes a report only while the same operation still owns the checkout.
+func (c *ControlPlane) finishDesignImports(
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, opID string,
+) (retErr error) {
+	ctx, cancel := c.checkDeadline(ctx)
+	defer cancel()
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.check_design_imports")
+	span.SetAttributes(attribute.String("highbay.check.op_id", opID))
+	defer func() { endCheckRequestSpan(span, retErr) }()
+	dir := filepath.Join(c.checkWorkDir, opID)
+	scan, message, failure := c.generateDesignImports(ctx, insp, target, dir)
+
+	// A different checkout or a request whose owner chose a new scope
+	// cannot inherit either a report or permission to start design.
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	defer func() { c.activeAdoptionBaseline = "" }()
+	current, err := c.cards.loadAdoption()
+	if err != nil {
+		return err
+	}
+	if current.BaselineTarget != target || current.Baseline == nil || current.Baseline.OpID != opID {
+		return adoptionNotReady()
+	}
+	if err := c.requireDesignStart(c.serverCtx, target); err != nil {
+		return err
+	}
+	if failure == nil {
+		failure = scan.publish(dir)
+		message = "Highbay checked the service boundaries but could not save the findings. Retry the service check."
+	}
+	if failure != nil {
+		switch {
+		case errors.Is(context.Cause(ctx), errCheckTimeLimit):
+			message = "The service check timed out. Retry the check on this commit."
+		case ctx.Err() != nil:
+			message = "The service check stopped before it finished. Retry the check on this commit."
+		case message == "":
+			message = "Highbay could not finish checking the service inventory. Retry the check on this commit."
+		}
+		current.ImportCheckFailure = &genhighbay.ServiceImportCheckFailure{Message: message}
+		return errors.Join(failure, c.cards.saveAdoption(current))
+	}
+	return c.saveCheckedAdoption(current)
+}
+
+// requireDesignStart checks both the current physical module and an owner
+// request naming it, before execution and again before publishing evidence.
+// The caller holds the workspace and card locks.
+func (c *ControlPlane) requireDesignStart(ctx context.Context, target adoptionTarget) error {
+	if c.activeWorkspaceDir != target.Directory || c.boundWorkspaceDev != target.Device || c.boundWorkspaceIno != target.Inode {
+		return adoptionNotReady()
+	}
+	if err := c.requireCurrentAdoption(ctx, target); err != nil {
+		return err
+	}
+	cards, unreadable, err := c.cards.scan()
+	if err != nil {
+		return err
+	}
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, cards, unreadable)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool {
+		d := brief.Delivery
+		return d != nil && d.DesignTarget != nil && *d.DesignTarget == target
+	}) {
+		return adoptionNotReady()
+	}
+	return nil
+}
+
+// generateDesignImports loads package ownership from a private export. The
+// evaluator stages its own compiler inputs. None of its outputs are published
+// into the project or the source tree scanned for existing imports. A failed
+// step returns a message for the workspace and keeps its original error for
+// operator diagnostics.
+func (c *ControlPlane) generateDesignImports(
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, dir string,
+) (_ serviceImportScan, _ string, retErr error) {
+	// A restart can find completed operation evidence before the workspace
+	// summary was saved. Never evaluate a second time in that case.
+	scan, err := readServiceImports(dir)
+	if err != nil {
+		return serviceImportScan{}, "Highbay could not read the saved service check evidence.", err
+	}
+	if scan.Outcome == importsChecked {
+		return scan, "", nil
+	}
+	const prepare = "Highbay could not prepare the committed Go module for the service check. Check the checkout, then retry."
+	snapshot, err := os.MkdirTemp(dir, "committed-design-")
+	if err != nil {
+		return serviceImportScan{}, prepare, err
+	}
+	defer func() { retErr = errors.Join(retErr, os.RemoveAll(snapshot)) }()
+	if err := exportBaselineModule(ctx, insp.GitRoot, insp.ModulePrefix, string(target.Commit), snapshot); err != nil {
+		return serviceImportScan{}, prepare, err
+	}
+	root, err := os.OpenRoot(snapshot)
+	if err != nil {
+		return serviceImportScan{}, prepare, err
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+	files, err := designeval.ReadModuleSnapshotFromRoot(ctx, snapshot, root)
+	if err != nil {
+		return serviceImportScan{}, prepare, err
+	}
+	generated, err := c.evaluator.GenerateRepository(ctx, root, designeval.ModuleSnapshot{
+		Files: files, Source: designeval.SourceFromRoot(root),
+	})
+	if err != nil {
+		return serviceImportScan{}, designeval.GenerationDiagnosticSummary(err) + "\nCommit any fixes, then retry.", err
+	}
+	raw, ok := generated[importguard.InventoryPath]
+	if !ok {
+		message := "Generation finished without a service inventory. Check the system diagram and service declarations, then retry."
+		return serviceImportScan{}, message, fmt.Errorf("the committed design did not generate %s", importguard.InventoryPath)
+	}
+	scan, err = checkServiceSources(ctx, snapshot, raw)
+	if err != nil {
+		return serviceImportScan{}, "Highbay could not check the generated inventory against the committed service files.", err
+	}
+	return scan, "", nil
+}

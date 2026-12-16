@@ -1,12 +1,14 @@
 // A submitted request stays readable alongside the outcomes ready for its owner to review.
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import {
   Button, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, Stage, StageLead, StageRail,
   WorkspaceLink, WorkspaceStage,
 } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
-import { isUnblockedNewWorkspace, needsServiceChoice, shortCommit } from "../../domain/adoption";
+import {
+  adoptionReadinessBadge, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace, needsServiceChoice, shortCommit,
+} from "../../domain/adoption";
 import { migrationHeadingForBrief } from "../../domain/migration";
 import { isActiveTestRepair, repairHeadingForBrief } from "../../domain/test-repair";
 import { agentIsRunning } from "../../domain/launch-choices";
@@ -43,6 +45,7 @@ interface BriefViewProps {
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
   onSendNote: () => void;
+  onRefresh?: () => void;
 }
 
 // BriefView shows repository adoption/baseline state while first-use setup holds
@@ -74,6 +77,7 @@ export function BriefView({
   onDraftNote,
   onCancelNote,
   onSendNote,
+  onRefresh,
 }: BriefViewProps) {
   const direction = brief.outcomes?.direction;
   const read = brief.architect_read_at !== undefined || direction !== undefined;
@@ -81,13 +85,25 @@ export function BriefView({
   const heldByMigration = migration !== undefined && migration.feature_change_id === brief.change_id;
   const postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== undefined;
   const migrationRestart = heldByMigration && migration.state === "restart";
+  const heldImportReview = heldByMigration && migration.state === "unowned_files" && importReview !== undefined;
   const adoptionPending = (adoption !== undefined && !isUnblockedNewWorkspace(adoption)) || isActiveTestRepair(testRepair);
   const currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit;
   const currentCommitShort = shortCommit(currentCommit);
   const staleDelivery = !postMigrationReady && delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
   const canStartSaved = brief.action === "start" && currentCommit !== undefined &&
     (onStartSaved !== undefined || importReview !== undefined);
+  const check = !postMigrationReady && hasServiceCheck(adoption) ? adoption : undefined;
+  const noticeID = useId();
+  const migrationIntent = check === undefined &&
+    ((!postMigrationReady && heldByMigration) || startSavedLabel === "Start migration");
+  const notice = postMigrationReady
+    ? undefined
+    : designStartNotice(adoption, {
+      migration: migrationIntent,
+      commit: staleDelivery ? currentCommitShort : undefined,
+    });
   const waitingOnAdoption = (adoptionPending || heldByMigration) && (
+    check !== undefined ||
     canStartSaved ||
     heldByMigration ||
     (!read && (
@@ -110,7 +126,9 @@ export function BriefView({
     (waitingOnAdoption || !running);
   const requestLeads = direction === undefined && !hasDesign;
   const original = <OriginalBrief brief={brief} stale={staleDelivery} />;
-  const requestStatus = architectWork ?? (heldByMigration ? null :
+  const requestStatus = check !== undefined || heldImportReview || (canStartSaved && notice !== undefined) ? (
+    <p className="stage-subtitle">Your request is saved.</p>
+  ) : architectWork ?? (heldByMigration ? null :
     <p className="stage-subtitle">{read ? "The Architect read this request."
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
         : importReview !== undefined ? "Your request is saved. Choose how to handle the existing service boundaries."
@@ -121,7 +139,8 @@ export function BriefView({
               : "Saved. Waiting to reach the Architect."}</p>
   );
 
-  const heading = heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
+  const heading = check !== undefined ? adoptionReadinessBadge(check).label
+    : heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
     ? migrationHeadingForBrief(migration, brief.action, adoption?.next_action === "fix_tests")
     : canStartSaved
       ? importReview !== undefined ? "Review existing service boundaries"
@@ -184,12 +203,14 @@ export function BriefView({
         {requestLeads && adoption?.repository.class === "new" ? (
           <p className="stage-subtitle">The Architect adds the starter files after opening your request.</p>
         ) : null}
-        {staleDelivery && !migrationRestart && delivery !== undefined && currentCommitShort !== undefined ? (
+        {staleDelivery && check === undefined && !migrationRestart && !heldImportReview && delivery !== undefined && currentCommitShort !== undefined ? (
           <p className="stage-subtitle">
             This request was started on commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
             <code>{currentCommitShort}</code>. Your original words and files stay saved under Your request.
           </p>
         ) : null}
+        {check?.import_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.import_check_failure.message}</p>}
+        {check !== undefined && !canStartSaved ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {waitingOnAdoption && !canStartSaved ? adoptionPanel : null}
         {canStartSaved && currentCommitShort !== undefined ? (
           <div className="brief-delivery">
@@ -203,17 +224,32 @@ export function BriefView({
                   ? <>Tests passed on commit <code>{currentCommitShort}</code> with no service boundary exceptions left. Start designing your saved request now.</>
                   : <>Migration and cleanup settled on commit <code>{currentCommitShort}</code>. Start designing your saved request now.</>}
               </p>
-            ) : adoption?.next_action === "run_baseline" && savedServiceSelector === undefined && savedStrategySelector === undefined ? (
+            ) : adoption?.next_action === "run_baseline" && notice === undefined &&
+              savedServiceSelector === undefined && savedStrategySelector === undefined ? (
               <p>
                 Start designing on commit <code>{currentCommitShort}</code> to run baseline checks and notify the Architect.
               </p>
             ) : null}
             {savedStrategySelector}
             {savedServiceSelector}
+            {notice === undefined ? null : <p className="brief-submit-note" id={noticeID}>{notice}</p>}
             {importReview ?? (
-              <Button variant="primary" disabled={disabled || startingSaved} onClick={onStartSaved}>
-                {startingSaved ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
-              </Button>
+              check?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== undefined ? (
+                <div className="adoption-actions">
+                  <Button variant="primary" disabled={disabled || startingSaved} onClick={onStartSaved}
+                    aria-describedby={notice === undefined ? undefined : noticeID}>
+                    {startingSaved ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
+                  </Button>
+                  <Button variant="ghost" disabled={disabled || startingSaved} onClick={onRefresh}>
+                    Check again
+                  </Button>
+                </div>
+              ) : (
+                <Button variant="primary" disabled={disabled || startingSaved} onClick={onStartSaved}
+                  aria-describedby={notice === undefined ? undefined : noticeID}>
+                  {startingSaved ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
+                </Button>
+              )
             )}
             {startSavedMessage !== null ? <p className="workspace-error" role="alert">{startSavedMessage}</p> : null}
           </div>

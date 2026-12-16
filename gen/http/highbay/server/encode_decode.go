@@ -16658,6 +16658,9 @@ func marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(v *highbay.W
 	if v.Baseline != nil {
 		res.Baseline = marshalHighbayBaselineCheckToBaselineCheckResponseBody(v.Baseline)
 	}
+	if v.ImportCheckFailure != nil {
+		res.ImportCheckFailure = marshalHighbayServiceImportCheckFailureToServiceImportCheckFailureResponseBody(v.ImportCheckFailure)
+	}
 	if v.ServiceImports != nil {
 		res.ServiceImports = marshalHighbayServiceImportReviewToServiceImportReviewResponseBody(v.ServiceImports)
 	}
@@ -16763,6 +16766,17 @@ func marshalHighbayBaselineCheckToBaselineCheckResponseBody(v *highbay.BaselineC
 		ModulePath: v.ModulePath,
 		State:      v.State,
 		Message:    v.Message,
+	}
+
+	return res
+}
+
+// marshalHighbayServiceImportCheckFailureToServiceImportCheckFailureResponseBody
+// builds a value of type *ServiceImportCheckFailureResponseBody from a value
+// of type *highbay.ServiceImportCheckFailure.
+func marshalHighbayServiceImportCheckFailureToServiceImportCheckFailureResponseBody(v *highbay.ServiceImportCheckFailure) *ServiceImportCheckFailureResponseBody {
+	res := &ServiceImportCheckFailureResponseBody{
+		Message: v.Message,
 	}
 
 	return res

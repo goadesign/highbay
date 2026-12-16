@@ -97,6 +97,25 @@ func TestGenerationDiagnosticReportsFactsWithoutBlamingSource(t *testing.T) {
 	assert.ErrorIs(t, wrapped, cause)
 	assert.ErrorIs(t, wrapped, os.ErrPermission)
 	assert.Contains(t, GenerationDiagnostic(wrapped), "raw <generation>/output")
+	assert.Equal(t, "Code generation failed while compiling the design.", GenerationDiagnosticSummary(wrapped))
+}
+
+// TestGenerationDiagnosticSummaryOnlyShowsKnownRemedies covers input errors
+// and dependency failures whose original text must stay out of a saved summary.
+func TestGenerationDiagnosticSummaryOnlyShowsKnownRemedies(t *testing.T) {
+	const sensitive = "fixture-private-input-value"
+	validation := &phaseError{phase: phaseCheckFiles, err: &snapshotValidationError{err: errors.New(sensitive)}}
+	assert.Contains(t, GenerationDiagnostic(validation), sensitive)
+	summary := GenerationDiagnosticSummary(validation)
+	assert.Contains(t, summary, "Check the committed module manifests and design files.")
+	assert.NotContains(t, summary, sensitive)
+	story := &phaseError{phase: phaseLoadModules, err: &storyRequirementError{
+		err: errors.New(sensitive), version: "v1.2.3",
+	}}
+	summary = GenerationDiagnosticSummary(story)
+	assert.Contains(t, summary, phaseLoadModules)
+	assert.Contains(t, summary, "go get "+harnessStoryModule+"@v1.2.3")
+	assert.NotContains(t, summary, sensitive)
 }
 
 // TestGenerationDiagnosticMapsExactEscapedPaths covers raw and Go %q spellings

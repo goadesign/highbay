@@ -14,6 +14,7 @@ interface BriefComposerProps {
   strategySelector?: React.ReactNode;
   serviceSelector?: React.ReactNode;
   submitLabel?: string;
+  startNotice?: string;
   submitHint?: string;
   reviewActions?: (disabled: boolean) => React.ReactNode;
   launchOptions: React.ReactNode;
@@ -25,9 +26,10 @@ interface BriefComposerProps {
 // BriefComposer uses the same form for the first request and a later addition or change.
 export function BriefComposer({
   draft, files, saving, disabled, message, architect, strategySelector, serviceSelector, reviewActions,
-  submitLabel = "Start designing", submitHint, launchOptions, onWords, onFiles, onSubmit,
+  submitLabel = "Start designing", startNotice, submitHint, launchOptions, onWords, onFiles, onSubmit,
 }: BriefComposerProps) {
   const field = useId();
+  const noticeID = startNotice === undefined ? undefined : field + "-start";
   const input = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const pending = draft.attempted;
@@ -56,6 +58,7 @@ export function BriefComposer({
         }}>
         <Textarea
           id={field}
+          aria-describedby={noticeID}
           name="brief"
           value={draft.words}
           readOnly={disallowEditing}
@@ -94,6 +97,7 @@ export function BriefComposer({
       {serviceSelector}
       {fileError !== null ? <p className="workspace-error" role="alert">{fileError}</p> : null}
       {message !== null ? <p className="workspace-error" role="alert">{message}</p> : null}
+      {startNotice === undefined ? null : <p className="brief-submit-note" id={noticeID}>{startNotice}</p>}
       <div className="brief-submit">
         <FileInput ref={input} hidden multiple onChange={(event) => {
           addFiles(Array.from(event.currentTarget.files ?? []));
@@ -103,7 +107,7 @@ export function BriefComposer({
           <Icon name="paperclip" /> Attach files
         </Button>
         {reviewActions === undefined ? (
-          <Button type="submit" variant="primary" disabled={!canSubmit}>
+          <Button type="submit" variant="primary" disabled={!canSubmit} aria-describedby={noticeID}>
             {saving ? "Starting…" : pending ? "Check saved request" : submitLabel}
           </Button>
         ) : null}
