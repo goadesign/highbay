@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -18,18 +17,6 @@ import (
 
 // proxyTarget is separate from source, Go caches and writable work.
 const proxyTarget = "/highbay-goproxy"
-
-// checkProxyTargets keeps a source mounted at its original absolute path
-// from shadowing the proxy, or gaining a new mount inside its own tree.
-func checkProxyTargets(mounts []candidate.Mount) error {
-	for _, mount := range mounts {
-		target := path.Clean(mount.Target)
-		if target == "/" || target == proxyTarget || strings.HasPrefix(target, proxyTarget+"/") {
-			return errors.New("a check mount overlaps the reserved GOPROXY directory " + proxyTarget)
-		}
-	}
-	return nil
-}
 
 // dockerGoProxy translates only operative file entries. As in cmd/go's
 // modfetch.proxyList, each separator belongs to the entry before it, empty

@@ -53,8 +53,8 @@ func TestBuilderCheckUsesOnlyItsSliceCopy(t *testing.T) {
 			writeBuildDesignFixture(t, project, "go.work", "user workspace\n")
 			writeWorkspaceFiles(t, working, map[string]string{marker: "builder copy\n"})
 			daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
-				mount := findMount(t, c, grant)
-				assert.Equal(t, working, c.WorkDir)
+				mount := findMount(t, c, "/src")
+				assert.Equal(t, filepath.Join("/src", moduleRel), c.WorkDir)
 				assertFileContent(t, filepath.Join(mount.Source, moduleRel, marker), "builder copy\n")
 				assert.NoFileExists(t, filepath.Join(mount.Source, moduleRel, "go.work"))
 				return "checked builder copy\n", "", 0
