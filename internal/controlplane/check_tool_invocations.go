@@ -21,6 +21,21 @@ type checkToolFunction struct {
 	imports map[string]string
 }
 
+// checkToolBindings holds the test handle and unchanged literal arguments
+// known at a selected call site.
+type checkToolBindings struct {
+	test     *ast.Object
+	literals map[*ast.Object]string
+	key      string
+}
+
+// checkToolVisit identifies a helper invocation by its test parameter and
+// literal argument values. Distinct calls can require different tools.
+type checkToolVisit struct {
+	test *ast.Object
+	key  string
+}
+
 // checkRequiredInvocations matches actual test requirements to packages that
 // repository setup declares. Go has already filtered files for this package.
 func checkRequiredInvocations(
@@ -52,10 +67,13 @@ func checkRequiredInvocations(
 	}
 	var requirements []checkToolRequirement
 	for _, functions := range packages {
-		maySkip := make(map[*ast.FuncDecl]bool)
+		maySkip := make(map[checkToolVisit]bool)
 		for name, fn := range functions {
 			if checkToolTestName(name) {
-				requirements, _ = appendCheckInvocations(requirements, root, positions, fn, functions, maySkip, setup)
+				if test := checkTestingParameter(fn.decl.Type, fn.imports["testing"]); test != nil {
+					args := checkToolBindings{test: test}
+					requirements, _ = appendCheckInvocations(requirements, root, positions, fn, args, functions, maySkip, setup)
+				}
 			}
 		}
 	}
@@ -76,18 +94,17 @@ func appendCheckInvocations(
 	root fs.FS,
 	positions *token.FileSet,
 	fn checkToolFunction,
+	args checkToolBindings,
 	functions map[string]checkToolFunction,
-	maySkip map[*ast.FuncDecl]bool,
+	maySkip map[checkToolVisit]bool,
 	setup map[string]checkToolSource,
 ) ([]checkToolRequirement, bool) {
-	if skips, visited := maySkip[fn.decl]; visited {
+	visit := checkToolVisit{test: args.test, key: args.key}
+	if skips, visited := maySkip[visit]; visited {
 		return needs, skips
 	}
-	maySkip[fn.decl] = true
-	test := checkTestingParameter(fn.decl.Type, fn.imports["testing"])
-	if test == nil {
-		return needs, true
-	}
+	maySkip[visit] = true
+	test := args.test
 	for i, stmt := range fn.decl.Body.List {
 		if checkOptionalToolPath(stmt, test) {
 			return needs, true
@@ -95,7 +112,7 @@ func appendCheckInvocations(
 		var command *ast.CallExpr
 		switch stmt := stmt.(type) {
 		case *ast.ReturnStmt:
-			maySkip[fn.decl] = false
+			maySkip[visit] = false
 			return needs, false
 		case *ast.ExprStmt:
 			call, ok := stmt.X.(*ast.CallExpr)
@@ -103,21 +120,29 @@ func appendCheckInvocations(
 				continue
 			}
 			target, ok := call.Fun.(*ast.Ident)
-			if !ok || len(call.Args) != 1 || !checkIdentifier(call.Args[0], test.Name, test) {
+			if !ok || !slices.ContainsFunc(call.Args, func(arg ast.Expr) bool {
+				return checkIdentifier(arg, test.Name, test)
+			}) {
 				continue
 			}
 			helper, ok := functions[target.Name]
-			if ok && (target.Obj == nil || target.Obj.Decl == helper.decl) {
-				var skips bool
-				needs, skips = appendCheckInvocations(needs, root, positions, helper, functions, maySkip, setup)
-				if skips {
-					return needs, true
-				}
+			if !ok || target.Obj != nil && target.Obj.Decl != helper.decl {
+				return needs, true
+			}
+			bound := bindCheckToolHelper(helper.decl, call.Args, args)
+			if bound.test == nil {
+				return needs, true
+			}
+			var skips bool
+			needs, skips = appendCheckInvocations(needs, root, positions, helper, bound, functions, maySkip, setup)
+			if skips {
+				return needs, true
 			}
 		case *ast.AssignStmt:
 			if i+1 < len(fn.decl.Body.List) {
 				call, checked := checkExecutedCommand(stmt, fn.imports["os/exec"])
-				if call != nil && missingCheckToolFails(fn.decl.Body.List[i+1], test, checked, fn.imports["github.com/stretchr/testify/require"]) {
+				requirePkg := fn.imports["github.com/stretchr/testify/require"]
+				if call != nil && missingCheckToolFails(fn.decl.Body.List[i+1], test, checked, requirePkg) {
 					command = call
 				}
 			}
@@ -131,13 +156,87 @@ func appendCheckInvocations(
 		}
 		if command != nil {
 			location := positions.PositionFor(command.Pos(), false)
-			if need, found := checkInvocationRequirement(root, command, location, setup); found {
+			if need, found := checkInvocationRequirement(root, command, location, setup, args.literals); found {
 				needs = append(needs, need)
 			}
 		}
 	}
-	maySkip[fn.decl] = false
+	maySkip[visit] = false
 	return needs, false
+}
+
+// bindCheckToolHelper resolves the actual test argument's position. It
+// carries string literals through unchanged parameters without evaluating
+// expressions, following aliases, or resolving indirect calls.
+func bindCheckToolHelper(fn *ast.FuncDecl, actual []ast.Expr, caller checkToolBindings) checkToolBindings {
+	var bound checkToolBindings
+	var names []*ast.Ident
+	for _, field := range fn.Type.Params.List {
+		if _, variadic := field.Type.(*ast.Ellipsis); variadic {
+			break
+		}
+		names = append(names, field.Names...)
+	}
+	for i, name := range names[:min(len(names), len(actual))] {
+		if name.Obj == nil || name.Name == "_" {
+			continue
+		}
+		if checkIdentifier(actual[i], caller.test.Name, caller.test) {
+			if bound.test != nil {
+				return checkToolBindings{}
+			}
+			bound.test = name.Obj
+		} else if value := checkInvocationLiteral(actual[i], caller.literals); value != "" {
+			if bound.literals == nil {
+				bound.literals = make(map[*ast.Object]string)
+			}
+			bound.literals[name.Obj] = value
+		}
+	}
+	if bound.test == nil {
+		return bound
+	}
+	checkChangedToolParameters(fn.Body, &bound)
+	var key strings.Builder
+	for _, name := range names {
+		if value, known := bound.literals[name.Obj]; known {
+			key.WriteString(name.Name)
+			key.WriteByte('=')
+			key.WriteString(strconv.Quote(value))
+			key.WriteByte('\n')
+		}
+	}
+	bound.key = key.String()
+	return bound
+}
+
+// checkChangedToolParameters discards facts about parameters whose value can
+// change through an assignment, a range loop or an escaped address.
+func checkChangedToolParameters(body *ast.BlockStmt, bound *checkToolBindings) {
+	forget := func(expr ast.Expr) {
+		if name, ok := ast.Unparen(expr).(*ast.Ident); ok {
+			delete(bound.literals, name.Obj)
+			if name.Obj == bound.test {
+				bound.test = nil
+			}
+		}
+	}
+	ast.Inspect(body, func(node ast.Node) bool {
+		switch stmt := node.(type) {
+		case *ast.AssignStmt:
+			for _, left := range stmt.Lhs {
+				forget(left)
+			}
+		case *ast.RangeStmt:
+			forget(stmt.Key)
+			forget(stmt.Value)
+		case *ast.UnaryExpr:
+			if stmt.Op == token.AND {
+				forget(stmt.X)
+			}
+		}
+		return bound.test != nil
+	})
 }
 
 // checkOptionalToolPath recognizes a skip in a statement before a later
@@ -195,19 +294,20 @@ func checkExecutedCommand(stmt *ast.AssignStmt, execPkg string) (*ast.CallExpr, 
 // reads the local script that the test directly starts with sh or bash.
 func checkInvocationRequirement(
 	root fs.FS, call *ast.CallExpr, location token.Position, setup map[string]checkToolSource,
+	literals map[*ast.Object]string,
 ) (checkToolRequirement, bool) {
 	args := call.Args
 	if call.Fun.(*ast.SelectorExpr).Sel.Name == "CommandContext" {
 		args = args[1:]
 	}
-	command := checkStringLiteral(args[0])
+	command := checkInvocationLiteral(args[0], literals)
 	file, line := location.Filename, location.Line
 	switch command {
 	case "sh", "bash", "/bin/sh", "/bin/bash":
 		if len(args) < 2 {
 			return checkToolRequirement{}, false
 		}
-		script := checkStringLiteral(args[1])
+		script := checkInvocationLiteral(args[1], literals)
 		if path.IsAbs(script) || strings.HasPrefix(script, "-") || !strings.HasSuffix(script, ".sh") {
 			return checkToolRequirement{}, false
 		}
@@ -249,12 +349,20 @@ func checkShellExecutable(root fs.FS, file string) (string, int) {
 	return "", 0
 }
 
-// checkStringLiteral returns the spelling of a Go string literal, if any.
-func checkStringLiteral(expr ast.Expr) string {
-	value, ok := expr.(*ast.BasicLit)
-	if !ok || value.Kind != token.STRING {
-		return ""
+// checkInvocationLiteral reads a literal operand or its bound parameter.
+func checkInvocationLiteral(expr ast.Expr, literals map[*ast.Object]string) string {
+	switch value := expr.(type) {
+	case *ast.Ident:
+		if value.Obj != nil {
+			return literals[value.Obj]
+		}
+	case *ast.BasicLit:
+		if value.Kind == token.STRING {
+			text, err := strconv.Unquote(value.Value)
+			if err == nil {
+				return text
+			}
+		}
 	}
-	text, _ := strconv.Unquote(value.Value)
-	return text
+	return ""
 }

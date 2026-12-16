@@ -2835,7 +2835,8 @@ Highbay recognizes `exec.LookPath("jq")` when the test immediately fails on
 its error with `t.Fatal`, `t.Fatalf`, or `require.NoError`. It also recognizes
 a selected test or a helper in the same package's test files that requires
 a literal command to succeed. That command may use `sh` or `bash` to start
-a local `.sh` script. For example, a setup script can declare
+a local `.sh` script. A command name or script path can be a string literal
+passed to the helper. For example, a setup script can declare
 `apt-get install -y jq` while a Go test runs a script ending in `exec jq`.
 A literal declaration in a Make recipe or GitHub Actions step provides the
 same evidence. The package name must match the executable name. Highbay

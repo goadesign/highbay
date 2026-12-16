@@ -13,15 +13,26 @@ import (
 // cannot use a package declaration to trigger installation.
 func TestCheckRequiredInvocations(t *testing.T) {
 	const tests = `package checktools
-import "testing"
-func TestRequired(t *testing.T) { requireScript(t) }
+import ("testing"; "os/exec")
+func TestRequired(t *testing.T) {
+    note(t, "running the required script")
+    requireScript(t, "testdata/required.sh")
+}
 func TestOptional(t *testing.T) { optionalScript(t) }
 func TestOptionalGuard(t *testing.T) { optionalGuard(t) }
+func TestOptionalHelper(t *testing.T) {
+    skipWithoutTool(t, "curl")
+    if err := exec.Command("sh", "testdata/optional.sh").Run(); err != nil { t.Fatal(err) }
+}
 `
 	const helpers = `package checktools
 import ("testing"; "os/exec")
-func requireScript(t *testing.T) {
-    if err := exec.Command("sh", "testdata/required.sh").Run(); err != nil { t.Fatal(err) }
+func note(t *testing.T, text string) {
+    t.Helper()
+    t.Log(text)
+}
+func requireScript(t *testing.T, script string) {
+    if err := exec.Command("sh", script).Run(); err != nil { t.Fatal(err) }
 }
 func optionalScript(t *testing.T) {
     if err := exec.Command("sh", "testdata/optional.sh").Run(); err != nil { t.Skip(err) }
@@ -29,6 +40,9 @@ func optionalScript(t *testing.T) {
 func optionalGuard(t *testing.T) {
     if _, err := exec.LookPath("curl"); err != nil { t.Skip(err) }
     if err := exec.Command("sh", "testdata/optional.sh").Run(); err != nil { t.Fatal(err) }
+}
+func skipWithoutTool(t *testing.T, command string) {
+    if _, err := exec.LookPath(command); err != nil { t.Skip(err) }
 }
 `
 	const excluded = `package checktools
