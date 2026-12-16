@@ -28,13 +28,14 @@ import (
 )
 
 type (
-	// ServiceChange identifies a Builder's affected service and whether the
-	// only change to its inputs is the written service specification.
+	// ServiceChange identifies a Builder's affected service and the
+	// evidence Agreement needs for it.
 	ServiceChange struct {
 		// ServiceKey names the affected service in the evaluated system.
 		ServiceKey string
-		// SpecificationOnly records that the written specification is the only changed input.
-		SpecificationOnly bool
+		// CanReuseFlow allows a finished Flow that already exercises the
+		// service when only its specification or implementation changes.
+		CanReuseFlow bool
 	}
 
 	// SystemEvaluation holds the complete 4-layer compiler result produced from
@@ -356,7 +357,7 @@ func ChangedServices(before, after *SystemEvaluation, paths []string) []ServiceC
 		case len(parts) == 3 && parts[0] == "docs" && parts[1] == "design" && strings.HasSuffix(parts[2], ".md"):
 			svc := strings.TrimSuffix(parts[2], ".md")
 			if _, affected := changes[svc]; afterBySvc[svc] != nil && !affected {
-				changes[svc] = ServiceChange{ServiceKey: svc, SpecificationOnly: true}
+				changes[svc] = ServiceChange{ServiceKey: svc, CanReuseFlow: true}
 			}
 		}
 	}
@@ -392,7 +393,7 @@ func AuthoredServiceChanges(services []string, paths []string) []ServiceChange {
 			svc := strings.TrimSuffix(parts[2], ".md")
 			if known[svc] {
 				if _, affected := changes[svc]; !affected {
-					changes[svc] = ServiceChange{ServiceKey: svc, SpecificationOnly: true}
+					changes[svc] = ServiceChange{ServiceKey: svc, CanReuseFlow: true}
 				}
 			}
 		}

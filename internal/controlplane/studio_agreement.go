@@ -61,6 +61,8 @@ type studioBaseline struct {
 	// evaluation and designCommit supply the baseline's facts and authored files.
 	evaluation   *designeval.SystemEvaluation
 	designCommit string
+	// migrationServices own checked source issues this agreement must repair.
+	migrationServices []string
 	// recoversDroppedAgreement allows the same agreement to keep its identity
 	// after a fresh evaluation against the project following a drop.
 	recoversDroppedAgreement bool
@@ -70,7 +72,7 @@ type studioBaseline struct {
 // rules before ConfirmIntent adopts or confirms base: zero evaluation errors or
 // diagnostics on declared Services, Containers, Docs, and finished Flows,
 // new or updated evidence for changed service contracts and existing finished
-// Flow evidence for specification-only changes, every
+// Flow evidence for specification or import repairs without contract changes, every
 // Decision on finished Flows confirmed (or superseded by a later confirmed
 // Decision), every non-stale landed Skeptic needs_decision finding dismissed or
 // addressed by a confirmed Decision, and Skeptic review either finished or
@@ -477,8 +479,8 @@ func uniqueUnfinishedFlowKeys(flows []*genhighbay.StudioFlow) map[string]bool {
 }
 
 // checkStudioFlowOrExampleChange requires a finished Flow and evidence for each
-// affected service. A specification-only change may reuse a finished baseline
-// Flow that already exercises the service.
+// affected service. An unchanged contract may reuse an existing finished
+// Flow that exercises the service for a specification or import repair.
 func checkStudioFlowOrExampleChange(
 	baselineEval, afterEval *designeval.SystemEvaluation,
 	serviceChanges []designeval.ServiceChange,
@@ -525,7 +527,7 @@ func checkStudioFlowOrExampleChange(
 	for _, change := range serviceChanges {
 		svc := change.ServiceKey
 		sc := afterContracts[svc]
-		if change.SpecificationOnly && slices.ContainsFunc(baselineEval.Flows, func(flow *genhighbay.StudioFlow) bool {
+		if change.CanReuseFlow && slices.ContainsFunc(baselineEval.Flows, func(flow *genhighbay.StudioFlow) bool {
 			return flow != nil && flow.Complete && flowTouchesService(flow, svc, sc)
 		}) {
 			continue
@@ -835,15 +837,10 @@ func (c *ControlPlane) studioComparisonBaseline(
 					return studioBaseline{}, err
 				}
 				if len(paths) == 0 || len(paths) == 1 && paths[0] == "go.sum" {
-					baseline := studioBaseline{
-						state:        baselineStateOf(targetRev.baselineEval, targetRev.baselineDesignCommit),
-						comparedWith: "none", evaluation: targetRev.baselineEval,
-						designCommit: targetRev.baselineDesignCommit, recoversDroppedAgreement: true,
-					}
-					if hasCompleteStudioFlow(targetRev.baselineEval) && commitIDPattern.MatchString(targetRev.baselineCommit) {
-						baseline.comparedWith, baseline.projectCommit = "base_commit", targetRev.baselineCommit
-					}
-					return baseline, nil
+					baseline, err := c.projectComparisonBaseline(ctx, targetRev, targetRev.baselineEval,
+						targetRev.baselineDesignCommit, targetRev.baselineCommit)
+					baseline.recoversDroppedAgreement = true
+					return baseline, err
 				}
 			}
 		}
@@ -868,19 +865,25 @@ func (c *ControlPlane) studioComparisonBaseline(
 			commit = record.madeFrom.projectCommit()
 		}
 	}
-	// An evaluated baseline keeps its service contracts even when it has no
-	// complete Flow: service comparison must not wait for the first Flow,
-	// whose rule belongs to checkStudioFlowOrExampleChange. With no
-	// evaluation, saved authored sources (when present) are the baseline.
-	state := baselineStateOf(eval, src)
-	// comparedWith follows Flow completeness, as the first-walkthrough
-	// presentation settled earlier: a baseline with no complete Flow
-	// presents the proposal as a first walkthrough ("none", no changes),
-	// while its evaluated services still drive the affected comparison.
-	if hasCompleteStudioFlow(eval) && commitIDPattern.MatchString(commit) {
-		return studioBaseline{state: state, comparedWith: "base_commit", projectCommit: commit, evaluation: eval, designCommit: src}, nil
+	return c.projectComparisonBaseline(ctx, targetRev, eval, src, commit)
+}
+
+// projectComparisonBaseline includes repairs only on the migration card for
+// the original checked project. The caller holds the card lock.
+func (c *ControlPlane) projectComparisonBaseline(
+	ctx context.Context, revision storedRevision, eval *designeval.SystemEvaluation, src, commit string,
+) (studioBaseline, error) {
+	// Compare services even before the first finished Flow. The walkthrough
+	// only shows changes once a complete baseline Flow exists.
+	baseline := studioBaseline{
+		state: baselineStateOf(eval, src), comparedWith: "none", evaluation: eval, designCommit: src,
 	}
-	return studioBaseline{state: state, comparedWith: "none", evaluation: eval, designCommit: src}, nil
+	if hasCompleteStudioFlow(eval) && commitIDPattern.MatchString(commit) {
+		baseline.comparedWith, baseline.projectCommit = "base_commit", commit
+	}
+	var err error
+	baseline.migrationServices, err = c.agreementMigrationServices(ctx, revision, commit)
+	return baseline, err
 }
 
 // studioAgreementBaseline selects the design to compare against for Agreement.
@@ -894,9 +897,8 @@ func (c *ControlPlane) studioAgreementBaseline(
 	return c.studioComparisonBaseline(ctx, record, base, adopting)
 }
 
-// agreementServiceChanges reads only the names of authored files that changed
-// between the two immutable designs. Agreement needs no compiler or file
-// contents. The comparison follows the baseline state: evaluated services
+// agreementServiceChanges combines migration repairs with authored changes.
+// The comparison follows the baseline state: evaluated services
 // are diffed contract by contract whatever their Flow state, saved authored
 // sources are attributed file by file, and a new project needs no diff
 // (every proposed service is affected).
@@ -917,7 +919,17 @@ func (c *ControlPlane) agreementServiceChanges(
 		}
 		return designeval.AuthoredServiceChanges(services, paths), nil
 	}
-	return designeval.ChangedServices(baseline.evaluation, proposal.systemEval, paths), nil
+	changes := designeval.ChangedServices(baseline.evaluation, proposal.systemEval, paths)
+	for _, service := range baseline.migrationServices {
+		// A contract change still needs fresh evidence even when its service
+		// is also repairing an import.
+		if !slices.ContainsFunc(changes, func(change designeval.ServiceChange) bool {
+			return change.ServiceKey == service
+		}) {
+			changes = append(changes, designeval.ServiceChange{ServiceKey: service, CanReuseFlow: true})
+		}
+	}
+	return changes, nil
 }
 
 // evaluateProjectCommitBaseline evaluates the committed 4-layer system design

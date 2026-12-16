@@ -264,16 +264,18 @@ func (c *ControlPlane) currentPendingStudioBase(attemptID string, nextGen int) (
 
 // transplantAndRecheckSlice transplants sl.SliceCommit onto nextBaseCommit,
 // verifies ownership and tests on the immutable commit object. Branches and
-// worktrees stay available to the user while these checks run. projectCommit
-// is the build's starting commit, whose approved imports the check leaves out.
+// worktrees stay available to the user while these checks run. The new target
+// owns the service assignments and import review used by the recheck.
 func (c *ControlPlane) transplantAndRecheckSlice(
 	ctx context.Context,
-	repo, prefix, projectCommit string,
+	repo, prefix string,
+	next buildTargetTransition,
 	nextGen int,
-	prevBaseCommit, nextBaseCommit string,
+	prevBaseCommit string,
 	sl sliceAssignment,
 	designDeps map[string]string,
 ) transplantedSliceOutcome {
+	nextBaseCommit := next.BaseCommit
 	location, err := readStudioServiceLocation(ctx, repo, prefix, nextBaseCommit, sl.ServiceKey)
 	if err != nil {
 		return transplantedSliceOutcome{finding: fmt.Sprintf("Read the service's new build assignment: %v", err)}
@@ -304,7 +306,7 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 		outcome.finding = refusal
 		return outcome
 	}
-	if err := c.verifyExportedSliceTest(ctx, repo, prefix, projectCommit, nextBaseCommit, newCommit, sl.ServiceKey, changed); err != nil {
+	if err := c.verifyExportedSliceTest(ctx, repo, prefix, next, newCommit, sl.ServiceKey, changed); err != nil {
 		outcome.finding = fmt.Sprintf("Slice %s failed checks under base_generation g%d: %v", sl.ServiceKey, nextGen, err)
 		return outcome
 	}

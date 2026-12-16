@@ -563,9 +563,11 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 			}()
 		}
 		inventoryBytes = sliceSnap.importInventory
-		// The helper's package check leaves out the issues the owner approved
-		// for the build's starting commit; the checked copy never supplies them.
-		knownImports, err = c.approvedServiceImports(ctx, ready.repo, sliceSnap.prefix, ready.build.file.Base)
+		// Only the saved target can identify approved imports or another
+		// Builder's migration work. The checked copy never supplies either.
+		knownImports, err = c.sliceServiceImports(
+			ctx, ready.repo, sliceSnap.prefix, ready.build.file.sliceCheckTarget(), ready.sliceServiceKey,
+		)
 		if err != nil {
 			return checkHelperResult{}, err
 		}

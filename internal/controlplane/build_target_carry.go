@@ -141,7 +141,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 			return err
 		}
 		next.BaseCommit, next.Services, err = c.synthesizeBuildTargetBase(
-			ctx, revision, source, repo, prefix, next.ProjectCommit, number, generation, prevBuild,
+			ctx, revision, source, repo, prefix, next.buildTarget, number, generation, prevBuild,
 		)
 		if err != nil {
 			return err
@@ -194,7 +194,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 			return err
 		}
 		carry[slice.ServiceKey] = c.transplantAndRecheckSlice(
-			ctx, repo, prefix, saved.Base, generation, saved.CurrentBaseCommit(), next.BaseCommit, slice, revision.designDeps,
+			ctx, repo, prefix, next, generation, saved.CurrentBaseCommit(), slice, revision.designDeps,
 		)
 	}
 	if next.RecheckingService != "" {
