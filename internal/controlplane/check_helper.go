@@ -79,6 +79,9 @@ type (
 		WorkspaceIno uint64 `json:"workspace_ino"`
 		// GoProxyEnv is the operator's module proxy settings.
 		GoProxyEnv []string `json:"go_proxy_env"`
+		// ProxyExclusions lists project and external storage directories
+		// that the helper cannot infer from a detached snapshot.
+		ProxyExclusions []string `json:"proxy_exclusions"`
 		// ModuleCacheDir is the optional server-owned retained dependency cache.
 		// It is transient helper input, never part of the operation record.
 		ModuleCacheDir string `json:"module_cache_dir,omitempty"`
@@ -194,7 +197,8 @@ var errCheckTimeLimit = errors.New("the check reached its configured time limit"
 
 // RunCheckHelper runs as `highbay check-run`, the check helper process of one
 // check_project or update_dependencies operation. runner resolves the
-// engine; tp receives the helper's spans. It reads the spec from stdin,
+// engine; tp receives the helper's spans. The caller resolves operatorRoot
+// independently of stdin to protect private state. It reads the spec from stdin,
 // verifies the descriptors it inherited, and runs the operation; when stdin
 // ends before the operation does, the operation is canceled: no container
 // is started and no manifest file begun afterwards, every container is
@@ -203,7 +207,10 @@ var errCheckTimeLimit = errors.New("the check reached its configured time limit"
 // directory's lock. It returns an error, and the process should exit
 // non-zero, only when the spec or descriptors are unusable, before any
 // docker command, or when the result could not be written.
-func RunCheckHelper(runner *candidate.ContainerRunner, tp trace.TracerProvider, stdin io.Reader, stdout io.Writer) error {
+func RunCheckHelper(
+	runner *candidate.ContainerRunner, tp trace.TracerProvider, operatorRoot string,
+	stdin io.Reader, stdout io.Writer,
+) error {
 	// A write to a closed stdout or stderr must not kill the helper before
 	// it has cleaned up after a server that died; it fails instead.
 	signal.Ignore(syscall.SIGPIPE)
@@ -222,6 +229,10 @@ func RunCheckHelper(runner *candidate.ContainerRunner, tp trace.TracerProvider, 
 	}
 	// Closing the directory, last, releases the operation's lock.
 	defer dir.Close()
+	// The helper protects its own private state, grant, operation storage
+	// and caches even when invoked directly without the server's exclusions.
+	op.proxyExclusions = append(spec.ProxyExclusions, operatorRoot, op.grantRoot,
+		filepath.Dir(filepath.Dir(op.dir)), op.moduleCacheDir, op.buildCacheDir)
 
 	ctx := propagation.TraceContext{}.Extract(context.Background(), propagation.MapCarrier(spec.TraceContext))
 	ctx, stopSignals := signal.NotifyContext(ctx, syscall.SIGTERM)
@@ -705,7 +716,10 @@ func (op *checkOperation) openBuilderLive(project *os.Root, ready builderReadyCo
 // ctx ends, and waits for it to exit. The helper bounds every phase of its
 // own cleanup, so the wait ends once it has finished. A helper that ends
 // without a valid result is an error naming the operation's output.
-func (c *ControlPlane) startCheckHelper(ctx context.Context, spec checkHelperSpec, lock *os.File, op *checkOperation) (checkHelperResult, error) {
+func (c *ControlPlane) startCheckHelper(
+	ctx context.Context, spec checkHelperSpec, lock *os.File, op *checkOperation,
+) (checkHelperResult, error) {
+	spec.ProxyExclusions = checkProtectedDirs(c.protectedDirs, c.runsDir, c.initStageDir, c.buildCacheDir, c.verifier)
 	raw, err := json.Marshal(spec)
 	if err != nil {
 		return checkHelperResult{}, errors.Join(err, os.Remove(spec.Dir), lock.Close())
@@ -857,6 +871,23 @@ func (op *checkOperation) runGoContainer(
 		attribute.String("highbay.check.module", mod),
 		attribute.String("highbay.check.step", step),
 	))
+	// Only dependency commands use the network and the operator's proxies.
+	// Check physical paths immediately before Docker uses them, even if
+	// preparation or an earlier command in this operation took a long time.
+	if network == "bridge" {
+		env, proxies, err := dockerGoProxy(extraEnv, op.proxyExclusions...)
+		if err == nil && len(proxies) > 0 {
+			err = checkProxyTargets(mounts)
+		}
+		if err != nil {
+			err = fmt.Errorf("%w. Correct the directory or restart the project server with a different GOPROXY, then retry", err)
+			fmt.Fprintln(op.out, err)
+			endCheckSpan(span, err)
+			return moduleOutcome{}, false, genhighbay.MakeUnavailable(err)
+		}
+		mounts = append(mounts, proxies...)
+		extraEnv = env
+	}
 	op.owner.Containers = append(op.owner.Containers, ownedContainer{Name: name, State: stateCreationPending})
 	if err := op.writeOwner(); err != nil {
 		endCheckSpan(span, err)

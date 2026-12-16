@@ -72,15 +72,23 @@ func TestServeOptionsBindsTheCheckHelperOnEveryServePath(t *testing.T) {
 		{name: "workspace starter"},
 	}
 	isolateServeWorkspace(t)
+	proxyDir, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, os.Chmod(proxyDir, 0o700))
+	t.Setenv("GOPRIVATE", "example.test")
+	t.Setenv("GONOPROXY", "none")
+	t.Setenv("GONOSUMDB", "example.test")
 	var previousCache, previousBuildCache, sharedBuildCache string
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Chdir(t.TempDir())
+			t.Setenv("GOPROXY", "off")
 			if tc.name == "verification config" {
 				require.NoError(t, runProjectSettings("verification", []string{"set", verificationPath}, io.Discard))
 			}
 			opts, err := serveOptions(nil)
 			require.NoError(t, err)
+			assert.Contains(t, opts.GoProxyEnv, "GOPROXY=off")
 			require.NotNil(t, opts.Checker)
 			require.NotNil(t, opts.CheckHelper)
 			operatorRoot := filepath.Dir(filepath.Dir(opts.CardsDir))
@@ -104,8 +112,12 @@ func TestServeOptionsBindsTheCheckHelperOnEveryServePath(t *testing.T) {
 			require.NoError(t, os.WriteFile(marker, []byte("input"), 0o600))
 			buildMarker := filepath.Join(checkBuildCache, "retained")
 			require.NoError(t, os.WriteFile(buildMarker, []byte("compiled"), 0o600))
+			// A fresh server reads the new shell's Go settings, including
+			// an explicit override of GOPRIVATE's direct-fetch default.
+			t.Setenv("GOPROXY", "file://"+proxyDir)
 			again, err := serveOptions(nil)
 			require.NoError(t, err)
+			assert.Subset(t, again.GoProxyEnv, []string{"GOPROXY=file://" + proxyDir, "GOPRIVATE=example.test", "GONOPROXY=none"})
 			assert.Equal(t, cache, again.CheckModuleCacheDir)
 			assert.Equal(t, checkBuildCache, again.CheckBuildCacheDir)
 			assert.FileExists(t, marker, "recomposing the server preserves dependency inputs")

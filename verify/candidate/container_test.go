@@ -205,6 +205,7 @@ func TestMountOptionKeepsCommaAndQuotePathsAsOneField(t *testing.T) {
 		{name: "comma in source and target", mount: Mount{Source: "/Users/dev/shop,old", Target: "/Users/dev/shop,old"}},
 		{name: "quote in source", mount: Mount{Source: `/Users/dev/"quoted"`, Target: "/w", ReadOnly: true}},
 		{name: "plain paths are unchanged", mount: Mount{Source: "/ops/src", Target: "/w"}},
+		{name: "exclude submounts", mount: Mount{Source: "/ops/proxy", Target: "/p", ReadOnly: true, NonRecursive: true}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -216,6 +217,9 @@ func TestMountOptionKeepsCommaAndQuotePathsAsOneField(t *testing.T) {
 			want := []string{"type=bind", "source=" + tc.mount.Source, "target=" + tc.mount.Target}
 			if tc.mount.ReadOnly {
 				want = append(want, "readonly")
+			}
+			if tc.mount.NonRecursive {
+				want = append(want, "bind-recursive=disabled")
 			}
 			assert.Equal(t, want, fields)
 		})

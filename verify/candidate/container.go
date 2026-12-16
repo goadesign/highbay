@@ -53,6 +53,9 @@ type (
 		Target string
 		// ReadOnly mounts the directory read-only.
 		ReadOnly bool
+		// NonRecursive excludes other filesystems mounted below Source.
+		// A file proxy grants only its own directory tree to the container.
+		NonRecursive bool
 	}
 
 	// ContainerSpec describes one container that runs the Go command.
@@ -454,6 +457,9 @@ func mountOption(m Mount) (string, error) {
 	fields := []string{"type=bind", "source=" + m.Source, "target=" + m.Target}
 	if m.ReadOnly {
 		fields = append(fields, "readonly")
+	}
+	if m.NonRecursive {
+		fields = append(fields, "bind-recursive=disabled")
 	}
 	var b strings.Builder
 	if err := csv.NewWriter(&b).WriteAll([][]string{fields}); err != nil {
