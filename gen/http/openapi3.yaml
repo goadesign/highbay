@@ -929,7 +929,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: cleanup
+                                    state: restart
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -1878,7 +1878,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: cleanup
+                                    state: restart
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -8490,7 +8490,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: cleanup
+                                    state: restart
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -27884,7 +27884,7 @@ paths:
                                 migration_change_id: Veniam qui unde.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: restart
+                                state: ready
                                 target_branch: Aut occaecati.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -29655,7 +29655,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: cleanup
+                                    state: restart
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -48530,13 +48530,14 @@ components:
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 state:
                     type: string
-                    description: Outstanding migration work before the saved feature can start.
-                    example: cleanup
+                    description: 'Outstanding migration work before the saved feature can start. unowned_files: the passing baseline of the current checkout found Go files in service folders that no service in the design owns, so a migration cannot start until each file belongs to a service; the workspace''s service_imports review names them and still allows leaving existing exceptions as is.'
+                    example: restart
                     enum:
                         - waiting_for_baseline
                         - waiting_for_architect
                         - retry_architect
                         - restart
+                        - unowned_files
                         - designing
                         - cleanup
                         - checkout_changed
@@ -48585,7 +48586,7 @@ components:
                 migration_change_id: Consectetur consectetur sit vel voluptas.
                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                state: cleanup
+                state: restart
                 target_branch: Id id a.
             required:
                 - feature_change_id
@@ -75389,7 +75390,7 @@ components:
                     migration_change_id: Consectetur consectetur sit vel voluptas.
                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    state: cleanup
+                    state: restart
                     target_branch: Id id a.
                 open_build:
                     change_id: Velit autem assumenda minima odit omnis sint.

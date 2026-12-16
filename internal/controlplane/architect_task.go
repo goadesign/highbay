@@ -33,7 +33,8 @@ const (
 )
 
 // NextArchitectTask chooses the oldest unopened brief, then the oldest
-// eligible Design update, then an unstarted repository migration. Its zero
+// eligible Design update, then an unstarted repository migration that can
+// start on the current checkout. Its zero
 // result means there is no task. The card lock is the only lock taken here
 // because the project calls this while serializing terminal startup.
 func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, error) {
@@ -116,6 +117,24 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 	}
 	_, started, err := c.cards.loadBrief(migrationChangeID(migration))
 	if err != nil || started {
+		return ArchitectTask{}, err
+	}
+	// A saved notice does not outlive its evidence: offer the migration only
+	// while BeginMigrationChange would open it on the first-use directory.
+	inspection, target, err := c.inspectAdoptionDirectory(
+		ctx, c.initialWorkspaceRoot, c.initialWorkspaceDev, c.initialWorkspaceIno,
+	)
+	if err != nil {
+		return ArchitectTask{}, err
+	}
+	saved, err := c.reviewedAdoption()
+	if err != nil {
+		return ArchitectTask{}, err
+	}
+	if _, err := c.migrationReady(ctx, *migration.Delivery.Migration, inspection, target, saved); err != nil {
+		if expectedRequestRefusal(err) {
+			return ArchitectTask{}, nil
+		}
 		return ArchitectTask{}, err
 	}
 	return ArchitectTask{

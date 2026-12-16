@@ -106470,6 +106470,7 @@ enum: [
 "waiting_for_architect",
 "retry_architect",
 "restart",
+"unowned_files",
 "designing",
 "cleanup",
 "checkout_changed",
@@ -114566,6 +114567,12 @@ badgeVariant: "warning",
 badgeLabel: "Needs retry",
 detail: "Highbay could not confirm that the Architect received the migration notice for commit ".concat(startShort, ". Retry notifying the Architect to continue.")
 };
+case "unowned_files":
+return {
+badgeVariant: "warning",
+badgeLabel: "Files need a service",
+detail: "Tests passed, but some Go files are outside every service in your design, so the migration can't start. Your request stays saved. Give each file a service or delete it, then commit, or leave the existing exceptions as is."
+};
 case "restart":
 return {
 badgeVariant: "accent",
@@ -114725,6 +114732,8 @@ case "retry_architect":
 return "Could not confirm migration delivery to the Architect";
 case "restart":
 return "Restart migration on the passing commit";
+case "unowned_files":
+return "Give every Go file a service before migrating";
 case "designing":
 return "Migrating existing system to Golden Path first";
 case "checkout_changed":
@@ -114748,6 +114757,8 @@ case "waiting_for_architect":
 return "Starting migration";
 case "restart":
 return "Restart migration";
+case "unowned_files":
+return "Files need a service";
 case "designing":
 return "Migrating first";
 case "checkout_changed":
@@ -116974,7 +116985,9 @@ unowned === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("p", { classN
 unowned.count === 1 ? "One Go file is" : "".concat(unowned.count, " Go files are"),
 " outside every service in your design, so a migration can't fix ",
 unowned.count === 1 ? "it" : "them",
-". To migrate instead, move each one into a service or delete it, then commit. Discover checks the new commit again."
+". To migrate instead,",
+unowned.count === 1 ? " move it" : " move each one",
+" into a service or delete it, then commit. Discover checks the new commit again."
 ] })
 ] });
 }
@@ -119009,7 +119022,7 @@ onRetryArchitect,
 onNavigate,
 onRefresh
 }) {
-let headingID2 = (0, import_react33.useId)(), confirmID = (0, import_react33.useId)(), cleanup = migration.cleanup, activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : void 0, retainedCleanup = activeCleanup ?? (migration.state === "checkout_changed" && cleanup?.candidate !== void 0 ? cleanup : void 0), status = activeCleanup !== void 0 && migration.state === "cleanup" ? cleanupStatusSummary(activeCleanup, migration.target_branch) : migrationStatusSummary(migration, baselineFailed), startShort = shortCommit(migration.starting_commit), migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit), candidate = retainedCleanup?.candidate, candidateShort = shortCommit(candidate?.commit), busy = disabled || pending !== null, canApproveCleanup = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "available" && candidate !== void 0, showUnavailableApproval = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "unavailable", showCleanupResume = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.worker_action !== "none", showCleanupDiscard = activeCleanup !== void 0 && canDiscardLegacyCleanup(activeCleanup), canOpenCleanupDiff = retainedCleanup !== void 0 && candidate !== void 0 && candidate.module_check.state !== "running", showCleanupChoice = migration.state === "cleanup" && activeCleanup === void 0, showCheckoutMoved = migration.state === "checkout_changed", expectedCommitShort = shortCommit(expectedMigrationCommit(migration)), retiredCount = candidate?.retired_files.length ?? 0, partitionedRetired = candidate === void 0 ? null : partitionRetiredFiles(candidate.retired_files), confirmKey = activeCleanup === void 0 ? null : cleanupConfirmationKey(activeCleanup), needsConfirmation = candidate !== void 0 && requiresDeliberateCleanupConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, showTopResume = !canApproveCleanup && showCleanupResume, showTopDiscard = !canApproveCleanup && showCleanupDiscard, showMigrationLink = migration.migration_change_id !== void 0 && (migration.state === "designing" || migration.state === "waiting_for_architect"), showFeatureLink = !inFeatureBrief && (migration.state === "ready" || migration.state === "restart"), showRetryButton = !inFeatureBrief && migration.state === "retry_architect" && onRetryArchitect !== void 0, showTopActions = showCleanupChoice || showTopResume || canOpenCleanupDiff || showTopDiscard || showMigrationLink || showFeatureLink || showRetryButton, storySummary = candidate === void 0 ? null : cleanupStoryCheckSummary(candidate), storyRunID = candidate?.story_run_id;
+let headingID2 = (0, import_react33.useId)(), confirmID = (0, import_react33.useId)(), cleanup = migration.cleanup, activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : void 0, retainedCleanup = activeCleanup ?? (migration.state === "checkout_changed" && cleanup?.candidate !== void 0 ? cleanup : void 0), status = activeCleanup !== void 0 && migration.state === "cleanup" ? cleanupStatusSummary(activeCleanup, migration.target_branch) : migrationStatusSummary(migration, baselineFailed), startShort = shortCommit(migration.starting_commit), migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit), candidate = retainedCleanup?.candidate, candidateShort = shortCommit(candidate?.commit), busy = disabled || pending !== null, canApproveCleanup = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "available" && candidate !== void 0, showUnavailableApproval = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "unavailable", showCleanupResume = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.worker_action !== "none", showCleanupDiscard = activeCleanup !== void 0 && canDiscardLegacyCleanup(activeCleanup), canOpenCleanupDiff = retainedCleanup !== void 0 && candidate !== void 0 && candidate.module_check.state !== "running", showCleanupChoice = migration.state === "cleanup" && activeCleanup === void 0, showCheckoutMoved = migration.state === "checkout_changed", expectedCommitShort = shortCommit(expectedMigrationCommit(migration)), retiredCount = candidate?.retired_files.length ?? 0, partitionedRetired = candidate === void 0 ? null : partitionRetiredFiles(candidate.retired_files), confirmKey = activeCleanup === void 0 ? null : cleanupConfirmationKey(activeCleanup), needsConfirmation = candidate !== void 0 && requiresDeliberateCleanupConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, showTopResume = !canApproveCleanup && showCleanupResume, showTopDiscard = !canApproveCleanup && showCleanupDiscard, showMigrationLink = migration.migration_change_id !== void 0 && (migration.state === "designing" || migration.state === "waiting_for_architect"), showFeatureLink = !inFeatureBrief && (migration.state === "ready" || migration.state === "restart" || migration.state === "unowned_files"), showRetryButton = !inFeatureBrief && migration.state === "retry_architect" && onRetryArchitect !== void 0, showTopActions = showCleanupChoice || showTopResume || canOpenCleanupDiff || showTopDiscard || showMigrationLink || showFeatureLink || showRetryButton, storySummary = candidate === void 0 ? null : cleanupStoryCheckSummary(candidate), storyRunID = candidate?.story_run_id;
 return /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)(
 "section",
 {

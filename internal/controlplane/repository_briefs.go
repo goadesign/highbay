@@ -85,7 +85,8 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	}
 	migrationPending := briefNeedsMigration(brief)
 	restart := migrationPending && (brief.Delivery.Migration.Cleanup == nil || !brief.Delivery.Migration.Cleanup.settled())
-	if restart {
+	leaving := restart && delivery.Strategy != nil && *delivery.Strategy == "leave_as_is"
+	if restart && !leaving {
 		if delivery.Strategy != nil {
 			return briefRecord{}, false, genhighbay.MakeUnprocessable(errors.New("this request already has a migration strategy; omit strategy when restarting it"))
 		}
@@ -102,6 +103,10 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has a Change Card; open it in the workspace"))
 	}
 	switch {
+	case leaving:
+		if err := c.leaveHeldMigration(ctx, brief, delivery); err != nil {
+			return briefRecord{}, false, err
+		}
 	case restart:
 		if err := c.prepareMigrationRestart(ctx, brief, delivery); err != nil {
 			return briefRecord{}, false, err
@@ -209,7 +214,7 @@ func (c *ControlPlane) briefNextAction(
 			switch migration.State {
 			case "retry_architect":
 				return "retry"
-			case "ready", "restart":
+			case "ready", "restart", "unowned_files":
 				return "start"
 			}
 		}

@@ -4598,6 +4598,10 @@ type RepositoryMigration struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanup
 	// Outstanding migration work before the saved feature can start.
+	// unowned_files: the passing baseline of the current checkout found Go files
+	// in service folders that no service in the design owns, so a migration cannot
+	// start until each file belongs to a service; the workspace's service_imports
+	// review names them and still allows leaving existing exceptions as is.
 	State string
 }
 
@@ -19037,6 +19041,10 @@ type jsonRepositoryMigrationTransport struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *jsonLegacyCleanupTransport `json:"cleanup,omitempty"`
 	// Outstanding migration work before the saved feature can start.
+	// unowned_files: the passing baseline of the current checkout found Go files
+	// in service folders that no service in the design owns, so a migration cannot
+	// start until each file belongs to a service; the workspace's service_imports
+	// review names them and still allows leaving existing exceptions as is.
 	State *string `json:"state"`
 }
 
@@ -19072,8 +19080,8 @@ func validatejsonRepositoryMigrationTransport(value *jsonRepositoryMigrationTran
 		}
 	}
 	if value.State != nil {
-		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "restart" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "designing", "cleanup", "checkout_changed", "ready"}))
+		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "restart" || *value.State == "unowned_files" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "ready"}))
 		}
 	}
 	return err
@@ -35295,8 +35303,8 @@ func validateRepositoryMigrationOriginal(value *RepositoryMigration) (err error)
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "restart" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "ready") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "designing", "cleanup", "checkout_changed", "ready"}))
+	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "restart" || value.State == "unowned_files" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "ready") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "ready"}))
 	}
 	return err
 }
@@ -140056,7 +140064,7 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Outstanding migration work before the saved feature can start.",
+				typed[key], "Outstanding migration work before the saved feature can start. unowned_files: the passing baseline of the current checkout found Go files in service folders that no service in the design owns, so a migration cannot start until each file belongs to a service; the workspace's service_imports review names them and still allows leaving existing exceptions as is.",
 			); err != nil {
 				return err
 			}

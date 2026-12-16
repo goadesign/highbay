@@ -15,6 +15,13 @@ import (
 	"github.com/goadesign/highbay/internal/repoclass"
 )
 
+type (
+	// unownedFilesError refuses a migration while the current review finds
+	// count Go files in service folders that no designed service owns.
+	// Discover reads it as the held migration's state.
+	unownedFilesError struct{ count int }
+)
+
 // repositoryMigration anchors the owner's migration decision to the existing
 // module and local branch. The feature's brief manifest owns the workflow.
 type repositoryMigration struct {
@@ -89,8 +96,10 @@ func (c *ControlPlane) admitRepositoryStrategy(
 		if delivery.Strategy == nil || (*delivery.Strategy != "leave_as_is" && *delivery.Strategy != "migrate_first") {
 			return genhighbay.MakeUnprocessable(errors.New("review the existing service imports in Discover and choose whether to migrate first or leave them in place"))
 		}
-		if unowned, blocked := adoption.ServiceImports.Migration.AsUnownedFiles(); blocked && *delivery.Strategy == "migrate_first" {
-			return genhighbay.MakeUnprocessable(unownedFilesRefusal(unowned.Count))
+		if *delivery.Strategy == "migrate_first" {
+			if err := migrationBlocker(adoption.ServiceImports); err != nil {
+				return err
+			}
 		}
 		if *delivery.Strategy == "leave_as_is" {
 			delivery.ImportCheck = adoption.Baseline.OpID
@@ -154,6 +163,22 @@ func (c *ControlPlane) migrationStartingPoint(
 	if err != nil {
 		return nil, err
 	}
+	saved, err := c.reviewedAdoption()
+	if err != nil {
+		return nil, err
+	}
+	return c.migrationReady(ctx, migration, insp, target, saved)
+}
+
+// migrationReady decides whether the held migration can start on the observed
+// checkout: its original repository, branch and commit, with a passing
+// baseline whose service import review, if any, lets a migration assign every
+// finding. Notices, BeginMigrationChange and the Architect's next task use it.
+// The caller holds the card lock.
+func (c *ControlPlane) migrationReady(
+	ctx context.Context, migration repositoryMigration, insp repoclass.Inspection, target adoptionTarget,
+	saved savedAdoption,
+) (*genhighbay.WorkspaceAdoption, error) {
 	if target != migration.Target || insp.GitRoot != migration.Repo {
 		return nil, migrationStartingPointChanged()
 	}
@@ -161,18 +186,19 @@ func (c *ControlPlane) migrationStartingPoint(
 	if err != nil || ref != migration.Ref {
 		return nil, migrationStartingPointChanged()
 	}
-	saved, err := c.reviewedAdoption()
-	if err != nil {
-		return nil, err
-	}
 	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, c.activeAdoptionBaseline)
 	if err != nil {
 		return nil, err
 	}
-	if adoption.NextAction != "send_request" {
-		return nil, genhighbay.MakeUnprocessable(errors.New("the migration needs a passing baseline on its starting commit"))
+	if adoption.NextAction == "send_request" {
+		return adoption, nil
 	}
-	return adoption, nil
+	if adoption.NextAction == "review_service_imports" {
+		if err := migrationBlocker(adoption.ServiceImports); err != nil {
+			return nil, err
+		}
+	}
+	return nil, genhighbay.MakeUnprocessable(errors.New("the migration needs a passing baseline on its starting commit"))
 }
 
 // prepareMigrationRestart records a new passing baseline for the same saved
@@ -204,6 +230,31 @@ func (c *ControlPlane) prepareMigrationRestart(ctx context.Context, feature brie
 	return nil
 }
 
+// leaveHeldMigration lets the owner keep existing exceptions instead of a
+// migration that the current review blocks, on the commit that review checked.
+// The feature keeps its words, files and identity and becomes an ordinary
+// leave-as-is request. It refuses once the separate migration has started or
+// while its notice is being sent. The caller holds the workspace and card locks.
+func (c *ControlPlane) leaveHeldMigration(ctx context.Context, feature briefRecord, delivery *briefDelivery) error {
+	migration := feature.Delivery.Migration
+	if _, found, err := c.cards.loadBrief(migrationChangeID(feature)); err != nil {
+		return err
+	} else if found || migration.Cleanup != nil {
+		return genhighbay.MakeConflict(errors.New("the separate migration has already started on its saved commit"))
+	}
+	if migration.Notice == "sending" {
+		return genhighbay.MakeConflict(errors.New("Highbay is notifying the Architect of this migration; reopen the request in Discover"))
+	}
+	adoption, err := c.repositoryBriefAdoption(ctx, delivery)
+	if err != nil {
+		return err
+	}
+	if migrationBlocker(adoption.ServiceImports) == nil {
+		return genhighbay.MakeConflict(errors.New("this commit's review allows the migration; reopen the request in Discover"))
+	}
+	return nil
+}
+
 // migrationRestartPoint admits the exact passing baseline of a newer commit in
 // the original module and branch. The caller holds the workspace and card locks.
 func (c *ControlPlane) migrationRestartPoint(
@@ -232,6 +283,9 @@ func (c *ControlPlane) migrationRestartPoint(
 	}
 	if adoption.NextAction != "send_request" && adoption.NextAction != "review_service_imports" {
 		return repoclass.Inspection{}, migrationHoldsFeature()
+	}
+	if err := migrationBlocker(adoption.ServiceImports); err != nil {
+		return repoclass.Inspection{}, err
 	}
 	if err := c.requireMigrationCheckout(ctx, migration, target.Commit); err != nil {
 		return repoclass.Inspection{}, err
@@ -336,13 +390,22 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 	if saved.Baseline == nil || saved.Baseline.State != "passed" || saved.needsImportScan() {
 		return result, nil
 	}
+	var unowned unownedFilesError
 	if saved.BaselineTarget != migration.Target {
 		if _, err := c.migrationRestartPoint(ctx, *migration, saved); err == nil {
 			result.State = "restart"
+		} else if errors.As(err, &unowned) {
+			result.State = "unowned_files"
 		} else if !expectedRequestRefusal(err) {
 			return nil, err
 		}
 		return result, nil
+	}
+	if _, err := c.migrationStartingPoint(ctx, *migration); errors.As(err, &unowned) {
+		result.State = "unowned_files"
+		return result, nil
+	} else if err != nil && !expectedRequestRefusal(err) {
+		return nil, err
 	}
 	result.State = "waiting_for_architect"
 	if migration.Notice == "retry" && c.requireMigrationCheckout(ctx, *migration, migration.Target.Commit) == nil {
@@ -456,15 +519,32 @@ func migrationStartingPointChanged() error {
 	return genhighbay.MakeConflict(errors.New("check out the migration's original branch and starting commit in the selected Go module"))
 }
 
-// unownedFilesRefusal explains why migrate_first is unavailable and how the
-// owner can make it available, without changing which files Highbay checks.
-func unownedFilesRefusal(count int) error {
+// migrationBlocker returns why a migration cannot assign every finding of
+// review, or nil when it can. Choosing, restarting, notifying, advertising and
+// opening a migration all ask it, so none can disagree. A review the server
+// has not yet checked again refuses until it has.
+func migrationBlocker(review *genhighbay.ServiceImportReview) error {
+	if review == nil {
+		return nil
+	}
+	if _, available := review.Migration.AsAvailable(); available {
+		return nil
+	}
+	if unowned, blocked := review.Migration.AsUnownedFiles(); blocked {
+		return genhighbay.MakeUnprocessable(unownedFilesError{count: unowned.Count})
+	}
+	return genhighbay.MakeUnavailable(errors.New("Highbay is checking the service imports of this commit again"))
+}
+
+// Error explains why migrate_first is unavailable and how the owner can make
+// it available, without changing which files Highbay checks.
+func (e unownedFilesError) Error() string {
 	files := "Go file belongs"
-	if count != 1 {
+	if e.count != 1 {
 		files = "Go files belong"
 	}
-	return fmt.Errorf(
+	return fmt.Sprintf(
 		"%d %s to no service in the design, so a migration cannot assign them. "+
 			"Move each into a service the design declares or delete it, commit, and run the baseline check again, or leave existing as is",
-		count, files)
+		e.count, files)
 }

@@ -83,8 +83,10 @@ func serviceImportSummary(findings []importguard.SourceFinding) *genhighbay.Serv
 
 // reviewedAdoption reads the decision from the same manifest that authorized
 // the request. A crash cannot leave permission behind for a request that never
-// saved. A pre-check adoption strategy never authorizes leaving imports in place.
-// The caller holds the card lock.
+// saved. A pre-check adoption strategy never authorizes leaving imports in place,
+// and migrate first decides the review only while a migration can assign every
+// finding: a choice saved before the check found files without an owner
+// leaves the review pending. The caller holds the card lock.
 func (c *ControlPlane) reviewedAdoption() (savedAdoption, error) {
 	saved, err := c.cards.loadAdoption()
 	if err != nil || saved.ServiceImports == nil {
@@ -99,7 +101,8 @@ func (c *ControlPlane) reviewedAdoption() (savedAdoption, error) {
 		if d == nil || d.Commit != saved.Baseline.Commit || d.Strategy == nil {
 			continue
 		}
-		if *d.Strategy == "migrate_first" || (*d.Strategy == "leave_as_is" && d.ImportCheck == saved.Baseline.OpID) {
+		if (*d.Strategy == "migrate_first" && migrationBlocker(saved.ServiceImports) == nil) ||
+			(*d.Strategy == "leave_as_is" && d.ImportCheck == saved.Baseline.OpID) {
 			saved.ImportDecision = *d.Strategy
 			break
 		}

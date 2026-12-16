@@ -272,8 +272,9 @@ export function ServiceBoundaryReview({
       ) : (
         <p className="adoption-baseline-copy">
           {unowned.count === 1 ? "One Go file is" : `${unowned.count} Go files are`} outside every service in your
-          design, so a migration can&apos;t fix {unowned.count === 1 ? "it" : "them"}. To migrate instead, move each one
-          into a service or delete it, then commit. Discover checks the new commit again.
+          design, so a migration can&apos;t fix {unowned.count === 1 ? "it" : "them"}. To migrate instead,
+          {unowned.count === 1 ? " move it" : " move each one"} into a service or delete it, then commit. Discover
+          checks the new commit again.
         </p>
       )}
     </section>

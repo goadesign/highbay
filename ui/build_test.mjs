@@ -2986,6 +2986,51 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(restartHtml.includes("Ready to restart"), false,
     "Saved Restart screen must not repeat the buttonless migration card below Restart migration");
 
+  // A held migration that the current review blocks says why it waits, shows
+  // that review with only Leave as is, and sends leave_as_is for the commit the
+  // review checked. Discover links to the saved request.
+  const heldMigration = { ...restartMigration, state: "unowned_files" };
+  const heldReview = importReviewFixture(migrationCommit);
+  const blockedAdoption = { ...heldReview, service_imports: {
+    ...heldReview.service_imports,
+    migration: { type: "unowned_files", value: { count: 1, file: "services/stray/helper.go" } },
+  } };
+  assert.equal(
+    deliveryRowLabel(briefStageProps.brief, blockedAdoption, undefined, heldMigration),
+    "Files need a service",
+  );
+  const heldElement = WorkspaceBriefStage({
+    ...briefStageProps, migration: heldMigration, workspaceAdoption: blockedAdoption,
+  });
+  const heldHtml = renderToStaticMarkup(heldElement);
+  assert.match(heldHtml, /Give every Go file a service before migrating/);
+  assert.match(heldHtml, /Files need a service/);
+  assert.match(heldHtml, /so the migration can&#x27;t start\. Your request stays saved/);
+  assert.doesNotMatch(heldHtml, /Migrate boundaries first|Restart migration|Start migration/);
+  assert.match(heldHtml, /Leave existing as is and start design/);
+  assert.match(heldHtml, /One Go file is outside every service in your design, so a migration can&#x27;t fix it\. To migrate instead, move it into a service or delete it/);
+  heldElement.props.importReview.props.onChoose("leave_as_is");
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is"]);
+  const heldPanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: heldMigration,
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(heldPanelHtml.includes("Files need a service"));
+  assert.ok(heldPanelHtml.includes("Open saved request"));
+
   // Baseline-failed migration copy aligns across Designing row and migration card.
   const waitingMigration = {
     feature_change_id: "chg-feature",

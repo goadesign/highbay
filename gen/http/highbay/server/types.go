@@ -2301,6 +2301,10 @@ type SkipLegacyCleanupResponseBody struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
 	// Outstanding migration work before the saved feature can start.
+	// unowned_files: the passing baseline of the current checkout found Go files
+	// in service folders that no service in the design owns, so a migration cannot
+	// start until each file belongs to a service; the workspace's service_imports
+	// review names them and still allows leaving existing exceptions as is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 
@@ -14509,6 +14513,10 @@ type RepositoryMigrationResponseBody struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
 	// Outstanding migration work before the saved feature can start.
+	// unowned_files: the passing baseline of the current checkout found Go files
+	// in service folders that no service in the design owns, so a migration cannot
+	// start until each file belongs to a service; the workspace's service_imports
+	// review names them and still allows leaving existing exceptions as is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 

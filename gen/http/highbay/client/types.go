@@ -2301,6 +2301,10 @@ type SkipLegacyCleanupResponseBody struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
 	// Outstanding migration work before the saved feature can start.
+	// unowned_files: the passing baseline of the current checkout found Go files
+	// in service folders that no service in the design owns, so a migration cannot
+	// start until each file belongs to a service; the workspace's service_imports
+	// review names them and still allows leaving existing exceptions as is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -14509,6 +14513,10 @@ type RepositoryMigrationResponseBody struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
 	// Outstanding migration work before the saved feature can start.
+	// unowned_files: the passing baseline of the current checkout found Go files
+	// in service folders that no service in the design owns, so a migration cannot
+	// start until each file belongs to a service; the workspace's service_imports
+	// review names them and still allows leaving existing exceptions as is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -47508,8 +47516,8 @@ func ValidateSkipLegacyCleanupResponseBody(body *SkipLegacyCleanupResponseBody) 
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "designing", "cleanup", "checkout_changed", "ready"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "ready"}))
 		}
 	}
 	return
@@ -73364,8 +73372,8 @@ func ValidateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "designing", "cleanup", "checkout_changed", "ready"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "ready"}))
 		}
 	}
 	return
@@ -73401,8 +73409,8 @@ func validateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "designing", "cleanup", "checkout_changed", "ready"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "ready"}))
 		}
 	}
 	return
