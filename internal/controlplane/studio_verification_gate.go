@@ -486,7 +486,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	if err != nil {
 		return fmt.Errorf("list changed replacement packages in candidate commit: %w", err)
 	}
-	findings, err := importguard.Check(compileCtx, modDir, inv, replacementPackages)
+	findings, err := importguard.Check(compileCtx, modDir, inv, replacementPackages, nil)
 	if err != nil {
 		if compileCtx.Err() != nil || c.serverCtx.Err() != nil {
 			return fmt.Errorf("Studio import boundary inspection interrupted: %w", err)

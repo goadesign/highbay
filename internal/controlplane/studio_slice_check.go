@@ -970,7 +970,7 @@ func (op *checkOperation) checkStudioImportGuard(
 		return moduleOutcome{}, false, fmt.Errorf("create importguard build cache: %w", err)
 	}
 	findings, err := importguard.CheckService(ctx, modRoot, studioImportGuardEnv(op.moduleCacheDir, guardCache),
-		op.studioImportInventory, op.sliceServiceKey, op.studioReplacementPackages)
+		op.studioImportInventory, op.sliceServiceKey, op.studioReplacementPackages, nil)
 	if err != nil {
 		if ctx.Err() != nil {
 			return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled during importguard of .: %w", op.checkTimeout, err)

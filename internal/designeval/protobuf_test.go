@@ -288,7 +288,7 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 		assert.Equal(t, "gen/"+name, inventory[name].ServicePackage)
 		assert.NotContains(t, inventory[name].Generated, "gen/mcp_intake")
 	}
-	findings, err := importguard.Check(t.Context(), dir, inventory, nil)
+	findings, err := importguard.Check(t.Context(), dir, inventory, nil, nil)
 	require.NoError(t, err)
 	assert.Empty(t, findings)
 }

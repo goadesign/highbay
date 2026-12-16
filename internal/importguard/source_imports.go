@@ -129,8 +129,8 @@ func readModuleImports(root *os.Root, inventory Inventory) (moduleImports, error
 // checkServiceSources reads Go files in the main module's service packages.
 // Nested modules are checked as replacements if the Builder changed them.
 func checkServiceSources(
-	root *os.Root, symlinks *symlinkChecker, inventory Inventory, modules moduleImports,
-) ([]Finding, error) {
+	ctx context.Context, root *os.Root, symlinks *symlinkChecker, inventory Inventory, modules moduleImports,
+) ([]SourceFinding, error) {
 	if info, err := root.Lstat("services"); err == nil && info.Mode()&fs.ModeSymlink != 0 {
 		return nil, errors.New("service directory services is a symbolic link")
 	}
@@ -154,10 +154,13 @@ func checkServiceSources(
 			}
 		}
 	}
-	var findings []Finding
+	var findings []SourceFinding
 	for _, dir := range slices.Sorted(maps.Keys(serviceDirs)) {
 		recursive := serviceDirs[dir]
 		err := fs.WalkDir(root.FS(), dir, func(name string, entry fs.DirEntry, walkErr error) error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			if walkErr != nil {
 				if name == "services" && errors.Is(walkErr, fs.ErrNotExist) {
 					return nil
@@ -218,7 +221,7 @@ func checkReplacementSources(
 			if err != nil {
 				return nil, err
 			}
-			findings = append(findings, issues...)
+			findings = append(findings, sourceFindings(issues)...)
 			continue
 		}
 		data, err := root.ReadFile(name)
@@ -250,37 +253,42 @@ func isSkippedPackageName(name string) bool {
 }
 
 // checkServiceSource classifies one source file and validates all its imports.
-func checkServiceSource(root *os.Root, modules moduleImports, name string, inventory Inventory) ([]Finding, error) {
+// A refused location is one whole-file finding that pins the file's content,
+// because the early refusal leaves its imports unjudged.
+func checkServiceSource(root *os.Root, modules moduleImports, name string, inventory Inventory) ([]SourceFinding, error) {
 	rel := path.Dir(name)
 	key, local, valid := modules.serviceAt(rel)
 	service, known := inventory[key]
-	issue := func(msg string) Finding { return Finding{Package: rel, File: name, Message: msg} }
+	data, err := root.ReadFile(name)
+	if err != nil {
+		return nil, err
+	}
+	whole := func(owner string, rule SourceRule, msg string) []SourceFinding {
+		issue := SourceIssue{Rule: rule, Service: owner, File: name, Content: contentDigest(data)}
+		return []SourceFinding{{SourceIssue: issue, Message: msg}}
+	}
 	if !valid || !known {
-		return []Finding{issue("package belongs to a service absent from the system design")}, nil
+		return whole("", RuleUnknownService, "package belongs to a service absent from the system design"), nil
 	}
 	if local == "clients" {
-		return []Finding{issue("client source must belong to a declared client package")}, nil
+		return whole(key, RuleLooseClientSource, "client source must belong to a declared client package"), nil
 	}
 	wiring := false
 	if client, isClient := clientName(local); isClient {
 		clientRoot := "clients/" + client
 		switch {
 		case !slices.Contains(service.Clients, client):
-			return []Finding{issue(fmt.Sprintf("client package %q has no declared C4 relationship", client))}, nil
+			return whole(key, RuleUndeclaredClient, fmt.Sprintf("client package %q has no declared C4 relationship", client)), nil
 		case local != clientRoot && local != clientRoot+"/mocks":
-			return []Finding{issue("client packages may contain only the client and its generated mocks")}, nil
+			return whole(key, RuleClientLayout, "client packages may contain only the client and its generated mocks"), nil
 		case local == clientRoot+"/mocks" && path.Base(name) != "mock_gen.go":
-			return []Finding{issue("the mocks package contains only its generated mock")}, nil
+			return whole(key, RuleMockLayout, "the mocks package contains only its generated mock"), nil
 		case !slices.Contains(service.ExternalClients, client):
 			if !strings.HasSuffix(name, "_gen.go") {
-				return []Finding{issue("internal client packages contain only generated source")}, nil
+				return whole(key, RuleInternalClientSource, "internal client packages contain only generated source"), nil
 			}
 			wiring = local == clientRoot
 		}
-	}
-	data, err := root.ReadFile(name)
-	if err != nil {
-		return nil, err
 	}
 	file, err := parser.ParseFile(token.NewFileSet(), name, data, parser.ImportsOnly|parser.SkipObjectResolution)
 	if err != nil {
@@ -293,14 +301,19 @@ func checkServiceSource(root *os.Root, modules moduleImports, name string, inven
 	case wiring || rel == service.Command && file.Name.Name == "main":
 		scope = generatedWiringScope
 	}
-	var findings []Finding
+	var findings []SourceFinding
 	for _, spec := range file.Imports {
 		imported, err := strconv.Unquote(spec.Path.Value)
 		if err != nil {
 			return nil, fmt.Errorf("read import in %s: %w", name, err)
 		}
-		if msg := checkImport(imported, modules, key, local, service, scope); msg != "" {
-			findings = append(findings, issue(msg))
+		rule, msg, err := checkImport(imported, modules, key, local, service, scope)
+		if err != nil {
+			return nil, err
+		}
+		if rule != "" {
+			issue := SourceIssue{Rule: rule, Service: key, File: name, Imported: imported}
+			findings = append(findings, SourceFinding{SourceIssue: issue, Message: msg})
 		}
 	}
 	return findings, nil
@@ -308,7 +321,10 @@ func checkServiceSource(root *os.Root, modules moduleImports, name string, inven
 
 // checkImport enforces one dependency at its authored source. Business files
 // can reach only their own service tree and exact generated contract packages.
-func checkImport(imported string, modules moduleImports, key, local string, service Service, scope importScope) string {
+// It returns the refused rule and its explanation, or an empty rule.
+func checkImport(
+	imported string, modules moduleImports, key, local string, service Service, scope importScope,
+) (SourceRule, string, error) {
 	dependency, relative := modules.directory(imported)
 	if relative {
 		other, importedLocal, declared := modules.serviceAt(dependency)
@@ -320,31 +336,31 @@ func checkImport(imported string, modules moduleImports, key, local string, serv
 		authored := isDesign(dependency) || dependency == "diagram" || strings.HasPrefix(dependency, "diagram/")
 		switch {
 		case isService && (!declared || other != key) && !(isDesign(local) && isDesign(importedLocal)):
-			return fmt.Sprintf("imports %s from another service. Call it through %s/clients", imported, service.Implementation)
+			return RuleOtherService, fmt.Sprintf("imports %s from another service. Call it through %s/clients", imported, service.Implementation), nil
 		case !isDesign(local) && (authored || isService && isDesign(importedLocal)):
-			return fmt.Sprintf("imports authored design package %s. Runtime code uses the generated contract", imported)
+			return RuleAuthoredDesign, fmt.Sprintf("imports authored design package %s. Runtime code uses the generated contract", imported), nil
 		case (isService || authored || dependency == "gen" || strings.HasPrefix(dependency, "gen/")) &&
 			slices.ContainsFunc(strings.Split(dependency, "/"), isSkippedPackageName):
-			return fmt.Sprintf("imports %s from a directory intended for fixtures or ignored source", imported)
+			return RuleIgnoredSource, fmt.Sprintf("imports %s from a directory intended for fixtures or ignored source", imported), nil
 		case isService || authored:
-			return ""
+			return "", "", nil
 		case dependency == "gen" || strings.HasPrefix(dependency, "gen/"):
 			if scope != businessScope || dependency == service.ServicePackage ||
 				strings.HasPrefix(dependency, service.ServicePackage+"/") || slices.Contains(service.Generated, dependency) {
-				return ""
+				return "", "", nil
 			}
-			return fmt.Sprintf("imports generated package %s outside this service's contract. Use a declared client", imported)
+			return RuleForeignGenerated, fmt.Sprintf("imports generated package %s outside this service's contract. Use a declared client", imported), nil
 		default:
 			if scope == projectWiringScope {
-				return ""
+				return "", "", nil
 			}
-			return fmt.Sprintf("imports module package %s outside this service's directory and generated contract", imported)
+			return RuleModulePackage, fmt.Sprintf("imports module package %s outside this service's directory and generated contract", imported), nil
 		}
 	}
 	if scope == businessScope && (imported == "goa.design/pulse" || strings.HasPrefix(imported, "goa.design/pulse/")) {
-		return fmt.Sprintf("imports %s directly. Use the service's generated Pulse client", imported)
+		return RuleDirectPulse, fmt.Sprintf("imports %s directly. Use the service's generated Pulse client", imported), nil
 	}
-	return ""
+	return "", "", nil
 }
 
 // directory maps packages in protected source trees to their module-relative
