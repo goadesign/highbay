@@ -2014,6 +2014,9 @@ type (
 	}
 	// BriefDelivery is a nested type used by the generated JSON contract.
 	BriefDelivery = struct {
+		// Number of existing service boundary exceptions the owner chose to keep at
+		// the starting commit. Present only for leave_as_is.
+		KeptServiceImports *int
 		// Notification progress. Retry means the server could not confirm delivery.
 		State string
 		// Commit shown in Discover when the owner requests design.

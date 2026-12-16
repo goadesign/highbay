@@ -1302,6 +1302,9 @@ type BriefAttachmentInfo struct {
 // Highbay's notification of the Architect for a saved request made against an
 // existing repository.
 type BriefDelivery struct {
+	// Number of existing service boundary exceptions the owner chose to keep at
+	// the starting commit. Present only for leave_as_is.
+	KeptServiceImports *int
 	// Notification progress. Retry means the server could not confirm delivery.
 	State string
 	// Commit shown in Discover when the owner requests design.
@@ -8407,6 +8410,26 @@ func ValidatebriefAttachmentInfoInt64Transport(value briefAttachmentInfoInt64Tra
 	return err
 }
 
+// briefDeliveryIntTransport stores JSON fields until they have been validated.
+type briefDeliveryIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *briefDeliveryIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode briefDeliveryIntTransport integer: %w", err)
+	}
+	*value = briefDeliveryIntTransport(number)
+	return nil
+}
+
+// ValidatebriefDeliveryIntTransport checks decoded JSON before it becomes a service value.
+func ValidatebriefDeliveryIntTransport(value briefDeliveryIntTransport) (err error) {
+
+	return err
+}
+
 // buildTargetProgressIntTransport stores JSON fields until they have been validated.
 type buildTargetProgressIntTransport int
 
@@ -9680,6 +9703,9 @@ func validatejsonBriefAttachmentInfoTransport(value *jsonBriefAttachmentInfoTran
 
 // jsonBriefDeliveryTransport stores JSON fields until they have been validated.
 type jsonBriefDeliveryTransport struct {
+	// Number of existing service boundary exceptions the owner chose to keep at
+	// the starting commit. Present only for leave_as_is.
+	KeptServiceImports *briefDeliveryIntTransport `json:"kept_service_imports,omitempty"`
 	// Notification progress. Retry means the server could not confirm delivery.
 	State *string `json:"state"`
 	// Commit shown in Discover when the owner requests design.
@@ -9702,6 +9728,11 @@ func validatejsonBriefDeliveryTransport(value *jsonBriefDeliveryTransport) (err 
 	}
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.KeptServiceImports != nil {
+		if int(*value.KeptServiceImports) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.kept_service_imports", int(*value.KeptServiceImports), 1, true))
+		}
 	}
 	if value.State != nil {
 		if !(*value.State == "queued" || *value.State == "sending" || *value.State == "sent" || *value.State == "retry") {
@@ -30662,6 +30693,11 @@ func validateBriefActionOriginal(value BriefAction) (err error) {
 
 // validateBriefDeliveryOriginal checks the original typed value before JSON conversion.
 func validateBriefDeliveryOriginal(value *BriefDelivery) (err error) {
+	if value.KeptServiceImports != nil {
+		if *value.KeptServiceImports < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("value.kept_service_imports", *value.KeptServiceImports, 1, true))
+		}
+	}
 	if !(value.State == "queued" || value.State == "sending" || value.State == "sent" || value.State == "retry") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"queued", "sending", "sent", "retry"}))
 	}
@@ -52444,6 +52480,10 @@ func EncodeBriefDelivery(in *BriefDelivery) ([]byte, error) {
 		body = &jsonBriefDeliveryTransport{
 			State: &in.State,
 		}
+		if in.KeptServiceImports != nil {
+			keptServiceImports := briefDeliveryIntTransport(*in.KeptServiceImports)
+			body.KeptServiceImports = &keptServiceImports
+		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
 		body.Commit = &commit
 		if in.Strategy != nil {
@@ -52504,6 +52544,10 @@ func ValidateBriefDeliveryValue(in *BriefDelivery) error {
 	{
 		body = &jsonBriefDeliveryTransport{
 			State: &in.State,
+		}
+		if in.KeptServiceImports != nil {
+			keptServiceImports := briefDeliveryIntTransport(*in.KeptServiceImports)
+			body.KeptServiceImports = &keptServiceImports
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
 		body.Commit = &commit
@@ -52570,6 +52614,10 @@ func DecodeBriefDelivery(data []byte) (out *BriefDelivery, err error) {
 		out = &BriefDelivery{
 			State:  *body.State,
 			Commit: RepositoryCommit(*body.Commit),
+		}
+		if body.KeptServiceImports != nil {
+			keptServiceImports := int(*body.KeptServiceImports)
+			out.KeptServiceImports = &keptServiceImports
 		}
 		if body.Strategy != nil {
 			strategy := RepositoryStrategy(*body.Strategy)
@@ -101457,6 +101505,10 @@ func decodeBriefDeliveryTransportToBriefDelivery(v *jsonBriefDeliveryTransport) 
 		State:  *v.State,
 		Commit: RepositoryCommit(*v.Commit),
 	}
+	if v.KeptServiceImports != nil {
+		keptServiceImports := int(*v.KeptServiceImports)
+		res.KeptServiceImports = &keptServiceImports
+	}
 	if v.Strategy != nil {
 		strategy := RepositoryStrategy(*v.Strategy)
 		res.Strategy = &strategy
@@ -107816,6 +107868,10 @@ func encodeBriefDeliveryToBriefDeliveryTransport(v *BriefDelivery) *jsonBriefDel
 	res := &jsonBriefDeliveryTransport{
 		State: &v.State,
 	}
+	if v.KeptServiceImports != nil {
+		keptServiceImports := briefDeliveryIntTransport(*v.KeptServiceImports)
+		res.KeptServiceImports = &keptServiceImports
+	}
 	commit := jsonRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
 	if v.Strategy != nil {
@@ -107854,6 +107910,10 @@ func encodeBriefDeliveryToBriefDeliveryTransport2(v *BriefDelivery) *jsonBriefDe
 	res := &jsonBriefDeliveryTransport{
 		State: &v.State,
 	}
+	if v.KeptServiceImports != nil {
+		keptServiceImports := briefDeliveryIntTransport(*v.KeptServiceImports)
+		res.KeptServiceImports = &keptServiceImports
+	}
 	commit := jsonRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
 	if v.Strategy != nil {
@@ -107891,6 +107951,10 @@ func encodeBriefDeliveryToBriefDeliveryTransport2(v *BriefDelivery) *jsonBriefDe
 func encodeBriefDeliveryToBriefDeliveryTransport3(v *BriefDelivery) *jsonBriefDeliveryTransport {
 	res := &jsonBriefDeliveryTransport{
 		State: &v.State,
+	}
+	if v.KeptServiceImports != nil {
+		keptServiceImports := briefDeliveryIntTransport(*v.KeptServiceImports)
+		res.KeptServiceImports = &keptServiceImports
 	}
 	commit := jsonRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
@@ -120499,6 +120563,13 @@ func validateBriefDeliveryJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "kept_service_imports":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of existing service boundary exceptions the owner chose to keep at the starting commit. Present only for leave_as_is.",
+			); err != nil {
+				return err
+			}
 		case "service":
 			if err := validateArchitectBriefJSONValue29(
 				generatedJSONChildPath(path, key, false),
@@ -120523,6 +120594,7 @@ func validateBriefDeliveryJSONValue(path string, value any, description string) 
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"commit",
+				"kept_service_imports",
 				"service",
 				"state",
 				"strategy",

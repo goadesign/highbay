@@ -781,6 +781,7 @@ paths:
                                             - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        kept_service_imports: 1619895748437353163
                                         service:
                                             type: existing
                                             value:
@@ -800,6 +801,7 @@ paths:
                                             - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        kept_service_imports: 1619895748437353163
                                         service:
                                             type: existing
                                             value:
@@ -819,6 +821,7 @@ paths:
                                             - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        kept_service_imports: 1619895748437353163
                                         service:
                                             type: existing
                                             value:
@@ -838,6 +841,7 @@ paths:
                                             - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        kept_service_imports: 1619895748437353163
                                         service:
                                             type: existing
                                             value:
@@ -1761,6 +1765,7 @@ paths:
                                             - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        kept_service_imports: 1619895748437353163
                                         service:
                                             type: existing
                                             value:
@@ -1780,6 +1785,7 @@ paths:
                                             - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        kept_service_imports: 1619895748437353163
                                         service:
                                             type: existing
                                             value:
@@ -5064,6 +5070,7 @@ paths:
                                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        kept_service_imports: 1619895748437353163
                                         service:
                                             type: existing
                                             value:
@@ -5076,6 +5083,7 @@ paths:
                                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        kept_service_imports: 1619895748437353163
                                         service:
                                             type: existing
                                             value:
@@ -8380,6 +8388,7 @@ paths:
                                             - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        kept_service_imports: 1619895748437353163
                                         service:
                                             type: existing
                                             value:
@@ -8399,6 +8408,7 @@ paths:
                                             - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        kept_service_imports: 1619895748437353163
                                         service:
                                             type: existing
                                             value:
@@ -12478,6 +12488,7 @@ paths:
                                 change_id: Consequatur sed perspiciatis.
                                 delivery:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    kept_service_imports: 1619895748437353163
                                     service:
                                         type: existing
                                         value:
@@ -12595,6 +12606,7 @@ paths:
                                 change_id: Et porro sint nihil quia eaque cupiditate.
                                 delivery:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    kept_service_imports: 1619895748437353163
                                     service:
                                         type: existing
                                         value:
@@ -26926,6 +26938,7 @@ paths:
                                 change_id: Fugit sit totam eum repellat.
                                 delivery:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    kept_service_imports: 1619895748437353163
                                     service:
                                         type: existing
                                         value:
@@ -27089,6 +27102,7 @@ paths:
                                 change_id: Enim ipsa odit voluptatum omnis sed.
                                 delivery:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    kept_service_imports: 1619895748437353163
                                     service:
                                         type: existing
                                         value:
@@ -29511,6 +29525,7 @@ paths:
                                             - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        kept_service_imports: 1619895748437353163
                                         service:
                                             type: existing
                                             value:
@@ -29530,6 +29545,7 @@ paths:
                                             - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        kept_service_imports: 1619895748437353163
                                         service:
                                             type: existing
                                             value:
@@ -32617,6 +32633,12 @@ components:
             properties:
                 commit:
                     $ref: '#/components/schemas/RepositoryCommit'
+                kept_service_imports:
+                    type: integer
+                    description: Number of existing service boundary exceptions the owner chose to keep at the starting commit. Present only for leave_as_is.
+                    example: 1619895748437353163
+                    format: int64
+                    minimum: 1
                 service:
                     type: object
                     description: Adopt an existing process or add a new service.
@@ -32661,6 +32683,7 @@ components:
             description: Highbay's notification of the Architect for a saved request made against an existing repository.
             example:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                kept_service_imports: 1619895748437353163
                 service:
                     type: existing
                     value:
@@ -39104,6 +39127,7 @@ components:
                           change_id: Nulla provident voluptas ut recusandae est voluptatem.
                           delivery:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            kept_service_imports: 1619895748437353163
                             service:
                                 type: existing
                                 value:
@@ -39116,6 +39140,7 @@ components:
                           change_id: Nulla provident voluptas ut recusandae est voluptatem.
                           delivery:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            kept_service_imports: 1619895748437353163
                             service:
                                 type: existing
                                 value:
@@ -39267,6 +39292,7 @@ components:
                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        kept_service_imports: 1619895748437353163
                         service:
                             type: existing
                             value:
@@ -39279,6 +39305,7 @@ components:
                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        kept_service_imports: 1619895748437353163
                         service:
                             type: existing
                             value:
@@ -41518,6 +41545,7 @@ components:
                 change_id: Nulla provident voluptas ut recusandae est voluptatem.
                 delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    kept_service_imports: 1619895748437353163
                     service:
                         type: existing
                         value:
@@ -65270,6 +65298,7 @@ components:
                 change_id: Consequatur sed perspiciatis.
                 delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    kept_service_imports: 1619895748437353163
                     service:
                         type: existing
                         value:
@@ -74071,6 +74100,7 @@ components:
                         - Maxime velit est adipisci et.
                 delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    kept_service_imports: 1619895748437353163
                     service:
                         type: existing
                         value:
@@ -74518,6 +74548,7 @@ components:
                                 - Maxime velit est adipisci et.
                           delivery:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            kept_service_imports: 1619895748437353163
                             service:
                                 type: existing
                                 value:
@@ -74537,6 +74568,7 @@ components:
                                 - Maxime velit est adipisci et.
                           delivery:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            kept_service_imports: 1619895748437353163
                             service:
                                 type: existing
                                 value:
@@ -74902,6 +74934,7 @@ components:
                             - Maxime velit est adipisci et.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        kept_service_imports: 1619895748437353163
                         service:
                             type: existing
                             value:
@@ -74921,6 +74954,7 @@ components:
                             - Maxime velit est adipisci et.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        kept_service_imports: 1619895748437353163
                         service:
                             type: existing
                             value:

@@ -13709,6 +13709,9 @@ type ProposalDeferralResponseBody struct {
 
 // BriefDeliveryResponseBody is used to define fields on response body types.
 type BriefDeliveryResponseBody struct {
+	// Number of existing service boundary exceptions the owner chose to keep at
+	// the starting commit. Present only for leave_as_is.
+	KeptServiceImports *int `form:"kept_service_imports,omitempty" json:"kept_service_imports,omitempty" xml:"kept_service_imports,omitempty"`
 	// Notification progress. Retry means the server could not confirm delivery.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Commit shown in Discover when the owner requests design.
@@ -69344,6 +69347,11 @@ func ValidateBriefDeliveryResponseBody(body *BriefDeliveryResponseBody) (err err
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
+	if body.KeptServiceImports != nil {
+		if *body.KeptServiceImports < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.kept_service_imports", *body.KeptServiceImports, 1, true))
+		}
+	}
 	if body.State != nil {
 		if !(*body.State == "queued" || *body.State == "sending" || *body.State == "sent" || *body.State == "retry") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"queued", "sending", "sent", "retry"}))
@@ -69385,6 +69393,11 @@ func validateBriefDeliveryResponseBody(body *BriefDeliveryResponseBody, path str
 	}
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.KeptServiceImports != nil {
+		if *body.KeptServiceImports < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".kept_service_imports", *body.KeptServiceImports, 1, true))
+		}
 	}
 	if body.State != nil {
 		if !(*body.State == "queued" || *body.State == "sending" || *body.State == "sent" || *body.State == "retry") {

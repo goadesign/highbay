@@ -2353,6 +2353,9 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	BriefDeliveryTransport struct {
+		// Number of existing service boundary exceptions the owner chose to keep at
+		// the starting commit. Present only for leave_as_is.
+		KeptServiceImports *int `json:"kept_service_imports,omitempty"`
 		// Notification progress. Retry means the server could not confirm delivery.
 		State *string `json:"state"`
 		// Commit shown in Discover when the owner requests design.

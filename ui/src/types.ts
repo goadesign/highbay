@@ -127,6 +127,7 @@ export interface BriefAttachmentInfo {
 
 export interface BriefDelivery {
   commit: string;
+  kept_service_imports?: number;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   state: "queued" | "sending" | "sent" | "retry";
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
@@ -3735,6 +3736,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "commit": {
         "type": "string"
+      },
+      "kept_service_imports": {
+        "type": "integer",
+        "minimum": 1
       },
       "service": {
         "type": "object",

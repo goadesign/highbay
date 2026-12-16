@@ -13709,6 +13709,9 @@ type ProposalDeferralResponseBody struct {
 
 // BriefDeliveryResponseBody is used to define fields on response body types.
 type BriefDeliveryResponseBody struct {
+	// Number of existing service boundary exceptions the owner chose to keep at
+	// the starting commit. Present only for leave_as_is.
+	KeptServiceImports *int `form:"kept_service_imports,omitempty" json:"kept_service_imports,omitempty" xml:"kept_service_imports,omitempty"`
 	// Notification progress. Retry means the server could not confirm delivery.
 	State string `form:"state" json:"state" xml:"state"`
 	// Commit shown in Discover when the owner requests design.

@@ -3967,6 +3967,11 @@ func ValidateBriefDeliveryTransport(body *BriefDeliveryTransport) (err error) {
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
+	if body.KeptServiceImports != nil {
+		if *body.KeptServiceImports < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.kept_service_imports", *body.KeptServiceImports, 1, true))
+		}
+	}
 	if body.State != nil {
 		if !(*body.State == "queued" || *body.State == "sending" || *body.State == "sent" || *body.State == "retry") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"queued", "sending", "sent", "retry"}))

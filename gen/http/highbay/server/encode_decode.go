@@ -15510,8 +15510,9 @@ func marshalHighbayProposalDeferralToProposalDeferralResponseBody(v *highbay.Pro
 // type *BriefDeliveryResponseBody from a value of type *highbay.BriefDelivery.
 func marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(v *highbay.BriefDelivery) *BriefDeliveryResponseBody {
 	res := &BriefDeliveryResponseBody{
-		State:  v.State,
-		Commit: string(v.Commit),
+		KeptServiceImports: v.KeptServiceImports,
+		State:              v.State,
+		Commit:             string(v.Commit),
 	}
 	if v.Strategy != nil {
 		strategy := string(*v.Strategy)

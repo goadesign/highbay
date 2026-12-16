@@ -25176,6 +25176,9 @@ func ValidateListChangesResultBranchCommitTransport(value *ListChangesResultBran
 
 // ListChangesResultBriefDeliveryTransport stores JSON fields until they have been validated.
 type ListChangesResultBriefDeliveryTransport struct {
+	// Number of existing service boundary exceptions the owner chose to keep at
+	// the starting commit. Present only for leave_as_is.
+	KeptServiceImports *int `json:"kept_service_imports,omitempty"`
 	// Notification progress. Retry means the server could not confirm delivery.
 	State *string `json:"state"`
 	// Commit shown in Discover when the owner requests design.
@@ -25198,6 +25201,11 @@ func ValidateListChangesResultBriefDeliveryTransport(value *ListChangesResultBri
 	}
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.KeptServiceImports != nil {
+		if *value.KeptServiceImports < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.kept_service_imports", *value.KeptServiceImports, 1, true))
+		}
 	}
 	if value.State != nil {
 		if !(*value.State == "queued" || *value.State == "sending" || *value.State == "sent" || *value.State == "retry") {
@@ -62172,7 +62180,8 @@ func encodeBranchCommitToReviseChangeResultBranchCommitTransport(v *highbay.Bran
 
 func encodeBriefDeliveryToListChangesResultBriefDeliveryTransport(v *highbay.BriefDelivery) *ListChangesResultBriefDeliveryTransport {
 	res := &ListChangesResultBriefDeliveryTransport{
-		State: &v.State,
+		KeptServiceImports: v.KeptServiceImports,
+		State:              &v.State,
 	}
 	commit := ListChangesResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit

@@ -39237,6 +39237,11 @@ var listChangesResultFields = []tools.FieldMetadata{
 		Description: "Notification state when design was requested after a repository baseline.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("kept_service_imports")},
+		JSONType:    "integer",
+		Description: "Number of existing service boundary exceptions the owner chose to keep at the starting commit. Present only for leave_as_is.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("state")},
 		JSONType:    "string",
 		Description: "Notification progress. Retry means the server could not confirm delivery.",
@@ -79819,6 +79824,13 @@ func validateListChangesResultBriefDeliveryTransportJSONValue(path string, value
 			); err != nil {
 				return err
 			}
+		case "kept_service_imports":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of existing service boundary exceptions the owner chose to keep at the starting commit. Present only for leave_as_is.",
+			); err != nil {
+				return err
+			}
 		case "service":
 			if err := validateListChangesResultBriefDeliveryTransportServiceJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -79843,6 +79855,7 @@ func validateListChangesResultBriefDeliveryTransportJSONValue(path string, value
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"commit",
+				"kept_service_imports",
 				"service",
 				"state",
 				"strategy",
@@ -101678,8 +101691,9 @@ func decodeDesigningChangeTransportToDesigningChange(v *toolhttp.DesigningChange
 }
 func decodeBriefDeliveryTransportToBriefDelivery(v *toolhttp.BriefDeliveryTransport) *BriefDelivery {
 	res := &BriefDelivery{
-		State:  *v.State,
-		Commit: RepositoryCommit(*v.Commit),
+		KeptServiceImports: v.KeptServiceImports,
+		State:              *v.State,
+		Commit:             RepositoryCommit(*v.Commit),
 	}
 	if v.Strategy != nil {
 		strategy := RepositoryStrategy(*v.Strategy)
@@ -101795,7 +101809,8 @@ func encodeDesigningChangeToDesigningChangeTransport(v *DesigningChange) *toolht
 }
 func encodeBriefDeliveryToBriefDeliveryTransport(v *BriefDelivery) *toolhttp.BriefDeliveryTransport {
 	res := &toolhttp.BriefDeliveryTransport{
-		State: &v.State,
+		KeptServiceImports: v.KeptServiceImports,
+		State:              &v.State,
 	}
 	commit := toolhttp.RepositoryCommitTransport(v.Commit)
 	res.Commit = &commit

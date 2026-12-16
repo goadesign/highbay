@@ -20448,8 +20448,9 @@ func unmarshalProposalDeferralResponseBodyToHighbayProposalDeferral(v *ProposalD
 // type *highbay.BriefDelivery from a value of type *BriefDeliveryResponseBody.
 func unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(v *BriefDeliveryResponseBody) *highbay.BriefDelivery {
 	res := &highbay.BriefDelivery{
-		State:  *v.State,
-		Commit: highbay.RepositoryCommit(*v.Commit),
+		KeptServiceImports: v.KeptServiceImports,
+		State:              *v.State,
+		Commit:             highbay.RepositoryCommit(*v.Commit),
 	}
 	if v.Strategy != nil {
 		strategy := highbay.RepositoryStrategy(*v.Strategy)
