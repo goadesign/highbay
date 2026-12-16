@@ -30,7 +30,7 @@ func (j *wholeJourney) studioJourneySeed(t *testing.T) map[string]string {
 	t.Helper()
 	design := studioJourneyDesign()
 	story := "github.com/goadesign/highbay/story"
-	mod := testmodule.Module(t, studioJourneyModule, "", design)
+	mod := testmodule.ModuleSeed(t, studioJourneyModule, "", design)
 	mod["go.mod"] += "\nrequire " + story + " " + testmodule.HighbayVersion(t, story) +
 		"\nrequire github.com/goadesign/highbay " + studioJourneyRuntime + "\n"
 	for _, dependency := range []string{"goa.design/clue", "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"} {

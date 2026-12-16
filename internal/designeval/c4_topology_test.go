@@ -63,13 +63,13 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	const metricsPath = "services/alerts/clients/metrics/client.go"
 	authored := maps.Clone(fixture.design)
 	authored[metricsPath] = fixture.metricsClient
-	module := testmodule.Module(t, "example.com/design", "", authored)
+	module := testmodule.ModuleSeed(t, "example.com/design", "", authored)
 	if fixture.poolDesign != "" {
 		const story = "github.com/goadesign/highbay/story"
 		module["go.mod"] += "\nrequire " + story + " " + testmodule.HighbayVersion(t, story) + "\n"
 		module["design/pool.go"] = fixture.poolDesign
-		module = testmodule.Tidy(t, module)
 	}
+	module = testmodule.Tidy(t, module)
 	delete(module, metricsPath)
 	manifests := map[string]string{"go.mod": module["go.mod"], "go.sum": module["go.sum"]}
 	delete(module, "go.mod")
