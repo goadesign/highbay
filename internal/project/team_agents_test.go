@@ -73,7 +73,9 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 		role := teamRole{Role: want.role, Handle: handle, Folder: want.folder}
 		assert.Equal(t, []string{want.program, "--", roleFirstMessage(role, record.Team)}, run.Argv)
 		assert.Equal(t, &hc.Size{Cols: 100, Rows: 32}, run.Size)
-		assert.Equal(t, map[string]string{"LOGIN": "yes"}, run.Env)
+		assert.Len(t, run.Env, 2)
+		assert.Equal(t, "yes", run.Env["LOGIN"])
+		assert.True(t, validManagedProgramID(run.Env[ManagedProgramEnv]))
 		assert.True(t, run.NoParent && run.OutliveParent && run.NoNotify, "an agent's terminal has no parent and outlives the server")
 	}
 	assert.Len(t, fakes.trust, 2, "trust is prepared for each agent about to start")

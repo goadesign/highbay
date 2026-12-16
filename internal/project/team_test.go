@@ -271,6 +271,18 @@ func (f *fakeCore) record(address string) (hc.Terminal, bool) {
 	return terminal, found
 }
 
+// launchedProgram returns the program ID delivered to the handle's last launch.
+func (f *fakeCore) launchedProgram(handle string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, run := range slices.Backward(f.runs) {
+		if run.Labels["chorus.handle"] == handle {
+			return run.Env[ManagedProgramEnv]
+		}
+	}
+	return ""
+}
+
 func (f *fakeCore) Run(_ context.Context, req hc.RunRequest) (hc.Terminal, error) {
 	f.mu.Lock()
 	onRun := f.onRun

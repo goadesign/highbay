@@ -122,22 +122,24 @@ func TestWorkspaceKeepsStoppedReportAfterServerRestart(t *testing.T) {
 func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	t.Helper()
 	server, fakes := teamServer(t)
-	// program is what the Architect's relay sends with each call: nothing for
-	// a program Highbay started, the attach program for an attached session.
-	program := ""
+	// The relay sends the ID of its managed launch or its attachment.
+	program := attachingProgram
 	if managed {
 		_, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 			To: "guide", Text: "Review the delivery options.",
 		}, nil)
 		require.NoError(t, err)
 	} else {
-		program = attachingProgram
 		attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 		require.NoError(t, err)
 		require.False(t, attached.HasTerminal)
 	}
 	record, roles := server.currentTeam()
 	guide := server.guide(record, roles)
+	if managed {
+		program = fakes.core.launchedProgram(guide.Handle)
+		require.NotEmpty(t, program)
+	}
 	terminal := managedGuideAddress(server)
 	observeCore(t, server, fakes)
 	cp := progressControlPlane(t, server, fakes)
