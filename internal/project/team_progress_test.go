@@ -785,3 +785,111 @@ func TestReadWorkspaceTeamReportsPendingActivityState(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, wt.PendingActivities[key], "completed operation must clear its pending marker on ReadWorkspaceTeam")
 }
+
+// TestBuilderReportAcceptedWhileTerminalIdleStaysDated proves a Builder
+// report accepted from its live terminal while Herdr reports the terminal
+// idle is dated history, never current progress, even after the terminal
+// turns working. The positive control (working at acceptance) is current.
+func TestBuilderReportAcceptedWhileTerminalIdleStaysDated(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	builder := teamRole{Role: "builder", Handle: "builder-1-abc", ServiceKey: "orders"}
+	build := controlplane.BuildIdentity{ChangeID: "chg-1", StartedAt: now.Add(-time.Minute)}
+	work := controlplane.BuildWork{BuildIdentity: build, ServiceKey: "orders"}
+	progress := &genhighbay.TeamRoleProgress{
+		Stage: "building", Headline: "Implementing orders service handlers",
+		UpdatedAt: now.Format(time.RFC3339),
+	}
+	observe := func(status string) (*teamObservation, teamRole) {
+		obs := &teamObservation{
+			terminalsKnown: true,
+			terminals: map[string]observedTerminal{
+				"t-b1": {Terminal: hc.Terminal{
+					Address:    "t-b1",
+					State:      hc.StateLive,
+					Reported:   true,
+					Labels:     map[string]string{labelProject: "p", labelRole: "builder", "chorus.handle": builder.Handle, labelManaged: "true"},
+					Status:     &hc.Status{State: status},
+					Foreground: &hc.Foreground{Name: "claude"},
+				}},
+			},
+			assignmentsKnown: true,
+			assignments: controlplane.TeamAssignments{
+				BuildIdentity: &build,
+				WorkerHasWork: map[string]bool{builder.Handle: true},
+				WorkerTasks:   map[string]controlplane.BuildWork{builder.Handle: work},
+			},
+		}
+		return obs, reportedRole(t, obs, builder, reportCaller{terminal: "t-b1"}, progress, &work)
+	}
+
+	idleObs, idleRole := observe("idle")
+	idleObs.applyTerminals(hc.Event{Terminal: "t-b1", Change: hc.StatusChanged{
+		Reported: true,
+		Status:   &hc.Status{State: "working"},
+	}}, "p")
+	assert.Nil(t, idleObs.roleState(now, idleRole, "").Progress,
+		"a report accepted while the terminal was idle must never become current when it turns working")
+	_, _, _, idleWork := idleObs.observeRole(now, idleRole, "")
+	if assert.NotNil(t, idleWork.LastReport, "the idle-accepted report is kept as dated history") {
+		assert.Equal(t, progress.Headline, idleWork.LastReport.Headline)
+	}
+
+	workingObs, workingRole := observe("working")
+	got := workingObs.roleState(now, workingRole, "")
+	require.NotNil(t, got.Progress, "a report accepted while the terminal was working is current")
+	assert.Equal(t, progress.Headline, got.Progress.Headline)
+}
+
+// TestStartedBuilderProgressNeedsOwnTerminal proves a Builder Highbay
+// started (no attached program) only earns current progress when its report
+// arrives from its own saved managed terminal. A missing terminal header or
+// a different terminal keeps the report dated, headline kept.
+func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
+	t.Parallel()
+	server, _ := teamServer(t)
+	agent, err := registerTestAgent(server, "builder-1", "builder", t.TempDir())
+	require.NoError(t, err)
+	handle := agent.ActorID
+	now := time.Now().UTC()
+	build := controlplane.BuildIdentity{ChangeID: "chg-1", StartedAt: now.Add(-time.Minute)}
+	work := controlplane.BuildWork{BuildIdentity: build, ServiceKey: "orders"}
+
+	require.NoError(t, server.state.bindAgentSession(handle, "t-b1"))
+
+	server.team.observed.replaceTerminals([]hc.Terminal{{
+		Address:  "t-b1",
+		State:    hc.StateLive,
+		Reported: true,
+		Labels:   map[string]string{labelRole: "builder", "chorus.handle": handle, labelManaged: "true"},
+		Status:   &hc.Status{State: "working"},
+	}})
+	server.team.observed.assignmentsRead(controlplane.TeamAssignments{
+		BuildIdentity: &build,
+		WorkerHasWork: map[string]bool{handle: true},
+		WorkerTasks:   map[string]controlplane.BuildWork{handle: work},
+	}, true)
+
+	dated := func(terminal, headline string) {
+		t.Helper()
+		require.NoError(t, server.RecordRoleProgress("builder", handle, "", terminal, &genhighbay.TeamRoleProgress{
+			Stage: "building", Headline: headline,
+		}, &work))
+		assert.Nil(t, roleOf(t, server, "builder").Progress,
+			"report from terminal %q must stay dated", terminal)
+		_, _, _, roleWork := server.team.observed.observeRole(server.now(),
+			teamRole{Role: "builder", Handle: handle, LastReport: server.state.sessions[handle].LastReport}, "")
+		if assert.NotNil(t, roleWork.LastReport, "the dated report is kept") {
+			assert.Equal(t, headline, roleWork.LastReport.Headline)
+		}
+	}
+	dated("", "Implementing orders handlers")
+	dated("t-old", "Implementing orders handlers again")
+
+	require.NoError(t, server.RecordRoleProgress("builder", handle, "", "t-b1", &genhighbay.TeamRoleProgress{
+		Stage: "building", Headline: "Implementing orders handlers live",
+	}, &work))
+	got := roleOf(t, server, "builder")
+	require.NotNil(t, got.Progress, "a report from the saved managed terminal is current")
+	assert.Equal(t, "Implementing orders handlers live", got.Progress.Headline)
+}
