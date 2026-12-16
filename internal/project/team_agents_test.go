@@ -824,6 +824,31 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Empty(t, orphanState.Dir)
 	})
 
+	t.Run("indeterminate restart leaves an ended Skeptic offline", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
+			return controlplane.TeamAssignments{SkepticHasWork: true}, nil
+		})
+		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		skeptic := roleOf(t, server, "skeptic")
+		server.team.observed.chorusRead(&genchorus.SwarmView{
+			Agents: []*genchorus.Agent{{Handle: skeptic.Handle, LastSeenUnix: server.now().Unix()}},
+		}, true)
+
+		fakes.core.runErr = hc.ErrClosed
+		user := userContext(server.state)
+		assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, "skeptic", nil)))
+		fakes.core.runErr = nil
+		observeCore(t, server, fakes)
+
+		stopped := roleOf(t, server, "skeptic")
+		assert.Equal(t, genhighbay.RoleAvailability("stopped"), stopped.Availability)
+		assert.Equal(t, "not_started", stopped.State)
+		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		_, restarted := fakes.core.record("t2")
+		assert.True(t, restarted, "stale Chorus presence must not prevent a new Skeptic")
+	})
+
 	t.Run("falls back to sole installed family and posts unread review notice in Chorus", func(t *testing.T) {
 		server, fakes := teamServer(t)
 		server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {

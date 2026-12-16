@@ -222,10 +222,15 @@ func (s *State) startProgram(handle, client string) (programStart, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := s.sessions[handle]
-	if before.Terminal != "" {
-		before.Terminal, before.Retired = "", true
+	starting := before
+	if workerRole(s.Record.Agents[handle].Role) {
+		starting.Terminal, starting.Retired = "", false
+		if before.Terminal != "" {
+			before.Terminal, before.Retired = "", true
+		}
 	}
-	if err := s.newProgramLocked(handle, managedAgentSession{Program: managedProgramPrefix + id, Client: client}); err != nil {
+	program := managedAgentSession{Program: managedProgramPrefix + id, Client: client}
+	if err := s.newProgramLocked(handle, starting, program); err != nil {
 		return programStart{}, err
 	}
 	return programStart{handle: handle, before: before, after: s.sessions[handle]}, nil
@@ -264,7 +269,7 @@ func (s *State) attachProgram(handle, program, terminal, client string) (bool, e
 	attached := managedAgentSession{Program: program, AttachedTerminal: terminal, Client: client}
 	session := s.sessions[handle]
 	if session.Program != program {
-		return true, s.newProgramLocked(handle, attached)
+		return true, s.newProgramLocked(handle, session, attached)
 	}
 	session.AttachedTerminal, session.Client = terminal, client
 	return false, s.saveManagedSessionLocked(handle, session)
@@ -287,14 +292,10 @@ func (s *State) guideClient() string {
 // handle: its program_id, terminal and client replace the previous
 // program's, and the last report stops describing current work. The caller
 // holds s.mu.
-func (s *State) newProgramLocked(handle string, program managedAgentSession) error {
-	session := s.sessions[handle]
+func (s *State) newProgramLocked(handle string, session, program managedAgentSession) error {
 	session.Program = program.Program
 	session.AttachedTerminal = program.AttachedTerminal
 	session.Client = program.Client
-	if validManagedProgramID(program.Program) {
-		session.Terminal, session.Retired = "", false
-	}
 	session.LastReport = session.LastReport.retired()
 	return s.saveManagedSessionLocked(handle, session)
 }
