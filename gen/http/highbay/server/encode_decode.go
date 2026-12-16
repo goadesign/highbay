@@ -16657,6 +16657,9 @@ func marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(v *highbay.W
 	if v.Baseline != nil {
 		res.Baseline = marshalHighbayBaselineCheckToBaselineCheckResponseBody(v.Baseline)
 	}
+	if v.ServiceImports != nil {
+		res.ServiceImports = marshalHighbayServiceImportReviewToServiceImportReviewResponseBody(v.ServiceImports)
+	}
 
 	return res
 }
@@ -16759,6 +16762,43 @@ func marshalHighbayBaselineCheckToBaselineCheckResponseBody(v *highbay.BaselineC
 		ModulePath: v.ModulePath,
 		State:      v.State,
 		Message:    v.Message,
+	}
+
+	return res
+}
+
+// marshalHighbayServiceImportReviewToServiceImportReviewResponseBody builds a
+// value of type *ServiceImportReviewResponseBody from a value of type
+// *highbay.ServiceImportReview.
+func marshalHighbayServiceImportReviewToServiceImportReviewResponseBody(v *highbay.ServiceImportReview) *ServiceImportReviewResponseBody {
+	res := &ServiceImportReviewResponseBody{
+		Total: v.Total,
+	}
+	if v.Groups != nil {
+		res.Groups = make([]*ServiceImportGroupResponseBody, len(v.Groups))
+		for i, val := range v.Groups {
+			if val == nil {
+				res.Groups[i] = nil
+				continue
+			}
+			res.Groups[i] = marshalHighbayServiceImportGroupToServiceImportGroupResponseBody(val)
+		}
+	} else {
+		res.Groups = []*ServiceImportGroupResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayServiceImportGroupToServiceImportGroupResponseBody builds a
+// value of type *ServiceImportGroupResponseBody from a value of type
+// *highbay.ServiceImportGroup.
+func marshalHighbayServiceImportGroupToServiceImportGroupResponseBody(v *highbay.ServiceImportGroup) *ServiceImportGroupResponseBody {
+	res := &ServiceImportGroupResponseBody{
+		Policy: v.Policy,
+		Count:  v.Count,
+		File:   v.File,
+		Detail: v.Detail,
 	}
 
 	return res

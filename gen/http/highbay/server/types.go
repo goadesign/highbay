@@ -435,8 +435,9 @@ type StartRepositoryBriefRequestBody struct {
 	SkepticChoice *RoleAgentChoiceRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// Required for an existing Go module outside Golden Path. Omit for a Golden
-	// Path repository.
+	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+	// choose adopt_with_request or migrate_first outside Golden Path and omit for
+	// Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -447,8 +448,9 @@ type StartRepositoryBriefRequestBody struct {
 type StartSavedRepositoryBriefRequestBody struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// Required for an existing Go module outside Golden Path. Omit for a Golden
-	// Path repository.
+	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+	// choose adopt_with_request or migrate_first outside Golden Path and omit for
+	// Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -13711,8 +13713,9 @@ type BriefDeliveryResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// Required for an existing Go module outside Golden Path. Omit for a Golden
-	// Path repository.
+	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+	// choose adopt_with_request or migrate_first outside Golden Path and omit for
+	// Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -14254,6 +14257,10 @@ type WorkspaceAdoptionResponseBody struct {
 	Repository *RepositoryInspectionResponseBody `form:"repository" json:"repository" xml:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
+	// Existing service source findings on this commit. When the next action is
+	// review_service_imports, choose whether to migrate or leave them in place
+	// before design.
+	ServiceImports *ServiceImportReviewResponseBody `form:"service_imports,omitempty" json:"service_imports,omitempty" xml:"service_imports,omitempty"`
 	// The one next step for this workspace, derived by the server from the
 	// inspection and baseline.
 	NextAction string `form:"next_action" json:"next_action" xml:"next_action"`
@@ -14325,6 +14332,28 @@ type BaselineCheckResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 	// Result or recovery instructions after the operation ends.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ServiceImportReviewResponseBody is used to define fields on response body
+// types.
+type ServiceImportReviewResponseBody struct {
+	// Total number of service source findings.
+	Total int `form:"total" json:"total" xml:"total"`
+	// Findings grouped by the rule they break.
+	Groups []*ServiceImportGroupResponseBody `form:"groups" json:"groups" xml:"groups"`
+}
+
+// ServiceImportGroupResponseBody is used to define fields on response body
+// types.
+type ServiceImportGroupResponseBody struct {
+	// The service boundary rule these files break.
+	Policy string `form:"policy" json:"policy" xml:"policy"`
+	// Number of findings for this rule, including repeated imports.
+	Count int `form:"count" json:"count" xml:"count"`
+	// Module-relative path to the first affected source file.
+	File string `form:"file" json:"file" xml:"file"`
+	// Explanation of the first finding, including the import when applicable.
+	Detail string `form:"detail" json:"detail" xml:"detail"`
 }
 
 // TestRepairResponseBody is used to define fields on response body types.
@@ -14697,8 +14726,9 @@ type ArchitectBriefFileResponseBody struct {
 type RepositoryScopeResponseBody struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// Required for an existing Go module outside Golden Path. Omit for a Golden
-	// Path repository.
+	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+	// choose adopt_with_request or migrate_first outside Golden Path and omit for
+	// Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -46215,8 +46245,8 @@ func ValidateStartRepositoryBriefRequestBody(body *StartRepositoryBriefRequestBo
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Strategy != nil {
-		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
 	}
 	if body.Service != nil {
@@ -46249,8 +46279,8 @@ func ValidateStartSavedRepositoryBriefRequestBody(body *StartSavedRepositoryBrie
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Strategy != nil {
-		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
 	}
 	if body.Service != nil {

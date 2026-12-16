@@ -9246,7 +9246,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next_action: fix_tests
+                next_action: review_service_imports
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -9280,6 +9280,13 @@ definitions:
                         - Ducimus non quis.
                     module_path: Aut eos porro magni ullam suscipit.
                     source: committed_tree
+                service_imports:
+                    groups:
+                        - count: 1240408091808089644
+                          detail: Et voluptates fugiat est sunt.
+                          file: Animi omnis.
+                          policy: Rem ducimus delectus ex a est aut.
+                    total: 7672735837828766138
             attachments:
                 - name: Iure illo rerum non rerum molestiae et.
                   path: Sit incidunt ipsa.
@@ -9335,7 +9342,7 @@ definitions:
                 service:
                     type: new_service
                     value: {}
-                strategy: migrate_first
+                strategy: leave_as_is
         required:
             - change_id
             - brief
@@ -9879,7 +9886,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next_action: fix_tests
+                next_action: review_service_imports
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -9913,6 +9920,13 @@ definitions:
                         - Ducimus non quis.
                     module_path: Aut eos porro magni ullam suscipit.
                     source: committed_tree
+                service_imports:
+                    groups:
+                        - count: 1240408091808089644
+                          detail: Et voluptates fugiat est sunt.
+                          file: Animi omnis.
+                          policy: Rem ducimus delectus ex a est aut.
+                    total: 7672735837828766138
             change_id: Est ducimus qui ipsum distinctio illo corporis.
             next_action:
                 action:
@@ -10019,11 +10033,12 @@ definitions:
                     - retry
             strategy:
                 type: string
-                description: Required for an existing Go module outside Golden Path. Omit for a Golden Path repository.
-                example: migrate_first
+                description: For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.
+                example: leave_as_is
                 enum:
                     - adopt_with_request
                     - migrate_first
+                    - leave_as_is
         description: Highbay's notification of the Architect for a saved request made against an existing repository.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -10032,7 +10047,7 @@ definitions:
                 value:
                     package_dir: lp
             state: retry
-            strategy: migrate_first
+            strategy: leave_as_is
         required:
             - state
             - commit
@@ -10299,7 +10314,7 @@ definitions:
             action:
                 type: string
                 description: The workspace next step from the brief's adoption.
-                example: fix_tests
+                example: review_service_imports
                 enum:
                     - write_request
                     - resolve_findings
@@ -10307,10 +10322,11 @@ definitions:
                     - wait_for_baseline
                     - fix_tests
                     - prepare_dependency_update
+                    - review_service_imports
                     - send_request
         description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
         example:
-            action: fix_tests
+            action: review_service_imports
         required:
             - action
     BrowserSession:
@@ -15809,7 +15825,7 @@ definitions:
                             value:
                                 package_dir: lp
                         state: retry
-                        strategy: migrate_first
+                        strategy: leave_as_is
                       submitted_at: "1983-04-13T03:00:13Z"
                       summary: Et cupiditate.
                     - architect_read_at: "2010-05-21T10:00:56Z"
@@ -15821,7 +15837,7 @@ definitions:
                             value:
                                 package_dir: lp
                         state: retry
-                        strategy: migrate_first
+                        strategy: leave_as_is
                       submitted_at: "1983-04-13T03:00:13Z"
                       summary: Et cupiditate.
             draft_state:
@@ -15972,7 +15988,7 @@ definitions:
                         value:
                             package_dir: lp
                     state: retry
-                    strategy: migrate_first
+                    strategy: leave_as_is
                   submitted_at: "1983-04-13T03:00:13Z"
                   summary: Et cupiditate.
                 - architect_read_at: "2010-05-21T10:00:56Z"
@@ -15984,7 +16000,7 @@ definitions:
                         value:
                             package_dir: lp
                     state: retry
-                    strategy: migrate_first
+                    strategy: leave_as_is
                   submitted_at: "1983-04-13T03:00:13Z"
                   summary: Et cupiditate.
             draft_state: story_failed
@@ -18087,7 +18103,7 @@ definitions:
                     value:
                         package_dir: lp
                 state: retry
-                strategy: migrate_first
+                strategy: leave_as_is
             submitted_at: "1983-04-13T03:00:13Z"
             summary: Et cupiditate.
         required:
@@ -35480,11 +35496,12 @@ definitions:
                 $ref: '#/definitions/RoleAgentChoice'
             strategy:
                 type: string
-                description: Required for an existing Go module outside Golden Path. Omit for a Golden Path repository.
-                example: migrate_first
+                description: For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.
+                example: leave_as_is
                 enum:
                     - adopt_with_request
                     - migrate_first
+                    - leave_as_is
             submission_key:
                 type: string
                 description: Browser-generated UUID kept with the draft until the save is confirmed.
@@ -35519,7 +35536,7 @@ definitions:
                 program: f
                 thinking: Sapiente vero ut impedit.
                 yolo: true
-            strategy: migrate_first
+            strategy: leave_as_is
             submission_key: 9d1554a7-9e90-4e08-a025-0b45b3ad8f4e
         required:
             - submission_key
@@ -35868,18 +35885,19 @@ definitions:
                         - value
             strategy:
                 type: string
-                description: Required for an existing Go module outside Golden Path. Omit for a Golden Path repository.
-                example: migrate_first
+                description: For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.
+                example: leave_as_is
                 enum:
                     - adopt_with_request
                     - migrate_first
+                    - leave_as_is
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             service:
                 type: existing
                 value:
                     package_dir: lp
-            strategy: migrate_first
+            strategy: leave_as_is
         required:
             - commit
     HighbayStartSavedRepositoryBriefUnavailableResponseBody:
@@ -45896,18 +45914,19 @@ definitions:
                         - value
             strategy:
                 type: string
-                description: Required for an existing Go module outside Golden Path. Omit for a Golden Path repository.
-                example: migrate_first
+                description: For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.
+                example: leave_as_is
                 enum:
                     - adopt_with_request
                     - migrate_first
+                    - leave_as_is
         description: The observed commit, the owner's adoption decision for a Go module outside Golden Path, and the service choice for a module without a serving entry point.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             service:
                 type: new_service
                 value: {}
-            strategy: migrate_first
+            strategy: leave_as_is
         required:
             - commit
     RequiredTest:
@@ -46920,6 +46939,71 @@ definitions:
         required:
             - to
             - text
+    ServiceImportGroup:
+        title: ServiceImportGroup
+        type: object
+        properties:
+            count:
+                type: integer
+                description: Number of findings for this rule, including repeated imports.
+                example: 1240408091808089644
+                format: int64
+                minimum: 1
+            detail:
+                type: string
+                description: Explanation of the first finding, including the import when applicable.
+                example: Et voluptates fugiat est sunt.
+            file:
+                type: string
+                description: Module-relative path to the first affected source file.
+                example: Animi omnis.
+            policy:
+                type: string
+                description: The service boundary rule these files break.
+                example: Rem ducimus delectus ex a est aut.
+        description: Service source findings for one policy, with the first affected file and explanation.
+        example:
+            count: 1240408091808089644
+            detail: Et voluptates fugiat est sunt.
+            file: Animi omnis.
+            policy: Rem ducimus delectus ex a est aut.
+        required:
+            - policy
+            - count
+            - file
+            - detail
+    ServiceImportReview:
+        title: ServiceImportReview
+        type: object
+        properties:
+            groups:
+                type: array
+                items:
+                    $ref: '#/definitions/ServiceImportGroup'
+                description: Findings grouped by the rule they break.
+                example:
+                    - count: 1240408091808089644
+                      detail: Et voluptates fugiat est sunt.
+                      file: Animi omnis.
+                      policy: Rem ducimus delectus ex a est aut.
+                minItems: 1
+            total:
+                type: integer
+                description: Total number of service source findings.
+                example: 7672735837828766138
+                format: int64
+                minimum: 1
+        description: Service source findings on the passing baseline commit. Read the baseline check output for every affected file and import.
+        example:
+            groups:
+                - count: 1240408091808089644
+                  detail: Et voluptates fugiat est sunt.
+                  file: Animi omnis.
+                  policy: Rem ducimus delectus ex a est aut.
+            total: 7672735837828766138
+        required:
+            - total
+            - groups
     ServiceLaunch:
         title: ServiceLaunch
         type: object
@@ -61823,7 +61907,7 @@ definitions:
                     value:
                         package_dir: lp
                 state: retry
-                strategy: migrate_first
+                strategy: leave_as_is
             outcomes:
                 direction:
                     outcomes:
@@ -68679,7 +68763,7 @@ definitions:
             next_action:
                 type: string
                 description: The one next step for this workspace, derived by the server from the inspection and baseline.
-                example: fix_tests
+                example: review_service_imports
                 enum:
                     - write_request
                     - resolve_findings
@@ -68687,9 +68771,12 @@ definitions:
                     - wait_for_baseline
                     - fix_tests
                     - prepare_dependency_update
+                    - review_service_imports
                     - send_request
             repository:
                 $ref: '#/definitions/RepositoryInspection'
+            service_imports:
+                $ref: '#/definitions/ServiceImportReview'
         description: The repository inspection and baseline evidence before the project's first design.
         example:
             baseline:
@@ -68698,7 +68785,7 @@ definitions:
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
                 state: interrupted
-            next_action: fix_tests
+            next_action: review_service_imports
             repository:
                 class: not_go
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -68732,6 +68819,13 @@ definitions:
                     - Ducimus non quis.
                 module_path: Aut eos porro magni ullam suscipit.
                 source: committed_tree
+            service_imports:
+                groups:
+                    - count: 1240408091808089644
+                      detail: Et voluptates fugiat est sunt.
+                      file: Animi omnis.
+                      policy: Rem ducimus delectus ex a est aut.
+                total: 7672735837828766138
         required:
             - repository
             - next_action
@@ -69031,7 +69125,7 @@ definitions:
                     value:
                         package_dir: lp
                 state: retry
-                strategy: migrate_first
+                strategy: leave_as_is
             request_revision: Qui incidunt aperiam quasi modi.
             state: reading
             summary: Nesciunt odit rerum molestias quos temporibus.
@@ -69458,7 +69552,7 @@ definitions:
                             value:
                                 package_dir: lp
                         state: retry
-                        strategy: migrate_first
+                        strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
@@ -69477,7 +69571,7 @@ definitions:
                             value:
                                 package_dir: lp
                         state: retry
-                        strategy: migrate_first
+                        strategy: leave_as_is
                       request_revision: Qui incidunt aperiam quasi modi.
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
@@ -69754,7 +69848,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next_action: fix_tests
+                next_action: review_service_imports
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -69788,6 +69882,13 @@ definitions:
                         - Ducimus non quis.
                     module_path: Aut eos porro magni ullam suscipit.
                     source: committed_tree
+                service_imports:
+                    groups:
+                        - count: 1240408091808089644
+                          detail: Et voluptates fugiat est sunt.
+                          file: Animi omnis.
+                          policy: Rem ducimus delectus ex a est aut.
+                    total: 7672735837828766138
             agreement_summaries:
                 - change_id: d
                   request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
@@ -69835,7 +69936,7 @@ definitions:
                         value:
                             package_dir: lp
                     state: retry
-                    strategy: migrate_first
+                    strategy: leave_as_is
                   request_revision: Qui incidunt aperiam quasi modi.
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.
@@ -69854,7 +69955,7 @@ definitions:
                         value:
                             package_dir: lp
                     state: retry
-                    strategy: migrate_first
+                    strategy: leave_as_is
                   request_revision: Qui incidunt aperiam quasi modi.
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.

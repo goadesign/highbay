@@ -21497,6 +21497,9 @@ func unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(v *Workspa
 	if v.Baseline != nil {
 		res.Baseline = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v.Baseline)
 	}
+	if v.ServiceImports != nil {
+		res.ServiceImports = unmarshalServiceImportReviewResponseBodyToHighbayServiceImportReview(v.ServiceImports)
+	}
 
 	return res
 }
@@ -21587,6 +21590,39 @@ func unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v *BaselineCheckRe
 		ModulePath: *v.ModulePath,
 		State:      *v.State,
 		Message:    v.Message,
+	}
+
+	return res
+}
+
+// unmarshalServiceImportReviewResponseBodyToHighbayServiceImportReview builds
+// a value of type *highbay.ServiceImportReview from a value of type
+// *ServiceImportReviewResponseBody.
+func unmarshalServiceImportReviewResponseBodyToHighbayServiceImportReview(v *ServiceImportReviewResponseBody) *highbay.ServiceImportReview {
+	res := &highbay.ServiceImportReview{
+		Total: *v.Total,
+	}
+	res.Groups = make([]*highbay.ServiceImportGroup, len(v.Groups))
+	for i, val := range v.Groups {
+		if val == nil {
+			res.Groups[i] = nil
+			continue
+		}
+		res.Groups[i] = unmarshalServiceImportGroupResponseBodyToHighbayServiceImportGroup(val)
+	}
+
+	return res
+}
+
+// unmarshalServiceImportGroupResponseBodyToHighbayServiceImportGroup builds a
+// value of type *highbay.ServiceImportGroup from a value of type
+// *ServiceImportGroupResponseBody.
+func unmarshalServiceImportGroupResponseBodyToHighbayServiceImportGroup(v *ServiceImportGroupResponseBody) *highbay.ServiceImportGroup {
+	res := &highbay.ServiceImportGroup{
+		Policy: *v.Policy,
+		Count:  *v.Count,
+		File:   *v.File,
+		Detail: *v.Detail,
 	}
 
 	return res

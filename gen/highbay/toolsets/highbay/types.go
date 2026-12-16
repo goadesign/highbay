@@ -2018,8 +2018,9 @@ type (
 		State string
 		// Commit shown in Discover when the owner requests design.
 		Commit RepositoryCommit
-		// Required for an existing Go module outside Golden Path. Omit for a Golden
-		// Path repository.
+		// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+		// choose adopt_with_request or migrate_first outside Golden Path and omit for
+		// Golden Path.
 		Strategy *RepositoryStrategy
 		// Adopt an existing process or add a new service.
 		Service AdoptionService
@@ -3550,8 +3551,9 @@ type (
 	RepositoryScope = struct {
 		// Commit shown in Discover when the owner requests design.
 		Commit RepositoryCommit
-		// Required for an existing Go module outside Golden Path. Omit for a Golden
-		// Path repository.
+		// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+		// choose adopt_with_request or migrate_first outside Golden Path and omit for
+		// Golden Path.
 		Strategy *RepositoryStrategy
 		// Adopt an existing process or add a new service.
 		Service AdoptionService
@@ -3680,6 +3682,24 @@ type (
 	SavedBrief = struct {
 		// Change Card identifier the saved brief belongs to.
 		ChangeID string
+	}
+	// ServiceImportGroup is a nested type used by the generated JSON contract.
+	ServiceImportGroup = struct {
+		// The service boundary rule these files break.
+		Policy string
+		// Number of findings for this rule, including repeated imports.
+		Count int
+		// Module-relative path to the first affected source file.
+		File string
+		// Explanation of the first finding, including the import when applicable.
+		Detail string
+	}
+	// ServiceImportReview is a nested type used by the generated JSON contract.
+	ServiceImportReview = struct {
+		// Total number of service source findings.
+		Total int
+		// Findings grouped by the rule they break.
+		Groups []*ServiceImportGroup
 	}
 	// ServiceLaunch is a nested type used by the generated JSON contract.
 	ServiceLaunch = struct {
@@ -5242,6 +5262,10 @@ type (
 		Repository *RepositoryInspection
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheck
+		// Existing service source findings on this commit. When the next action is
+		// review_service_imports, choose whether to migrate or leave them in place
+		// before design.
+		ServiceImports *ServiceImportReview
 		// The one next step for this workspace, derived by the server from the
 		// inspection and baseline.
 		NextAction WorkspaceNextAction

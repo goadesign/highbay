@@ -3117,8 +3117,8 @@ func ValidateBeginChangeResultBriefWorkspaceActionTransport(value *BeginChangeRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -3396,6 +3396,80 @@ func ValidateBeginChangeResultRestartForCurrentCommitTransport(value *BeginChang
 	return err
 }
 
+// BeginChangeResultServiceImportGroupTransport stores JSON fields until they have been validated.
+type BeginChangeResultServiceImportGroupTransport struct {
+	// The service boundary rule these files break.
+	Policy *string `json:"policy"`
+	// Number of findings for this rule, including repeated imports.
+	Count *int `json:"count"`
+	// Module-relative path to the first affected source file.
+	File *string `json:"file"`
+	// Explanation of the first finding, including the import when applicable.
+	Detail *string `json:"detail"`
+}
+
+// ValidateBeginChangeResultServiceImportGroupTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultServiceImportGroupTransport(value *BeginChangeResultServiceImportGroupTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", "body"))
+	}
+	if value.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if value.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", "body"))
+	}
+	if value.Detail == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
+	}
+	if value.Count != nil {
+		if *value.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *value.Count, 1, true))
+		}
+	}
+	return err
+}
+
+// BeginChangeResultServiceImportReviewTransport stores JSON fields until they have been validated.
+type BeginChangeResultServiceImportReviewTransport struct {
+	// Total number of service source findings.
+	Total *int `json:"total"`
+	// Findings grouped by the rule they break.
+	Groups []*BeginChangeResultServiceImportGroupTransport `json:"groups"`
+}
+
+// ValidateBeginChangeResultServiceImportReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultServiceImportReviewTransport(value *BeginChangeResultServiceImportReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if value.Groups == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("groups", "body"))
+	}
+	if value.Total != nil {
+		if *value.Total < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *value.Total, 1, true))
+		}
+	}
+	if len(value.Groups) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.groups", value.Groups, len(value.Groups), 1, true))
+	}
+	for _, e := range value.Groups {
+		if e != nil {
+			if err2 := ValidateBeginChangeResultServiceImportGroupTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // BeginChangeResultTransport stores JSON fields until they have been validated.
 type BeginChangeResultTransport struct {
 	// Server-issued identity to name in propose_change.
@@ -3434,6 +3508,10 @@ type BeginChangeResultWorkspaceAdoptionTransport struct {
 	Repository *BeginChangeResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BeginChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
+	// Existing service source findings on this commit. When the next action is
+	// review_service_imports, choose whether to migrate or leave them in place
+	// before design.
+	ServiceImports *BeginChangeResultServiceImportReviewTransport `json:"service_imports,omitempty"`
 	// The one next step for this workspace, derived by the server from the
 	// inspection and baseline.
 	NextAction *BeginChangeResultWorkspaceNextActionTransport `json:"next_action"`
@@ -3460,9 +3538,14 @@ func ValidateBeginChangeResultWorkspaceAdoptionTransport(value *BeginChangeResul
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.ServiceImports != nil {
+		if err2 := ValidateBeginChangeResultServiceImportReviewTransport(value.ServiceImports); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -3473,8 +3556,8 @@ type BeginChangeResultWorkspaceNextActionTransport string
 
 // ValidateBeginChangeResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultWorkspaceNextActionTransport(value BeginChangeResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -3623,8 +3706,8 @@ func ValidateBeginMigrationChangeResultBriefWorkspaceActionTransport(value *Begi
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -3902,6 +3985,80 @@ func ValidateBeginMigrationChangeResultRestartForCurrentCommitTransport(value *B
 	return err
 }
 
+// BeginMigrationChangeResultServiceImportGroupTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultServiceImportGroupTransport struct {
+	// The service boundary rule these files break.
+	Policy *string `json:"policy"`
+	// Number of findings for this rule, including repeated imports.
+	Count *int `json:"count"`
+	// Module-relative path to the first affected source file.
+	File *string `json:"file"`
+	// Explanation of the first finding, including the import when applicable.
+	Detail *string `json:"detail"`
+}
+
+// ValidateBeginMigrationChangeResultServiceImportGroupTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultServiceImportGroupTransport(value *BeginMigrationChangeResultServiceImportGroupTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", "body"))
+	}
+	if value.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if value.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", "body"))
+	}
+	if value.Detail == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
+	}
+	if value.Count != nil {
+		if *value.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *value.Count, 1, true))
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultServiceImportReviewTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultServiceImportReviewTransport struct {
+	// Total number of service source findings.
+	Total *int `json:"total"`
+	// Findings grouped by the rule they break.
+	Groups []*BeginMigrationChangeResultServiceImportGroupTransport `json:"groups"`
+}
+
+// ValidateBeginMigrationChangeResultServiceImportReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultServiceImportReviewTransport(value *BeginMigrationChangeResultServiceImportReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if value.Groups == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("groups", "body"))
+	}
+	if value.Total != nil {
+		if *value.Total < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *value.Total, 1, true))
+		}
+	}
+	if len(value.Groups) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.groups", value.Groups, len(value.Groups), 1, true))
+	}
+	for _, e := range value.Groups {
+		if e != nil {
+			if err2 := ValidateBeginMigrationChangeResultServiceImportGroupTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // BeginMigrationChangeResultTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultTransport struct {
 	// Server-issued identity to name in propose_change.
@@ -3940,6 +4097,10 @@ type BeginMigrationChangeResultWorkspaceAdoptionTransport struct {
 	Repository *BeginMigrationChangeResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BeginMigrationChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
+	// Existing service source findings on this commit. When the next action is
+	// review_service_imports, choose whether to migrate or leave them in place
+	// before design.
+	ServiceImports *BeginMigrationChangeResultServiceImportReviewTransport `json:"service_imports,omitempty"`
 	// The one next step for this workspace, derived by the server from the
 	// inspection and baseline.
 	NextAction *BeginMigrationChangeResultWorkspaceNextActionTransport `json:"next_action"`
@@ -3966,9 +4127,14 @@ func ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport(value *BeginMi
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.ServiceImports != nil {
+		if err2 := ValidateBeginMigrationChangeResultServiceImportReviewTransport(value.ServiceImports); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -3979,8 +4145,8 @@ type BeginMigrationChangeResultWorkspaceNextActionTransport string
 
 // ValidateBeginMigrationChangeResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultWorkspaceNextActionTransport(value BeginMigrationChangeResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -10284,8 +10450,8 @@ func ValidateGetBriefResultBriefWorkspaceActionTransport(value *GetBriefResultBr
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -10692,8 +10858,9 @@ func ValidateGetBriefResultRepositoryInspectionTransport(value *GetBriefResultRe
 type GetBriefResultRepositoryScopeTransport struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
-	// Required for an existing Go module outside Golden Path. Omit for a Golden
-	// Path repository.
+	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+	// choose adopt_with_request or migrate_first outside Golden Path and omit for
+	// Golden Path.
 	Strategy *GetBriefResultRepositoryStrategyTransport `json:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *GetBriefResultAdoptionServiceTransport `json:"service,omitempty"`
@@ -10711,8 +10878,8 @@ func ValidateGetBriefResultRepositoryScopeTransport(value *GetBriefResultReposit
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.Strategy != nil {
-		if !(string(*value.Strategy) == "adopt_with_request" || string(*value.Strategy) == "migrate_first") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", string(*value.Strategy), []any{"adopt_with_request", "migrate_first"}))
+		if !(string(*value.Strategy) == "adopt_with_request" || string(*value.Strategy) == "migrate_first" || string(*value.Strategy) == "leave_as_is") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", string(*value.Strategy), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
 	}
 	if value.Service != nil {
@@ -10740,8 +10907,8 @@ type GetBriefResultRepositoryStrategyTransport string
 
 // ValidateGetBriefResultRepositoryStrategyTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultRepositoryStrategyTransport(value GetBriefResultRepositoryStrategyTransport) (err error) {
-	if !(string(value) == "adopt_with_request" || string(value) == "migrate_first") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"adopt_with_request", "migrate_first"}))
+	if !(string(value) == "adopt_with_request" || string(value) == "migrate_first" || string(value) == "leave_as_is") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 	}
 	return err
 }
@@ -10770,6 +10937,80 @@ func ValidateGetBriefResultRestartForCurrentCommitTransport(value *GetBriefResul
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// GetBriefResultServiceImportGroupTransport stores JSON fields until they have been validated.
+type GetBriefResultServiceImportGroupTransport struct {
+	// The service boundary rule these files break.
+	Policy *string `json:"policy"`
+	// Number of findings for this rule, including repeated imports.
+	Count *int `json:"count"`
+	// Module-relative path to the first affected source file.
+	File *string `json:"file"`
+	// Explanation of the first finding, including the import when applicable.
+	Detail *string `json:"detail"`
+}
+
+// ValidateGetBriefResultServiceImportGroupTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultServiceImportGroupTransport(value *GetBriefResultServiceImportGroupTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", "body"))
+	}
+	if value.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if value.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", "body"))
+	}
+	if value.Detail == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
+	}
+	if value.Count != nil {
+		if *value.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *value.Count, 1, true))
+		}
+	}
+	return err
+}
+
+// GetBriefResultServiceImportReviewTransport stores JSON fields until they have been validated.
+type GetBriefResultServiceImportReviewTransport struct {
+	// Total number of service source findings.
+	Total *int `json:"total"`
+	// Findings grouped by the rule they break.
+	Groups []*GetBriefResultServiceImportGroupTransport `json:"groups"`
+}
+
+// ValidateGetBriefResultServiceImportReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultServiceImportReviewTransport(value *GetBriefResultServiceImportReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if value.Groups == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("groups", "body"))
+	}
+	if value.Total != nil {
+		if *value.Total < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *value.Total, 1, true))
+		}
+	}
+	if len(value.Groups) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.groups", value.Groups, len(value.Groups), 1, true))
+	}
+	for _, e := range value.Groups {
+		if e != nil {
+			if err2 := ValidateGetBriefResultServiceImportGroupTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -10854,6 +11095,10 @@ type GetBriefResultWorkspaceAdoptionTransport struct {
 	Repository *GetBriefResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *GetBriefResultBaselineCheckTransport `json:"baseline,omitempty"`
+	// Existing service source findings on this commit. When the next action is
+	// review_service_imports, choose whether to migrate or leave them in place
+	// before design.
+	ServiceImports *GetBriefResultServiceImportReviewTransport `json:"service_imports,omitempty"`
 	// The one next step for this workspace, derived by the server from the
 	// inspection and baseline.
 	NextAction *GetBriefResultWorkspaceNextActionTransport `json:"next_action"`
@@ -10880,9 +11125,14 @@ func ValidateGetBriefResultWorkspaceAdoptionTransport(value *GetBriefResultWorks
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.ServiceImports != nil {
+		if err2 := ValidateGetBriefResultServiceImportReviewTransport(value.ServiceImports); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -10893,8 +11143,8 @@ type GetBriefResultWorkspaceNextActionTransport string
 
 // ValidateGetBriefResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultWorkspaceNextActionTransport(value GetBriefResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -24930,8 +25180,9 @@ type ListChangesResultBriefDeliveryTransport struct {
 	State *string `json:"state"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *ListChangesResultRepositoryCommitTransport `json:"commit"`
-	// Required for an existing Go module outside Golden Path. Omit for a Golden
-	// Path repository.
+	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+	// choose adopt_with_request or migrate_first outside Golden Path and omit for
+	// Golden Path.
 	Strategy *ListChangesResultRepositoryStrategyTransport `json:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *ListChangesResultAdoptionServiceTransport `json:"service,omitempty"`
@@ -24957,8 +25208,8 @@ func ValidateListChangesResultBriefDeliveryTransport(value *ListChangesResultBri
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.Strategy != nil {
-		if !(string(*value.Strategy) == "adopt_with_request" || string(*value.Strategy) == "migrate_first") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", string(*value.Strategy), []any{"adopt_with_request", "migrate_first"}))
+		if !(string(*value.Strategy) == "adopt_with_request" || string(*value.Strategy) == "migrate_first" || string(*value.Strategy) == "leave_as_is") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", string(*value.Strategy), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
 	}
 	if value.Service != nil {
@@ -25256,8 +25507,8 @@ type ListChangesResultRepositoryStrategyTransport string
 
 // ValidateListChangesResultRepositoryStrategyTransport checks decoded JSON before it becomes a service value.
 func ValidateListChangesResultRepositoryStrategyTransport(value ListChangesResultRepositoryStrategyTransport) (err error) {
-	if !(string(value) == "adopt_with_request" || string(value) == "migrate_first") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"adopt_with_request", "migrate_first"}))
+	if !(string(value) == "adopt_with_request" || string(value) == "migrate_first" || string(value) == "leave_as_is") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 	}
 	return err
 }
@@ -73431,6 +73682,87 @@ func encodeSavedBriefToSubmitDesignReviewResultSavedBriefTransport3(v *highbay.S
 	return res
 }
 
+func encodeServiceImportGroupToBeginChangeResultServiceImportGroupTransport(v *highbay.ServiceImportGroup) *BeginChangeResultServiceImportGroupTransport {
+	res := &BeginChangeResultServiceImportGroupTransport{
+		Policy: &v.Policy,
+		Count:  &v.Count,
+		File:   &v.File,
+		Detail: &v.Detail,
+	}
+
+	return res
+}
+
+func encodeServiceImportGroupToBeginMigrationChangeResultServiceImportGroupTransport(v *highbay.ServiceImportGroup) *BeginMigrationChangeResultServiceImportGroupTransport {
+	res := &BeginMigrationChangeResultServiceImportGroupTransport{
+		Policy: &v.Policy,
+		Count:  &v.Count,
+		File:   &v.File,
+		Detail: &v.Detail,
+	}
+
+	return res
+}
+
+func encodeServiceImportGroupToGetBriefResultServiceImportGroupTransport(v *highbay.ServiceImportGroup) *GetBriefResultServiceImportGroupTransport {
+	res := &GetBriefResultServiceImportGroupTransport{
+		Policy: &v.Policy,
+		Count:  &v.Count,
+		File:   &v.File,
+		Detail: &v.Detail,
+	}
+
+	return res
+}
+
+func encodeServiceImportReviewToBeginChangeResultServiceImportReviewTransport(v *highbay.ServiceImportReview) *BeginChangeResultServiceImportReviewTransport {
+	res := &BeginChangeResultServiceImportReviewTransport{
+		Total: &v.Total,
+	}
+	res.Groups = make([]*BeginChangeResultServiceImportGroupTransport, len(v.Groups))
+	for i, val := range v.Groups {
+		if val == nil {
+			res.Groups[i] = nil
+			continue
+		}
+		res.Groups[i] = encodeServiceImportGroupToBeginChangeResultServiceImportGroupTransport(val)
+	}
+
+	return res
+}
+
+func encodeServiceImportReviewToBeginMigrationChangeResultServiceImportReviewTransport(v *highbay.ServiceImportReview) *BeginMigrationChangeResultServiceImportReviewTransport {
+	res := &BeginMigrationChangeResultServiceImportReviewTransport{
+		Total: &v.Total,
+	}
+	res.Groups = make([]*BeginMigrationChangeResultServiceImportGroupTransport, len(v.Groups))
+	for i, val := range v.Groups {
+		if val == nil {
+			res.Groups[i] = nil
+			continue
+		}
+		res.Groups[i] = encodeServiceImportGroupToBeginMigrationChangeResultServiceImportGroupTransport(val)
+	}
+
+	return res
+}
+
+func encodeServiceImportReviewToGetBriefResultServiceImportReviewTransport(v *highbay.ServiceImportReview) *GetBriefResultServiceImportReviewTransport {
+	res := &GetBriefResultServiceImportReviewTransport{
+		Total: &v.Total,
+	}
+	res.Groups = make([]*GetBriefResultServiceImportGroupTransport, len(v.Groups))
+	for i, val := range v.Groups {
+		if val == nil {
+			res.Groups[i] = nil
+			continue
+		}
+		res.Groups[i] = encodeServiceImportGroupToGetBriefResultServiceImportGroupTransport(val)
+	}
+
+	return res
+}
+
 func encodeServiceLaunchToGetBuildResultServiceLaunchTransport(v *highbay.ServiceLaunch) *GetBuildResultServiceLaunchTransport {
 	res := &GetBuildResultServiceLaunchTransport{}
 	res.Args = make([]GetBuildResultStartupValueTransport, len(v.Args))
@@ -82673,6 +83005,9 @@ func encodeWorkspaceAdoptionToBeginChangeResultWorkspaceAdoptionTransport(v *hig
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBeginChangeResultBaselineCheckTransport(v.Baseline)
 	}
+	if v.ServiceImports != nil {
+		res.ServiceImports = encodeServiceImportReviewToBeginChangeResultServiceImportReviewTransport(v.ServiceImports)
+	}
 
 	return res
 }
@@ -82685,6 +83020,9 @@ func encodeWorkspaceAdoptionToBeginMigrationChangeResultWorkspaceAdoptionTranspo
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport(v.Baseline)
 	}
+	if v.ServiceImports != nil {
+		res.ServiceImports = encodeServiceImportReviewToBeginMigrationChangeResultServiceImportReviewTransport(v.ServiceImports)
+	}
 
 	return res
 }
@@ -82696,6 +83034,9 @@ func encodeWorkspaceAdoptionToGetBriefResultWorkspaceAdoptionTransport(v *highba
 	res.Repository = encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToGetBriefResultBaselineCheckTransport(v.Baseline)
+	}
+	if v.ServiceImports != nil {
+		res.ServiceImports = encodeServiceImportReviewToGetBriefResultServiceImportReviewTransport(v.ServiceImports)
 	}
 
 	return res

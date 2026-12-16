@@ -2357,8 +2357,9 @@ type (
 		State *string `json:"state"`
 		// Commit shown in Discover when the owner requests design.
 		Commit *RepositoryCommitTransport `json:"commit"`
-		// Required for an existing Go module outside Golden Path. Omit for a Golden
-		// Path repository.
+		// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+		// choose adopt_with_request or migrate_first outside Golden Path and omit for
+		// Golden Path.
 		Strategy *RepositoryStrategyTransport `json:"strategy,omitempty"`
 		// Adopt an existing process or add a new service.
 		Service *AdoptionService `json:"service,omitempty"`
@@ -4345,8 +4346,9 @@ type (
 	RepositoryScopeTransport struct {
 		// Commit shown in Discover when the owner requests design.
 		Commit *RepositoryCommitTransport `json:"commit"`
-		// Required for an existing Go module outside Golden Path. Omit for a Golden
-		// Path repository.
+		// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+		// choose adopt_with_request or migrate_first outside Golden Path and omit for
+		// Golden Path.
 		Strategy *RepositoryStrategyTransport `json:"strategy,omitempty"`
 		// Adopt an existing process or add a new service.
 		Service *AdoptionService `json:"service,omitempty"`
@@ -4520,6 +4522,30 @@ type (
 	SavedBriefTransport struct {
 		// Change Card identifier the saved brief belongs to.
 		ChangeID *string `json:"change_id"`
+	}
+	// ServiceImportGroupTransport is the internal JSON transport type for ServiceImportGroupTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceImportGroupTransport struct {
+		// The service boundary rule these files break.
+		Policy *string `json:"policy"`
+		// Number of findings for this rule, including repeated imports.
+		Count *int `json:"count"`
+		// Module-relative path to the first affected source file.
+		File *string `json:"file"`
+		// Explanation of the first finding, including the import when applicable.
+		Detail *string `json:"detail"`
+	}
+	// ServiceImportReviewTransport is the internal JSON transport type for ServiceImportReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceImportReviewTransport struct {
+		// Total number of service source findings.
+		Total *int `json:"total"`
+		// Findings grouped by the rule they break.
+		Groups []*ServiceImportGroupTransport `json:"groups"`
 	}
 	// ServiceLaunchTransport is the internal JSON transport type for ServiceLaunchTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -6472,6 +6498,10 @@ type (
 		Repository *RepositoryInspectionTransport `json:"repository"`
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheckTransport `json:"baseline,omitempty"`
+		// Existing service source findings on this commit. When the next action is
+		// review_service_imports, choose whether to migrate or leave them in place
+		// before design.
+		ServiceImports *ServiceImportReviewTransport `json:"service_imports,omitempty"`
 		// The one next step for this workspace, derived by the server from the
 		// inspection and baseline.
 		NextAction *WorkspaceNextActionTransport `json:"next_action"`

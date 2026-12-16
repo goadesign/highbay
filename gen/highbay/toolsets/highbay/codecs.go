@@ -5689,6 +5689,46 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Result or recovery instructions after the operation ends.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports")},
+		JSONType:    "object",
+		Description: "Existing service source findings on this commit. When the next action is review_service_imports, choose whether to migrate or leave them in place before design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("total")},
+		JSONType:    "integer",
+		Description: "Total number of service source findings.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups")},
+		JSONType:    "array",
+		Description: "Findings grouped by the rule they break.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Findings grouped by the rule they break.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}, tools.FixedField("policy")},
+		JSONType:    "string",
+		Description: "The service boundary rule these files break.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}, tools.FixedField("count")},
+		JSONType:    "integer",
+		Description: "Number of findings for this rule, including repeated imports.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Module-relative path to the first affected source file.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}, tools.FixedField("detail")},
+		JSONType:    "string",
+		Description: "Explanation of the first finding, including the import when applicable.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
 		JSONType:    "string",
 		Description: "The one next step for this workspace, derived by the server from the inspection and baseline.",
@@ -5984,6 +6024,46 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Result or recovery instructions after the operation ends.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports")},
+		JSONType:    "object",
+		Description: "Existing service source findings on this commit. When the next action is review_service_imports, choose whether to migrate or leave them in place before design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("total")},
+		JSONType:    "integer",
+		Description: "Total number of service source findings.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups")},
+		JSONType:    "array",
+		Description: "Findings grouped by the rule they break.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Findings grouped by the rule they break.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}, tools.FixedField("policy")},
+		JSONType:    "string",
+		Description: "The service boundary rule these files break.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}, tools.FixedField("count")},
+		JSONType:    "integer",
+		Description: "Number of findings for this rule, including repeated imports.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Module-relative path to the first affected source file.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}, tools.FixedField("detail")},
+		JSONType:    "string",
+		Description: "Explanation of the first finding, including the import when applicable.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
@@ -13335,6 +13415,46 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Description: "Result or recovery instructions after the operation ends.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports")},
+		JSONType:    "object",
+		Description: "Existing service source findings on this commit. When the next action is review_service_imports, choose whether to migrate or leave them in place before design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("total")},
+		JSONType:    "integer",
+		Description: "Total number of service source findings.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups")},
+		JSONType:    "array",
+		Description: "Findings grouped by the rule they break.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Findings grouped by the rule they break.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}, tools.FixedField("policy")},
+		JSONType:    "string",
+		Description: "The service boundary rule these files break.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}, tools.FixedField("count")},
+		JSONType:    "integer",
+		Description: "Number of findings for this rule, including repeated imports.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Module-relative path to the first affected source file.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("service_imports"), tools.FixedField("groups"), tools.DynamicField{}, tools.FixedField("detail")},
+		JSONType:    "string",
+		Description: "Explanation of the first finding, including the import when applicable.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
 		JSONType:    "string",
 		Description: "The one next step for this workspace, derived by the server from the inspection and baseline.",
@@ -13488,7 +13608,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("strategy")},
 		JSONType:    "string",
-		Description: "Required for an existing Go module outside Golden Path. Omit for a Golden Path repository.",
+		Description: "For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("service")},
@@ -39129,7 +39249,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("strategy")},
 		JSONType:    "string",
-		Description: "Required for an existing Go module outside Golden Path. Omit for a Golden Path repository.",
+		Description: "For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("service")},
@@ -79716,7 +79836,7 @@ func validateListChangesResultBriefDeliveryTransportJSONValue(path string, value
 		case "strategy":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Required for an existing Go module outside Golden Path. Omit for a Golden Path repository.",
+				typed[key], "For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
 			); err != nil {
 				return err
 			}
@@ -80054,11 +80174,19 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
+		case "service_imports":
+			if err := validateBeginChangeResultServiceImportReviewTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Existing service source findings on this commit. When the next action is review_service_imports, choose whether to migrate or leave them in place before design.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"baseline",
 				"next_action",
 				"repository",
+				"service_imports",
 			})
 		}
 	}
@@ -80415,6 +80543,134 @@ func validateBeginChangeResultRepositoryFindingTransportJSONValue(path string, v
 				"detail",
 				"severity",
 				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultServiceImportReviewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultServiceImportReviewTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "groups":
+			if err := validateBeginChangeResultServiceImportReviewTransportGroupsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Findings grouped by the rule they break.",
+			); err != nil {
+				return err
+			}
+		case "total":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Total number of service source findings.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"groups",
+				"total",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultServiceImportReviewTransportGroupsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultServiceImportReviewTransportGroupsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateBeginChangeResultServiceImportGroupTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultServiceImportGroupTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultServiceImportGroupTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "count":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of findings for this rule, including repeated imports.",
+			); err != nil {
+				return err
+			}
+		case "detail":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Explanation of the first finding, including the import when applicable.",
+			); err != nil {
+				return err
+			}
+		case "file":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Module-relative path to the first affected source file.",
+			); err != nil {
+				return err
+			}
+		case "policy":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The service boundary rule these files break.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"count",
+				"detail",
+				"file",
+				"policy",
 			})
 		}
 	}
@@ -81253,7 +81509,7 @@ func validateGetBriefResultRepositoryScopeTransportJSONValue(path string, value 
 		case "strategy":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Required for an existing Go module outside Golden Path. Omit for a Golden Path repository.",
+				typed[key], "For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
 			); err != nil {
 				return err
 			}
@@ -94938,6 +95194,9 @@ func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *toolhttp.WorkspaceAd
 	if v.Baseline != nil {
 		res.Baseline = decodeBaselineCheckTransportToBaselineCheck(v.Baseline)
 	}
+	if v.ServiceImports != nil {
+		res.ServiceImports = decodeServiceImportReviewTransportToServiceImportReview(v.ServiceImports)
+	}
 
 	return res
 }
@@ -95009,6 +95268,31 @@ func decodeBaselineCheckTransportToBaselineCheck(v *toolhttp.BaselineCheckTransp
 		ModulePath: *v.ModulePath,
 		State:      *v.State,
 		Message:    v.Message,
+	}
+
+	return res
+}
+func decodeServiceImportReviewTransportToServiceImportReview(v *toolhttp.ServiceImportReviewTransport) *ServiceImportReview {
+	res := &ServiceImportReview{
+		Total: *v.Total,
+	}
+	res.Groups = make([]*ServiceImportGroup, len(v.Groups))
+	for i, val := range v.Groups {
+		if val == nil {
+			res.Groups[i] = nil
+			continue
+		}
+		res.Groups[i] = decodeServiceImportGroupTransportToServiceImportGroup(val)
+	}
+
+	return res
+}
+func decodeServiceImportGroupTransportToServiceImportGroup(v *toolhttp.ServiceImportGroupTransport) *ServiceImportGroup {
+	res := &ServiceImportGroup{
+		Policy: *v.Policy,
+		Count:  *v.Count,
+		File:   *v.File,
+		Detail: *v.Detail,
 	}
 
 	return res
@@ -95109,6 +95393,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBaselineCheckTransport(v.Baseline)
 	}
+	if v.ServiceImports != nil {
+		res.ServiceImports = encodeServiceImportReviewToServiceImportReviewTransport(v.ServiceImports)
+	}
 
 	return res
 }
@@ -95182,6 +95469,31 @@ func encodeBaselineCheckToBaselineCheckTransport(v *BaselineCheck) *toolhttp.Bas
 	}
 	commit := toolhttp.RepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+
+	return res
+}
+func encodeServiceImportReviewToServiceImportReviewTransport(v *ServiceImportReview) *toolhttp.ServiceImportReviewTransport {
+	res := &toolhttp.ServiceImportReviewTransport{
+		Total: &v.Total,
+	}
+	res.Groups = make([]*toolhttp.ServiceImportGroupTransport, len(v.Groups))
+	for i, val := range v.Groups {
+		if val == nil {
+			res.Groups[i] = nil
+			continue
+		}
+		res.Groups[i] = encodeServiceImportGroupToServiceImportGroupTransport(val)
+	}
+
+	return res
+}
+func encodeServiceImportGroupToServiceImportGroupTransport(v *ServiceImportGroup) *toolhttp.ServiceImportGroupTransport {
+	res := &toolhttp.ServiceImportGroupTransport{
+		Policy: &v.Policy,
+		Count:  &v.Count,
+		File:   &v.File,
+		Detail: &v.Detail,
+	}
 
 	return res
 }

@@ -435,8 +435,9 @@ type StartRepositoryBriefRequestBody struct {
 	SkepticChoice *RoleAgentChoiceRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// Required for an existing Go module outside Golden Path. Omit for a Golden
-	// Path repository.
+	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+	// choose adopt_with_request or migrate_first outside Golden Path and omit for
+	// Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -447,8 +448,9 @@ type StartRepositoryBriefRequestBody struct {
 type StartSavedRepositoryBriefRequestBody struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// Required for an existing Go module outside Golden Path. Omit for a Golden
-	// Path repository.
+	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+	// choose adopt_with_request or migrate_first outside Golden Path and omit for
+	// Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -13711,8 +13713,9 @@ type BriefDeliveryResponseBody struct {
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// Required for an existing Go module outside Golden Path. Omit for a Golden
-	// Path repository.
+	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+	// choose adopt_with_request or migrate_first outside Golden Path and omit for
+	// Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -14254,6 +14257,10 @@ type WorkspaceAdoptionResponseBody struct {
 	Repository *RepositoryInspectionResponseBody `form:"repository,omitempty" json:"repository,omitempty" xml:"repository,omitempty"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
+	// Existing service source findings on this commit. When the next action is
+	// review_service_imports, choose whether to migrate or leave them in place
+	// before design.
+	ServiceImports *ServiceImportReviewResponseBody `form:"service_imports,omitempty" json:"service_imports,omitempty" xml:"service_imports,omitempty"`
 	// The one next step for this workspace, derived by the server from the
 	// inspection and baseline.
 	NextAction *string `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
@@ -14325,6 +14332,28 @@ type BaselineCheckResponseBody struct {
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Result or recovery instructions after the operation ends.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ServiceImportReviewResponseBody is used to define fields on response body
+// types.
+type ServiceImportReviewResponseBody struct {
+	// Total number of service source findings.
+	Total *int `form:"total,omitempty" json:"total,omitempty" xml:"total,omitempty"`
+	// Findings grouped by the rule they break.
+	Groups []*ServiceImportGroupResponseBody `form:"groups,omitempty" json:"groups,omitempty" xml:"groups,omitempty"`
+}
+
+// ServiceImportGroupResponseBody is used to define fields on response body
+// types.
+type ServiceImportGroupResponseBody struct {
+	// The service boundary rule these files break.
+	Policy *string `form:"policy,omitempty" json:"policy,omitempty" xml:"policy,omitempty"`
+	// Number of findings for this rule, including repeated imports.
+	Count *int `form:"count,omitempty" json:"count,omitempty" xml:"count,omitempty"`
+	// Module-relative path to the first affected source file.
+	File *string `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
+	// Explanation of the first finding, including the import when applicable.
+	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 
 // TestRepairResponseBody is used to define fields on response body types.
@@ -14697,8 +14726,9 @@ type ArchitectBriefFileResponseBody struct {
 type RepositoryScopeResponseBody struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// Required for an existing Go module outside Golden Path. Omit for a Golden
-	// Path repository.
+	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
+	// choose adopt_with_request or migrate_first outside Golden Path and omit for
+	// Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -69323,8 +69353,8 @@ func ValidateBriefDeliveryResponseBody(body *BriefDeliveryResponseBody) (err err
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Strategy != nil {
-		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
 	}
 	if body.Service != nil {
@@ -69365,8 +69395,8 @@ func validateBriefDeliveryResponseBody(body *BriefDeliveryResponseBody, path str
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Strategy != nil {
-		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
 	}
 	if body.Service != nil {
@@ -72019,9 +72049,14 @@ func ValidateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.ServiceImports != nil {
+		if err2 := validateServiceImportReviewResponseBody(body.ServiceImports, "body.service_imports"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -72046,9 +72081,14 @@ func validateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody, 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.ServiceImports != nil {
+		if err2 := validateServiceImportReviewResponseBody(body.ServiceImports, path+".service_imports"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -72347,6 +72387,106 @@ func validateBaselineCheckResponseBody(body *BaselineCheckResponseBody, path str
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	return
+}
+
+// ValidateServiceImportReviewResponseBody runs the validations defined on
+// ServiceImportReview
+func ValidateServiceImportReviewResponseBody(body *ServiceImportReviewResponseBody) (err error) {
+	if body.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if body.Groups == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("groups", "body"))
+	}
+	if body.Total != nil {
+		if *body.Total < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *body.Total, 1, true))
+		}
+	}
+	if len(body.Groups) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.groups", body.Groups, len(body.Groups), 1, true))
+	}
+	for _, e := range body.Groups {
+		if e != nil {
+			if err2 := validateServiceImportGroupResponseBody(e, "body.groups[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateServiceImportReviewResponseBody checks ServiceImportReview and
+// reports errors using the path supplied by its caller
+func validateServiceImportReviewResponseBody(body *ServiceImportReviewResponseBody, path string) (err error) {
+	if body.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", path))
+	}
+	if body.Groups == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("groups", path))
+	}
+	if body.Total != nil {
+		if *body.Total < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".total", *body.Total, 1, true))
+		}
+	}
+	if len(body.Groups) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".groups", body.Groups, len(body.Groups), 1, true))
+	}
+	for _, e := range body.Groups {
+		if e != nil {
+			if err2 := validateServiceImportGroupResponseBody(e, path+".groups[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateServiceImportGroupResponseBody runs the validations defined on
+// ServiceImportGroup
+func ValidateServiceImportGroupResponseBody(body *ServiceImportGroupResponseBody) (err error) {
+	if body.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", "body"))
+	}
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if body.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", "body"))
+	}
+	if body.Detail == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
+	}
+	if body.Count != nil {
+		if *body.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *body.Count, 1, true))
+		}
+	}
+	return
+}
+
+// validateServiceImportGroupResponseBody checks ServiceImportGroup and reports
+// errors using the path supplied by its caller
+func validateServiceImportGroupResponseBody(body *ServiceImportGroupResponseBody, path string) (err error) {
+	if body.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", path))
+	}
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", path))
+	}
+	if body.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", path))
+	}
+	if body.Detail == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("detail", path))
+	}
+	if body.Count != nil {
+		if *body.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".count", *body.Count, 1, true))
 		}
 	}
 	return
@@ -73972,8 +74112,8 @@ func ValidateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -73986,8 +74126,8 @@ func validateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -74027,8 +74167,8 @@ func ValidateRepositoryScopeResponseBody(body *RepositoryScopeResponseBody) (err
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Strategy != nil {
-		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
 	}
 	if body.Service != nil {
@@ -74061,8 +74201,8 @@ func validateRepositoryScopeResponseBody(body *RepositoryScopeResponseBody, path
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Strategy != nil {
-		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first"}))
+		if !(*body.Strategy == "adopt_with_request" || *body.Strategy == "migrate_first" || *body.Strategy == "leave_as_is") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".strategy", *body.Strategy, []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 		}
 	}
 	if body.Service != nil {
