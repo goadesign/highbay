@@ -278,7 +278,7 @@ function importReviewFixture(commit) {
     service_imports: { total: 2, groups: [{
       policy: "Service imports", count: 2, file: "services/orders/service.go",
       detail: "imports example.org/shop/services/billing from another service. Call it through services/orders/clients",
-    }] },
+    }], migration: { type: "available", value: {} } },
   };
 }
 
@@ -2829,6 +2829,19 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(reviewHtml, /Migrate boundaries first/);
   assert.match(reviewHtml, /Leave existing as is and start design/);
   assert.doesNotMatch(reviewHtml, />Start designing<|>Start migration<|Adopt with my request/);
+  // A file no service owns leaves only Leave as is, names the file and says
+  // what makes a migration possible.
+  const unownedHtml = renderToStaticMarkup(WorkspaceBriefStage({
+    ...pending, workspaceAdoption: { ...reviewAdoption, service_imports: {
+      ...reviewAdoption.service_imports,
+      migration: { type: "unowned_files", value: { count: 3, file: "services/stray/helper.go" } },
+    } },
+  }));
+  assert.doesNotMatch(unownedHtml, /Migrate boundaries first/);
+  assert.match(unownedHtml, /Leave existing as is and start design/);
+  assert.match(unownedHtml, /3 Go files are outside every service in your design, so a migration can&#x27;t fix them/);
+  assert.match(unownedHtml, /Choose how to handle the existing service boundaries/);
+  assert.match(unownedHtml, /move each one into a service or delete it, then commit/);
   assert.equal(deliveryRowLabel({ ...pending.brief, state: "brief_saved" }, reviewAdoption), "Review existing service boundaries");
   queued.props.importReview.props.onChoose("leave_as_is");
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is"]);

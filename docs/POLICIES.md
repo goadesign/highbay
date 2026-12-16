@@ -68,7 +68,11 @@ open the module root and commit the code you want to check.
   Modules without that inventory get strict checks with no exceptions. Highbay
   writes every finding at the start of the check output and groups them by
   policy in Discover. **Migrate boundaries first** keeps your request queued
-  and opens a separate migration change for your review. **Leave existing as is
+  and opens a separate migration change for your review. A migration assigns
+  each repair to the service that owns its file, so Discover offers it only
+  when every finding is in a file a designed service owns. Otherwise it names
+  the first file without an owner: move each such file into a service or
+  delete it, commit, and Discover checks the new commit. **Leave existing as is
   and start design** admits only those exact reviewed service-source findings
   that are still present at the start of the build in the same checkout.
   It never admits client signatures that expose

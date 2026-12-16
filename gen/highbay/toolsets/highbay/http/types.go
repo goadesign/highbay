@@ -2360,9 +2360,10 @@ type (
 		State *string `json:"state"`
 		// Commit shown in Discover when the owner requests design.
 		Commit *RepositoryCommitTransport `json:"commit"`
-		// For review_service_imports choose migrate_first or leave_as_is. Omit after
-		// review of this commit. Without a review choose adopt_with_request or
-		// migrate_first outside Golden Path and omit for Golden Path.
+		// For review_service_imports choose leave_as_is, or migrate_first when
+		// service_imports.migration is available. Omit after review of this commit.
+		// Without a review choose adopt_with_request or migrate_first outside Golden
+		// Path and omit for Golden Path.
 		Strategy *RepositoryStrategyTransport `json:"strategy,omitempty"`
 		// Adopt an existing process or add a new service.
 		Service *AdoptionService `json:"service,omitempty"`
@@ -3728,6 +3729,12 @@ type (
 		// Exact branch and resulting commit when Highbay recorded the integration.
 		Landing *BranchCommitTransport `json:"landing,omitempty"`
 	}
+	// MigrationAvailableTransport is the internal JSON transport type for MigrationAvailableTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	MigrationAvailableTransport struct {
+	}
 	// ModelConnectionTransport is the internal JSON transport type for ModelConnectionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4349,9 +4356,10 @@ type (
 	RepositoryScopeTransport struct {
 		// Commit shown in Discover when the owner requests design.
 		Commit *RepositoryCommitTransport `json:"commit"`
-		// For review_service_imports choose migrate_first or leave_as_is. Omit after
-		// review of this commit. Without a review choose adopt_with_request or
-		// migrate_first outside Golden Path and omit for Golden Path.
+		// For review_service_imports choose leave_as_is, or migrate_first when
+		// service_imports.migration is available. Omit after review of this commit.
+		// Without a review choose adopt_with_request or migrate_first outside Golden
+		// Path and omit for Golden Path.
 		Strategy *RepositoryStrategyTransport `json:"strategy,omitempty"`
 		// Adopt an existing process or add a new service.
 		Service *AdoptionService `json:"service,omitempty"`
@@ -4526,6 +4534,17 @@ type (
 		// Change Card identifier the saved brief belongs to.
 		ChangeID *string `json:"change_id"`
 	}
+	// ServiceFilesWithoutOwnerTransport is the internal JSON transport type for ServiceFilesWithoutOwnerTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceFilesWithoutOwnerTransport struct {
+		// Number of Go files that no service owns.
+		Count *int `json:"count"`
+		// Module-relative path of the first such file in source order. The baseline
+		// check output lists every file.
+		File *string `json:"file"`
+	}
 	// ServiceImportGroupTransport is the internal JSON transport type for ServiceImportGroupTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4549,6 +4568,9 @@ type (
 		Total *int `json:"total"`
 		// Findings grouped by the rule they break.
 		Groups []*ServiceImportGroupTransport `json:"groups"`
+		// Whether choosing migrate_first can assign every finding to a service. The
+		// server derives it from the exact findings.
+		Migration *BoundaryMigration `json:"migration"`
 	}
 	// ServiceLaunchTransport is the internal JSON transport type for ServiceLaunchTransport.
 	// It lives in the toolset-local http package and is used only for JSON

@@ -226,7 +226,10 @@ export function ServiceBoundaryReview({
   onChoose: (choice: BoundaryChoice) => void;
   onOpenOutput: (opID: string, title: string) => void;
 }) {
-  const { baseline, findings: { total, groups } } = review;
+  const { baseline, findings: { total, groups, migration } } = review;
+  // A migration assigns each repair to the service that owns its file, so a
+  // file no service owns leaves only Leave as is until that file moves.
+  const unowned = migration.type === "unowned_files" ? migration.value : undefined;
   return (
     <section className="adoption-service" data-embedded="true" aria-label="Service boundary exceptions">
       <div className="adoption-baseline-head">
@@ -253,16 +256,26 @@ export function ServiceBoundaryReview({
           target="_blank" rel="noopener noreferrer">See which policies Highbay enforces</a>
       </div>
       <div className="adoption-actions">
-        <Button variant="primary" disabled={disabled} onClick={() => onChoose("migrate_first")}>
-          Migrate boundaries first
-        </Button>
-        <Button variant="secondary" disabled={disabled} onClick={() => onChoose("leave_as_is")}>
+        {unowned === undefined ? (
+          <Button variant="primary" disabled={disabled} onClick={() => onChoose("migrate_first")}>
+            Migrate boundaries first
+          </Button>
+        ) : null}
+        <Button variant={unowned === undefined ? "secondary" : "primary"} disabled={disabled} onClick={() => onChoose("leave_as_is")}>
           Leave existing as is and start design
         </Button>
       </div>
-      <p className="adoption-baseline-copy">
-        Migrating first keeps your request queued while Highbay opens a separate migration change for your review.
-      </p>
+      {unowned === undefined ? (
+        <p className="adoption-baseline-copy">
+          Migrating first keeps your request queued while Highbay opens a separate migration change for your review.
+        </p>
+      ) : (
+        <p className="adoption-baseline-copy">
+          {unowned.count === 1 ? "One Go file is" : `${unowned.count} Go files are`} outside every service in your
+          design, so a migration can&apos;t fix {unowned.count === 1 ? "it" : "them"}. To migrate instead, move each one
+          into a service or delete it, then commit. Discover checks the new commit again.
+        </p>
+      )}
     </section>
   );
 }

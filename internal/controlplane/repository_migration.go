@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -87,6 +88,9 @@ func (c *ControlPlane) admitRepositoryStrategy(
 	case adoption.NextAction == "review_service_imports":
 		if delivery.Strategy == nil || (*delivery.Strategy != "leave_as_is" && *delivery.Strategy != "migrate_first") {
 			return genhighbay.MakeUnprocessable(errors.New("review the existing service imports in Discover and choose whether to migrate first or leave them in place"))
+		}
+		if unowned, blocked := adoption.ServiceImports.Migration.AsUnownedFiles(); blocked && *delivery.Strategy == "migrate_first" {
+			return genhighbay.MakeUnprocessable(unownedFilesRefusal(unowned.Count))
 		}
 		if *delivery.Strategy == "leave_as_is" {
 			delivery.ImportCheck = adoption.Baseline.OpID
@@ -450,4 +454,17 @@ func migrationHoldsFeature() error {
 // physical checkout, local ref, or starting commit.
 func migrationStartingPointChanged() error {
 	return genhighbay.MakeConflict(errors.New("check out the migration's original branch and starting commit in the selected Go module"))
+}
+
+// unownedFilesRefusal explains why migrate_first is unavailable and how the
+// owner can make it available, without changing which files Highbay checks.
+func unownedFilesRefusal(count int) error {
+	files := "Go file belongs"
+	if count != 1 {
+		files = "Go files belong"
+	}
+	return fmt.Errorf(
+		"%d %s to no service in the design, so a migration cannot assign them. "+
+			"Move each into a service the design declares or delete it, commit, and run the baseline check again, or leave existing as is",
+		count, files)
 }

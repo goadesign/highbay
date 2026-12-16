@@ -651,6 +651,8 @@ export interface MergedChange {
   target_id: string;
 }
 
+export type MigrationAvailable = Record<string, never>;
+
 export interface ModelConfig {
   gateway_addr?: string;
   model_name?: string;
@@ -953,6 +955,11 @@ export interface ServerError {
   timeout: boolean;
 }
 
+export interface ServiceFilesWithoutOwner {
+  count: number;
+  file: string;
+}
+
 export interface ServiceImportGroup {
   count: number;
   detail: string;
@@ -962,6 +969,7 @@ export interface ServiceImportGroup {
 
 export interface ServiceImportReview {
   groups: ServiceImportGroup[];
+  migration: ({ "type": "available"; "value": MigrationAvailable } | { "type": "unowned_files"; "value": ServiceFilesWithoutOwner });
   total: number;
 }
 
@@ -7414,6 +7422,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "MigrationAvailable": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "ModelConfig": {
     "type": "object",
     "properties": {
@@ -8868,6 +8880,23 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ServiceFilesWithoutOwner": {
+    "type": "object",
+    "required": [
+      "count",
+      "file"
+    ],
+    "properties": {
+      "count": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "file": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ServiceImportGroup": {
     "type": "object",
     "required": [
@@ -8897,7 +8926,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "total",
-      "groups"
+      "groups",
+      "migration"
     ],
     "properties": {
       "groups": {
@@ -8905,6 +8935,49 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/ServiceImportGroup"
         }
+      },
+      "migration": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "available"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/MigrationAvailable"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unowned_files"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ServiceFilesWithoutOwner"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       },
       "total": {
         "type": "integer",

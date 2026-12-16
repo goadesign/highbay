@@ -7903,6 +7903,22 @@ func ValidateSavedBriefTransport(body *SavedBriefTransport) (err error) {
 	return
 }
 
+// ValidateServiceFilesWithoutOwnerTransport runs the validations defined on ServiceFilesWithoutOwnerTransport.
+func ValidateServiceFilesWithoutOwnerTransport(body *ServiceFilesWithoutOwnerTransport) (err error) {
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if body.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", "body"))
+	}
+	if body.Count != nil {
+		if *body.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *body.Count, 1, true))
+		}
+	}
+	return
+}
+
 // ValidateServiceImportGroupTransport runs the validations defined on ServiceImportGroupTransport.
 func ValidateServiceImportGroupTransport(body *ServiceImportGroupTransport) (err error) {
 	if body.Policy == nil {
@@ -7933,6 +7949,9 @@ func ValidateServiceImportReviewTransport(body *ServiceImportReviewTransport) (e
 	if body.Groups == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("groups", "body"))
 	}
+	if body.Migration == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("migration", "body"))
+	}
 	if body.Total != nil {
 		if *body.Total < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *body.Total, 1, true))
@@ -7947,6 +7966,23 @@ func ValidateServiceImportReviewTransport(body *ServiceImportReviewTransport) (e
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	if body.Migration != nil {
+
+		if err2 := body.Migration.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Migration.Kind()) {
+			case "unowned_files":
+				actual, _ := body.Migration.AsUnownedFiles()
+				if actual != nil {
+					if err2 := ValidateServiceFilesWithoutOwnerTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }

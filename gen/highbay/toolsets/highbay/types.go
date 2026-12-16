@@ -2021,9 +2021,10 @@ type (
 		State string
 		// Commit shown in Discover when the owner requests design.
 		Commit RepositoryCommit
-		// For review_service_imports choose migrate_first or leave_as_is. Omit after
-		// review of this commit. Without a review choose adopt_with_request or
-		// migrate_first outside Golden Path and omit for Golden Path.
+		// For review_service_imports choose leave_as_is, or migrate_first when
+		// service_imports.migration is available. Omit after review of this commit.
+		// Without a review choose adopt_with_request or migrate_first outside Golden
+		// Path and omit for Golden Path.
 		Strategy *RepositoryStrategy
 		// Adopt an existing process or add a new service.
 		Service AdoptionService
@@ -3071,6 +3072,9 @@ type (
 		// Exact branch and resulting commit when Highbay recorded the integration.
 		Landing *BranchCommit
 	}
+	// MigrationAvailable is a nested type used by the generated JSON contract.
+	MigrationAvailable = struct {
+	}
 	// ModelConnection is a nested type used by the generated JSON contract.
 	ModelConnection = struct {
 		// none when no model is chosen; direct with a provider and model name; gateway
@@ -3554,9 +3558,10 @@ type (
 	RepositoryScope = struct {
 		// Commit shown in Discover when the owner requests design.
 		Commit RepositoryCommit
-		// For review_service_imports choose migrate_first or leave_as_is. Omit after
-		// review of this commit. Without a review choose adopt_with_request or
-		// migrate_first outside Golden Path and omit for Golden Path.
+		// For review_service_imports choose leave_as_is, or migrate_first when
+		// service_imports.migration is available. Omit after review of this commit.
+		// Without a review choose adopt_with_request or migrate_first outside Golden
+		// Path and omit for Golden Path.
 		Strategy *RepositoryStrategy
 		// Adopt an existing process or add a new service.
 		Service AdoptionService
@@ -3686,6 +3691,14 @@ type (
 		// Change Card identifier the saved brief belongs to.
 		ChangeID string
 	}
+	// ServiceFilesWithoutOwner is a nested type used by the generated JSON contract.
+	ServiceFilesWithoutOwner = struct {
+		// Number of Go files that no service owns.
+		Count int
+		// Module-relative path of the first such file in source order. The baseline
+		// check output lists every file.
+		File string
+	}
 	// ServiceImportGroup is a nested type used by the generated JSON contract.
 	ServiceImportGroup = struct {
 		// The service boundary rule these files break.
@@ -3703,6 +3716,9 @@ type (
 		Total int
 		// Findings grouped by the rule they break.
 		Groups []*ServiceImportGroup
+		// Whether choosing migrate_first can assign every finding to a service. The
+		// server derives it from the exact findings.
+		Migration BoundaryMigration
 	}
 	// ServiceLaunch is a nested type used by the generated JSON contract.
 	ServiceLaunch = struct {

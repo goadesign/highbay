@@ -1406,7 +1406,13 @@ fields as [`submit_brief`](#submit_brief) plus `commit`, `strategy`
 and, when the repository inspection reports `no_serving_entrypoint`, `service`
 (`existing` with a discovered `package_dir`, or `new_service`). When
 `adoption.next_action` is `review_service_imports`, `strategy` is required and
-must be `migrate_first` or `leave_as_is`. Once the owner has reviewed the
+must be `migrate_first` or `leave_as_is`. `migrate_first` requires
+`service_imports.migration` to be `available`. When it is `unowned_files`,
+some findings are in Go files that no service in the design owns, so a
+migration cannot assign them; the request returns `unprocessable` (`422`) and
+saves nothing. `unowned_files` gives the number of such files and the first
+one; move each into a declared service or delete it, commit, and run the
+baseline check again, or choose `leave_as_is`. Once the owner has reviewed the
 current commit (`service_imports` is present and `next_action` is
 `send_request`), omit `strategy`. A second choice returns `conflict` (409).
 For modules without a review, omit `strategy` on Golden Path repositories and

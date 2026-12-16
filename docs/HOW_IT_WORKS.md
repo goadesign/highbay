@@ -142,7 +142,9 @@ observed repository class, module path, commit, and any readiness findings:
   policies Highbay enforces** to open
   [Policies Highbay enforces](POLICIES.md#service-imports-and-clients). Choose
   **Migrate boundaries first** to keep your feature request queued while the
-  Architect opens a separate migration change for your review, or choose
+  Architect opens a separate migration change for your review. Discover offers
+  it only when every finding is in a file a designed service owns; otherwise it
+  names the first file without an owner and how to fix it. Or choose
   **Leave existing as is and start design** to keep only those exact reviewed
   service-source occurrences (`N boundary exceptions kept` on **Your request**)
   while Highbay blocks new or moved imports, edits to files refused as a whole

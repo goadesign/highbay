@@ -113,7 +113,7 @@ export function BriefView({
   const requestStatus = architectWork ?? (heldByMigration ? null :
     <p className="stage-subtitle">{read ? "The Architect read this request."
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
-        : importReview !== undefined ? "Your request is saved. Choose whether to migrate first."
+        : importReview !== undefined ? "Your request is saved. Choose how to handle the existing service boundaries."
         : canStartSaved ? "Saved. Choose Start designing to send it to the Architect."
           : waitingOnAdoption ? "Saved. Waiting for the repository checks."
             : architectStopped || showManualRetry || architect?.first_turn_without_tools === true

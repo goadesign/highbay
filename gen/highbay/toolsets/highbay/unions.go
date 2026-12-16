@@ -396,6 +396,164 @@ func (u *AdoptionService) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// BoundaryMigration holds exactly one of its branch values.
+type BoundaryMigration struct {
+	kind         BoundaryMigrationKind
+	available    *MigrationAvailable
+	unownedFiles *ServiceFilesWithoutOwner
+}
+
+// BoundaryMigrationKind records which BoundaryMigration branch is selected.
+type BoundaryMigrationKind string
+
+const (
+	// BoundaryMigrationKindAvailable identifies the available branch.
+	BoundaryMigrationKindAvailable BoundaryMigrationKind = "available"
+	// BoundaryMigrationKindUnownedFiles identifies the unowned_files branch.
+	BoundaryMigrationKindUnownedFiles BoundaryMigrationKind = "unowned_files"
+)
+
+// Kind returns the selected branch.
+func (u BoundaryMigration) Kind() BoundaryMigrationKind {
+	return u.kind
+}
+
+// NewBoundaryMigrationAvailable constructs BoundaryMigration with the available branch set.
+func NewBoundaryMigrationAvailable(v *MigrationAvailable) BoundaryMigration {
+	return BoundaryMigration{
+		kind:      BoundaryMigrationKindAvailable,
+		available: v,
+	}
+}
+
+// AsAvailable returns the value when the available branch is selected.
+func (u BoundaryMigration) AsAvailable() (_ *MigrationAvailable, ok bool) {
+	if u.kind != BoundaryMigrationKindAvailable {
+		return
+	}
+	return u.available, true
+}
+
+// SetAvailable selects the available branch and stores v.
+func (u *BoundaryMigration) SetAvailable(v *MigrationAvailable) {
+	*u = BoundaryMigration{
+		kind:      BoundaryMigrationKindAvailable,
+		available: v,
+	}
+}
+
+// NewBoundaryMigrationUnownedFiles constructs BoundaryMigration with the unowned_files branch set.
+func NewBoundaryMigrationUnownedFiles(v *ServiceFilesWithoutOwner) BoundaryMigration {
+	return BoundaryMigration{
+		kind:         BoundaryMigrationKindUnownedFiles,
+		unownedFiles: v,
+	}
+}
+
+// AsUnownedFiles returns the value when the unowned_files branch is selected.
+func (u BoundaryMigration) AsUnownedFiles() (_ *ServiceFilesWithoutOwner, ok bool) {
+	if u.kind != BoundaryMigrationKindUnownedFiles {
+		return
+	}
+	return u.unownedFiles, true
+}
+
+// SetUnownedFiles selects the unowned_files branch and stores v.
+func (u *BoundaryMigration) SetUnownedFiles(v *ServiceFilesWithoutOwner) {
+	*u = BoundaryMigration{
+		kind:         BoundaryMigrationKindUnownedFiles,
+		unownedFiles: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BoundaryMigration) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BoundaryMigration) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(BoundaryMigrationKindAvailable),
+			string(BoundaryMigrationKindUnownedFiles),
+		})
+	case BoundaryMigrationKindAvailable:
+		if u.available == nil {
+			return nil, goa.MissingFieldError("value", "BoundaryMigration")
+		}
+		return u.available, nil
+	case BoundaryMigrationKindUnownedFiles:
+		if u.unownedFiles == nil {
+			return nil, goa.MissingFieldError("value", "BoundaryMigration")
+		}
+		return u.unownedFiles, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(BoundaryMigrationKindAvailable),
+			string(BoundaryMigrationKindUnownedFiles),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u BoundaryMigration) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *BoundaryMigration) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "BoundaryMigration")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(BoundaryMigrationKindAvailable):
+		var v *MigrationAvailable
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAvailable(v)
+	case string(BoundaryMigrationKindUnownedFiles):
+		var v *ServiceFilesWithoutOwner
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnownedFiles(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "BoundaryMigration")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(BoundaryMigrationKindAvailable),
+			string(BoundaryMigrationKindUnownedFiles),
+		})
+	}
+	return nil
+}
+
 // BriefNextAction holds exactly one of its branch values.
 type BriefNextAction struct {
 	kind                    BriefNextActionKind

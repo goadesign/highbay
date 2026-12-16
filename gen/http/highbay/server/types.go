@@ -435,9 +435,10 @@ type StartRepositoryBriefRequestBody struct {
 	SkepticChoice *RoleAgentChoiceRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// For review_service_imports choose migrate_first or leave_as_is. Omit after
-	// review of this commit. Without a review choose adopt_with_request or
-	// migrate_first outside Golden Path and omit for Golden Path.
+	// For review_service_imports choose leave_as_is, or migrate_first when
+	// service_imports.migration is available. Omit after review of this commit.
+	// Without a review choose adopt_with_request or migrate_first outside Golden
+	// Path and omit for Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -448,9 +449,10 @@ type StartRepositoryBriefRequestBody struct {
 type StartSavedRepositoryBriefRequestBody struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// For review_service_imports choose migrate_first or leave_as_is. Omit after
-	// review of this commit. Without a review choose adopt_with_request or
-	// migrate_first outside Golden Path and omit for Golden Path.
+	// For review_service_imports choose leave_as_is, or migrate_first when
+	// service_imports.migration is available. Omit after review of this commit.
+	// Without a review choose adopt_with_request or migrate_first outside Golden
+	// Path and omit for Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -13716,9 +13718,10 @@ type BriefDeliveryResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// For review_service_imports choose migrate_first or leave_as_is. Omit after
-	// review of this commit. Without a review choose adopt_with_request or
-	// migrate_first outside Golden Path and omit for Golden Path.
+	// For review_service_imports choose leave_as_is, or migrate_first when
+	// service_imports.migration is available. Omit after review of this commit.
+	// Without a review choose adopt_with_request or migrate_first outside Golden
+	// Path and omit for Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -14344,6 +14347,9 @@ type ServiceImportReviewResponseBody struct {
 	Total int `form:"total" json:"total" xml:"total"`
 	// Findings grouped by the rule they break.
 	Groups []*ServiceImportGroupResponseBody `form:"groups" json:"groups" xml:"groups"`
+	// Whether choosing migrate_first can assign every finding to a service. The
+	// server derives it from the exact findings.
+	Migration BoundaryMigrationResponseBody `form:"migration" json:"migration" xml:"migration"`
 }
 
 // ServiceImportGroupResponseBody is used to define fields on response body
@@ -14357,6 +14363,21 @@ type ServiceImportGroupResponseBody struct {
 	File string `form:"file" json:"file" xml:"file"`
 	// Explanation of the first finding, including the import when applicable.
 	Detail string `form:"detail" json:"detail" xml:"detail"`
+}
+
+// MigrationAvailableResponseBody is used to define fields on response body
+// types.
+type MigrationAvailableResponseBody struct {
+}
+
+// ServiceFilesWithoutOwnerResponseBody is used to define fields on response
+// body types.
+type ServiceFilesWithoutOwnerResponseBody struct {
+	// Number of Go files that no service owns.
+	Count int `form:"count" json:"count" xml:"count"`
+	// Module-relative path of the first such file in source order. The baseline
+	// check output lists every file.
+	File string `form:"file" json:"file" xml:"file"`
 }
 
 // TestRepairResponseBody is used to define fields on response body types.
@@ -14729,9 +14750,10 @@ type ArchitectBriefFileResponseBody struct {
 type RepositoryScopeResponseBody struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// For review_service_imports choose migrate_first or leave_as_is. Omit after
-	// review of this commit. Without a review choose adopt_with_request or
-	// migrate_first outside Golden Path and omit for Golden Path.
+	// For review_service_imports choose leave_as_is, or migrate_first when
+	// service_imports.migration is available. Omit after review of this commit.
+	// Without a review choose adopt_with_request or migrate_first outside Golden
+	// Path and omit for Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -18338,6 +18360,164 @@ func (u *AgreementPlacementRequestBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(AgreementPlacementRequestBodyKindWaiting),
 			string(AgreementPlacementRequestBodyKindCurrentTarget),
+		})
+	}
+	return nil
+}
+
+// BoundaryMigrationResponseBody holds exactly one of its branch values.
+type BoundaryMigrationResponseBody struct {
+	kind         BoundaryMigrationResponseBodyKind
+	available    *MigrationAvailableResponseBody
+	unownedFiles *ServiceFilesWithoutOwnerResponseBody
+}
+
+// BoundaryMigrationResponseBodyKind records which BoundaryMigrationResponseBody branch is selected.
+type BoundaryMigrationResponseBodyKind string
+
+const (
+	// BoundaryMigrationResponseBodyKindAvailable identifies the available branch.
+	BoundaryMigrationResponseBodyKindAvailable BoundaryMigrationResponseBodyKind = "available"
+	// BoundaryMigrationResponseBodyKindUnownedFiles identifies the unowned_files branch.
+	BoundaryMigrationResponseBodyKindUnownedFiles BoundaryMigrationResponseBodyKind = "unowned_files"
+)
+
+// Kind returns the selected branch.
+func (u BoundaryMigrationResponseBody) Kind() BoundaryMigrationResponseBodyKind {
+	return u.kind
+}
+
+// NewBoundaryMigrationResponseBodyAvailable constructs BoundaryMigrationResponseBody with the available branch set.
+func NewBoundaryMigrationResponseBodyAvailable(v *MigrationAvailableResponseBody) BoundaryMigrationResponseBody {
+	return BoundaryMigrationResponseBody{
+		kind:      BoundaryMigrationResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// AsAvailable returns the value when the available branch is selected.
+func (u BoundaryMigrationResponseBody) AsAvailable() (_ *MigrationAvailableResponseBody, ok bool) {
+	if u.kind != BoundaryMigrationResponseBodyKindAvailable {
+		return
+	}
+	return u.available, true
+}
+
+// SetAvailable selects the available branch and stores v.
+func (u *BoundaryMigrationResponseBody) SetAvailable(v *MigrationAvailableResponseBody) {
+	*u = BoundaryMigrationResponseBody{
+		kind:      BoundaryMigrationResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// NewBoundaryMigrationResponseBodyUnownedFiles constructs BoundaryMigrationResponseBody with the unowned_files branch set.
+func NewBoundaryMigrationResponseBodyUnownedFiles(v *ServiceFilesWithoutOwnerResponseBody) BoundaryMigrationResponseBody {
+	return BoundaryMigrationResponseBody{
+		kind:         BoundaryMigrationResponseBodyKindUnownedFiles,
+		unownedFiles: v,
+	}
+}
+
+// AsUnownedFiles returns the value when the unowned_files branch is selected.
+func (u BoundaryMigrationResponseBody) AsUnownedFiles() (_ *ServiceFilesWithoutOwnerResponseBody, ok bool) {
+	if u.kind != BoundaryMigrationResponseBodyKindUnownedFiles {
+		return
+	}
+	return u.unownedFiles, true
+}
+
+// SetUnownedFiles selects the unowned_files branch and stores v.
+func (u *BoundaryMigrationResponseBody) SetUnownedFiles(v *ServiceFilesWithoutOwnerResponseBody) {
+	*u = BoundaryMigrationResponseBody{
+		kind:         BoundaryMigrationResponseBodyKindUnownedFiles,
+		unownedFiles: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BoundaryMigrationResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BoundaryMigrationResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(BoundaryMigrationResponseBodyKindAvailable),
+			string(BoundaryMigrationResponseBodyKindUnownedFiles),
+		})
+	case BoundaryMigrationResponseBodyKindAvailable:
+		if u.available == nil {
+			return nil, goa.MissingFieldError("value", "BoundaryMigrationResponseBody")
+		}
+		return u.available, nil
+	case BoundaryMigrationResponseBodyKindUnownedFiles:
+		if u.unownedFiles == nil {
+			return nil, goa.MissingFieldError("value", "BoundaryMigrationResponseBody")
+		}
+		return u.unownedFiles, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(BoundaryMigrationResponseBodyKindAvailable),
+			string(BoundaryMigrationResponseBodyKindUnownedFiles),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u BoundaryMigrationResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *BoundaryMigrationResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "BoundaryMigrationResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(BoundaryMigrationResponseBodyKindAvailable):
+		var v *MigrationAvailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAvailable(v)
+	case string(BoundaryMigrationResponseBodyKindUnownedFiles):
+		var v *ServiceFilesWithoutOwnerResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnownedFiles(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "BoundaryMigrationResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(BoundaryMigrationResponseBodyKindAvailable),
+			string(BoundaryMigrationResponseBodyKindUnownedFiles),
 		})
 	}
 	return nil

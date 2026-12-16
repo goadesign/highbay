@@ -33,13 +33,22 @@ func (c *ControlPlane) saveCheckedAdoption(saved savedAdoption) error {
 
 // serviceImportSummary groups findings in source order. The first file for
 // each policy shows the owner what the rule means in this particular module.
+// A migration assigns each repair to the service that owns its file, so a
+// file no service owns makes migration unavailable for this review.
 func serviceImportSummary(findings []importguard.SourceFinding) *genhighbay.ServiceImportReview {
 	if len(findings) == 0 {
 		return nil
 	}
 	review := &genhighbay.ServiceImportReview{Total: len(findings)}
 	groups := make(map[string]*genhighbay.ServiceImportGroup)
+	var unowned *genhighbay.ServiceFilesWithoutOwner
 	for _, f := range findings {
+		if f.Service == "" {
+			if unowned == nil {
+				unowned = &genhighbay.ServiceFilesWithoutOwner{File: f.File}
+			}
+			unowned.Count++
+		}
 		var policy string
 		switch f.Rule {
 		case importguard.RuleOtherService, importguard.RuleForeignGenerated:
@@ -63,6 +72,11 @@ func serviceImportSummary(findings []importguard.SourceFinding) *genhighbay.Serv
 			review.Groups = append(review.Groups, group)
 		}
 		group.Count++
+	}
+	if unowned == nil {
+		review.Migration = genhighbay.NewBoundaryMigrationAvailable(&genhighbay.MigrationAvailable{})
+	} else {
+		review.Migration = genhighbay.NewBoundaryMigrationUnownedFiles(unowned)
 	}
 	return review
 }

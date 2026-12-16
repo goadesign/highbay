@@ -11,10 +11,12 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// needsImportScan identifies a passing baseline saved by an earlier server.
+// needsImportScan identifies a passing baseline saved by an earlier server,
+// including a review saved before it recorded whether migration is available.
 func (saved savedAdoption) needsImportScan() bool {
 	return saved.Baseline != nil && saved.Baseline.State == "passed" &&
-		saved.ImportScan != importsChecked && saved.ImportScan != noImportInventory
+		(saved.ImportScan != importsChecked && saved.ImportScan != noImportInventory ||
+			saved.ServiceImports != nil && saved.ServiceImports.Migration.Kind() == "")
 }
 
 // resumeAdoptionImports checks a previous pass before queued requests resume.

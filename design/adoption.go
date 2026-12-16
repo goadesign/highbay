@@ -89,7 +89,7 @@ var RepositoryStrategy = Type("RepositoryStrategy", String, func() {
 var RepositoryScope = Type("RepositoryScope", func() {
 	Description("The observed commit, the owner's adoption or service boundary decision, and the service choice for a module without a serving entry point.")
 	Attribute("commit", RepositoryCommit, "Commit shown in Discover when the owner requests design.")
-	Attribute("strategy", RepositoryStrategy, "For review_service_imports choose migrate_first or leave_as_is. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.")
+	Attribute("strategy", RepositoryStrategy, "For review_service_imports choose leave_as_is, or migrate_first when service_imports.migration is available. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.")
 	OneOf("service", "Adopt an existing process or add a new service.", func() {
 		TypeName("AdoptionService")
 		Attribute("existing", ExistingService)
@@ -127,12 +127,30 @@ var ServiceImportGroup = Type("ServiceImportGroup", func() {
 	Required("policy", "count", "file", "detail")
 })
 
+// MigrationAvailable states that a boundary migration can assign every finding.
+var MigrationAvailable = Type("MigrationAvailable", func() {
+	Description("Every finding is in a file that a service in the system design owns, so a migration can assign each repair to that service.")
+})
+
+// ServiceFilesWithoutOwner counts Go files that no service in the design owns.
+var ServiceFilesWithoutOwner = Type("ServiceFilesWithoutOwner", func() {
+	Description("Go files in service folders that no service in the system design owns. A boundary migration assigns each repair to a service, so it cannot move or remove these files. Move each file into a service the design declares, or delete it, commit, and run the baseline check again; Leave as is stays available.")
+	Attribute("count", Int, "Number of Go files that no service owns.", func() { Minimum(1) })
+	Attribute("file", String, "Module-relative path of the first such file in source order. The baseline check output lists every file.")
+	Required("count", "file")
+})
+
 // ServiceImportReview describes existing dependencies the owner can leave in place or migrate.
 var ServiceImportReview = Type("ServiceImportReview", func() {
 	Description("Service source findings on the passing baseline commit. Read the baseline check output for every affected file and import.")
 	Attribute("total", Int, "Total number of service source findings.", func() { Minimum(1) })
 	Attribute("groups", ArrayOf(ServiceImportGroup), "Findings grouped by the rule they break.", func() { MinLength(1) })
-	Required("total", "groups")
+	OneOf("migration", "Whether choosing migrate_first can assign every finding to a service. The server derives it from the exact findings.", func() {
+		TypeName("BoundaryMigration")
+		Attribute("available", MigrationAvailable)
+		Attribute("unowned_files", ServiceFilesWithoutOwner)
+	})
+	Required("total", "groups", "migration")
 })
 
 // WorkspaceAdoption supplies Discover with repository facts and the next available action.

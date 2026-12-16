@@ -160,7 +160,7 @@ func briefMethods() {
 		})
 		Result(SubmittedBrief)
 		Error("conflict", ErrorResult, "The observed commit has changed or the submission key already saved different input.")
-		Error("unprocessable", ErrorResult, "The repository or a supplied agent choice is not ready to begin design.")
+		Error("unprocessable", ErrorResult, "The repository or a supplied agent choice is not ready to begin design, or migrate_first was chosen while Go files that no service owns prevent a migration.")
 		Error("team_unavailable", ErrorResult, "Highbay could not check a selected design client's launch options or save its preference before accepting the brief.")
 		Error("not_implemented", ErrorResult, "The project server has no configured check runner.")
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
@@ -184,7 +184,7 @@ func briefMethods() {
 		Result(SubmittedBrief)
 		Error("not_found", ErrorResult, "The owner has no saved brief with this identifier.")
 		Error("conflict", ErrorResult, "The commit changed, a different scope is already in use on this commit, a notification is underway, or the request already has a proposal.")
-		Error("unprocessable", ErrorResult, "The repository or its service selection cannot be used for this request.")
+		Error("unprocessable", ErrorResult, "The repository or its service selection cannot be used for this request, or migrate_first was chosen while Go files that no service owns prevent a migration.")
 		Error("not_implemented", ErrorResult, "The project server has no configured check runner.")
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
 		HTTP(func() {
