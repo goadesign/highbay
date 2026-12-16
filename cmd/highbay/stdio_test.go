@@ -1305,11 +1305,12 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 
 	// Mark the running server as another Highbay build and tag its MCP catalog
 	// so offline local discovery cannot pass as discovery from this server.
-	var relayedProgram atomic.Value
+	var relayedProgram, relayedTerminal atomic.Value
 	management := startStdioProjectServer(t, state, func(handler http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/mcp" {
 				relayedProgram.Store(r.Header.Get(project.ProgramHeader))
+				relayedTerminal.Store(r.Header.Get(project.ManagedTerminalHeader))
 			}
 			recorder := httptest.NewRecorder()
 			handler.ServeHTTP(recorder, r)
@@ -1476,21 +1477,23 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 		})
 	}
 
-	// Interactive guides (empty terminal, different terminal, or codex app-server
-	// inheriting the managed terminal ID) keep offline discovery and strict errOtherBuild.
+	// Interactive guides keep offline discovery and strict errOtherBuild even
+	// when a shared app-server inherited the running Architect's launch identity.
 	for _, tc := range []struct {
 		name           string
 		terminal       string
+		program        string
 		lineage        stdioLineageInspector
 		checkZeroProcs bool
 	}{
 		{name: "no_terminal", terminal: "", lineage: directLineage},
 		{name: "unrecorded_terminal", terminal: "t-other", lineage: directLineage, checkZeroProcs: true},
-		{name: "codex_app_server_inherited_terminal", terminal: "t1", lineage: daemonLineage},
+		{name: "codex_app_server_inherited_launch", terminal: "t1", program: program, lineage: daemonLineage},
 	} {
 		t.Run("interactive_guide_preserves_errOtherBuild/"+tc.name, func(t *testing.T) {
 			tableReads.Store(0)
-			session, sessErr := newStdioSessionWithLineage(runtime, workspace, stdioProcess{terminal: tc.terminal}, io.Discard, tc.lineage)
+			caller := stdioProcess{terminal: tc.terminal, managedProgram: tc.program}
+			session, sessErr := newStdioSessionWithLineage(runtime, workspace, caller, io.Discard, tc.lineage)
 			require.NoError(t, sessErr)
 
 			results := runStdioFrames(t, session,
@@ -1509,6 +1512,24 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 			assert.Contains(t, callResult.Error.Message, errOtherBuild.Error())
 		})
 	}
+
+	t.Run("shared_daemon_worker_uses_registration_without_launch_identity", func(t *testing.T) {
+		builder := filepath.Join(workspace, ".highbay-build", "app")
+		require.NoError(t, os.MkdirAll(builder, 0o755))
+		require.NoError(t, management.RegisterBuildRoles(t.Context(), controlplane.SliceBuilders{
+			Builders: []controlplane.BuilderWorkerSlot{{Folder: builder, ServiceKey: "shop"}},
+		}))
+		for _, inheritedProgram := range []string{"", program} {
+			caller := stdioProcess{terminal: "t1", managedProgram: inheritedProgram}
+			session, err := newStdioSessionWithLineage(runtime, builder, caller, io.Discard, daemonLineage)
+			require.NoError(t, err)
+			reply := runStdioFrames(t, session, legacyHandshake)["1"]
+			require.Nil(t, reply.Error)
+			assert.Contains(t, string(reply.Result), "running-highbay")
+			assert.Equal(t, "", relayedProgram.Load())
+			assert.Equal(t, "", relayedTerminal.Load())
+		}
+	})
 
 	// Restart retires the previous managed terminal. Its old MCP process
 	// cannot bind as the Architect once the replacement is registered.

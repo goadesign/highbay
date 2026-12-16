@@ -33,16 +33,16 @@ type (
 		BindAssignments(AssignmentReader)
 		ReadTeam(context.Context) (*genhighbay.TeamSnapshot, error)
 		ReadWorkspaceTeam(context.Context) (WorkspaceTeam, error)
-		// RecordRoleActivity publishes one authenticated work step. callerID
-		// identifies the specific registered handle so parallel Builder slots track
-		// independent activity. program is the caller's Principal.Program. build
-		// identifies the worker's current build and is nil for the Architect and
-		// Skeptic. The returned callback commits the step with any completed label
+		// RecordRoleActivity publishes one authenticated work step. caller names
+		// the registered handle, program, and relay terminal. Each Builder tracks
+		// independent activity. build identifies the worker's current build and
+		// is nil for the Architect and Skeptic. The returned callback commits the
+		// step with any completed label
 		// or restores the previous accepted step if the operation is still
 		// current. It is nil when the owner publishes no step, for example for a
 		// program that no longer runs the role.
 		RecordRoleActivity(
-			role, callerID, program, changeID, activity string, build *BuildIdentity,
+			ctx context.Context, caller Principal, changeID, activity string, build *BuildIdentity,
 		) (finish func(accepted bool, savedChangeID, completedActivity string))
 		// RecordRoleProgress publishes an authenticated agent's current plain-English
 		// work headline and checklist. program and terminal are the caller's

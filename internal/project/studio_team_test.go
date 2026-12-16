@@ -84,7 +84,8 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 	server.team.observed.assignmentsRead(currentAssignments, true)
 	program := fakes.core.launchedProgram(h2)
 	require.NotEmpty(t, program)
-	finish := server.RecordRoleActivity("builder", h2, program, "chg-1", "Checking correlator", &build1)
+	caller := controlplane.Principal{Kind: controlplane.CallerBuilder, CallerID: h2, Program: program}
+	finish := server.RecordRoleActivity(t.Context(), caller, "chg-1", "Checking correlator", &build1)
 	require.NotNil(t, finish)
 	finish(true, "", "")
 

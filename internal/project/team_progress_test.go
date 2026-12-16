@@ -698,9 +698,11 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	// the second attached: neither its report nor its step is the Architect's.
 	replaced(report(reopened, handle, first, "Still reviewing delivery options"))
 	assert.Nil(t, history(reopened), "the replaced session's report is not saved")
-	assert.Nil(t, reopened.RecordRoleActivity("guide", handle, first, "", "Reviewing the request", nil))
+	guide := controlplane.Principal{Kind: controlplane.CallerGuide, CallerID: handle, Program: first}
+	assert.Nil(t, reopened.RecordRoleActivity(t.Context(), guide, "", "Reviewing the request", nil))
 	assert.NotEqual(t, "working", roleOf(t, reopened, "guide").State, "the replaced session's step is not shown")
-	finish := reopened.RecordRoleActivity("guide", handle, second, "", "Reviewing the request", nil)
+	guide.Program = second
+	finish := reopened.RecordRoleActivity(t.Context(), guide, "", "Reviewing the request", nil)
 	working := roleOf(t, reopened, "guide")
 	assert.Equal(t, "working", working.State)
 	assert.Nil(t, working.Progress, "the new program's work is not the earlier report")
@@ -792,7 +794,8 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	require.Len(t, programs, 2)
 	assert.NotEqual(t, programs[0], programs[1])
 	replaced(report(reopened, handle, programs[0], "Reporting from the previous launch"))
-	assert.Nil(t, reopened.RecordRoleActivity("guide", handle, programs[0], "", "Previous launch", nil))
+	previousGuide := controlplane.Principal{Kind: controlplane.CallerGuide, CallerID: handle, Program: programs[0]}
+	assert.Nil(t, reopened.RecordRoleActivity(t.Context(), previousGuide, "", "Previous launch", nil))
 	require.NotNil(t, history(reopened))
 	assert.Equal(t, "Starting the managed Architect", history(reopened).Headline)
 }
@@ -892,7 +895,8 @@ func TestReadWorkspaceTeamReportsPendingActivityState(t *testing.T) {
 		Status:   &hc.Status{State: "working"},
 	}})
 
-	finish := server.RecordRoleActivity("guide", "guide-123", "", "chg-1", "Revising the proposal", nil)
+	guide := controlplane.Principal{Kind: controlplane.CallerGuide, CallerID: "guide-123"}
+	finish := server.RecordRoleActivity(t.Context(), guide, "chg-1", "Revising the proposal", nil)
 	require.NotNil(t, finish)
 
 	wt, err := server.ReadWorkspaceTeam(t.Context())
@@ -962,12 +966,12 @@ func TestBuilderReportAcceptedWhileTerminalIdleStaysDated(t *testing.T) {
 }
 
 // TestStartedBuilderProgressNeedsOwnTerminal proves a Builder Highbay
-// started (no attached program) only earns current progress when its report
+// started only earns current progress when its report
 // arrives from its own terminal. A missing terminal header or a different
 // terminal keeps the report dated, headline kept. While Highbay keeps a
 // replacement terminal for the role, the terminal it replaced stays dated
-// even when it is the only one live. Once the person takes the terminal
-// over, its report is current again.
+// even when it is the only one live. A person who takes over the terminal
+// can keep its running relay or start a fresh one that takes over reporting.
 func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	t.Parallel()
 	server, _ := teamServer(t)
@@ -978,10 +982,15 @@ func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	build := controlplane.BuildIdentity{ChangeID: "chg-1", StartedAt: now.Add(-time.Minute)}
 	work := controlplane.BuildWork{BuildIdentity: build, ServiceKey: "orders"}
 
+	start, err := server.state.startProgram(handle, "codex")
+	require.NoError(t, err)
+	program := start.after.Program
+	require.True(t, validManagedProgramID(program))
 	require.NoError(t, server.state.bindAgentSession(handle, "t-b1"))
 
 	server.team.observed.replaceTerminals([]hc.Terminal{{
 		Address:  "t-b1",
+		PID:      1001,
 		State:    hc.StateLive,
 		Reported: true,
 		Labels:   map[string]string{labelRole: "builder", "chorus.handle": handle, labelManaged: "true"},
@@ -995,7 +1004,7 @@ func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 
 	dated := func(terminal, headline string) {
 		t.Helper()
-		require.NoError(t, server.RecordRoleProgress("builder", handle, "", terminal, &genhighbay.TeamRoleProgress{
+		require.NoError(t, server.RecordRoleProgress("builder", handle, program, terminal, &genhighbay.TeamRoleProgress{
 			Stage: "building", Headline: headline,
 		}, &work))
 		assert.Nil(t, roleOf(t, server, "builder").Progress,
@@ -1009,7 +1018,7 @@ func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	dated("", "Implementing orders handlers")
 	dated("t-old", "Implementing orders handlers again")
 
-	require.NoError(t, server.RecordRoleProgress("builder", handle, "", "t-b1", &genhighbay.TeamRoleProgress{
+	require.NoError(t, server.RecordRoleProgress("builder", handle, program, "t-b1", &genhighbay.TeamRoleProgress{
 		Stage: "building", Headline: "Implementing orders handlers live",
 	}, &work))
 	got := roleOf(t, server, "builder")
@@ -1026,16 +1035,70 @@ func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	require.NoError(t, server.state.bindAgentSession(handle, "t-b1"))
 	server.team.observed.replaceTerminals([]hc.Terminal{{
 		Address:  "t-b1",
+		PID:      1001,
 		State:    hc.StateLive,
 		Reported: true,
 		Labels:   map[string]string{labelRole: "builder", "chorus.handle": handle},
 		Status:   &hc.Status{State: "working"},
 	}})
 	require.NoError(t, server.state.confirmManagedTerminalEnded("t-b1"))
+	require.NoError(t, server.RecordRoleProgress("builder", handle, program, "t-b1", &genhighbay.TeamRoleProgress{
+		Stage: "building", Headline: "Continuing after the person took over",
+	}, &work), "relabeling the terminal keeps the same running reporter")
+	assert.Equal(t, program, server.state.sessions[handle].Program)
+	assert.Error(t, server.RecordRoleProgress("builder", handle, "", "t-old", &genhighbay.TeamRoleProgress{
+		Stage: "building", Headline: "Reporting from a different terminal",
+	}, &work))
+
+	server.team.observed.replaceTerminals([]hc.Terminal{{
+		Address:  "t-b1",
+		PID:      1002,
+		State:    hc.StateLive,
+		Reported: true,
+		Labels:   map[string]string{labelRole: "builder", "chorus.handle": handle},
+		Status:   &hc.Status{State: "working"},
+	}})
 	require.NoError(t, server.RecordRoleProgress("builder", handle, "", "t-b1", &genhighbay.TeamRoleProgress{
 		Stage: "building", Headline: "Implementing orders handlers in the person's terminal",
 	}, &work))
 	got = roleOf(t, server, "builder")
 	require.NotNil(t, got.Progress, "a report from the terminal the person took over is current")
 	assert.Equal(t, "Implementing orders handlers in the person's terminal", got.Progress.Headline)
+	assert.Empty(t, server.state.sessions[handle].Program)
+	assert.Error(t, server.RecordRoleProgress("builder", handle, program, "t-b1", &genhighbay.TeamRoleProgress{
+		Stage: "building", Headline: "Reporting after the new client took over",
+	}, &work))
+	caller := controlplane.Principal{Kind: controlplane.CallerBuilder, CallerID: handle, Terminal: "t-b1"}
+	previous := caller
+	previous.Program = program
+	assert.Nil(t, server.RecordRoleActivity(t.Context(), previous, build.ChangeID, "Old work", &build))
+	finish := server.RecordRoleActivity(t.Context(), caller, build.ChangeID, "Checking the code", &build)
+	require.NotNil(t, finish)
+	finish(true, "", "")
+
+	// A new Highbay launch invalidates the user reporter before the terminal
+	// is saved, even while the previous user-owned terminal is still observed.
+	replacement, err := server.state.startProgram(handle, "codex")
+	require.NoError(t, err)
+	assert.Nil(t, server.RecordRoleActivity(t.Context(), caller, build.ChangeID, "Old work", &build))
+	assert.Error(t, server.RecordRoleProgress("builder", handle, "", "t-b1", &genhighbay.TeamRoleProgress{
+		Stage: "building", Headline: "Reporting after Highbay restarted the role",
+	}, &work))
+	require.NoError(t, server.state.bindAgentSession(handle, "t-b2"))
+	server.team.observed.replaceTerminals([]hc.Terminal{{
+		Address:  "t-b2",
+		PID:      1003,
+		State:    hc.StateLive,
+		Reported: true,
+		Labels:   map[string]string{labelRole: "builder", "chorus.handle": handle},
+		Status:   &hc.Status{State: "working"},
+	}})
+	require.NoError(t, server.state.confirmManagedTerminalEnded("t-b2"))
+	caller.Terminal = "t-b2"
+	finish = server.RecordRoleActivity(t.Context(), caller, build.ChangeID, "Checking the restarted client", &build)
+	require.NotNil(t, finish, "an activity step can claim reporting before the first checklist")
+	finish(true, "", "")
+	assert.Empty(t, server.state.sessions[handle].Program)
+	previous.Terminal, previous.Program = "t-b2", replacement.after.Program
+	assert.Nil(t, server.RecordRoleActivity(t.Context(), previous, build.ChangeID, "Old launch work", &build))
 }

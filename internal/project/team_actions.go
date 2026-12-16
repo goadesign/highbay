@@ -180,17 +180,26 @@ func (s *Server) SaveParallelBuilderLimit(ctx context.Context, limit int) error 
 // still report liveness. A call from a program that no longer runs the role
 // publishes nothing and returns nil: its work is not the role's.
 func (s *Server) RecordRoleActivity(
-	role, callerID, program, changeID, activity string, build *controlplane.BuildIdentity,
+	ctx context.Context, caller controlplane.Principal, changeID, activity string,
+	build *controlplane.BuildIdentity,
 ) func(bool, string, string) {
 	// An attach that replaces the program saves the new one under this lock
 	// and then clears the role's activity: a step published before it is
 	// cleared, and none is published after it.
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
-	if s.state.sessions[callerID].Program != program {
+	role := teamRole{Role: string(caller.Kind), Handle: caller.CallerID}
+	session, accepted := s.roleReporterLocked(role, caller.Program, caller.Terminal)
+	if !accepted {
 		return nil
 	}
-	return s.team.observed.recordRoleActivity(s.now, role, callerID, changeID, activity, build)
+	if s.state.sessions[role.Handle].Program != session.Program {
+		if err := s.saveReportingSessionLocked(role, session); err != nil {
+			teamOutage(ctx, "highbay.team.claim_progress_reporter", "project_state", err)
+			return nil
+		}
+	}
+	return s.team.observed.recordRoleActivity(s.now, role.Role, role.Handle, changeID, activity, build)
 }
 
 // RecordRoleProgress saves a registration's latest checklist before the
@@ -218,8 +227,9 @@ func (s *Server) RecordRoleProgress(
 	if !registered {
 		return errors.New("the reporting agent's registration ended")
 	}
-	session := s.state.sessions[callerID]
-	if session.Program != program {
+	reporter := teamRole{Role: role, Handle: callerID}
+	session, accepted := s.roleReporterLocked(reporter, program, terminal)
+	if !accepted {
 		if role != "guide" || validManagedProgramID(program) {
 			return genhighbay.MakeArchitectReplaced(errors.New(
 				"Another program now runs this role, so Highbay did not save this report. Continue the work in that program.",
@@ -239,13 +249,42 @@ func (s *Server) RecordRoleProgress(
 			caller.terminal = terminal
 		}
 	}
-	madeBy := s.team.observed.reportingProgram(teamRole{Role: role, Handle: callerID}, caller)
+	madeBy := s.team.observed.reportingProgram(reporter, caller)
 	session.LastReport = newAgentReport(progress, work, s.now(), madeBy)
-	if err := s.state.saveManagedSessionLocked(callerID, session); err != nil {
+	if err := s.saveReportingSessionLocked(reporter, session); err != nil {
 		return err
 	}
 	progress.UpdatedAt = session.LastReport.ReportedAt.Format(time.RFC3339)
 	return nil
+}
+
+// roleReporterLocked checks the current program. A worker whose managed
+// binding retired can also claim reporting without a launch ID from its
+// one live user-owned terminal. The caller holds the project state lock.
+func (s *Server) roleReporterLocked(role teamRole, program, terminal string) (managedAgentSession, bool) {
+	session := s.state.sessions[role.Handle]
+	if session.Program == program {
+		return session, true
+	}
+	if role.Role == "guide" || program != "" || !session.Retired ||
+		!s.team.observed.userOwnsReportTerminal(role, terminal) {
+		return session, false
+	}
+	session.Program = ""
+	session.LastReport = session.LastReport.retired()
+	return session, true
+}
+
+// saveReportingSessionLocked persists a report or ownership change. A new
+// reporter clears the previous program's activity even if the file was
+// replaced before a write error. The caller holds the project state lock.
+func (s *Server) saveReportingSessionLocked(role teamRole, session managedAgentSession) error {
+	previous := s.state.sessions[role.Handle].Program
+	err := s.state.saveManagedSessionLocked(role.Handle, session)
+	if s.state.sessions[role.Handle].Program != previous {
+		s.team.observed.clearWorkerActivity(role)
+	}
+	return err
 }
 
 // EnsureTeam is the existing management view of saved team metadata. It

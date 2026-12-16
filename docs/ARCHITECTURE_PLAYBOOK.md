@@ -461,7 +461,7 @@ process ID, so after the server misses terminal events or reopens, it
 compares the terminal it sees now with the saved one, and a new program
 never shows an earlier program's report as its checklist.
 
-Two events end a running role's report, so Activity shows nothing in its
+These events end a running role's report, so Activity shows nothing in its
 place:
 
 - A managed launch, or an `attach_guide` whose `program_id` differs from
@@ -487,7 +487,16 @@ place:
   attaching, so it keeps its report. The reconnect reopens the project under
   its start lock and refuses, before it creates or starts anything, a state
   folder that was removed or now holds another project.
+- A person takes over a worker's terminal and starts a fresh client. The
+  running relay can still report after the ownership label changes. A fresh
+  relay without a managed launch ID takes over reporting only when Highbay
+  confirms its terminal is the worker's one live user-owned terminal. Highbay
+  refuses reports from the earlier program after that transfer.
 - The role's build assignment changes.
+
+When a shared Codex app-server starts a relay, Highbay discards the terminal
+and launch IDs inherited from the daemon. An Architect from that relay uses
+the same attachment flow as a session outside a terminal.
 
 An `attach_guide` is committed when it saves the new program. Every refusal
 comes before that save, or from a save that left the file as it was, so a

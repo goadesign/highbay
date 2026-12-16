@@ -155,8 +155,11 @@ func (r *savedAgentReport) currentReport() *genhighbay.TeamRoleProgress {
 
 // retired returns the report as a record of a replaced program's work: still
 // the stopped role's last report, no longer live or history for a running
-// role.
+// role. An absent or already retired report needs no change.
 func (r *savedAgentReport) retired() *savedAgentReport {
+	if r == nil || r.Retired {
+		return r
+	}
 	ended := *r
 	ended.Retired = true
 	return &ended

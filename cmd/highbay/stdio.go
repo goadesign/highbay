@@ -240,8 +240,8 @@ func newStdioSession(
 	return newStdioSessionWithLineage(runtime, cwd, caller, diagnostics, defaultStdioLineageInspector())
 }
 
-// newStdioSessionWithLineage prepares a stdioSession using lineage to validate
-// whether an inherited HC_TERMINAL_ID belongs to a Highbay-managed guide terminal.
+// newStdioSessionWithLineage prepares a relay after checking whether a shared
+// process passed down someone else's terminal or managed launch ID.
 func newStdioSessionWithLineage(
 	runtime projectRuntime, cwd string, caller stdioProcess, diagnostics io.Writer, lineage stdioLineageInspector,
 ) (*stdioSession, error) {
@@ -250,6 +250,13 @@ func newStdioSessionWithLineage(
 		return nil, fmt.Errorf("resolve the working folder: %w", err)
 	}
 	role, folder := stdioWorkerRole(physical)
+	if caller.managedProgram != "" || role != controlplane.CallerGuide && caller.terminal != "" {
+		// The daemon's environment belongs to the session that started it, not
+		// to an individual conversation it now serves.
+		if _, shared := lineage.inspectLineage(context.Background()); shared {
+			caller = stdioProcess{}
+		}
+	}
 	terminal := caller.terminal
 	session := &stdioSession{role: role, terminal: terminal}
 	if role == controlplane.CallerGuide && caller.managedProgram != "" {

@@ -240,6 +240,9 @@ func (s *State) undoProgramStart(start programStart) error {
 	session.Program = start.before.Program
 	session.AttachedTerminal = start.before.AttachedTerminal
 	session.Client = start.before.Client
+	if session.Retired == start.after.Retired {
+		session.Retired = start.before.Retired
+	}
 	if session.LastReport == start.after.LastReport {
 		session.LastReport = start.before.LastReport
 	}
@@ -284,9 +287,10 @@ func (s *State) newProgramLocked(handle string, program managedAgentSession) err
 	session.Program = program.Program
 	session.AttachedTerminal = program.AttachedTerminal
 	session.Client = program.Client
-	if session.LastReport != nil && !session.LastReport.Retired {
-		session.LastReport = session.LastReport.retired()
+	if validManagedProgramID(program.Program) {
+		session.Retired = false
 	}
+	session.LastReport = session.LastReport.retired()
 	return s.saveManagedSessionLocked(handle, session)
 }
 

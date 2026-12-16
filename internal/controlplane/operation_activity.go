@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"context"
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -13,13 +14,13 @@ const WaitingForBuilderAssignment = "Waiting for an assignment"
 
 // operationActivity records a work step before the endpoint starts it and
 // returns its completion callback. Polling and browsing have no step.
-type operationActivity func(Principal, string, any) func(result any, accepted bool)
+type operationActivity func(context.Context, Principal, string, any) func(result any, accepted bool)
 
 // beginOperationActivity reads the worker's build from its owner before the
 // endpoint starts. It leaves long operations visible while they are running.
 // An operation refusal restores prior work without changing a newer step.
 func (c *ControlPlane) beginOperationActivity(
-	principal Principal, name string, req any,
+	ctx context.Context, principal Principal, name string, req any,
 ) func(result any, accepted bool) {
 	if principal.ID != c.team.Owner {
 		return nil
@@ -63,9 +64,7 @@ func (c *ControlPlane) beginOperationActivity(
 		}
 		build = &BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}
 	}
-	finish := c.team.Service.RecordRoleActivity(
-		string(principal.Kind), principal.CallerID, principal.Program, changeID, step, build,
-	)
+	finish := c.team.Service.RecordRoleActivity(ctx, principal, changeID, step, build)
 	if finish == nil {
 		return nil
 	}
