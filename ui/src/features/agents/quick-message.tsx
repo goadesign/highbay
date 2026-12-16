@@ -195,6 +195,7 @@ export function QuickMessagePopover({
   if (!open) return null;
 
   const recipientOptions: SelectOption[] = [
+    { value: "team", label: "Project channel", detail: "Notify the Architect unless you mention or reply to another agent" },
     { value: "guide", label: "Architect", detail: "Always notify the Architect" },
     { value: "skeptic", label: "Skeptic", detail: "Independent design review" },
     ...builders.map((builder) => {
@@ -208,13 +209,9 @@ export function QuickMessagePopover({
     { value: "all", label: "Everyone", detail: "Notify every active agent" },
   ];
 
-  const activeRecipientValue = encodeRecipient(recipient.to === "team" && !recipient.broadcast ? { to: "guide" } : recipient);
-  const targetRole = roles.find((role) =>
-    recipient.to === "guide" ? role.role === "guide"
-      : recipient.to === "skeptic" ? role.role === "skeptic"
-        : recipient.to === "test_writer" ? role.role === "test_writer"
-          : recipient.to === "builder" ? role.role === "builder" && (recipient.serviceKey === undefined || role.service_key === recipient.serviceKey)
-            : role.role === "guide");
+  const targetRole = recipient.to === "team" ? undefined : roles.find((role) =>
+    role.role === recipient.to &&
+    (recipient.to !== "builder" || recipient.serviceKey === undefined || role.service_key === recipient.serviceKey));
 
   return (
     <aside
@@ -224,11 +221,13 @@ export function QuickMessagePopover({
     >
       <div className="quick-message-head">
         <div className="quick-message-title" id={titleID}>
-          <RoleAvatar role={targetRole?.role ?? "guide"} />
+          {recipient.to === "team"
+            ? <RoleAvatar role="service" initial={recipient.broadcast ? "@" : "#"} />
+            : <RoleAvatar role={recipient.to} />}
           <Select
             size="sm"
             aria-label="Message recipient"
-            value={activeRecipientValue}
+            value={encodeRecipient(recipient)}
             options={recipientOptions}
             disabled={busy || disabled}
             onValueChange={(next) => {

@@ -116163,11 +116163,11 @@ function focusChannelMessage(messageID, mode = "read") {
 state.focusMessageID = messageID, state.focusMessageMode = mode, state.focusMessageSeq++, state.quickMessageOpen = !1, state.quickMessageOpener = null, cancelQuickMessageRestore(), reveal("channel");
 }
 function mentionAgentInChannel(agent) {
-let role = agent.role, exactWorker = role === "builder" || role === "test_repair" || role === "legacy_cleanup", token = "@".concat(exactWorker ? agent.handle : ROLE_TITLES[role]), existing = state.channelDraft.words, prefix = existing.trim() === "" ? "" : existing.endsWith(" ") ? existing : "".concat(existing, " "), nextRecipient = exactWorker ? { to: "team" } : { to: role };
+let role = agent.role, exactWorker = role === "builder" || role === "test_repair" || role === "legacy_cleanup", token = "@".concat(exactWorker ? agent.handle : ROLE_TITLES[role]), draft = state.channelDraft, empty = draft.words.trim() === "", prefix = empty ? "" : draft.words.endsWith(" ") ? draft.words : "".concat(draft.words, " "), chooseRecipient = !exactWorker && empty && draft.replyTo === void 0 && draft.recipient.to === "team" && !draft.recipient.broadcast;
 updateChannelDraft({
-...state.channelDraft,
+...draft,
 words: "".concat(prefix).concat(token, " "),
-recipient: existing.trim() === "" ? nextRecipient : state.channelDraft.recipient
+recipient: chooseRecipient ? { to: role } : draft.recipient
 }), state.focusComposerSeq++, reveal("channel");
 }
 function replyToPersonQuestion(request) {
@@ -119415,6 +119415,7 @@ let finishedSend = wasBusyRef.current && !busy;
 wasBusyRef.current = busy, open2 && finishedSend && window.requestAnimationFrame(() => inputRef.current?.focus());
 }, [busy, open2]), !open2) return null;
 let recipientOptions = [
+{ value: "team", label: "Project channel", detail: "Notify the Architect unless you mention or reply to another agent" },
 { value: "guide", label: "Architect", detail: "Always notify the Architect" },
 { value: "skeptic", label: "Skeptic", detail: "Independent design review" },
 ...builders.map((builder) => {
@@ -119423,7 +119424,7 @@ return { value: builders.length === 1 && builder.service_key === void 0 || build
 }),
 ...tester === void 0 ? [] : [{ value: "test_writer", label: "Tester", detail: "Writes verification tests" }],
 { value: "all", label: "Everyone", detail: "Notify every active agent" }
-], activeRecipientValue = encodeRecipient(recipient.to === "team" && !recipient.broadcast ? { to: "guide" } : recipient), targetRole = roles.find((role) => recipient.to === "guide" ? role.role === "guide" : recipient.to === "skeptic" ? role.role === "skeptic" : recipient.to === "test_writer" ? role.role === "test_writer" : recipient.to === "builder" ? role.role === "builder" && (recipient.serviceKey === void 0 || role.service_key === recipient.serviceKey) : role.role === "guide");
+], targetRole = recipient.to === "team" ? void 0 : roles.find((role) => role.role === recipient.to && (recipient.to !== "builder" || recipient.serviceKey === void 0 || role.service_key === recipient.serviceKey));
 return /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(
 "aside",
 {
@@ -119433,13 +119434,13 @@ role: "dialog",
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "quick-message-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "quick-message-title", id: titleID, children: [
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)(RoleAvatar, { role: targetRole?.role ?? "guide" }),
+recipient.to === "team" ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(RoleAvatar, { role: "service", initial: recipient.broadcast ? "@" : "#" }) : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(RoleAvatar, { role: recipient.to }),
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
 Select2,
 {
 size: "sm",
 "aria-label": "Message recipient",
-value: activeRecipientValue,
+value: encodeRecipient(recipient),
 options: recipientOptions,
 disabled: busy || disabled,
 onValueChange: (next) => {
@@ -119645,7 +119646,7 @@ remembered.current.hasOffscreenLatest = offscreen, setHasOffscreenLatest(offscre
 return observer.observe(pane), () => observer.disconnect();
 }, [active]);
 let recipientOptions = [
-{ value: "team", label: "To: Architect \xB7 Project channel", detail: "Notify the Architect unless you mention another agent" },
+{ value: "team", label: "To: Project channel", detail: "Notify the Architect unless you mention or reply to another agent" },
 { value: "guide", label: "To: Architect", detail: "Always notify the Architect" },
 { value: "skeptic", label: "To: Skeptic", detail: "Independent design review" },
 ...builders.map((builder) => {

@@ -424,13 +424,15 @@ export function createAgentsController(host: AgentsControllerHost) {
     const role = agent.role;
     const exactWorker = role === "builder" || role === "test_repair" || role === "legacy_cleanup";
     const token = `@${exactWorker ? agent.handle : ROLE_TITLES[role]}`;
-    const existing = state.channelDraft.words;
-    const prefix = existing.trim() === "" ? "" : existing.endsWith(" ") ? existing : `${existing} `;
-    const nextRecipient: ChannelRecipientTarget = exactWorker ? { to: "team" } : { to: role };
+    const draft = state.channelDraft;
+    const empty = draft.words.trim() === "";
+    const prefix = empty ? "" : draft.words.endsWith(" ") ? draft.words : `${draft.words} `;
+    const chooseRecipient = !exactWorker && empty && draft.replyTo === undefined &&
+      draft.recipient.to === "team" && !draft.recipient.broadcast;
     updateChannelDraft({
-      ...state.channelDraft,
+      ...draft,
       words: `${prefix}${token} `,
-      recipient: existing.trim() === "" ? nextRecipient : state.channelDraft.recipient,
+      recipient: chooseRecipient ? { to: role } : draft.recipient,
     });
     state.focusComposerSeq++;
     reveal("channel");

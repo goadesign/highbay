@@ -281,7 +281,7 @@ export function ProjectChannel({
 
   // Build recipient picker options and @mention autocomplete candidates from live team state.
   const recipientOptions: SelectOption[] = [
-    { value: "team", label: "To: Architect · Project channel", detail: "Notify the Architect unless you mention another agent" },
+    { value: "team", label: "To: Project channel", detail: "Notify the Architect unless you mention or reply to another agent" },
     { value: "guide", label: "To: Architect", detail: "Always notify the Architect" },
     { value: "skeptic", label: "To: Skeptic", detail: "Independent design review" },
     ...builders.map((builder) => {

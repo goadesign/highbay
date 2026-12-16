@@ -3679,19 +3679,28 @@ test("sender-menu mentions address the selected worker and preserve an existing 
     [skeptic, "@Skeptic", "skeptic"],
     [tester, "@Tester", "test_writer"],
   ]) {
-    agents.setChannelWords("");
+    agents.setChannelWords("", { to: "team" });
     agents.mentionAgentInChannel(role);
     await agents.sendChannelMessage();
     const sent = sends.at(-1);
     assert.deepEqual([sent.text, sent.to, sent.service_key], [`${mention} `, recipient, undefined], role.role);
   }
 
-  agents.setChannelReply(12);
-  agents.setChannelWords("Please review this with", { to: "skeptic" });
+  agents.setChannelWords("", { to: "skeptic" });
   agents.mentionAgentInChannel(builder);
   await agents.sendChannelMessage();
-  const sent = sends.at(-1);
-  assert.deepEqual([sent.text, sent.to, sent.reply_to], ["Please review this with @builder-2 ", "skeptic", 12]);
+  const addressed = sends.at(-1);
+  assert.deepEqual([addressed.text, addressed.to], ["@builder-2 ", "skeptic"],
+    "a recipient selected before typing is still the recipient");
+
+  agents.setChannelReply(12);
+  agents.setChannelWords("Please review this with");
+  agents.mentionAgentInChannel(builder);
+  agents.mentionAgentInChannel(cleanup);
+  await agents.sendChannelMessage();
+  const reply = sends.at(-1);
+  assert.deepEqual([reply.text, reply.to, reply.reply_to],
+    ["Please review this with @builder-2 @legacy-cleanup-4 ", "team", 12]);
 });
 
 test("repository writes stay pending until the workspace read settles", async () => {
@@ -4922,13 +4931,14 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // 7. QuickMessagePopover uses plain labels (matching Project channel), truthful observed copy,
   // readOnly while busy so focus stays off BODY, and DeliveryStatusLine without duplicate terminal buttons.
-  const popHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, {
+  const quickMessage = {
     open: true, stage: "build", roles: [baseRole, blockedBuilder],
     working: new Set([baseRole.handle]),
     words: "", recipient: { to: "guide" }, busy: true, disabled: false, error: null,
     tracker: queued, onClose: () => {}, onWords: () => {}, onRecipient: () => {},
     onSend: () => {}, onOpenChannel: () => {},
-  }));
+  };
+  const popHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, quickMessage));
   assert.ok(popHtml.includes("Suggested prompts"));
   assert.ok(popHtml.includes("2 messages sent · Waiting for Architect"));
   assert.ok(popHtml.includes("Busy · your message is waiting"), "working banner must state only observed waiting status");
@@ -4936,6 +4946,13 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal(popHtml.includes("@Architect"), false, "Rule 9/10: quick message must use plain role labels matching Project channel");
   assert.ok(popHtml.includes('readOnly=""') && !/<textarea[^>]*\bdisabled\b/.test(popHtml),
     "QuickMessagePopover textarea must use readOnly while sending so focus does not drop to BODY");
+  const channelPopHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, {
+    ...quickMessage, words: "@builder-1 Please check this", recipient: { to: "team" }, busy: false, tracker: undefined,
+  }));
+  assert.match(channelPopHtml, /role="combobox"[^>]*>[^]*?<span[^>]*>Project channel<\/span>/,
+    "the shared channel draft keeps the Project channel recipient in Quick message");
+  assert.doesNotMatch(channelPopHtml, /data-role="guide"|quick-message-busy/,
+    "the channel route does not show an individual recipient or that agent's availability");
 
   const workingReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: working }));
   assert.match(workingReceipt, /Read by Architect · Working…/);
@@ -10459,8 +10476,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
       "focusing a message when all messages fit on screen must not show Jump to latest");
     assert.equal(host.querySelector('button[aria-label="Agent terminals"]') === null, true,
       "ProjectChannel omits duplicate Agent terminals dropdown");
-    assert.ok(host.querySelector(".channel-recipient-select")?.textContent?.includes("To: Architect · Project channel"),
-      "recipient picker labels default channel routing as To: Architect · Project channel");
+    assert.equal(host.querySelector('.channel-recipient-select [role="combobox"]')?.textContent, "To: Project channel",
+      "the picker names the channel before the sender selects or mentions a recipient");
 
     // Long feed: scrolling up reveals Jump to latest; sending a reply re-anchors auto-follow & scrolls to bottom.
     currentMessages = longMessages;
