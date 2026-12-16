@@ -49,37 +49,31 @@ func (s *ModuleSource) ReadDir(name string) ([]gomod.Entry, error) {
 	}
 	children := make([]gomod.Entry, 0, len(entries))
 	for file, entry := range entries {
-		child := gomod.Entry{Name: file}
-		switch entry.mode {
-		case "040000":
-			child.Type = fs.ModeDir
-		case "100644", "100755":
-		case "120000":
-			child.Type = fs.ModeSymlink
-		default:
-			child.Type = fs.ModeIrregular
-		}
-		children = append(children, child)
+		children = append(children, gomod.Entry{Name: file, Type: entry.fileType()})
 	}
 	slices.SortFunc(children, func(a, b gomod.Entry) int { return strings.Compare(a.Name, b.Name) })
 	return children, nil
 }
 
+// FileMode returns the file type bits for one committed entry without
+// following links or listing its siblings again. Missing entries wrap
+// fs.ErrNotExist. Callers can check package ancestors without reading blobs.
+func (s *ModuleSource) FileMode(name string) (fs.FileMode, error) {
+	entry, err := s.lookup(name)
+	if err != nil {
+		return 0, err
+	}
+	return entry.fileType(), nil
+}
+
 // OpenFile streams the original bytes of one regular Git blob. Links,
 // submodules, directories and missing paths cannot supply module source.
 func (s *ModuleSource) OpenFile(name string) (io.ReadCloser, error) {
-	if !fs.ValidPath(name) || name == "." {
-		return nil, &fs.PathError{Op: "open committed module file", Path: name, Err: fs.ErrInvalid}
-	}
-	entries, err := s.readTree(path.Dir(name))
+	entry, err := s.lookup(name)
 	if err != nil {
 		return nil, err
 	}
-	entry, present := entries[path.Base(name)]
-	if !present {
-		return nil, &fs.PathError{Op: "open committed module file", Path: name, Err: fs.ErrNotExist}
-	}
-	if entry.mode != "100644" && entry.mode != "100755" {
+	if !entry.fileType().IsRegular() {
 		return nil, fmt.Errorf("committed module file %s must be a regular file", name)
 	}
 	blob, err := s.blobs.Open(entry.oid)
@@ -94,6 +88,36 @@ func (s *ModuleSource) Close() error {
 	return s.blobs.Close()
 }
 
+// fileType maps a Git entry to the same type bits as a local directory entry.
+func (entry treeEntry) fileType() fs.FileMode {
+	switch entry.mode {
+	case "040000":
+		return fs.ModeDir
+	case "100644", "100755":
+		return 0
+	case "120000":
+		return fs.ModeSymlink
+	default:
+		return fs.ModeIrregular
+	}
+}
+
+// lookup resolves a named file or directory inside the selected module.
+func (s *ModuleSource) lookup(name string) (treeEntry, error) {
+	if !fs.ValidPath(name) || name == "." {
+		return treeEntry{}, &fs.PathError{Op: "look up committed entry", Path: name, Err: fs.ErrInvalid}
+	}
+	entries, err := s.readTree(path.Dir(name))
+	if err != nil {
+		return treeEntry{}, err
+	}
+	entry, present := entries[path.Base(name)]
+	if !present {
+		return treeEntry{}, &fs.PathError{Op: "look up committed entry", Path: name, Err: fs.ErrNotExist}
+	}
+	return entry, nil
+}
+
 // readTree resolves a directory through committed subtrees without following
 // a symlink. It caches metadata only for the directories the caller visits.
 func (s *ModuleSource) readTree(name string) (map[string]treeEntry, error) {
@@ -105,15 +129,11 @@ func (s *ModuleSource) readTree(name string) (map[string]treeEntry, error) {
 	}
 	tree := s.tree
 	if name != "." {
-		entries, err := s.readTree(path.Dir(name))
+		entry, err := s.lookup(name)
 		if err != nil {
 			return nil, err
 		}
-		entry, present := entries[path.Base(name)]
-		if !present {
-			return nil, &fs.PathError{Op: "read committed module directory", Path: name, Err: fs.ErrNotExist}
-		}
-		if entry.mode != "040000" {
+		if !entry.fileType().IsDir() {
 			return nil, fmt.Errorf("committed module path %s must be a directory", name)
 		}
 		tree = entry.oid

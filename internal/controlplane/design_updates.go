@@ -753,13 +753,13 @@ func (c *ControlPlane) checkDesignUpdateResult(
 	module := designeval.ModuleSnapshot{Files: compiled}
 	module.Embedded = embedded
 	generate := c.evaluator.Generate
-	if snapshot.madeFrom != nil && snapshot.madeFrom.Start.ProjectCommit != "" {
+	if snapshot.madeFrom != nil && snapshot.madeFrom.projectCommit() != "" {
 		wsDir, _, _ := c.currentWorkspaceTarget()
 		repo, prefix, _, err := currentProjectCommit(ctx, wsDir)
 		if err != nil {
 			return nil, err
 		}
-		commit := snapshot.madeFrom.Start.ProjectCommit
+		commit := snapshot.madeFrom.projectCommit()
 		source := gitread.NewModuleSource(ctx, repo, prefix, commit)
 		defer func() { resultErr = errors.Join(resultErr, source.Close()) }()
 		module.Source = source

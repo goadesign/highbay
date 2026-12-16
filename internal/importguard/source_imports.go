@@ -44,6 +44,8 @@ type (
 		reserved map[string]bool
 		// shared records the eligibility of each referenced package for this check.
 		shared map[string]bool
+		// source reads packages from the checked tree or the draft's project commit.
+		source contractSource
 		// services resolves actual package roots to their logical service key.
 		services map[string]string
 		// commands associates an exact project-owned command package with a service.
@@ -124,6 +126,14 @@ func readModuleImports(root *os.Root, inventory Inventory) (moduleImports, error
 	if err != nil {
 		return moduleImports{}, fmt.Errorf("read checked go.mod: %w", err)
 	}
+	return parseModuleImports(mod, inventory.Locations(), localContracts{root})
+}
+
+// parseModuleImports uses the same project boundaries for a proposed design
+// and the generated inventory that Build checks.
+func parseModuleImports(
+	mod []byte, locations map[string]ServiceLocation, source contractSource,
+) (moduleImports, error) {
 	manifest, err := modfile.Parse("go.mod", mod, nil)
 	if err != nil {
 		return moduleImports{}, fmt.Errorf("parse checked go.mod: %w", err)
@@ -135,10 +145,11 @@ func readModuleImports(root *os.Root, inventory Inventory) (moduleImports, error
 		main: manifest.Module.Mod.Path, local: make(map[string]string),
 		reserved: make(map[string]bool),
 		shared:   make(map[string]bool),
-		services: make(map[string]string, len(inventory)),
+		source:   source,
+		services: make(map[string]string, len(locations)),
 		commands: make(map[string]string),
 	}
-	for key, service := range inventory {
+	for key, service := range locations {
 		modules.services[service.Implementation] = key
 		modules.reserved[strings.ToLower(service.Implementation)] = true
 		if service.Composition == ProjectComposition {
@@ -327,6 +338,15 @@ func checkServiceSource(root *os.Root, modules moduleImports, name string, inven
 			wiring = local == clientRoot
 		}
 	}
+	return modules.checkServiceImports(name, data, key, local, service, wiring)
+}
+
+// checkServiceImports gives each occurrence the same identity in the project
+// review, the draft and the built service, independent of any other edits.
+func (modules moduleImports) checkServiceImports(
+	name string, data []byte, key, local string, service Service, wiring bool,
+) ([]SourceFinding, error) {
+	rel := path.Dir(name)
 	file, err := parser.ParseFile(token.NewFileSet(), name, data, parser.ImportsOnly|parser.SkipObjectResolution)
 	if err != nil {
 		return nil, &UnparsableSourceError{File: name, Err: err}
@@ -344,7 +364,7 @@ func checkServiceSource(root *os.Root, modules moduleImports, name string, inven
 		if err != nil {
 			return nil, fmt.Errorf("read import in %s: %w", name, err)
 		}
-		rule, msg, err := modules.checkImport(root, imported, key, local, service, scope)
+		rule, msg, err := modules.checkImport(imported, key, local, service, scope)
 		if err != nil {
 			return nil, fmt.Errorf("inspect %s imported by %s: %w", imported, name, err)
 		}
@@ -359,7 +379,7 @@ func checkServiceSource(root *os.Root, modules moduleImports, name string, inven
 // checkImport checks service and generated boundaries before considering
 // whether an otherwise unrelated package contains shareable scalar constants.
 func (modules moduleImports) checkImport(
-	root *os.Root, imported, key, local string, service Service, scope importScope,
+	imported, key, local string, service Service, scope importScope,
 ) (SourceRule, string, error) {
 	dependency, relative := modules.directory(imported)
 	if relative {
@@ -372,6 +392,12 @@ func (modules moduleImports) checkImport(
 		authored := isDesign(dependency) || dependency == "diagram" || strings.HasPrefix(dependency, "diagram/")
 		switch {
 		case isService && (!declared || other != key) && !(isDesign(local) && isDesign(importedLocal)):
+			// A design describes the service and calls nothing, so it is
+			// pointed at the packages a design can share instead of a client.
+			if isDesign(local) {
+				return RuleOtherService, fmt.Sprintf("imports %s from another service. A design can import another "+
+					"service's design package or a shared constants package", imported), nil
+			}
 			return RuleOtherService, fmt.Sprintf("imports %s from another service. Call it through %s/clients", imported, service.Implementation), nil
 		case !isDesign(local) && (authored || isService && isDesign(importedLocal)):
 			return RuleAuthoredDesign, fmt.Sprintf("imports authored design package %s. Runtime code uses the generated contract", imported), nil
@@ -390,7 +416,7 @@ func (modules moduleImports) checkImport(
 			if scope == projectWiringScope {
 				return "", "", nil
 			}
-			if shared, err := modules.sharedContract(root, dependency); err != nil || shared {
+			if shared, err := modules.sharedContract(dependency); err != nil || shared {
 				return "", "", err
 			}
 			return RuleModulePackage, fmt.Sprintf("imports module package %s outside this service's directory and generated contract", imported), nil

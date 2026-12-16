@@ -2469,6 +2469,19 @@ user drops a build with [`drop_build`](#drop_build), Highbay remakes
 `.highbay-draft` from the project folder and notes in `message` that edits made
 before the drop are gone until a revision is saved.
 
+Once all service locations resolve, Highbay checks the draft's service
+designs with the [import check](#the-import-check) rules that those locations
+decide, using the same project commit and
+[reviewed exceptions](#existing-service-import-exceptions) as the proposed
+change. For example, a design in `services/orders/design` that imports
+`services/billing/storage`, or a package that is not
+[shared constants](#shared-constants), returns `state: failed`. Importing
+`services/billing/design` is allowed. The `diagnostic` names each file,
+package and reason. Correct the draft import, or commit the package fix and
+call [`update_draft`](#update_draft) to use the newer commit. Then call
+`refresh_story` again. Build checks imports of generated packages once
+generation names the ones each service owns.
+
 When a draft path starts with `services/`, `diagram/`, `docs/` or
 `design/stories/`, is `design/events.go`, or a `design/*.go` file uses
 `story/pulse`, `Area(`, `Trigger(` or `Decision(`, the evaluation is the
@@ -3016,7 +3029,7 @@ checks all services and clients. It uses the base commit's
 | Sits directly in `clients/` | `client source must belong to a declared client package` |
 | Sits in `clients/<pkg>/` for a client without a C4 relationship, or beside the client and its `mocks/` | `client package "<pkg>" has no declared C4 relationship`, `client packages may contain only the client and its generated mocks` |
 | Adds a hand-written file to a generated (non-external) client, or to a `mocks/` package | `internal client packages contain only generated source`, `the mocks package contains only its generated mock` |
-| Imports another service's packages | `imports <package> from another service. Call it through services/<svc>/clients` |
+| Imports another service's packages | `imports <package> from another service. Call it through services/<svc>/clients`; from a service design, `imports <package> from another service. A design can import another service's design package or a shared constants package` |
 | Imports a design package (`design/`, `diagram/`, `services/*/design/`) outside design code | `imports authored design package <package>. Runtime code uses the generated contract` |
 | Imports generated code outside the service's own contract and its shared types (the service's `cmd/<svc>` and its generated clients may) | `imports generated package <package> outside this service's contract. Use a declared client` |
 | Imports another main-module package outside the service that does not qualify for [shared constants](#shared-constants), except in a project-owned command | `imports module package <package> outside this service's directory and generated contract` |

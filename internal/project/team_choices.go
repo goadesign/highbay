@@ -111,7 +111,9 @@ func (s *Server) PrepareAgentChoices(
 }
 
 // DismissNotice remembers one known advisory for this project. A repeated
-// dismissal is a successful no-op.
+// dismissal is a successful no-op. When saving project.json fails, the call
+// is refused; the team view keeps the dismissal only if the save replaced the
+// file, so it always shows what project.json holds (see fileReplaced).
 func (s *Server) DismissNotice(ctx context.Context, notice string) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -128,7 +130,9 @@ func (s *Server) DismissNotice(ctx context.Context, notice string) error {
 	before := record.DismissedNotices
 	record.DismissedNotices = append(slices.Clone(before), notice)
 	if err := s.state.save(); err != nil {
-		record.DismissedNotices = before
+		if !fileReplaced(err) {
+			record.DismissedNotices = before
+		}
 		return userTeamError(stateUnavailable(ctx, "dismiss_notice", s.recordWriteFailure(err)))
 	}
 	return nil
@@ -303,7 +307,9 @@ func (s *Server) checkAgentOptions(ctx context.Context, agent *InstalledAgent) e
 }
 
 // saveChoices stores the selected roles without dropping the preference
-// for a test writer when a build uses stored evaluator tests.
+// for a test writer when a build uses stored evaluator tests. When saving
+// project.json fails, memory keeps the new choices only if the save replaced
+// the file (see fileReplaced).
 func (s *Server) saveChoices(ctx context.Context, choices map[string]*genhighbay.RoleAgentChoice) error {
 	if len(choices) == 0 {
 		return nil
@@ -322,7 +328,9 @@ func (s *Server) saveChoices(ctx context.Context, choices map[string]*genhighbay
 	}
 	record.SavedChoices = next
 	if err := s.state.save(); err != nil {
-		record.SavedChoices = before
+		if !fileReplaced(err) {
+			record.SavedChoices = before
+		}
 		return userTeamError(stateUnavailable(ctx, "save_choices", s.recordWriteFailure(err)))
 	}
 	return nil
