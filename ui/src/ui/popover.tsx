@@ -1,4 +1,4 @@
-// The launch settings popover uses Radix for focus return and dismissal.
+// Popovers use Radix for positioning, focus, and dismissal.
 import React from "react";
 import { Popover as Primitive } from "radix-ui";
 import { useDialogPortalContainer } from "./dialog";
@@ -24,6 +24,36 @@ export function Popover({ label, triggerRef, onCloseAutoFocus, children }: {
           {children}
         </Primitive.Content>
       </Primitive.Portal>
+    </Primitive.Root>
+  );
+}
+
+// EditorSuggestions positions a list above its editor outside scrollable panes.
+// The editor keeps focus so typing, selection, and keyboard navigation continue.
+export function EditorSuggestions({ open, editor, onDismiss, list, children }: {
+  open: boolean;
+  editor: React.RefObject<HTMLElement | null>;
+  onDismiss: () => void;
+  list: React.ReactElement;
+  children: React.ReactElement;
+}) {
+  const portalContainer = useDialogPortalContainer();
+  return (
+    <Primitive.Root open={open} onOpenChange={(next) => { if (!next) onDismiss(); }}>
+      <Primitive.Anchor asChild>{children}</Primitive.Anchor>
+      {open ? (
+        <Primitive.Portal container={portalContainer}>
+          <Primitive.Content asChild side="top" align="start" sideOffset={6} collisionPadding={12}
+            hideWhenDetached
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            onCloseAutoFocus={(event) => event.preventDefault()}
+            onInteractOutside={(event) => {
+              if (event.target === editor.current) event.preventDefault();
+            }}>
+            {list}
+          </Primitive.Content>
+        </Primitive.Portal>
+      ) : null}
     </Primitive.Root>
   );
 }

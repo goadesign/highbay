@@ -10227,25 +10227,20 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-shrink: 0;
     white-space: nowrap;
   }
-  .channel-compose-wrap {
-    position: relative;
-  }
   .channel-mention-menu {
-    position: absolute;
-    inset-block-end: calc(100% + 6px);
-    inset-inline-start: 0;
     z-index: 30;
     list-style: none;
     margin: 0;
     padding: 4px;
-    inline-size: min(340px, 100%);
-    max-block-size: 240px;
+    inline-size: min(340px, var(--radix-popover-trigger-width), var(--radix-popover-content-available-width));
+    max-block-size: min(240px, var(--radix-popover-content-available-height));
     overflow-y: auto;
+    overscroll-behavior-y: contain;
     border: 1px solid var(--border);
     border-radius: var(--r-md);
     background: var(--surface);
     box-shadow: var(--shadow-lg);
-    transform-origin: bottom left;
+    transform-origin: var(--radix-popover-content-transform-origin);
     animation: highbay-menu-in var(--dur-short) var(--ease-decel) both;
   }
   .channel-mention-option {
@@ -44566,6 +44561,31 @@ onCloseAutoFocus,
 children
 }
 ) })
+] });
+}
+function EditorSuggestions({ open: open2, editor, onDismiss, list: list2, children }) {
+let portalContainer = useDialogPortalContainer();
+return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(dist_exports6.Root, { open: open2, onOpenChange: (next) => {
+next || onDismiss();
+}, children: [
+/* @__PURE__ */ (0, import_jsx_runtime26.jsx)(dist_exports6.Anchor, { asChild: !0, children }),
+open2 ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(dist_exports6.Portal, { container: portalContainer, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+dist_exports6.Content,
+{
+asChild: !0,
+side: "top",
+align: "start",
+sideOffset: 6,
+collisionPadding: 12,
+hideWhenDetached: !0,
+onOpenAutoFocus: (event) => event.preventDefault(),
+onCloseAutoFocus: (event) => event.preventDefault(),
+onInteractOutside: (event) => {
+event.target === editor.current && event.preventDefault();
+},
+children: list2
+}
+) }) : null
 ] });
 }
 
@@ -119879,7 +119899,7 @@ onSend
 }) {
 let mentionListID = (0, import_react37.useId)(), roles = team?.roles ?? [], allMessages = conversation?.messages.filter((item) => item.sender_role !== "service" || personQuestionMessageKeys?.has(teamMessageRefKey(teamMessageToRef(item))) === !0) ?? [], showAudience = conversation !== null && allMessages.length === 0 && readError === null, [firstVisibleID, setFirstVisibleID] = (0, import_react37.useState)(readingPosition.firstVisibleID), [seenID, setSeenID] = (0, import_react37.useState)(readingPosition.seenID), [following, setFollowing] = (0, import_react37.useState)(readingPosition.following), [hasOffscreenLatest, setHasOffscreenLatest] = (0, import_react37.useState)(
 readingPosition.hasOffscreenLatest ?? !readingPosition.following
-), [fileError, setFileError] = (0, import_react37.useState)(null), [caret, setCaret] = (0, import_react37.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react37.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react37.useState)(), [highlightedID, setHighlightedID] = (0, import_react37.useState)(null), picker = (0, import_react37.useRef)(null), composer = (0, import_react37.useRef)(null), focusedSeq = (0, import_react37.useRef)(0), focusedMsgSeq = (0, import_react37.useRef)(0), sendSeq = (0, import_react37.useRef)(0), followSeqRef = (0, import_react37.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react37.useRef)(null), remembered = (0, import_react37.useRef)(readingPosition), earlierHeight = (0, import_react37.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, seenIndex = seenID === void 0 ? -1 : allMessages.findIndex((item) => item.id === seenID), unseen = seenIndex === -1 ? 0 : allMessages.length - seenIndex - 1, replyName = channelReplyName(allMessages, conversation?.channel, replyTo, personQuestionByRefKey), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
+), [fileError, setFileError] = (0, import_react37.useState)(null), [caret, setCaret] = (0, import_react37.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react37.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react37.useState)(), [highlightedID, setHighlightedID] = (0, import_react37.useState)(null), picker = (0, import_react37.useRef)(null), composer = (0, import_react37.useRef)(null), mentionList = (0, import_react37.useRef)(null), focusedSeq = (0, import_react37.useRef)(0), focusedMsgSeq = (0, import_react37.useRef)(0), sendSeq = (0, import_react37.useRef)(0), followSeqRef = (0, import_react37.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react37.useRef)(null), remembered = (0, import_react37.useRef)(readingPosition), earlierHeight = (0, import_react37.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, seenIndex = seenID === void 0 ? -1 : allMessages.findIndex((item) => item.id === seenID), unseen = seenIndex === -1 ? 0 : allMessages.length - seenIndex - 1, replyName = channelReplyName(allMessages, conversation?.channel, replyTo, personQuestionByRefKey), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
 (0, import_react37.useEffect)(() => {
 active && focusSeq > focusedSeq.current && (composer.current?.focus({ preventScroll: !0 }), focusedSeq.current = focusSeq);
 }, [focusSeq, active]), (0, import_react37.useLayoutEffect)(() => {
@@ -119995,18 +120015,33 @@ detail: "Writes verification tests"
 let workers = roles.filter((role) => role.role === kind);
 if (workers.length !== 1) return [];
 let mention = "@".concat(ROLE_TITLES[kind]);
-return [{ key: workers[0].handle, role: kind, recipient: { to: "team" }, label: mention, insert: mention, detail: "Works on repository readiness" }];
+return [{
+key: workers[0].handle,
+role: kind,
+recipient: { to: "team" },
+label: mention,
+insert: mention,
+detail: kind === "test_repair" ? "Repairs failing tests" : "Removes legacy code"
+}];
 }),
 { key: "all", role: "service", recipient: { to: "team", broadcast: !0 }, label: "@all", insert: "@all", detail: "Notify every active agent" }
 ], textBeforeCaret = words.slice(0, Math.min(caret, words.length)), mentionMatch = /(?:^|[\s([{"'])@([a-zA-Z0-9_·.-]*)$/.exec(textBeforeCaret), mentionAt = mentionMatch === null ? void 0 : textBeforeCaret.length - mentionMatch[1].length - 1, mentionQuery = mentionMatch?.[1].toLowerCase().trim(), matchingMentions = busy || disabled || mentionQuery === void 0 || dismissedMentionAt === mentionAt ? [] : allCandidates.filter((candidate) => candidate.label.toLowerCase().includes(mentionQuery) || candidate.insert.toLowerCase().includes(mentionQuery) || candidate.detail.toLowerCase().includes(mentionQuery)), mentionsOpen = active && matchingMentions.length > 0, firstMentionKey = matchingMentions[0]?.key, selectedMentionIndex = matchingMentions.findIndex((candidate) => candidate.key === activeMentionKey), selectedMention = matchingMentions[selectedMentionIndex];
 (0, import_react37.useLayoutEffect)(() => {
 active && activeMentionKey === null && firstMentionKey !== void 0 && setActiveMentionKey(firstMentionKey);
 }, [active, activeMentionKey, firstMentionKey]);
+function selectMention(index2) {
+let key = matchingMentions[index2].key;
+setActiveMentionKey(key);
+let list2 = mentionList.current, option = list2?.children.item(index2);
+if (!list2 || !option) return;
+let bounds = list2.getBoundingClientRect(), row = option.getBoundingClientRect();
+list2.scrollTop += Math.min(0, row.top - bounds.top) + Math.max(0, row.bottom - bounds.bottom);
+}
 function insertMention(candidate, start2 = mentionAt, end = caret) {
 if (start2 === void 0) return;
 let before = words.slice(0, start2), after = words.slice(end), separator = start2 === words.length && before !== "" && !/\s$/.test(before) ? " " : "", spacer = /^\s/.test(after) ? "" : " ", inserted = "".concat(before).concat(separator).concat(candidate.insert).concat(spacer), nextCaret = inserted.length, chooseRecipient = start2 === 0 && replyTo === void 0 && recipient.to === "team" && !recipient.broadcast;
 onWords(inserted + after, chooseRecipient ? candidate.recipient : void 0), setCaret(nextCaret), setActiveMentionKey(null), setDismissedMentionAt(start2), window.requestAnimationFrame(() => {
-composer.current?.focus(), composer.current?.setSelectionRange(nextCaret, nextCaret);
+composer.current?.focus({ preventScroll: !0 }), composer.current?.setSelectionRange(nextCaret, nextCaret);
 });
 }
 function jumpToLatest(focusLatest) {
@@ -120176,10 +120211,16 @@ event.preventDefault(), submitMessage();
 replyName === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ChannelReplyDraft, { name: replyName, disabled: busy, onCancel: () => {
 onReply(void 0), composer.current?.focus({ preventScroll: !0 });
 } }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "channel-compose-wrap", children: [
-mentionsOpen ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+EditorSuggestions,
+{
+open: mentionsOpen,
+editor: composer,
+onDismiss: () => setDismissedMentionAt(mentionAt),
+list: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 "ul",
 {
+ref: mentionList,
 id: mentionListID,
 className: "channel-mention-menu",
 role: "listbox",
@@ -120203,8 +120244,8 @@ children: [
 candidate.key
 ))
 }
-) : null,
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "channel-compose-bar", children: [
+),
+children: /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "channel-compose-bar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Textarea,
 {
@@ -120234,7 +120275,7 @@ if (mentionsOpen)
 if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 event.preventDefault();
 let down = event.key === "ArrowDown", nextIndex = selectedMentionIndex === -1 ? down ? 0 : matchingMentions.length - 1 : (selectedMentionIndex + (down ? 1 : matchingMentions.length - 1)) % matchingMentions.length;
-setActiveMentionKey(matchingMentions[nextIndex].key);
+selectMention(nextIndex);
 } else selectedMention !== void 0 && (event.key === "Enter" || event.key === "Tab") ? (event.preventDefault(), insertMention(selectedMention)) : event.key === "Escape" && (event.preventDefault(), event.stopPropagation(), setDismissedMentionAt(mentionAt));
 }
 }
@@ -120286,7 +120327,8 @@ busy ? "Sending\u2026" : "Send",
 ] })
 ] })
 ] })
-] }),
+}
+),
 files.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("ul", { className: "brief-files", "aria-label": "Attached files", children: files.map((file2, index2) => /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { children: file2.name }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(

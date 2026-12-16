@@ -2,7 +2,7 @@
 // and Cmd/Ctrl+Enter sending, and exposes terminal access beside its agents.
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  Button, DropdownItem, DropdownMenu, FileInput, Icon, LinkButton, RoleAvatar, Select, Textarea,
+  Button, DropdownItem, DropdownMenu, EditorSuggestions, FileInput, Icon, LinkButton, RoleAvatar, Select, Textarea,
   renderMessageMarkdown, usePresence, type SelectOption,
 } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
@@ -106,6 +106,7 @@ export function ProjectChannel({
   const [highlightedID, setHighlightedID] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
+  const mentionList = useRef<HTMLUListElement>(null);
   const focusedSeq = useRef(0);
   const focusedMsgSeq = useRef(0);
   const sendSeq = useRef(0);
@@ -316,7 +317,14 @@ export function ProjectChannel({
       const workers = roles.filter((role) => role.role === kind);
       if (workers.length !== 1) return [];
       const mention = `@${ROLE_TITLES[kind]}`;
-      return [{ key: workers[0].handle, role: kind, recipient: { to: "team" as const }, label: mention, insert: mention, detail: "Works on repository readiness" }];
+      return [{
+        key: workers[0].handle,
+        role: kind,
+        recipient: { to: "team" as const },
+        label: mention,
+        insert: mention,
+        detail: kind === "test_repair" ? "Repairs failing tests" : "Removes legacy code",
+      }];
     }),
     { key: "all", role: "service", recipient: { to: "team", broadcast: true }, label: "@all", insert: "@all", detail: "Notify every active agent" },
   ];
@@ -344,6 +352,18 @@ export function ProjectChannel({
     }
   }, [active, activeMentionKey, firstMentionKey]);
 
+  // Reveal the keyboard choice within the list without moving the composer or stage.
+  function selectMention(index: number) {
+    const key = matchingMentions[index].key;
+    setActiveMentionKey(key);
+    const list = mentionList.current;
+    const option = list?.children.item(index);
+    if (!list || !option) return;
+    const bounds = list.getBoundingClientRect();
+    const row = option.getBoundingClientRect();
+    list.scrollTop += Math.min(0, row.top - bounds.top) + Math.max(0, row.bottom - bounds.bottom);
+  }
+
   function insertMention(candidate: MentionCandidate, start = mentionAt, end = caret) {
     if (start === undefined) return;
     const before = words.slice(0, start);
@@ -358,7 +378,7 @@ export function ProjectChannel({
     setActiveMentionKey(null);
     setDismissedMentionAt(start);
     window.requestAnimationFrame(() => {
-      composer.current?.focus();
+      composer.current?.focus({ preventScroll: true });
       composer.current?.setSelectionRange(nextCaret, nextCaret);
     });
   }
@@ -604,9 +624,10 @@ export function ProjectChannel({
             composer.current?.focus({ preventScroll: true });
           }} />
         )}
-        <div className="channel-compose-wrap">
-          {mentionsOpen ? (
+        <EditorSuggestions open={mentionsOpen} editor={composer} onDismiss={() => setDismissedMentionAt(mentionAt)}
+          list={(
             <ul
+              ref={mentionList}
               id={mentionListID}
               className="channel-mention-menu"
               role="listbox"
@@ -629,7 +650,7 @@ export function ProjectChannel({
                 </li>
               ))}
             </ul>
-          ) : null}
+          )}>
           <div className="channel-compose-bar">
             <Textarea
               ref={composer}
@@ -668,7 +689,7 @@ export function ProjectChannel({
                   const nextIndex = selectedMentionIndex === -1
                     ? (down ? 0 : matchingMentions.length - 1)
                     : (selectedMentionIndex + (down ? 1 : matchingMentions.length - 1)) % matchingMentions.length;
-                  setActiveMentionKey(matchingMentions[nextIndex].key);
+                  selectMention(nextIndex);
                 } else if (selectedMention !== undefined && (event.key === "Enter" || event.key === "Tab")) {
                   event.preventDefault();
                   insertMention(selectedMention);
@@ -714,7 +735,7 @@ export function ProjectChannel({
               </div>
             </div>
           </div>
-        </div>
+        </EditorSuggestions>
         {files.length > 0 ? (
           <ul className="brief-files" aria-label="Attached files">
             {files.map((file, index) => (
