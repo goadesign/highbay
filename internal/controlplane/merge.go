@@ -776,7 +776,7 @@ func checkMergeOverwrites(ctx context.Context, repo, branch, commit string) (ret
 		return errors.Join(errors.New("Git did not return the prospective merge tree"), err)
 	}
 	paths, err := runGitRead(ctx, repo, "diff-tree", "-r", "--no-renames", "--no-ext-diff", "--no-textconv",
-		"--name-only", "--diff-filter=A", "-z", "HEAD", tree)
+		"--ignore-submodules=none", "--name-only", "--diff-filter=A", "-z", "HEAD", tree)
 	if err != nil || len(paths) == 0 {
 		return err
 	}

@@ -126,6 +126,7 @@ func TestMergeChangeRollsBackSecondGitFailure(t *testing.T) {
 		{name: "conflict", message: "base.txt"},
 		{name: "untracked collision", message: "would be overwritten", untracked: "tests.txt"},
 		{name: "ignored collision", message: "would be overwritten", untracked: "tests.txt"},
+		{name: "ignored submodule collision", message: "would be overwritten", untracked: "library"},
 		{name: "ignored ancestor collision", message: "would be overwritten", untracked: "blocked"},
 		{name: "ignored directory collision", message: "would be overwritten", untracked: "tests.txt/private"},
 		{name: "commit hook", message: "fixture commit hook refused"},
@@ -488,8 +489,8 @@ func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 	switch {
 	case failure == "conflict":
 		shape = "conflict"
-	case failure == "ignored ancestor collision":
-		shape = "ignored ancestor collision"
+	case failure == "ignored ancestor collision" || failure == "ignored submodule collision":
+		shape = failure
 	case strings.HasPrefix(failure, "ignored "):
 		shape = "ignored"
 	}
@@ -549,8 +550,12 @@ func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 		cached.branch = productionBuildGit(t, ws, "branch", "--show-current")
 		require.NoError(t, os.WriteFile(filepath.Join(ws, "base.txt"), []byte("base contents\n"), 0o600))
 		if strings.HasPrefix(shape, "ignored") {
-			require.NoError(t, os.WriteFile(filepath.Join(ws, ".gitignore"), []byte("tests.txt\nblocked\n"), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(ws, ".gitignore"), []byte("tests.txt\nblocked\nlibrary\n"), 0o600))
 			productionBuildGit(t, ws, "add", ".gitignore")
+		}
+		if shape == "ignored submodule collision" {
+			writeTree(t, ws, map[string]string{".gitmodules": "[submodule \"library\"]\n path = library\n ignore = all\n"})
+			productionBuildGit(t, ws, "add", ".gitmodules")
 		}
 		writeTree(t, ws, map[string]string{importguard.InventoryPath: shopInventoryFixture})
 		productionBuildGit(t, ws, "add", "base.txt", importguard.InventoryPath)
@@ -582,6 +587,9 @@ func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 				require.NoError(t, os.WriteFile(filepath.Join(ws, "base.txt"), []byte("test writer content\n"), 0o600))
 			}
 			productionBuildGit(t, ws, "add", "-f", testsPath, "base.txt")
+			if shape == "ignored submodule collision" {
+				productionBuildGit(t, ws, "update-index", "--add", "--cacheinfo", "160000,"+seedBuild.Base+",library")
+			}
 			productionBuildGit(t, ws, "commit", "-m", "Accept written tests")
 			cached.suite = productionBuildGit(t, ws, "rev-parse", "HEAD")
 			seedBuild.TestWriter = testWriterAssignment{State: testsAccepted, Commit: cached.suite, CheckedAt: time.Now().UTC()}

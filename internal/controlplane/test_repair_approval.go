@@ -21,7 +21,7 @@ func (c *ControlPlane) ApproveTestRepair(
 	}
 	c.workspaceMu.Lock()
 	defer c.workspaceMu.Unlock()
-	repair, err := c.admitRepairApproval(ctx, p)
+	repair, resuming, err := c.admitRepairApproval(ctx, p)
 	if err != nil {
 		return nil, err
 	}
@@ -30,7 +30,7 @@ func (c *ControlPlane) ApproveTestRepair(
 	}
 	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeWriteTimeout)
 	defer cancel()
-	merged, err := c.applyTestRepair(work, repair)
+	merged, err := c.applyTestRepair(work, repair, resuming)
 	if err != nil {
 		c.settleRepairMergeError(work, repair, err)
 		return nil, err
@@ -167,65 +167,84 @@ func (c *ControlPlane) requireRepairApproval(ctx context.Context, repair testRep
 	if err := requireCleanRepairWorktree(ctx, worktree); err != nil {
 		return err
 	}
-	paths := make([]string, 0, len(repair.Candidate.ChangedFiles))
-	for _, change := range repair.Candidate.ChangedFiles {
-		if change == nil {
-			continue
-		}
-		if changesModuleBoundary(change.Path, change.Change) {
-			return genhighbay.MakeUnprocessable(fmt.Errorf("this repair adds or edits the module boundary at %q, "+
-				"which a repair may not change; discard it and start again", change.Path))
-		}
-		paths = append(paths, change.Path)
+	return repair.requireReviewedChanges(ctx)
+}
+
+// requireReviewedChanges checks the immutable commit against the review.
+// Git can omit submodule references when a project asks to ignore them.
+func (repair testRepairRecord) requireReviewedChanges(ctx context.Context) error {
+	saved := repair.Candidate.ChangedFiles
+	if len(saved) == 0 {
+		return genhighbay.MakeUnprocessable(errors.New("the candidate lists no changed files; discard it and start again"))
 	}
-	if listed := len(repair.Candidate.ChangedFiles); len(paths) < listed {
+	unreadable := 0
+	for _, change := range saved {
+		if change == nil {
+			unreadable++
+		}
+	}
+	if unreadable != 0 {
 		return genhighbay.MakeUnprocessable(fmt.Errorf(
 			"the saved repair cannot read %d of the %d changed files it lists; discard it and start again",
-			listed-len(paths), listed))
+			unreadable, len(saved)))
 	}
-	file, module, err := separateModulePath(ctx, repair.Repo, repair.Prefix, repair.Target.Commit, paths)
+	actual, err := isolatedCommitChanges(ctx, repair.Repo, repair.Prefix, repair.Target.Commit, repair.Candidate.Commit)
 	if err != nil {
-		return err
+		return reviewedCommitError(err)
 	}
-	if file != "" {
-		return genhighbay.MakeUnprocessable(fmt.Errorf("this repair changes %q in the separate Go module at %q; "+
-			"a repair may change only the selected module, so discard it and start again", file, module))
+	remaining := make(map[string]genhighbay.RepairFileChange, len(actual))
+	for _, change := range actual {
+		remaining[change.Path] = *change
+	}
+	for _, change := range saved {
+		if expected, found := remaining[change.Path]; !found || expected != *change {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"the saved repair entry for %q does not match the checked commit; discard it and start again", change.Path))
+		}
+		delete(remaining, change.Path)
+	}
+	if len(remaining) != 0 {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"the saved repair file list does not match the checked commit; discard it and start again"))
 	}
 	return nil
 }
 
-// admitRepairApproval stores the exact owner's decision before any Git write.
+// admitRepairApproval stores the owner's decision before any Git write.
+// It reports whether the decision was already pending when this request arrived.
 func (c *ControlPlane) admitRepairApproval(
 	ctx context.Context, p *genhighbay.ApproveTestRepairPayload,
-) (testRepairRecord, error) {
+) (testRepairRecord, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	repair, found, err := c.cards.loadTestRepair()
 	if err != nil {
-		return testRepairRecord{}, err
+		return testRepairRecord{}, false, err
 	}
 	if !found || repair.ID != p.RepairID {
-		return testRepairRecord{}, genhighbay.MakeNotFound(errors.New("there is no saved repair with that ID"))
+		return testRepairRecord{}, false, genhighbay.MakeNotFound(errors.New("there is no saved repair with that ID"))
 	}
 	if repair.Candidate == nil || repair.Candidate.Commit != p.CandidateCommit {
-		return testRepairRecord{}, genhighbay.MakeConflict(errors.New("the checked candidate changed; open the repair diff again"))
+		return testRepairRecord{}, false, genhighbay.MakeConflict(errors.New("the checked candidate changed; open the repair diff again"))
 	}
 	if repair.State == "merged" || repair.State == "merging" {
-		return repair, nil
+		return repair, repair.State == "merging", nil
 	}
 	if err := c.requireRepairApproval(ctx, repair); err != nil {
-		return testRepairRecord{}, err
+		return testRepairRecord{}, false, err
 	}
 	repair.State, repair.Message = "merging", ""
 	if err := c.cards.saveTestRepair(repair); err != nil {
-		return testRepairRecord{}, err
+		return testRepairRecord{}, false, err
 	}
-	return repair, nil
+	return repair, false, nil
 }
 
 // applyTestRepair fast-forwards the original branch and seeds the candidate's
 // baseline. A restart after the Git write reuses the exact landed commit.
-func (c *ControlPlane) applyTestRepair(ctx context.Context, repair testRepairRecord) (testRepairRecord, error) {
+func (c *ControlPlane) applyTestRepair(
+	ctx context.Context, repair testRepairRecord, resuming bool,
+) (testRepairRecord, error) {
 	c.mu.RLock()
 	checkRunning := c.activeAdoptionBaseline != ""
 	c.mu.RUnlock()
@@ -243,6 +262,11 @@ func (c *ControlPlane) applyTestRepair(ctx context.Context, repair testRepairRec
 	}
 	if err := c.requireRepairProjectTip(ctx, repair, expected); err != nil {
 		return testRepairRecord{}, err
+	}
+	if resuming && expected != commit {
+		if err := repair.requireReviewedChanges(ctx); err != nil {
+			return testRepairRecord{}, err
+		}
 	}
 	if expected != commit && repair.DependencyFloor != nil {
 		block, err := c.committedModuleFloors(ctx, repair.Repo, repair.Prefix, string(commit))
@@ -364,7 +388,7 @@ func (c *ControlPlane) requireRepairProjectTip(
 
 // requireCleanRepairWorktree refuses local files the repair did not review.
 func requireCleanRepairWorktree(ctx context.Context, path string) error {
-	status, err := runGitRead(ctx, path, "status", "--porcelain", "-z", "--untracked-files=all")
+	status, err := readWorktreeStatus(ctx, path)
 	if err != nil {
 		return err
 	}

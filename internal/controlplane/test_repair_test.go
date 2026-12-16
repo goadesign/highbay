@@ -349,7 +349,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.ErrorContains(t, err, "candidate changed")
 	approval.CandidateCommit = genhighbay.RepositoryCommit(adoptionTestGit(t, worktree, "rev-parse", "HEAD"))
 
-	// A repair checked by an earlier build can list a separate module's file.
+	// A saved review can list a separate module's file the commit never changed.
 	// The approval control and the action refuse it the same way, and the
 	// candidate and its diff stay until the owner discards the repair.
 	cp.mu.Lock()
@@ -363,20 +363,20 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	checked.Candidate = &widened
 	require.NoError(t, cp.cards.saveTestRepair(checked))
 	cp.mu.Unlock()
-	const separateModule = `changes "tools/tool.go" in the separate Go module at "tools"`
+	const mismatch = `entry for "tools/tool.go" does not match the checked commit`
 	widenedView, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	unavailable, ok := widenedView.TestRepair.Approval.AsUnavailable()
 	require.True(t, ok)
-	assert.Contains(t, unavailable.Reason, separateModule)
+	assert.Contains(t, unavailable.Reason, mismatch)
 	assert.Contains(t, unavailable.Reason, "discard it and start again")
 	_, err = cp.ApproveTestRepair(user, approval)
-	require.ErrorContains(t, err, separateModule)
+	require.ErrorContains(t, err, mismatch)
 	_, err = cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{RepairID: started.RepairID})
 	require.NoError(t, err)
 	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
-	// A saved list with an unreadable entry, or with no files, cannot land
-	// either. The page still reads the candidate and explains the refusal.
+	// Missing, malformed or duplicate entries cannot authorize a merge.
+	// The page still reads the candidate and explains the refusal.
 	for _, corrupt := range []struct {
 		files  []*genhighbay.RepairFileChange
 		reason string
@@ -384,11 +384,15 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 		{append(slices.Clone(checkedCandidate.ChangedFiles), nil),
 			fmt.Sprintf("cannot read 1 of the %d changed files", len(checkedCandidate.ChangedFiles)+1)},
 		{[]*genhighbay.RepairFileChange{}, "lists no changed files"},
+		{checkedCandidate.ChangedFiles[1:], "does not match the checked commit"},
+		{append(slices.Clone(checkedCandidate.ChangedFiles), checkedCandidate.ChangedFiles[0]), "does not match the checked commit"},
+		{[]*genhighbay.RepairFileChange{{Path: "../outside.go", Change: "added", Category: "production"}},
+			`entry for "../outside.go" does not match the checked commit`},
 		// An earlier build accepted a new nested module in another letter case.
 		{append(slices.Clone(checkedCandidate.ChangedFiles),
 			&genhighbay.RepairFileChange{Path: "extra/Go.Mod", Change: "added", Category: "manifest"},
 			&genhighbay.RepairFileChange{Path: "extra/new.go", Change: "added", Category: "production"}),
-			`adds or edits the module boundary at "extra/Go.Mod"`},
+			`entry for "extra/Go.Mod" does not match the checked commit`},
 	} {
 		cp.mu.Lock()
 		saved := checkedCandidate
@@ -406,7 +410,21 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 		_, err = cp.ApproveTestRepair(user, approval)
 		require.ErrorContains(t, err, corrupt.reason)
 	}
+	// A restart before Git moved cannot apply an incomplete saved review.
 	cp.mu.Lock()
+	missing := checkedCandidate
+	missing.ChangedFiles = checkedCandidate.ChangedFiles[1:]
+	checked.Candidate, checked.State = &missing, "merging"
+	require.NoError(t, cp.cards.saveTestRepair(checked))
+	cp.mu.Unlock()
+	cp.reconcileRepairWrite(checked)
+	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	cp.mu.Lock()
+	checked, found, err = cp.cards.loadTestRepair()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, genhighbay.TestRepairState("ready_for_approval"), checked.State)
+	assert.Contains(t, checked.Message, "does not match the checked commit")
 	checked.Candidate = &checkedCandidate
 	require.NoError(t, cp.cards.saveTestRepair(checked))
 	cp.mu.Unlock()

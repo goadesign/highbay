@@ -240,6 +240,12 @@ func changedTestModuleFiles(
 	return changed, nil
 }
 
+// readWorktreeStatus includes all untracked files and submodule edits,
+// even when the project's Git settings hide them from ordinary status.
+func readWorktreeStatus(ctx context.Context, repo string) ([]byte, error) {
+	return runGitRead(ctx, repo, "status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none")
+}
+
 // differingTestOutputs compares all additions with the accepted tests in
 // one Git query. Matching files have identical modes and blob IDs. No file
 // in the candidate, including its output record, can grant ownership.
