@@ -11,9 +11,12 @@ import (
 	"fmt"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path"
+	"slices"
 	"strconv"
+	"strings"
 )
 
 type (
@@ -100,6 +103,44 @@ func ScanServiceSources(ctx context.Context, dir string, inventory Inventory) (_
 		return nil, err
 	}
 	return checkServiceSources(ctx, root, newSymlinkChecker(ctx, root), inventory, modules)
+}
+
+// ScanDesignImports checks authored service designs against the placements
+// resolved for a proposal and the packages in its pinned project. It returns
+// every finding the placements decide, such as an import of another service's
+// runtime package or of a module package that is not shared constants. Only
+// generation names the generated packages a service may import, so Build
+// alone reports RuleForeignGenerated. The caller owns source. Inspection
+// errors cannot be treated as reviewed imports.
+func ScanDesignImports(
+	ctx context.Context, authored map[string]string, goMod string,
+	locations map[string]ServiceLocation, source contractSource,
+) ([]SourceFinding, error) {
+	modules, err := parseModuleImports([]byte(goMod), locations, source)
+	if err != nil {
+		return nil, err
+	}
+	var findings []SourceFinding
+	for _, name := range slices.Sorted(maps.Keys(authored)) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		key, local, owned := modules.serviceAt(path.Dir(name))
+		if !owned || !isDesign(local) || slices.ContainsFunc(strings.Split(name, "/"), isSkippedPackageName) {
+			continue
+		}
+		service := Service{ServiceLocation: locations[key]}
+		issues, err := modules.checkServiceImports(name, []byte(authored[name]), key, local, service, false)
+		if err != nil {
+			return nil, err
+		}
+		for _, issue := range issues {
+			if issue.Rule != RuleForeignGenerated {
+				findings = append(findings, issue)
+			}
+		}
+	}
+	return findings, nil
 }
 
 // PartitionSourceFindings splits findings into those matched by a known issue

@@ -8,19 +8,62 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io"
 	"io/fs"
 	"os"
 	"path"
 	"strconv"
 	"strings"
+
+	"github.com/goadesign/highbay/internal/gomod"
 )
 
+type (
+	// contractSource lists direct children without following links and opens
+	// regular files. A missing path wraps fs.ErrNotExist.
+	contractSource interface {
+		FileMode(name string) (fs.FileMode, error)
+		ReadDir(name string) ([]gomod.Entry, error)
+		OpenFile(name string) (io.ReadCloser, error)
+	}
+
+	// localContracts reads service checks' packages under the held module root.
+	localContracts struct{ root *os.Root }
+)
+
+// FileMode reports an entry's own type without following a link.
+func (s localContracts) FileMode(name string) (fs.FileMode, error) {
+	info, err := s.root.Lstat(name)
+	if err != nil {
+		return 0, err
+	}
+	return info.Mode().Type(), nil
+}
+
+// ReadDir lists just the package selected by the import.
+func (s localContracts) ReadDir(dir string) ([]gomod.Entry, error) {
+	entries, err := fs.ReadDir(s.root.FS(), dir)
+	if err != nil {
+		return nil, err
+	}
+	children := make([]gomod.Entry, len(entries))
+	for i, entry := range entries {
+		children[i] = gomod.Entry{Name: entry.Name(), Type: entry.Type()}
+	}
+	return children, nil
+}
+
+// OpenFile streams a file whose directory entry passed the regular file check.
+func (s localContracts) OpenFile(name string) (io.ReadCloser, error) {
+	return s.root.Open(name)
+}
+
 // sharedContract classifies each referenced package once per source check.
-func (m moduleImports) sharedContract(root *os.Root, rel string) (bool, error) {
+func (m moduleImports) sharedContract(rel string) (bool, error) {
 	if shared, known := m.shared[rel]; known {
 		return shared, nil
 	}
-	shared, err := m.inspectContract(root, rel)
+	shared, err := m.inspectContract(rel)
 	if err == nil {
 		m.shared[rel] = shared
 	}
@@ -30,7 +73,7 @@ func (m moduleImports) sharedContract(root *os.Root, rel string) (bool, error) {
 // inspectContract inspects only the imported package. All production variants
 // must qualify, including files Go would skip on this platform. Go still checks
 // types and constant expressions when it builds the selected variant.
-func (m moduleImports) inspectContract(root *os.Root, rel string) (bool, error) {
+func (m moduleImports) inspectContract(rel string) (bool, error) {
 	dir := "."
 	if rel != "" {
 		if !fs.ValidPath(rel) || strings.Contains(rel, "\\") {
@@ -41,21 +84,21 @@ func (m moduleImports) inspectContract(root *os.Root, rel string) (bool, error) 
 			if isSkippedPackageName(strings.ToLower(part)) || isReservedGoDirPath(dir) || m.reserved[strings.ToLower(dir)] {
 				return false, nil
 			}
-			info, err := root.Lstat(dir)
+			mode, err := m.source.FileMode(dir)
 			if errors.Is(err, fs.ErrNotExist) {
 				return false, nil
 			}
 			if err != nil {
 				return false, err
 			}
-			if info.Mode()&fs.ModeSymlink != 0 {
+			if mode&fs.ModeSymlink != 0 {
 				return false, fmt.Errorf("%s is a symbolic link", dir)
 			}
-			if !info.IsDir() {
+			if !mode.IsDir() {
 				return false, nil
 			}
-			if info, err := root.Lstat(path.Join(dir, "go.mod")); err == nil {
-				if !info.Mode().IsRegular() {
+			if mode, err := m.source.FileMode(path.Join(dir, "go.mod")); err == nil {
+				if !mode.IsRegular() {
 					return false, fmt.Errorf("%s/go.mod must be a regular file", dir)
 				}
 				return false, nil
@@ -64,7 +107,7 @@ func (m moduleImports) inspectContract(root *os.Root, rel string) (bool, error) 
 			}
 		}
 	}
-	entries, err := fs.ReadDir(root.FS(), dir)
+	entries, err := m.source.ReadDir(dir)
 	if err != nil {
 		return false, err
 	}
@@ -72,20 +115,24 @@ func (m moduleImports) inspectContract(root *os.Root, rel string) (bool, error) 
 	var pkg string
 	eligible := true
 	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || isSkippedPackageName(name) || !isGoBuildFileName(name) || strings.HasSuffix(name, "_test.go") {
+		name := entry.Name
+		if entry.Type.IsDir() || isSkippedPackageName(name) || !isGoBuildFileName(name) || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
 		source := path.Join(dir, name)
-		if !entry.Type().IsRegular() {
+		if !entry.Type.IsRegular() {
 			return false, fmt.Errorf("%s must be a regular file", source)
 		}
 		if !strings.HasSuffix(name, ".go") {
 			eligible = false
 			continue
 		}
-		data, err := root.ReadFile(source)
+		input, err := m.source.OpenFile(source)
 		if err != nil {
+			return false, err
+		}
+		data, readErr := io.ReadAll(input)
+		if err := errors.Join(readErr, input.Close()); err != nil {
 			return false, err
 		}
 		file, err := parser.ParseFile(token.NewFileSet(), source, data, parser.SkipObjectResolution)
