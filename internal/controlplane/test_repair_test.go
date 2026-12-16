@@ -537,7 +537,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	adoptionTestGit(t, repo, "switch", "-c", "same-tip")
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
 	_, err = cp.StartSavedRepositoryBrief(user, restart)
-	require.ErrorContains(t, err, "check out the migration branch")
+	require.ErrorIs(t, err, errMigrationCheckoutMoved)
 	adoptionTestGit(t, repo, "switch", "main")
 	restarted, err := cp.StartSavedRepositoryBrief(user, restart)
 	require.NoError(t, err)
