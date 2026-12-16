@@ -23,10 +23,11 @@ type AttachGuideRequestBody struct {
 	Client *string `form:"client,omitempty" json:"client,omitempty" xml:"client,omitempty"`
 	// Invoking process and ancestor OS process IDs.
 	AncestorPids []int `form:"ancestor_pids,omitempty" json:"ancestor_pids,omitempty" xml:"ancestor_pids,omitempty"`
-	// Identifies the invoking coding-agent program. The program sends the same
-	// value on every attach_guide call it makes, for example when it attaches
-	// again after the project server restarts, and a new program sends a new
-	// value. A new value ends the Architect's last report as current work.
+	// Identifies the invoking coding-agent program. highbay stdio chooses one
+	// value per process and sends it on its attach_guide call and on every call it
+	// relays. A session attaches once: after the project server restarts, it
+	// reconnects under the same value without attaching. A new value is a new
+	// program and ends the Architect's last report as current work.
 	ProgramID string `form:"program_id" json:"program_id" xml:"program_id"`
 }
 

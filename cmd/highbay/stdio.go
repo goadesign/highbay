@@ -66,8 +66,12 @@ type (
 		// the running server across on-disk binary upgrades.
 		bindManaged func(ctx context.Context) (*stdioRelay, error)
 		// bind returns a relay to the project server for role, given the MCP
-		// client name the agent reported in initialize ("" when unknown).
-		bind func(ctx context.Context, client string) (*stdioRelay, error)
+		// client name the agent reported in initialize ("" when unknown). A
+		// guide's bind attaches and returns reconnect once the attach
+		// succeeded, even when a later step failed, or when the attach's
+		// answer was lost. Every other bind claims nothing and returns no
+		// reconnect.
+		bind func(ctx context.Context, client string) (relay *stdioRelay, reconnect guideReconnect, err error)
 		// binding serializes binds so concurrent first calls share one start
 		// and one guide attachment. Offline guide discovery and requests
 		// that already have a relay proceed independently.
@@ -80,14 +84,20 @@ type (
 		// reconnect after 401 or ECONNREFUSED stays on bindManaged.
 		managed bool
 		// reconnect connects again, after the server stops accepting the
-		// relay, as the guide this session attached as: never by attaching
-		// again, which would take the Architect back from a session that
-		// attached since. It is nil until a guide session attaches, and for
-		// every other session, whose bind claims nothing.
-		reconnect func(ctx context.Context) (*stdioRelay, error)
+		// relay or a bind failed after sending its attach, as the project's
+		// guide under this session's program: never by attaching again,
+		// which would take the Architect from a session that attached since.
+		// It is nil until a guide session's attach succeeds or its answer is
+		// lost, and for every other session, whose bind claims nothing.
+		reconnect guideReconnect
 		// relay is the bound server connection, nil until the first bind.
 		relay *stdioRelay
 	}
+
+	// guideReconnect connects a guide session that sent its attach to the
+	// project server again, as the project's guide under the same program,
+	// without attaching.
+	guideReconnect func(ctx context.Context) (*stdioRelay, error)
 
 	// stdioRelay sends JSON-RPC frames to one project server's /mcp as one
 	// registered agent.
@@ -102,9 +112,6 @@ type (
 		// from another session's. Empty for workers and for a guide Highbay
 		// started, which never attach.
 		program string
-		// reconnect, set only for a guide that attached, connects to the
-		// project again as the same guide and program without attaching.
-		reconnect func(ctx context.Context) (*stdioRelay, error)
 		// http has no overall timeout: each request carries its own context.
 		http *http.Client
 	}
@@ -167,6 +174,9 @@ var (
 	// errStdioServerStopped is a worker's answer when its project server is
 	// not running: only the user starts it.
 	errStdioServerStopped = errors.New("this project's Highbay server is not running; ask the user to run highbay in the project folder, or to reopen Highbay from their project coding agent (/highbay), then call the tool again")
+	// errStdioProjectReplaced is a guide session's answer when the project it
+	// attached to is no longer the one at its folder.
+	errStdioProjectReplaced = errors.New("the Highbay project this session worked in was replaced; ask the user to reopen Highbay from their coding agent (/highbay)")
 	// stdioClientNames maps a word in the MCP clientInfo name to the client
 	// attach_guide accepts.
 	stdioClientNames = []string{"claude", "codex", "antigravity", "cursor", "opencode"}
@@ -249,12 +259,13 @@ func newStdioSessionWithLineage(
 				return bindStdioManagedGuide(ctx, runtime, physical, terminal)
 			}
 		}
-		session.bind = func(ctx context.Context, client string) (*stdioRelay, error) {
+		session.bind = func(ctx context.Context, client string) (*stdioRelay, guideReconnect, error) {
 			return bindStdioGuideWithLineage(ctx, runtime, physical, terminal, client, program, diagnostics, lineage)
 		}
 	} else {
-		session.bind = func(ctx context.Context, _ string) (*stdioRelay, error) {
-			return bindStdioWorker(ctx, runtime, physical, role, folder)
+		session.bind = func(ctx context.Context, _ string) (*stdioRelay, guideReconnect, error) {
+			relay, err := bindStdioWorker(ctx, runtime, physical, role, folder)
+			return relay, nil, err
 		}
 	}
 	return session, nil
@@ -414,8 +425,9 @@ func (s *stdioSession) relayAndBinding() (relay *stdioRelay, managed, attached b
 
 // bindRelay binds the session once at a time: concurrent first calls share
 // one start and one guide attachment. A guide session that attached
-// reconnects as the guide it attached as; every other session binds as it
-// first did, which claims nothing.
+// reconnects as the project's guide, including when its first bind failed
+// after the attach or lost the attach's answer; every other session binds as
+// it first did, which claims nothing.
 func (s *stdioSession) bindRelay(ctx context.Context, managed bool) (*stdioRelay, error) {
 	s.binding.Lock()
 	defer s.binding.Unlock()
@@ -428,26 +440,30 @@ func (s *stdioSession) bindRelay(ctx context.Context, managed bool) (*stdioRelay
 	bindCtx, cancel := context.WithTimeout(ctx, stdioBindTimeout)
 	defer cancel()
 	useManaged := reconnect == nil && (managed || wasManaged) && s.bindManaged != nil
-	var err error
+	var (
+		attached guideReconnect
+		err      error
+	)
 	switch {
 	case reconnect != nil:
 		relay, err = reconnect(bindCtx)
 	case useManaged:
 		relay, err = s.bindManaged(bindCtx)
 	default:
-		relay, err = s.bind(bindCtx, client)
+		relay, attached, err = s.bind(bindCtx, client)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if attached != nil {
+		s.reconnect = attached
 	}
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
 	s.relay = relay
 	if useManaged {
 		s.managed = true
-	} else if reconnect == nil {
-		s.reconnect = relay.reconnect
 	}
-	s.mu.Unlock()
 	return relay, nil
 }
 

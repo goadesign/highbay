@@ -49,7 +49,7 @@ var IdleAgentActivity = Type("IdleAgentActivity", func() {
 
 // ReportedAgentActivity describes a running role known only by its last report.
 var ReportedAgentActivity = Type("ReportedAgentActivity", func() {
-	Description("A role that is not stopped and that Highbay does not see working, shown by the last report Highbay accepted from it. The report is dated history: it claims neither that the agent is still doing that work nor that it stopped. Highbay shows it until it starts a new program for the role, the role's build assignment changes, or the program that made the report completes that turn.")
+	Description("A role that is not stopped and that Highbay does not see working, shown by the last report Highbay accepted from it. The report is dated history: it claims neither that the agent is still doing that work nor that it stopped. Highbay shows it until it starts a new program for the role or the role's build assignment changes. A later turn of the same program does not end it: the program's next report replaces it.")
 	Attribute("last_report", AgentReport)
 	Required("last_report")
 })

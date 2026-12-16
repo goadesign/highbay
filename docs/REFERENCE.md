@@ -1648,9 +1648,10 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   An agent's `state` is `current`, `idle` (only its completed milestone rows
   remain), `reported`, or `stopped`. A `reported` state carries the
   `last_report` of a running role that Highbay does not see working. It
-  stays until Highbay starts a new program for the role, the role's build
-  assignment changes, or the program that made the report completes that
-  turn. A stopped state has a `last_report` with `reported` or `none`. A
+  stays until Highbay starts a new program for the role or the role's build
+  assignment changes; a later turn of the same program does not end it, and
+  that program's next report replaces it. A stopped state has a
+  `last_report` with `reported` or `none`. A
   report carries the saved headline, checklist, timestamp, and its original
   subject. A build report's `assignment` is `current`, `earlier` when Highbay
   has read that the role's assignment changed or its build ended, or
@@ -4451,7 +4452,7 @@ session replaced is refused; see [`attach_guide`](#attach_guide).
 | `not_found` (`404`) | The supplied `change_id` does not match a saved Change Card or brief owned by this caller. |
 | `unprocessable` (`422`) | The supplied `change_id` is not part of this worker's active build. |
 | `team_unavailable` (`503`) | The project team is not configured to accept agent progress updates. |
-| `architect_replaced` (`409`) | Another coding session attached as the Architect after the caller's session, or Highbay started the Architect. Highbay saves nothing; the work continues in the session that now runs the Architect. |
+| `architect_replaced` (`409`) | The caller's session does not run the Architect: another coding session attached after it, Highbay started the Architect, or the session's attach never reached the project server. Highbay saves nothing; the work continues in the session that runs the Architect. |
 
 ### `ask_person`
 
@@ -4528,10 +4529,15 @@ server's management client. The call only reads project team metadata.
 Architect. Send its `client`, `hc_terminal_id`, and `ancestor_pids` when the
 client provides them from a direct Herdr Core session. Every call also sends
 `program_id`, 32 lowercase hexadecimal characters that `highbay stdio`
-chooses once per process. The same session sends the same value each time it
-attaches, for example after the project server restarts, and keeps the
-Architect's last report. Another value is a new program: the last report then
-stops describing current work. `highbay stdio` also sends its `program_id`
+chooses once per process. A session attaches once and keeps the Architect's
+last report: after the project server restarts, `highbay stdio` reconnects it
+under the same `program_id` without attaching. It sends `attach_guide` again
+only after the server refused it. When the answer is lost after the request
+was sent, the server may have saved the attach, so `highbay stdio` connects
+the session as the project's Architect under its `program_id` without
+attaching; its reports count only if that attach was saved and no session
+attached since. Another value is a new program: the last report then stops
+describing current work. `highbay stdio` also sends its `program_id`
 with every call it relays, so the session the new program replaced, even one
 still connected or with a call in flight, can no longer report as the
 Architect ([`report_progress`](#report_progress) refuses it with

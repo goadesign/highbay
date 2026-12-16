@@ -764,7 +764,7 @@ func teamMethods() {
 		Error("not_found", ErrorResult, "The supplied change_id does not match a saved Change Card or brief owned by this caller.")
 		Error("unprocessable", ErrorResult, "The supplied change_id is not part of this worker's active build.")
 		Error("team_unavailable", ErrorResult, "The project team is not configured to accept agent progress updates.")
-		Error("architect_replaced", ErrorResult, "Another coding session attached as the Architect after this one, or Highbay started the Architect, so this session's report would describe work that is no longer the Architect's. Highbay saves nothing; the work continues in the session that now runs the Architect.")
+		Error("architect_replaced", ErrorResult, "This session does not run the Architect: another coding session attached after it, Highbay started the Architect, or this session's attach never reached the project server. Its report would describe work that is not the Architect's, so Highbay saves nothing; the work continues in the session that runs the Architect.")
 		HTTP(func() {
 			POST("/team/progress")
 			Response(StatusOK)

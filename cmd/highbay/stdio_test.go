@@ -143,10 +143,10 @@ func toolNames(t *testing.T, result json.RawMessage) []string {
 }
 
 // failingBind fails the test when a session binds: discovery must not.
-func failingBind(t *testing.T) func(context.Context, string) (*stdioRelay, error) {
-	return func(context.Context, string) (*stdioRelay, error) {
+func failingBind(t *testing.T) func(context.Context, string) (*stdioRelay, guideReconnect, error) {
+	return func(context.Context, string) (*stdioRelay, guideReconnect, error) {
 		t.Error("discovery bound the session")
-		return nil, io.ErrUnexpectedEOF
+		return nil, nil, io.ErrUnexpectedEOF
 	}
 }
 
@@ -308,10 +308,10 @@ func TestStdioRelaysCallsWithTheBoundCredential(t *testing.T) {
 	require.NoError(t, err)
 	var binds []string
 	credentials := []string{"stale", "fresh"}
-	session.bind = func(_ context.Context, client string) (*stdioRelay, error) {
+	session.bind = func(_ context.Context, client string) (*stdioRelay, guideReconnect, error) {
 		binds = append(binds, client)
 		credential := credentials[len(binds)-1]
-		return &stdioRelay{endpoint: server.URL + "/mcp", credential: credential, http: server.Client()}, nil
+		return &stdioRelay{endpoint: server.URL + "/mcp", credential: credential, http: server.Client()}, nil, nil
 	}
 
 	replies := runStdioFrames(t, session,
@@ -336,8 +336,8 @@ func TestStdioRelaysCallsWithTheBoundCredential(t *testing.T) {
 func TestStdioReportsABindFailureToTheAgent(t *testing.T) {
 	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
 	require.NoError(t, err)
-	session.bind = func(context.Context, string) (*stdioRelay, error) {
-		return nil, errStdioServerStopped
+	session.bind = func(context.Context, string) (*stdioRelay, guideReconnect, error) {
+		return nil, nil, errStdioServerStopped
 	}
 	reply := runStdioFrames(t, session, `{"jsonrpc":"2.0","id":"a","method":"resources/read","params":{"uri":"highbay://golden-path"}}`)[`"a"`]
 	require.NotNil(t, reply.Error)
@@ -362,8 +362,8 @@ func TestStdioCancelledRequestGetsNoReply(t *testing.T) {
 	defer cancel()
 	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
 	require.NoError(t, err)
-	session.bind = func(context.Context, string) (*stdioRelay, error) {
-		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: server.Client()}, nil
+	session.bind = func(context.Context, string) (*stdioRelay, guideReconnect, error) {
+		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: server.Client()}, nil, nil
 	}
 
 	in, input := io.Pipe()
@@ -413,8 +413,8 @@ func TestStdioEOFDisconnectsWaitingTestWriter(t *testing.T) {
 	defer cancel()
 	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
 	require.NoError(t, err)
-	session.bind = func(context.Context, string) (*stdioRelay, error) {
-		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: server.Client()}, nil
+	session.bind = func(context.Context, string) (*stdioRelay, guideReconnect, error) {
+		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: server.Client()}, nil, nil
 	}
 
 	in, input := io.Pipe()
@@ -451,10 +451,10 @@ func TestStdioDiscoveryAnswersWhileTheFirstCallBinds(t *testing.T) {
 	require.NoError(t, err)
 	binding := make(chan struct{})
 	release := make(chan struct{})
-	session.bind = func(context.Context, string) (*stdioRelay, error) {
+	session.bind = func(context.Context, string) (*stdioRelay, guideReconnect, error) {
 		close(binding)
 		<-release
-		return nil, errStdioServerStopped
+		return nil, nil, errStdioServerStopped
 	}
 	in, input := io.Pipe()
 	out := &stdioLockedWriter{w: &bytes.Buffer{}}
@@ -1039,8 +1039,8 @@ func TestStdioForwardsProgressAheadOfTheResponse(t *testing.T) {
 	defer server.Close()
 	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
 	require.NoError(t, err)
-	session.bind = func(context.Context, string) (*stdioRelay, error) {
-		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: &http.Client{}}, nil
+	session.bind = func(context.Context, string) (*stdioRelay, guideReconnect, error) {
+		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: &http.Client{}}, nil, nil
 	}
 	// The client reads the relay's output line by line while the call runs.
 	connection, done := openStdioTestConnection(t, session)
@@ -1118,9 +1118,9 @@ func TestStdioRetriesOnlyRequestsTheServerNeverRan(t *testing.T) {
 			session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
 			require.NoError(t, err)
 			binds := 0
-			session.bind = func(context.Context, string) (*stdioRelay, error) {
+			session.bind = func(context.Context, string) (*stdioRelay, guideReconnect, error) {
 				binds++
-				return &stdioRelay{endpoint: c.endpoints[binds-1], credential: "c", http: &http.Client{}}, nil
+				return &stdioRelay{endpoint: c.endpoints[binds-1], credential: "c", http: &http.Client{}}, nil, nil
 			}
 			reply := runStdioFrames(t, session, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"verify_change","arguments":{}}}`)["1"]
 			assert.Equal(t, c.binds, binds)
@@ -1264,20 +1264,15 @@ func TestStdioAttachedGuideReconnectsWithoutAttaching(t *testing.T) {
 		managedBinds.Add(1)
 		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: server.Client()}, nil
 	}
-	var reconnect func(context.Context) (*stdioRelay, error)
-	reconnect = func(context.Context) (*stdioRelay, error) {
+	reconnect := func(context.Context) (*stdioRelay, error) {
 		if reconnects.Add(1) == 1 {
 			return nil, errors.New("the project server is restarting")
 		}
-		return &stdioRelay{
-			endpoint: server.URL + "/mcp", credential: "c", program: "p", reconnect: reconnect, http: server.Client(),
-		}, nil
+		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", program: "p", http: server.Client()}, nil
 	}
-	session.bind = func(context.Context, string) (*stdioRelay, error) {
+	session.bind = func(context.Context, string) (*stdioRelay, guideReconnect, error) {
 		attaches.Add(1)
-		return &stdioRelay{
-			endpoint: server.URL + "/mcp", credential: "c", program: "p", reconnect: reconnect, http: server.Client(),
-		}, nil
+		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", program: "p", http: server.Client()}, reconnect, nil
 	}
 
 	reply := runStdioFrames(t, session, stdioCall(1, "list_changes"))["1"]

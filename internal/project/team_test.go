@@ -43,6 +43,9 @@ type (
 		// dialErr, when set, fails every dial; callErr fails every call on
 		// an open connection; runErr fails only Run.
 		dialErr, callErr, runErr error
+		// onRun, when set, runs at the start of each Run, outside the lock,
+		// as work that happens while Herdr Core starts a terminal.
+		onRun func()
 		// updates carries changes to the current subscriber.
 		updates chan hc.StreamUpdate
 		// done is closed to end the current connection.
@@ -269,6 +272,12 @@ func (f *fakeCore) record(address string) (hc.Terminal, bool) {
 }
 
 func (f *fakeCore) Run(_ context.Context, req hc.RunRequest) (hc.Terminal, error) {
+	f.mu.Lock()
+	onRun := f.onRun
+	f.mu.Unlock()
+	if onRun != nil {
+		onRun()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.callErr != nil {

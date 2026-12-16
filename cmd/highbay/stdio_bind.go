@@ -50,10 +50,15 @@ func stdioWorkerRole(dir string) (controlplane.CallerKind, string) {
 // hands it this process's model provider settings, attaches the agent program
 // identified by program as the project's guide (labeling its herdr-core
 // terminal when it runs in one) and returns a relay with the guide's
-// credential. The relay reconnects without attaching again.
+// credential. It returns reconnect once the attach succeeded, also when a
+// later step fails, and when the attach's answer was lost: the server may
+// have saved that attach, or may still save it. The session connects again
+// through reconnect and never attaches again, so a session that attached
+// since keeps the Architect. A refused attach saved nothing and returns no
+// reconnect, so the session's next call attaches again.
 func bindStdioGuide(
 	ctx context.Context, runtime projectRuntime, dir, terminal, client, program string, diagnostics io.Writer,
-) (*stdioRelay, error) {
+) (*stdioRelay, guideReconnect, error) {
 	return bindStdioGuideWithLineage(ctx, runtime, dir, terminal, client, program, diagnostics,
 		defaultStdioLineageInspector())
 }
@@ -63,53 +68,62 @@ func bindStdioGuide(
 func bindStdioGuideWithLineage(
 	ctx context.Context, runtime projectRuntime, dir, terminal, client, program string, diagnostics io.Writer,
 	lineage stdioLineageInspector,
-) (*stdioRelay, error) {
+) (*stdioRelay, guideReconnect, error) {
 	state, management, err := openStdioGuideProject(ctx, runtime, dir, diagnostics)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	projectID := state.Record.ID
+	reconnect := func(ctx context.Context) (*stdioRelay, error) {
+		return reconnectStdioGuide(ctx, runtime, dir, projectID, program, diagnostics)
 	}
 	payload := lineage.attachPayload(ctx, terminal, client, program)
 	attached, err := management.AttachGuide(ctx, payload)
 	if err != nil {
-		return nil, fmt.Errorf("attach this agent as the project's guide: %w", err)
+		err = fmt.Errorf("attach this agent as the project's guide: %w", err)
+		if unanswered := new(unansweredCall); errors.As(err, &unanswered) {
+			return nil, reconnect, err
+		}
+		return nil, nil, err
 	}
 	relay, err := connectStdioGuide(ctx, state, attached.Handle, program, diagnostics)
 	if err != nil {
-		return nil, err
+		return nil, reconnect, err
 	}
-	projectID, handle := state.Record.ID, attached.Handle
-	relay.reconnect = func(ctx context.Context) (*stdioRelay, error) {
-		return reconnectStdioGuide(ctx, runtime, dir, projectID, handle, program, diagnostics)
-	}
-	return relay, nil
+	return relay, reconnect, nil
 }
 
-// reconnectStdioGuide connects a guide session that attached earlier to its
-// project's server again, after the server stopped accepting its relay, for
-// example after a restart or a credential change. It starts the server when
-// needed and hands over model settings as the first bind does, then reads
-// the guide's current credential. It never attaches: a session attaches
-// once, so one that another session replaced since cannot take the
-// Architect back by reconnecting, and its reports stay refused. A project
-// that was replaced by another one at dir is an error.
+// reconnectStdioGuide connects a guide session that sent its attach to the
+// project with ID projectID again, as the project's registered guide under
+// its own program, for example after a restart or a credential change. It
+// never attaches: a session attaches once, so one that another session
+// replaced since, or whose lost attach never reached the server, cannot take
+// the Architect by reconnecting, and its reports stay refused. It finds the
+// project at dir without writing anything, and refuses one that replaced the
+// session's project before it initializes or starts it. Otherwise it starts
+// the server when needed and hands over model settings as the first bind
+// does, then reads the guide's current credential.
 func reconnectStdioGuide(
-	ctx context.Context, runtime projectRuntime, dir, projectID, handle, program string, diagnostics io.Writer,
+	ctx context.Context, runtime projectRuntime, dir, projectID, program string, diagnostics io.Writer,
 ) (*stdioRelay, error) {
-	state, _, err := openStdioGuideProject(ctx, runtime, dir, diagnostics)
+	if err := runtime.preflight(false); err != nil {
+		return nil, err
+	}
+	state, err := findStdioProject(runtime, dir, errStdioProjectReplaced)
 	if err != nil {
 		return nil, err
 	}
 	if state.Record.ID != projectID {
-		return nil, errors.New("the Highbay project this session worked in was replaced; ask the user to reopen Highbay from their coding agent (/highbay)")
+		return nil, errStdioProjectReplaced
 	}
-	relay, err := connectStdioGuide(ctx, state, handle, program, diagnostics)
-	if err != nil {
+	handle, found := registeredGuide(state)
+	if !found {
+		return nil, errors.New("this project has no Architect registered, so this session cannot connect as its Architect; ask the user to restart this coding session so it attaches again")
+	}
+	if _, _, err := runtime.attachProject(ctx, state, nil); err != nil {
 		return nil, err
 	}
-	relay.reconnect = func(ctx context.Context) (*stdioRelay, error) {
-		return reconnectStdioGuide(ctx, runtime, dir, projectID, handle, program, diagnostics)
-	}
-	return relay, nil
+	return connectStdioGuide(ctx, state, handle, program, diagnostics)
 }
 
 // openStdioGuideProject checks the host, then starts or attaches to the
@@ -157,6 +171,27 @@ func connectStdioGuide(
 func discoverRunningStdioProject(
 	ctx context.Context, runtime projectRuntime, dir string, missingErr error,
 ) (*project.State, error) {
+	state, err := findStdioProject(runtime, dir, missingErr)
+	if err != nil {
+		return nil, err
+	}
+	inUse, err := controlplane.CardStoreInUse(state.CardsDir())
+	if err != nil {
+		return nil, err
+	}
+	if !inUse {
+		return nil, errStdioServerStopped
+	}
+	if _, err := confirmProject(ctx, state, projectClient(state)); err != nil {
+		return nil, fmt.Errorf("%s: %w", projectHolder(state), err)
+	}
+	return state, nil
+}
+
+// findStdioProject reads the nearest initialized project at or above dir
+// without creating or changing any file, and returns missingErr when there is
+// none.
+func findStdioProject(runtime projectRuntime, dir string, missingErr error) (*project.State, error) {
 	root, err := runtime.operatorRootCandidate(dir)
 	if err != nil {
 		return nil, err
@@ -173,17 +208,18 @@ func discoverRunningStdioProject(
 	if state.Record.ID == "" {
 		return nil, missingErr
 	}
-	inUse, err := controlplane.CardStoreInUse(state.CardsDir())
-	if err != nil {
-		return nil, err
-	}
-	if !inUse {
-		return nil, errStdioServerStopped
-	}
-	if _, err := confirmProject(ctx, state, projectClient(state)); err != nil {
-		return nil, fmt.Errorf("%s: %w", projectHolder(state), err)
-	}
 	return state, nil
+}
+
+// registeredGuide returns the handle of the guide registered in state's
+// project. A project registers at most one guide.
+func registeredGuide(state *project.State) (string, bool) {
+	for handle, agent := range state.Record.Agents {
+		if agent.Role == string(controlplane.CallerGuide) {
+			return handle, true
+		}
+	}
+	return "", false
 }
 
 // managedGuideRegistered reports read-only whether terminal matches the

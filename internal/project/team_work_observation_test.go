@@ -321,13 +321,15 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 	// Highbay's own start of the handle ends every earlier report for good.
 	// The new program's first report, made before Highbay sees it start or
 	// restart, is the role's dated last report, never the old one.
-	require.NoError(t, reopened.forgetPreviousProgram(role, "codex"))
+	_, err = reopened.forgetPreviousProgram(role, "codex")
+	require.NoError(t, err)
 	_, history = shown(reopened)
 	assert.Nil(t, history, "the new program shows no earlier report")
 	report(reopened, "Starting over")
 	observe(reopened, hc.Event{Terminal: "t1", Change: hc.Restarted{Terminal: unreported(44)}})
 	dated(reopened, "unknown", "Starting over", "the report came before the restart was applied")
-	require.NoError(t, reopened.forgetPreviousProgram(role, "codex"))
+	_, err = reopened.forgetPreviousProgram(role, "codex")
+	require.NoError(t, err)
 	in = "t2"
 	require.NoError(t, reopened.state.bindAgentSession(handle, in))
 	observe(reopened, hc.Event{Terminal: "t1", Change: hc.Removed{}})

@@ -593,13 +593,15 @@ func (s *Server) checkRoleFolder(ctx context.Context, role teamRole) error {
 // report, and a coding session that attached earlier can no longer report.
 // A start calls it before the new program holds a way to report. The new
 // program is saved before the step is cleared, so a session that attached
-// earlier can no longer publish a step once it is cleared.
-func (s *Server) forgetPreviousProgram(role teamRole, client string) error {
-	if err := s.state.startProgram(role.Handle, client); err != nil {
-		return err
+// earlier can no longer publish a step once it is cleared. It returns the
+// saved transition, which a launch Herdr Core refuses undoes.
+func (s *Server) forgetPreviousProgram(role teamRole, client string) (programStart, error) {
+	start, err := s.state.startProgram(role.Handle, client)
+	if err != nil {
+		return programStart{}, err
 	}
 	s.team.observed.clearWorkerActivity(role)
-	return nil
+	return start, nil
 }
 
 // runRole starts a verified role in a new terminal. Callers own the previous
@@ -644,7 +646,8 @@ func (s *Server) runRole(
 			}
 		}()
 	}
-	if err := s.forgetPreviousProgram(role, choice.Client); err != nil {
+	start, err := s.forgetPreviousProgram(role, choice.Client)
+	if err != nil {
 		return userTeamError(stateUnavailable(ctx, "release_report", s.recordWriteFailure(err)))
 	}
 	var observedAddress string
@@ -667,6 +670,13 @@ func (s *Server) runRole(
 	})
 	if err != nil {
 		trace.SpanFromContext(ctx).SetAttributes(attribute.String("team.role", role.Role))
+		// Herdr Core answered with a refusal, so no new program runs and the
+		// previous one keeps reporting. Any other failure may have started it.
+		if refused := new(hc.KindError); errors.As(err, &refused) {
+			if undoErr := s.state.undoProgramStart(start); undoErr != nil {
+				return userTeamError(stateUnavailable(ctx, "restore_report", s.recordWriteFailure(undoErr)))
+			}
+		}
 		return userTeamError(teamUnavailable(ctx, "run_terminal", "hc"))
 	}
 	trace.SpanFromContext(ctx).AddEvent("agent.terminal_started",

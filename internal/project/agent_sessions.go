@@ -41,6 +41,12 @@ type (
 		handle  string
 		role    string
 	}
+	// programStart is one startProgram transition for the role with handle:
+	// the session it replaced and the session it saved.
+	programStart struct {
+		handle        string
+		before, after managedAgentSession
+	}
 )
 
 // managedSessionsName is private to the project server and its stop commands.
@@ -196,13 +202,38 @@ func (s *State) retireManagedBindingLocked(handle string, agent agentRecord) err
 }
 
 // startProgram records that Highbay is starting a new program for handle
-// from client, so the last report stops describing current work. The report
-// stays the stopped role's last report. Starts call it before the new
-// program can report.
-func (s *State) startProgram(handle, client string) error {
+// from client, so the last report stops describing current work and an
+// attached session can no longer report. The report stays the stopped role's
+// last report. Starts call it before the new program can report, and pass
+// the returned transition to undoProgramStart when Herdr Core refuses the
+// launch.
+func (s *State) startProgram(handle, client string) (programStart, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.newProgramLocked(handle, managedAgentSession{Client: client})
+	before := s.sessions[handle]
+	if err := s.newProgramLocked(handle, managedAgentSession{Client: client}); err != nil {
+		return programStart{}, err
+	}
+	return programStart{handle: handle, before: before, after: s.sessions[handle]}, nil
+}
+
+// undoProgramStart gives the role back what start replaced, after Herdr Core
+// refused the launch start prepared: the attached session, its terminal and
+// client, and its last report unless a report replaced it since.
+// The caller holds the team lock from startProgram on, so no other start or
+// attachment saved in between. A report did not wait for that lock, and it
+// stays, as does the role's managed terminal binding.
+func (s *State) undoProgramStart(start programStart) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	session := s.sessions[start.handle]
+	session.AttachedProgram = start.before.AttachedProgram
+	session.AttachedTerminal = start.before.AttachedTerminal
+	session.Client = start.before.Client
+	if session.LastReport == start.after.LastReport {
+		session.LastReport = start.before.LastReport
+	}
+	return s.saveManagedSessionLocked(start.handle, session)
 }
 
 // attachProgram records that the coding session identified by program

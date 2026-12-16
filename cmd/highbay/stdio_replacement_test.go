@@ -1,9 +1,11 @@
-// This test follows two coding sessions that attach as the Architect through
-// `highbay stdio`, across a project server restart.
+// These tests follow coding sessions that attach as the Architect through
+// `highbay stdio`, across lost answers, project server restarts and a project
+// replaced in their folder.
 package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net"
@@ -13,13 +15,16 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
 	genprojecthttp "github.com/goadesign/highbay/gen/http/project/server"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
@@ -27,11 +32,22 @@ import (
 	mcpruntime "goa.design/goa-ai/runtime/mcp"
 )
 
+// Each attach_guide answer the replacement test's project server gives: sent;
+// lost with the connection before the server receives the request; or, after
+// the server saved the attach, a success answer that arrives unreadable.
+const (
+	answerAttach int32 = iota
+	loseAttachBeforeSave
+	loseAttachAfterSave
+)
+
 // TestStdioArchitectReplacementSurvivesAServerRestart checks that a session
-// attaches as the Architect only on its first bind. After the server
-// restarts, each session finds the project again under its own program, only
-// the session that attached last can report progress, and reads keep working
-// for the session it replaced.
+// sends attach_guide at most once, unless the server refused it: also when its
+// bind fails after the attach succeeded, and when the attach's answer is lost
+// before or after the server saved it. After the server restarts, each
+// session finds the project again under its own program, only the session
+// that attached last can report progress, and reads keep working for the
+// sessions it replaced.
 func TestStdioArchitectReplacementSurvivesAServerRestart(t *testing.T) {
 	isolateServeWorkspace(t)
 	workspace, err := abspath.Eval(t.TempDir())
@@ -42,6 +58,11 @@ func TestStdioArchitectReplacementSurvivesAServerRestart(t *testing.T) {
 	// and relayed the program header of each relayed MCP call.
 	var attaches, relayed []string
 	var mu sync.Mutex
+	// failHandOver makes the next model settings hand-over fail, as a server
+	// that stops between a session's attach and the rest of its bind does.
+	var failHandOver atomic.Bool
+	// loseAttach makes the next attach_guide lose its answer.
+	var loseAttach atomic.Int32
 	attached := func() []string {
 		mu.Lock()
 		defer mu.Unlock()
@@ -55,6 +76,10 @@ func TestStdioArchitectReplacementSurvivesAServerRestart(t *testing.T) {
 	}
 	record := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == genhighbayhttp.HandOverModelSettingsHighbayPath() && failHandOver.CompareAndSwap(true, false) {
+				http.Error(w, "the project server is stopping", http.StatusServiceUnavailable)
+				return
+			}
 			if r.URL.Path == "/mcp" {
 				mu.Lock()
 				relayed = append(relayed, r.Header.Get(project.ProgramHeader))
@@ -71,6 +96,17 @@ func TestStdioArchitectReplacementSurvivesAServerRestart(t *testing.T) {
 				attaches = append(attaches, payload.ProgramID)
 				mu.Unlock()
 				r.Body = io.NopCloser(bytes.NewReader(body))
+				switch loseAttach.Swap(answerAttach) {
+				case loseAttachBeforeSave:
+					dropConnection(t, w)
+					return
+				case loseAttachAfterSave:
+					next.ServeHTTP(httptest.NewRecorder(), r)
+					w.Header().Set("Content-Type", "application/json")
+					_, err := io.WriteString(w, `{"team":`)
+					assert.NoError(t, err)
+					return
+				}
 			}
 			next.ServeHTTP(w, r)
 		})
@@ -78,46 +114,39 @@ func TestStdioArchitectReplacementSurvivesAServerRestart(t *testing.T) {
 	_, stop := serveRestartableProject(t, state, workspace, record)
 	runtime := testProjectRuntime()
 	runtime.preflight = func(bool) error { return nil }
-	// Every editor is outside Herdr Core: its ancestry contains no terminal process.
-	editorLineage := stdioLineageInspector{selfPID: func() int { return 0 }}
-	editor := func(client string) *stdioSession {
-		session, err := newStdioSessionWithLineage(runtime, workspace, "", io.Discard, editorLineage)
-		require.NoError(t, err)
-		reply := runStdioFrames(t, session, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{`+
-			`"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"`+client+`","version":"1"}}}`)["1"]
-		require.Nil(t, reply.Error)
-		return session
-	}
-	id := 100
-	call := func(session *stdioSession, name, arguments string) stdioReply {
-		id++
-		return runStdioFrames(t, session, stdioRequest(id, "tools/call",
-			`"name":"`+name+`","arguments":`+arguments, mcpruntime.ProtocolVersion))[strconv.Itoa(id)]
-	}
-	reads := func(session *stdioSession, step string) {
-		t.Helper()
-		reply := call(session, "list_changes", "{}")
-		require.Nil(t, reply.Error, "%s: %s", step, reply.Result)
-		assert.NotContains(t, string(reply.Result), `"isError":true`, step)
-	}
-	report := func(session *stdioSession, headline string) string {
-		reply := call(session, "report_progress", `{"stage":"designing","headline":"`+headline+`"}`)
-		if reply.Error != nil {
-			return reply.Error.Message
-		}
-		return string(reply.Result)
-	}
+	editors := &stdioEditors{t: t, runtime: runtime, workspace: workspace}
+	editor, call, reads, report := editors.open, editors.call, editors.reads, editors.report
 	const replaced = "Another session now runs this project's Architect"
 
-	// 1-2. Each editor attaches once, under its own program.
+	// 0. Z's first attach is lost before the server receives it, while the
+	// project has no Architect. Z never attaches on a later call: its attach
+	// may still arrive.
+	z := editor("claude-code")
+	loseAttach.Store(loseAttachBeforeSave)
+	lost := call(z, "list_changes", "{}")
+	require.NotNil(t, lost.Error, "Z's attach got no answer: %s", lost.Result)
+	unregistered := call(z, "list_changes", "{}")
+	require.NotNil(t, unregistered.Error, "Z cannot connect as an Architect nobody registered: %s", unregistered.Result)
+	assert.Contains(t, unregistered.Error.Message, "no Architect registered")
+	require.Len(t, attached(), 1, "Z does not attach again")
+
+	// 1. A attaches, then the rest of its first bind fails.
 	a := editor("claude-code")
-	reads(a, "A reads")
-	require.Len(t, attached(), 1)
+	failHandOver.Store(true)
+	unbound := call(a, "list_changes", "{}")
+	require.NotNil(t, unbound.Error, "A's bind failed after it attached: %s", unbound.Result)
+	require.Len(t, attached(), 2)
+
+	// 2. B attaches while A has no connection.
 	b := editor("codex")
 	reads(b, "B reads")
-	require.Len(t, attached(), 2)
-	programA, programB := attached()[0], attached()[1]
+	require.Len(t, attached(), 3)
+	programA, programB := attached()[1], attached()[2]
 	assert.NotEqual(t, programA, programB, "another session is another program")
+
+	// A connects again as the project's guide, without attaching.
+	reads(a, "A reads after its first bind failed")
+	assert.Len(t, attached(), 3, "a bind that failed after attaching does not attach again")
 
 	// 3-4. Only the session that attached last reports; the other still reads.
 	assert.NotContains(t, report(b, "B drafting"), replaced)
@@ -133,13 +162,13 @@ func TestStdioArchitectReplacementSurvivesAServerRestart(t *testing.T) {
 
 	// 6. A finds the project again without attaching, under its own program.
 	reads(a, "A reads after the restart")
-	assert.Len(t, attached(), 2, "binding again after a restart does not attach")
+	assert.Len(t, attached(), 3, "binding again after a restart does not attach")
 	assert.Equal(t, programA, lastRelayed(), "A's calls keep A's program")
 
 	// 7. B still runs the Architect.
 	assert.Contains(t, report(a, "A after restart"), replaced)
 	assert.NotContains(t, report(b, "B after restart"), replaced)
-	assert.Len(t, attached(), 2)
+	assert.Len(t, attached(), 3)
 
 	// 8. The restarted server shows B's report, current or last, and client.
 	team, err := restarted.ReadWorkspaceTeam(t.Context())
@@ -159,9 +188,150 @@ func TestStdioArchitectReplacementSurvivesAServerRestart(t *testing.T) {
 	// 9. A third editor attaching replaces B.
 	c := editor("codex")
 	reads(c, "C reads")
-	require.Len(t, attached(), 3)
+	require.Len(t, attached(), 4)
 	assert.NotContains(t, report(c, "C drafting"), replaced)
 	assert.Contains(t, report(b, "B after C attached"), replaced)
+
+	// 10. The server saves D's attach, but its answer is lost. D connects
+	// again without attaching and, as nobody attached since, runs the
+	// Architect. Then E attaches and D's next call does not take it back.
+	d := editor("claude-code")
+	loseAttach.Store(loseAttachAfterSave)
+	lost = call(d, "list_changes", "{}")
+	require.NotNil(t, lost.Error, "D's attach got no answer: %s", lost.Result)
+	require.Len(t, attached(), 5)
+	reads(d, "D reads after its lost answer")
+	assert.NotContains(t, report(d, "D drafting"), replaced, "D's lost attach was saved")
+	assert.Contains(t, report(c, "C after D attached"), replaced)
+	e := editor("codex")
+	reads(e, "E reads")
+	require.Len(t, attached(), 6)
+	reads(d, "D reads after E attached")
+	assert.Contains(t, report(d, "D after E attached"), replaced)
+	assert.NotContains(t, report(e, "E drafting"), replaced)
+
+	// 11. F's attach is lost before the server receives it, while E runs the
+	// Architect. F connects as the project's guide under its own program,
+	// without attaching, and E keeps the Architect.
+	f := editor("claude-code")
+	loseAttach.Store(loseAttachBeforeSave)
+	lost = call(f, "list_changes", "{}")
+	require.NotNil(t, lost.Error, "F's attach got no answer: %s", lost.Result)
+	reads(f, "F reads after its lost request")
+	assert.Contains(t, report(f, "F drafting"), replaced)
+	assert.NotContains(t, report(e, "E after F's lost attach"), replaced)
+	assert.Len(t, attached(), 7, "neither D nor F attaches again")
+}
+
+// TestStdioGuideReconnectsOnlyToItsOwnProject checks that a guide session
+// whose project server stopped starts its own project again, and that it
+// refuses a project that replaced its own in the same folder before it
+// initializes or starts that project.
+func TestStdioGuideReconnectsOnlyToItsOwnProject(t *testing.T) {
+	isolateServeWorkspace(t)
+	workspace, err := abspath.Eval(t.TempDir())
+	require.NoError(t, err)
+	state, err := fixtureProjectState(workspace)
+	require.NoError(t, err)
+	unwrapped := func(next http.Handler) http.Handler { return next }
+	_, stop := serveRestartableProject(t, state, workspace, unwrapped)
+	runtime := testProjectRuntime()
+	runtime.preflight = func(bool) error { return nil }
+	// launches counts the project servers the session starts.
+	var launches int
+	runtime.startTerminal = func(context.Context, *project.State) (string, error) {
+		launches++
+		_, stop = serveRestartableProject(t, state, workspace, unwrapped)
+		return "t-project", nil
+	}
+	runtime.waitTerminal = func(ctx context.Context, _ string) (bool, error) {
+		<-ctx.Done()
+		return false, nil
+	}
+	editors := &stdioEditors{t: t, runtime: runtime, workspace: workspace}
+	a := editors.open("claude-code")
+	editors.reads(a, "A reads")
+
+	// A's project server stops. A's next call starts it again and reconnects.
+	stop()
+	editors.reads(a, "A reads after starting its project again")
+	assert.Equal(t, 1, launches)
+
+	// Another project replaces A's in the same folder while the server is
+	// stopped: A neither initializes nor starts it.
+	stop()
+	recordFile := filepath.Join(state.Dir, "project.json")
+	saved, err := os.ReadFile(recordFile)
+	require.NoError(t, err)
+	var record map[string]any
+	require.NoError(t, json.Unmarshal(saved, &record))
+	record["id"] = strings.Repeat("ab", 32)
+	replacement, err := json.Marshal(record)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(recordFile, replacement, 0o600))
+	refused := editors.call(a, "list_changes", "{}")
+	require.NotNil(t, refused.Error, "A's project was replaced: %s", refused.Result)
+	assert.Contains(t, refused.Error.Message, "was replaced")
+	assert.Equal(t, 1, launches, "A starts no server for the replacement")
+	unchanged, err := os.ReadFile(recordFile)
+	require.NoError(t, err)
+	assert.Equal(t, replacement, unchanged, "A does not initialize the replacement")
+}
+
+// stdioEditors opens coding sessions that run `highbay stdio` from an editor
+// outside Herdr Core in workspace, and calls Highbay tools through them.
+type stdioEditors struct {
+	t         *testing.T
+	runtime   projectRuntime
+	workspace string
+	// id numbers each MCP request.
+	id int
+}
+
+// open starts a session whose MCP client reports itself as client.
+func (e *stdioEditors) open(client string) *stdioSession {
+	// The editor's ancestry contains no terminal process.
+	lineage := stdioLineageInspector{selfPID: func() int { return 0 }}
+	session, err := newStdioSessionWithLineage(e.runtime, e.workspace, "", io.Discard, lineage)
+	require.NoError(e.t, err)
+	reply := runStdioFrames(e.t, session, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{`+
+		`"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"`+client+`","version":"1"}}}`)["1"]
+	require.Nil(e.t, reply.Error)
+	return session
+}
+
+// call calls the Highbay tool name with arguments through session.
+func (e *stdioEditors) call(session *stdioSession, name, arguments string) stdioReply {
+	e.id++
+	return runStdioFrames(e.t, session, stdioRequest(e.id+100, "tools/call",
+		`"name":"`+name+`","arguments":`+arguments, mcpruntime.ProtocolVersion))[strconv.Itoa(e.id+100)]
+}
+
+// reads checks that session can list the project's changes.
+func (e *stdioEditors) reads(session *stdioSession, step string) {
+	e.t.Helper()
+	reply := e.call(session, "list_changes", "{}")
+	require.Nil(e.t, reply.Error, "%s: %s", step, reply.Result)
+	assert.NotContains(e.t, string(reply.Result), `"isError":true`, step)
+}
+
+// report reports progress with headline through session and returns the
+// reply's text: its error message or its result.
+func (e *stdioEditors) report(session *stdioSession, headline string) string {
+	reply := e.call(session, "report_progress", `{"stage":"designing","headline":"`+headline+`"}`)
+	if reply.Error != nil {
+		return reply.Error.Message
+	}
+	return string(reply.Result)
+}
+
+// dropConnection closes the connection of the request w answers without
+// writing a response, as a server that stops mid-request does.
+func dropConnection(t *testing.T, w http.ResponseWriter) {
+	conn, _, err := http.NewResponseController(w).Hijack()
+	if assert.NoError(t, err) {
+		assert.NoError(t, conn.Close())
+	}
 }
 
 // serveRestartableProject serves state's project on its address with the real

@@ -461,24 +461,29 @@ process ID, so after the server misses terminal events or reopens, it
 compares the terminal it sees now with the saved one, and a new program
 never shows an earlier program's report as its checklist.
 
-Three events end a running role's report, so Activity shows nothing in its
+Two events end a running role's report, so Activity shows nothing in its
 place:
 
 - A managed launch, or an `attach_guide` whose `program_id` differs from
   the session that attached last, saves that a new program is taking over.
   This matters in the user's own shell, where the terminal and its process ID
-  stay the same. The session that attached last attaching again, as it does
-  after the project server restarts, keeps its report. From then on only that
-  program reports for the role: `highbay stdio` sends its `program_id` with
-  every call it relays, and the project refuses a report from any other
-  program with `architect_replaced` and publishes none of its steps. The
-  check runs under the lock the attach or launch takes to save the new
-  program, so a call already in flight from the replaced session is refused
-  too. The `program_id` only narrows what a credential can do; it never
-  grants anything.
+  stay the same. From then on only that program reports for the role:
+  `highbay stdio` sends its `program_id` with every call it relays, and the
+  project refuses a report from any other program with `architect_replaced`
+  and publishes none of its steps. The check runs under the lock the attach
+  or launch takes to save the new program, so a call already in flight from
+  the replaced session is refused too. The `program_id` only narrows what a
+  credential can do; it never grants anything. A managed launch that Herdr
+  Core refuses starts no program, so Highbay gives the role back the session
+  the launch replaced and that session's report, keeping any report that
+  arrived meanwhile. A session attaches once: after the project server
+  restarts, `highbay stdio` reconnects it under the same `program_id`
+  without attaching, so it keeps its report.
 - The role's build assignment changes.
-- Herdr Core ends the turn the report described, for a program that reports
-  its status.
+
+A later turn of the program that made the report does not end it: Herdr
+Core orders a terminal's turns but not a report against them, so the report
+becomes the role's **Last report** until that program reports again.
 
 A stopped role still shows the report with its original request or build
 assignment after the project server reopens. The project owns the report's
@@ -493,8 +498,9 @@ role's state but never ends or revives a report. A report that arrives
 before the server applies a program's start or restart stays the role's
 last report, and the new program never gets it as its checklist. One limit
 remains: when a program that reports its status ends a turn and reports
-again before the server applies that turn's end, the server ends the newer
-report too, until the program reports again.
+again before the server applies that turn's end, the server stops showing
+the newer report as the checklist too, and shows it as the role's **Last
+report** until the program reports again.
 
 The first browser message to the Architect starts the selected coding agent
 through Herdr Core when there is no active Architect. The server then posts the

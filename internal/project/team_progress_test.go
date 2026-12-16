@@ -643,7 +643,9 @@ func TestConnectedArchitectShowsItsLastReport(t *testing.T) {
 // attaching again after Highbay started a program for the role. The
 // registration keeps each report as the stopped role's last report. A session
 // another program replaced, still connected or with a call in flight, can no
-// longer report or show a step as the Architect's.
+// longer report or show a step as the Architect's. A start that Herdr Core
+// refuses replaces nothing: the attached session keeps its report, unless a
+// report arrived since, and its authority to report.
 func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	t.Parallel()
 	server, fakes := teamServer(t)
@@ -705,13 +707,55 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	require.NotNil(t, reopened.guide(record, roles).LastReport)
 	assert.Equal(t, "Reviewing delivery options", reopened.guide(record, roles).LastReport.Headline)
 
-	require.NoError(t, reopened.forgetPreviousProgram(teamRole{Role: "guide", Handle: handle}, "codex"))
+	_, err := reopened.forgetPreviousProgram(teamRole{Role: "guide", Handle: handle}, "codex")
+	require.NoError(t, err)
 	replaced(report(reopened, handle, second, "Choosing a carrier"))
 	require.NoError(t, report(reopened, handle, "", "Comparing carriers"), "the program Highbay started sends none")
 	require.NotNil(t, history(reopened), "the program Highbay started reported")
 	assert.Equal(t, "Comparing carriers", history(reopened).Headline)
 	attach(reopened, second)
 	assert.Nil(t, history(reopened), "the earlier session attaching again is a new program")
+
+	// Once the attached session's Chorus presence expires, a start can replace
+	// it. A start that Herdr Core refuses runs no program: the attached
+	// session keeps its report and still reports. A start whose outcome is
+	// unknown may run one, so the attached session no longer reports.
+	require.NoError(t, report(reopened, handle, second, "Booking the carrier"))
+	restart := func(launch error) error {
+		t.Helper()
+		guidePresentInChorus(reopened, reopened.now().Add(-2*chorusOnlineWindow))
+		fakes.core.mu.Lock()
+		fakes.core.runErr = launch
+		fakes.core.mu.Unlock()
+		defer func() {
+			fakes.core.mu.Lock()
+			fakes.core.runErr = nil
+			fakes.core.mu.Unlock()
+			guidePresentInChorus(reopened, reopened.now())
+		}()
+		return reopened.RestartRole(userContext(reopened.state), "guide", nil)
+	}
+	assert.Equal(t, "team_unavailable", errorName(restart(&hc.KindError{Code: -32000, Kind: "internal", Message: "launch refused"})))
+	require.NotNil(t, history(reopened), "a refused start keeps the attached session's report")
+	assert.Equal(t, "Booking the carrier", history(reopened).Headline)
+	require.NoError(t, report(reopened, handle, second, "Confirming the booking"),
+		"a refused start keeps the attached session's authority to report")
+	// A report saved while the refused start ran stays: the start gives back
+	// only what it changed.
+	fakes.core.mu.Lock()
+	fakes.core.onRun = func() {
+		assert.NoError(t, report(reopened, handle, "", "Reported during the start"))
+	}
+	fakes.core.mu.Unlock()
+	assert.Equal(t, "team_unavailable", errorName(restart(&hc.KindError{Code: -32000, Kind: "internal", Message: "launch refused"})))
+	fakes.core.mu.Lock()
+	fakes.core.onRun = nil
+	fakes.core.mu.Unlock()
+	require.NotNil(t, history(reopened))
+	assert.Equal(t, "Reported during the start", history(reopened).Headline)
+	require.NoError(t, report(reopened, handle, second, "Paying the carrier"))
+	assert.Equal(t, "team_unavailable", errorName(restart(hc.ErrClosed)))
+	replaced(report(reopened, handle, second, "Still paying the carrier"))
 }
 
 // TestAttachedArchitectReportNeedsItsOwnTerminal attaches a second Architect

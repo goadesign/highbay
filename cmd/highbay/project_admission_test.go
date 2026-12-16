@@ -43,7 +43,7 @@ func TestStartAndStdioRejectNotGoWithoutCreatingState(t *testing.T) {
 	require.ErrorIs(t, err, repoclass.ErrUnsupportedRepository)
 	assert.Contains(t, err.Error(), "go-app")
 
-	_, err = bindStdioGuide(t.Context(), runtime, dir, "", "", attachingProgram, &out)
+	_, _, err = bindStdioGuide(t.Context(), runtime, dir, "", "", attachingProgram, &out)
 	require.ErrorIs(t, err, repoclass.ErrUnsupportedRepository)
 	assert.Contains(t, err.Error(), "go-app")
 

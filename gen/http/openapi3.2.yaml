@@ -25625,7 +25625,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'architect_replaced: Another coding session attached as the Architect after this one, or Highbay started the Architect, so this session''s report would describe work that is no longer the Architect''s. Highbay saves nothing; the work continues in the session that now runs the Architect.'
+                    description: 'architect_replaced: This session does not run the Architect: another coding session attached after it, Highbay started the Architect, or this session''s attach never reached the project server. Its report would describe work that is not the Architect''s, so Highbay saves nothing; the work continues in the session that runs the Architect.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -32495,7 +32495,7 @@ components:
                     minLength: 1
                 program_id:
                     type: string
-                    description: Identifies the invoking coding-agent program. The program sends the same value on every attach_guide call it makes, for example when it attaches again after the project server restarts, and a new program sends a new value. A new value ends the Architect's last report as current work.
+                    description: 'Identifies the invoking coding-agent program. highbay stdio chooses one value per process and sends it on its attach_guide call and on every call it relays. A session attaches once: after the project server restarts, it reconnects under the same value without attaching. A new value is a new program and ends the Architect''s last report as current work.'
                     example: 9fc614a883ed4a4293a154fa4fed9896
                     pattern: ^[0-9a-f]{32}$
             description: Request body for attach_guide.
@@ -48099,7 +48099,7 @@ components:
             properties:
                 last_report:
                     $ref: '#/components/schemas/AgentReport'
-            description: 'A role that is not stopped and that Highbay does not see working, shown by the last report Highbay accepted from it. The report is dated history: it claims neither that the agent is still doing that work nor that it stopped. Highbay shows it until it starts a new program for the role, the role''s build assignment changes, or the program that made the report completes that turn.'
+            description: 'A role that is not stopped and that Highbay does not see working, shown by the last report Highbay accepted from it. The report is dated history: it claims neither that the agent is still doing that work nor that it stopped. Highbay shows it until it starts a new program for the role or the role''s build assignment changes. A later turn of the same program does not end it: the program''s next report replaces it.'
             example:
                 last_report:
                     headline: 3f

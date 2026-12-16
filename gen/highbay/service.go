@@ -4469,9 +4469,9 @@ type ReportTestsFinishedPayload struct {
 // A role that is not stopped and that Highbay does not see working, shown by
 // the last report Highbay accepted from it. The report is dated history: it
 // claims neither that the agent is still doing that work nor that it stopped.
-// Highbay shows it until it starts a new program for the role, the role's
-// build assignment changes, or the program that made the report completes that
-// turn.
+// Highbay shows it until it starts a new program for the role or the role's
+// build assignment changes. A later turn of the same program does not end it:
+// the program's next report replaces it.
 type ReportedAgentActivity struct {
 	LastReport *AgentReport
 }
