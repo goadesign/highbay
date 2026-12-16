@@ -1308,7 +1308,10 @@ not run the design to generate one. An existing Goa system design can then
 require [starting design](#start_repository_brief) to check its services. A Go file whose package clause
 or imports do not parse leaves a failing Go test result in place. If tests pass
 without readable service imports, the check returns `setup_failed` naming the
-file and records no exceptions. When tests
+file and records no exceptions. A passing check saved by an earlier Highbay
+release, before it recorded import evidence, gets the same `setup_failed`
+result when Highbay completes its import scan at startup or on this call. Its
+earlier output stays readable with `read_check_output`. When tests
 pass with recorded findings and no pending brief for that commit has recorded a
 boundary strategy, `adoption.next_action` becomes `review_service_imports` and
 queued briefs wait for the owner's choice instead of waking the Architect.

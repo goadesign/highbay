@@ -5,9 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/importguard"
 	"go.opentelemetry.io/otel"
 )
 
@@ -277,6 +279,15 @@ func (c *ControlPlane) applyTestRepair(
 			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("the candidate is below the current dependency requirements. Check a new candidate before approving."))
 		}
 	}
+	if expected != commit {
+		blocked, err := c.completeCandidateImports(ctx, repair)
+		if err != nil {
+			return testRepairRecord{}, err
+		}
+		if blocked != nil {
+			return *blocked, nil
+		}
+	}
 	if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
 		return testRepairRecord{}, err
 	}
@@ -296,7 +307,7 @@ func (c *ControlPlane) applyTestRepair(
 		return testRepairRecord{}, err
 	}
 	c.mu.Lock()
-	err = c.saveCheckedAdoption(savedAdoption{
+	_, err = c.saveCheckedAdoption(savedAdoption{
 		BaselineTarget: target,
 		Baseline: &genhighbay.BaselineCheck{
 			OpID: repair.Candidate.CandidateCheck.OpID, Commit: commit, ModulePath: target.Module, State: "passed",
@@ -318,6 +329,65 @@ func (c *ControlPlane) applyTestRepair(
 		otel.Handle(err)
 	}
 	return repair, nil
+}
+
+// completeCandidateImports gives a candidate that an earlier Highbay checked
+// without recording service imports the evidence a fresh candidate check
+// records. It scans the exact checked commit in the repository before approval
+// stops the worker or writes to Git, and publishes the scan in the candidate
+// check's own folder, so the adoption after the merge reuses it. A file the
+// scan cannot parse returns the repair to its worker with the failure a fresh
+// check records, naming the file and the unchanged branch. A branch moved
+// during the scan refuses the approval before either result is recorded. A nil
+// result lets the approval continue.
+func (c *ControlPlane) completeCandidateImports(
+	ctx context.Context, repair testRepairRecord,
+) (*testRepairRecord, error) {
+	check := repair.Candidate.CandidateCheck
+	if !opIDPattern.MatchString(check.OpID) || c.checkWorkDir == "" {
+		return nil, errors.New("missing candidate check operation")
+	}
+	dir := filepath.Join(c.checkWorkDir, check.OpID)
+	scan, err := readServiceImports(dir)
+	if err != nil || !scan.Outcome.needsStaticScan(repair.Target.Class) {
+		return nil, err
+	}
+	scan, err = scanCommittedImports(ctx, dir, repair.Repo, repair.Prefix, string(repair.Candidate.Commit))
+	if c.candidateImportsScanned != nil {
+		c.candidateImportsScanned()
+	}
+	unparsable := (*importguard.UnparsableSourceError)(nil)
+	if err != nil && !errors.As(err, &unparsable) {
+		return nil, err
+	}
+	// The scan takes time and another actor can move the branch meanwhile.
+	// Check it again before recording either result or disturbing the worker.
+	if err := c.requireRepairProjectTip(ctx, repair, repair.Target.Commit); err != nil {
+		return nil, err
+	}
+	if unparsable == nil {
+		return nil, scan.publish(dir)
+	}
+	failure := repairSetupFailure(check.OpID, validText([]byte(clipText(incompleteImportReview(err).Error(), 1500))))
+	message := fmt.Sprintf("Approval stopped before changing %s, which still points to its starting commit. "+
+		"Highbay could not check the service imports in %s. In Project channel, ask Test repair to fix that file "+
+		"and check the repair again. If Test repair has stopped, resume it first.",
+		strings.TrimPrefix(repair.TargetRef, "refs/heads/"), unparsable.File)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	current, found, err := c.cards.loadTestRepair()
+	if err != nil {
+		return nil, err
+	}
+	if !found || current.ID != repair.ID || current.State != "merging" {
+		return nil, genhighbay.MakeConflict(errors.New("the repair changed while its approval was checked; open it again"))
+	}
+	current.State, current.Message = "working", message
+	current.Candidate.CandidateCheck = failure
+	if err := c.cards.saveTestRepair(current); err != nil {
+		return nil, err
+	}
+	return &current, nil
 }
 
 // settleRepairMergeError restores the approval action when the reviewed commit

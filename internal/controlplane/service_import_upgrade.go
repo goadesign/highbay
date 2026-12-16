@@ -3,6 +3,7 @@
 package controlplane
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -50,13 +51,14 @@ func (c *ControlPlane) resumeAdoptionImports() error {
 	if established, err := c.workspaceHasDesign(); err != nil || established {
 		return err
 	}
-	return c.saveCheckedAdoption(saved)
+	_, err = c.saveCheckedAdoption(saved)
+	return err
 }
 
 // baselineImports reuses the operation's own scan, including one captured
 // during a repair. Only older checks need a fresh static scan of the exact
 // commit, and only while the original project directory is still bound.
-func (c *ControlPlane) baselineImports(saved savedAdoption) (_ serviceImportScan, retErr error) {
+func (c *ControlPlane) baselineImports(saved savedAdoption) (serviceImportScan, error) {
 	check := saved.Baseline
 	if !opIDPattern.MatchString(check.OpID) || c.checkWorkDir == "" {
 		return serviceImportScan{}, errors.New("missing service import check operation")
@@ -78,15 +80,7 @@ func (c *ControlPlane) baselineImports(saved savedAdoption) (_ serviceImportScan
 	if err := validateAdoptionCommit(insp, target, check.Commit); err != nil {
 		return serviceImportScan{}, err
 	}
-	snapshot, err := os.MkdirTemp(dir, "committed-module-")
-	if err != nil {
-		return serviceImportScan{}, err
-	}
-	defer func() { retErr = errors.Join(retErr, os.RemoveAll(snapshot)) }()
-	if err := exportBaselineModule(ctx, insp.GitRoot, insp.ModulePrefix, string(check.Commit), snapshot); err != nil {
-		return serviceImportScan{}, err
-	}
-	scan, err = scanServiceImports(ctx, snapshot)
+	scan, err = scanCommittedImports(ctx, dir, insp.GitRoot, insp.ModulePrefix, string(check.Commit))
 	if err != nil {
 		return serviceImportScan{}, err
 	}
@@ -94,6 +88,20 @@ func (c *ControlPlane) baselineImports(saved savedAdoption) (_ serviceImportScan
 		return serviceImportScan{}, err
 	}
 	return scan, scan.publish(dir)
+}
+
+// scanCommittedImports scans commit's module exactly as committed in repo,
+// from a scratch export inside dir, the checking operation's folder.
+func scanCommittedImports(ctx context.Context, dir, repo, prefix, commit string) (_ serviceImportScan, retErr error) {
+	snapshot, err := os.MkdirTemp(dir, "committed-module-")
+	if err != nil {
+		return serviceImportScan{}, err
+	}
+	defer func() { retErr = errors.Join(retErr, os.RemoveAll(snapshot)) }()
+	if err := exportBaselineModule(ctx, repo, prefix, commit, snapshot); err != nil {
+		return serviceImportScan{}, err
+	}
+	return scanServiceImports(ctx, snapshot)
 }
 
 // publish makes the operation's readable report available before its evidence.

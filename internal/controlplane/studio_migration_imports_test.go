@@ -69,10 +69,11 @@ func TestStudioBuildMigrationRepairsEachService(t *testing.T) {
 	require.NoError(t, exportCommitToDir(t.Context(), repo, head, snapshot))
 	unparsable, err := captureServiceImports(t.Context(), snapshot, filepath.Dir(snapshot))
 	require.NoError(t, errors.Join(unparsable, err))
-	require.NoError(t, cp.saveCheckedAdoption(savedAdoption{
+	_, err = cp.saveCheckedAdoption(savedAdoption{
 		BaselineTarget: target,
 		Baseline:       &genhighbay.BaselineCheck{OpID: opID, Commit: commit, ModulePath: target.Module, State: "passed"},
-	}))
+	})
+	require.NoError(t, err)
 	feature := briefRecord{
 		Owner: studioOwner, ChangeID: "feature", SubmissionKey: "feature", SubmittedAt: time.Now(),
 		Brief: "Add a report.", Attachments: []briefAttachment{},

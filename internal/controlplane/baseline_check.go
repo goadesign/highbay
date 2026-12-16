@@ -75,8 +75,12 @@ func (c *ControlPlane) runBaselineCheck(
 	state := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
 	if saved.BaselineTarget == target && state.Baseline != nil {
 		if saved.needsImportScan() {
-			if err := c.saveCheckedAdoption(saved); err != nil {
+			if saved, err = c.saveCheckedAdoption(saved); err != nil {
 				return nil, err
+			}
+			// Completing the earlier pass can record a setup failure instead.
+			if saved.Baseline.State != "passed" {
+				return saved.Baseline, nil
 			}
 			c.work.start(checkWork, func() { c.notifyQueuedBriefs(c.serverCtx, commit) })
 		}
@@ -148,7 +152,8 @@ func (c *ControlPlane) saveBaselineOutcome(accepted genhighbay.BaselineCheck, ou
 	}
 	accepted.State, accepted.Message = outcome.State, &outcome.Message
 	saved.Baseline = &accepted
-	return c.saveCheckedAdoption(saved)
+	_, err = c.saveCheckedAdoption(saved)
+	return err
 }
 
 // runBaselineHelper opens a detached snapshot rooted at the selected module.

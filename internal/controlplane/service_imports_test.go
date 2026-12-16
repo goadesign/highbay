@@ -3,11 +3,14 @@
 package controlplane
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,41 +26,14 @@ import (
 // commit from uncommitted edits. No helper or container should run again.
 func TestAdoptionUpgradesPassingCheck(t *testing.T) {
 	t.Parallel()
-	repo := realTempDir(t)
 	const source = "services/orders/order.go"
-	writeTree(t, repo, map[string]string{
+	pass := saveLegacyPass(t, map[string]string{
 		"go.mod":                  "module example.com/shop\n\ngo 1.27\n",
 		source:                    "package orders\n",
 		importguard.InventoryPath: "{}",
 	})
-	adoptionTestGit(t, repo, "init", "--initial-branch=main")
-	adoptionTestGit(t, repo, "add", "go.mod", source, importguard.InventoryPath)
-	adoptionTestGit(t, repo, "commit", "-m", "Existing service")
-	team := testTeamBinding()
-	opts := Options{
-		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
-	}
-	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
-	cp := newControlPlane(t, opts)
-	_, target, err := cp.inspectAdoption(user)
-	require.NoError(t, err)
-	baseline := genhighbay.BaselineCheck{
-		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "passed",
-	}
-	dir := filepath.Join(cp.checkWorkDir, baseline.OpID)
-	require.NoError(t, os.Mkdir(dir, 0o700))
-	out, err := newCapWriter(filepath.Join(dir, outputFile))
-	require.NoError(t, err)
-	log := strings.Repeat("a", maxCheckMessageBytes) + "end of previous output\n"
-	_, err = out.Write([]byte(log))
-	require.NoError(t, err)
-	require.NoError(t, out.close())
-	page, err := cp.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{OpID: &baseline.OpID})
-	require.NoError(t, err)
-	require.NotNil(t, page.NextCursor)
-	require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: &baseline, BaselineTarget: target}))
-	require.NoError(t, cp.Close())
+	repo, opts, user, target := pass.repo, pass.opts, pass.user, pass.target
+	baseline, dir, page := pass.baseline, pass.dir, pass.page
 
 	// A pass from another commit stays untouched until its checkout returns.
 	adoptionTestGit(t, repo, "switch", "-c", "later")
@@ -143,6 +119,65 @@ func TestReviewedDesignIssuesReadTheReviewedCommit(t *testing.T) {
 	}, unmatched[0].SourceIssue)
 }
 
+// TestAdoptionRecordsUnparsableLegacyPass completes an earlier server's pass on
+// a commit whose service file has imports that do not parse. Highbay records the
+// setup failure a fresh check records, once, and the earlier output stays readable.
+func TestAdoptionRecordsUnparsableLegacyPass(t *testing.T) {
+	startFakeGoTests(t, "", 0)
+	const broken = "services/orders/order_test.go"
+	pass := saveLegacyPass(t, map[string]string{
+		"go.mod":                   "module example.com/shop\n\ngo 1.27\n",
+		"services/orders/order.go": "package orders\n",
+		broken:                     "package orders\nimport (\n",
+		importguard.InventoryPath: `{"orders":{"composition":"highbay","implementation_dir":"services/orders",` +
+			`"command_dir":"services/orders/cmd/orders","service_package":"gen/orders","generated":[],"clients":[]}}`,
+	})
+	// The server starts on another commit, so the pass waits for its checkout.
+	adoptionTestGit(t, pass.repo, "switch", "-c", "later")
+	adoptionTestGit(t, pass.repo, "commit", "--allow-empty", "-m", "Another commit")
+	cp := newControlPlane(t, pass.opts)
+	cp.work.wait(checkWork)
+	adoptionTestGit(t, pass.repo, "switch", "main")
+
+	// Running the baseline completes the earlier pass and returns its failure.
+	failed, err := cp.RunBaselineCheck(pass.user, &genhighbay.RunBaselineCheckPayload{Commit: pass.target.Commit})
+	require.NoError(t, err)
+	require.NotNil(t, failed.Message)
+	want := pass.baseline
+	want.State, want.Message = "setup_failed", failed.Message
+	assert.Equal(t, &want, failed)
+	assert.True(t, strings.HasPrefix(*failed.Message, "the tests passed, but Highbay could not check this commit's "+
+		"service imports: check committed service imports: read source imports of "+broken+": "), *failed.Message)
+	view, err := cp.GetWorkspace(pass.user)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), view.Adoption.NextAction)
+	assert.Equal(t, failed, view.Adoption.Baseline)
+	require.NoError(t, cp.Close())
+
+	// A restart keeps the record, and the earlier output continues unchanged.
+	reopened := newControlPlane(t, pass.opts)
+	reopened.work.wait(checkWork)
+	view, err = reopened.GetWorkspace(pass.user)
+	require.NoError(t, err)
+	assert.Equal(t, failed, view.Adoption.Baseline)
+	next, err := reopened.ReadCheckOutput(pass.user, &genhighbay.ReadCheckOutputPayload{Cursor: pass.page.NextCursor})
+	require.NoError(t, err)
+	assert.Equal(t, "end of previous output\n", next.Text)
+
+	// A second attempt runs a fresh check of the same commit, which names the
+	// failure exactly as the upgraded pass recorded it.
+	again, err := reopened.RunBaselineCheck(pass.user, &genhighbay.RunBaselineCheckPayload{Commit: pass.target.Commit})
+	require.NoError(t, err)
+	assert.NotEqual(t, failed.OpID, again.OpID)
+	reopened.work.wait(checkWork)
+	view, err = reopened.GetWorkspace(pass.user)
+	require.NoError(t, err)
+	assert.Equal(t, "setup_failed", view.Adoption.Baseline.State)
+	require.NotNil(t, view.Adoption.Baseline.Message)
+	assert.Equal(t, *failed.Message, *view.Adoption.Baseline.Message)
+	require.NoError(t, reopened.Close())
+}
+
 // TestRepairServiceImportEvidence distinguishes absent evidence from an
 // unreadable inventory or a link at either boundary.
 func TestRepairServiceImportEvidence(t *testing.T) {
@@ -204,4 +239,53 @@ func TestRepairServiceImportEvidence(t *testing.T) {
 	require.NoError(t, os.Symlink(filepath.Join(module, serviceImportsFile), evidence))
 	_, err = cp.checkedServiceImports(opID)
 	assert.ErrorContains(t, err, "symbolic link")
+}
+
+// legacyPass is a passing baseline that an earlier server saved: the check's
+// output exists, but it recorded no service import evidence.
+type legacyPass struct {
+	repo     string
+	opts     Options
+	user     context.Context
+	target   adoptionTarget
+	baseline genhighbay.BaselineCheck
+	dir      string
+	page     *genhighbay.CheckOutputPage
+}
+
+// saveLegacyPass commits files as the selected module on main and saves its
+// passing check the way an earlier server did, with a first page of output
+// read. The control plane that saved it is closed before it returns.
+func saveLegacyPass(t *testing.T, files map[string]string) legacyPass {
+	t.Helper()
+	repo := realTempDir(t)
+	writeTree(t, repo, files)
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, append([]string{"add"}, slices.Sorted(maps.Keys(files))...)...)
+	adoptionTestGit(t, repo, "commit", "-m", "Existing service")
+	team := testTeamBinding()
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	}
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	cp := newControlPlane(t, opts)
+	_, target, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	baseline := genhighbay.BaselineCheck{
+		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "passed",
+	}
+	dir := filepath.Join(cp.checkWorkDir, baseline.OpID)
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	out, err := newCapWriter(filepath.Join(dir, outputFile))
+	require.NoError(t, err)
+	_, err = out.Write([]byte(strings.Repeat("a", maxCheckMessageBytes) + "end of previous output\n"))
+	require.NoError(t, err)
+	require.NoError(t, out.close())
+	page, err := cp.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{OpID: &baseline.OpID})
+	require.NoError(t, err)
+	require.NotNil(t, page.NextCursor)
+	require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: &baseline, BaselineTarget: target}))
+	require.NoError(t, cp.Close())
+	return legacyPass{repo: repo, opts: opts, user: user, target: target, baseline: baseline, dir: dir, page: page}
 }

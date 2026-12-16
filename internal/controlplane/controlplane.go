@@ -545,6 +545,10 @@ type (
 		// "after_wal" (after Step 1 writeWorkspaceRecord before renameat.NoReplace)
 		// and "after_rename" (after renameat.NoReplace and Fsync before verifyPublishedTarget).
 		initStepHook func(step string)
+		// candidateImportsScanned runs after approval scans a legacy repair
+		// candidate's imports, only in deterministic tests that change the
+		// project branch while that scan runs.
+		candidateImportsScanned func()
 		// liveState holds the live CP3 target state.
 		liveState
 		// buildCopyFactory replaces the copy owner only in deterministic start tests.
