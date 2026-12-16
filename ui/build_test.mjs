@@ -3651,6 +3651,49 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   assert.equal(agentsCtrl.state.channelDraft.replyTo, undefined);
 });
 
+test("sender-menu mentions address the selected worker and preserve an existing draft", async () => {
+  const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts");
+  const sends = [];
+  const agents = createAgentsController({
+    request: async (method, payload) => {
+      assert.equal(method, "send_team_message");
+      sends.push(payload);
+      return { ok: true, result: undefined };
+    },
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    isSessionActive: () => true,
+  });
+  const builder = { role: "builder", handle: "builder-2", service_key: "billing-v2" };
+  const repair = { role: "test_repair", handle: "test-repair-3" };
+  const cleanup = { role: "legacy_cleanup", handle: "legacy-cleanup-4" };
+  const guide = { role: "guide", handle: "guide-1" };
+  const skeptic = { role: "skeptic", handle: "skeptic-1" };
+  const tester = { role: "test_writer", handle: "test-writer-1" };
+  for (const [role, mention, recipient] of [
+    [repair, "@test-repair-3", "team"],
+    [cleanup, "@legacy-cleanup-4", "team"],
+    [builder, "@builder-2", "team"],
+    [guide, "@Architect", "guide"],
+    [skeptic, "@Skeptic", "skeptic"],
+    [tester, "@Tester", "test_writer"],
+  ]) {
+    agents.setChannelWords("");
+    agents.mentionAgentInChannel(role);
+    await agents.sendChannelMessage();
+    const sent = sends.at(-1);
+    assert.deepEqual([sent.text, sent.to, sent.service_key], [`${mention} `, recipient, undefined], role.role);
+  }
+
+  agents.setChannelReply(12);
+  agents.setChannelWords("Please review this with", { to: "skeptic" });
+  agents.mentionAgentInChannel(builder);
+  await agents.sendChannelMessage();
+  const sent = sends.at(-1);
+  assert.deepEqual([sent.text, sent.to, sent.reply_to], ["Please review this with @builder-2 ", "skeptic", 12]);
+});
+
 test("repository writes stay pending until the workspace read settles", async () => {
   const built = buildSync({
     entryPoints: [path.join(dirname, "src/workspace-adoption-controller.ts")],

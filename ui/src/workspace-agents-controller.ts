@@ -10,7 +10,7 @@ import {
 import type { AgentChoices } from "./domain/launch-choices";
 import { restoreAgentMessage, type AgentMessageDraft } from "./features/agents/message-draft";
 import {
-  formatSenderName, isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
+  ROLE_TITLES, isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "./domain/roles";
 import type {
@@ -418,20 +418,15 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel");
   }
 
-  function mentionAgentInChannel(
-    role: TeamRoleState,
-    serviceTitles?: ReadonlyMap<string, string>,
-    singleServiceKey?: string,
-  ) {
-    const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-    const token = `@${name}`;
+  // Mention the selected worker by handle because a Builder can change slices
+  // and more than one worker can hold the same repository role.
+  function mentionAgentInChannel(agent: TeamRoleState) {
+    const role = agent.role;
+    const exactWorker = role === "builder" || role === "test_repair" || role === "legacy_cleanup";
+    const token = `@${exactWorker ? agent.handle : ROLE_TITLES[role]}`;
     const existing = state.channelDraft.words;
     const prefix = existing.trim() === "" ? "" : existing.endsWith(" ") ? existing : `${existing} `;
-    const nextRecipient: ChannelRecipientTarget = role.role === "builder"
-      ? { to: "builder", serviceKey: role.service_key }
-      : role.role === "skeptic" || role.role === "test_writer" || role.role === "guide"
-        ? { to: role.role }
-        : { to: "team" };
+    const nextRecipient: ChannelRecipientTarget = exactWorker ? { to: "team" } : { to: role };
     updateChannelDraft({
       ...state.channelDraft,
       words: `${prefix}${token} `,

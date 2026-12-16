@@ -116162,8 +116162,8 @@ focusChannelMessage(targetID);
 function focusChannelMessage(messageID, mode = "read") {
 state.focusMessageID = messageID, state.focusMessageMode = mode, state.focusMessageSeq++, state.quickMessageOpen = !1, state.quickMessageOpener = null, cancelQuickMessageRestore(), reveal("channel");
 }
-function mentionAgentInChannel(role, serviceTitles, singleServiceKey) {
-let name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), token = "@".concat(name), existing = state.channelDraft.words, prefix = existing.trim() === "" ? "" : existing.endsWith(" ") ? existing : "".concat(existing, " "), nextRecipient = role.role === "builder" ? { to: "builder", serviceKey: role.service_key } : role.role === "skeptic" || role.role === "test_writer" || role.role === "guide" ? { to: role.role } : { to: "team" };
+function mentionAgentInChannel(agent) {
+let role = agent.role, exactWorker = role === "builder" || role === "test_repair" || role === "legacy_cleanup", token = "@".concat(exactWorker ? agent.handle : ROLE_TITLES[role]), existing = state.channelDraft.words, prefix = existing.trim() === "" ? "" : existing.endsWith(" ") ? existing : "".concat(existing, " "), nextRecipient = exactWorker ? { to: "team" } : { to: role };
 updateChannelDraft({
 ...state.channelDraft,
 words: "".concat(prefix).concat(token, " "),
@@ -123083,7 +123083,7 @@ team,
 serviceTitles,
 singleServiceKey,
 onTerminal: agents.openTerminal,
-onMentionRole: (role) => agents.mentionAgentInChannel(role, serviceTitles, singleServiceKey),
+onMentionRole: agents.mentionAgentInChannel,
 onStartRole: startRoleFromTracker,
 words: agentsState.channelDraft.words,
 files: agentsState.channelFiles,

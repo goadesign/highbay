@@ -483,7 +483,7 @@ export function WorkspaceOverlays({
             serviceTitles={serviceTitles}
             singleServiceKey={singleServiceKey}
             onTerminal={agents.openTerminal}
-            onMentionRole={(role) => agents.mentionAgentInChannel(role, serviceTitles, singleServiceKey)}
+            onMentionRole={agents.mentionAgentInChannel}
             onStartRole={startRoleFromTracker}
             words={agentsState.channelDraft.words}
             files={agentsState.channelFiles}
