@@ -3,6 +3,8 @@
 package controlplane
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
@@ -90,6 +92,55 @@ func TestAdoptionUpgradesPassingCheck(t *testing.T) {
 	after, err := again.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{Cursor: page.NextCursor})
 	require.NoError(t, err)
 	assert.Equal(t, next, after)
+}
+
+// TestReviewedDesignIssuesReadTheReviewedCommit checks that a review which
+// left an unowned service design file as it is keeps only what today's rules
+// refuse in that file of the reviewed commit. A later change to a package the
+// unchanged file imports cannot gain an exception.
+func TestReviewedDesignIssuesReadTheReviewedCommit(t *testing.T) {
+	t.Parallel()
+	repo := realTempDir(t)
+	const (
+		design  = "services/orders/design/design.go"
+		runtime = "example.com/shop/apps/orders"
+		enums   = "backend/shared/enums/values.go"
+		// orders is implemented in apps/orders, apart from its design.
+		inventoryJSON = `{"orders": {"composition": "project_without_command", "implementation_dir": "apps/orders", ` +
+			`"service_package": "gen/orders", "generated": [], "clients": []}}`
+	)
+	source := "package design\n\nimport (\n\t_ \"" + runtime + "\"\n\t_ \"example.com/shop/shared/enums\"\n)\n"
+	writeTree(t, repo, map[string]string{
+		"backend/go.mod":                       "module example.com/shop\n\ngo 1.27\n",
+		"backend/" + importguard.InventoryPath: inventoryJSON,
+		"backend/apps/orders/handler.go":       "package orders\n",
+		enums:                                  "package enums\n\nconst Paid = 1\n",
+		"backend/" + design:                    source,
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "backend")
+	adoptionTestGit(t, repo, "commit", "-m", "Reviewed project")
+	reviewed := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	writeTree(t, repo, map[string]string{enums: "package enums\n\nvar Paid = 1\n"})
+	adoptionTestGit(t, repo, "commit", "-am", "Make the shared value a variable")
+
+	sum := sha256.Sum256([]byte(source))
+	accepted := importguard.SourceIssue{Rule: importguard.RuleUnknownService, File: design, Content: hex.EncodeToString(sum[:])}
+	issues, err := currentReviewedIssues(t.Context(), repo, "backend", reviewed, []importguard.SourceIssue{accepted})
+	require.NoError(t, err)
+	assert.Equal(t, []importguard.SourceIssue{
+		{Rule: importguard.RuleOtherService, File: design, Imported: runtime},
+	}, issues)
+
+	inventory, err := importguard.ParseInventory([]byte(inventoryJSON))
+	require.NoError(t, err)
+	findings, err := importguard.ScanServiceSources(t.Context(), filepath.Join(repo, "backend"), inventory)
+	require.NoError(t, err)
+	_, unmatched := importguard.PartitionSourceFindings(findings, issues)
+	require.Len(t, unmatched, 1)
+	assert.Equal(t, importguard.SourceIssue{
+		Rule: importguard.RuleModulePackage, File: design, Imported: "example.com/shop/shared/enums",
+	}, unmatched[0].SourceIssue)
 }
 
 // TestRepairServiceImportEvidence distinguishes absent evidence from an

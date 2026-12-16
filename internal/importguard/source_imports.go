@@ -232,7 +232,11 @@ func checkServiceSources(
 				return symlinks.validate(name)
 			}
 			if strings.HasSuffix(name, ".go") && !isSkippedPackageName(entry.Name()) {
-				issues, err := checkServiceSource(root, modules, name, inventory)
+				data, err := root.ReadFile(name)
+				if err != nil {
+					return err
+				}
+				issues, err := checkServiceSource(modules, name, data, inventory)
 				findings = append(findings, issues...)
 				return err
 			}
@@ -264,17 +268,17 @@ func checkReplacementSources(
 		if !entry.Type().IsRegular() {
 			return nil, fmt.Errorf("replacement source %s must be a regular file", name)
 		}
+		data, err := root.ReadFile(name)
+		if err != nil {
+			return nil, err
+		}
 		if key, _, owned := modules.serviceAt(pkg.Directory); owned && (serviceKey == "" || key == serviceKey) {
-			issues, err := checkServiceSource(root, modules, name, inventory)
+			issues, err := checkServiceSource(modules, name, data, inventory)
 			if err != nil {
 				return nil, err
 			}
 			findings = append(findings, sourceFindings(issues)...)
 			continue
-		}
-		data, err := root.ReadFile(name)
-		if err != nil {
-			return nil, err
 		}
 		file, err := parser.ParseFile(token.NewFileSet(), name, data, parser.ImportsOnly|parser.SkipObjectResolution)
 		if err != nil {
@@ -302,20 +306,21 @@ func isSkippedPackageName(name string) bool {
 
 // checkServiceSource classifies one source file and validates all its imports.
 // A refused location is one whole-file finding that pins the file's content,
-// because the early refusal leaves its imports unjudged.
-func checkServiceSource(root *os.Root, modules moduleImports, name string, inventory Inventory) ([]SourceFinding, error) {
+// because the early refusal leaves its imports unjudged. A file in a service
+// design folder that no service owns is still a design, so the design rules
+// judge its imports.
+func checkServiceSource(modules moduleImports, name string, data []byte, inventory Inventory) ([]SourceFinding, error) {
 	rel := path.Dir(name)
 	key, local, valid := modules.serviceAt(rel)
 	service, known := inventory[key]
-	data, err := root.ReadFile(name)
-	if err != nil {
-		return nil, err
-	}
 	whole := func(owner string, rule SourceRule, msg string) []SourceFinding {
 		issue := SourceIssue{Rule: rule, Service: owner, File: name, Content: contentDigest(data)}
 		return []SourceFinding{{SourceIssue: issue, Message: msg}}
 	}
 	if !valid || !known {
+		if design, ok := serviceDesignFolder(rel); ok {
+			return modules.checkServiceImports(name, data, "", design, Service{}, false)
+		}
 		return whole("", RuleUnknownService, "package belongs to a service absent from the system design"), nil
 	}
 	if local == "clients" {
@@ -394,6 +399,11 @@ func (modules moduleImports) checkImport(
 		case isService && (!declared || other != key) && !(isDesign(local) && isDesign(importedLocal)):
 			// A design describes the service and calls nothing, so it is
 			// pointed at the packages a design can share instead of a client.
+			// A design no service owns has no service to call another.
+			if isDesign(local) && key == "" {
+				return RuleOtherService, fmt.Sprintf("imports %s, which is service code, not a design. A design can "+
+					"import a service's design package or a shared constants package", imported), nil
+			}
 			if isDesign(local) {
 				return RuleOtherService, fmt.Sprintf("imports %s from another service. A design can import another "+
 					"service's design package or a shared constants package", imported), nil

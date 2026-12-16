@@ -34,7 +34,9 @@ func (c *ControlPlane) saveCheckedAdoption(saved savedAdoption) error {
 // serviceImportSummary groups findings in source order. The first file for
 // each policy shows the owner what the rule means in this particular module.
 // A migration assigns each repair to the service that owns its file, so a
-// file no service owns makes migration unavailable for this review.
+// file no service owns makes migration unavailable for this review. Such a
+// file counts once, even when a design no service owns has several refused
+// imports.
 func serviceImportSummary(findings []importguard.SourceFinding) *genhighbay.ServiceImportReview {
 	if len(findings) == 0 {
 		return nil
@@ -42,8 +44,10 @@ func serviceImportSummary(findings []importguard.SourceFinding) *genhighbay.Serv
 	review := &genhighbay.ServiceImportReview{Total: len(findings)}
 	groups := make(map[string]*genhighbay.ServiceImportGroup)
 	var unowned *genhighbay.ServiceFilesWithoutOwner
+	unownedFiles := make(map[string]bool)
 	for _, f := range findings {
-		if f.Service == "" {
+		if f.Service == "" && !unownedFiles[f.File] {
+			unownedFiles[f.File] = true
 			if unowned == nil {
 				unowned = &genhighbay.ServiceFilesWithoutOwner{File: f.File}
 			}
@@ -113,7 +117,9 @@ func (c *ControlPlane) reviewedAdoption() (savedAdoption, error) {
 // approvedServiceImports returns only reviewed occurrences that still exist
 // at the start of this build. A later build cannot bring back an import removed
 // from the accepted project. A different checkout or unrelated history gets
-// the ordinary strict check.
+// the ordinary strict check. An accepted file that the current rules judge
+// differently keeps exactly the issues they find in the reviewed project (see
+// importguard.ReviewedDesignIssues).
 func (c *ControlPlane) approvedServiceImports(
 	ctx context.Context, repo, prefix, projectCommit string,
 ) (issues []importguard.SourceIssue, retErr error) {
@@ -146,7 +152,7 @@ func (c *ControlPlane) approvedServiceImports(
 		return nil, err
 	}
 	if reviewed == projectCommit {
-		return issues, nil
+		return currentReviewedIssues(ctx, repo, prefix, reviewed, issues)
 	}
 	// Every version of a reviewed file between the review and this build can
 	// remove occurrences: a removal that a later commit restores, and one on a
@@ -196,7 +202,18 @@ func (c *ControlPlane) approvedServiceImports(
 		}
 		kept = append(kept, group...)
 	}
-	return kept, nil
+	return currentReviewedIssues(ctx, repo, prefix, reviewed, kept)
+}
+
+// currentReviewedIssues restates reviewed issues whose files are unchanged
+// since the review in the current import rules. It reads the reviewed project
+// at its own commit, so a later commit cannot widen the approval.
+func currentReviewedIssues(
+	ctx context.Context, repo, prefix, reviewed string, issues []importguard.SourceIssue,
+) ([]importguard.SourceIssue, error) {
+	source := gitread.NewModuleSource(ctx, repo, prefix, reviewed)
+	issues, err := importguard.ReviewedDesignIssues(issues, source)
+	return issues, errors.Join(err, source.Close())
 }
 
 // reviewedSourceIssues returns the service-source issues the reviewed
