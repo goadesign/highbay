@@ -290,7 +290,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	assert.Empty(t, known, "a removed import must stay removed")
 
 	// Restoring the reviewed bytes does not bring the approval back.
-	const reviewedShop = "package shop\nimport _ \"example.com/backend/shared\"\n"
+	const reviewedShop = existing
 	reviewedBlob := adoptionTestGit(t, repo, "rev-parse", string(current)+":backend/"+shopFile)
 	writeWorkspaceFiles(t, node, map[string]string{shopFile: reviewedShop})
 	adoptionTestGit(t, repo, "commit", "-m", "Restore the direct import", "--", "backend/"+shopFile)
@@ -309,7 +309,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 		adoptionTestGit(t, repo, "commit", "-m", "Add "+name)
 	}
 	adoptionTestGit(t, repo, "switch", "-c", "side", string(current))
-	writeWorkspaceFiles(t, node, map[string]string{shopFile: "package shop\n"})
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: "package design\n"})
 	adoptionTestGit(t, repo, "commit", "-m", "Remove on a side branch", "--", "backend/"+shopFile)
 	writeWorkspaceFiles(t, node, map[string]string{shopFile: reviewedShop})
 	adoptionTestGit(t, repo, "commit", "-m", "Restore on a side branch", "--", "backend/"+shopFile)
@@ -334,7 +334,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	// A version whose header does not parse cannot prove the import survived
 	// it. The valid file after it gets the strict check, not an error.
 	adoptionTestGit(t, repo, "switch", "-c", "broken-header", string(current))
-	writeWorkspaceFiles(t, node, map[string]string{shopFile: "package shop\nimport _ \"example.com/backend/shared\"\nimport (\n"})
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: existing + "import (\n"})
 	adoptionTestGit(t, repo, "commit", "-m", "Break the import header", "--", "backend/"+shopFile)
 	writeWorkspaceFiles(t, node, map[string]string{shopFile: reviewedShop})
 	adoptionTestGit(t, repo, "commit", "-m", "Repair the import header", "--", "backend/"+shopFile)
