@@ -89,7 +89,7 @@ func bindStdioGuideWithLineage(
 	if err != nil {
 		return nil, fmt.Errorf("read the guide's credential: %w", err)
 	}
-	return newStdioRelay(state, credential), nil
+	return newStdioRelay(state, credential, program), nil
 }
 
 // discoverRunningStdioProject resolves the nearest initialized project for dir
@@ -209,7 +209,7 @@ func bindStdioManagedGuide(
 	if err != nil {
 		return nil, fmt.Errorf("read the guide's credential: %w", err)
 	}
-	return newStdioRelay(state, credential), nil
+	return newStdioRelay(state, credential, ""), nil
 }
 
 // bindStdioWorker finds the project whose working copy named folder holds
@@ -275,7 +275,7 @@ func bindStdioWorker(
 	if err != nil {
 		return nil, fmt.Errorf("read the %s credential: %w", role, err)
 	}
-	return newStdioRelay(state, credential), nil
+	return newStdioRelay(state, credential, ""), nil
 }
 
 // stdioWithin reports whether dir is in root's physical subtree; a missing
@@ -290,9 +290,12 @@ func stdioWithin(root, dir string) (bool, error) {
 
 // newStdioRelay connects to state's server as the agent holding credential,
 // with the management transport's proxy and redirect refusal but no overall
-// timeout: the request's context ends it.
-func newStdioRelay(state *project.State, credential string) *stdioRelay {
+// timeout: the request's context ends it. program is the program_id the
+// session attached with as the guide, or empty when it did not attach.
+func newStdioRelay(state *project.State, credential, program string) *stdioRelay {
 	client := projectHTTPClient()
 	client.Timeout = 0
-	return &stdioRelay{endpoint: state.Origin() + "/mcp", credential: credential, http: client}
+	return &stdioRelay{
+		endpoint: state.Origin() + "/mcp", credential: credential, program: program, http: client,
+	}
 }

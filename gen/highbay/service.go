@@ -8230,6 +8230,11 @@ func MakeTerminalUnavailable(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "terminal_unavailable", false, false, false)
 }
 
+// MakeArchitectReplaced builds a goa.ServiceError from an error.
+func MakeArchitectReplaced(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "architect_replaced", false, false, false)
+}
+
 // MakeNotApproved builds a goa.ServiceError from an error.
 func MakeNotApproved(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "not_approved", false, false, false)

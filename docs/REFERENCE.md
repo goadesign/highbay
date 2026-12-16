@@ -4290,13 +4290,15 @@ Highbay derives the calling role and Chorus handle from authentication,
 validates or derives `change_id` from the caller's work, and saves the last
 accepted report for this registration. A later report replaces it. If the
 write fails, callers receive a server error and can retry. The previous
-report remains available.
+report remains available. A report from an Architect session that another
+session replaced is refused; see [`attach_guide`](#attach_guide).
 
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | The supplied `change_id` does not match a saved Change Card or brief owned by this caller. |
 | `unprocessable` (`422`) | The supplied `change_id` is not part of this worker's active build. |
 | `team_unavailable` (`503`) | The project team is not configured to accept agent progress updates. |
+| `architect_replaced` (`409`) | Another coding session attached as the Architect after the caller's session, or Highbay started the Architect. Highbay saves nothing; the work continues in the session that now runs the Architect. |
 
 ### `ask_person`
 
@@ -4376,7 +4378,13 @@ client provides them from a direct Herdr Core session. Every call also sends
 chooses once per process. The same session sends the same value each time it
 attaches, for example after the project server restarts, and keeps the
 Architect's last report. Another value is a new program: the last report then
-stops describing current work. A call without `program_id` is refused as
+stops describing current work. `highbay stdio` also sends its `program_id`
+with every call it relays, so the session the new program replaced, even one
+still connected or with a call in flight, can no longer report as the
+Architect ([`report_progress`](#report_progress) refuses it with
+`architect_replaced`), and Activity shows none of its work as the
+Architect's. When Highbay starts the Architect itself, an attached session is
+replaced the same way. A call without `program_id` is refused as
 invalid; it comes from a connection that began before an update (see
 [`highbay update`](#highbay-update)). Highbay matches a
 live local terminal to the project and registers `has_terminal: true`

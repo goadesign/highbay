@@ -591,10 +591,15 @@ func (s *Server) checkRoleFolder(ctx context.Context, role teamRole) error {
 // Highbay starts a new program for it: its Highbay step, and its last report
 // as current work. The report stays the stopped role's last report, and a
 // coding session that attached earlier attaches as a new program. A start
-// calls it before the new program holds a way to report.
+// calls it before the new program holds a way to report. The retirement is
+// saved before the step is cleared, so a session that attached earlier can
+// no longer publish a step once it is cleared.
 func (s *Server) forgetPreviousProgram(role teamRole) error {
+	if err := s.state.retireReport(role.Handle); err != nil {
+		return err
+	}
 	s.team.observed.clearWorkerActivity(role)
-	return s.state.retireReport(role.Handle)
+	return nil
 }
 
 // runRole starts a verified role in a new terminal. Callers own the previous

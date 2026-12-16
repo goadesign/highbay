@@ -146,7 +146,7 @@ func buildScenario(steps []step) scenarioDefinition {
 
 // startArchitect starts the managed role through the real user endpoint.
 func startArchitect(ctx context.Context, ws *workspace) error {
-	if _, err := ws.user.StartTeamRole()(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}); err != nil {
+	if err := ws.startGuide(ctx); err != nil {
 		return err
 	}
 	ws.run.summary = "Architect terminal is ready to ask a question."

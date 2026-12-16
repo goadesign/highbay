@@ -461,7 +461,14 @@ place:
   the session that attached last, saves that a new program is taking over.
   This matters in the user's own shell, where the terminal and its process ID
   stay the same. The session that attached last attaching again, as it does
-  after the project server restarts, keeps its report.
+  after the project server restarts, keeps its report. From then on only that
+  program reports for the role: `highbay stdio` sends its `program_id` with
+  every call it relays, and the project refuses a report from any other
+  program with `architect_replaced` and publishes none of its steps. The
+  check runs under the lock the attach or launch takes to save the new
+  program, so a call already in flight from the replaced session is refused
+  too. The `program_id` only narrows what a credential can do; it never
+  grants anything.
 - The role's build assignment changes.
 - Herdr Core ends the turn the report described, for a program that reports
   its status.

@@ -174,18 +174,32 @@ func (s *Server) SaveParallelBuilderLimit(ctx context.Context, limit int) error 
 
 // RecordRoleActivity publishes the in-flight Highbay work step. The returned
 // callback restores the prior accepted step on failure. Herdr and Chorus
-// still report liveness.
+// still report liveness. A call from a program that no longer runs the role
+// publishes nothing and returns nil: its work is not the role's.
 func (s *Server) RecordRoleActivity(
-	role, callerID, changeID, activity string, build *controlplane.BuildIdentity,
+	role, callerID, program, changeID, activity string, build *controlplane.BuildIdentity,
 ) func(bool, string, string) {
+	// An attach that replaces the program saves the new one under this lock
+	// and then clears the role's activity: a step published before it is
+	// cleared, and none is published after it.
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	if s.state.sessions[callerID].AttachedProgram != program {
+		return nil
+	}
 	return s.team.observed.recordRoleActivity(s.now, role, callerID, changeID, activity, build)
 }
 
 // RecordRoleProgress saves a registration's latest checklist, with the
 // program the terminal observation says made it, before the browser reads it.
-// Terminal retirement keeps the saved report.
+// Terminal retirement keeps the saved report. It refuses, with
+// architect_replaced, a report from a program other than the one attached
+// last for the role: another session attached since, or Highbay started the
+// role's program. The check runs under the lock the attach takes, so a report
+// already in flight when the other session attaches is refused too.
 func (s *Server) RecordRoleProgress(
-	role, callerID string, progress *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
+	role, callerID, program string,
+	progress *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
 ) error {
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
@@ -193,8 +207,14 @@ func (s *Server) RecordRoleProgress(
 		return errors.New("the reporting agent's registration ended")
 	}
 	session := s.state.sessions[callerID]
-	program := s.team.observed.reportingProgram(teamRole{Role: role, Handle: callerID})
-	session.LastReport = newAgentReport(progress, work, s.now(), program)
+	if session.AttachedProgram != program {
+		return genhighbay.MakeArchitectReplaced(errors.New(
+			"Another session now runs this project's Architect, so Highbay did not save this report. " +
+				"Continue the work in that session.",
+		))
+	}
+	madeBy := s.team.observed.reportingProgram(teamRole{Role: role, Handle: callerID})
+	session.LastReport = newAgentReport(progress, work, s.now(), madeBy)
 	if err := s.state.saveManagedSessionLocked(callerID, session); err != nil {
 		return err
 	}

@@ -72,13 +72,18 @@ type (
 		// and one guide attachment. Offline guide discovery and requests
 		// that already have a relay proceed independently.
 		binding sync.Mutex
-		// mu guards client, managed, and relay.
+		// mu guards client, managed, attached, and relay.
 		mu sync.Mutex
 		// client is the coding-agent client named by initialize's clientInfo.
 		client string
 		// managed remembers that this session bound as a managed guide so a
 		// reconnect after 401 or ECONNREFUSED stays on bindManaged.
 		managed bool
+		// attached remembers that a session that could bind as a managed
+		// guide attached with its program_id instead, so a reconnect attaches
+		// again: a managed binding sends no program_id, and the server would
+		// refuse the session's reports as another session's.
+		attached bool
 		// relay is the bound server connection, nil until the first bind.
 		relay *stdioRelay
 	}
@@ -91,6 +96,11 @@ type (
 		// credential is the agent's bearer credential; it never leaves the
 		// Authorization header.
 		credential string
+		// program is the program_id this process attached with as the guide,
+		// sent on every call so the server can tell this session's reports
+		// from another session's. Empty for workers and for a guide Highbay
+		// started, which never attach.
+		program string
 		// http has no overall timeout: each request carries its own context.
 		http *http.Client
 	}
@@ -302,10 +312,10 @@ func (s *stdioSession) dispatch(
 		defer span.End()
 	}
 	span := trace.SpanFromContext(ctx)
-	relay, wasManaged := s.relayAndManaged()
+	relay, wasManaged, attached := s.relayAndBinding()
 	managed := wasManaged
 	if relay == nil && s.guideDiscovery != nil {
-		if managed || (s.checkManagedGuide != nil && s.checkManagedGuide(ctx)) {
+		if managed || !attached && s.checkManagedGuide != nil && s.checkManagedGuide(ctx) {
 			managed = true
 		} else if method != "tools/call" && method != "resources/read" {
 			return serveStdioDiscovery(ctx, s.guideDiscovery, payload, raw)
@@ -390,12 +400,12 @@ func (s *stdioSession) currentRelay() *stdioRelay {
 	return s.relay
 }
 
-// relayAndManaged returns the bound relay and whether this session has already
-// bound as a managed guide.
-func (s *stdioSession) relayAndManaged() (*stdioRelay, bool) {
+// relayAndBinding returns the bound relay and whether this session has
+// already bound as a managed guide or attached in place of one.
+func (s *stdioSession) relayAndBinding() (relay *stdioRelay, managed, attached bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.relay, s.managed
+	return s.relay, s.managed, s.attached
 }
 
 // bindRelay binds the session once at a time: concurrent first calls share
@@ -425,6 +435,8 @@ func (s *stdioSession) bindRelay(ctx context.Context, managed bool) (*stdioRelay
 	s.relay = relay
 	if useManaged {
 		s.managed = true
+	} else if s.bindManaged != nil {
+		s.attached = true
 	}
 	s.mu.Unlock()
 	return relay, nil
@@ -454,6 +466,9 @@ func (r *stdioRelay) send(
 	req.Header.Set("Authorization", "Bearer "+r.credential)
 	if terminal != "" {
 		req.Header.Set(project.ManagedTerminalHeader, terminal)
+	}
+	if r.program != "" {
+		req.Header.Set(project.ProgramHeader, r.program)
 	}
 	if stdioAsksProgress(raw) {
 		req.Header.Set("Accept", "application/json, text/event-stream")

@@ -5972,6 +5972,7 @@ func EncodeReportProgressRequest(encoder func(*http.Request) goahttp.Encoder) fu
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "architect_replaced" (type *goa.ServiceError): http.StatusConflict
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeReportProgressResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -6052,6 +6053,20 @@ func DecodeReportProgressResponse(decoder func(*http.Response) goahttp.Decoder, 
 				return nil, goahttp.ErrValidationError("highbay", "report_progress", err)
 			}
 			return nil, NewReportProgressTeamUnavailable(&body)
+		case http.StatusConflict:
+			var (
+				body ReportProgressArchitectReplacedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "report_progress", err)
+			}
+			err = ValidateReportProgressArchitectReplacedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "report_progress", err)
+			}
+			return nil, NewReportProgressArchitectReplaced(&body)
 		case http.StatusForbidden:
 			var (
 				body ReportProgressForbiddenResponseBody

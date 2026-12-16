@@ -924,6 +924,7 @@ func (c *Client) DismissTeamNotice(ctx context.Context, p *DismissTeamNoticePayl
 //   - "not_found" (type *goa.ServiceError): The supplied change_id does not match a saved Change Card or brief owned by this caller.
 //   - "unprocessable" (type *goa.ServiceError): The supplied change_id is not part of this worker's active build.
 //   - "team_unavailable" (type *goa.ServiceError): The project team is not configured to accept agent progress updates.
+//   - "architect_replaced" (type *goa.ServiceError): Another coding session attached as the Architect after this one, or Highbay started the Architect, so this session's report would describe work that is no longer the Architect's. Highbay saves nothing; the work continues in the session that now runs the Architect.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ReportProgress(ctx context.Context, p *ReportProgressPayload) (res *TeamRoleProgress, err error) {

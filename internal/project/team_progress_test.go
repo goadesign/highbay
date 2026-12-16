@@ -18,6 +18,7 @@ import (
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	goa "goa.design/goa/v3/pkg"
 )
 
 // TestManagedSessionReportUsesPrivateStorageTypes protects the file from
@@ -33,7 +34,7 @@ func TestManagedSessionReportUsesPrivateStorageTypes(t *testing.T) {
 		TargetID:      strings.Repeat("a", 32),
 		ServiceKey:    "catalog",
 	}
-	require.NoError(t, server.RecordRoleProgress("builder", agent.ActorID, &genhighbay.TeamRoleProgress{
+	require.NoError(t, server.RecordRoleProgress("builder", agent.ActorID, "", &genhighbay.TeamRoleProgress{
 		Stage: "verifying", Headline: "Compare pickup windows", NextStep: new("Wait for the picker"),
 		Steps: []*genhighbay.ProgressStep{{Title: "Read the contract", Status: "done"}},
 	}, &work))
@@ -591,7 +592,9 @@ func TestConnectedArchitectShowsItsLastReport(t *testing.T) {
 // when it attaches again after the project server restarts. A new program
 // shows none of the earlier report, and neither does the earlier session
 // attaching again after Highbay started a program for the role. The
-// registration keeps each report as the stopped role's last report.
+// registration keeps each report as the stopped role's last report. A session
+// another program replaced, still connected or with a call in flight, can no
+// longer report or show a step as the Architect's.
 func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	t.Parallel()
 	server, fakes := teamServer(t)
@@ -606,11 +609,19 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 			"a stopped role shows its last report whichever program attached")
 		return attached.Handle
 	}
-	report := func(server *Server, handle, headline string) {
+	report := func(server *Server, handle, program, headline string) error {
 		t.Helper()
-		require.NoError(t, server.RecordRoleProgress("guide", handle, &genhighbay.TeamRoleProgress{
+		return server.RecordRoleProgress("guide", handle, program, &genhighbay.TeamRoleProgress{
 			Stage: "designing", Headline: headline,
-		}, nil))
+		}, nil)
+	}
+	// replaced asserts that a report from program is refused as one from a
+	// session that no longer runs the Architect.
+	replaced := func(err error) {
+		t.Helper()
+		var refusal *goa.ServiceError
+		require.ErrorAs(t, err, &refusal)
+		assert.Equal(t, "architect_replaced", refusal.Name)
 	}
 	// history reads the report Activity shows as the Architect's last one.
 	history := func(server *Server) *genhighbay.AgentReport {
@@ -619,7 +630,7 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 		return work.LastReport
 	}
 	handle := attach(server, first)
-	report(server, handle, "Reviewing delivery options")
+	require.NoError(t, report(server, handle, first, "Reviewing delivery options"))
 	require.NotNil(t, history(server))
 
 	reopened := reopenTeamServer(t, server)
@@ -630,7 +641,13 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	attach(reopened, second)
 	assert.Nil(t, roleOf(t, reopened, "guide").Progress, "the new program has not reported yet")
 	assert.Nil(t, history(reopened), "the new program shows no earlier report")
-	finish := reopened.RecordRoleActivity("guide", handle, "", "Reviewing the request", nil)
+	// The first session is still connected, or its call was in flight while
+	// the second attached: neither its report nor its step is the Architect's.
+	replaced(report(reopened, handle, first, "Still reviewing delivery options"))
+	assert.Nil(t, history(reopened), "the replaced session's report is not saved")
+	assert.Nil(t, reopened.RecordRoleActivity("guide", handle, first, "", "Reviewing the request", nil))
+	assert.NotEqual(t, "working", roleOf(t, reopened, "guide").State, "the replaced session's step is not shown")
+	finish := reopened.RecordRoleActivity("guide", handle, second, "", "Reviewing the request", nil)
 	working := roleOf(t, reopened, "guide")
 	assert.Equal(t, "working", working.State)
 	assert.Nil(t, working.Progress, "the new program's work is not the earlier report")
@@ -640,8 +657,10 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	assert.Equal(t, "Reviewing delivery options", reopened.guide(record, roles).LastReport.Headline)
 
 	require.NoError(t, reopened.forgetPreviousProgram(teamRole{Role: "guide", Handle: handle}))
-	report(reopened, handle, "Comparing carriers")
+	replaced(report(reopened, handle, second, "Choosing a carrier"))
+	require.NoError(t, report(reopened, handle, "", "Comparing carriers"), "the program Highbay started sends none")
 	require.NotNil(t, history(reopened), "the program Highbay started reported")
+	assert.Equal(t, "Comparing carriers", history(reopened).Headline)
 	attach(reopened, second)
 	assert.Nil(t, history(reopened), "the earlier session attaching again is a new program")
 }
@@ -676,7 +695,7 @@ func TestReadWorkspaceTeamReportsPendingActivityState(t *testing.T) {
 		Status:   &hc.Status{State: "working"},
 	}})
 
-	finish := server.RecordRoleActivity("guide", "guide-123", "chg-1", "Revising the proposal", nil)
+	finish := server.RecordRoleActivity("guide", "guide-123", "", "chg-1", "Revising the proposal", nil)
 	require.NotNil(t, finish)
 
 	wt, err := server.ReadWorkspaceTeam(t.Context())

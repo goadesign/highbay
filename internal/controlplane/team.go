@@ -35,20 +35,24 @@ type (
 		ReadWorkspaceTeam(context.Context) (WorkspaceTeam, error)
 		// RecordRoleActivity publishes one authenticated work step. callerID
 		// identifies the specific registered handle so parallel Builder slots track
-		// independent activity. build identifies the worker's current build and is
-		// nil for the Architect and Skeptic. The returned callback commits the step
-		// with any completed label or restores the previous accepted step if
-		// the operation is still current.
+		// independent activity. program is the caller's Principal.Program. build
+		// identifies the worker's current build and is nil for the Architect and
+		// Skeptic. The returned callback commits the step with any completed label
+		// or restores the previous accepted step if the operation is still
+		// current. It is nil when the owner publishes no step, for example for a
+		// program that no longer runs the role.
 		RecordRoleActivity(
-			role, callerID, changeID, activity string, build *BuildIdentity,
+			role, callerID, program, changeID, activity string, build *BuildIdentity,
 		) (finish func(accepted bool, savedChangeID, completedActivity string))
 		// RecordRoleProgress publishes an authenticated agent's current plain-English
-		// work headline and checklist. Builder and Tester reports belong to the
-		// saved assignment that was current when they were accepted. The owner
-		// sets the report's time upon acceptance. A failure leaves the prior
-		// accepted report in place.
+		// work headline and checklist. program is the caller's Principal.Program.
+		// Builder and Tester reports belong to the saved assignment that was
+		// current when they were accepted. The owner sets the report's time upon
+		// acceptance. A failure leaves the prior accepted report in place; the
+		// owner refuses a report from a program that no longer runs the role with
+		// architect_replaced.
 		RecordRoleProgress(
-			role, callerID string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
+			role, callerID, program string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
 		) error
 		ReadConversation(context.Context) (*genhighbay.TeamConversation, error)
 		SendMessage(

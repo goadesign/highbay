@@ -54,6 +54,13 @@ type (
 		CallerID string
 		// Kind is established by the credential owner, never by request payloads.
 		Kind CallerKind
+		// Program is the program_id a guide's `highbay stdio` relay drew and
+		// attached with, sent beside the guide's credential on every call it
+		// relays. It is empty for every other caller, and for a guide whose
+		// relay attached without one. It grants nothing: the team owner only
+		// refuses a report or activity from a program that is no longer the
+		// one attached as the Architect.
+		Program string
 	}
 
 	// RequestAuthenticator verifies an incoming HTTP request and returns the

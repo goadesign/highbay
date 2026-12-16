@@ -537,16 +537,28 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	require.NoError(t, err)
 	state, err := fixtureProjectState(workspace)
 	require.NoError(t, err)
-	// programs lists the program_id of each attach_guide the server receives.
-	var programs []string
+	// programs lists the program_id of each attach_guide the server receives,
+	// and relayed the program header of each relayed MCP call.
+	var programs, relayed []string
 	var programsMu sync.Mutex
 	attached := func() []string {
 		programsMu.Lock()
 		defer programsMu.Unlock()
 		return slices.Clone(programs)
 	}
+	lastRelayed := func() string {
+		programsMu.Lock()
+		defer programsMu.Unlock()
+		require.NotEmpty(t, relayed)
+		return relayed[len(relayed)-1]
+	}
 	recordAttach := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/mcp" {
+				programsMu.Lock()
+				relayed = append(relayed, r.Header.Get(project.ProgramHeader))
+				programsMu.Unlock()
+			}
 			if r.URL.Path == genprojecthttp.AttachGuideProjectPath() {
 				body, err := io.ReadAll(r.Body)
 				assert.NoError(t, err)
@@ -581,6 +593,7 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	require.NotNil(t, first)
 	require.Len(t, attached(), 1)
 	assert.Regexp(t, "^[0-9a-f]{32}$", attached()[0])
+	assert.Equal(t, attached()[0], lastRelayed(), "the guide's calls carry the program it attached with")
 
 	// The playbook resource is read under the same protocol version, which
 	// requires the resource's URI in the name header.
@@ -629,6 +642,7 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 		reply := runStdioFrames(t, worker, stdioRequest(3, "tools/list", "", mcpruntime.ProtocolVersion))["3"]
 		require.Nil(t, reply.Error, string(reply.Result))
 		assert.Contains(t, toolNames(t, reply.Result), "get_builder_assignment")
+		assert.Empty(t, lastRelayed(), "a worker never attaches, so its calls carry no program")
 	}
 
 	// A test writer's copy left from an earlier build has no registered agent
@@ -1217,6 +1231,54 @@ func TestStdioLineageInspectorAttachPayload(t *testing.T) {
 		assert.Equal(t, "codex", *payload.Client)
 		assert.Equal(t, attachingProgram, payload.ProgramID, "the daemon's session still names its program")
 	})
+}
+
+// TestStdioAttachedGuideReconnectsByAttaching covers a guide session whose
+// terminal turns out to be the managed Architect's only after it attached, for
+// example when the launch took longer to save than the session waited. After
+// the server refuses its credential and a reconnect fails, the session
+// attaches again: binding as the managed guide would drop the program_id the
+// server tells its reports apart by.
+func TestStdioAttachedGuideReconnectsByAttaching(t *testing.T) {
+	var refuse atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if refuse.Load() {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, err := io.WriteString(w, `{"jsonrpc":"2.0","id":1,"result":{}}`)
+		assert.NoError(t, err)
+	}))
+	defer server.Close()
+	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
+	require.NoError(t, err)
+	var managedNow atomic.Bool
+	var attaches, managedBinds atomic.Int32
+	session.checkManagedGuide = func(context.Context) bool { return managedNow.Load() }
+	session.bindManaged = func(context.Context) (*stdioRelay, error) {
+		managedBinds.Add(1)
+		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: server.Client()}, nil
+	}
+	session.bind = func(context.Context, string) (*stdioRelay, error) {
+		if attaches.Add(1) == 2 {
+			return nil, errors.New("the project server is restarting")
+		}
+		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", program: "p", http: server.Client()}, nil
+	}
+
+	reply := runStdioFrames(t, session, stdioCall(1, "list_changes"))["1"]
+	require.Nil(t, reply.Error, string(reply.Result))
+	managedNow.Store(true)
+	refuse.Store(true)
+	reply = runStdioFrames(t, session, stdioCall(1, "list_changes"))["1"]
+	require.NotNil(t, reply.Error, "the reconnect failed while the server restarted")
+	refuse.Store(false)
+	reply = runStdioFrames(t, session, stdioCall(1, "list_changes"))["1"]
+	require.Nil(t, reply.Error, string(reply.Result))
+	assert.Equal(t, int32(3), attaches.Load())
+	assert.Zero(t, managedBinds.Load(), "a session that attached never binds as the managed guide")
+	assert.Equal(t, "p", session.currentRelay().program)
 }
 
 func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *testing.T) {

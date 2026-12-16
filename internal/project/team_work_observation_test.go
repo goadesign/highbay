@@ -242,7 +242,7 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 		}
 	}
 	report := func(server *Server, headline string) {
-		require.NoError(t, server.RecordRoleProgress(repairRole, handle, &genhighbay.TeamRoleProgress{
+		require.NoError(t, server.RecordRoleProgress(repairRole, handle, "", &genhighbay.TeamRoleProgress{
 			Stage: "repairing", Headline: headline,
 			Steps: []*genhighbay.ProgressStep{
 				{Title: "Read the assignment", Status: "done"},

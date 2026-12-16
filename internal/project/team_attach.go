@@ -14,6 +14,11 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 )
 
+// ProgramHeader carries, on every call a guide's `highbay stdio` relay makes
+// after it attached, the program_id it attached with. Highbay compares it with
+// the program attached last before it saves the role's report or activity.
+const ProgramHeader = "X-Highbay-Program"
+
 // AttachGuide registers the calling coding session as this project's guide
 // and returns the team name and the guide's Chorus handle.
 //
@@ -107,6 +112,20 @@ func (s *Server) admitGuideWithoutTerminal(ctx context.Context, record Record, h
 		}
 	}
 	return nil
+}
+
+// validProgramID accepts what attach_guide's program_id pattern accepts:
+// 32 lowercase hexadecimal digits.
+func validProgramID(program string) bool {
+	if len(program) != 32 {
+		return false
+	}
+	for _, r := range program {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 // guideSessionTerminal reports whether terminal is the one the calling

@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+	goa "goa.design/goa/v3/pkg"
 )
 
 // ReportProgress saves the calling agent's work headline and ordered checklist
@@ -122,7 +123,17 @@ func (c *ControlPlane) ReportProgress(
 	}
 	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.save_role_progress")
 	defer span.End()
-	if err := c.team.Service.RecordRoleProgress(string(principal.Kind), principal.CallerID, progress, work); err != nil {
+	err := c.team.Service.RecordRoleProgress(
+		string(principal.Kind), principal.CallerID, principal.Program, progress, work,
+	)
+	// A refusal the method declares, such as a report from a session that no
+	// longer runs the Architect, is an expected result the caller reads.
+	var refusal *goa.ServiceError
+	if errors.As(err, &refusal) {
+		span.SetAttributes(attribute.String("progress.refused", refusal.Name))
+		return nil, err
+	}
+	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "save role progress")
 		return nil, errors.New("Highbay could not save the progress report. Try again later.")

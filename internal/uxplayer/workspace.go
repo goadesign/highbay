@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/client"
 	genprojecthttp "github.com/goadesign/highbay/gen/http/project/client"
 	genproject "github.com/goadesign/highbay/gen/project"
@@ -59,6 +60,9 @@ type (
 	requestAuth struct {
 		bearer string
 		origin string
+		// program is the program_id the scripted Architect attached with,
+		// sent as its `highbay stdio` relay sends it. Empty for other callers.
+		program string
 	}
 )
 
@@ -236,7 +240,7 @@ func (ws *workspace) connectCallers(ctx context.Context) error {
 		return fmt.Errorf("attach scripted Architect: %w", err)
 	}
 	ws.guideHandle = attached.Handle
-	ws.guide, err = ws.agentClient(attached.Handle)
+	ws.guide, err = ws.agentClient(attached.Handle, scriptedArchitectProgram)
 	if err != nil {
 		return err
 	}
@@ -261,6 +265,22 @@ func (ws *workspace) connectUser(ctx context.Context) error {
 	return nil
 }
 
+// startGuide starts the Architect through the real user endpoint. The
+// scripted Architect then stands for the program Highbay started, whose
+// `highbay stdio` relay binds as the managed guide and sends no program_id,
+// so its reports and steps are the Architect's again.
+func (ws *workspace) startGuide(ctx context.Context) error {
+	if _, err := ws.user.StartTeamRole()(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}); err != nil {
+		return err
+	}
+	guide, err := ws.agentClient(ws.guideHandle, "")
+	if err != nil {
+		return err
+	}
+	ws.guide = guide
+	return nil
+}
+
 // management identifies the local test owner to the real project server.
 func (ws *workspace) management(ctx context.Context) context.Context {
 	return controlplane.WithPrincipal(ctx, controlplane.Principal{
@@ -268,13 +288,14 @@ func (ws *workspace) management(ctx context.Context) context.Context {
 	})
 }
 
-// agentClient reads the current credential from its project owner.
-func (ws *workspace) agentClient(handle string) (*genhighbayhttp.Client, error) {
+// agentClient reads the current credential from its project owner. program
+// is the program_id the agent attached with, or empty when it never attached.
+func (ws *workspace) agentClient(handle, program string) (*genhighbayhttp.Client, error) {
 	credential, err := ws.state.AgentCredential(handle)
 	if err != nil {
 		return nil, fmt.Errorf("read scripted agent credential: %w", err)
 	}
-	return ws.apiClient(requestAuth{bearer: credential}), nil
+	return ws.apiClient(requestAuth{bearer: credential, program: program}), nil
 }
 
 // apiClient uses the generated transport for all workspace API calls.
@@ -291,6 +312,9 @@ func (auth requestAuth) Do(req *http.Request) (*http.Response, error) {
 	if auth.origin != "" {
 		req.Header.Set("Origin", auth.origin)
 		req.Header.Set("Sec-Fetch-Site", "same-origin")
+	}
+	if auth.program != "" {
+		req.Header.Set(project.ProgramHeader, auth.program)
 	}
 	return http.DefaultClient.Do(req)
 }
