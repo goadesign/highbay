@@ -4364,7 +4364,12 @@ server's management client. The call only reads project team metadata.
 
 `POST /project/attach-guide` registers an existing coding session as the
 Architect. Send its `client`, `hc_terminal_id`, and `ancestor_pids` when the
-client provides them from a direct Herdr Core session. Highbay matches a
+client provides them from a direct Herdr Core session. Every call also sends
+`program_id`, 32 lowercase hexadecimal characters that `highbay stdio`
+chooses once per process. The same session sends the same value each time it
+attaches, for example after the project server restarts, and keeps the
+Architect's last report. Another value is a new program: the last report then
+stops describing current work. Highbay matches a
 live local terminal to the project and registers `has_terminal: true`
 when it can label that terminal. The result also includes `team` and the
 Architect's `handle`. A coding session registered without a matching terminal

@@ -46,19 +46,21 @@ func stdioWorkerRole(dir string) (controlplane.CallerKind, string) {
 
 // bindStdioGuide starts or attaches to the project server of the physical
 // folder dir (the nearest project at or above it, else a new one for dir),
-// hands it this process's model provider settings, attaches the agent as the
-// project's guide (labeling its herdr-core terminal when it runs in one) and
-// returns a relay with the guide's credential.
+// hands it this process's model provider settings, attaches the agent program
+// identified by program as the project's guide (labeling its herdr-core
+// terminal when it runs in one) and returns a relay with the guide's
+// credential.
 func bindStdioGuide(
-	ctx context.Context, runtime projectRuntime, dir, terminal, client string, diagnostics io.Writer,
+	ctx context.Context, runtime projectRuntime, dir, terminal, client, program string, diagnostics io.Writer,
 ) (*stdioRelay, error) {
-	return bindStdioGuideWithLineage(ctx, runtime, dir, terminal, client, diagnostics, defaultStdioLineageInspector())
+	return bindStdioGuideWithLineage(ctx, runtime, dir, terminal, client, program, diagnostics,
+		defaultStdioLineageInspector())
 }
 
 // bindStdioGuideWithLineage is bindStdioGuide using an explicit process lineage
 // inspector for testing and session consistency.
 func bindStdioGuideWithLineage(
-	ctx context.Context, runtime projectRuntime, dir, terminal, client string, diagnostics io.Writer,
+	ctx context.Context, runtime projectRuntime, dir, terminal, client, program string, diagnostics io.Writer,
 	lineage stdioLineageInspector,
 ) (*stdioRelay, error) {
 	if err := runtime.preflight(false); err != nil {
@@ -75,7 +77,7 @@ func bindStdioGuideWithLineage(
 	if err != nil {
 		return nil, err
 	}
-	payload := lineage.attachPayload(ctx, terminal, client)
+	payload := lineage.attachPayload(ctx, terminal, client, program)
 	attached, err := management.AttachGuide(ctx, payload)
 	if err != nil {
 		return nil, fmt.Errorf("attach this agent as the project's guide: %w", err)

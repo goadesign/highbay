@@ -217,6 +217,12 @@ func newStdioSessionWithLineage(
 	role, folder := stdioWorkerRole(physical)
 	session := &stdioSession{role: role, terminal: terminal}
 	if role == controlplane.CallerGuide {
+		// One stdio process serves one coding-agent program: every attach it
+		// makes, including after the project server restarts, names it the same.
+		program, err := newStdioProgramID()
+		if err != nil {
+			return nil, err
+		}
 		session.guideDiscovery = newStdioGuideDiscovery()
 		if terminal != "" {
 			session.checkManagedGuide = func(ctx context.Context) bool {
@@ -230,7 +236,7 @@ func newStdioSessionWithLineage(
 			}
 		}
 		session.bind = func(ctx context.Context, client string) (*stdioRelay, error) {
-			return bindStdioGuideWithLineage(ctx, runtime, physical, terminal, client, diagnostics, lineage)
+			return bindStdioGuideWithLineage(ctx, runtime, physical, terminal, client, program, diagnostics, lineage)
 		}
 	} else {
 		session.bind = func(ctx context.Context, _ string) (*stdioRelay, error) {

@@ -127,7 +127,7 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 		}, nil)
 		require.NoError(t, err)
 	} else {
-		attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+		attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 		require.NoError(t, err)
 		require.False(t, attached.HasTerminal)
 		guidePresentInChorus(server, server.now())
@@ -221,7 +221,10 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 		assert.True(t, reopened.guide(savedRecord, savedRoles).ManagedStopped)
 	}
 
-	attached, err := reopened.AttachGuide(teamContext(saved), &genproject.AttachGuidePayload{})
+	// A new session attaches for the stopped Architect.
+	attached, err := reopened.AttachGuide(teamContext(saved), &genproject.AttachGuidePayload{
+		ProgramID: strings.Repeat("b", 32),
+	})
 	require.NoError(t, err)
 	assert.Equal(t, guide.Handle, attached.Handle)
 	guidePresentInChorus(reopened, reopened.now())
@@ -581,41 +584,66 @@ func TestConnectedArchitectShowsItsLastReport(t *testing.T) {
 	dated(seen, quiet, "waiting", "waiting for messages")
 }
 
-// TestAttachedArchitectStartsWithoutEarlierChecklist starts a new Architect
-// program the way a coding session does, through attach_guide. In the user's
-// own shell the terminal and its PID stay the same, so only the attach tells
-// the earlier program's report apart: the new program shows none of it, and
-// the registration keeps it as the stopped role's last report.
+// TestAttachedArchitectStartsWithoutEarlierChecklist starts Architect
+// programs the way a coding session does, through attach_guide. In the user's
+// own shell the terminal and its PID stay the same, so only the program_id
+// tells the programs apart. The program that attached last keeps its report
+// when it attaches again after the project server restarts. A new program
+// shows none of the earlier report, and neither does the earlier session
+// attaching again after Highbay started a program for the role. The
+// registration keeps each report as the stopped role's last report.
 func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	t.Parallel()
 	server, fakes := teamServer(t)
-	attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
-	require.NoError(t, err)
-	guidePresentInChorus(server, server.now())
-	observeCore(t, server, fakes)
-	require.NoError(t, server.RecordRoleProgress("guide", attached.Handle, &genhighbay.TeamRoleProgress{
-		Stage: "designing", Headline: "Reviewing delivery options",
-	}, nil))
+	first, second := strings.Repeat("a", 32), strings.Repeat("b", 32)
+	attach := func(server *Server, program string) string {
+		t.Helper()
+		attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: program})
+		require.NoError(t, err)
+		guidePresentInChorus(server, server.now())
+		observeCore(t, server, fakes)
+		require.NotEqual(t, genhighbay.RoleAvailability("stopped"), roleOf(t, server, "guide").Availability,
+			"a stopped role shows its last report whichever program attached")
+		return attached.Handle
+	}
+	report := func(server *Server, handle, headline string) {
+		t.Helper()
+		require.NoError(t, server.RecordRoleProgress("guide", handle, &genhighbay.TeamRoleProgress{
+			Stage: "designing", Headline: headline,
+		}, nil))
+	}
 	// history reads the report Activity shows as the Architect's last one.
-	history := func() *genhighbay.AgentReport {
+	history := func(server *Server) *genhighbay.AgentReport {
 		record, roles := server.currentTeam()
 		_, _, _, work := server.team.observed.observeRole(server.now(), server.guide(record, roles), "")
 		return work.LastReport
 	}
-	require.NotNil(t, history())
+	handle := attach(server, first)
+	report(server, handle, "Reviewing delivery options")
+	require.NotNil(t, history(server))
 
-	reattached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
-	require.NoError(t, err)
-	assert.Nil(t, roleOf(t, server, "guide").Progress, "the new program has not reported yet")
-	assert.Nil(t, history(), "the new program shows no earlier report")
-	finish := server.RecordRoleActivity("guide", reattached.Handle, "", "Reviewing the request", nil)
-	working := roleOf(t, server, "guide")
+	reopened := reopenTeamServer(t, server)
+	attach(reopened, first)
+	require.NotNil(t, history(reopened), "the program that attached last keeps its report after a restart")
+	assert.Equal(t, "Reviewing delivery options", history(reopened).Headline)
+
+	attach(reopened, second)
+	assert.Nil(t, roleOf(t, reopened, "guide").Progress, "the new program has not reported yet")
+	assert.Nil(t, history(reopened), "the new program shows no earlier report")
+	finish := reopened.RecordRoleActivity("guide", handle, "", "Reviewing the request", nil)
+	working := roleOf(t, reopened, "guide")
 	assert.Equal(t, "working", working.State)
 	assert.Nil(t, working.Progress, "the new program's work is not the earlier report")
 	finish(true, "", "")
-	record, roles := server.currentTeam()
-	require.NotNil(t, server.guide(record, roles).LastReport)
-	assert.Equal(t, "Reviewing delivery options", server.guide(record, roles).LastReport.Headline)
+	record, roles := reopened.currentTeam()
+	require.NotNil(t, reopened.guide(record, roles).LastReport)
+	assert.Equal(t, "Reviewing delivery options", reopened.guide(record, roles).LastReport.Headline)
+
+	require.NoError(t, reopened.forgetPreviousProgram(teamRole{Role: "guide", Handle: handle}))
+	report(reopened, handle, "Comparing carriers")
+	require.NotNil(t, history(reopened), "the program Highbay started reported")
+	attach(reopened, second)
+	assert.Nil(t, history(reopened), "the earlier session attaching again is a new program")
 }
 
 // reportedRole gives an observation test role with report as Highbay accepted

@@ -210,7 +210,7 @@ func TestHC(t *testing.T) {
 	management := running.ManagementCredential
 	assert.False(t, strings.Contains(string(metadata), management), "management credential must not appear in terminal metadata")
 	// An explicit enablement registers the guide after the dialog-free start.
-	guide, err := client.AttachGuide(ctx, &genproject.AttachGuidePayload{})
+	guide, err := client.AttachGuide(ctx, &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 	require.NoError(t, err)
 	credential, err := os.ReadFile(state.AgentFile(guide.Handle))
 	require.NoError(t, err)

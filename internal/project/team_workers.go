@@ -587,9 +587,10 @@ func (s *Server) checkRoleFolder(ctx context.Context, role teamRole) error {
 	return nil
 }
 
-// forgetPreviousProgram ends what role's previous program was doing before a
-// new program starts for it: its Highbay step, and its last report as
-// current work. The report stays the stopped role's last report. A start
+// forgetPreviousProgram ends what role's previous program was doing before
+// Highbay starts a new program for it: its Highbay step, and its last report
+// as current work. The report stays the stopped role's last report, and a
+// coding session that attached earlier attaches as a new program. A start
 // calls it before the new program holds a way to report.
 func (s *Server) forgetPreviousProgram(role teamRole) error {
 	s.team.observed.clearWorkerActivity(role)

@@ -412,7 +412,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 		})
 	}
 	// The page can read an attached Guide even when the user has saved no launch choice.
-	attached, err := client.AttachGuide(t.Context(), &genproject.AttachGuidePayload{Client: new("claude")})
+	attached, err := client.AttachGuide(t.Context(), &genproject.AttachGuidePayload{ProgramID: attachingProgram, Client: new("claude")})
 	require.NoError(t, err)
 	teamTransport := genhighbayclient.NewClient(
 		"http", state.Address(), headerDoer{client: api.Client(), token: session.Session, browser: true},

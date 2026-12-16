@@ -23,6 +23,11 @@ type AttachGuideRequestBody struct {
 	Client *string `form:"client,omitempty" json:"client,omitempty" xml:"client,omitempty"`
 	// Invoking process and ancestor OS process IDs.
 	AncestorPids []int `form:"ancestor_pids,omitempty" json:"ancestor_pids,omitempty" xml:"ancestor_pids,omitempty"`
+	// Identifies the invoking coding-agent program. The program sends the same
+	// value on every attach_guide call it makes, for example when it attaches
+	// again after the project server restarts, and a new program sends a new
+	// value. A new value ends the Architect's last report as current work.
+	ProgramID *string `form:"program_id,omitempty" json:"program_id,omitempty" xml:"program_id,omitempty"`
 }
 
 // StopForUpgradeRequestBody is the type of the "project" service
@@ -1386,6 +1391,7 @@ func NewAttachGuidePayload(body *AttachGuideRequestBody) *project.AttachGuidePay
 	v := &project.AttachGuidePayload{
 		HcTerminalID: body.HcTerminalID,
 		Client:       body.Client,
+		ProgramID:    *body.ProgramID,
 	}
 	if body.AncestorPids != nil {
 		v.AncestorPids = make([]int, len(body.AncestorPids))
@@ -1429,6 +1435,9 @@ func NewApplyUpdatePayload(body *ApplyUpdateRequestBody) *project.ApplyUpdatePay
 // ValidateAttachGuideRequestBody runs the validations defined on
 // AttachGuideRequestBody
 func ValidateAttachGuideRequestBody(body *AttachGuideRequestBody) (err error) {
+	if body.ProgramID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program_id", "body"))
+	}
 	if body.HcTerminalID != nil {
 		if utf8.RuneCountInString(*body.HcTerminalID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.hc_terminal_id", *body.HcTerminalID, utf8.RuneCountInString(*body.HcTerminalID), 1, true))
@@ -1446,6 +1455,9 @@ func ValidateAttachGuideRequestBody(body *AttachGuideRequestBody) (err error) {
 		if e < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.ancestor_pids[*]", e, 1, true))
 		}
+	}
+	if body.ProgramID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.program_id", *body.ProgramID, "^[0-9a-f]{32}$"))
 	}
 	return
 }

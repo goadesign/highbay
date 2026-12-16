@@ -62,6 +62,10 @@ type (
 	}
 )
 
+// scriptedArchitectProgram is the attach_guide program_id of the scripted
+// Architect, the one program a workspace attaches as its guide.
+const scriptedArchitectProgram = "5c41f7ed0a6b4e2d9c3f8a1b7e6d5c40"
+
 // openWorkspace initializes the project using its normal state owner and
 // starts the actual views and service handlers. Setup and each later mutation
 // touch only this allocated workspace.
@@ -227,7 +231,7 @@ func (ws *workspace) serve(life context.Context, server *http.Server) {
 // authenticated user client to drive steps that precede a browser assertion.
 func (ws *workspace) connectCallers(ctx context.Context) error {
 	management := ws.management(ctx)
-	attached, err := ws.project.AttachGuide(management, &genproject.AttachGuidePayload{})
+	attached, err := ws.project.AttachGuide(management, &genproject.AttachGuidePayload{ProgramID: scriptedArchitectProgram})
 	if err != nil {
 		return fmt.Errorf("attach scripted Architect: %w", err)
 	}

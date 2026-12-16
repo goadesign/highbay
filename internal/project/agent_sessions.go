@@ -20,6 +20,11 @@ type (
 		// LastReport survives terminal replacement and project server restart.
 		// Its Program and Retired say whether it is still current work.
 		LastReport *savedAgentReport `json:"last_report,omitempty"`
+		// AttachedProgram is the program_id of the coding session that last
+		// attached as the guide. The same session attaching again, for
+		// example after the project server restarts, keeps its report as
+		// current work. Empty after Highbay starts a program for the role.
+		AttachedProgram string `json:"attached_program,omitempty"`
 	}
 	// managedTerminalBinding identifies a live session by its registered role.
 	managedTerminalBinding struct {
@@ -181,17 +186,38 @@ func (s *State) retireManagedBindingLocked(handle string, agent agentRecord) err
 	return nil
 }
 
-// retireReport records that a new program is starting for handle, so its
-// last report stops describing current work. The report stays the stopped
-// role's last report. Starts call it before the new program can report.
+// retireReport records that Highbay is starting a new program for handle,
+// so its last report stops describing current work. The report stays the
+// stopped role's last report. Starts call it before the new program can
+// report.
 func (s *State) retireReport(handle string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	session := s.sessions[handle]
-	if session.LastReport == nil || session.LastReport.Retired {
-		return nil
+	return s.newProgramLocked(handle, "")
+}
+
+// attachProgram records that the coding session identified by program
+// attached as handle and reports whether it is a new program for the role.
+// Only a new program retires the last report: the session that attached
+// last, attaching again after the project server restarts, keeps it.
+func (s *State) attachProgram(handle, program string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.sessions[handle].AttachedProgram == program {
+		return false, nil
 	}
-	session.LastReport = session.LastReport.retired()
+	return true, s.newProgramLocked(handle, program)
+}
+
+// newProgramLocked saves that program, or a program Highbay starts when
+// program is empty, now runs as handle: the last report stops describing
+// current work. The caller holds s.mu.
+func (s *State) newProgramLocked(handle, program string) error {
+	session := s.sessions[handle]
+	session.AttachedProgram = program
+	if session.LastReport != nil && !session.LastReport.Retired {
+		session.LastReport = session.LastReport.retired()
+	}
 	return s.saveManagedSessionLocked(handle, session)
 }
 

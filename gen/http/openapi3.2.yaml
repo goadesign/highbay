@@ -19662,6 +19662,7 @@ paths:
                                 - 5979814599123546776
                             client: codex
                             hc_terminal_id: q
+                            program_id: 9fc614a883ed4a4293a154fa4fed9896
             responses:
                 "200":
                     description: OK response.
@@ -32479,6 +32480,11 @@ components:
                     description: Invoking local herdr-core terminal identity when present in the environment.
                     example: q
                     minLength: 1
+                program_id:
+                    type: string
+                    description: Identifies the invoking coding-agent program. The program sends the same value on every attach_guide call it makes, for example when it attaches again after the project server restarts, and a new program sends a new value. A new value ends the Architect's last report as current work.
+                    example: 9fc614a883ed4a4293a154fa4fed9896
+                    pattern: ^[0-9a-f]{32}$
             description: Request body for attach_guide.
             example:
                 ancestor_pids:
@@ -32487,6 +32493,9 @@ components:
                     - 5979814599123546776
                 client: codex
                 hc_terminal_id: q
+                program_id: 9fc614a883ed4a4293a154fa4fed9896
+            required:
+                - program_id
         AttachGuideResponseBody:
             type: object
             properties:

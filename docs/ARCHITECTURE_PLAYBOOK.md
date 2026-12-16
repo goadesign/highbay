@@ -457,9 +457,11 @@ never shows an earlier program's report as its checklist.
 Three events end a running role's report, so Activity shows nothing in its
 place:
 
-- A start through `attach_guide` or a managed launch saves that a new
-  program is taking over. This matters in the user's own shell, where the
-  terminal and its process ID stay the same.
+- A managed launch, or an `attach_guide` whose `program_id` differs from
+  the session that attached last, saves that a new program is taking over.
+  This matters in the user's own shell, where the terminal and its process ID
+  stay the same. The session that attached last attaching again, as it does
+  after the project server restarts, keeps its report.
 - The role's build assignment changes.
 - Herdr Core ends the turn the report described, for a program that reports
   its status.

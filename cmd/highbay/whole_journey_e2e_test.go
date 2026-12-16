@@ -309,7 +309,7 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	management := projectClient(state)
-	attached, err := management.AttachGuide(ctx, &genproject.AttachGuidePayload{})
+	attached, err := management.AttachGuide(ctx, &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 	require.NoError(t, err)
 	assert.NotEmpty(t, attached.Handle)
 	assert.False(t, attached.HasTerminal, "the fixture guide connects outside herdr-core")

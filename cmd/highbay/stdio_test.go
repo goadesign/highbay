@@ -537,7 +537,32 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	require.NoError(t, err)
 	state, err := fixtureProjectState(workspace)
 	require.NoError(t, err)
-	management := startStdioProjectServer(t, state)
+	// programs lists the program_id of each attach_guide the server receives.
+	var programs []string
+	var programsMu sync.Mutex
+	attached := func() []string {
+		programsMu.Lock()
+		defer programsMu.Unlock()
+		return slices.Clone(programs)
+	}
+	recordAttach := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == genprojecthttp.AttachGuideProjectPath() {
+				body, err := io.ReadAll(r.Body)
+				assert.NoError(t, err)
+				var payload struct {
+					ProgramID string `json:"program_id"`
+				}
+				assert.NoError(t, json.Unmarshal(body, &payload))
+				programsMu.Lock()
+				programs = append(programs, payload.ProgramID)
+				programsMu.Unlock()
+				r.Body = io.NopCloser(bytes.NewReader(body))
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+	management := startStdioProjectServer(t, state, recordAttach)
 	runtime := testProjectRuntime()
 	runtime.preflight = func(bool) error { return nil }
 	// Both editors are outside Herdr Core. Their ancestry contains no terminal
@@ -554,6 +579,8 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	require.Nil(t, reply.Error, string(reply.Result))
 	first := guide.currentRelay()
 	require.NotNil(t, first)
+	require.Len(t, attached(), 1)
+	assert.Regexp(t, "^[0-9a-f]{32}$", attached()[0])
 
 	// The playbook resource is read under the same protocol version, which
 	// requires the resource's URI in the name header.
@@ -582,6 +609,9 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	reply = runStdioFrames(t, guide, stdioCall(2, "list_changes"))["2"]
 	require.Nil(t, reply.Error, string(reply.Result))
 	assert.Equal(t, strings.Repeat("ab", 32), guide.currentRelay().credential)
+	// It attaches again as the same program, so Highbay keeps its last report.
+	require.Len(t, attached(), 2)
+	assert.Equal(t, attached()[0], attached()[1], "a session attaching again names the same program")
 
 	// Workers bind to the registered folder that holds them, in the project
 	// folder's own copy and in a child project folder's copy.
@@ -624,6 +654,8 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	require.NotNil(t, reply.Error)
 	assert.Contains(t, reply.Error.Message, "Continue with it in Project channel.")
 	assert.Nil(t, second.currentRelay())
+	require.Len(t, attached(), 3)
+	assert.NotEqual(t, attached()[0], attached()[2], "another session is another program")
 }
 
 func TestStdioWorkerRootMatchesItsRegisteredWorktree(t *testing.T) {
@@ -1148,12 +1180,13 @@ func TestStdioLineageInspectorAttachPayload(t *testing.T) {
 			},
 		}
 
-		payload := inspector.attachPayload(t.Context(), "t-herdr", "claude")
+		payload := inspector.attachPayload(t.Context(), "t-herdr", "claude", attachingProgram)
 		require.NotNil(t, payload.HcTerminalID)
 		assert.Equal(t, "t-herdr", *payload.HcTerminalID)
 		require.NotNil(t, payload.Client)
 		assert.Equal(t, "claude", *payload.Client)
 		assert.Equal(t, []int{900, 800, 700}, payload.AncestorPids)
+		assert.Equal(t, attachingProgram, payload.ProgramID)
 	})
 
 	t.Run("shared codex app-server omits HcTerminalID and AncestorPids to stay external", func(t *testing.T) {
@@ -1177,11 +1210,12 @@ func TestStdioLineageInspectorAttachPayload(t *testing.T) {
 			},
 		}
 
-		payload := inspector.attachPayload(t.Context(), "t-stale-daemon-launch", "codex")
+		payload := inspector.attachPayload(t.Context(), "t-stale-daemon-launch", "codex", attachingProgram)
 		assert.Nil(t, payload.HcTerminalID, "daemon's launch HC_TERMINAL_ID must be dropped")
 		assert.Nil(t, payload.AncestorPids, "daemon's launch ancestors must be dropped")
 		require.NotNil(t, payload.Client)
 		assert.Equal(t, "codex", *payload.Client)
+		assert.Equal(t, attachingProgram, payload.ProgramID, "the daemon's session still names its program")
 	})
 }
 

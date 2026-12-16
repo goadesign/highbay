@@ -65,10 +65,15 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	if !attached {
 		s.forgetEndedGuideTerminals(ctx)
 	}
-	// A new program is starting: the user's own shell can keep its terminal
-	// and PID, so only this call tells the earlier program's report apart.
-	if err := s.forgetPreviousProgram(teamRole{Role: "guide", Handle: handle}); err != nil {
+	// The user's own shell can keep its terminal and PID across programs, so
+	// only the program_id tells a new program apart from the one that
+	// attached last and attaches again after the project server restarts.
+	newProgram, err := s.state.attachProgram(handle, p.ProgramID)
+	if err != nil {
 		return nil, stateUnavailable(ctx, "bind_guide", s.recordWriteFailure(err))
+	}
+	if newProgram {
+		s.team.observed.clearWorkerActivity(teamRole{Role: "guide", Handle: handle})
 	}
 	var clientFamily string
 	if p.Client != nil {

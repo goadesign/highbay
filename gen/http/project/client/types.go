@@ -23,6 +23,11 @@ type AttachGuideRequestBody struct {
 	Client *string `form:"client,omitempty" json:"client,omitempty" xml:"client,omitempty"`
 	// Invoking process and ancestor OS process IDs.
 	AncestorPids []int `form:"ancestor_pids,omitempty" json:"ancestor_pids,omitempty" xml:"ancestor_pids,omitempty"`
+	// Identifies the invoking coding-agent program. The program sends the same
+	// value on every attach_guide call it makes, for example when it attaches
+	// again after the project server restarts, and a new program sends a new
+	// value. A new value ends the Architect's last report as current work.
+	ProgramID string `form:"program_id" json:"program_id" xml:"program_id"`
 }
 
 // StopForUpgradeRequestBody is the type of the "project" service
@@ -853,6 +858,7 @@ func NewAttachGuideRequestBody(p *project.AttachGuidePayload) *AttachGuideReques
 	body := &AttachGuideRequestBody{
 		HcTerminalID: p.HcTerminalID,
 		Client:       p.Client,
+		ProgramID:    p.ProgramID,
 	}
 	if p.AncestorPids != nil {
 		body.AncestorPids = make([]int, len(p.AncestorPids))
