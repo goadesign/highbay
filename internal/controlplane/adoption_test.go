@@ -246,6 +246,56 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", clean)
 	require.NoError(t, err)
 	assert.Empty(t, known, "a removed import must stay removed")
+
+	// Restoring the reviewed bytes does not bring the approval back.
+	const reviewedShop = "package shop\nimport _ \"example.com/backend/shared\"\n"
+	reviewedBlob := adoptionTestGit(t, repo, "rev-parse", string(current)+":backend/"+shopFile)
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: reviewedShop})
+	adoptionTestGit(t, repo, "commit", "-m", "Restore the direct import", "--", "backend/"+shopFile)
+	restored := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	require.Equal(t, reviewedBlob, adoptionTestGit(t, repo, "rev-parse", restored+":backend/"+shopFile))
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", restored)
+	require.NoError(t, err)
+	assert.Empty(t, known, "a restored import is new even with the reviewed bytes")
+
+	// A side branch that removed and restored the import ends the approval
+	// once merged, even though the merge leaves the reviewed bytes in place.
+	unrelated := func(branch, name string) {
+		adoptionTestGit(t, repo, "switch", "-c", branch, string(current))
+		writeWorkspaceFiles(t, node, map[string]string{name: "notes\n"})
+		adoptionTestGit(t, repo, "add", "backend/"+name)
+		adoptionTestGit(t, repo, "commit", "-m", "Add "+name)
+	}
+	adoptionTestGit(t, repo, "switch", "-c", "side", string(current))
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: "package shop\n"})
+	adoptionTestGit(t, repo, "commit", "-m", "Remove on a side branch", "--", "backend/"+shopFile)
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: reviewedShop})
+	adoptionTestGit(t, repo, "commit", "-m", "Restore on a side branch", "--", "backend/"+shopFile)
+	unrelated("mainline", "docs/mainline.md")
+	adoptionTestGit(t, repo, "merge", "--no-ff", "-m", "Merge the side branch", "side")
+	merged := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	require.Equal(t, reviewedBlob, adoptionTestGit(t, repo, "rev-parse", merged+":backend/"+shopFile))
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", merged)
+	require.NoError(t, err)
+	assert.Empty(t, known, "a removal on a merged side branch ends the approval")
+
+	// A merge with no removal on either line keeps the reviewed occurrence.
+	unrelated("quiet-side", "docs/side.md")
+	unrelated("quiet-main", "docs/main.md")
+	adoptionTestGit(t, repo, "merge", "--no-ff", "-m", "Merge the quiet side", "quiet-side")
+	quiet := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", quiet)
+	require.NoError(t, err)
+	require.Len(t, known, 1)
+	assert.Equal(t, "example.com/backend/shared", known[0].Imported)
+
+	// Missing evidence grants no exceptions instead of failing every check.
+	reviewedAdoption, err := resumedPlane.cards.loadAdoption()
+	require.NoError(t, err)
+	require.NoError(t, os.Remove(filepath.Join(resumedPlane.checkWorkDir, reviewedAdoption.Baseline.OpID, serviceImportsFile)))
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", string(current))
+	require.NoError(t, err)
+	assert.Empty(t, known)
 }
 
 // TestIntentAndDamagedCardsLeaveRepositorySetupAvailable checks that an old
