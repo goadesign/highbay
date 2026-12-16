@@ -643,7 +643,7 @@ func (w WorkingCopy) restorePreparedTests(ctx context.Context, branch, head stri
 			return false, facts, nil
 		}
 	}
-	return true, facts, w.restoreTestsGenerated(ctx, head)
+	return w.restoreTesterForCarry(ctx, head)
 }
 
 // AdvanceCleanSliceToCommit moves w's checked-out sliceBranch and working tree

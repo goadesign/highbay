@@ -131,6 +131,38 @@ func isReadTreeDirtyError(err error) bool {
 		strings.Contains(msg, "Cannot merge")
 }
 
+// restoreTesterForCarry restores generated outputs before either kind of
+// Tester base advance. A concurrent Git change requires the Tester to read
+// the assignment again. Other failures still report the underlying error.
+func (w WorkingCopy) restoreTesterForCarry(ctx context.Context, head string) (bool, CopyFacts, error) {
+	err := w.restoreTestsGenerated(ctx, head)
+	if err == nil {
+		return true, CopyFacts{}, nil
+	}
+	var staged *stagedOnlyError
+	var lock *IndexLockError
+	var step string
+	switch {
+	case errors.Is(err, errHeadMoved):
+		step = "The tests branch moved while Highbay was updating the test working copy. Inspect the new commit, then call get_test_writer_assignment again."
+	case errors.As(err, &staged):
+		step = fmt.Sprintf("Updating the test working copy would discard staged work for %s. Reconcile the staged versions with your files, then call get_test_writer_assignment again.", ShownStagedPaths(staged.paths))
+	case errors.As(err, &lock):
+		step = indexLockStep(TestsRole, lock.Path)
+	default:
+		return false, CopyFacts{}, err
+	}
+	facts, readErr := w.Facts(ctx)
+	if readErr != nil {
+		return false, CopyFacts{}, errors.Join(err, readErr)
+	}
+	facts.Step = step
+	if staged != nil {
+		facts.StagedOnly = staged.paths
+	}
+	return false, facts, nil
+}
+
 // rebaseTesterWithAuthoredWork advances sliceBranch from oldHead to newTip
 // while preserving uncommitted Tester-authored files under eval/ in place.
 // Because git read-tree -m -u touches only paths changed in oldHead..newTip,
@@ -189,8 +221,12 @@ func (w WorkingCopy) rebaseTesterWithAuthoredWork(
 		return SliceRebaseConflict, "", facts, nil
 	}
 	if hasGenerated {
-		if err := w.restoreTestsGenerated(writeCtx, oldHead); err != nil {
+		ok, current, err := w.restoreTesterForCarry(writeCtx, oldHead)
+		if err != nil {
 			return 0, "", CopyFacts{}, err
+		}
+		if !ok {
+			return SliceRebaseDirty, "", current, nil
 		}
 	}
 

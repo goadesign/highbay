@@ -39,8 +39,8 @@ type (
 		// IndexLock is the absolute path of index.lock in the working copy's
 		// administrative folder when the index is locked, or empty otherwise.
 		IndexLock string
-		// Step is the recovery instruction Join populates when refusing a
-		// working copy whose index.lock is present.
+		// Step tells the worker how to recover from an index lock or
+		// a concurrent change while advancing the tests branch.
 		Step string
 		// Uncommitted lists up to the first five uncommitted or untracked
 		// paths in byte order, relative to the copy's root, each formatted via
@@ -52,7 +52,7 @@ type (
 		// ConflictPaths are the repository paths that conflicted in commit replay.
 		ConflictPaths []string
 		// StagedOnly lists, in Git's order, the paths whose staged entries
-		// a reset or branch switch would discard. Join left them intact.
+		// a reset or branch switch would discard. Highbay left them intact.
 		StagedOnly []string
 	}
 
