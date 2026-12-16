@@ -192,9 +192,7 @@ func (c *ControlPlane) approvedServiceImports(
 			if err := errors.Join(err, blob.Close()); err != nil {
 				return nil, err
 			}
-			if group, err = importguard.RemainingSourceIssues(group, data); err != nil {
-				return nil, err
-			}
+			group = importguard.RemainingSourceIssues(group, data)
 		}
 		kept = append(kept, group...)
 	}

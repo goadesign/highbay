@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -66,7 +67,8 @@ func TestStudioBuildMigrationRepairsEachService(t *testing.T) {
 	snapshot := filepath.Join(cp.checkWorkDir, opID, "snapshot")
 	require.NoError(t, os.MkdirAll(snapshot, 0o700))
 	require.NoError(t, exportCommitToDir(t.Context(), repo, head, snapshot))
-	require.NoError(t, captureServiceImports(t.Context(), snapshot))
+	unparsable, err := captureServiceImports(t.Context(), snapshot, filepath.Dir(snapshot))
+	require.NoError(t, errors.Join(unparsable, err))
 	require.NoError(t, cp.saveCheckedAdoption(savedAdoption{
 		BaselineTarget: target,
 		Baseline:       &genhighbay.BaselineCheck{OpID: opID, Commit: commit, ModulePath: target.Module, State: "passed"},

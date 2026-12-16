@@ -39,6 +39,10 @@ type repositoryMigration struct {
 	Cleanup *legacyCleanupRecord `json:"cleanup,omitempty"`
 }
 
+// errMigrationCheckoutMoved refuses a migration whose checkout left its
+// original branch or starting commit.
+var errMigrationCheckoutMoved = errors.New("check out the migration's original branch and starting commit in the selected Go module")
+
 // BeginMigrationChange opens the separate migration card selected by the owner.
 // A deterministic identity makes replay independent of the Architect's session.
 func (c *ControlPlane) BeginMigrationChange(
@@ -202,7 +206,9 @@ func (c *ControlPlane) migrationReady(
 }
 
 // prepareMigrationRestart records a new passing baseline for the same saved
-// migration, before an Architect has opened its separate Change Card.
+// migration, before an Architect has opened its separate Change Card. A
+// Golden Path commit with no service import findings releases the hold
+// instead, so the feature starts on that commit as an ordinary request.
 func (c *ControlPlane) prepareMigrationRestart(ctx context.Context, feature briefRecord, delivery *briefDelivery) error {
 	migration := feature.Delivery.Migration
 	if _, found, err := c.cards.loadBrief(migrationChangeID(feature)); err != nil {
@@ -214,7 +220,7 @@ func (c *ControlPlane) prepareMigrationRestart(ctx context.Context, feature brie
 	if err != nil {
 		return err
 	}
-	insp, err := c.migrationRestartPoint(ctx, *migration, saved)
+	insp, resolved, err := c.migrationRestartPoint(ctx, *migration, saved)
 	if err != nil {
 		return err
 	}
@@ -223,6 +229,12 @@ func (c *ControlPlane) prepareMigrationRestart(ctx context.Context, feature brie
 	}
 	if err := validateRepositoryService(insp, delivery.Service); err != nil {
 		return err
+	}
+	if resolved {
+		// Nothing is left to migrate: the same request starts on this commit,
+		// and its original submission keeps the migrate-first choice.
+		delivery.Strategy, delivery.Migration = nil, nil
+		return nil
 	}
 	restarted := *migration
 	restarted.Target, restarted.Notice = saved.BaselineTarget, "queued"
@@ -256,41 +268,43 @@ func (c *ControlPlane) leaveHeldMigration(ctx context.Context, feature briefReco
 }
 
 // migrationRestartPoint admits the exact passing baseline of a newer commit in
-// the original module and branch. The caller holds the workspace and card locks.
+// the original module and branch. It reports resolved when that commit is a
+// Golden Path project whose baseline found no service import findings: nothing
+// is left to migrate, so the held feature can start there as it is. The caller
+// holds the workspace and card locks.
 func (c *ControlPlane) migrationRestartPoint(
 	ctx context.Context, migration repositoryMigration, saved savedAdoption,
-) (repoclass.Inspection, error) {
+) (_ repoclass.Inspection, resolved bool, _ error) {
 	target := saved.BaselineTarget
 	if saved.Baseline == nil || saved.Baseline.State != "passed" || target.Commit == migration.Target.Commit ||
 		migration.Notice == "sending" || c.serverCtx.Err() != nil {
-		return repoclass.Inspection{}, migrationHoldsFeature()
+		return repoclass.Inspection{}, false, migrationHoldsFeature()
 	}
 	if err := c.requirePendingAdoption(); err != nil {
-		return repoclass.Inspection{}, err
+		return repoclass.Inspection{}, false, err
 	}
 	insp, observed, err := c.inspectAdoption(ctx)
 	if err != nil {
-		return repoclass.Inspection{}, err
+		return repoclass.Inspection{}, false, err
 	}
 	if observed != target || insp.GitRoot != migration.Repo || insp.ModulePrefix != migration.Prefix ||
-		target.Module != migration.Target.Module ||
-		(!target.Class.IsGo() || (target.Class == repoclass.ClassGoaGoldenPath && saved.ServiceImports == nil)) {
-		return repoclass.Inspection{}, migrationHoldsFeature()
+		target.Module != migration.Target.Module || !target.Class.IsGo() {
+		return repoclass.Inspection{}, false, migrationHoldsFeature()
 	}
 	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, c.activeAdoptionBaseline)
 	if err != nil {
-		return repoclass.Inspection{}, err
+		return repoclass.Inspection{}, false, err
 	}
 	if adoption.NextAction != "send_request" && adoption.NextAction != "review_service_imports" {
-		return repoclass.Inspection{}, migrationHoldsFeature()
+		return repoclass.Inspection{}, false, migrationHoldsFeature()
 	}
 	if err := migrationBlocker(adoption.ServiceImports); err != nil {
-		return repoclass.Inspection{}, err
+		return repoclass.Inspection{}, false, err
 	}
 	if err := c.requireMigrationCheckout(ctx, migration, target.Commit); err != nil {
-		return repoclass.Inspection{}, err
+		return repoclass.Inspection{}, false, err
 	}
-	return insp, nil
+	return insp, target.Class == repoclass.ClassGoaGoldenPath && saved.ServiceImports == nil, nil
 }
 
 // deliverMigrationNotice sends the Architect a separate request after the
@@ -392,7 +406,9 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 	}
 	var unowned unownedFilesError
 	if saved.BaselineTarget != migration.Target {
-		if _, err := c.migrationRestartPoint(ctx, *migration, saved); err == nil {
+		if _, resolved, err := c.migrationRestartPoint(ctx, *migration, saved); err == nil && resolved {
+			result.State, result.FeatureCommit = "ready", &saved.BaselineTarget.Commit
+		} else if err == nil {
 			result.State = "restart"
 		} else if errors.As(err, &unowned) {
 			result.State = "unowned_files"
@@ -401,10 +417,18 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 		}
 		return result, nil
 	}
-	if _, err := c.migrationStartingPoint(ctx, *migration); errors.As(err, &unowned) {
+	// The last baseline checked the migration's own commit. A checkout that
+	// left that branch needs it back; a newer commit on it needs a baseline.
+	switch _, err := c.migrationStartingPoint(ctx, *migration); {
+	case errors.As(err, &unowned):
 		result.State = "unowned_files"
 		return result, nil
-	} else if err != nil && !expectedRequestRefusal(err) {
+	case errors.Is(err, errMigrationCheckoutMoved):
+		if ref, refErr := existingStarterBranch(ctx, migration.Repo); refErr != nil || ref != migration.Ref {
+			result.State = "checkout_changed"
+		}
+		return result, nil
+	case err != nil && !expectedRequestRefusal(err):
 		return nil, err
 	}
 	result.State = "waiting_for_architect"
@@ -516,7 +540,7 @@ func migrationHoldsFeature() error {
 // migrationStartingPointChanged identifies a decision bound to another
 // physical checkout, local ref, or starting commit.
 func migrationStartingPointChanged() error {
-	return genhighbay.MakeConflict(errors.New("check out the migration's original branch and starting commit in the selected Go module"))
+	return genhighbay.MakeConflict(errMigrationCheckoutMoved)
 }
 
 // migrationBlocker returns why a migration cannot assign every finding of

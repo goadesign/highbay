@@ -4,6 +4,7 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -329,4 +330,98 @@ func setMigrationNotice(t *testing.T, cp *ControlPlane, featureID, notice string
 	require.True(t, found)
 	feature.Delivery.Migration.Notice = notice
 	require.NoError(t, cp.cards.replaceBriefManifest(feature))
+}
+
+// TestCleanCommitReleasesHeldMigration holds a migrate-first request on a
+// Golden Path commit with an import finding, then commits the fix. Before the
+// new commit is checked, the migration waits for its baseline instead of
+// claiming the Architect is opening it. Once it passes with no findings,
+// nothing is left to migrate: the same request starts on that commit.
+func TestCleanCommitReleasesHeldMigration(t *testing.T) {
+	startFakeGoTests(t, "", 0)
+	repo := realTempDir(t)
+	project := studioTwoServiceFiles()
+	project["go.mod"], project["go.sum"] = studioManifests(t)
+	inventory := importguard.Inventory{}
+	for _, key := range []string{"alpha", "beta"} {
+		inventory[key] = importguard.Service{
+			ServiceLocation: importguard.HighbayServiceLocation(key), ServicePackage: "gen/" + key,
+			Generated: []string{}, Clients: []string{},
+		}
+	}
+	raw, err := json.Marshal(inventory)
+	require.NoError(t, err)
+	project[importguard.InventoryPath] = string(raw)
+	project["services/alpha/handler.go"] = "package alpha\nimport _ \"example.com/studiobuild/shared\"\n"
+	project["shared/state.go"] = "package shared\nvar Enabled bool\n"
+	writeTree(t, repo, project)
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", ".")
+	adoptionTestGit(t, repo, "commit", "-q", "-m", "Golden Path services with a shared import")
+	held := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	fixture := &teamServiceFixture{}
+	cp := newControlPlane(t, Options{
+		WorkspaceDir: repo, Team: &TeamBinding{Owner: "owner", Service: fixture}, ObserveWorkspace: ObserveLocalWorkspace,
+		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	})
+	user := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerGuide, CallerID: "architect"})
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: held})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	request := &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "9d2b6c1e-4f3a-4b8e-a1c2-7e6f5d4c3b2a", Commit: held,
+		Brief: "Add a report after migration.", Strategy: new(genhighbay.RepositoryStrategy("migrate_first")),
+		Attachments: []*genhighbay.TeamMessageAttachment{{
+			Name: "notes.txt", MediaType: "text/plain", Data: []byte("The original feature constraints."),
+		}},
+	}
+	feature, err := cp.StartRepositoryBrief(user, request)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	require.Contains(t, fixture.calls, "wake-migration")
+
+	// The fix is committed but not checked yet.
+	writeTree(t, repo, map[string]string{"services/alpha/handler.go": "package alpha\n"})
+	adoptionTestGit(t, repo, "commit", "-q", "-am", "Stop importing shared state")
+	clean := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	assert.Equal(t, "waiting_for_baseline", workspace.Migration.State)
+
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: clean})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	assert.Equal(t, "ready", workspace.Migration.State)
+	assert.Equal(t, &clean, workspace.Migration.FeatureCommit)
+	assert.Nil(t, workspace.Migration.MigrationCommit, "no migration ran")
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
+
+	fixture.calls = nil
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: clean,
+	})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	assert.Contains(t, fixture.calls, "wake:"+feature.ChangeID)
+	assert.NotContains(t, fixture.calls, "wake-migration")
+	_, migrating, err := cp.savedRepositoryMigration()
+	require.NoError(t, err)
+	assert.False(t, migrating)
+	_, err = cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{Brief: "Migrate."})
+	assert.Equal(t, "not_found", goaErrorName(err))
+	saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: feature.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, feature.Brief, saved.Brief)
+	assert.Equal(t, feature.Attachments, saved.Attachments)
+	require.NotNil(t, saved.Delivery)
+	assert.Equal(t, clean, saved.Delivery.Commit)
+	assert.Nil(t, saved.Delivery.Strategy)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Nil(t, workspace.Migration)
 }

@@ -177,6 +177,13 @@ export function migrationStatusSummary(
           : "Your repository checkout moved away from the commit recorded for this migration.",
       };
     case "ready":
+      if (migration.migration_commit === undefined) {
+        return {
+          badgeVariant: "success",
+          badgeLabel: "Ready for feature",
+          detail: `Tests passed on commit ${featureShort ?? migration.target_branch} with no service boundary exceptions left, so no migration is needed. Start designing your saved feature request now.`,
+        };
+      }
       return {
         badgeVariant: "success",
         badgeLabel: "Ready for feature",
@@ -324,7 +331,9 @@ export function migrationHeadingForBrief(
   baselineFailed = false,
 ): string {
   if (action === "start" && migration.state === "ready") {
-    return "Migration finished — ready to start your request";
+    return migration.migration_commit === undefined
+      ? "No migration needed — ready to start your request"
+      : "Migration finished — ready to start your request";
   }
   if (action === "start" && migration.state === "restart") {
     return "Restart migration on the passing commit";
@@ -363,7 +372,9 @@ export function migrationHeadingForBrief(
       return "Migration landed — review legacy cleanup before starting";
     }
     case "ready":
-      return "Migration finished — ready to start your request";
+      return migration.migration_commit === undefined
+        ? "No migration needed — ready to start your request"
+        : "Migration finished — ready to start your request";
   }
 }
 

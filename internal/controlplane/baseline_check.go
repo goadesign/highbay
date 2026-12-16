@@ -5,6 +5,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -141,17 +142,32 @@ func (c *ControlPlane) saveBaselineOutcome(accepted genhighbay.BaselineCheck, ou
 }
 
 // runBaselineHelper opens a detached snapshot rooted at the selected module.
-// The helper owns all container and operation cleanup after it starts.
+// The helper owns all container and operation cleanup after it starts. The
+// service import scan reads the sealed snapshot first, so its findings precede
+// the Go logs. A file it cannot parse leaves Go's verdict in place, and a
+// passing verdict without complete import evidence is not a pass.
 func (c *ControlPlane) runBaselineHelper(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
 ) (*baselineOutcome, error) {
+	var unparsable error
 	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot string) error {
 		if err := exportBaselineModule(ctx, repo, prefix, string(accepted.Commit), snapshot); err != nil {
 			return err
 		}
-		return captureServiceImports(ctx, snapshot)
+		var err error
+		unparsable, err = captureServiceImports(ctx, snapshot, filepath.Dir(snapshot))
+		return err
 	})
+	if err == nil && unparsable != nil && result.Baseline != nil && result.Baseline.State == "passed" {
+		return nil, incompleteImportReview(unparsable)
+	}
 	return result.Baseline, err
+}
+
+// incompleteImportReview refuses to count tests that passed while a Go file
+// the service import scan could not parse kept its imports unchecked.
+func incompleteImportReview(unparsable error) error {
+	return fmt.Errorf("the tests passed, but Highbay could not check this commit's service imports: %w", unparsable)
 }
 
 // runExportedModuleCheck lends one private immutable check snapshot to the

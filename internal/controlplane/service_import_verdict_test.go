@@ -1,0 +1,169 @@
+// These tests keep Go's verdict when a checked service file does not parse,
+// and refuse a passing check whose service imports could not be read.
+package controlplane
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/verify/candidate"
+)
+
+// unparsableShopTest is an owned service test file whose import header does
+// not parse. Discover's repository inspection reads only non-test files, so
+// the check still starts and Go reports the file.
+const (
+	unparsableShopTest     = "package shop\n\nimport (\n"
+	unparsableShopTestFile = "services/shop/shop_test.go"
+)
+
+// TestBaselineKeepsGoVerdictForUnparsableServiceFile checks a commit whose
+// owned service test file does not parse. When Go fails to compile it, the
+// baseline reports failed tests so the owner can fix them. When Go passes,
+// because the file is excluded from the build, the baseline is not a pass.
+func TestBaselineKeepsGoVerdictForUnparsableServiceFile(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		exit  int
+		state string
+		next  genhighbay.WorkspaceNextAction
+	}{
+		{name: "compile failure", exit: 1, state: "tests_failed", next: "fix_tests"},
+		{name: "tests pass", exit: 0, state: "setup_failed", next: "run_baseline"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			startFakeGoTests(t, "", tc.exit)
+			repo := unparsableShopRepository(t)
+			team := testTeamBinding()
+			cp := newControlPlane(t, Options{
+				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+				Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			})
+			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+			commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+			_, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+			require.NoError(t, err)
+			cp.work.wait(checkWork)
+			view, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			require.NotNil(t, view.Adoption)
+			require.NotNil(t, view.Adoption.Baseline)
+			assert.Equal(t, tc.state, view.Adoption.Baseline.State)
+			assert.Equal(t, tc.next, view.Adoption.NextAction)
+			if tc.state == "setup_failed" {
+				require.NotNil(t, view.Adoption.Baseline.Message)
+				assert.Contains(t, *view.Adoption.Baseline.Message, "could not check this commit's service imports")
+				assert.Contains(t, *view.Adoption.Baseline.Message, unparsableShopTestFile)
+			}
+		})
+	}
+}
+
+// TestRepairCandidateKeepsGoVerdictForUnparsableServiceFile checks a Test
+// repair candidate whose owned service test file does not parse, as the baseline
+// test does: a build failure stays a build failure, and a pass is refused.
+func TestRepairCandidateKeepsGoVerdictForUnparsableServiceFile(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		events string
+		exit   int
+		state  string
+	}{
+		{
+			name:   "compile failure",
+			events: `{"Action":"fail","Package":"example.com/repair/services/shop","FailedBuild":"example.com/repair/services/shop"}`,
+			exit:   1, state: "build_failed",
+		},
+		{name: "tests pass", events: `{"Action":"pass","Package":"example.com/repair"}`, exit: 0, state: "setup_failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			startFakeGoTests(t, tc.events+"\n", tc.exit)
+			repo := realTempDir(t)
+			writeTree(t, repo, map[string]string{
+				"go.mod":                   "module example.com/repair\n\ngo 1.27\n",
+				"gen/highbay_imports.json": shopInventoryFixture,
+				"services/shop/shop.go":    "package shop\n",
+			})
+			adoptionTestGit(t, repo, "init", "--initial-branch=main")
+			adoptionTestGit(t, repo, "add", ".")
+			adoptionTestGit(t, repo, "commit", "-m", "Starting module")
+			team := testTeamBinding()
+			cp := newControlPlane(t, Options{
+				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+				Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			})
+			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+			_, target, err := cp.inspectAdoption(user)
+			require.NoError(t, err)
+			repair := testRepairRecord{
+				ID: genhighbay.TestRepairID(newOperationID()), Repo: repo, Target: target,
+				TargetRef: "refs/heads/main", State: "working",
+				Baseline: &genhighbay.BaselineCheck{
+					OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
+				},
+			}
+			require.NoError(t, repair.checkout(cp.cards.dir).create(user, string(target.Commit)))
+			worktree := repair.worktree(cp.cards.dir)
+			writeTree(t, worktree, map[string]string{unparsableShopTestFile: unparsableShopTest})
+			adoptionTestGit(t, worktree, "add", unparsableShopTestFile)
+			adoptionTestGit(t, worktree, "commit", "-m", "Repair candidate")
+			require.NoError(t, cp.cards.saveTestRepair(repair))
+			worker := WithPrincipal(t.Context(), Principal{
+				ID: team.Owner, CallerID: repair.workerHandle(), Kind: CallerTestRepair,
+			})
+			_, err = cp.CheckTestRepair(worker)
+			require.NoError(t, err)
+			cp.work.wait(checkWork)
+			view, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			require.NotNil(t, view.TestRepair)
+			require.NotNil(t, view.TestRepair.Candidate)
+			check := view.TestRepair.Candidate.CandidateCheck
+			require.NotNil(t, check)
+			assert.Equal(t, tc.state, check.State)
+			if tc.state == "setup_failed" {
+				require.NotNil(t, check.Message)
+				assert.Contains(t, *check.Message, unparsableShopTestFile)
+			}
+			_, available := view.TestRepair.Approval.AsAvailable()
+			assert.False(t, available)
+		})
+	}
+}
+
+// startFakeGoTests answers every container with success except `go test`,
+// which prints output and exits with exit.
+func startFakeGoTests(t *testing.T, output string, exit int) {
+	t.Helper()
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+		if container.Args[0] != "test" {
+			return "", "", 0
+		}
+		return output, "", exit
+	})
+}
+
+// unparsableShopRepository commits a Go module whose generated inventory
+// declares the shop service and whose shop test file does not parse.
+func unparsableShopRepository(t *testing.T) string {
+	t.Helper()
+	repo := realTempDir(t)
+	writeTree(t, repo, map[string]string{
+		"go.mod":                   "module example.com/shop\n\ngo 1.27\n",
+		"main.go":                  "package main\nfunc main() {}\n",
+		"gen/highbay_imports.json": shopInventoryFixture,
+		"services/shop/shop.go":    "package shop\n",
+		unparsableShopTestFile:     unparsableShopTest,
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", ".")
+	adoptionTestGit(t, repo, "commit", "-m", "Existing service")
+	return repo
+}

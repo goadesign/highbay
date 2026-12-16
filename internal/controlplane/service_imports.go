@@ -36,15 +36,25 @@ const (
 	importsChecked importScanOutcome = "checked"
 )
 
-// captureServiceImports scans the exact baseline or candidate before design
-// regeneration and testing. A module without a generated inventory supplies
-// no exceptions. The original-test proof combines two trees and never calls it.
-func captureServiceImports(ctx context.Context, snapshot string) error {
-	scan, err := scanServiceImports(ctx, snapshot)
-	if err != nil {
-		return err
+// captureServiceImports scans source, the sealed export of the exact baseline
+// or candidate, before design regeneration and testing, and saves the evidence
+// in evidenceDir, the checking operation's own folder. A module without a
+// generated inventory supplies no exceptions. The original-test proof combines
+// two trees and never calls it.
+//
+// A Go file that does not parse is returned as unparsable, apart from err: Go
+// rejects it too when it compiles it, so the caller keeps Go's verdict and
+// fails only a passing check, which then has no import evidence. Any other
+// error, such as an unreadable inventory or file, stops the check.
+func captureServiceImports(ctx context.Context, source, evidenceDir string) (unparsable, err error) {
+	scan, err := scanServiceImports(ctx, source)
+	if file := (*importguard.UnparsableSourceError)(nil); errors.As(err, &file) {
+		return err, nil
 	}
-	return scan.save(filepath.Dir(snapshot))
+	if err != nil {
+		return nil, err
+	}
+	return nil, scan.save(evidenceDir)
 }
 
 // scanServiceImports never follows a link or executes the project to infer

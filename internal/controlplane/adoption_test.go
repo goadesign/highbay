@@ -315,6 +315,18 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.Len(t, known, 1)
 	assert.Equal(t, "example.com/backend/shared", known[0].Imported)
 
+	// A version whose header does not parse cannot prove the import survived
+	// it. The valid file after it gets the strict check, not an error.
+	adoptionTestGit(t, repo, "switch", "-c", "broken-header", string(current))
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: "package shop\nimport _ \"example.com/backend/shared\"\nimport (\n"})
+	adoptionTestGit(t, repo, "commit", "-m", "Break the import header", "--", "backend/"+shopFile)
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: reviewedShop})
+	adoptionTestGit(t, repo, "commit", "-m", "Repair the import header", "--", "backend/"+shopFile)
+	repaired := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", repaired)
+	require.NoError(t, err)
+	assert.Empty(t, known, "an occurrence a broken version cannot show is not kept")
+
 	// Missing evidence grants no exceptions instead of failing every check.
 	reviewedAdoption, err := resumedPlane.cards.loadAdoption()
 	require.NoError(t, err)

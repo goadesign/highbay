@@ -3031,6 +3031,17 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(heldPanelHtml.includes("Files need a service"));
   assert.ok(heldPanelHtml.includes("Open saved request"));
 
+  // A clean Golden Path commit releases a held migration that never ran: the
+  // saved request is ready without claiming a migration or cleanup happened.
+  const releasedMigration = { ...restartMigration, state: "ready", feature_commit: repairedCommit };
+  const releasedHtml = renderToStaticMarkup(WorkspaceBriefStage({
+    ...briefStageProps, migration: releasedMigration, workspaceAdoption: undefined,
+  }));
+  assert.match(releasedHtml, /No migration needed — ready to start your request/);
+  assert.match(releasedHtml, /with no service boundary exceptions left/);
+  assert.doesNotMatch(releasedHtml, /Migration and cleanup settled|Migration and legacy cleanup settled/);
+  assert.match(releasedHtml, />Start designing</);
+
   // Baseline-failed migration copy aligns across Designing row and migration card.
   const waitingMigration = {
     feature_change_id: "chg-feature",

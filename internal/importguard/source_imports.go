@@ -23,10 +23,20 @@ import (
 	"github.com/goadesign/highbay/internal/gomod"
 )
 
-// moduleImports identifies packages in the main module and its explicit
-// in-module replacements. A replacement does not grant access to another
-// service or to private generated packages.
 type (
+	// UnparsableSourceError reports a checked Go file whose package clause or
+	// imports do not parse, so the scan cannot tell which packages it
+	// imports. Go rejects the same file when it compiles it.
+	UnparsableSourceError struct {
+		// File is the module-relative path of the file.
+		File string
+		// Err is the parser's error.
+		Err error
+	}
+
+	// moduleImports identifies packages in the main module and its explicit
+	// in-module replacements. A replacement does not grant access to another
+	// service or to private generated packages.
 	moduleImports struct {
 		main  string
 		local map[string]string
@@ -50,6 +60,16 @@ const (
 	generatedWiringScope
 	projectWiringScope
 )
+
+// Error names the file and the parser's reason.
+func (e *UnparsableSourceError) Error() string {
+	return fmt.Sprintf("read source imports of %s: %v", e.File, e.Err)
+}
+
+// Unwrap returns the parser's error.
+func (e *UnparsableSourceError) Unwrap() error {
+	return e.Err
+}
 
 // checkReplacementPackages verifies the root module resolves each changed
 // package to the directory it will inspect and test.
@@ -309,7 +329,7 @@ func checkServiceSource(root *os.Root, modules moduleImports, name string, inven
 	}
 	file, err := parser.ParseFile(token.NewFileSet(), name, data, parser.ImportsOnly|parser.SkipObjectResolution)
 	if err != nil {
-		return nil, fmt.Errorf("read source imports: %w", err)
+		return nil, &UnparsableSourceError{File: name, Err: err}
 	}
 	var scope importScope
 	switch {

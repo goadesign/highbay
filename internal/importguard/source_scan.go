@@ -125,23 +125,24 @@ func PartitionSourceFindings(findings []SourceFinding, known []SourceIssue) (mat
 // RemainingSourceIssues intersects one changed file's reviewed occurrences
 // with its committed contents at the start of a later build. The caller groups
 // the evidence by file and supplies a nonempty group. The candidate check
-// still evaluates every rule.
-func RemainingSourceIssues(known []SourceIssue, data []byte) ([]SourceIssue, error) {
+// still evaluates every rule. A version that does not parse cannot show that
+// the reviewed imports survived it, so the file keeps none of them.
+func RemainingSourceIssues(known []SourceIssue, data []byte) []SourceIssue {
 	if known[0].Content != "" {
 		if known[0].Content == contentDigest(data) {
-			return known, nil
+			return known
 		}
-		return nil, nil
+		return nil
 	}
 	file, err := parser.ParseFile(token.NewFileSet(), known[0].File, data, parser.ImportsOnly|parser.SkipObjectResolution)
 	if err != nil {
-		return nil, fmt.Errorf("read reviewed service imports: %w", err)
+		return nil
 	}
 	counts := make(map[string]int, len(file.Imports))
 	for _, spec := range file.Imports {
 		imported, err := strconv.Unquote(spec.Path.Value)
 		if err != nil {
-			return nil, fmt.Errorf("read import in %s: %w", known[0].File, err)
+			return nil
 		}
 		counts[imported]++
 	}
@@ -152,7 +153,7 @@ func RemainingSourceIssues(known []SourceIssue, data []byte) ([]SourceIssue, err
 			counts[issue.Imported]--
 		}
 	}
-	return kept, nil
+	return kept
 }
 
 // finding presents a source finding in the form Check and CheckService

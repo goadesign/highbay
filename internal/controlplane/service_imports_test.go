@@ -3,6 +3,7 @@
 package controlplane
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -100,14 +101,18 @@ func TestRepairServiceImportEvidence(t *testing.T) {
 	dir := filepath.Join(cp.checkWorkDir, opID)
 	module := filepath.Join(dir, "committed-module")
 	require.NoError(t, os.MkdirAll(module, 0o700))
+	capture := func() error {
+		unparsable, err := captureServiceImports(t.Context(), module, dir)
+		return errors.Join(unparsable, err)
+	}
 
 	// A previous operation or an ordinary Go project has no exceptions.
 	findings, err := cp.checkedServiceImports(opID)
 	require.NoError(t, err)
 	assert.Nil(t, findings)
-	require.NoError(t, captureServiceImports(t.Context(), module))
+	require.NoError(t, capture())
 	writeTree(t, module, map[string]string{"gen/file.go": "package gen\n"})
-	require.NoError(t, captureServiceImports(t.Context(), module))
+	require.NoError(t, capture())
 	scan, err := readServiceImports(dir)
 	require.NoError(t, err)
 	assert.Equal(t, noImportInventory, scan.Outcome)
@@ -115,14 +120,14 @@ func TestRepairServiceImportEvidence(t *testing.T) {
 	// A broken inventory must stop the check before any test can run.
 	inventory := filepath.Join(module, importguard.InventoryPath)
 	require.NoError(t, os.Symlink("missing", inventory))
-	assert.ErrorContains(t, captureServiceImports(t.Context(), module), importguard.InventoryPath)
+	assert.ErrorContains(t, capture(), importguard.InventoryPath)
 	require.NoError(t, os.Remove(inventory))
 	writeTree(t, module, map[string]string{importguard.InventoryPath: "{"})
-	assert.ErrorContains(t, captureServiceImports(t.Context(), module), importguard.InventoryPath)
+	assert.ErrorContains(t, capture(), importguard.InventoryPath)
 	writeTree(t, module, map[string]string{importguard.InventoryPath: "{}"})
-	assert.ErrorContains(t, captureServiceImports(t.Context(), module), "go.mod")
+	assert.ErrorContains(t, capture(), "go.mod")
 	writeTree(t, module, map[string]string{"go.mod": "module example.com/shop\n"})
-	require.NoError(t, captureServiceImports(t.Context(), module))
+	require.NoError(t, capture())
 	scan, err = readServiceImports(dir)
 	require.NoError(t, err)
 	assert.Equal(t, importsChecked, scan.Outcome)
@@ -130,7 +135,7 @@ func TestRepairServiceImportEvidence(t *testing.T) {
 
 	// Check output must have room for all findings before the tests run.
 	writeTree(t, module, map[string]string{"services/old/report.go": "package old\n"})
-	require.NoError(t, captureServiceImports(t.Context(), module))
+	require.NoError(t, capture())
 	op := &checkOperation{dir: dir, out: &capWriter{}}
 	assert.ErrorContains(t, op.reportServiceImports(), "complete list")
 	evidence := filepath.Join(dir, serviceImportsFile)

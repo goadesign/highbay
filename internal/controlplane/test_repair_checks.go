@@ -77,7 +77,9 @@ func (c *ControlPlane) runRepairCheck(
 	ctx context.Context, repair testRepairRecord, opID, tool string,
 	verify func(context.Context, string) error,
 ) *genhighbay.RepairCheck {
-	return c.runRepairModuleCheck(ctx, opID, tool, func(work context.Context, destination string) error {
+	// As for a baseline, a file the import scan cannot parse fails only a passing verdict.
+	var unparsable error
+	check := c.runRepairModuleCheck(ctx, opID, tool, func(work context.Context, destination string) error {
 		if tool == checkToolOriginalTests {
 			return exportRepairProofTrees(work, repair, destination)
 		}
@@ -87,7 +89,8 @@ func (c *ControlPlane) runRepairCheck(
 		if err := exportBaselineModule(work, repair.Repo, repair.Prefix, string(repair.Candidate.Commit), destination); err != nil {
 			return err
 		}
-		if err := captureServiceImports(work, destination); err != nil {
+		var err error
+		if unparsable, err = captureServiceImports(work, destination, filepath.Dir(destination)); err != nil {
 			return err
 		}
 		if verify != nil {
@@ -95,6 +98,10 @@ func (c *ControlPlane) runRepairCheck(
 		}
 		return nil
 	})
+	if unparsable != nil && check.State == "passed" {
+		return repairSetupFailure(opID, validText([]byte(clipText(incompleteImportReview(unparsable).Error(), 1500))))
+	}
+	return check
 }
 
 // runRepairModuleCheck owns the time limit and result for a committed module

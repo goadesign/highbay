@@ -114598,7 +114598,11 @@ badgeLabel: "Branch moved",
 detail: migration.cleanup?.candidate !== void 0 ? "Your repository checkout moved away from the commit recorded for this migration. Any checked cleanup evidence remains available to inspect below." : "Your repository checkout moved away from the commit recorded for this migration."
 };
 case "ready":
-return {
+return migration.migration_commit === void 0 ? {
+badgeVariant: "success",
+badgeLabel: "Ready for feature",
+detail: "Tests passed on commit ".concat(featureShort ?? migration.target_branch, " with no service boundary exceptions left, so no migration is needed. Start designing your saved feature request now.")
+} : {
 badgeVariant: "success",
 badgeLabel: "Ready for feature",
 detail: featureShort !== void 0 ? "Migration and legacy cleanup settled on commit ".concat(featureShort, " (").concat(migration.target_branch, "). Start designing your saved feature request now.") : "Migration and legacy cleanup settled on ".concat(migration.target_branch, ". Start designing your saved feature request now.")
@@ -114720,7 +114724,7 @@ detail: "The accepted migration Story verification stopped before completing a v
 }
 function migrationHeadingForBrief(migration, action, baselineFailed = !1) {
 if (action === "start" && migration.state === "ready")
-return "Migration finished \u2014 ready to start your request";
+return migration.migration_commit === void 0 ? "No migration needed \u2014 ready to start your request" : "Migration finished \u2014 ready to start your request";
 if (action === "start" && migration.state === "restart")
 return "Restart migration on the passing commit";
 switch (migration.state) {
@@ -114743,7 +114747,7 @@ let cleanup = migration.cleanup;
 return isActiveLegacyCleanup(cleanup) ? cleanup.state === "ready_for_approval" ? cleanup.approval.type === "available" ? "Review legacy cleanup before starting your request" : "Legacy cleanup cannot be applied yet" : cleanup.state === "setup_failed" || cleanup.state === "interrupted" || cleanup.state === "working" && cleanup.worker_action !== "none" ? "Legacy cleanup needs attention" : "Cleaning up legacy code before starting your request" : "Migration landed \u2014 review legacy cleanup before starting";
 }
 case "ready":
-return "Migration finished \u2014 ready to start your request";
+return migration.migration_commit === void 0 ? "No migration needed \u2014 ready to start your request" : "Migration finished \u2014 ready to start your request";
 }
 }
 function migrationRowLabel(migration, action, testRepair, baselineFailed = !1) {
@@ -123697,11 +123701,15 @@ migrationRestart ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("p", { childre
 "Baseline tests now pass on commit ",
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("code", { children: currentCommitShort }),
 ". Your original words and files stay saved while Highbay migrates the existing behavior first."
-] }) : postMigrationReady ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("p", { children: [
+] }) : postMigrationReady ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { children: migration.migration_commit === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
+"Tests passed on commit ",
+/* @__PURE__ */ (0, import_jsx_runtime72.jsx)("code", { children: currentCommitShort }),
+" with no service boundary exceptions left. Start designing your saved request now."
+] }) : /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
 "Migration and cleanup settled on commit ",
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("code", { children: currentCommitShort }),
 ". Start designing your saved request now."
-] }) : adoption?.next_action === "run_baseline" && savedServiceSelector === void 0 && savedStrategySelector === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("p", { children: [
+] }) }) : adoption?.next_action === "run_baseline" && savedServiceSelector === void 0 && savedStrategySelector === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("p", { children: [
 "Start designing on commit ",
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("code", { children: currentCommitShort }),
 " to run baseline checks and notify the Architect."
