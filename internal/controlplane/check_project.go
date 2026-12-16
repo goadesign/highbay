@@ -117,6 +117,9 @@ type (
 		inspectOutput io.Writer
 		// toolsImage is the exact prepared image used by this offline check.
 		toolsImage string
+		// toolSetup holds literal package declarations in the accepted source.
+		// The helper adds in-grant evidence once, when a test might use it.
+		toolSetup map[string]checkToolSource
 		// owner is the recovery record kept in dir/owner.json.
 		owner checkOwner
 		// containers counts containers created so far, for unique names.
