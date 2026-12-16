@@ -21,6 +21,8 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/gitread"
+	"github.com/goadesign/highbay/internal/importguard"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -337,19 +339,30 @@ func (c *ControlPlane) runStoryRefresh(
 	var repo, prefix string
 	var sysEval *designeval.SystemEvaluation
 	var err error
-	commit := op.madeFrom.Start.ProjectCommit
+	commit := op.madeFrom.projectCommit()
 	if commit != "" {
 		repo, prefix, _, err = currentProjectCommit(spanCtx, key.workspaceDir)
 	}
 	if err == nil {
 		sysEval, err = c.evaluateSystemAt(spanCtx, repo, prefix, commit, op.prepared.commit, authored, manifests)
 	}
+	var importDiagnostic string
 	if err == nil && sysEval.Outcome != designeval.OutcomeFailed && sysEval.ModelJSON != "" &&
 		len(sysEval.ServicePackages) > 0 {
-		err = c.resolveProposalServices(spanCtx, repo, prefix, op.madeFrom.projectCommit(), sysEval)
+		err = c.resolveProposalServices(spanCtx, repo, prefix, commit, sysEval)
+		// A missing placement already blocks Agreement. Wait until all service
+		// roots are known before deciding whether a package is outside them.
+		if err == nil && commit != "" && len(sysEval.ServiceLocations) == len(sysEval.ServicePackages) {
+			importDiagnostic, err = c.designImportDiagnostic(spanCtx, repo, prefix, commit,
+				authored, manifests["go.mod"], sysEval.ServiceLocations)
+			if err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "check service design imports")
+			}
+		}
 	}
 	prepared := op.prepared
-	if err == nil && sysEval.Outcome != designeval.OutcomeFailed {
+	if err == nil && importDiagnostic == "" && sysEval.Outcome != designeval.OutcomeFailed {
 		prepared, err = c.resolveDraftSuiteAt(spanCtx, repo, prefix, commit, prepared, authored, manifests)
 	}
 	durationMS := time.Since(started).Milliseconds()
@@ -374,26 +387,26 @@ func (c *ControlPlane) runStoryRefresh(
 		timedOut = timedOut || errors.Is(err, context.DeadlineExceeded)
 	}
 	op.cancel = nil
-	if err != nil {
+	op.systemEval = sysEval
+	if err != nil || importDiagnostic != "" || sysEval.Outcome == designeval.OutcomeFailed {
 		op.state = storyRefreshStateFailed
 		op.evalOutcome = designeval.OutcomeFailed
 		op.stories = nil
-		op.systemEval = sysEval
-		op.diagnostic = storyRefreshDiagnostic(err, timeout, timedOut)
-		return
-	}
-	if sysEval.Outcome == designeval.OutcomeFailed {
-		op.state = storyRefreshStateFailed
-		op.evalOutcome = designeval.OutcomeFailed
-		op.stories = nil
-		op.systemEval = sysEval
-		op.diagnostic = firstSystemDiagnosticMessage(sysEval)
+		switch {
+		case timedOut && importDiagnostic != "":
+			op.diagnostic = fmt.Sprintf("Story refresh timed out after %s while checking service design imports. Call refresh_story again.", timeout)
+		case importDiagnostic != "":
+			op.diagnostic = importDiagnostic
+		case err != nil:
+			op.diagnostic = storyRefreshDiagnostic(err, timeout, timedOut)
+		default:
+			op.diagnostic = firstSystemDiagnosticMessage(sysEval)
+		}
 		return
 	}
 	op.state = storyRefreshStateSucceeded
 	op.prepared = prepared
 	op.evalOutcome = sysEval.Outcome
-	op.systemEval = sysEval
 	op.designDeps = maps.Clone(sysEval.DesignDeps)
 	res := sysEval.Result
 	op.stories = cloneStorySummaries(res.Stories)
@@ -402,6 +415,39 @@ func (c *ControlPlane) runStoryRefresh(
 		Containers: res.Containers, Edges: res.Edges, AgentPolicies: res.AgentPolicies, Tools: res.Tools,
 	}
 	op.diagnostic = ""
+}
+
+// designImportDiagnostic identifies new service-design imports before the
+// proposal can be adopted. A reviewed occurrence keeps its Build permission.
+func (c *ControlPlane) designImportDiagnostic(
+	ctx context.Context, repo, prefix, commit string, authored map[string]string,
+	goMod string, locations map[string]importguard.ServiceLocation,
+) (string, error) {
+	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
+	findings, err := importguard.ScanDesignImports(ctx, authored, goMod, locations, source)
+	if err := errors.Join(err, source.Close()); err != nil {
+		return fmt.Sprintf("Could not inspect service design imports in the project commit (%v). "+
+			"Correct the import or its committed source, then call update_draft and refresh_story.", err), err
+	}
+	if len(findings) == 0 {
+		return "", nil
+	}
+	approved, err := c.approvedServiceImports(ctx, repo, prefix, commit)
+	if err != nil {
+		return "Could not verify the saved service import review. Restore the project and its check records, then call refresh_story again.", err
+	}
+	_, blocked := importguard.PartitionSourceFindings(findings, approved)
+	if len(blocked) == 0 {
+		return "", nil
+	}
+	var diagnostic strings.Builder
+	for _, issue := range blocked {
+		fmt.Fprintf(&diagnostic, "%s %s.\n", issue.File, issue.Message)
+	}
+	diagnostic.WriteString("A service design can import another service's design package and committed packages of " +
+		"shared scalar constants without variables or initialization code. Remove or replace each import above, or " +
+		"define the constants in the design. If the project commit changed, call update_draft. Then call refresh_story again.")
+	return diagnostic.String(), nil
 }
 
 // closeStoryRefreshes waits for all admitted Story refresh evaluations to

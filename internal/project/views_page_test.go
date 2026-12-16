@@ -27,6 +27,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbayserver "github.com/goadesign/highbay/gen/http/highbay/server"
 	genprojectserver "github.com/goadesign/highbay/gen/http/project/server"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
@@ -60,6 +61,9 @@ type (
 		uiBuild       string
 		ticketCounts  map[string]int
 		restartedRole []string
+		// unreadable makes the workspace answer what an older page cannot
+		// accept, and its change wait fail, as after an update.
+		unreadable bool
 	}
 )
 
@@ -388,8 +392,10 @@ func TestViewsProjectRestartReportsStartupFailure(t *testing.T) {
 // hidden tab shown after an external update probes GET /project/browser-session
 // and offers Reload even when wait_for_changes succeeds immediately, (2) an
 // already-visible tab detects an external handoff between two successful
-// wait_for_changes rounds, and (3) restarting guide leaves an open builder
-// TerminalDrawer untouched without requesting a second builder ticket.
+// wait_for_changes rounds, (3) restarting guide leaves an open builder
+// TerminalDrawer untouched without requesting a second builder ticket, and
+// (4) a tab whose change wait and workspace reads fail after an update still
+// finds the new build and asks for a reload.
 func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 	node := requireViewsPageTools(t)
 	vp := startViewsProject(t, controlplane.Options{})
@@ -411,8 +417,9 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 		switch {
 		case r.URL.Path == "/__test/external-update" && r.Method == http.MethodPost:
 			var req struct {
-				Version string `json:"version"`
-				UIBuild string `json:"ui_build"`
+				Version    string `json:"version"`
+				UIBuild    string `json:"ui_build"`
+				Unreadable bool   `json:"unreadable"`
 			}
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
@@ -421,8 +428,15 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 			fixture.mu.Lock()
 			fixture.version = req.Version
 			fixture.uiBuild = req.UIBuild
+			fixture.unreadable = req.Unreadable
 			fixture.mu.Unlock()
 			w.WriteHeader(http.StatusNoContent)
+		case fixture.isUnreadable() && r.URL.Path == genhighbayserver.WaitForChangesHighbayPath():
+			http.Error(w, "the server is restarting", http.StatusServiceUnavailable)
+		case fixture.isUnreadable() && r.URL.Path == genhighbayserver.GetWorkspaceHighbayPath():
+			w.Header().Set("Content-Type", "application/json")
+			_, err := w.Write([]byte("{}"))
+			assert.NoError(t, err)
 		case r.URL.Path == "/project/browser-session" && r.Method == http.MethodPost:
 			var req struct {
 				Link string `json:"link"`
@@ -496,12 +510,15 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 	require.NoError(t, err)
 	replacement, err := vp.link()
 	require.NoError(t, err)
+	thirdLink, err := vp.link()
+	require.NoError(t, err)
 
 	runViewsPageScript(t, node, map[string]any{
 		"origin": vp.state.Origin(),
 		"first":  firstLink,
 		"second": secondLink,
 		"fresh":  replacement,
+		"third":  thirdLink,
 		"guide":  guide,
 	}, `
   // (1) Hidden-tab external update: tab hides, server updates to v0.5.0 with a
@@ -569,6 +586,27 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   await until(() => visibleTab.$("#highbay-update-reload"), "the visible tab did not observe the new UI bundle");
   visibleTab.close();
 
+  // (4) A server updated past the page: its change wait fails and every
+  // workspace answer fails the page's check, yet the tab finds the new build
+  // and asks for a reload instead of promising to reconnect.
+  const outdatedTab = await openPage(origin, { link: input.third });
+  await until(() => outdatedTab.$(".workspace-bar"), "the third tab did not finish initial load");
+  const updateFixture = (body) => fetch(origin + "/__test/external-update", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  expect((await updateFixture({ version: "v0.6.0", ui_build: "external-visible-ui-build", unreadable: true })).status === 204,
+    "the server could not start answering what the page cannot read");
+  outdatedTab.setHidden(true);
+  outdatedTab.setHidden(false);
+  await until(() => outdatedTab.text(".recovery-banner").includes("Reconnecting"), "the tab never failed its workspace read");
+  expect((await updateFixture({ version: "v0.7.0", ui_build: "external-unreadable-ui-build", unreadable: true })).status === 204,
+    "the server could not change its build");
+  await until(() => outdatedTab.$("#highbay-update-reload"), "a tab that cannot read the workspace never found the new build");
+  expect(outdatedTab.text("#highbay-update-message") === "Highbay was updated. Reload this page to continue.",
+    "the outdated tab did not ask for a reload: " + outdatedTab.text("#highbay-update-message"));
+  expect(!outdatedTab.$(".recovery-banner"), "the outdated tab still promised to reconnect");
+  outdatedTab.close();
+
 `)
 
 	fixture.mu.Lock()
@@ -580,6 +618,13 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 	fixture.mu.Unlock()
 	assert.Empty(t, restarted)
 	assert.Equal(t, map[string]int{"builder": 1}, tickets)
+}
+
+// isUnreadable reports whether the fixture answers as a server updated past the page.
+func (f *viewsWorkspacePageFixture) isUnreadable() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.unreadable
 }
 
 // GetWorkspace supplies two managed terminals in an otherwise real project overview.

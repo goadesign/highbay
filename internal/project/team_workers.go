@@ -587,6 +587,23 @@ func (s *Server) checkRoleFolder(ctx context.Context, role teamRole) error {
 	return nil
 }
 
+// forgetPreviousProgram ends what role's previous program was doing before
+// Highbay starts a new program for it from client: its Highbay step, and its
+// last report as current work. The report stays the stopped role's last
+// report, and a coding session that attached earlier can no longer report.
+// A start calls it before the new program holds a way to report. The new
+// program is saved before the step is cleared, so a session that attached
+// earlier can no longer publish a step once it is cleared. It returns the
+// saved transition, which a launch Herdr Core refuses undoes.
+func (s *Server) forgetPreviousProgram(role teamRole, client string) (programStart, error) {
+	start, err := s.state.startProgram(role.Handle, client)
+	if err != nil {
+		return programStart{}, err
+	}
+	s.team.observed.clearWorkerActivity(role)
+	return start, nil
+}
+
 // runRole starts a verified role in a new terminal. Callers own the previous
 // terminal's lifetime and hold the team lock throughout.
 func (s *Server) runRole(
@@ -629,7 +646,10 @@ func (s *Server) runRole(
 			}
 		}()
 	}
-	s.team.observed.clearWorkerActivity(role)
+	start, err := s.forgetPreviousProgram(role, choice.Client)
+	if err != nil {
+		return userTeamError(stateUnavailable(ctx, "release_report", s.recordWriteFailure(err)))
+	}
 	var observedAddress string
 	switch role.Role {
 	case "guide", "skeptic", "builder", "test_writer":
@@ -650,6 +670,15 @@ func (s *Server) runRole(
 	})
 	if err != nil {
 		trace.SpanFromContext(ctx).SetAttributes(attribute.String("team.role", role.Role))
+		// Herdr Core proved that it started no program, so the previous one
+		// keeps reporting. Any other failure may have started it, including
+		// an "unavailable" answer after a start the core could not save: the
+		// previous program then stays refused.
+		if hc.RunRefused(err) {
+			if undoErr := s.state.undoProgramStart(start); undoErr != nil {
+				return userTeamError(stateUnavailable(ctx, "restore_report", s.recordWriteFailure(undoErr)))
+			}
+		}
 		return userTeamError(teamUnavailable(ctx, "run_terminal", "hc"))
 	}
 	trace.SpanFromContext(ctx).AddEvent("agent.terminal_started",
@@ -659,9 +688,6 @@ func (s *Server) runRole(
 	if bindErr := s.state.bindAgentSession(role.Handle, created.Address); bindErr != nil {
 		return userTeamError(stateUnavailable(ctx, "bind_agent",
 			errors.Join(s.recordWriteFailure(bindErr), s.removeTerminal(ctx, client, created))))
-	}
-	if role.Role == "guide" {
-		s.team.observed.guideBegan(choice.Client)
 	}
 	observedAddress = created.Address
 	trace.SpanFromContext(ctx).AddEvent("agent.terminal_bound",
@@ -768,8 +794,7 @@ func (s *Server) removeManagedRoleTerminals(ctx context.Context, client TeamTerm
 
 // removeManagedWorkerTerminals ends and removes the terminals Highbay started
 // for role (scoped by chorus.handle for Builder slots). It touches no
-// user-attached terminal. Ending the guide's terminal is recorded so stale
-// Chorus presence stops counting before a new terminal starts.
+// user-attached terminal.
 func (s *Server) removeManagedWorkerTerminals(
 	ctx context.Context, client TeamTerminals, role teamRole,
 ) error {
@@ -784,9 +809,6 @@ func (s *Server) removeManagedWorkerTerminals(
 		if err := s.removeTerminal(ctx, client, terminal); err != nil {
 			return err
 		}
-	}
-	if role.Role == "guide" {
-		s.team.observed.guideEnded()
 	}
 	return nil
 }

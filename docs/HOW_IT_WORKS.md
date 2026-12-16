@@ -236,8 +236,11 @@ The submitted request shows whether the Architect has opened it and what they
 are doing. Open **Design** to see the Architect’s checklist while the proposal
 takes shape. **Activity** shows work happening elsewhere. It keeps your
 place as agents report progress and points to arrivals outside the visible
-rows. An agent who is waiting keeps their current checklist under **Between
-steps**. When an agent stops, their last report shows the saved step and time.
+rows. An agent who is waiting between turns of their build assignment keeps
+their checklist under **Between steps**. Any other agent Highbay does not see
+working shows their checklist under **Last report** and the report's time,
+so an earlier report never looks like work in progress. When an agent stops,
+their last report shows the saved step and time.
 It stays available after you reopen the project. The panel links to live
 terminals and recent posts in **Project channel**.
 If the Architect stops before opening a saved request, use

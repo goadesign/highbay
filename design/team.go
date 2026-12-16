@@ -140,7 +140,7 @@ var RoleStatus = Type("RoleStatus", func() {
 	Attribute("channel_read_seq", Int, "Highest project-channel message sequence number Chorus reports this role has read, when known.", func() {
 		Minimum(0)
 	})
-	Attribute("progress", TeamRoleProgress, "Last checklist for this role's current work. A Builder or Tester can wait between turns with a checklist. The state field still describes the terminal's current activity.")
+	Attribute("progress", TeamRoleProgress, "Last checklist this role's program reported, present only while Highbay sees the role working, or waiting between turns of the build assignment the checklist belongs to. Activity shows any other report as the role's dated last report. The state field still describes the terminal's current activity.")
 	Attribute("milestones", ArrayOf(ProgressMilestone), "Server-owned milestone rows Highbay derived from saved state for this role's exact current assignment, shown whether or not the role has reported progress. Empty when no milestone binds to the assignment.")
 	Required("role", "handle", "has_terminal", "terminal_managed", "state", "attention", "assignment")
 })
@@ -306,8 +306,24 @@ var TeamMessage = Type("TeamMessage", func() {
 	Attribute("text", String, "Markdown message text.")
 	Attribute("mentions", ArrayOf(TeamMessageMention), "Project handles mentioned with '@handle' in text, in order of first appearance.")
 	Attribute("reply_to", Int, "Optional sequence number in target that this message replies to.", func() { Minimum(1) })
+	OneOf("recipient", "Whom the message addresses, as Chorus wakes its readers: in a channel, every handle its text mentions, everyone for @all, and the author of the message it replies to, even after that message is no longer retained; in a direct-message thread, the thread's owner. The sender, the person, Highbay and its role service senders do not count, and a handle the project does not know does.", func() {
+		TypeName("MessageRecipient")
+		Attribute("one", String, "Exact handle of the only participant the message addresses.", func() { MinLength(1) })
+		Attribute("several", SeveralRecipients)
+		Attribute("none", NoRecipient)
+	})
 	Attribute("sent_at_ms", Int64, "Unix timestamp in milliseconds when Chorus recorded the message.")
-	Required("id", "target", "seq", "sender", "sender_role", "text", "mentions", "sent_at_ms")
+	Required("id", "target", "seq", "sender", "sender_role", "text", "mentions", "recipient", "sent_at_ms")
+})
+
+// SeveralRecipients means a message addresses more than one participant.
+var SeveralRecipients = Type("SeveralRecipients", func() {
+	Description("The message addresses more than one participant, or everyone through @all, so no single reader's position tells whether it was read.")
+})
+
+// NoRecipient means a message addresses no participant.
+var NoRecipient = Type("NoRecipient", func() {
+	Description("The message mentions no one and replies to no one other than its sender, the person or Highbay.")
 })
 
 // UnrecordedPersonAnswer returns the posted reply when the answer could not be saved.
@@ -748,12 +764,14 @@ func teamMethods() {
 		Error("not_found", ErrorResult, "The supplied change_id does not match a saved Change Card or brief owned by this caller.")
 		Error("unprocessable", ErrorResult, "The supplied change_id is not part of this worker's active build.")
 		Error("team_unavailable", ErrorResult, "The project team is not configured to accept agent progress updates.")
+		Error("architect_replaced", ErrorResult, "This session does not run the Architect: another coding session attached after it, Highbay started the Architect, or this session's attach never reached the project server. Its report would describe work that is not the Architect's, so Highbay saves nothing; the work continues in the session that runs the Architect.")
 		HTTP(func() {
 			POST("/team/progress")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("team_unavailable", StatusServiceUnavailable)
+			Response("architect_replaced", StatusConflict)
 		})
 	})
 	Method("ask_person", func() {

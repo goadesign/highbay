@@ -4,6 +4,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -44,10 +46,14 @@ const (
 	stdioLineageTimeout = 2 * time.Second
 )
 
-// buildAttachGuidePayload constructs the attach_guide request for `highbay stdio`,
-// attaching direct OS process lineage when the session is not a shared daemon.
-func buildAttachGuidePayload(ctx context.Context, terminal, client string) *genproject.AttachGuidePayload {
-	return defaultStdioLineageInspector().attachPayload(ctx, terminal, client)
+// newStdioProgramID draws the attach_guide program_id of one `highbay stdio`
+// process: 128 random bits in lowercase hexadecimal.
+func newStdioProgramID() (string, error) {
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return "", fmt.Errorf("choose this session's program ID: %w", err)
+	}
+	return hex.EncodeToString(id[:]), nil
 }
 
 // defaultStdioLineageInspector binds real OS process queries.
@@ -72,15 +78,16 @@ func (i stdioLineageInspector) effectiveTerminal(ctx context.Context, terminal s
 	return terminal
 }
 
-// attachPayload builds the guide attachment payload from the observed process tree.
-// When `codex app-server` is an ancestor, its inherited HC_TERMINAL_ID and
-// ancestor chain belong to the shared daemon rather than a proven requesting
-// conversation, so both are omitted to keep the session external.
+// attachPayload builds the guide attachment payload for the agent program
+// identified by program from the observed process tree. When `codex
+// app-server` is an ancestor, its inherited HC_TERMINAL_ID and ancestor chain
+// belong to the shared daemon rather than a proven requesting conversation,
+// so both are omitted to keep the session external.
 func (i stdioLineageInspector) attachPayload(
-	ctx context.Context, terminal, client string,
+	ctx context.Context, terminal, client, program string,
 ) *genproject.AttachGuidePayload {
 	ancestors, daemonSpawner := i.inspectLineage(ctx)
-	payload := &genproject.AttachGuidePayload{}
+	payload := &genproject.AttachGuidePayload{ProgramID: program}
 	if client != "" {
 		payload.Client = &client
 	}

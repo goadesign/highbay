@@ -336,7 +336,7 @@ func observeMergedBuild(ctx context.Context, ws *workspace) error {
 	}) {
 		return errAwaitInput
 	}
-	if _, err := ws.user.StartTeamRole()(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}); err != nil {
+	if err := ws.startGuide(ctx); err != nil {
 		return err
 	}
 	if err := ws.setTerminalStatus(ws.guideHandle, "error"); err != nil {

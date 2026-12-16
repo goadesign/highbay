@@ -63,7 +63,9 @@ func (c *ControlPlane) beginOperationActivity(
 		}
 		build = &BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}
 	}
-	finish := c.team.Service.RecordRoleActivity(string(principal.Kind), principal.CallerID, changeID, step, build)
+	finish := c.team.Service.RecordRoleActivity(
+		string(principal.Kind), principal.CallerID, principal.Program, changeID, step, build,
+	)
 	if finish == nil {
 		return nil
 	}

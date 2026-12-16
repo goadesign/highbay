@@ -9,6 +9,9 @@ import (
 	"github.com/goadesign/highbay/internal/project"
 )
 
+// attachingProgram is the attach_guide program_id of a test's coding session.
+const attachingProgram = "0123456789abcdef0123456789abcdef"
+
 // newControlPlaneFixture supplies established design evidence for tests
 // that begin after project setup.
 func newControlPlaneFixture(opts controlplane.Options) (*controlplane.ControlPlane, error) {
@@ -58,5 +61,5 @@ func attachFixtureGuide(
 	management := controlplane.WithPrincipal(ctx, controlplane.Principal{
 		ID: state.Record.Owner, CallerID: "management", Kind: controlplane.CallerManagement,
 	})
-	return server.AttachGuide(management, &genproject.AttachGuidePayload{})
+	return server.AttachGuide(management, &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 }

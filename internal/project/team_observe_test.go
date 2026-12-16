@@ -416,8 +416,9 @@ func TestRoleStateOfAGuideWithoutATerminal(t *testing.T) {
 				view.Agents = []*genchorus.Agent{test.agent}
 			}
 			if test.working {
+				// The operation is still pending: a finished one is no work.
 				observed.recordRoleActivity(func() time.Time { return now }, guide.Role, guide.Handle, "",
-					"Checking the design", nil)(true, "", "")
+					"Checking the design", nil)
 			}
 			observed.chorusRead(view, test.connected)
 			got := observed.roleState(now, guide, "/bin/zsh")

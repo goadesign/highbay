@@ -59,6 +59,21 @@ var (
 	ErrStreamEnded = errors.New("hc: stream ended")
 )
 
+// runRefusalKinds are the kinds terminal.run returns only before the core
+// creates a terminal, in herdr-core's declared terminal.run errors and its
+// protocol errors. RunRefused reads them.
+var runRefusalKinds = map[string]bool{
+	"parse_error":      true,
+	"invalid_request":  true,
+	"unknown_method":   true,
+	"invalid_params":   true,
+	"name_taken":       true,
+	"invalid_template": true,
+	"not_found":        true,
+	"machine_unknown":  true,
+	"config":           true,
+}
+
 // expectedKinds maps the kinds callers branch on to their Err* values. These
 // are states of a terminal, not failures of the call.
 var expectedKinds = map[string]error{
@@ -75,6 +90,20 @@ func (e *KindError) Error() string {
 		return fmt.Sprintf("hc: %s: %s", e.Kind, e.Message)
 	}
 	return fmt.Sprintf("hc: %s: %s (%s)", e.Kind, e.Message, e.Hint)
+}
+
+// RunRefused reports whether err, returned by Client.Run, proves that
+// herdr-core started no program. These kinds come only before the core
+// creates the terminal: a request it rejects, a name another live terminal
+// holds, or a template, parent, machine or configuration it cannot use.
+// Any other error leaves the outcome unknown. For example, "unavailable"
+// also reports a start whose terminals could not be saved, and the core
+// then says the operation may already have completed; "spawn_failed" also
+// reports a holder that did not answer after the spawn was sent; and a
+// closed connection says nothing at all.
+func RunRefused(err error) bool {
+	var refusal *KindError
+	return errors.As(err, &refusal) && runRefusalKinds[refusal.Kind]
 }
 
 // Is reports whether target is the Err* value for this error's kind.

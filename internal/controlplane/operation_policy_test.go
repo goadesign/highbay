@@ -76,6 +76,19 @@ func TestOperationActivity(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, new("proposal-1"), team.Roles[0].ActiveChangeID)
 	assert.Equal(t, new("Preparing the proposal"), team.Roles[0].Activity)
+
+	// A session that no longer runs the Architect shows no step: the owner
+	// publishes none for the program the session attached with.
+	f.replacedProgram = strings.Repeat("a", 32)
+	stale := WithPrincipal(t.Context(), Principal{ID: owner, Kind: CallerGuide, Program: f.replacedProgram})
+	staleProposal := authorizeOperation("propose_change", func(_ context.Context, req any) (any, error) {
+		return &genhighbay.ChangeCard{ChangeID: req.(*genhighbay.ProposeChangePayload).ChangeID}, nil
+	}, recorder, cp.beginOperationActivity, ignoreOperation)
+	_, err = staleProposal(stale, &genhighbay.ProposeChangePayload{ChangeID: "proposal-2"})
+	assert.NoError(t, err)
+	team, err = f.ReadTeam(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, new("proposal-1"), team.Roles[0].ActiveChangeID, "the replaced session's call is not the Architect's work")
 }
 
 // TestRecordBriefOutcomesMovesArchitectActivityToDrafting checks which

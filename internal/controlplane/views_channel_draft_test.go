@@ -17,12 +17,14 @@ func TestViewsPageRestoresChannelDraft(t *testing.T) {
 		{
 			ID: "channel-7", Seq: 7, Sender: "guide-1", SenderRole: "guide",
 			Target: fixtureTeamChannel, Text: "Review the payment flow.",
-			Mentions: []*genhighbay.TeamMessageMention{}, SentAtMs: 1,
+			Mentions: []*genhighbay.TeamMessageMention{}, Recipient: genhighbay.NewMessageRecipientNone(&genhighbay.NoRecipient{}),
+			SentAtMs: 1,
 		},
 		{
 			ID: "direct-2", Seq: 2, Sender: "skeptic-1", SenderRole: "skeptic",
 			Target: "@you", Text: "How should failed receipts be retried?",
-			Mentions: []*genhighbay.TeamMessageMention{}, SentAtMs: 2,
+			Mentions: []*genhighbay.TeamMessageMention{}, Recipient: genhighbay.NewMessageRecipientNone(&genhighbay.NoRecipient{}),
+			SentAtMs: 2,
 		},
 	}
 	team := &teamServiceFixture{

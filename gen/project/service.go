@@ -115,6 +115,12 @@ type AttachGuidePayload struct {
 	Client *string
 	// Invoking process and ancestor OS process IDs.
 	AncestorPids []int
+	// Identifies the invoking coding-agent program. highbay stdio chooses one
+	// value per process and sends it on its attach_guide call and on every call it
+	// relays. A session attaches once: after the project server restarts, it
+	// reconnects under the same value without attaching. A new value is a new
+	// program and ends the Architect's last report as current work.
+	ProgramID string
 }
 
 // AttachGuideResult is the result type of the project service attach_guide
@@ -334,9 +340,10 @@ type RoleStatus struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int
-	// Last checklist for this role's current work. A Builder or Tester can wait
-	// between turns with a checklist. The state field still describes the
-	// terminal's current activity.
+	// Last checklist this role's program reported, present only while Highbay sees
+	// the role working, or waiting between turns of the build assignment the
+	// checklist belongs to. Activity shows any other report as the role's dated
+	// last report. The state field still describes the terminal's current activity.
 	Progress *TeamRoleProgress
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -1014,9 +1021,10 @@ type jsonRoleStatusTransport struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *projectStatusIntTransport `json:"channel_read_seq,omitempty"`
-	// Last checklist for this role's current work. A Builder or Tester can wait
-	// between turns with a checklist. The state field still describes the
-	// terminal's current activity.
+	// Last checklist this role's program reported, present only while Highbay sees
+	// the role working, or waiting between turns of the build assignment the
+	// checklist belongs to. Activity shows any other report as the role's dated
+	// last report. The state field still describes the terminal's current activity.
 	Progress *jsonTeamRoleProgressTransport `json:"progress,omitempty"`
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -4140,7 +4148,7 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 		case "progress":
 			if err := validateProjectStatusJSONValue7(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Last checklist for this role's current work. A Builder or Tester can wait between turns with a checklist. The state field still describes the terminal's current activity.",
+				typed[key], "Last checklist this role's program reported, present only while Highbay sees the role working, or waiting between turns of the build assignment the checklist belongs to. Activity shows any other report as the role's dated last report. The state field still describes the terminal's current activity.",
 			); err != nil {
 				return err
 			}

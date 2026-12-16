@@ -68,6 +68,33 @@ func TestManagementLifetime(t *testing.T) {
 	assert.Equal(t, "guide", actor.CallerID)
 	assert.Equal(t, controlplane.CallerGuide, actor.Kind)
 	assert.Equal(t, state.Record.Owner, actor.ID)
+	assert.Empty(t, actor.Program, "a relay that never attached sends no program")
+
+	// A guide's relay names the program it attached with on every call; a
+	// value attach_guide would not accept is refused.
+	program := strings.Repeat("0123456789abcdef", 2)
+	request.Header.Set(ProgramHeader, program)
+	actor, err = second.Authenticate(request)
+	require.NoError(t, err)
+	assert.Equal(t, program, actor.Program)
+	assert.Empty(t, actor.Terminal, "a relay outside any terminal names none")
+
+	// It also names the terminal it runs in. That grants nothing, so a value
+	// that is not a terminal address is left out rather than refused.
+	request.Header.Set(ManagedTerminalHeader, "w1:t2")
+	actor, err = second.Authenticate(request)
+	require.NoError(t, err)
+	assert.Equal(t, "w1:t2", actor.Terminal)
+	request.Header.Set(ManagedTerminalHeader, "w1 t2")
+	actor, err = second.Authenticate(request)
+	require.NoError(t, err)
+	assert.Empty(t, actor.Terminal)
+	request.Header.Del(ManagedTerminalHeader)
+	for _, malformed := range []string{program[:31], strings.ToUpper(program), program + "0"} {
+		request.Header.Set(ProgramHeader, malformed)
+		_, err = second.Authenticate(request)
+		assert.Error(t, err, malformed)
+	}
 	require.NoError(t, second.RevokeManagement())
 }
 

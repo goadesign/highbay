@@ -81,6 +81,14 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 					}
 					current.Headline = nil
 					current.Steps = []*genhighbay.ProgressStep{}
+				} else if build, ok := lastReportBuild(facts.LastReport); ok && state.target != nil && build == state.target.Target.ID {
+					// A worker's last report on the build this stage shows
+					// stays with that build, for example while Highbay has
+					// not read whether it is still the role's assignment. It
+					// stays dated history, or Stopped when the worker's
+					// program has stopped, and claims no current work.
+					subject = genhighbay.NewWorkspaceActivitySubjectBuild(build)
+					key = "build:" + string(build)
 				} else if attention[role.Handle] == "" {
 					// A report from a completed assignment does not create new
 					// work after the project's build has finished.
@@ -243,13 +251,20 @@ func selectAgentActivity(
 		current.Steps = nonNilSlice(role.Progress.Steps)
 	}
 	if current.Status == "working" && current.Headline == nil {
-		// Derived milestone rows keep the entry visible after the role's own
-		// checklist and activity label retire; the rows are saved state. A
-		// role that is not working has nothing in progress, so its entry
-		// carries no status at all. A working terminal keeps its current
-		// entry even when its assignment is complete: it is doing something,
-		// just not owed work.
+		// A role Highbay does not see working shows its last report as dated
+		// history when the project server holds one. Otherwise derived
+		// milestone rows keep the entry visible with no status; the rows are
+		// saved state. A working terminal keeps its current entry even when
+		// its assignment is complete: it is doing something, just not owed
+		// work.
 		if role.State != "working" {
+			if report := facts.LastReport; report != nil {
+				if request, ok := report.Subject.AsRequest(); ok && changeID == "" {
+					changeID = string(request)
+				}
+				result.State = genhighbay.NewAgentActivityStateReported(&genhighbay.ReportedAgentActivity{LastReport: report})
+				return result, changeID
+			}
 			if len(role.Milestones) == 0 {
 				return nil, ""
 			}
@@ -298,4 +313,16 @@ func workspaceActiveDesignUpdate(update *savedDesignUpdate) bool {
 // assigned target is current and the build is open for work.
 func workerHasActiveTarget(facts ObservedWorkspaceWork, current genhighbay.BuildTargetID, paused bool) bool {
 	return !paused && current != "" && facts.AssignedTarget == current
+}
+
+// lastReportBuild names the build a worker's last report describes.
+func lastReportBuild(report *genhighbay.AgentReport) (genhighbay.BuildTargetID, bool) {
+	if report == nil {
+		return "", false
+	}
+	build, ok := report.Subject.AsBuild()
+	if !ok {
+		return "", false
+	}
+	return build.TargetID, true
 }

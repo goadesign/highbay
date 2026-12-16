@@ -3743,7 +3743,7 @@ test("silent dismissal calls dismiss_person_question without posting to Chorus a
   };
   const second = { ...first, id: target + ":2", seq: 2, text: "May I reuse the endpoint?", sent_at_ms: 1500 };
   const update = {
-    id: target + ":3", seq: 3, target, sender: "you", sender_role: "you",
+    id: target + ":3", seq: 3, target, sender: "you", sender_role: "you", recipient: { type: "several", value: {} },
     text: "@all The demo moved.", mentions: [], sent_at_ms: 2000,
   };
   const team = { team: "team", channel: target, roles: [role], recent_messages: [first, second, update] };
@@ -5024,21 +5024,21 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     },
   };
   const userMsg1 = {
-    id: "#team:5", seq: 5, target: "#team", sender: "you", sender_role: "you",
+    id: "#team:5", seq: 5, target: "#team", sender: "you", sender_role: "you", recipient: { type: "one", value: "guide-1" },
     text: "@guide-1 please also check partial refunds", sent_at_ms: Date.now() - 5000,
     mentions: [{ handle: "guide-1", role: "guide" }],
   };
   const userMsg2 = {
-    id: "#team:6", seq: 6, target: "#team", sender: "you", sender_role: "you",
+    id: "#team:6", seq: 6, target: "#team", sender: "you", sender_role: "you", recipient: { type: "one", value: "guide-1" },
     text: "@guide-1 and cap retries at 3", sent_at_ms: Date.now() - 2000,
     mentions: [{ handle: "guide-1", role: "guide" }],
   };
 
-  // 1. Delivery tracker: unread + working -> queued with consecutive count + current headline.
-  const queued = conv.messageDeliveryStatus([userMsg1, userMsg2], [baseRole], "#team");
-  assert.equal(queued?.phase, "queued");
-  assert.equal(queued?.queuedCount, 2);
-  assert.equal(queued?.currentWork, "Modeling refund approval flow");
+  // 1. Delivery tracker: a known read position below the message is unread,
+  // with the consecutive count, whatever the agent seems to be doing.
+  const unread = conv.messageDeliveryStatus([userMsg1, userMsg2], [baseRole], "#team");
+  assert.equal(unread?.phase, "unread");
+  assert.equal(unread?.queuedCount, 2);
 
   // 2. Read watermark advances past userMsg2 while working -> working.
   const working = conv.messageDeliveryStatus([userMsg1, userMsg2], [{ ...baseRole, channel_read_seq: 6 }], "#team");
@@ -5052,9 +5052,12 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // 4. A role with unavailable status can still receive and read a message.
   const guidePermissionAttention = new Map([[baseRole.handle, "permission"]]);
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "starting", channel_read_seq: 4 }], "#team")?.phase, "waking");
-  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "waiting", channel_read_seq: 4 }], "#team")?.phase, "delivering");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "waiting", channel_read_seq: 4 }], "#team")?.phase, "unread");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "permission", channel_read_seq: 4 }], "#team", guidePermissionAttention)?.phase, "blocked");
-  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "unknown", attention: "none", channel_read_seq: 4 }], "#team")?.phase, "delivering");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "unknown", attention: "none", channel_read_seq: 4 }], "#team")?.phase, "unread");
+  // Without a read position from Chorus, Highbay cannot say whether it was read.
+  const readUnknown = conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, channel_read_seq: undefined }], "#team");
+  assert.equal(readUnknown?.phase, "read_unknown");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "unknown", attention: "none", channel_read_seq: 5 }], "#team")?.phase, "read");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "ended", availability: "stopped", channel_read_seq: 4 }], "#team")?.phase, "offline");
 
@@ -5065,6 +5068,42 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     mentions: [], dismissed: false,
   };
   assert.equal(conv.messageDeliveryStatus([userMsg1, userMsg2, directReply], [baseRole], "#team"), undefined);
+
+  // 5a. A receipt belongs to the exact agent the message was for. A new
+  // Architect neither reads nor answers its predecessor's message, and
+  // another Architect's reply does not answer guide-1's.
+  const replacement = { ...baseRole, handle: "guide-2", state: "waiting", channel_read_seq: 9, progress: undefined };
+  assert.equal(conv.messageDeliveryStatus([userMsg1, userMsg2], [replacement], "#team"), undefined,
+    "the replacement's read position says nothing about the retired Architect");
+  const otherReply = { ...directReply, sender: "guide-0" };
+  assert.equal(conv.messageDeliveryStatus([userMsg1, userMsg2, otherReply], [baseRole], "#team")?.phase, "unread",
+    "another Architect's reply does not answer guide-1's message");
+  // The server names the one participant Chorus addressed; the live role
+  // with that handle, in any letter case, holds the receipt.
+  const capitalized = { ...userMsg1, recipient: { type: "one", value: "Guide-1" } };
+  assert.equal(conv.messageDeliveryStatus([capitalized], [replacement, baseRole], "#team")?.agent.handle, "guide-1");
+  // A reply goes to the author of the message it answers, which the server
+  // names even when that message is outside the loaded page.
+  const builderRole = {
+    role: "builder", handle: "builder-1", service_key: "orders", state: "working", assignment: "active",
+    has_terminal: true, terminal_managed: true, availability: "running", attention: "none", channel_read_seq: 2,
+  };
+  const replyToBuilder = { ...userMsg1, text: "Thanks, go ahead.", mentions: [], reply_to: 3,
+    recipient: { type: "one", value: "builder-1" } };
+  const toBuilder = conv.messageDeliveryStatus([replyToBuilder], [baseRole, builderRole], "#team");
+  assert.equal(toBuilder?.agent.handle, "builder-1");
+  assert.equal(toBuilder?.phase, "unread");
+  // A message to several agents, or to @all, has no single reader whose
+  // position could answer it, whichever agents its text names; nor has one
+  // that addresses nobody.
+  const skepticRole = { ...builderRole, role: "skeptic", handle: "skeptic-1", service_key: undefined, channel_read_seq: 9 };
+  const toAllAndSkeptic = { ...userMsg1, text: "@all please review this with @skeptic-1",
+    mentions: [{ handle: "skeptic-1", role: "skeptic" }], recipient: { type: "several", value: {} } };
+  assert.equal(conv.messageDeliveryStatus([toAllAndSkeptic], [baseRole, builderRole, skepticRole], "#team"), undefined,
+    "a broadcast claims no mentioned agent's receipt");
+  const toNobody = { ...userMsg1, text: "Notes for later", mentions: [], recipient: { type: "none", value: {} } };
+  assert.equal(conv.messageDeliveryStatus([toNobody], [baseRole, builderRole], "#team"), undefined,
+    "a post that addresses no one is not the Architect's");
 
   const blockedBuilder = {
     role: "builder", handle: "builder-2", service_key: "billing",
@@ -5226,18 +5265,95 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.deepEqual(Array.from(workingHandles), [mixedRoster[0].handle]);
   assert.equal(hasLiveManagedWork(mixedRoster, workingHandles), false, "the one active attached role does not pulse the managed Agents dot");
 
+  // A running agent Highbay does not see working is shown by its last report:
+  // its checklist under the report's date, claiming neither work nor a wait.
+  const reportedRole = { ...roster[2], handle: "test-repair-1", role: "test_repair", state: "unknown", progress: undefined };
+  const lastReport = {
+    headline: "Updating the dependencies", reported_at: "2026-12-15T18:50:50Z", subject: { type: "project", value: {} },
+    steps: [{ title: "Read the assignment", status: "done" }, { title: "Reproduce the failure", status: "in_progress" }],
+  };
+  const reportedFixture = (report) => [{ actor: { type: "agent", value: {
+    handle: reportedRole.handle, state: { type: "reported", value: { last_report: report } },
+  } } }];
+  const renderReported = (work, delivery) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    stageAgents: [], observed: [{ subject: { type: "project", value: {} }, work }],
+    workspace: { designing: [], merged: [], waiting: [], team: { roles: [reportedRole], recent_messages: [], channel: "#team" } },
+    address: { kind: "project" }, delivery,
+    changes: [], serviceTitles: new Map(), agents: { state: { open: true, tab: "activity", terminal: null }, mergedMessages: () => [] },
+    disabled: false, disconnected: false,
+  }));
+  const reportedWork = reportedFixture(lastReport);
+  const reportedActivity = renderProjectActivity(reportedWork, [reportedRole], true);
+  assert.match(reportedActivity, /data-checklist-status="true">Last report [^<·]+</);
+  assert.match(reportedActivity, /activity-panel-checklist[\s\S]*Reproduce the failure/);
+  assert.match(reportedActivity, /Last report [^<·]+ · Reproduce the failure \(2 of 2\)/, "the shelf row dates the report and names its step");
+  assert.equal((reportedActivity.match(/Last report/g) ?? []).length, 2, "the shelf row and the checklist each say it once");
+  assert.doesNotMatch(reportedActivity, /Stopped|Between steps|Working|data-activity-working/);
+  assert.deepEqual(Array.from(workingAgentHandles([{ subject: { type: "project", value: {} }, work: reportedWork }])), []);
+  // A message the agent has not read is acknowledged beside the dated checklist.
+  const unreadToReported = conv.messageDeliveryStatus([{ ...userMsg1, mentions: [{ handle: reportedRole.handle, role: "test_repair" }], recipient: { type: "one", value: reportedRole.handle } }],
+    [{ ...reportedRole, channel_read_seq: 4 }], "#team");
+  const acknowledged = renderReported(reportedWork, unreadToReported);
+  assert.match(acknowledged, /class="activity-panel-state"[^>]*>Sent · Waiting to be read</);
+  assert.match(acknowledged, /data-checklist-status="true">Last report [^<·]+</);
+  // A report without a checklist is one dated line, kept beside a delivery line.
+  const headlineWork = reportedFixture({ ...lastReport, steps: [] });
+  assert.match(renderProjectActivity(headlineWork, [reportedRole], true),
+    /class="activity-panel-state"[^>]*>Last report [^<·]+ · Updating the dependencies</);
+  assert.match(renderReported(headlineWork, unreadToReported),
+    /class="activity-panel-state"[^>]*>Sent · Waiting to be read<span>Last report [^<·]+ · Updating the dependencies<\/span>/);
+
+  // The request overview dates the Architect's last report as Activity does,
+  // on a laptop and in the phone summary.
+  const { selectStageActivity } = bundleModule("src/workspace-stage-activity.ts");
+  const { ArchitectWork, ArchitectWorkSummary } = bundleModule("src/features/brief/architect-work.tsx");
+  const guideRole = {
+    role: "guide", handle: "guide-1", state: "unknown", assignment: "no_work", attention: "none",
+    has_terminal: true, terminal_managed: true, availability: "running",
+  };
+  const guideState = { type: "reported", value: { last_report: {
+    headline: "Reviewing delivery options", reported_at: "2026-12-15T18:50:50Z", subject: { type: "request", value: "refunds" },
+    steps: [{ title: "Read the request", status: "done" }, { title: "Draft the design", status: "in_progress" }],
+  } } };
+  const workspace = {
+    team: { roles: [guideRole] },
+    activity: [{ subject: { type: "change", value: "refunds" }, work: [{ actor: { type: "agent", value: { handle: guideRole.handle, state: guideState } } }] }],
+  };
+  const { guideWork, backgroundWork, stageAgents } = selectStageActivity(
+    { kind: "change", id: "refunds" }, workspace, { brief: { change_id: "refunds" } }, null, false, false, null,
+  );
+  assert.equal(guideWork?.state, guideState);
+  assert.deepEqual(stageAgents.map(({ handle }) => handle), [guideRole.handle], "the panel says the Architect's work is on the page");
+  assert.equal(backgroundWork.length, 0);
+  // Above its checklist the card dates the report once; the checklist shows the step.
+  const card = renderToStaticMarkup(React.createElement(ArchitectWork, { work: guideWork, showChecklist: true }));
+  assert.match(card, /<p>Last report [^<·]+<\/p>/);
+  assert.equal(card.split("Draft the design").length, 2, "the current step appears once");
+  assert.match(renderToStaticMarkup(React.createElement(ArchitectWork, { work: guideWork })),
+    /<p>Last report [^<·]+ · Draft the design \(2 of 2\)<\/p>/, "without a checklist the line names the step");
+  // The phone summary gives the date its own line, so the step keeps the full width.
+  assert.match(renderToStaticMarkup(React.createElement(ArchitectWorkSummary, { work: guideWork })),
+    /<strong>Architect<\/strong><span>Last report [^<·]+<\/span><span>Draft the design \(2 of 2\)<\/span>/);
+  const headlineGuide = { ...guideWork, state: { type: "reported", value: { last_report: { ...guideState.value.last_report, steps: [] } } } };
+  assert.match(renderToStaticMarkup(React.createElement(ArchitectWork, { work: headlineGuide, showChecklist: true })),
+    /<p>Last report [^<·]+ · Reviewing delivery options<\/p>/, "a report without steps names its headline");
+  assert.match(renderToStaticMarkup(React.createElement(ArchitectWorkSummary, { work: headlineGuide })),
+    /<span>Last report [^<·]+<\/span><span>Reviewing delivery options<\/span>/);
+
   // 7. QuickMessagePopover uses plain labels (matching Project channel), truthful observed copy,
   // readOnly while busy so focus stays off BODY, and DeliveryStatusLine without duplicate terminal buttons.
   const popHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, {
     open: true, stage: "build", roles: [baseRole, blockedBuilder],
     working: new Set([baseRole.handle]),
     words: "", recipient: { to: "guide" }, busy: true, disabled: false, error: null,
-    tracker: queued, onClose: () => {}, onWords: () => {}, onRecipient: () => {},
+    tracker: unread, onClose: () => {}, onWords: () => {}, onRecipient: () => {},
     onSend: () => {}, onOpenChannel: () => {},
   }));
   assert.ok(popHtml.includes("Suggested prompts"));
-  assert.ok(popHtml.includes("2 messages sent · Waiting for Architect"));
-  assert.ok(popHtml.includes("Busy · your message is waiting"), "working banner must state only observed waiting status");
+  assert.ok(popHtml.includes("2 messages sent · Waiting to be read"));
+  assert.ok(popHtml.includes("Busy right now · you can still leave a message"));
+  assert.equal(popHtml.includes("your message is waiting"), false,
+    "an agent that seems busy is no evidence that the message waits for its turn");
   assert.equal(popHtml.includes("will read next"), false, "Rule 5: must not promise unread processing order");
   assert.equal(popHtml.includes("@Architect"), false, "Rule 9/10: quick message must use plain role labels matching Project channel");
   assert.ok(popHtml.includes('readOnly=""') && !/<textarea[^>]*\bdisabled\b/.test(popHtml),
@@ -5247,12 +5363,31 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.match(workingReceipt, /Read by Architect · Working…/);
   assert.doesNotMatch(workingReceipt, /delivery-detail|Modeling refund approval flow/,
     "Reading a reply must not repeat the Architect's previous work in the delivery receipt");
-  const queuedReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: queued }));
-  assert.match(queuedReceipt, /Busy: Modeling refund approval flow · your message is waiting/);
+  const unreadReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: unread }));
+  assert.match(unreadReceipt, /2 messages sent · Waiting to be read/);
+  assert.doesNotMatch(unreadReceipt, /Busy|Delivering|Modeling refund approval flow/);
+  const readUnknownReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: readUnknown }));
+  assert.match(readUnknownReceipt, /Sent · Read status unavailable/);
+
+  // A page that cannot read the workspace after the server's build changed
+  // predates the server's data: it asks for a reload instead of promising to
+  // catch up.
+  const noticeProps = {
+    sessionStatus: "active", unsavedLines: [], fileNames: [], showReconnecting: true,
+    hasPendingLink: false, openingPendingLink: false, replacementLinkRejected: false,
+    onOpenPendingLink: () => {}, onStayOnPage: () => {}, updateStatus: null, updateProgress: null,
+    selectedFileNames: [], disabled: false, onInstallUpdate: () => {}, onCheckUpdateRestart: () => {},
+    onReloadPage: () => {},
+  };
+  const reconnecting = renderToStaticMarkup(React.createElement(ov.WorkspaceNotices, { ...noticeProps, uiBuildChanged: false }));
+  assert.match(reconnecting, /Reconnecting to the Highbay server/);
+  const outdatedPage = renderToStaticMarkup(React.createElement(ov.WorkspaceNotices, { ...noticeProps, uiBuildChanged: true }));
+  assert.doesNotMatch(outdatedPage, /Reconnecting|catches up/);
+  assert.match(outdatedPage, /Highbay was updated\. Reload this page to continue\./);
 
   // 7a. Blocked DeliveryStatusLine shows calm status text without duplicating StageAttentionBanner's Open terminal button.
   const blockedTracker = conv.messageDeliveryStatus(
-    [{ id: "#team:40", seq: 40, target: "#team", sender: "you", sender_role: "you", text: "@builder-1 status?", mentions: [{ handle: "builder-1", role: "builder" }], sent_at_ms: Date.now() }],
+    [{ id: "#team:40", seq: 40, target: "#team", sender: "you", sender_role: "you", recipient: { type: "one", value: "builder-2" }, text: "@builder-2 status?", mentions: [{ handle: "builder-2", role: "builder", service_key: "billing" }], sent_at_ms: Date.now() }],
     [blockedBuilder],
     "#team",
     blockedBuilderAttention,
@@ -5269,7 +5404,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // 7aa. resolveAddressedRole never falls back to roles[0] when no Architect or addressed role exists.
   assert.equal(
     conv.messageDeliveryStatus(
-      [{ id: "#team:41", seq: 41, target: "#team", sender: "you", sender_role: "you", text: "Hello?", mentions: [], sent_at_ms: Date.now() }],
+      [{ id: "#team:41", seq: 41, target: "#team", sender: "you", sender_role: "you", recipient: { type: "none", value: {} }, text: "Hello?", mentions: [], sent_at_ms: Date.now() }],
       [blockedBuilder],
       "#team",
     ),
@@ -5278,7 +5413,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   );
   assert.equal(
     conv.messageDeliveryStatus(
-      [{ id: "#team:42", seq: 42, target: "#team", sender: "you", sender_role: "you", text: "@skeptic check", mentions: [{ handle: "skeptic-1", role: "skeptic" }], sent_at_ms: Date.now() }],
+      [{ id: "#team:42", seq: 42, target: "#team", sender: "you", sender_role: "you", recipient: { type: "one", value: "skeptic-1" }, text: "@skeptic check", mentions: [{ handle: "skeptic-1", role: "skeptic" }], sent_at_ms: Date.now() }],
       [baseRole],
       "#team",
     ),
@@ -5310,7 +5445,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     has_terminal: false, terminal_managed: false, availability: "stopped", channel_read_seq: 5,
   };
   const newerBuilderMsg = {
-    id: "#team:27", seq: 27, target: "#team", sender: "you", sender_role: "you",
+    id: "#team:27", seq: 27, target: "#team", sender: "you", sender_role: "you", recipient: { type: "one", value: "builder-intake" },
     text: "@builder-intake check timeout", sent_at_ms: Date.now() - 10000,
     mentions: [{ handle: "builder-intake", role: "builder", service_key: "intake" }],
   };
@@ -5741,7 +5876,7 @@ test("a posted person reply clears the send draft when saving the answer fails",
     text: "Which amount is allowed?", mentions: [], sent_at_ms: 1000,
   };
   const posted = {
-    id: "#demo:2", target: channel, seq: 2, sender: "you", sender_role: "you",
+    id: "#demo:2", target: channel, seq: 2, sender: "you", sender_role: "you", recipient: { type: "one", value: "builder-1" },
     text: "Use $50 maximum.", reply_to: 1, mentions: [], sent_at_ms: 2000,
   };
   const team = { team: "demo", channel, roles: [role], recent_messages: [parent] };
@@ -7810,6 +7945,44 @@ test("Verify and Needs you offer the same current service startup action", () =>
   assert.deepEqual(structuredClone(addressFromURL(url.search)), reviewAddress);
 });
 
+test("the Build page dates a worker's last report and keeps its checklist", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { createElement } = uiRequire("react");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
+  const tester = {
+    role: "test_writer", handle: "tester-1", state: "unknown", attention: "none", assignment: "active",
+    has_terminal: true, terminal_managed: true, availability: "running",
+  };
+  const testerActivity = { handle: tester.handle, state: { type: "reported", value: { last_report: {
+    headline: "Checking what library members see", reported_at: "2026-12-15T18:50:50Z",
+    subject: { type: "build", value: { target_id: "target", assignment: "unknown" } },
+    steps: [{ title: "Read the acceptance examples", status: "done" }, { title: "Prepare a library record", status: "in_progress" }],
+  } } } };
+  const html = renderToStaticMarkup(createElement(BuildDetailPane, {
+    selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
+  }));
+  assert.match(html, /class="build-detail-note">Last report [^<·]+</, "the checklist's line names only its time");
+  assert.doesNotMatch(html, /earlier/, "an assignment Highbay has not read yet is still this build's");
+  assert.equal(html.split("Prepare a library record").length, 2, "the current step appears once");
+  assert.match(html, /Tester checklist[\s\S]*Read the acceptance examples[\s\S]*Prepare a library record/);
+  testerActivity.state.value.last_report.steps = [];
+  const headline = renderToStaticMarkup(createElement(BuildDetailPane, {
+    selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
+  }));
+  assert.match(headline, /class="build-detail-note">Last report [^<·]+ · Checking what library members see</,
+    "a report without steps names its headline");
+  testerActivity.state.value.last_report.subject.value.assignment = "earlier";
+  const earlier = renderToStaticMarkup(createElement(BuildDetailPane, {
+    selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
+  }));
+  assert.match(earlier, /Last report [^<·]+ for an earlier build assignment · Checking/,
+    "only an assignment Highbay has read as ended is earlier");
+});
+
 test("startup comparison lists new, changed, removed, and unchanged entries with their before and after values", () => {
   const { compareStartup } = bundleChannelModule("src/domain/service-startup.ts");
   const value = (kind, input) => [{ source: { kind, value: input } }];
@@ -9758,7 +9931,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
 
   // 5. Truthful DeliveryStatusLine for crashed roles (before and after read) and terminal prompts.
   const msgToBuilder = {
-    id: "#shop:10", seq: 10, target: "#shop", sender: "you", sender_role: "you",
+    id: "#shop:10", seq: 10, target: "#shop", sender: "you", sender_role: "you", recipient: { type: "one", value: "builder-billing" },
     text: "@builder-billing status?", mentions: [{ handle: "builder-billing", role: "builder", service_key: "billing" }],
     sent_at_ms: Date.now(),
   };
@@ -10799,7 +10972,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     currentMessages = [
       ...longMessages,
       {
-        id: "#proj:25", seq: 25, target: "#proj", sender: "you", sender_role: "you",
+        id: "#proj:25", seq: 25, target: "#proj", sender: "you", sender_role: "you", recipient: { type: "none", value: {} },
         text: "Expire after 24 hours.", mentions: [], sent_at_ms: now + 30_000,
       },
     ];
@@ -13625,7 +13798,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
           messages: [
             chanMsg,
             {
-              id: "#shop:2", seq: 2, target: "#shop", sender: "you", sender_role: "you",
+              id: "#shop:2", seq: 2, target: "#shop", sender: "you", sender_role: "you", recipient: { type: "none", value: {} },
               text: "Confirmed — the window stays.", mentions: [], reply_to: 1,
               sent_at_ms: 1700000002000,
             },

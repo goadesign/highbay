@@ -18,13 +18,34 @@ type (
 		Terminal string `json:"terminal,omitempty"`
 		Retired  bool   `json:"retired,omitempty"`
 		// LastReport survives terminal replacement and project server restart.
+		// Its Program and Retired say whether it is still current work.
 		LastReport *savedAgentReport `json:"last_report,omitempty"`
+		// AttachedProgram is the program_id of the coding session that last
+		// attached as the guide. Only that session's reports and steps are
+		// saved for the role. Empty after Highbay starts a program for the
+		// role.
+		AttachedProgram string `json:"attached_program,omitempty"`
+		// AttachedTerminal is the Herdr address of the terminal the attached
+		// session runs in, as attach_guide found it, and empty when it
+		// attached outside any terminal or Highbay started the program. A
+		// report from the attached session counts as made in this terminal.
+		AttachedTerminal string `json:"attached_terminal,omitempty"`
+		// Client is the coding-agent client family of the role's current
+		// program: the one the attached session named, or the one Highbay
+		// started. Empty when unknown.
+		Client string `json:"client,omitempty"`
 	}
 	// managedTerminalBinding identifies a live session by its registered role.
 	managedTerminalBinding struct {
 		address string
 		handle  string
 		role    string
+	}
+	// programStart is one startProgram transition for the role with handle:
+	// the session it replaced and the session it saved.
+	programStart struct {
+		handle        string
+		before, after managedAgentSession
 	}
 )
 
@@ -180,6 +201,85 @@ func (s *State) retireManagedBindingLocked(handle string, agent agentRecord) err
 	return nil
 }
 
+// startProgram records that Highbay is starting a new program for handle
+// from client, so the last report stops describing current work and an
+// attached session can no longer report. The report stays the stopped role's
+// last report. Starts call it before the new program can report, and pass
+// the returned transition to undoProgramStart when Herdr Core refuses the
+// launch.
+func (s *State) startProgram(handle, client string) (programStart, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	before := s.sessions[handle]
+	if err := s.newProgramLocked(handle, managedAgentSession{Client: client}); err != nil {
+		return programStart{}, err
+	}
+	return programStart{handle: handle, before: before, after: s.sessions[handle]}, nil
+}
+
+// undoProgramStart gives the role back what start replaced, after Herdr Core
+// refused the launch start prepared: the attached session, its terminal and
+// client, and its last report unless a report replaced it since.
+// The caller holds the team lock from startProgram on, so no other start or
+// attachment saved in between. A report did not wait for that lock, and it
+// stays, as does the role's managed terminal binding.
+func (s *State) undoProgramStart(start programStart) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	session := s.sessions[start.handle]
+	session.AttachedProgram = start.before.AttachedProgram
+	session.AttachedTerminal = start.before.AttachedTerminal
+	session.Client = start.before.Client
+	if session.LastReport == start.after.LastReport {
+		session.LastReport = start.before.LastReport
+	}
+	return s.saveManagedSessionLocked(start.handle, session)
+}
+
+// attachProgram records that the coding session identified by program
+// attached as handle, from client, in the terminal at terminal or outside
+// any terminal when it is empty. It reports whether this is a new program
+// for the role. Only a new program retires the last report.
+func (s *State) attachProgram(handle, program, terminal, client string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	attached := managedAgentSession{AttachedProgram: program, AttachedTerminal: terminal, Client: client}
+	session := s.sessions[handle]
+	if session.AttachedProgram != program {
+		return true, s.newProgramLocked(handle, attached)
+	}
+	session.AttachedTerminal, session.Client = terminal, client
+	return false, s.saveManagedSessionLocked(handle, session)
+}
+
+// guideClient returns the coding-agent client family of the program that
+// runs as the project's guide, or "" when unknown or no guide is registered.
+func (s *State) guideClient() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for handle, agent := range s.Record.Agents {
+		if agent.Role == "guide" {
+			return s.sessions[handle].Client
+		}
+	}
+	return ""
+}
+
+// newProgramLocked saves that the program program describes now runs as
+// handle: its program_id, terminal and client replace the previous
+// program's, and the last report stops describing current work. The caller
+// holds s.mu.
+func (s *State) newProgramLocked(handle string, program managedAgentSession) error {
+	session := s.sessions[handle]
+	session.AttachedProgram = program.AttachedProgram
+	session.AttachedTerminal = program.AttachedTerminal
+	session.Client = program.Client
+	if session.LastReport != nil && !session.LastReport.Retired {
+		session.LastReport = session.LastReport.retired()
+	}
+	return s.saveManagedSessionLocked(handle, session)
+}
+
 // managedTerminalLocked reads the one file that owns this role's live address.
 func (s *State) managedTerminalLocked(handle string, agent agentRecord) string {
 	if agent.Role == "guide" {
@@ -197,14 +297,18 @@ func (s *State) setGuideTerminalLocked(handle string, agent agentRecord, termina
 	agent.Terminal = terminal
 	s.Record.Agents[handle] = agent
 	if err := s.save(); err != nil {
-		s.Record.Agents[handle] = before
+		if !fileReplaced(err) {
+			s.Record.Agents[handle] = before
+		}
 		return err
 	}
 	return nil
 }
 
 // saveManagedSessionLocked writes one lifecycle change and restores the old
-// value on error. The zero session removes the entry.
+// value when the write left the file as it was; a file it replaced keeps the
+// change in memory too (see fileReplaced). The zero session removes the
+// entry.
 func (s *State) saveManagedSessionLocked(handle string, session managedAgentSession) error {
 	before, had := s.sessions[handle]
 	if before == session {
@@ -215,7 +319,10 @@ func (s *State) saveManagedSessionLocked(handle string, session managedAgentSess
 	} else {
 		s.sessions[handle] = session
 	}
-	if err := writeJSON(filepath.Join(s.Dir, managedSessionsName), s.sessions); err != nil {
+	if err := writeJSON(filepath.Join(s.Dir, managedSessionsName), s.sessions, s.syncFolder); err != nil {
+		if fileReplaced(err) {
+			return err
+		}
 		if had {
 			s.sessions[handle] = before
 		} else {

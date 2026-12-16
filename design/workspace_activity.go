@@ -18,12 +18,13 @@ var VerificationActivitySubject = Type("VerificationActivitySubject", func() {
 
 // WorkspaceAgentActivity describes one role's work on the selected subject.
 var WorkspaceAgentActivity = Type("WorkspaceAgentActivity", func() {
-	Description("A registered agent's current activity, idle presence, or stopped state for the selected subject.")
+	Description("A registered agent's current activity, idle presence, last report, or stopped state for the selected subject.")
 	Attribute("handle", String, "The role's handle in the same workspace's team snapshot.", func() { MinLength(1) })
 	OneOf("state", "What the project server observed for this agent.", func() {
 		TypeName("AgentActivityState")
 		Attribute("current", CurrentAgentActivity)
 		Attribute("idle", IdleAgentActivity)
+		Attribute("reported", ReportedAgentActivity)
 		Attribute("stopped", StoppedAgentActivity)
 	})
 	Required("handle", "state")
@@ -32,7 +33,7 @@ var WorkspaceAgentActivity = Type("WorkspaceAgentActivity", func() {
 // CurrentAgentActivity describes a running agent's work or need for input.
 var CurrentAgentActivity = Type("CurrentAgentActivity", func() {
 	Description("A registered agent's current work, waiting state, or need for input.")
-	Attribute("status", String, "Observed status. Between steps keeps the checklist while the role waits between turns.", func() {
+	Attribute("status", String, "Observed status. Between steps keeps the checklist of the role's current build assignment while the role waits between turns.", func() {
 		Enum("starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission",
 			"question", "error", "input", "first_turn_without_tools")
 	})
@@ -44,6 +45,13 @@ var CurrentAgentActivity = Type("CurrentAgentActivity", func() {
 // IdleAgentActivity describes a role with nothing in progress.
 var IdleAgentActivity = Type("IdleAgentActivity", func() {
 	Description("A registered agent with no work in progress. The entry remains only for the role's derived milestone rows, so it carries no status.")
+})
+
+// ReportedAgentActivity describes a running role known only by its last report.
+var ReportedAgentActivity = Type("ReportedAgentActivity", func() {
+	Description("A role that is not stopped and that Highbay does not see working, shown by the last report Highbay accepted from it. The report is dated history: it claims neither that the agent is still doing that work nor that it stopped. Highbay shows it until it starts a new program for the role or the role's build assignment changes. A later turn of the same program does not end it: the program's next report replaces it.")
+	Attribute("last_report", AgentReport)
+	Required("last_report")
 })
 
 // StoppedAgentActivity describes a role that has no running agent.
@@ -62,7 +70,7 @@ var StoppedAgentActivity = Type("StoppedAgentActivity", func() {
 
 // AgentReport retains what the agent reported and which work it described.
 var AgentReport = Type("AgentReport", func() {
-	Description("The last accepted report from a stopped role. It describes what the role reported at that time.")
+	Description("The last accepted report from a role that Highbay does not see working. It describes what the role reported at that time.")
 	Attribute("headline", String, "Headline the agent reported.", func() { MinLength(1) })
 	Attribute("reported_at", String, "UTC time when Highbay accepted this report.", func() { Format(FormatDateTime) })
 	Attribute("steps", ArrayOf(ProgressStep), "Checklist the agent reported, in its original order.")
@@ -80,8 +88,10 @@ var AgentBuildReportSubject = Type("AgentBuildReportSubject", func() {
 	Description("The build target and, for a Builder, the service it worked on when it reported.")
 	Attribute("target_id", BuildTargetID, "Exact build target the report describes.")
 	Attribute("service_key", String, "Service this Builder was assigned when it reported.", func() { MinLength(1) })
-	Attribute("current_assignment", Boolean, "Whether the report still belongs to this agent's exact current assignment.")
-	Required("target_id", "current_assignment")
+	Attribute("assignment", String, "How the reported assignment relates to the agent's assignment now: current when it is the same, earlier when Highbay has read a different or ended assignment, and unknown while Highbay has not read the build's assignments.", func() {
+		Enum("current", "earlier", "unknown")
+	})
+	Required("target_id", "assignment")
 })
 
 // EmptyAgentReport means this registered role has no accepted report.

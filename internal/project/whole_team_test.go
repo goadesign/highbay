@@ -51,7 +51,7 @@ func TestExistingCustomGuideIsReused(t *testing.T) {
 	require.NoError(t, err)
 	before, err := os.ReadFile(actor.CredentialFile)
 	require.NoError(t, err)
-	team, err := server.AttachGuide(teamContext(state), &genproject.AttachGuidePayload{})
+	team, err := server.AttachGuide(teamContext(state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 	require.NoError(t, err)
 	assert.Equal(t, actor.ActorID, team.Handle)
 	require.Len(t, state.Record.Agents, 1)

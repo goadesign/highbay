@@ -3,6 +3,7 @@
 package project
 
 import (
+	"cmp"
 	"errors"
 	"os"
 	"path/filepath"
@@ -282,8 +283,10 @@ func TestSendMessage(t *testing.T) {
 	assert.Equal(t, &genhighbay.TeamMessage{
 		ID: "#" + record.Team + ":1", Target: "#" + record.Team, Seq: 1, Sender: teamName("you", record.ID), SenderRole: "you",
 		Model: &kind, Text: "@" + guide + " Build a refund assistant",
-		Mentions: []*genhighbay.TeamMessageMention{{Handle: guide, Role: "guide"}},
-		ReplyTo:  &reply, SentAtMs: message.SentAtMs,
+		Mentions:  []*genhighbay.TeamMessageMention{{Handle: guide, Role: "guide"}},
+		ReplyTo:   &reply,
+		Recipient: genhighbay.NewMessageRecipientOne(genhighbay.MessageRecipientBranchOne(guide)),
+		SentAtMs:  message.SentAtMs,
 	}, message)
 
 	_, err = registerTestAgent(server, "builder-1", "builder", t.TempDir())
@@ -617,9 +620,14 @@ func TestReadConversation(t *testing.T) {
 		if mentions == nil {
 			mentions = []*genhighbay.TeamMessageMention{}
 		}
+		// Each mention here names one agent, and no reply names its author.
+		recipient := genhighbay.NewMessageRecipientNone(&genhighbay.NoRecipient{})
+		if len(mentions) == 1 {
+			recipient = genhighbay.NewMessageRecipientOne(genhighbay.MessageRecipientBranchOne(mentions[0].Handle))
+		}
 		return &genhighbay.TeamMessage{
 			ID: target + ":" + string(rune('0'+seq)), Target: target, Seq: seq, Sender: sender, SenderRole: role,
-			Model: kind, Text: text, Mentions: mentions, ReplyTo: reply, SentAtMs: sent,
+			Model: kind, Text: text, Mentions: mentions, ReplyTo: reply, Recipient: recipient, SentAtMs: sent,
 		}
 	}
 	guideMention := []*genhighbay.TeamMessageMention{{Handle: "guide-1", Role: "guide"}}
@@ -796,6 +804,14 @@ func TestTeamMessageResolvesRecordedRoles(t *testing.T) {
 		{Handle: user, Role: "you"},
 	}, msg.Mentions)
 
+	// Chorus woke the Builder by a differently cased mention while it was
+	// live; the mention still names it after the Builder retires.
+	cased := strings.ToUpper(retiredBuilder)
+	retiredCased := teamMessage(channel, &genchorus.Message{
+		Seq: 8, Sender: user, Text: "@" + cased + " status?", SentAtMs: 105,
+	}, state.Record, roles)
+	assert.Equal(t, []*genhighbay.TeamMessageMention{{Handle: cased, Role: "builder"}}, retiredCased.Mentions)
+
 	for _, tc := range []struct {
 		name, handle string
 	}{
@@ -829,4 +845,68 @@ func TestTeamMessageResolvesRecordedRoles(t *testing.T) {
 	invalid := reopened.Record
 	invalid.RetiredAgentRoles = map[string]string{retiredBuilder: "skeptic"}
 	require.ErrorContains(t, validateRecord(invalid, record.Directory), "invalid retired agent role")
+}
+
+// TestMessageRecipientFollowsChorus checks that a message names one recipient
+// only when Chorus addresses exactly one participant other than its sender,
+// the person, and Highbay's own senders: Chorus addresses every mention,
+// everyone for @all in any case, and the stored author of the replied-to
+// message, even when that message is no longer retained.
+func TestMessageRecipientFollowsChorus(t *testing.T) {
+	t.Parallel()
+	record := Record{ID: "8f51148f08fd0011"}
+	channel := "#" + teamName("shop", record.ID)
+	user := userHandle(record)
+	guide := teamName("guide", record.ID)
+	skeptic := teamName("skeptic", record.ID)
+	builder := builderSlotHandle(1, record.ID)
+	asker := roleServiceHandle(record, "guide", "")
+	for _, tc := range []struct {
+		name, target, sender, text string
+		replyAuthor                string
+		want                       string
+	}{
+		{name: "one mention", sender: user, text: "@" + guide + " look", want: guide},
+		{name: "repeated mention in another case", sender: user,
+			text: "@" + builder + " and @" + strings.ToUpper(builder), want: builder},
+		{name: "two mentions", sender: user, text: "@" + guide + " can @" + builder + " start?", want: "several"},
+		{name: "everyone with one agent", sender: user, text: "@all please review this with @" + skeptic, want: "several"},
+		{name: "everyone in another case", sender: user, text: "@All ready?", want: "several"},
+		{name: "everyone in a reply", sender: user, text: "@all thanks", replyAuthor: builder, want: "several"},
+		{name: "reply to an agent", sender: user, text: "Yes, go ahead.", replyAuthor: builder, want: builder},
+		{name: "reply to an agent naming another", sender: user, text: "Ask @" + skeptic + " first.",
+			replyAuthor: builder, want: "several"},
+		{name: "reply to an agent naming it", sender: user, text: "@" + builder + " yes", replyAuthor: builder, want: builder},
+		{name: "answer to an agent's question", sender: user, text: "@" + guide + " Use store credit.",
+			replyAuthor: asker, want: guide},
+		{name: "reply to a Highbay notice", sender: user, text: "@" + guide + " why?",
+			replyAuthor: highbayHandle(record), want: guide},
+		{name: "reply to the person's own message", sender: user, text: "Also this.", replyAuthor: user, want: "none"},
+		{name: "own mention", sender: guide, text: "@" + guide + " noted", want: "none"},
+		{name: "unknown handle with an agent", sender: user, text: "@" + skeptic + " see @outside-agent", want: "several"},
+		{name: "address that is not a mention", sender: user, text: "Mail ops@" + guide + " today", want: "none"},
+		{name: "token longer than any handle", sender: user,
+			text: "@" + guide + " and @" + strings.Repeat("x", chorusHandleLimit+1), want: guide},
+		{name: "direct message to the person", target: "@" + user, sender: guide, text: "@" + skeptic + " FYI",
+			want: "none"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			target := cmp.Or(tc.target, channel)
+			message := &genchorus.Message{Seq: 3, Sender: tc.sender, Text: tc.text, SentAtMs: 1}
+			if tc.replyAuthor != "" {
+				message.ReplyTo, message.ReplyToSender = new(2), new(tc.replyAuthor)
+			}
+			recipient := teamMessage(target, message, record, nil).Recipient
+			switch tc.want {
+			case "several":
+				assert.Equal(t, genhighbay.MessageRecipientKindSeveral, recipient.Kind())
+			case "none":
+				assert.Equal(t, genhighbay.MessageRecipientKindNone, recipient.Kind())
+			default:
+				one, ok := recipient.AsOne()
+				require.True(t, ok, recipient.Kind())
+				assert.Equal(t, tc.want, string(one))
+			}
+		})
+	}
 }

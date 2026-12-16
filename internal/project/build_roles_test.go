@@ -199,7 +199,7 @@ func TestTeamOperationsSerialize(t *testing.T) {
 			assert.NoError(t, err)
 		})
 		workers.Go(func() {
-			_, err := server.AttachGuide(teamContext(state), &genproject.AttachGuidePayload{})
+			_, err := server.AttachGuide(teamContext(state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 			assert.NoError(t, err)
 		})
 		workers.Go(func() {

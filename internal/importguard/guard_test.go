@@ -141,7 +141,7 @@ func Callback() func() (*embedded, error) { return nil }
 		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports example.org/incident/services/correlator from another service. Call it through services/intake/clients"},
 		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports example.org/incident/services/correlator/design from another service. Call it through services/intake/clients"},
 		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports authored design package example.org/incident/services/intake/design. Runtime code uses the generated contract"},
-		{Package: "services/intake/design", File: "services/intake/design/leak.go", Message: "imports example.org/incident/services/correlator from another service. Call it through services/intake/clients"},
+		{Package: "services/intake/design", File: "services/intake/design/leak.go", Message: "imports example.org/incident/services/correlator from another service. A design can import another service's design package or a shared constants package"},
 		{Package: "services/intake", File: "services/intake/leak.go", Message: "imports goa.design/pulse/streaming directly. Use the service's generated Pulse client"},
 		{Package: "services/intake/clients/correlator", Symbol: "Alias", Message: "exposes generated type example.org/incident/gen/jsonrpc/correlator/client.Reply. Define the client-facing type in this package"},
 		{Package: "services/intake/clients/correlator", Symbol: "Callback", Message: "exposes generated type example.org/incident/gen/jsonrpc/correlator/client.Reply. Define the client-facing type in this package"},

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/client"
 	genprojecthttp "github.com/goadesign/highbay/gen/http/project/client"
 	genproject "github.com/goadesign/highbay/gen/project"
@@ -59,8 +60,21 @@ type (
 	requestAuth struct {
 		bearer string
 		origin string
+		// program is the program_id the scripted Architect attached with,
+		// sent as its `highbay stdio` relay sends it. Empty for other callers.
+		program string
+		// terminal returns the address of the live terminal Highbay runs
+		// the scripted agent in, sent on each call as the agent's relay
+		// sends the HC_TERMINAL_ID Herdr gave it. An agent Highbay restarts
+		// runs in a new terminal, so the address is read per call. Nil for
+		// other callers.
+		terminal func() string
 	}
 )
+
+// scriptedArchitectProgram is the attach_guide program_id of the scripted
+// Architect, the one program a workspace attaches as its guide.
+const scriptedArchitectProgram = "5c41f7ed0a6b4e2d9c3f8a1b7e6d5c40"
 
 // openWorkspace initializes the project using its normal state owner and
 // starts the actual views and service handlers. Setup and each later mutation
@@ -227,12 +241,12 @@ func (ws *workspace) serve(life context.Context, server *http.Server) {
 // authenticated user client to drive steps that precede a browser assertion.
 func (ws *workspace) connectCallers(ctx context.Context) error {
 	management := ws.management(ctx)
-	attached, err := ws.project.AttachGuide(management, &genproject.AttachGuidePayload{})
+	attached, err := ws.project.AttachGuide(management, &genproject.AttachGuidePayload{ProgramID: scriptedArchitectProgram})
 	if err != nil {
 		return fmt.Errorf("attach scripted Architect: %w", err)
 	}
 	ws.guideHandle = attached.Handle
-	ws.guide, err = ws.agentClient(attached.Handle)
+	ws.guide, err = ws.agentClient(attached.Handle, scriptedArchitectProgram)
 	if err != nil {
 		return err
 	}
@@ -257,6 +271,22 @@ func (ws *workspace) connectUser(ctx context.Context) error {
 	return nil
 }
 
+// startGuide starts the Architect through the real user endpoint. The
+// scripted Architect then stands for the program Highbay started, whose
+// `highbay stdio` relay binds as the managed guide and sends no program_id,
+// so its reports and steps are the Architect's again.
+func (ws *workspace) startGuide(ctx context.Context) error {
+	if _, err := ws.user.StartTeamRole()(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}); err != nil {
+		return err
+	}
+	guide, err := ws.agentClient(ws.guideHandle, "")
+	if err != nil {
+		return err
+	}
+	ws.guide = guide
+	return nil
+}
+
 // management identifies the local test owner to the real project server.
 func (ws *workspace) management(ctx context.Context) context.Context {
 	return controlplane.WithPrincipal(ctx, controlplane.Principal{
@@ -264,13 +294,22 @@ func (ws *workspace) management(ctx context.Context) context.Context {
 	})
 }
 
-// agentClient reads the current credential from its project owner.
-func (ws *workspace) agentClient(handle string) (*genhighbayhttp.Client, error) {
+// agentClient reads the current credential from its project owner. program
+// is the program_id the agent attached with, or empty when Highbay started
+// it: such an agent names the terminal it runs in at the time of each call.
+func (ws *workspace) agentClient(handle, program string) (*genhighbayhttp.Client, error) {
 	credential, err := ws.state.AgentCredential(handle)
 	if err != nil {
 		return nil, fmt.Errorf("read scripted agent credential: %w", err)
 	}
-	return ws.apiClient(requestAuth{bearer: credential}), nil
+	auth := requestAuth{bearer: credential, program: program}
+	if program == "" {
+		auth.terminal = func() string {
+			term, _ := ws.team.Terminal(handle)
+			return term.Address
+		}
+	}
+	return ws.apiClient(auth), nil
 }
 
 // apiClient uses the generated transport for all workspace API calls.
@@ -287,6 +326,14 @@ func (auth requestAuth) Do(req *http.Request) (*http.Response, error) {
 	if auth.origin != "" {
 		req.Header.Set("Origin", auth.origin)
 		req.Header.Set("Sec-Fetch-Site", "same-origin")
+	}
+	if auth.program != "" {
+		req.Header.Set(project.ProgramHeader, auth.program)
+	}
+	if auth.terminal != nil {
+		if address := auth.terminal(); address != "" {
+			req.Header.Set(project.ManagedTerminalHeader, address)
+		}
 	}
 	return http.DefaultClient.Do(req)
 }

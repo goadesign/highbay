@@ -284,11 +284,10 @@
   background: var(--faint);
 }
 
+/* The detail under a state can be the only place an agent's last report
+   shows, so it wraps rather than hiding the report's end. */
 .activity-panel-state > span {
   grid-column: 2;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   color: var(--muted);
   font: 450 12.5px/1.45 var(--font);
 }

@@ -1620,7 +1620,7 @@ func projectAttachGuideUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project attach-guide --body '{\n      \"ancestor_pids\": [\n         7543639950017729695,\n         2348984008513872403,\n         5979814599123546776\n      ],\n      \"client\": \"codex\",\n      \"hc_terminal_id\": \"q\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project attach-guide --body '{\n      \"ancestor_pids\": [\n         7543639950017729695,\n         2348984008513872403,\n         5979814599123546776\n      ],\n      \"client\": \"codex\",\n      \"hc_terminal_id\": \"q\",\n      \"program_id\": \"9fc614a883ed4a4293a154fa4fed9896\"\n   }'")
 }
 
 func projectStatusUsage() {
