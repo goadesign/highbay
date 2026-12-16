@@ -244,9 +244,29 @@ func TestMessageTextResolvesRoleMentions(t *testing.T) {
 		},
 		{
 			name:    "unrelated prose and explicitly entered handles are kept",
-			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "@all @builder-unknown @Tester @Test repairing @Legacy cleanups café@Test repair"},
+			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "@all @external @Test repairing @Legacy cleanups café@Test repair café@Tester"},
 			roles:   []teamRole{billing, shipping},
-			want:    "@all @builder-unknown @Tester @Test repairing @Legacy cleanups café@Test repair",
+			want:    "@all @external @Test repairing @Legacy cleanups café@Test repair café@Tester",
+		},
+		{
+			name:      "unregistered tester refuses the message",
+			payload:   genhighbay.SendTeamMessagePayload{To: "team", Text: "@Tester status?"},
+			roles:     []teamRole{billing},
+			wantError: "Tester mention needs one registered worker",
+		},
+		{
+			name:    "ambiguous tester refuses the message",
+			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "@test_writer status?"},
+			roles: []teamRole{
+				tester, {Role: "test_writer", Handle: "tests-2"},
+			},
+			wantError: "Tester mention needs one registered worker",
+		},
+		{
+			name:      "unknown hyphenated builder service refuses the message",
+			payload:   genhighbay.SendTeamMessagePayload{To: "team", Text: "@Builder-removed-service status?"},
+			roles:     []teamRole{billing, shipping},
+			wantError: "Builder mention needs one registered worker",
 		},
 		{
 			name:    "repository worker names keep the selected recipient and other mentions",

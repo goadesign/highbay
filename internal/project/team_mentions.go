@@ -71,11 +71,11 @@ func resolveRoleMention(
 	case "skeptic":
 		return skeptic.Handle, 0, nil
 	case "tester", "test_writer":
-		for _, role := range roles {
-			if role.Role == "test_writer" {
-				return role.Handle, 0, nil
-			}
+		handle := uniqueWorkerMention(roles, "test_writer", "")
+		if handle == "" {
+			return "", 0, errors.New("the Tester mention needs one registered worker. Remove it or choose another recipient")
 		}
+		return handle, 0, nil
 	case "test":
 		return resolveRepositoryWorkerMention(suffix, " repair", "test_repair", "Test repair", roles)
 	case "legacy":
@@ -118,16 +118,15 @@ func resolveRepositoryWorkerMention(
 // or after the middle dot used to display a Builder's slice. A bare name needs
 // one registered Builder. A hyphenated token may instead be an exact handle.
 func resolveBuilderMention(alias, suffix string, roles []teamRole) (string, int, error) {
-	if service, hyphenated := strings.CutPrefix(alias, "builder-"); hyphenated {
-		if service == "" {
-			return "", 0, nil
-		}
-		return uniqueWorkerMention(roles, "builder", service), 0, nil
-	}
 	var service string
 	extra := 0
 	refusal := errors.New("the Builder mention needs one registered worker. Choose a Builder for a service or remove the mention")
-	if trailing, ok := strings.CutPrefix(suffix, "("); ok {
+	if key, hyphenated := strings.CutPrefix(alias, "builder-"); hyphenated {
+		if key == "" {
+			return "", 0, refusal
+		}
+		service = key
+	} else if trailing, ok := strings.CutPrefix(suffix, "("); ok {
 		key, _, closed := strings.Cut(trailing, ")")
 		if !closed {
 			return "", 0, refusal
