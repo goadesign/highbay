@@ -187,19 +187,17 @@ func (s *Server) RecordRoleActivity(
 	// cleared, and none is published after it.
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
-	if s.state.sessions[callerID].AttachedProgram != program {
+	if s.state.sessions[callerID].Program != program {
 		return nil
 	}
 	return s.team.observed.recordRoleActivity(s.now, role, callerID, changeID, activity, build)
 }
 
 // RecordRoleProgress saves a registration's latest checklist before the
-// browser reads it. Terminal retirement keeps the saved report. It refuses,
-// with architect_replaced, a report from a program other than the one
-// attached last for the role: another session attached since, or Highbay
-// started the role's program. The check runs under the lock the attach
-// takes, so a report already in flight when the other session attaches is
-// refused too.
+// browser reads it. Terminal retirement keeps the saved report. A report
+// from an earlier program returns architect_replaced without saving. The
+// check shares a lock with attach and managed start, so reports already in
+// flight when a replacement takes over are refused too.
 //
 // The report records the terminal that made it only when Highbay can prove
 // the caller runs there: the terminal the attached session's attachment
@@ -221,7 +219,12 @@ func (s *Server) RecordRoleProgress(
 		return errors.New("the reporting agent's registration ended")
 	}
 	session := s.state.sessions[callerID]
-	if session.AttachedProgram != program {
+	if session.Program != program {
+		if role != "guide" || validManagedProgramID(program) {
+			return genhighbay.MakeArchitectReplaced(errors.New(
+				"Another program now runs this role, so Highbay did not save this report. Continue the work in that program.",
+			))
+		}
 		return genhighbay.MakeArchitectReplaced(errors.New(
 			"Another session now runs this project's Architect, so Highbay did not save this report. " +
 				"Continue the work in that session.",
@@ -229,7 +232,7 @@ func (s *Server) RecordRoleProgress(
 	}
 	var caller reportCaller
 	switch {
-	case program != "":
+	case validProgramID(program):
 		caller = reportCaller{terminal: session.AttachedTerminal, outside: session.AttachedTerminal == ""}
 	case terminal != "":
 		if saved := s.state.managedTerminalLocked(callerID, agent); saved == "" || saved == terminal {

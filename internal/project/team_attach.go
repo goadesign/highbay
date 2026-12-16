@@ -15,8 +15,8 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
-// ProgramHeader carries, on every call a guide's `highbay stdio` relay makes
-// after it attached, the program_id it attached with. Highbay compares it with
+// ProgramHeader carries the coding session's program ID on each call from
+// `highbay stdio`. Highbay compares it with
 // the program attached last before it saves the role's report or activity.
 const ProgramHeader = "X-Highbay-Program"
 

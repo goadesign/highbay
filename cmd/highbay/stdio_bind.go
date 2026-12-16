@@ -286,9 +286,14 @@ func findManagedGuideHandle(state *project.State, dir, terminal string) (string,
 // the project's running server with its registered credential so both discovery
 // and tool calls use that running server even after an on-disk binary upgrade.
 func bindStdioManagedGuide(
-	ctx context.Context, runtime projectRuntime, dir, terminal string,
+	ctx context.Context, runtime projectRuntime, dir, terminal, program string,
 ) (*stdioRelay, error) {
 	notRegistered := errors.New("this managed Architect session is no longer registered for this project; ask the user to reopen or restart the Architect")
+	// The program inherits its ID before the launcher can save its terminal.
+	// Legacy callers already waited while determining whether to bind here.
+	if program != "" && !managedGuideRegistered(ctx, runtime, dir, terminal) {
+		return nil, notRegistered
+	}
 	state, err := discoverRunningStdioProject(ctx, runtime, dir, notRegistered)
 	if err != nil {
 		return nil, err
@@ -307,7 +312,7 @@ func bindStdioManagedGuide(
 	if err != nil {
 		return nil, fmt.Errorf("read the guide's credential: %w", err)
 	}
-	return newStdioRelay(state, credential, ""), nil
+	return newStdioRelay(state, credential, program), nil
 }
 
 // bindStdioWorker finds the project whose working copy named folder holds
@@ -318,7 +323,7 @@ func bindStdioManagedGuide(
 // come from a different build. A stopped server or a missing registration
 // is an error the agent reports to the user.
 func bindStdioWorker(
-	ctx context.Context, runtime projectRuntime, dir string, role controlplane.CallerKind, folder string,
+	ctx context.Context, runtime projectRuntime, dir string, role controlplane.CallerKind, folder, program string,
 ) (*stdioRelay, error) {
 	noProject := fmt.Errorf("this %s folder belongs to no Highbay project; work only in the folder your assignment names", folder)
 	state, err := discoverRunningStdioProject(ctx, runtime, dir, noProject)
@@ -373,7 +378,7 @@ func bindStdioWorker(
 	if err != nil {
 		return nil, fmt.Errorf("read the %s credential: %w", role, err)
 	}
-	return newStdioRelay(state, credential, ""), nil
+	return newStdioRelay(state, credential, program), nil
 }
 
 // stdioWithin reports whether dir is in root's physical subtree; a missing

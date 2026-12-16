@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/goadesign/highbay/internal/hc"
 )
@@ -20,11 +21,9 @@ type (
 		// LastReport survives terminal replacement and project server restart.
 		// Its Program and Retired say whether it is still current work.
 		LastReport *savedAgentReport `json:"last_report,omitempty"`
-		// AttachedProgram is the program_id of the coding session that last
-		// attached as the guide. Only that session's reports and steps are
-		// saved for the role. Empty after Highbay starts a program for the
-		// role.
-		AttachedProgram string `json:"attached_program,omitempty"`
+		// Program identifies the attached or started program that may report
+		// for the role. The saved key also reads sessions already on disk.
+		Program string `json:"attached_program,omitempty"`
 		// AttachedTerminal is the Herdr address of the terminal the attached
 		// session runs in, as attach_guide found it, and empty when it
 		// attached outside any terminal or Highbay started the program. A
@@ -52,6 +51,13 @@ type (
 // managedSessionsName is private to the project server and its stop commands.
 // Older relays find the project through project.json and never read this file.
 const managedSessionsName = "managed-agent-sessions.json"
+
+// ManagedProgramEnv carries the program ID from a managed terminal launch
+// to every Highbay relay started by that coding session.
+const ManagedProgramEnv = "HIGHBAY_MANAGED_PROGRAM"
+
+// managedProgramPrefix distinguishes launch IDs from attached-program IDs.
+const managedProgramPrefix = "managed:"
 
 // RecordStoppedManagedTerminals records the exact managed terminals the CLI
 // confirmed ended. The caller holds the start lock and idle card store.
@@ -202,16 +208,20 @@ func (s *State) retireManagedBindingLocked(handle string, agent agentRecord) err
 }
 
 // startProgram records that Highbay is starting a new program for handle
-// from client, so the last report stops describing current work and an
-// attached session can no longer report. The report stays the stopped role's
+// from client, so the last report stops describing current work and the
+// previous program can no longer report. The report stays the stopped role's
 // last report. Starts call it before the new program can report, and pass
 // the returned transition to undoProgramStart when Herdr Core refuses the
 // launch.
 func (s *State) startProgram(handle, client string) (programStart, error) {
+	id, err := randomCredential()
+	if err != nil {
+		return programStart{}, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := s.sessions[handle]
-	if err := s.newProgramLocked(handle, managedAgentSession{Client: client}); err != nil {
+	if err := s.newProgramLocked(handle, managedAgentSession{Program: managedProgramPrefix + id, Client: client}); err != nil {
 		return programStart{}, err
 	}
 	return programStart{handle: handle, before: before, after: s.sessions[handle]}, nil
@@ -227,7 +237,7 @@ func (s *State) undoProgramStart(start programStart) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	session := s.sessions[start.handle]
-	session.AttachedProgram = start.before.AttachedProgram
+	session.Program = start.before.Program
 	session.AttachedTerminal = start.before.AttachedTerminal
 	session.Client = start.before.Client
 	if session.LastReport == start.after.LastReport {
@@ -243,9 +253,9 @@ func (s *State) undoProgramStart(start programStart) error {
 func (s *State) attachProgram(handle, program, terminal, client string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	attached := managedAgentSession{AttachedProgram: program, AttachedTerminal: terminal, Client: client}
+	attached := managedAgentSession{Program: program, AttachedTerminal: terminal, Client: client}
 	session := s.sessions[handle]
-	if session.AttachedProgram != program {
+	if session.Program != program {
 		return true, s.newProgramLocked(handle, attached)
 	}
 	session.AttachedTerminal, session.Client = terminal, client
@@ -271,13 +281,19 @@ func (s *State) guideClient() string {
 // holds s.mu.
 func (s *State) newProgramLocked(handle string, program managedAgentSession) error {
 	session := s.sessions[handle]
-	session.AttachedProgram = program.AttachedProgram
+	session.Program = program.Program
 	session.AttachedTerminal = program.AttachedTerminal
 	session.Client = program.Client
 	if session.LastReport != nil && !session.LastReport.Retired {
 		session.LastReport = session.LastReport.retired()
 	}
 	return s.saveManagedSessionLocked(handle, session)
+}
+
+// validManagedProgramID recognizes the ID assigned before starting a role.
+func validManagedProgramID(program string) bool {
+	id, managed := strings.CutPrefix(program, managedProgramPrefix)
+	return managed && issuedCredential(id)
 }
 
 // managedTerminalLocked reads the one file that owns this role's live address.

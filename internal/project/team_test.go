@@ -45,7 +45,7 @@ type (
 		dialErr, callErr, runErr error
 		// onRun, when set, runs at the start of each Run, outside the lock,
 		// as work that happens while Herdr Core starts a terminal.
-		onRun func()
+		onRun func(hc.RunRequest)
 		// updates carries changes to the current subscriber.
 		updates chan hc.StreamUpdate
 		// done is closed to end the current connection.
@@ -276,7 +276,7 @@ func (f *fakeCore) Run(_ context.Context, req hc.RunRequest) (hc.Terminal, error
 	onRun := f.onRun
 	f.mu.Unlock()
 	if onRun != nil {
-		onRun()
+		onRun(req)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()

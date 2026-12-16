@@ -467,8 +467,10 @@ place:
 - A managed launch, or an `attach_guide` whose `program_id` differs from
   the session that attached last, saves that a new program is taking over.
   This matters in the user's own shell, where the terminal and its process ID
-  stay the same. From then on only that program reports for the role:
-  `highbay stdio` sends its `program_id` with every call it relays, and the
+  stay the same. Before a managed launch, Highbay saves a new program ID and
+  passes it to the coding agent's process. `highbay stdio` sends the same ID
+  every time it binds to Highbay, even if it first binds after a replacement.
+  From then on only the current program reports for the role. The
   project refuses a report from any other program with `architect_replaced`
   and publishes none of its steps. The check runs under the lock the attach
   or launch takes to save the new program, so a call already in flight from

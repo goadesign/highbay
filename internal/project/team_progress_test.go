@@ -707,10 +707,11 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	require.NotNil(t, reopened.guide(record, roles).LastReport)
 	assert.Equal(t, "Reviewing delivery options", reopened.guide(record, roles).LastReport.Headline)
 
-	_, err := reopened.forgetPreviousProgram(teamRole{Role: "guide", Handle: handle}, "codex")
+	start, err := reopened.forgetPreviousProgram(teamRole{Role: "guide", Handle: handle}, "codex")
 	require.NoError(t, err)
 	replaced(report(reopened, handle, second, "Choosing a carrier"))
-	require.NoError(t, report(reopened, handle, "", "Comparing carriers"), "the program Highbay started sends none")
+	replaced(report(reopened, handle, "", "Choosing a carrier"))
+	require.NoError(t, report(reopened, handle, start.after.Program, "Comparing carriers"))
 	require.NotNil(t, history(reopened), "the program Highbay started reported")
 	assert.Equal(t, "Comparing carriers", history(reopened).Headline)
 	attach(reopened, second)
@@ -744,8 +745,10 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	// A report saved while the refused start ran stays: the start gives back
 	// only what it changed.
 	fakes.core.mu.Lock()
-	fakes.core.onRun = func() {
-		assert.NoError(t, report(reopened, handle, "", "Reported during the start"))
+	fakes.core.onRun = func(req hc.RunRequest) {
+		program := req.Env[ManagedProgramEnv]
+		assert.True(t, validManagedProgramID(program))
+		assert.NoError(t, report(reopened, handle, program, "Reported during the start"))
 	}
 	fakes.core.mu.Unlock()
 	assert.Equal(t, "team_unavailable", errorName(restart(refusal)))
@@ -770,6 +773,26 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 		assert.Equal(t, "team_unavailable", errorName(restart(start.outcome)))
 		replaced(report(reopened, handle, start.program, "Still paying the carrier"))
 	}
+
+	// Successive managed launches reuse the registration. Each launch can
+	// report as soon as it starts, and only its reports count afterward.
+	var programs []string
+	fakes.core.mu.Lock()
+	fakes.core.onRun = func(req hc.RunRequest) {
+		program := req.Env[ManagedProgramEnv]
+		programs = append(programs, program)
+		assert.True(t, validManagedProgramID(program))
+		assert.NoError(t, report(reopened, handle, program, "Starting the managed Architect"))
+	}
+	fakes.core.mu.Unlock()
+	require.NoError(t, restart(nil))
+	require.NoError(t, restart(nil))
+	require.Len(t, programs, 2)
+	assert.NotEqual(t, programs[0], programs[1])
+	replaced(report(reopened, handle, programs[0], "Reporting from the previous launch"))
+	assert.Nil(t, reopened.RecordRoleActivity("guide", handle, programs[0], "", "Previous launch", nil))
+	require.NotNil(t, history(reopened))
+	assert.Equal(t, "Starting the managed Architect", history(reopened).Headline)
 }
 
 // TestAttachedArchitectReportNeedsItsOwnTerminal attaches a second Architect
