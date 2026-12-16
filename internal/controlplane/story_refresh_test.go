@@ -22,7 +22,9 @@ import (
 )
 
 // TestStoryRefreshChecksCommittedServiceImports follows the Architect from
-// a new service-design import through correction in a later project commit.
+// new service-design imports through correction in a later project commit.
+// One reaches a package that is not shared constants, the other a package of
+// another service, which Build would refuse after Agreement.
 func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 	t.Parallel()
 	repo := realTempDir(t)
@@ -33,7 +35,9 @@ func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 	const variant = "status/state_plan9.go"
 	const design = "services/alpha/design/status.go"
 	const shared = "example.com/studiobuild/status"
+	const storage = "example.com/studiobuild/services/beta/storage"
 	files["status/values.go"] = "package status\nconst Ready = 1\n"
+	files["services/beta/storage/limits.go"] = "package storage\nconst Limit = 3\n"
 	files[variant] = "package status\nvar Current int\n"
 	writeWorkspaceFiles(t, repo, files)
 	require.NoError(t, initCommittedFixtureGit(repo))
@@ -42,7 +46,8 @@ func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 	readDraftForTest(t, cp)
 	draft := filepath.Join(repo, draftFolderName)
 	writeWorkspaceFiles(t, draft, map[string]string{
-		design: "package design\nimport \"" + shared + "\"\nconst InitialStatus = status.Ready\n",
+		design: "package design\nimport (\n\t\"" + shared + "\"\n\t\"" + storage + "\"\n)\n" +
+			"const InitialStatus = status.Ready\nconst Limit = storage.Limit\n",
 	})
 	// The working copy is already fixed. Only the committed copy counts.
 	writeWorkspaceFiles(t, repo, map[string]string{variant: "package status\nconst Busy = 2\n"})
@@ -55,6 +60,7 @@ func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 	require.NotNil(t, failed.Diagnostic)
 	assert.Contains(t, *failed.Diagnostic, design)
 	assert.Contains(t, *failed.Diagnostic, shared)
+	assert.Contains(t, *failed.Diagnostic, storage+" from another service. A design can import another service's design package")
 	assert.Contains(t, *failed.Diagnostic, "constants")
 	assert.Contains(t, *failed.Diagnostic, "refresh_story")
 	_, err = cp.adoptStoryRefresh(Principal{ID: studioOwner}, *failed.OpID)

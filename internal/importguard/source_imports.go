@@ -392,6 +392,12 @@ func (modules moduleImports) checkImport(
 		authored := isDesign(dependency) || dependency == "diagram" || strings.HasPrefix(dependency, "diagram/")
 		switch {
 		case isService && (!declared || other != key) && !(isDesign(local) && isDesign(importedLocal)):
+			// A design describes the service and calls nothing, so it is
+			// pointed at the packages a design can share instead of a client.
+			if isDesign(local) {
+				return RuleOtherService, fmt.Sprintf("imports %s from another service. A design can import another "+
+					"service's design package or a shared constants package", imported), nil
+			}
 			return RuleOtherService, fmt.Sprintf("imports %s from another service. Call it through %s/clients", imported, service.Implementation), nil
 		case !isDesign(local) && (authored || isService && isDesign(importedLocal)):
 			return RuleAuthoredDesign, fmt.Sprintf("imports authored design package %s. Runtime code uses the generated contract", imported), nil

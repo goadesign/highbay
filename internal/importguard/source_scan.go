@@ -107,9 +107,11 @@ func ScanServiceSources(ctx context.Context, dir string, inventory Inventory) (_
 
 // ScanDesignImports checks authored service designs against the placements
 // resolved for a proposal and the packages in its pinned project. It returns
-// only module-package findings, which can be reviewed before generation gives
-// Build the full inventory. The caller owns source. Inspection errors cannot
-// be treated as reviewed imports.
+// every finding the placements decide, such as an import of another service's
+// runtime package or of a module package that is not shared constants. Only
+// generation names the generated packages a service may import, so Build
+// alone reports RuleForeignGenerated. The caller owns source. Inspection
+// errors cannot be treated as reviewed imports.
 func ScanDesignImports(
 	ctx context.Context, authored map[string]string, goMod string,
 	locations map[string]ServiceLocation, source contractSource,
@@ -133,7 +135,7 @@ func ScanDesignImports(
 			return nil, err
 		}
 		for _, issue := range issues {
-			if issue.Rule == RuleModulePackage {
+			if issue.Rule != RuleForeignGenerated {
 				findings = append(findings, issue)
 			}
 		}

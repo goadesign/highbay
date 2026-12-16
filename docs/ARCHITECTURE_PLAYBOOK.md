@@ -578,11 +578,15 @@ service.
 
 After Story refresh resolves every service location, the control plane asks
 `internal/importguard` to check the draft's service-design imports against
-the project commit used for evaluation. The guard reads only the referenced
-packages to apply the [shared constants rule](REFERENCE.md#shared-constants).
-The control plane applies the same [reviewed exceptions](REFERENCE.md#existing-service-import-exceptions)
-as Build. A new violation fails the refresh before the Architect can propose
-the draft. Build still checks the full service source against generated ownership.
+the project commit used for evaluation. The guard applies every import rule
+that the service locations decide, such as a design importing another
+service's runtime package or a package outside the
+[shared constants rule](REFERENCE.md#shared-constants), and reads only the
+referenced packages. The control plane applies the same
+[reviewed exceptions](REFERENCE.md#existing-service-import-exceptions) as
+Build. A new violation fails the refresh before the Architect can propose the
+draft. Build still checks the full service source, including imports of
+generated packages, against generated ownership.
 
 Generation writes `gen/highbay_imports.json`: for each service, its own
 generated package, the shared generated packages it uses, and its client

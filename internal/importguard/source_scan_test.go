@@ -70,8 +70,8 @@ func TestScanServiceSourcesNamesEachRule(t *testing.T) {
 	assert.ErrorContains(t, err, "read source imports", "a file the scan cannot read is never a waivable finding")
 }
 
-// TestScanDesignImports checks only imports whose shared-package eligibility
-// can be judged from the proposal. Build owns the other inventory checks.
+// TestScanDesignImports refuses every import the resolved placements decide.
+// Only generated packages wait for Build, which knows the generated inventory.
 func TestScanDesignImports(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -89,14 +89,24 @@ func TestScanDesignImports(t *testing.T) {
 		"design/design.go":                   ordersSource(refused),
 		"diagram/model/model.go":             ordersSource(refused),
 		"services/orders/design/_ignored.go": ordersSource(refused),
+		"services/orders/design/peer.go":     "package design\n\nimport _ \"example.org/shop/services/billing/design\"\n",
 	}
 	locations := scanInventory().Locations()
 	findings, err := ScanDesignImports(t.Context(), authored, mod, locations, localContracts{root})
 	require.NoError(t, err)
-	require.Len(t, findings, 1)
-	assert.Equal(t, SourceIssue{
-		Rule: RuleModulePackage, Service: "orders", File: file, Imported: refused,
-	}, findings[0].SourceIssue)
+	issues := make([]SourceIssue, 0, len(findings))
+	for _, finding := range findings {
+		issues = append(issues, finding.SourceIssue)
+	}
+	// gen/orders and gen/billing need the generated inventory, so Build
+	// judges them. Another service's design package is allowed.
+	assert.Equal(t, []SourceIssue{
+		{Rule: RuleOtherService, Service: "orders", File: file, Imported: "example.org/shop/services/billing"},
+		{Rule: RuleIgnoredSource, Service: "orders", File: file, Imported: "example.org/shop/gen/.cache"},
+		{Rule: RuleModulePackage, Service: "orders", File: file, Imported: refused},
+		{Rule: RuleDirectPulse, Service: "orders", File: file, Imported: "goa.design/pulse"},
+	}, issues)
+	assert.Contains(t, findings[0].Message, "A design can import another service's design package")
 
 	authored[file] = ordersSource("example.org/shop/unrelated")
 	_, err = ScanDesignImports(t.Context(), authored, mod, locations, localContracts{root})

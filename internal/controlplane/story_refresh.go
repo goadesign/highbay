@@ -425,11 +425,6 @@ func (c *ControlPlane) designImportDiagnostic(
 ) (string, error) {
 	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
 	findings, err := importguard.ScanDesignImports(ctx, authored, goMod, locations, source)
-	// A draft design file that does not parse imports nothing yet. The design
-	// compiler reports that file in the same refresh.
-	if unparsable := (*importguard.UnparsableSourceError)(nil); errors.As(err, &unparsable) {
-		return "", source.Close()
-	}
 	if err := errors.Join(err, source.Close()); err != nil {
 		return fmt.Sprintf("Could not inspect service design imports in the project commit (%v). "+
 			"Correct the import or its committed source, then call update_draft and refresh_story.", err), err
@@ -449,8 +444,9 @@ func (c *ControlPlane) designImportDiagnostic(
 	for _, issue := range blocked {
 		fmt.Fprintf(&diagnostic, "%s %s.\n", issue.File, issue.Message)
 	}
-	diagnostic.WriteString("Use a committed package of shared scalar constants without variables or initialization code, " +
-		"or define the constants in the design. If the project commit changed, call update_draft. Then call refresh_story again.")
+	diagnostic.WriteString("A service design can import another service's design package and committed packages of " +
+		"shared scalar constants without variables or initialization code. Remove or replace each import above, or " +
+		"define the constants in the design. If the project commit changed, call update_draft. Then call refresh_story again.")
 	return diagnostic.String(), nil
 }
 
