@@ -27,15 +27,18 @@ func TestRepositoryBriefChecksUnindexedDesign(t *testing.T) {
 	daemon := newFakeDockerDaemon(t)
 	t.Setenv("DOCKER_HOST", daemon.hostURI)
 	repo := realTempDir(t)
-	first := filepath.Join(t.TempDir(), "first-evaluation")
+	evaluations := t.TempDir()
+	first := filepath.Join(evaluations, "first")
+	completed := filepath.Join(evaluations, "completed")
 	const sensitive = "fixture-sensitive-inventory-output"
 	files := studioTwoServiceModule(t)
 	files["design/probe.go"] = fmt.Sprintf(`package design
 import "os"
 func init() {
 	if err := os.Mkdir(%q, 0700); err == nil { panic(%q) }
+	if err := os.Mkdir(%q, 0700); err != nil { panic("the completed design ran again") }
 }
-`, first, sensitive)
+`, first, sensitive, completed)
 	const source = "services/legacy/handler_test.go"
 	files[source] = "package legacy\n"
 	writeWorkspaceFiles(t, repo, files)
@@ -136,8 +139,19 @@ func init() {
 	require.NoError(t, err)
 	assert.Empty(t, action)
 
-	_, err = cp.StartSavedRepositoryBrief(user, request)
+	// An older request can have a failed Architect notice independently of
+	// the boundary check. Save the retry, then reopen before dispatching it.
+	stored, found, err = cp.cards.loadBrief(brief.ChangeID)
 	require.NoError(t, err)
+	require.True(t, found)
+	stored.Delivery.State = "retry"
+	require.NoError(t, cp.cards.replaceBriefManifest(stored))
+	delivery := queuedRepositoryDelivery(request.Commit, request.Service)
+	_, changed, err := cp.setSavedRepositoryScope(user, request.ChangeID, delivery)
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, opts)
 	cp.work.wait(checkWork)
 	ready, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
@@ -145,6 +159,20 @@ func init() {
 	require.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), ready.Adoption.NextAction)
 	require.NotNil(t, ready.Adoption.ServiceImports)
 	assert.Equal(t, 1, ready.Adoption.ServiceImports.Total)
+	require.DirExists(t, completed)
+	// Replay a stop after writing the operation's findings and before saving
+	// the workspace summary. The saved findings must settle the same review.
+	saved, err = cp.cards.loadAdoption()
+	require.NoError(t, err)
+	saved.ImportScan = needsDesignInventory
+	saved.ServiceImports = nil
+	require.NoError(t, cp.cards.saveAdoption(saved))
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, opts)
+	cp.work.wait(checkWork)
+	replayed, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Equal(t, ready.Adoption, replayed.Adoption)
 	out, err := cp.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{OpID: &check.OpID})
 	require.NoError(t, err)
 	assert.Contains(t, out.Text, source)

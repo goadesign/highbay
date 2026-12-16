@@ -114,7 +114,8 @@ export function RepositoryMigrationPanel({
     candidate.module_check.state !== "running";
   const showCleanupChoice = migration.state === "cleanup" && activeCleanup === undefined;
   const showCheckoutMoved = migration.state === "checkout_changed";
-  const expectedCommitShort = shortCommit(expectedMigrationCommit(migration));
+  const expectedCommitShort = migration.migration_change_id === undefined
+    ? undefined : shortCommit(expectedMigrationCommit(migration));
   const retiredCount = candidate?.retired_files.length ?? 0;
   const partitionedRetired = candidate === undefined ? null : partitionRetiredFiles(candidate.retired_files);
   const confirmKey = activeCleanup === undefined ? null : cleanupConfirmationKey(activeCleanup);

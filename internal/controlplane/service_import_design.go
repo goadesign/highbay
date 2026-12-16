@@ -24,27 +24,28 @@ func (saved savedAdoption) needsDesignCheck() bool {
 		saved.BaselineTarget.Class.IsGoa() && saved.ImportScan == needsDesignInventory
 }
 
-// startAcceptedBrief resumes a failed check only after a new owner action.
-// Ordinary recovery and a repeated browser submission never retry an error.
+// startAcceptedBrief schedules the work whose scope and retry decision are saved.
 func (c *ControlPlane) startAcceptedBrief(ctx context.Context, delivery *briefDelivery) {
-	c.work.start(checkWork, func() {
-		commit := delivery.Commit
-		if target := delivery.DesignTarget; target != nil {
-			commit = target.Commit
-			c.mu.Lock()
-			saved, err := c.cards.loadAdoption()
-			if err == nil && saved.ImportCheckFailure != nil && saved.BaselineTarget == *target {
-				saved.ImportCheckFailure = nil
-				err = c.cards.saveAdoption(saved)
-			}
-			c.mu.Unlock()
-			if err != nil {
-				otel.Handle(err)
-				return
-			}
-		}
-		c.advanceRepositoryBriefs(context.WithoutCancel(ctx), commit)
-	})
+	commit := delivery.Commit
+	if target := delivery.DesignTarget; target != nil {
+		commit = target.Commit
+	}
+	c.work.start(checkWork, func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), commit) })
+}
+
+// acceptDesignCheckRetry clears the exact operation's failure while the caller
+// still holds the card lock. The brief already stores the owner's authorization.
+// Startup can resume it even if the server stops before the worker is scheduled.
+func (c *ControlPlane) acceptDesignCheckRetry(delivery *briefDelivery) error {
+	if delivery == nil || delivery.DesignTarget == nil {
+		return nil
+	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil || saved.ImportCheckFailure == nil || saved.BaselineTarget != *delivery.DesignTarget {
+		return err
+	}
+	saved.ImportCheckFailure = nil
+	return c.cards.saveAdoption(saved)
 }
 
 // startDesignImports claims one generation for the existing operation.

@@ -106,8 +106,13 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		if err := c.requireCurrentAdoption(ctx, saved.BaselineTarget); err != nil {
 			return briefRecord{}, false, err
 		}
+		if restart {
+			if err := c.requireMigrationCheckout(ctx, *brief.Delivery.Migration, delivery.Commit); err != nil {
+				return briefRecord{}, false, err
+			}
+		}
 		brief.Delivery.DesignTarget = &saved.BaselineTarget
-		return brief, true, c.cards.replaceBriefManifest(brief)
+		return brief, true, c.saveAcceptedRepositoryScope(brief)
 	}
 	if _, proposed, err := c.cards.load(changeID); err != nil {
 		return briefRecord{}, false, err
@@ -129,7 +134,7 @@ func (c *ControlPlane) setSavedRepositoryScope(
 				return brief, false, nil
 			}
 			brief.Delivery.DesignTarget = designTarget
-			return brief, true, c.cards.replaceBriefManifest(brief)
+			return brief, true, c.saveAcceptedRepositoryScope(brief)
 		}
 	case migrationPending:
 		if err := c.prepareMigratedFeature(ctx, brief, delivery); err != nil {
@@ -152,10 +157,16 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	}
 	brief.Delivery = delivery
 	brief.ArchitectReadAt = nil
+	return brief, true, c.saveAcceptedRepositoryScope(brief)
+}
+
+// saveAcceptedRepositoryScope makes the new scope and any retry durable before
+// the owner sees success. The caller holds the card lock.
+func (c *ControlPlane) saveAcceptedRepositoryScope(brief briefRecord) error {
 	if err := c.cards.replaceBriefManifest(brief); err != nil {
-		return briefRecord{}, false, err
+		return err
 	}
-	return brief, true, nil
+	return c.acceptDesignCheckRetry(brief.Delivery)
 }
 
 // repositoryBriefAdoption checks current checkout, optional service, and
@@ -234,6 +245,7 @@ func (c *ControlPlane) briefNextAction(
 	migration *genhighbay.RepositoryMigration,
 ) genhighbay.BriefAction {
 	if adoption != nil && (adoption.NextAction == "prepare_service_imports" || adoption.NextAction == "retry_service_imports") &&
+		(migration == nil || migration.State == "waiting_for_baseline") &&
 		(delivery == nil || delivery.State != "sending") {
 		return "start"
 	}
@@ -355,17 +367,23 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 		otel.Handle(err)
 		return
 	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		otel.Handle(err)
+	}
+	resumeDesignCheck := saved.needsDesignCheck() && saved.ImportCheckFailure == nil
 	queued := make(map[genhighbay.RepositoryCommit]struct{})
 	var released []briefRecord
 	for _, brief := range briefs.pending {
 		if brief.Delivery == nil {
 			continue
 		}
+		// An authorized check can outlive any state of the separate notice.
+		if target := brief.Delivery.DesignTarget; resumeDesignCheck && target != nil && *target == saved.BaselineTarget {
+			queued[target.Commit] = struct{}{}
+		}
 		if briefNeedsMigration(brief) {
 			migration := brief.Delivery.Migration
-			if target := brief.Delivery.DesignTarget; target != nil {
-				queued[target.Commit] = struct{}{}
-			}
 			switch migration.Notice {
 			case "queued":
 				queued[brief.Delivery.Commit] = struct{}{}

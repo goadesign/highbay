@@ -114,9 +114,10 @@ observed repository class, module path, commit, and any readiness findings:
   and Discover shows an example file and offers **Leave existing as is and
   start design**. To continue with migration, move each file into a service or
   delete it, commit, and select **Check commit**. If the passing commit needs
-  a service inventory, choose **Check service boundaries** on the saved
-  request. That check leaves your request saved so you can decide what to do
-  with the result. On a Golden Path project, a newer passing commit with no
+  a service inventory, check out the branch where you chose migration, then
+  select **Check service boundaries** on the saved request. Highbay keeps
+  the request saved while you decide what to do with the result. On a
+  Golden Path project, a newer passing commit with no
   service boundary exceptions left needs no migration: Discover shows **Ready
   for feature**, and **Start designing** sends the same saved request to the
   Architect on that commit.

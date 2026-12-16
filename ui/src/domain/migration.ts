@@ -174,7 +174,9 @@ export function migrationStatusSummary(
         badgeLabel: "Branch moved",
         detail: migration.cleanup?.candidate !== undefined
           ? "Your repository checkout moved away from the commit recorded for this migration. Any checked cleanup evidence remains available to inspect below."
-          : "Your repository checkout moved away from the commit recorded for this migration.",
+          : migration.migration_change_id === undefined
+            ? "Your request stays saved while you are on another branch."
+            : "Your repository checkout moved away from the commit recorded for this migration.",
       };
     case "ready":
       if (migration.migration_commit === undefined) {

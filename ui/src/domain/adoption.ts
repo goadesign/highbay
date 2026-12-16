@@ -139,12 +139,13 @@ export function canStartRepositoryBrief(adoption: WorkspaceAdoption | undefined)
 }
 
 // A missing service inventory can need a separate check after tests pass.
-export function hasServiceCheck(adoption: WorkspaceAdoption | undefined): boolean {
-  return serviceCheckStep(adoption) !== undefined;
+export function hasServiceCheck(adoption: WorkspaceAdoption | undefined, migration?: RepositoryMigration): boolean {
+  return serviceCheckStep(adoption, migration) !== undefined;
 }
 
 // serviceCheckStep reads the check state shared by the saved request and Discover.
-export function serviceCheckStep(adoption: WorkspaceAdoption | undefined) {
+export function serviceCheckStep(adoption: WorkspaceAdoption | undefined, migration?: RepositoryMigration) {
+  if (migration !== undefined && migration.state !== "waiting_for_baseline") return undefined;
   const action = adoption?.next_action;
   if (action === "prepare_service_imports" || action === "checking_service_imports" || action === "retry_service_imports") {
     return action;
@@ -376,12 +377,13 @@ export function deliveryRowLabel(
   migration?: RepositoryMigration,
 ): string | undefined {
   if (change.state === "proposal") return undefined;
-  if (adoption !== undefined && hasServiceCheck(adoption) &&
-    (change.delivery?.commit === adoption.repository.commit || migration?.feature_change_id === change.change_id)) {
+  const held = migration?.feature_change_id === change.change_id ? migration : undefined;
+  if (adoption !== undefined && hasServiceCheck(adoption, held) &&
+    (change.delivery?.commit === adoption.repository.commit || held !== undefined)) {
     return adoptionReadinessBadge(adoption).label;
   }
-  if (migration !== undefined && migration.feature_change_id === change.change_id) {
-    return migrationRowLabel(migration, change.action, testRepair, adoption?.next_action === "fix_tests");
+  if (held !== undefined) {
+    return migrationRowLabel(held, change.action, testRepair, adoption?.next_action === "fix_tests");
   }
   const currentCommit = adoption?.repository.commit;
   if (change.action === "start") {

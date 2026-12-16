@@ -41,7 +41,7 @@ type repositoryMigration struct {
 
 // errMigrationCheckoutMoved refuses a migration whose checkout left its
 // original branch or starting commit.
-var errMigrationCheckoutMoved = errors.New("check out the migration's original branch and starting commit in the selected Go module")
+var errMigrationCheckoutMoved = errors.New("check out the migration branch and its reviewed commit in the selected Go module before continuing")
 
 // BeginMigrationChange opens the separate migration card selected by the owner.
 // A deterministic identity makes replay independent of the Architect's session.
@@ -449,27 +449,35 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 			result.State = "restart"
 		} else if errors.As(err, &unowned) {
 			result.State = "unowned_files"
+		} else if errors.Is(err, errMigrationCheckoutMoved) {
+			result.State = "checkout_changed"
 		} else if !expectedRequestRefusal(err) {
 			return nil, err
 		}
 		return result, nil
 	}
-	if saved.needsDesignCheck() {
-		return result, nil
-	}
 	// The last baseline checked the migration's own commit. A checkout that
 	// left that branch needs it back; a newer commit on it needs a baseline.
-	switch _, err := c.migrationStartingPoint(ctx, *migration); {
-	case errors.As(err, &unowned):
+	pendingDesign := saved.needsDesignCheck()
+	var startErr error
+	if pendingDesign {
+		startErr = c.requireMigrationCheckout(ctx, *migration, saved.BaselineTarget.Commit)
+	} else {
+		_, startErr = c.migrationStartingPoint(ctx, *migration)
+	}
+	switch {
+	case errors.As(startErr, &unowned):
 		result.State = "unowned_files"
 		return result, nil
-	case errors.Is(err, errMigrationCheckoutMoved):
+	case errors.Is(startErr, errMigrationCheckoutMoved):
 		if ref, refErr := existingStarterBranch(ctx, migration.Repo); refErr != nil || ref != migration.Ref {
 			result.State = "checkout_changed"
 		}
 		return result, nil
-	case err != nil && !expectedRequestRefusal(err):
-		return nil, err
+	case startErr != nil && !expectedRequestRefusal(startErr):
+		return nil, startErr
+	case pendingDesign:
+		return result, nil
 	}
 	result.State = "waiting_for_architect"
 	if migration.Notice == "retry" && c.requireMigrationCheckout(ctx, *migration, migration.Target.Commit) == nil {

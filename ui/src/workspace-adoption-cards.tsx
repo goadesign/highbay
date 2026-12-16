@@ -96,12 +96,11 @@ export function WorkspaceAdoptionCards({
   onRefresh,
 }: WorkspaceAdoptionCardsProps): React.ReactElement | null {
   const activeRepair = isActiveTestRepair(testRepair) ? testRepair : undefined;
+  const migrationCheckAction = migration === undefined ? undefined : serviceCheckStep(workspaceAdoption, migration);
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption) &&
+    !(migration !== undefined && migrationCheckAction === undefined && hasServiceCheck(workspaceAdoption)) &&
     !(activeRepair !== undefined && activeRepair.reason.type !== "failed_baseline" &&
       workspaceAdoption.next_action === "prepare_dependency_update");
-  const migrationCheckAction = migration?.state === "waiting_for_baseline"
-    ? serviceCheckStep(workspaceAdoption)
-    : undefined;
   const migrationCheck = migrationCheckAction !== undefined ? workspaceAdoption : undefined;
   const migrationReviewInBrief = migration?.state === "unowned_files" &&
     workspaceAdoption?.next_action === "review_service_imports";
@@ -278,7 +277,7 @@ export function WorkspaceBriefStage({
   const postMigrationReady = migrationForBrief?.state === "ready" && migrationForBrief.feature_commit !== undefined;
   const migrationRestart = migrationForBrief?.state === "restart";
   const currentCommit = postMigrationReady ? migrationForBrief.feature_commit : workspaceAdoption?.repository.commit;
-  const serviceStep = postMigrationReady ? undefined : serviceCheckStep(workspaceAdoption);
+  const serviceStep = serviceCheckStep(workspaceAdoption, migrationForBrief);
   // Retrying the check cannot change an already accepted service or start a second migration.
   const savedScope = serviceStep !== undefined &&
     (brief.delivery?.commit === currentCommit || migrationForBrief !== undefined) ? brief.delivery : undefined;

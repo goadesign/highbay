@@ -314,6 +314,9 @@ func (c *ControlPlane) acceptBrowserBrief(
 	if err := c.cards.saveBrief(brief, p.Attachments); err != nil {
 		return briefRecord{}, false, err
 	}
+	if err := c.acceptDesignCheckRetry(delivery); err != nil {
+		return briefRecord{}, false, err
+	}
 	return brief, true, nil
 }
 

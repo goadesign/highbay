@@ -2932,7 +2932,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     state: "waiting_for_baseline", feature_change_id: "chg-feature", starting_commit: startCommit, target_branch: "main",
   };
   const heldCheckBrief = { ...checkedCommit.brief, delivery: { ...briefStageProps.brief.delivery, commit: startCommit } };
-  const homeHeldRetry = renderToStaticMarkup(WorkspaceAdoptionCards({
+  const homeHeldProps = {
     workspaceAdoption: failed.workspaceAdoption,
     testRepair: undefined,
     migration: queuedMigration,
@@ -2949,7 +2949,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onOpenTerminal: () => {},
     onNavigate: () => {},
     onRefresh: () => {},
-  }));
+  };
+  const homeHeldRetry = renderToStaticMarkup(WorkspaceAdoptionCards(homeHeldProps));
   assert.ok(homeHeldRetry.includes(`Tests passed on commit ${migrationCommit.slice(0, 7)}. Your request stays saved`));
   assert.ok(homeHeldRetry.includes(serverDiagnostic));
   assert.match(homeHeldRetry, /your file and network access[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
@@ -2968,6 +2969,22 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     deliveryRowLabel({ ...heldCheckBrief, state: "brief_saved" }, checkedCommit.workspaceAdoption, undefined, queuedMigration),
     "Check service boundaries",
   );
+
+  const wrongBranch = { ...queuedMigration, state: "checkout_changed" };
+  const blockedBrief = { ...heldCheckBrief, action: "none" };
+  const wrongBranchHome = renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, migration: wrongBranch }));
+  const wrongBranchBrief = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit, brief: blockedBrief, migration: wrongBranch,
+  }));
+  for (const markup of [wrongBranchHome, wrongBranchBrief]) {
+    assert.match(markup, /Check out branch <code>main<\/code> to continue this migration\./);
+    assert.match(markup, />Check again</);
+    assert.doesNotMatch(markup, /Check service boundaries|Retry boundary check|your file and network access/);
+  }
+  assert.doesNotMatch(wrongBranchBrief, /This request was started on commit/);
+  assert.equal(deliveryRowLabel(
+    { ...blockedBrief, state: "brief_saved" }, checkedCommit.workspaceAdoption, undefined, wrongBranch,
+  ), "Branch moved");
 
   // Changed-commit recovery names the new target commit alongside the accurate Docker/host notice.
   const staleGoaMarkup = renderToStaticMarkup(WorkspaceBriefStage({

@@ -85,6 +85,7 @@ export function BriefView({
   const heldByMigration = migration !== undefined && migration.feature_change_id === brief.change_id;
   const postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== undefined;
   const migrationRestart = heldByMigration && migration.state === "restart";
+  const migrationCheckoutChanged = heldByMigration && migration.state === "checkout_changed";
   const heldImportReview = heldByMigration && migration.state === "unowned_files" && importReview !== undefined;
   const adoptionPending = (adoption !== undefined && !isUnblockedNewWorkspace(adoption)) || isActiveTestRepair(testRepair);
   const currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit;
@@ -92,7 +93,7 @@ export function BriefView({
   const staleDelivery = !postMigrationReady && delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
   const canStartSaved = brief.action === "start" && currentCommit !== undefined &&
     (onStartSaved !== undefined || importReview !== undefined);
-  const check = !postMigrationReady && hasServiceCheck(adoption) ? adoption : undefined;
+  const check = hasServiceCheck(adoption, heldByMigration ? migration : undefined) ? adoption : undefined;
   const noticeID = useId();
   const migrationIntent = check === undefined &&
     ((!postMigrationReady && heldByMigration) || startSavedLabel === "Start migration");
@@ -204,7 +205,8 @@ export function BriefView({
         {requestLeads && adoption?.repository.class === "new" ? (
           <p className="stage-subtitle">The Architect adds the starter files after opening your request.</p>
         ) : null}
-        {staleDelivery && check === undefined && !migrationRestart && !heldImportReview && delivery !== undefined && currentCommitShort !== undefined ? (
+        {staleDelivery && check === undefined && !migrationRestart && !migrationCheckoutChanged &&
+          !heldImportReview && delivery !== undefined && currentCommitShort !== undefined ? (
           <p className="stage-subtitle">
             This request was started on commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
             <code>{currentCommitShort}</code>. Your original words and files stay saved under Your request.
