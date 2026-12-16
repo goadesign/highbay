@@ -10858,9 +10858,9 @@ func ValidateGetBriefResultRepositoryInspectionTransport(value *GetBriefResultRe
 type GetBriefResultRepositoryScopeTransport struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
-	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-	// choose adopt_with_request or migrate_first outside Golden Path and omit for
-	// Golden Path.
+	// For review_service_imports choose migrate_first or leave_as_is. Omit after
+	// review of this commit. Without a review choose adopt_with_request or
+	// migrate_first outside Golden Path and omit for Golden Path.
 	Strategy *GetBriefResultRepositoryStrategyTransport `json:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *GetBriefResultAdoptionServiceTransport `json:"service,omitempty"`
@@ -25180,9 +25180,9 @@ type ListChangesResultBriefDeliveryTransport struct {
 	State *string `json:"state"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *ListChangesResultRepositoryCommitTransport `json:"commit"`
-	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-	// choose adopt_with_request or migrate_first outside Golden Path and omit for
-	// Golden Path.
+	// For review_service_imports choose migrate_first or leave_as_is. Omit after
+	// review of this commit. Without a review choose adopt_with_request or
+	// migrate_first outside Golden Path and omit for Golden Path.
 	Strategy *ListChangesResultRepositoryStrategyTransport `json:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *ListChangesResultAdoptionServiceTransport `json:"service,omitempty"`

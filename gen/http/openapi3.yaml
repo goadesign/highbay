@@ -32676,7 +32676,7 @@ components:
                         - retry
                 strategy:
                     type: string
-                    description: For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.
+                    description: For review_service_imports choose migrate_first or leave_as_is. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.
                     example: leave_as_is
                     enum:
                         - adopt_with_request
@@ -48554,13 +48554,13 @@ components:
                             - value
                 strategy:
                     type: string
-                    description: For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.
+                    description: For review_service_imports choose migrate_first or leave_as_is. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.
                     example: leave_as_is
                     enum:
                         - adopt_with_request
                         - migrate_first
                         - leave_as_is
-            description: The observed commit, the owner's adoption decision for a Go module outside Golden Path, and the service choice for a module without a serving entry point.
+            description: The observed commit, the owner's adoption or service boundary decision, and the service choice for a module without a serving entry point.
             example:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 service:
@@ -51298,7 +51298,7 @@ components:
                     $ref: '#/components/schemas/RoleAgentChoice'
                 strategy:
                     type: string
-                    description: For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.
+                    description: For review_service_imports choose migrate_first or leave_as_is. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.
                     example: leave_as_is
                     enum:
                         - adopt_with_request
@@ -51386,7 +51386,7 @@ components:
                             - value
                 strategy:
                     type: string
-                    description: For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.
+                    description: For review_service_imports choose migrate_first or leave_as_is. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.
                     example: leave_as_is
                     enum:
                         - adopt_with_request

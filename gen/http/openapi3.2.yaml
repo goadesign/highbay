@@ -48412,7 +48412,7 @@ components:
                             - value
                 strategy:
                     $ref: '#/components/schemas/RepositoryStrategy'
-            description: The observed commit, the owner's adoption decision for a Go module outside Golden Path, and the service choice for a module without a serving entry point.
+            description: The observed commit, the owner's adoption or service boundary decision, and the service choice for a module without a serving entry point.
             example:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 service:

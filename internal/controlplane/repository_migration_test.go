@@ -11,6 +11,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/repoclass"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -25,8 +26,14 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	repo := realTempDir(t)
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/migration\n\ngo 1.27\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"gen/highbay_imports.json": shopInventoryFixture,
+		"services/shop/shop.go":    "package shop\nimport _ \"example.com/migration/shared\"\n",
+		"shared/state.go":          "package shared\nvar Enabled bool\n",
+	})
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
-	adoptionTestGit(t, repo, "add", "go.mod", "main.go")
+	adoptionTestGit(t, repo, "add", "go.mod", "main.go", "gen/highbay_imports.json",
+		"services/shop/shop.go", "shared/state.go")
 	adoptionTestGit(t, repo, "commit", "-m", "Existing Go service")
 	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 
@@ -64,6 +71,18 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	_, err = cp.StartRepositoryBrief(user, request)
 	require.ErrorContains(t, err, "choose an adoption strategy")
 	request.Strategy = new(genhighbay.RepositoryStrategy("migrate_first"))
+	// A Golden Path layout normally skips migration choices. A boundary
+	// review must still allow a separate migration on the observed branch.
+	inspected := repoclass.Inspection{GitRoot: repo, Class: repoclass.ClassGoaGoldenPath}
+	target := adoptionTarget{Class: inspected.Class, Directory: repo, Commit: commit}
+	review := &genhighbay.WorkspaceAdoption{NextAction: "review_service_imports"}
+	delivery := queuedRepositoryDelivery(commit, request.Service)
+	delivery.Strategy = request.Strategy
+	require.NoError(t, cp.admitRepositoryStrategy(user, inspected, target, review, delivery))
+	require.NotNil(t, delivery.Migration)
+	assert.Equal(t, target, delivery.Migration.Target)
+	assert.Empty(t, delivery.ImportCheck)
+
 	feature, err := cp.StartRepositoryBrief(user, request)
 	require.NoError(t, err)
 	select {
@@ -118,6 +137,11 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
 	migration, err := cp.BeginMigrationChange(guide, begin)
 	require.NoError(t, err)
+	require.NotNil(t, migration.Adoption.ServiceImports)
+	assert.Equal(t, 1, migration.Adoption.ServiceImports.Total)
+	known, err := cp.approvedServiceImports(user, repo, "", string(commit))
+	require.NoError(t, err)
+	assert.Empty(t, known, "a migration must fix the import rather than keep it")
 	assert.NotEqual(t, feature.ChangeID, migration.ChangeID)
 	replay, err := cp.BeginMigrationChange(guide, begin)
 	require.NoError(t, err)

@@ -147,8 +147,8 @@ observed repository class, module path, commit, and any readiness findings:
   service-source occurrences (`N boundary exceptions kept` on **Your request**)
   while Highbay blocks new or moved imports, edits to files refused as a whole
   by location, and client signature, external mock, missing-client, or local
-  `replace` violations. Once a later commit removes a kept exception, later
-  builds cannot bring it back. Fresh projects and repositories without a
+  `replace` violations. A build cannot bring back an import missing from its
+  starting commit. Fresh projects and repositories without a
   committed `gen/highbay_imports.json` always run strict checks with no
   exceptions. If the repository moves to a new commit before the first
   proposal, reopen the request in Discover to check and confirm the new commit.

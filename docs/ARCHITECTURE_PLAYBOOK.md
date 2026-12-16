@@ -593,7 +593,7 @@ for each of these:
 | Runtime code imports an authored design package (`design/`, `diagram/` or a `services/*/design` package) | `imports authored design package <pkg>. Runtime code uses the generated contract` |
 | Code imports a package of the system from a `testdata`, `vendor`, hidden or `_`-prefixed directory | `imports <pkg> from a directory intended for fixtures or ignored source` |
 | Code imports a generated package outside its own service's package and the shared packages the inventory lists, except in its generated command and internal client packages | `imports generated package <pkg> outside this service's contract. Use a declared client` |
-| Code imports any other package of the system's module outside its own service directory and generated contract, such as a root `internal/` package | `imports module package <pkg> outside this service's directory and generated contract` |
+| Code imports another module-local package outside its service directory and generated contract, unless it qualifies for [shared constants](REFERENCE.md#shared-constants) | `imports module package <pkg> outside this service's directory and generated contract` |
 | Code outside generated wiring imports `goa.design/pulse` | `imports <pkg> directly. Use the service's generated Pulse client` |
 | A client's public declarations expose a generated type | `exposes generated type <type>. Define the client-facing type in this package` |
 | An external client's mock no longer matches its `client.go` | `external client mock is outdated. Run generate_code before checking again` |
@@ -604,6 +604,19 @@ The verification gate runs the whole guard on the candidate against the base
 commit's inventory. A symbolic link that leaves the module or links a Go
 input stops the slice check with an error before the guard runs, rather than
 producing a finding.
+
+When the owner checks an existing module, the control plane scans the
+committed service sources against the inventory in that same commit. The
+baseline or test repair check stores the exact findings with its output.
+Discover groups them by policy and waits for the owner's choice. A migration
+opens a separate Change Card and keeps the feature queued. If the owner
+leaves the findings in place, the saved request identifies the passing check.
+
+The project server reads that decision and the check's evidence for each
+build. It supplies the [reviewed occurrences](REFERENCE.md#existing-service-import-exceptions)
+still present in the starting commit to slice checks, rechecks of carried work,
+and the checks for Verify and Live. The candidate cannot grant itself an
+exception. A project without a reviewed check gets the full set of rules.
 
 ### Change Cards and builds
 

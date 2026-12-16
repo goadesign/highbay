@@ -76,7 +76,7 @@ export function isGoRepositoryClass(cls: RepositoryInspection["class"]): boolean
 // outside the Golden Path where the owner chooses between adopting with their
 // request or migrating existing behavior first.
 export function needsAdoptionStrategy(adoption: WorkspaceAdoption | undefined): boolean {
-  if (adoption === undefined || adoption.next_action === "review_service_imports") return false;
+  if (adoption === undefined || currentServiceImports(adoption) !== undefined) return false;
   return adoption.repository.class === "go" || adoption.repository.class === "goa_off_path";
 }
 

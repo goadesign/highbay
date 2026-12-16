@@ -260,6 +260,12 @@ test("the Work brief shows and submits saved Models choices until the person ove
   await new Promise(setImmediate);
   assert.equal(calls[4].payload.commit, "b".repeat(40));
   assert.equal(calls[4].payload.strategy, "migrate_first");
+
+  host.getAdoption = () => ({ ...adoption, next_action: "send_request" });
+  composer().onWords("Add a second report on the reviewed commit.");
+  assert.equal(composer().strategySelector, undefined, "another tab already settled this commit");
+  await submit();
+  assert.equal(calls[5].payload.strategy, undefined);
 });
 
 // importReviewFixture describes a tested service with two uses of the same
@@ -2831,6 +2837,20 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     workspaceAdoption: { ...reviewAdoption, next_action: "send_request" },
   };
   assert.match(renderToStaticMarkup(WorkspaceBriefStage(kept)), /2 boundary exceptions kept/);
+  const held = renderToStaticMarkup(WorkspaceBriefStage({
+    ...briefStageProps, workspaceAdoption: kept.workspaceAdoption,
+    brief: { ...briefStageProps.brief, action: "none", delivery: { ...briefStageProps.brief.delivery, commit: migrationCommit } },
+    migration: { state: "designing", feature_change_id: "chg-feature", migration_change_id: "chg-migration", starting_commit: migrationCommit },
+  }));
+  assert.match(held, /Open migration/);
+  assert.doesNotMatch(held, /Waiting for the repository checks/);
+  for (const delivery of [undefined, pending.brief.delivery]) {
+    const another = renderToStaticMarkup(WorkspaceBriefStage({
+      ...pending, workspaceAdoption: kept.workspaceAdoption, brief: { ...pending.brief, delivery },
+    }));
+    assert.match(another, /Start designing/);
+    assert.doesNotMatch(another, /to run baseline checks|to check its baseline|Adopt with my request/);
+  }
   kept.workspaceAdoption.repository.commit = cleanupCommitA;
   assert.doesNotMatch(renderToStaticMarkup(WorkspaceBriefStage(kept)), /boundary exceptions kept/);
   assert.equal(readyBriefElement.props.startSavedLabel, "Start designing");

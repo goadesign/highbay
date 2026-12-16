@@ -87,9 +87,9 @@ var RepositoryStrategy = Type("RepositoryStrategy", String, func() {
 
 // RepositoryScope identifies the commit, service, and adoption decision for one accepted request.
 var RepositoryScope = Type("RepositoryScope", func() {
-	Description("The observed commit, the owner's adoption decision for a Go module outside Golden Path, and the service choice for a module without a serving entry point.")
+	Description("The observed commit, the owner's adoption or service boundary decision, and the service choice for a module without a serving entry point.")
 	Attribute("commit", RepositoryCommit, "Commit shown in Discover when the owner requests design.")
-	Attribute("strategy", RepositoryStrategy, "For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.")
+	Attribute("strategy", RepositoryStrategy, "For review_service_imports choose migrate_first or leave_as_is. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.")
 	OneOf("service", "Adopt an existing process or add a new service.", func() {
 		TypeName("AdoptionService")
 		Attribute("existing", ExistingService)

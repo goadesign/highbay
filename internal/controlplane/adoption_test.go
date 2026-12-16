@@ -219,6 +219,18 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	fixture.mu.Unlock()
 	assert.Equal(t, 1, wakes)
 
+	// Another tab must not replace the decision for this same checked commit.
+	another := &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "ae122284-039d-4a4e-ab01-8a30d386c318", Commit: current,
+		Brief: "Add an inventory report.", Service: choice.Service,
+		Strategy: new(genhighbay.RepositoryStrategy("migrate_first")),
+	}
+	_, err = reopened.StartRepositoryBrief(user, another)
+	require.ErrorContains(t, err, "already reviewed")
+	another.Strategy = nil
+	_, err = reopened.StartRepositoryBrief(user, another)
+	require.NoError(t, err)
+	reopened.work.wait(checkWork)
 	require.NoError(t, reopened.Close())
 	resumedPlane := newControlPlane(t, opts)
 	known, err := resumedPlane.approvedServiceImports(user, repo, "backend", string(current))

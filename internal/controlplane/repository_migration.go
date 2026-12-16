@@ -91,6 +91,10 @@ func (c *ControlPlane) admitRepositoryStrategy(
 		if *delivery.Strategy == "leave_as_is" {
 			delivery.ImportCheck = adoption.Baseline.OpID
 		}
+	case adoption.NextAction == "send_request" && adoption.ServiceImports != nil:
+		if delivery.Strategy != nil {
+			return genhighbay.MakeConflict(errors.New("the service imports for this commit were already reviewed; reopen the request in Discover"))
+		}
 	case delivery.Strategy != nil && *delivery.Strategy == "leave_as_is":
 		return genhighbay.MakeUnprocessable(errors.New("only a tested commit with service imports awaiting review can be left as is"))
 	case legacy != (delivery.Strategy != nil):

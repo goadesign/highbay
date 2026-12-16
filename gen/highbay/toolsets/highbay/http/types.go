@@ -2357,9 +2357,9 @@ type (
 		State *string `json:"state"`
 		// Commit shown in Discover when the owner requests design.
 		Commit *RepositoryCommitTransport `json:"commit"`
-		// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-		// choose adopt_with_request or migrate_first outside Golden Path and omit for
-		// Golden Path.
+		// For review_service_imports choose migrate_first or leave_as_is. Omit after
+		// review of this commit. Without a review choose adopt_with_request or
+		// migrate_first outside Golden Path and omit for Golden Path.
 		Strategy *RepositoryStrategyTransport `json:"strategy,omitempty"`
 		// Adopt an existing process or add a new service.
 		Service *AdoptionService `json:"service,omitempty"`
@@ -4346,9 +4346,9 @@ type (
 	RepositoryScopeTransport struct {
 		// Commit shown in Discover when the owner requests design.
 		Commit *RepositoryCommitTransport `json:"commit"`
-		// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-		// choose adopt_with_request or migrate_first outside Golden Path and omit for
-		// Golden Path.
+		// For review_service_imports choose migrate_first or leave_as_is. Omit after
+		// review of this commit. Without a review choose adopt_with_request or
+		// migrate_first outside Golden Path and omit for Golden Path.
 		Strategy *RepositoryStrategyTransport `json:"strategy,omitempty"`
 		// Adopt an existing process or add a new service.
 		Service *AdoptionService `json:"service,omitempty"`

@@ -13608,7 +13608,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("strategy")},
 		JSONType:    "string",
-		Description: "For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
+		Description: "For review_service_imports choose migrate_first or leave_as_is. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope"), tools.FixedField("service")},
@@ -39249,7 +39249,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("strategy")},
 		JSONType:    "string",
-		Description: "For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
+		Description: "For review_service_imports choose migrate_first or leave_as_is. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("service")},
@@ -79836,7 +79836,7 @@ func validateListChangesResultBriefDeliveryTransportJSONValue(path string, value
 		case "strategy":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
+				typed[key], "For review_service_imports choose migrate_first or leave_as_is. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
 			); err != nil {
 				return err
 			}
@@ -81509,7 +81509,7 @@ func validateGetBriefResultRepositoryScopeTransportJSONValue(path string, value 
 		case "strategy":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
+				typed[key], "For review_service_imports choose migrate_first or leave_as_is. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
 			); err != nil {
 				return err
 			}

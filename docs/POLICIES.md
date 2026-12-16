@@ -70,8 +70,8 @@ open the module root and commit the code you want to check.
   policy in Discover. **Migrate boundaries first** keeps your request queued
   and opens a separate migration change for your review. **Leave existing as is
   and start design** admits only those exact reviewed service-source findings
-  while they remain in that checkout’s commit history (once removed, an
-  exception cannot return). It never admits client signatures that expose
+  that are still present at the start of the build in the same checkout.
+  It never admits client signatures that expose
   `gen/` types, missing or stale external client mocks, missing declared
   clients, forbidden imports through local module replacements, symbolic-link
   or parse failures, new or moved imports (or extra copies of one), or any edit

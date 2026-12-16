@@ -1404,11 +1404,12 @@ fields as [`submit_brief`](#submit_brief) plus `commit`, `strategy`
 and, when the repository inspection reports `no_serving_entrypoint`, `service`
 (`existing` with a discovered `package_dir`, or `new_service`). When
 `adoption.next_action` is `review_service_imports`, `strategy` is required and
-must be `migrate_first` or `leave_as_is`; otherwise `strategy` is required
-(`adopt_with_request` or `migrate_first`) for an existing Go module outside the
-Golden Path and omitted for Golden Path repositories (`leave_as_is` is refused
-with `unprocessable`, `422`, whenever `next_action` is not
-`review_service_imports`). Saves the request and scope atomically, starts or
+must be `migrate_first` or `leave_as_is`. Once the owner has reviewed the
+current commit (`service_imports` is present and `next_action` is
+`send_request`), omit `strategy`. A second choice returns `conflict` (409).
+For modules without a review, omit `strategy` on Golden Path repositories and
+choose `adopt_with_request` or `migrate_first` on other Go modules.
+Highbay saves the request and scope atomically, starts or
 joins the baseline check for that exact commit, and notifies the Architect
 automatically once that commit's baseline passes and needs no boundary review.
 Choosing `leave_as_is` binds the saved request to that commit's passing baseline
@@ -2926,9 +2927,9 @@ occurrences that still exist in the build's starting project commit:
   folders, extra subpackages under `clients/<pkg>/`, extra files in `mocks/`,
   and hand-written files in internal client packages), up to the number of times
   it occurred in the reviewed file.
-- If a later project commit deletes a reviewed file, removes an import
-  occurrence, or edits a file covered by a whole-file location rule, that
-  exception is dropped and cannot return in later builds.
+- If a build starts from a commit that deleted a reviewed file, removed an import
+  occurrence, or edited a file covered by a whole-file location rule, the build
+  cannot use that exception.
 - New imports, imports moved to another file or service, extra copies of a
   reviewed import in the same file, and any edit (including adding an import) to
   a file covered by a whole-file location rule are refused.

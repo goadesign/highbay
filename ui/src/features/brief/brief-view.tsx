@@ -112,7 +112,7 @@ export function BriefView({
   const kept = delivery?.strategy === "leave_as_is" && !staleDelivery && adoption?.next_action === "send_request"
     ? currentServiceImports(adoption)?.findings.total : undefined;
   const original = <OriginalBrief brief={brief} kept={kept} />;
-  const requestStatus = architectWork ?? (
+  const requestStatus = architectWork ?? (heldByMigration ? null :
     <p className="stage-subtitle">{read ? "The Architect read this request."
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
         : importReview !== undefined ? "Your request is saved. Choose whether to migrate first."
@@ -199,15 +199,11 @@ export function BriefView({
               <p>
                 Baseline tests now pass on commit <code>{currentCommitShort}</code>. Your original words and files stay saved while Highbay migrates the existing behavior first.
               </p>
-            ) : importReview === undefined && savedServiceSelector === undefined && savedStrategySelector === undefined ? (
+            ) : postMigrationReady ? (
+              <p>Migration and cleanup settled on commit <code>{currentCommitShort}</code>. Start designing your saved request now.</p>
+            ) : adoption?.next_action === "run_baseline" && savedServiceSelector === undefined && savedStrategySelector === undefined ? (
               <p>
-                {postMigrationReady
-                  ? <>Migration and cleanup settled on commit <code>{currentCommitShort}</code>. Start designing your saved request now.</>
-                  : staleDelivery
-                    ? <>Start designing on commit <code>{currentCommitShort}</code> to check its baseline and notify the Architect.</>
-                    : read
-                      ? <>Start designing to confirm commit <code>{currentCommitShort}</code> for this request.</>
-                      : <>Start designing on commit <code>{currentCommitShort}</code> to run baseline checks and notify the Architect.</>}
+                Start designing on commit <code>{currentCommitShort}</code> to run baseline checks and notify the Architect.
               </p>
             ) : null}
             {savedStrategySelector}

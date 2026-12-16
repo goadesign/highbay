@@ -435,9 +435,9 @@ type StartRepositoryBriefRequestBody struct {
 	SkepticChoice *RoleAgentChoiceRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-	// choose adopt_with_request or migrate_first outside Golden Path and omit for
-	// Golden Path.
+	// For review_service_imports choose migrate_first or leave_as_is. Omit after
+	// review of this commit. Without a review choose adopt_with_request or
+	// migrate_first outside Golden Path and omit for Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -448,9 +448,9 @@ type StartRepositoryBriefRequestBody struct {
 type StartSavedRepositoryBriefRequestBody struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-	// choose adopt_with_request or migrate_first outside Golden Path and omit for
-	// Golden Path.
+	// For review_service_imports choose migrate_first or leave_as_is. Omit after
+	// review of this commit. Without a review choose adopt_with_request or
+	// migrate_first outside Golden Path and omit for Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceRequestBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -13713,9 +13713,9 @@ type BriefDeliveryResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-	// choose adopt_with_request or migrate_first outside Golden Path and omit for
-	// Golden Path.
+	// For review_service_imports choose migrate_first or leave_as_is. Omit after
+	// review of this commit. Without a review choose adopt_with_request or
+	// migrate_first outside Golden Path and omit for Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
@@ -14726,9 +14726,9 @@ type ArchitectBriefFileResponseBody struct {
 type RepositoryScopeResponseBody struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-	// choose adopt_with_request or migrate_first outside Golden Path and omit for
-	// Golden Path.
+	// For review_service_imports choose migrate_first or leave_as_is. Omit after
+	// review of this commit. Without a review choose adopt_with_request or
+	// migrate_first outside Golden Path and omit for Golden Path.
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`

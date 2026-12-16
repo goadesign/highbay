@@ -1306,9 +1306,9 @@ type BriefDelivery struct {
 	State string
 	// Commit shown in Discover when the owner requests design.
 	Commit RepositoryCommit
-	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-	// choose adopt_with_request or migrate_first outside Golden Path and omit for
-	// Golden Path.
+	// For review_service_imports choose migrate_first or leave_as_is. Omit after
+	// review of this commit. Without a review choose adopt_with_request or
+	// migrate_first outside Golden Path and omit for Golden Path.
 	Strategy *RepositoryStrategy
 	// Adopt an existing process or add a new service.
 	Service AdoptionService
@@ -4592,15 +4592,14 @@ type RepositoryMigration struct {
 	State string
 }
 
-// The observed commit, the owner's adoption decision for a Go module outside
-// Golden Path, and the service choice for a module without a serving entry
-// point.
+// The observed commit, the owner's adoption or service boundary decision, and
+// the service choice for a module without a serving entry point.
 type RepositoryScope struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit RepositoryCommit
-	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-	// choose adopt_with_request or migrate_first outside Golden Path and omit for
-	// Golden Path.
+	// For review_service_imports choose migrate_first or leave_as_is. Omit after
+	// review of this commit. Without a review choose adopt_with_request or
+	// migrate_first outside Golden Path and omit for Golden Path.
 	Strategy *RepositoryStrategy
 	// Adopt an existing process or add a new service.
 	Service AdoptionService
@@ -5316,9 +5315,9 @@ type StartRepositoryBriefPayload struct {
 	SkepticChoice *RoleAgentChoice
 	// Commit shown in Discover when the owner requests design.
 	Commit RepositoryCommit
-	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-	// choose adopt_with_request or migrate_first outside Golden Path and omit for
-	// Golden Path.
+	// For review_service_imports choose migrate_first or leave_as_is. Omit after
+	// review of this commit. Without a review choose adopt_with_request or
+	// migrate_first outside Golden Path and omit for Golden Path.
 	Strategy *RepositoryStrategy
 	// Adopt an existing process or add a new service.
 	Service AdoptionService
@@ -5331,9 +5330,9 @@ type StartSavedRepositoryBriefPayload struct {
 	ChangeID string
 	// Commit shown in Discover when the owner requests design.
 	Commit RepositoryCommit
-	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-	// choose adopt_with_request or migrate_first outside Golden Path and omit for
-	// Golden Path.
+	// For review_service_imports choose migrate_first or leave_as_is. Omit after
+	// review of this commit. Without a review choose adopt_with_request or
+	// migrate_first outside Golden Path and omit for Golden Path.
 	Strategy *RepositoryStrategy
 	// Adopt an existing process or add a new service.
 	Service AdoptionService
@@ -9685,9 +9684,9 @@ type jsonBriefDeliveryTransport struct {
 	State *string `json:"state"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
-	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-	// choose adopt_with_request or migrate_first outside Golden Path and omit for
-	// Golden Path.
+	// For review_service_imports choose migrate_first or leave_as_is. Omit after
+	// review of this commit. Without a review choose adopt_with_request or
+	// migrate_first outside Golden Path and omit for Golden Path.
 	Strategy *jsonRepositoryStrategyTransport `json:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *jsonAdoptionServiceTransport `json:"service,omitempty"`
@@ -19014,9 +19013,9 @@ func validatejsonRepositoryMigrationTransport(value *jsonRepositoryMigrationTran
 type jsonRepositoryScopeTransport struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
-	// For review_service_imports choose migrate_first or leave_as_is. Otherwise
-	// choose adopt_with_request or migrate_first outside Golden Path and omit for
-	// Golden Path.
+	// For review_service_imports choose migrate_first or leave_as_is. Omit after
+	// review of this commit. Without a review choose adopt_with_request or
+	// migrate_first outside Golden Path and omit for Golden Path.
 	Strategy *jsonRepositoryStrategyTransport `json:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *jsonAdoptionServiceTransport `json:"service,omitempty"`
@@ -119205,7 +119204,7 @@ func validateArchitectBriefJSONValue28(path string, value any, description strin
 		case "strategy":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
+				typed[key], "For review_service_imports choose migrate_first or leave_as_is. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
 			); err != nil {
 				return err
 			}
@@ -120517,7 +120516,7 @@ func validateBriefDeliveryJSONValue(path string, value any, description string) 
 		case "strategy":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "For review_service_imports choose migrate_first or leave_as_is. Otherwise choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
+				typed[key], "For review_service_imports choose migrate_first or leave_as_is. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.",
 			); err != nil {
 				return err
 			}
