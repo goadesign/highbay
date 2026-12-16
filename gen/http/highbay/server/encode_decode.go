@@ -17167,6 +17167,7 @@ func marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(v *highb
 		MigrationChangeID: v.MigrationChangeID,
 		StartingCommit:    string(v.StartingCommit),
 		TargetBranch:      v.TargetBranch,
+		CheckoutCommit:    string(v.CheckoutCommit),
 		State:             v.State,
 	}
 	if v.MigrationCommit != nil {

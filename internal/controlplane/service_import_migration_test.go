@@ -401,6 +401,10 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, wrongBranch.Migration)
 	assert.Equal(t, "checkout_changed", wrongBranch.Migration.State)
+	assert.Nil(t, wrongBranch.Migration.MigrationChangeID)
+	assert.Equal(t, "main", wrongBranch.Migration.TargetBranch)
+	assert.Equal(t, held, wrongBranch.Migration.StartingCommit)
+	assert.Equal(t, bare, wrongBranch.Migration.CheckoutCommit)
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
 		ChangeID: feature.ChangeID, Commit: bare,

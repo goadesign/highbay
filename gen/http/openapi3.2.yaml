@@ -926,6 +926,7 @@ paths:
                                       summary: z1
                                       target_id: 592dfbd056af2253afdd30b581624d0a
                                 migration:
+                                    checkout_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     cleanup:
                                         approval:
                                             type: available
@@ -1902,6 +1903,7 @@ paths:
                                       summary: z1
                                       target_id: 592dfbd056af2253afdd30b581624d0a
                                 migration:
+                                    checkout_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     cleanup:
                                         approval:
                                             type: available
@@ -8549,6 +8551,7 @@ paths:
                                       summary: z1
                                       target_id: 592dfbd056af2253afdd30b581624d0a
                                 migration:
+                                    checkout_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     cleanup:
                                         approval:
                                             type: available
@@ -27996,6 +27999,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/RepositoryMigration'
                             example:
+                                checkout_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 cleanup:
                                     approval:
                                         type: available
@@ -29785,6 +29789,7 @@ paths:
                                       summary: z1
                                       target_id: 592dfbd056af2253afdd30b581624d0a
                                 migration:
+                                    checkout_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     cleanup:
                                         approval:
                                             type: available
@@ -48597,6 +48602,8 @@ components:
         RepositoryMigration:
             type: object
             properties:
+                checkout_commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
                 cleanup:
                     $ref: '#/components/schemas/LegacyCleanup'
                 feature_change_id:
@@ -48633,6 +48640,7 @@ components:
                     example: Id id a.
             description: A saved decision to migrate existing behavior before designing a specific feature.
             example:
+                checkout_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 cleanup:
                     approval:
                         type: available
@@ -48677,6 +48685,7 @@ components:
                 - feature_change_id
                 - starting_commit
                 - target_branch
+                - checkout_commit
                 - state
         RepositoryScope:
             type: object
@@ -75514,6 +75523,7 @@ components:
                       summary: z1
                       target_id: 592dfbd056af2253afdd30b581624d0a
                 migration:
+                    checkout_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     cleanup:
                         approval:
                             type: available

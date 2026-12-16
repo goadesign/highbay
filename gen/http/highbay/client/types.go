@@ -2299,6 +2299,9 @@ type SkipLegacyCleanupResponseBody struct {
 	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit the migration currently expects on the target branch. When the
+	// checkout changed, return to this commit to continue the saved request.
+	CheckoutCommit *string `form:"checkout_commit,omitempty" json:"checkout_commit,omitempty" xml:"checkout_commit,omitempty"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
 	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
@@ -14566,6 +14569,9 @@ type RepositoryMigrationResponseBody struct {
 	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit the migration currently expects on the target branch. When the
+	// checkout changed, return to this commit to continue the saved request.
+	CheckoutCommit *string `form:"checkout_commit,omitempty" json:"checkout_commit,omitempty" xml:"checkout_commit,omitempty"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
 	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
@@ -38612,6 +38618,7 @@ func NewSkipLegacyCleanupRepositoryMigrationOK(body *SkipLegacyCleanupResponseBo
 		MigrationChangeID: body.MigrationChangeID,
 		StartingCommit:    highbay.RepositoryCommit(*body.StartingCommit),
 		TargetBranch:      *body.TargetBranch,
+		CheckoutCommit:    highbay.RepositoryCommit(*body.CheckoutCommit),
 		State:             *body.State,
 	}
 	if body.MigrationCommit != nil {
@@ -47857,11 +47864,17 @@ func ValidateSkipLegacyCleanupResponseBody(body *SkipLegacyCleanupResponseBody) 
 	if body.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
 	}
+	if body.CheckoutCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", "body"))
+	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
 	if body.StartingCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckoutCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.checkout_commit", *body.CheckoutCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.MigrationCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.migration_commit", *body.MigrationCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -73864,11 +73877,17 @@ func ValidateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 	if body.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
 	}
+	if body.CheckoutCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", "body"))
+	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
 	if body.StartingCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckoutCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.checkout_commit", *body.CheckoutCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.MigrationCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.migration_commit", *body.MigrationCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -73901,11 +73920,17 @@ func validateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 	if body.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", path))
 	}
+	if body.CheckoutCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", path))
+	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
 	}
 	if body.StartingCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckoutCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".checkout_commit", *body.CheckoutCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.MigrationCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".migration_commit", *body.MigrationCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))

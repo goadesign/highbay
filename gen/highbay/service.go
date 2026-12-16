@@ -4614,6 +4614,9 @@ type RepositoryMigration struct {
 	StartingCommit RepositoryCommit
 	// The original local branch the owner selected for migration.
 	TargetBranch string
+	// Commit the migration currently expects on the target branch. When the
+	// checkout changed, return to this commit to continue the saved request.
+	CheckoutCommit RepositoryCommit
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
 	MigrationCommit *RepositoryCommit
@@ -19138,6 +19141,9 @@ type jsonRepositoryMigrationTransport struct {
 	StartingCommit *jsonRepositoryCommitTransport `json:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `json:"target_branch"`
+	// Commit the migration currently expects on the target branch. When the
+	// checkout changed, return to this commit to continue the saved request.
+	CheckoutCommit *jsonRepositoryCommitTransport `json:"checkout_commit"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
 	MigrationCommit *jsonRepositoryCommitTransport `json:"migration_commit,omitempty"`
@@ -19168,11 +19174,17 @@ func validatejsonRepositoryMigrationTransport(value *jsonRepositoryMigrationTran
 	if value.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
 	}
+	if value.CheckoutCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", "body"))
+	}
 	if value.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
 	if value.StartingCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", string(*value.StartingCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.CheckoutCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.checkout_commit", string(*value.CheckoutCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.MigrationCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.migration_commit", string(*value.MigrationCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -35504,6 +35516,7 @@ func validateRepositoryCommitOriginal(value RepositoryCommit) (err error) {
 // validateRepositoryMigrationOriginal checks the original typed value before JSON conversion.
 func validateRepositoryMigrationOriginal(value *RepositoryMigration) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.starting_commit", string(value.StartingCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.checkout_commit", string(value.CheckoutCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	if value.MigrationCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("value.migration_commit", string(*value.MigrationCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
@@ -76140,6 +76153,8 @@ func EncodeRepositoryMigration(in *RepositoryMigration) ([]byte, error) {
 		}
 		startingCommit := jsonRepositoryCommitTransport(in.StartingCommit)
 		body.StartingCommit = &startingCommit
+		checkoutCommit := jsonRepositoryCommitTransport(in.CheckoutCommit)
+		body.CheckoutCommit = &checkoutCommit
 		if in.MigrationCommit != nil {
 			migrationCommit := jsonRepositoryCommitTransport(*in.MigrationCommit)
 			body.MigrationCommit = &migrationCommit
@@ -76187,6 +76202,8 @@ func ValidateRepositoryMigrationValue(in *RepositoryMigration) error {
 		}
 		startingCommit := jsonRepositoryCommitTransport(in.StartingCommit)
 		body.StartingCommit = &startingCommit
+		checkoutCommit := jsonRepositoryCommitTransport(in.CheckoutCommit)
+		body.CheckoutCommit = &checkoutCommit
 		if in.MigrationCommit != nil {
 			migrationCommit := jsonRepositoryCommitTransport(*in.MigrationCommit)
 			body.MigrationCommit = &migrationCommit
@@ -76235,6 +76252,7 @@ func DecodeRepositoryMigration(data []byte) (out *RepositoryMigration, err error
 			MigrationChangeID: body.MigrationChangeID,
 			StartingCommit:    RepositoryCommit(*body.StartingCommit),
 			TargetBranch:      *body.TargetBranch,
+			CheckoutCommit:    RepositoryCommit(*body.CheckoutCommit),
 			State:             *body.State,
 		}
 		if body.MigrationCommit != nil {
@@ -105695,6 +105713,7 @@ func decodeRepositoryMigrationTransportToRepositoryMigration(v *jsonRepositoryMi
 		MigrationChangeID: v.MigrationChangeID,
 		StartingCommit:    RepositoryCommit(*v.StartingCommit),
 		TargetBranch:      *v.TargetBranch,
+		CheckoutCommit:    RepositoryCommit(*v.CheckoutCommit),
 		State:             *v.State,
 	}
 	if v.MigrationCommit != nil {
@@ -113424,6 +113443,8 @@ func encodeRepositoryMigrationToRepositoryMigrationTransport(v *RepositoryMigrat
 	}
 	startingCommit := jsonRepositoryCommitTransport(v.StartingCommit)
 	res.StartingCommit = &startingCommit
+	checkoutCommit := jsonRepositoryCommitTransport(v.CheckoutCommit)
+	res.CheckoutCommit = &checkoutCommit
 	if v.MigrationCommit != nil {
 		migrationCommit := jsonRepositoryCommitTransport(*v.MigrationCommit)
 		res.MigrationCommit = &migrationCommit
@@ -141251,6 +141272,13 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "checkout_commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Commit the migration currently expects on the target branch. When the checkout changed, return to this commit to continue the saved request.",
+			); err != nil {
+				return err
+			}
 		case "cleanup":
 			if err := validateLegacyCleanupJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -141309,6 +141337,7 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"checkout_commit",
 				"cleanup",
 				"feature_change_id",
 				"feature_commit",
@@ -166626,6 +166655,9 @@ func checkRepositoryMigrationRepositoryMigrationValue(in *RepositoryMigration, a
 		}
 		if !utf8.ValidString(string(in.TargetBranch)) {
 			return generatedJSONChildPath("", "target_branch", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.CheckoutCommit, active); err != nil {
+			return generatedJSONChildPath("", "checkout_commit", false) + suffix, err
 		}
 		if in.MigrationCommit != nil {
 			if suffix, err := checkArchitectBriefRepositoryCommitValue(*in.MigrationCommit, active); err != nil {

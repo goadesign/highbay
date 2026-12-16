@@ -453,7 +453,10 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 			result.State = "checkout_changed"
 		} else if !expectedRequestRefusal(err) {
 			return nil, err
+		} else {
+			return result, nil
 		}
+		result.CheckoutCommit = saved.BaselineTarget.Commit
 		return result, nil
 	}
 	// The last baseline checked the migration's own commit. A checkout that
@@ -506,6 +509,7 @@ func (c *ControlPlane) landedMigrationView(
 			result.Cleanup = c.legacyCleanupResult(ctx, feature)
 		}
 	}
+	result.CheckoutCommit = expected
 	if c.requireMigrationCheckout(ctx, *migration, expected) != nil {
 		result.State = "checkout_changed"
 	}
@@ -518,7 +522,8 @@ func repositoryMigrationView(feature briefRecord, state string) *genhighbay.Repo
 	migration := feature.Delivery.Migration
 	return &genhighbay.RepositoryMigration{
 		FeatureChangeID: feature.ChangeID, StartingCommit: migration.Target.Commit,
-		TargetBranch: strings.TrimPrefix(migration.Ref, "refs/heads/"), State: state,
+		TargetBranch: strings.TrimPrefix(migration.Ref, "refs/heads/"), CheckoutCommit: migration.Target.Commit,
+		State: state,
 	}
 }
 

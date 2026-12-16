@@ -2517,6 +2517,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     starting_commit: startCommit,
     migration_commit: migrationCommit,
     target_branch: "main",
+    checkout_commit: migrationCommit,
     state: "cleanup",
     cleanup: readyCleanup,
   };
@@ -2782,8 +2783,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onNavigate: () => {},
     onRefresh: () => {},
   }));
-  assert.equal(movedCheckoutHtml.match(/Check out branch/g)?.length, 1,
+  assert.equal(movedCheckoutHtml.match(/Continue this migration on branch/g)?.length, 1,
     "checkout_changed must show the branch checkout instruction once alongside Check again");
+  assert.ok(movedCheckoutHtml.includes(`<code title="${migrationCommit}">${migrationCommit.slice(0, 7)}</code>`));
   assert.ok(movedCheckoutHtml.includes("Check again"));
   assert.ok(movedCheckoutHtml.includes("View diff"));
   assert.equal(movedCheckoutHtml.includes("Approve and apply cleanup"), false);
@@ -2930,6 +2932,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // Checking it does not offer to start the migration or send the request.
   const queuedMigration = {
     state: "waiting_for_baseline", feature_change_id: "chg-feature", starting_commit: startCommit, target_branch: "main",
+    checkout_commit: startCommit,
   };
   const heldCheckBrief = { ...checkedCommit.brief, delivery: { ...briefStageProps.brief.delivery, commit: startCommit } };
   const homeHeldProps = {
@@ -2970,14 +2973,15 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     "Check service boundaries",
   );
 
-  const wrongBranch = { ...queuedMigration, state: "checkout_changed" };
+  const wrongBranch = { ...queuedMigration, state: "checkout_changed", checkout_commit: migrationCommit };
   const blockedBrief = { ...heldCheckBrief, action: "none" };
   const wrongBranchHome = renderToStaticMarkup(WorkspaceAdoptionCards({ ...homeHeldProps, migration: wrongBranch }));
   const wrongBranchBrief = renderToStaticMarkup(WorkspaceBriefStage({
     ...checkedCommit, brief: blockedBrief, migration: wrongBranch,
   }));
   for (const markup of [wrongBranchHome, wrongBranchBrief]) {
-    assert.match(markup, /Check out branch <code>main<\/code> to continue this migration\./);
+    assert.ok(markup.includes(`Continue this migration on branch <code>main</code> at commit <code title="${migrationCommit}">${migrationCommit.slice(0, 7)}</code>.`));
+    assert.ok(markup.includes(`Starting <code>${startCommit.slice(0, 7)}</code>`));
     assert.match(markup, />Check again</);
     assert.doesNotMatch(markup, /Check service boundaries|Retry boundary check|your file and network access/);
   }

@@ -7,7 +7,7 @@ import type { RepositoryMigration } from "../../types";
 import { shortCommit, type AdoptionBadgeVariant } from "../../domain/adoption";
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
-  cleanupStatusSummary, cleanupStoryCheckSummary, expectedMigrationCommit,
+  cleanupStatusSummary, cleanupStoryCheckSummary,
   isActiveLegacyCleanup, migrationStatusSummary, partitionRetiredFiles,
   requiresDeliberateCleanupConfirmation, type CleanupStoryReportState,
 } from "../../domain/migration";
@@ -114,8 +114,6 @@ export function RepositoryMigrationPanel({
     candidate.module_check.state !== "running";
   const showCleanupChoice = migration.state === "cleanup" && activeCleanup === undefined;
   const showCheckoutMoved = migration.state === "checkout_changed";
-  const expectedCommitShort = migration.migration_change_id === undefined
-    ? undefined : shortCommit(expectedMigrationCommit(migration));
   const retiredCount = candidate?.retired_files.length ?? 0;
   const partitionedRetired = candidate === undefined ? null : partitionRetiredFiles(candidate.retired_files);
   const confirmKey = activeCleanup === undefined ? null : cleanupConfirmationKey(activeCleanup);
@@ -183,9 +181,8 @@ export function RepositoryMigrationPanel({
         <Alert variant="warning">
           <div className="repair-alert-row">
             <span>
-              Check out branch <code>{migration.target_branch}</code>
-              {expectedCommitShort === undefined ? null : <> at commit <code>{expectedCommitShort}</code></>}
-              {" "}to continue this migration.
+              Continue this migration on branch <code>{migration.target_branch}</code> at commit{" "}
+              <code title={migration.checkout_commit}>{shortCommit(migration.checkout_commit)}</code>.
             </span>
             <Button variant="secondary" disabled={busy} onClick={onRefresh}>
               Check again

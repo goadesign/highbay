@@ -868,6 +868,7 @@ export interface RepositoryInspection {
 }
 
 export interface RepositoryMigration {
+  checkout_commit: string;
   cleanup?: LegacyCleanup;
   feature_change_id: string;
   feature_commit?: string;
@@ -8468,9 +8469,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "feature_change_id",
       "starting_commit",
       "target_branch",
+      "checkout_commit",
       "state"
     ],
     "properties": {
+      "checkout_commit": {
+        "type": "string"
+      },
       "cleanup": {
         "$ref": "#/$defs/LegacyCleanup"
       },

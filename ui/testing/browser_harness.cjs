@@ -2955,6 +2955,12 @@ async function runMigrationScenario(dt, input, facts) {
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
 
+  await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
+    .find(button => button.textContent.trim() === 'Check baseline tests').click()`);
+  const baseline = await until(tab, `document.querySelector('.adoption-baseline')?.textContent.includes('Passed')`);
+  if (baseline.timed_out) throw new Error("The migration fixture did not save a passing baseline: " +
+    await evaluate(tab, "document.querySelector('main')?.innerText"));
+
   // Select Migrate first and confirm the composer button switches to Start migration.
   await evaluate(tab,
     `Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Migrate first')?.click(), true`);
@@ -2983,6 +2989,32 @@ async function runMigrationScenario(dt, input, facts) {
     throw new Error("Migrate-first request did not transition to Starting migration hold: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
+
+  // On another branch at the same commit, both places the owner can open the
+  // request must show where the migration can continue before a separate card exists.
+  const { feature_change_id: featureID, starting_commit: originalCommit } = await evaluate(tab,
+    `fetch('/workspace/overview', { headers: { Authorization: ${JSON.stringify(tab.session)} } })
+      .then(async response => {
+        if (!response.ok) throw new Error('Reading the saved migration failed: ' + response.status);
+        return (await response.json()).migration;
+      })`);
+  const switched = await fetch(input.origin + "/__test/migration-branch/review", { method: "POST" });
+  if (!switched.ok) throw new Error("Could not switch the migration fixture branch: " + await switched.text());
+  for (const [view, suffix] of [["home", ""], ["request", "?stage=discover&change=" + encodeURIComponent(featureID)]]) {
+    await navigate(tab, input.origin + "/views" + suffix);
+    const recovery = await until(tab, `(() => {
+      const alert = document.querySelector('.repair-card[data-state="checkout_changed"] .repair-alert-row');
+      const [branch, commit] = alert?.querySelectorAll('code') ?? [];
+      return branch?.textContent === 'main' && commit?.title === ${JSON.stringify(originalCommit)} &&
+        commit.textContent === ${JSON.stringify(originalCommit.slice(0, 7))} &&
+        alert.querySelector('button')?.textContent.trim() === 'Check again';
+    })()`);
+    if (recovery.timed_out) throw new Error(`Migration ${view} did not identify the original branch and reviewed commit`);
+    await captureBriefScreens(tab, input.capture_directory, "migration-checkout-" + view);
+  }
+  const restored = await fetch(input.origin + "/__test/migration-branch/main", { method: "POST" });
+  if (!restored.ok) throw new Error("Could not return to the migration fixture's branch: " + await restored.text());
+  await navigate(tab, input.origin + "/views");
 
   // Call the real Architect credential's brief-only begin_migration_change endpoint.
   const migResp = await fetch(input.origin + "/__test/architect-begin-migration", { method: "POST" });

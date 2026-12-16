@@ -2299,6 +2299,9 @@ type SkipLegacyCleanupResponseBody struct {
 	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// Commit the migration currently expects on the target branch. When the
+	// checkout changed, return to this commit to continue the saved request.
+	CheckoutCommit string `form:"checkout_commit" json:"checkout_commit" xml:"checkout_commit"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
 	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
@@ -14566,6 +14569,9 @@ type RepositoryMigrationResponseBody struct {
 	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// Commit the migration currently expects on the target branch. When the
+	// checkout changed, return to this commit to continue the saved request.
+	CheckoutCommit string `form:"checkout_commit" json:"checkout_commit" xml:"checkout_commit"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
 	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
@@ -34377,6 +34383,7 @@ func NewSkipLegacyCleanupResponseBody(res *highbay.RepositoryMigration) *SkipLeg
 		MigrationChangeID: res.MigrationChangeID,
 		StartingCommit:    string(res.StartingCommit),
 		TargetBranch:      res.TargetBranch,
+		CheckoutCommit:    string(res.CheckoutCommit),
 		State:             res.State,
 	}
 	if res.MigrationCommit != nil {

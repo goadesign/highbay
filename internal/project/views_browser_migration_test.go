@@ -81,8 +81,23 @@ rl.once("line", (line) => {
 	})
 	guideToken := vp.agent(t, "guide")
 
+	const reviewPath = "/__test/migration-branch/review"
+	const mainPath = "/__test/migration-branch/main"
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && (r.URL.Path == reviewPath || r.URL.Path == mainPath) {
+			args := []string{"switch", "main"}
+			if r.URL.Path == reviewPath {
+				args = []string{"switch", "-c", "boundary-review"}
+			}
+			cmd := exec.CommandContext(r.Context(), "git", append([]string{"-C", repo}, args...)...)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/architect-begin-migration" {
 			reqBody := []byte(`{"brief":"Preserve existing orders HTTP service behavior on the Golden Path."}`)
 			migReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, vp.state.Origin()+"/changes/migration", bytes.NewReader(reqBody))

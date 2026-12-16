@@ -7568,6 +7568,7 @@ paths:
                             - feature_change_id
                             - starting_commit
                             - target_branch
+                            - checkout_commit
                             - state
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -45923,6 +45924,11 @@ definitions:
         title: RepositoryMigration
         type: object
         properties:
+            checkout_commit:
+                type: string
+                description: Commit the migration currently expects on the target branch. When the checkout changed, return to this commit to continue the saved request.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             cleanup:
                 $ref: '#/definitions/LegacyCleanup'
             feature_change_id:
@@ -45968,6 +45974,7 @@ definitions:
                 example: Id id a.
         description: A saved decision to migrate existing behavior before designing a specific feature.
         example:
+            checkout_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             cleanup:
                 approval:
                     type: available
@@ -46012,6 +46019,7 @@ definitions:
             - feature_change_id
             - starting_commit
             - target_branch
+            - checkout_commit
             - state
     RepositoryScope:
         title: RepositoryScope
@@ -70384,6 +70392,7 @@ definitions:
                   summary: z1
                   target_id: 592dfbd056af2253afdd30b581624d0a
             migration:
+                checkout_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 cleanup:
                     approval:
                         type: available

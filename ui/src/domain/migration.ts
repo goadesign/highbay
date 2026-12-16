@@ -102,12 +102,6 @@ export function canDiscardLegacyCleanup(cleanup: LegacyCleanup): boolean {
     cleanup.state !== "discarding" && cleanup.state !== "discarded";
 }
 
-// expectedMigrationCommit returns the exact commit the owner's branch must point
-// to in order to continue the current migration or cleanup stage.
-export function expectedMigrationCommit(migration: RepositoryMigration): string {
-  return migration.feature_commit ?? migration.migration_commit ?? migration.starting_commit;
-}
-
 // migrationStatusSummary describes the overall migrate-first lifecycle state.
 export function migrationStatusSummary(
   migration: RepositoryMigration,

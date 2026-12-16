@@ -21961,6 +21961,7 @@ func unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(v *Rep
 		MigrationChangeID: v.MigrationChangeID,
 		StartingCommit:    highbay.RepositoryCommit(*v.StartingCommit),
 		TargetBranch:      *v.TargetBranch,
+		CheckoutCommit:    highbay.RepositoryCommit(*v.CheckoutCommit),
 		State:             *v.State,
 	}
 	if v.MigrationCommit != nil {
