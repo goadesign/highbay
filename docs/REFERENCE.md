@@ -1447,7 +1447,18 @@ delivering only the migration notice—or a held feature request after a
 `migrate_first` migration and cleanup settle, where both `strategy` and
 `service` are omitted), clears any prior `architect_read_at` for the superseded
 commit, starts or joins the baseline check for `commit`, and notifies the
-Architect once it passes and needs no boundary review. Returns `SubmittedBrief`
+Architect once it passes and needs no boundary review.
+
+A held `migrate_first` request starts its migration only while the current
+checkout is the migration's branch and commit, its baseline passed, and its
+`service_imports.migration`, if any, is `available`. While that review reports
+`unowned_files`, `migration.state` is `unowned_files`, `SubmittedBrief.action`
+is `start`, and a restart on that commit returns `unprocessable` (`422`)
+without saving anything. Sending `strategy: "leave_as_is"` with the reviewed
+`commit` then turns the held request into an ordinary request that keeps
+those exceptions, with the same words, files, and `change_id`. That choice
+returns `conflict` (`409`) once the separate migration has opened, while its
+notice is being sent, or for any other commit. Returns `SubmittedBrief`
 (`202 Accepted`), or `not_found` (`404`), `conflict` (`409`), `unprocessable`
 (`422`), `not_implemented` (`501`), or `unavailable` (`503`).
 
@@ -1458,8 +1469,12 @@ only `brief` describing the existing behavior to preserve. Resolves the
 project's saved `migrate_first` feature on the server, opens one separate
 migration change bound to the selected repository commit and branch, and
 replays idempotently to the same migration `change_id` even after the held
-feature later starts. Returns `BegunChange` (`201 Created`), or `not_found`
-(`404`), `conflict` (`409`), or `unprocessable` (`422`).
+feature later starts. Before it opens, the same conditions as a restart apply:
+`conflict` (`409`) when the checkout left the migration's branch or commit, and
+`unprocessable` (`422`) when the baseline has not passed or its
+`service_imports.migration` is `unowned_files`. Returns `BegunChange`
+(`201 Created`), or `not_found` (`404`), `conflict` (`409`), or
+`unprocessable` (`422`).
 
 #### `start_legacy_cleanup`
 
@@ -1718,8 +1733,11 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   `migration_change_id`, `starting_commit`, `target_branch`, optional
   `migration_commit` and `feature_commit`, optional `cleanup`, and `state`:
   `waiting_for_baseline`, `waiting_for_architect`, `retry_architect`,
-  `restart`, `designing`, `cleanup`, `checkout_changed`, or `ready`) even after
-  `adoption` clears when the migration opens its design.
+  `restart`, `unowned_files`, `designing`, `cleanup`, `checkout_changed`, or
+  `ready`) even after `adoption` clears when the migration opens its design.
+  `unowned_files` means the passing baseline of the current checkout found Go
+  files that no service in the design owns, so the migration cannot start;
+  `adoption.service_imports` names them.
 - When a build is open, `open_build` identifies its exact revision, start time,
   optional checked and total service slice counts (`checked_slices`,
   `total_slices`), and `target_progress` (`BuildTargetProgress`).

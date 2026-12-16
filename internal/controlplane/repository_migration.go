@@ -521,8 +521,8 @@ func migrationStartingPointChanged() error {
 
 // migrationBlocker returns why a migration cannot assign every finding of
 // review, or nil when it can. Choosing, restarting, notifying, advertising and
-// opening a migration all ask it, so none can disagree. A review the server
-// has not yet checked again refuses until it has.
+// opening a migration all ask it, so none can disagree. A review saved before
+// it recorded migration refuses until the server has checked it again.
 func migrationBlocker(review *genhighbay.ServiceImportReview) error {
 	if review == nil {
 		return nil
@@ -533,7 +533,7 @@ func migrationBlocker(review *genhighbay.ServiceImportReview) error {
 	if unowned, blocked := review.Migration.AsUnownedFiles(); blocked {
 		return genhighbay.MakeUnprocessable(unownedFilesError{count: unowned.Count})
 	}
-	return genhighbay.MakeUnavailable(errors.New("Highbay is checking the service imports of this commit again"))
+	return genhighbay.MakeUnprocessable(errors.New("Highbay is checking the service imports of this commit again; try again when it finishes"))
 }
 
 // Error explains why migrate_first is unavailable and how the owner can make

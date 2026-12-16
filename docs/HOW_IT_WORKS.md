@@ -100,7 +100,11 @@ observed repository class, module path, commit, and any readiness findings:
   separate migration preserving existing behavior on the Golden Path
   (if a baseline test repair lands a newer passing commit on that branch before
   the migration opens, Discover offers **Restart migration** on the new commit
-  while keeping your request queued).
+  while keeping your request queued). If the baseline finds Go files that no
+  service in your design owns, the migration waits: your request stays saved,
+  and Discover shows those files with **Leave existing as is and start
+  design**. Giving each file a service and committing makes the migration
+  possible again.
   Once that migration merges onto your branch, Discover lets you either **Clean
   up legacy code** in an isolated worktree (retiring only pre-migration files
   outside protected Golden Path paths, root `.gitignore`, and `LICENSE*`,
