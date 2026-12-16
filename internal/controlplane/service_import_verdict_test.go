@@ -143,16 +143,25 @@ func TestRepairCandidateKeepsGoVerdictForUnparsableServiceFile(t *testing.T) {
 // the exact candidate before any Git write and reuses that scan after the merge.
 // A file it cannot parse keeps the branch still and returns the repair to its
 // worker; a candidate that already landed stays merged; a project branch that
-// another actor moved is refused before anything changes.
+// another actor moved, before approval or while its scan runs, is refused
+// before anything is recorded or the worker is disturbed.
 func TestApprovalCompletesLegacyCandidateImports(t *testing.T) {
 	for _, tc := range []struct {
-		name, file, source string
-		landed, moved      bool
+		name, file, source        string
+		landed, moved, duringScan bool
 	}{
 		{name: "unparsable candidate stays unmerged", file: unparsableShopTestFile, source: unparsableShopTest},
 		{name: "clean candidate merges with its scan", file: "services/shop/extra.go", source: "package shop\n"},
 		{name: "landed candidate stays merged", file: unparsableShopTestFile, source: unparsableShopTest, landed: true},
 		{name: "moved branch is refused", file: "services/shop/extra.go", source: "package shop\n", moved: true},
+		{
+			name: "branch moved during a clean scan", file: "services/shop/extra.go", source: "package shop\n",
+			moved: true, duringScan: true,
+		},
+		{
+			name: "branch moved during an unparsable scan", file: unparsableShopTestFile, source: unparsableShopTest,
+			moved: true, duringScan: true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := realTempDir(t)
@@ -213,12 +222,20 @@ func TestApprovalCompletesLegacyCandidateImports(t *testing.T) {
 			}
 			fixture := team.Service.(*teamServiceFixture)
 			if tc.moved {
-				adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Another actor's commit")
-				moved := adoptionTestGit(t, repo, "rev-parse", "refs/heads/trunk")
+				moveBranch := func() { adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Another actor's commit") }
+				if tc.duringScan {
+					cp.candidateImportsScanned = moveBranch
+				} else {
+					moveBranch()
+				}
 				_, err := cp.applyTestRepair(user, repair, false)
 				require.ErrorContains(t, err, "the project branch moved since this repair started")
-				assert.Equal(t, moved, adoptionTestGit(t, repo, "rev-parse", "refs/heads/trunk"))
+				moved := adoptionTestGit(t, repo, "rev-parse", "refs/heads/trunk")
+				assert.NotEqual(t, string(target.Commit), moved)
 				assert.NotContains(t, fixture.calls, "stop-repair:"+repair.workerHandle())
+				scan, scanErr := readServiceImports(dir)
+				require.NoError(t, scanErr)
+				assert.Empty(t, scan.Outcome, "a refused approval records no scan")
 				saved, _, loadErr := cp.cards.loadTestRepair()
 				require.NoError(t, loadErr)
 				assert.Equal(t, repair, saved, "the refusal blames nothing on the candidate")

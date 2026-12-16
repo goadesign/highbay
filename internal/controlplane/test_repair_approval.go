@@ -337,8 +337,9 @@ func (c *ControlPlane) applyTestRepair(
 // stops the worker or writes to Git, and publishes the scan in the candidate
 // check's own folder, so the adoption after the merge reuses it. A file the
 // scan cannot parse returns the repair to its worker with the failure a fresh
-// check records, naming the file and the unchanged branch. A nil result lets
-// the approval continue.
+// check records, naming the file and the unchanged branch. A branch moved
+// during the scan refuses the approval before either result is recorded. A nil
+// result lets the approval continue.
 func (c *ControlPlane) completeCandidateImports(
 	ctx context.Context, repair testRepairRecord,
 ) (*testRepairRecord, error) {
@@ -352,17 +353,20 @@ func (c *ControlPlane) completeCandidateImports(
 		return nil, err
 	}
 	scan, err = scanCommittedImports(ctx, dir, repair.Repo, repair.Prefix, string(repair.Candidate.Commit))
-	unparsable := (*importguard.UnparsableSourceError)(nil)
-	if !errors.As(err, &unparsable) {
-		if err != nil {
-			return nil, err
-		}
-		return nil, scan.publish(dir)
+	if c.candidateImportsScanned != nil {
+		c.candidateImportsScanned()
 	}
-	// The message reports the branch as observed now, not as it was before the
-	// scan: another actor can move it meanwhile, which the existing conflict covers.
+	unparsable := (*importguard.UnparsableSourceError)(nil)
+	if err != nil && !errors.As(err, &unparsable) {
+		return nil, err
+	}
+	// The scan takes time and another actor can move the branch meanwhile.
+	// Check it again before recording either result or disturbing the worker.
 	if err := c.requireRepairProjectTip(ctx, repair, repair.Target.Commit); err != nil {
 		return nil, err
+	}
+	if unparsable == nil {
+		return nil, scan.publish(dir)
 	}
 	failure := repairSetupFailure(check.OpID, validText([]byte(clipText(incompleteImportReview(err).Error(), 1500))))
 	message := fmt.Sprintf("Approval stopped before changing %s, which still points to its starting commit. "+
