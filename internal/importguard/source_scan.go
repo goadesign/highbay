@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"go/parser"
 	"go/token"
+	"io"
 	"maps"
 	"os"
 	"path"
@@ -108,7 +109,9 @@ func ScanServiceSources(ctx context.Context, dir string, inventory Inventory) (_
 // ScanDesignImports checks authored service designs against the placements
 // resolved for a proposal and the packages in its pinned project. It returns
 // every finding the placements decide, such as an import of another service's
-// runtime package or of a module package that is not shared constants. Only
+// runtime package or of a module package that is not shared constants. A
+// design in a services/<folder>/design folder that no placement owns is judged
+// by the same design rules with no service, as Build judges it. Only
 // generation names the generated packages a service may import, so Build
 // alone reports RuleForeignGenerated. The caller owns source. Inspection
 // errors cannot be treated as reviewed imports.
@@ -125,7 +128,11 @@ func ScanDesignImports(
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		key, local, owned := modules.serviceAt(path.Dir(name))
+		dir := path.Dir(name)
+		key, local, owned := modules.serviceAt(dir)
+		if !owned {
+			local, owned = serviceDesignFolder(dir)
+		}
 		if !owned || !isDesign(local) || slices.ContainsFunc(strings.Split(name, "/"), isSkippedPackageName) {
 			continue
 		}
@@ -197,6 +204,62 @@ func RemainingSourceIssues(known []SourceIssue, data []byte) []SourceIssue {
 	return kept
 }
 
+// ReviewedDesignIssues restates a review's accepted issues in the current
+// rules. A check from before service design folders were judged by their role
+// refused each file in a services/<folder>/design folder that no service owns
+// as one RuleUnknownService issue pinned to the file's bytes, and the person
+// could leave that file as it is. No check reports that issue any more, so it
+// is replaced by the import issues the current check finds in the same file
+// within the reviewed project, which source reads at the reviewed commit.
+// Every other issue is returned unchanged. A finding that a later commit
+// causes, such as an import whose package stopped being shared constants, is
+// not among the replacements, so it still needs review. The caller passes
+// only issues whose file has not changed since the review; a file whose bytes
+// differ from its issue is an error.
+func ReviewedDesignIssues(reviewed []SourceIssue, source contractSource) ([]SourceIssue, error) {
+	if !slices.ContainsFunc(reviewed, unownedDesignIssue) {
+		return reviewed, nil
+	}
+	mod, err := readSource(source, "go.mod")
+	if err != nil {
+		return nil, err
+	}
+	raw, err := readSource(source, InventoryPath)
+	if err != nil {
+		return nil, err
+	}
+	inventory, err := ParseInventory(raw)
+	if err != nil {
+		return nil, err
+	}
+	modules, err := parseModuleImports(mod, inventory.Locations(), source)
+	if err != nil {
+		return nil, err
+	}
+	issues := make([]SourceIssue, 0, len(reviewed))
+	for _, issue := range reviewed {
+		if !unownedDesignIssue(issue) {
+			issues = append(issues, issue)
+			continue
+		}
+		data, err := readSource(source, issue.File)
+		if err != nil {
+			return nil, err
+		}
+		if contentDigest(data) != issue.Content {
+			return nil, fmt.Errorf("reviewed file %s differs from its check record", issue.File)
+		}
+		findings, err := checkServiceSource(modules, issue.File, data, inventory)
+		if err != nil {
+			return nil, err
+		}
+		for _, finding := range findings {
+			issues = append(issues, finding.SourceIssue)
+		}
+	}
+	return issues, nil
+}
+
 // finding presents a source finding in the form Check and CheckService
 // return, naming the file's package.
 func (f SourceFinding) finding() Finding {
@@ -216,4 +279,24 @@ func sourceFindings(findings []SourceFinding) []Finding {
 func contentDigest(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
+}
+
+// unownedDesignIssue reports whether issue is the whole-file refusal an
+// earlier check gave a file in a service design folder no service owned.
+func unownedDesignIssue(issue SourceIssue) bool {
+	_, design := serviceDesignFolder(path.Dir(issue.File))
+	return issue.Rule == RuleUnknownService && design
+}
+
+// readSource reads one regular module file in full from source.
+func readSource(source contractSource, name string) ([]byte, error) {
+	input, err := source.OpenFile(name)
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(input)
+	if err := errors.Join(err, input.Close()); err != nil {
+		return nil, fmt.Errorf("read %s: %w", name, err)
+	}
+	return data, nil
 }

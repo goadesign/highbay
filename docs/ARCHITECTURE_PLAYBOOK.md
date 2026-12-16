@@ -653,7 +653,9 @@ the project commit used for evaluation. The guard applies every import rule
 that the service locations decide, such as a design importing another
 service's runtime package or a package outside the
 [shared constants rule](REFERENCE.md#shared-constants), and reads only the
-referenced packages. The control plane applies the same
+referenced packages. A design in a `services/<folder>/design/` folder that no
+service location covers gets the same design rules with no service, as in
+Build. The control plane applies the same
 [reviewed exceptions](REFERENCE.md#existing-service-import-exceptions) as
 Build. A new violation fails the refresh before the Architect can propose the
 draft. Build still checks the full service source, including imports of
@@ -667,7 +669,7 @@ for each of these:
 
 | Finding | Example message |
 | --- | --- |
-| A package under `services/` belongs to a service the design does not declare | `package belongs to a service absent from the system design` |
+| A package under `services/`, outside a `services/<folder>/design/` folder, belongs to a service the design does not declare | `package belongs to a service absent from the system design` |
 | Source sits directly in `services/<a>/clients/` | `client source must belong to a declared client package` |
 | A client package has no C4 relationship | `client package "<pkg>" has no declared C4 relationship` |
 | A declared client package is missing | `declared client package is missing` |

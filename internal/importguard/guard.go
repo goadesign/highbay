@@ -288,6 +288,15 @@ func isDesign(rel string) bool {
 	return rel == "design" || strings.HasPrefix(rel, "design/")
 }
 
+// serviceDesignFolder reports whether dir is a service's design folder,
+// services/<folder>/design, or a folder beneath it, whichever implementation
+// the inventory names. The folder's role alone decides; its name never names a
+// service. local is the path below services/<folder>.
+func serviceDesignFolder(dir string) (local string, ok bool) {
+	_, local, ok = servicePath(dir)
+	return local, ok && isDesign(local)
+}
+
 // servicePath separates a service directory from a package path inside it.
 func servicePath(path string) (key, local string, ok bool) {
 	rest, ok := strings.CutPrefix(path, "services/")
