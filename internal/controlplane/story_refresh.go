@@ -425,6 +425,11 @@ func (c *ControlPlane) designImportDiagnostic(
 ) (string, error) {
 	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
 	findings, err := importguard.ScanDesignImports(ctx, authored, goMod, locations, source)
+	// A draft design file that does not parse imports nothing yet. The design
+	// compiler reports that file in the same refresh.
+	if unparsable := (*importguard.UnparsableSourceError)(nil); errors.As(err, &unparsable) {
+		return "", source.Close()
+	}
 	if err := errors.Join(err, source.Close()); err != nil {
 		return fmt.Sprintf("Could not inspect service design imports in the project commit (%v). "+
 			"Correct the import or its committed source, then call update_draft and refresh_story.", err), err

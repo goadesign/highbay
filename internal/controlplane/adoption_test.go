@@ -279,6 +279,11 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, diagnostic, added)
 	assert.NotContains(t, diagnostic, shopFile)
+	// A draft file that does not parse is the design compiler's to report.
+	broken := map[string]string{added: "package design\nimport (\n"}
+	diagnostic, err = resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), broken, mod, locations)
+	require.NoError(t, err)
+	assert.Empty(t, diagnostic)
 	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", string(base))
 	require.NoError(t, err)
 	assert.Empty(t, known, "an older branch cannot inherit a later decision")

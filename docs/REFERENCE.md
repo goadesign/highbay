@@ -2458,7 +2458,9 @@ project commit and [reviewed exceptions](#existing-service-import-exceptions)
 as the proposed change. A new import that fails this rule returns
 `state: failed`. The `diagnostic` names the file and package. Correct the
 draft import, or commit the package fix and call [`update_draft`](#update_draft)
-to use the newer commit. Then call `refresh_story` again.
+to use the newer commit. Then call `refresh_story` again. A draft design file
+whose package clause or imports do not parse is reported by the design
+compiler instead.
 
 When a draft path starts with `services/`, `diagram/`, `docs/` or
 `design/stories/`, is `design/events.go`, or a `design/*.go` file uses
