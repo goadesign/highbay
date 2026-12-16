@@ -108,6 +108,12 @@ func TestScanServiceSourcesJudgesDesignFoldersByRole(t *testing.T) {
 		"services/orders/handler.go":        "package orders\n",
 		"services/orders/x/design/x.go":     "package design\n",
 		"services/reports/design/design.go": imports("package design", runtime),
+		// A colocated design keeps its service and can read that service's
+		// own runtime types, which its Builder then cannot edit.
+		"services/reports/design/model.go": imports("package design", "example.org/shop/services/reports/model"),
+		"services/reports/model/model.go":  "package model\n\ntype Report struct{}\n",
+		"apps/orders/design/design.go":     imports("package design", runtime+"/model"),
+		"apps/orders/model/model.go":       "package model\n\ntype Order struct{}\n",
 	}
 	for name, content := range files {
 		writeFixture(t, dir, name, content)
