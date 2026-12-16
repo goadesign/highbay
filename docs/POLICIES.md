@@ -25,10 +25,15 @@ clients before it verifies the assembled result or starts a live copy of it.
 | --- | --- | --- |
 | Service source | Go code under `services/` that belongs to no declared service | Declare the service and its location in the design, or move unrelated code out of `services/`. |
 | Service implementation and tests | Importing another service’s packages or using its generated types directly | Declare the call and transport in the model. Use the caller’s generated client. |
-| Business logic | Importing design or diagram code, a module package outside the service and its generated contract, or `goa.design/pulse` directly | Use the service’s own packages and allowed shared types. Use the generated Pulse client for streams and worker pools. |
+| Business logic | Importing design or diagram code, unrelated project code or `goa.design/pulse` directly | Use the service’s own packages, its generated contract and shared constants. Use the generated Pulse client for streams and worker pools. |
 | Client packages | Missing or undeclared clients, hand-written internal clients or extra files in generated mocks | Match each client to a model relationship. Regenerate internal clients. Implement external clients in their declared packages. |
 | Client API | Exposing a type from `gen/`, even through an alias or nested field | Define the public type in the client package. |
 | External clients | A missing or generic `Client` interface or a stale mock | Declare `Client` without type parameters and run [`generate_code`](REFERENCE.md#generate_code). |
+
+To use the same enum in a design and at runtime, define its values once in
+a [shared constants package](REFERENCE.md#shared-constants), such as
+`internal/status`. The design, service and tests can all import that package.
+Keep mutable state and service logic in the service.
 
 Service design packages may import each other. Generated clients and service
 entry points can use generated transport packages. A project-owned command can
