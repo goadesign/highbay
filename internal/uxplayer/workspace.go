@@ -272,6 +272,12 @@ func (ws *workspace) startGuide(ctx context.Context) error {
 	if _, err := ws.user.StartTeamRole()(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}); err != nil {
 		return err
 	}
+	return ws.connectManagedGuide()
+}
+
+// connectManagedGuide makes the fixture's Architect client represent the
+// launch observed after startup or replacement.
+func (ws *workspace) connectManagedGuide() error {
 	guide, err := ws.managedAgentClient(ws.guideHandle)
 	if err != nil {
 		return err

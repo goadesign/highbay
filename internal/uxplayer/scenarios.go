@@ -458,6 +458,9 @@ func replaceArchitect(ctx context.Context, ws *workspace) error {
 	if !ok || terminal.Address == previous.Address || terminal.Labels["chorus.assigned-identity"] != "true" {
 		return fmt.Errorf("the replacement Architect terminal needs its assigned Chorus identity")
 	}
+	if err := ws.connectManagedGuide(); err != nil {
+		return err
+	}
 	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, "Should the reminder name the branch library?", true); err != nil {
 		return err
 	}
