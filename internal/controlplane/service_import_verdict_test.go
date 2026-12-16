@@ -142,15 +142,17 @@ func TestRepairCandidateKeepsGoVerdictForUnparsableServiceFile(t *testing.T) {
 // an earlier Highbay checked without recording service imports. Approval scans
 // the exact candidate before any Git write and reuses that scan after the merge.
 // A file it cannot parse keeps the branch still and returns the repair to its
-// worker; a candidate that already landed stays merged.
+// worker; a candidate that already landed stays merged; a project branch that
+// another actor moved is refused before anything changes.
 func TestApprovalCompletesLegacyCandidateImports(t *testing.T) {
 	for _, tc := range []struct {
 		name, file, source string
-		landed             bool
+		landed, moved      bool
 	}{
 		{name: "unparsable candidate stays unmerged", file: unparsableShopTestFile, source: unparsableShopTest},
 		{name: "clean candidate merges with its scan", file: "services/shop/extra.go", source: "package shop\n"},
 		{name: "landed candidate stays merged", file: unparsableShopTestFile, source: unparsableShopTest, landed: true},
+		{name: "moved branch is refused", file: "services/shop/extra.go", source: "package shop\n", moved: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := realTempDir(t)
@@ -209,10 +211,32 @@ func TestApprovalCompletesLegacyCandidateImports(t *testing.T) {
 			if tc.landed {
 				adoptionTestGit(t, repo, "merge", "--ff-only", "--quiet", string(commit))
 			}
+			fixture := team.Service.(*teamServiceFixture)
+			if tc.moved {
+				adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Another actor's commit")
+				moved := adoptionTestGit(t, repo, "rev-parse", "refs/heads/trunk")
+				_, err := cp.applyTestRepair(user, repair, false)
+				require.ErrorContains(t, err, "the project branch moved since this repair started")
+				assert.Equal(t, moved, adoptionTestGit(t, repo, "rev-parse", "refs/heads/trunk"))
+				assert.NotContains(t, fixture.calls, "stop-repair:"+repair.workerHandle())
+				saved, _, loadErr := cp.cards.loadTestRepair()
+				require.NoError(t, loadErr)
+				assert.Equal(t, repair, saved, "the refusal blames nothing on the candidate")
+				// Approval settles the refusal, so the owner can discard the repair.
+				cp.settleRepairMergeError(user, repair, err)
+				saved, _, loadErr = cp.cards.loadTestRepair()
+				require.NoError(t, loadErr)
+				assert.Equal(t, genhighbay.TestRepairState("ready_for_approval"), saved.State)
+				assert.Equal(t, err.Error(), saved.Message)
+				discarded, err := cp.DiscardTestRepair(user, &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID})
+				require.NoError(t, err)
+				assert.Equal(t, genhighbay.TestRepairState("discarded"), discarded.State)
+				assert.Equal(t, moved, adoptionTestGit(t, repo, "rev-parse", "refs/heads/trunk"))
+				return
+			}
 
 			result, err := cp.applyTestRepair(user, repair, tc.landed)
 			require.NoError(t, err)
-			fixture := team.Service.(*teamServiceFixture)
 			saved, found, err := cp.cards.loadTestRepair()
 			require.NoError(t, err)
 			require.True(t, found)
