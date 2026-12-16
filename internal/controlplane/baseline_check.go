@@ -63,6 +63,12 @@ func (c *ControlPlane) runBaselineCheck(
 	}
 	state := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
 	if saved.BaselineTarget == target && state.Baseline != nil {
+		if saved.needsImportScan() {
+			if err := c.saveCheckedAdoption(saved); err != nil {
+				return nil, err
+			}
+			c.work.start(checkWork, func() { c.notifyQueuedBriefs(c.serverCtx, commit) })
+		}
 		switch state.Baseline.State {
 		case "running", "passed", "tests_failed":
 			return state.Baseline, nil

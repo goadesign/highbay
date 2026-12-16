@@ -1,0 +1,101 @@
+// This file completes the import check for modules whose tests passed before
+// Highbay recorded import evidence. Existing test output and its ID stay valid.
+package controlplane
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// needsImportScan identifies a passing baseline saved by an earlier server.
+func (saved savedAdoption) needsImportScan() bool {
+	return saved.Baseline != nil && saved.Baseline.State == "passed" &&
+		saved.ImportScan != importsChecked && saved.ImportScan != noImportInventory
+}
+
+// resumeAdoptionImports checks a previous pass before queued requests resume.
+// A different checkout waits until that exact module is selected again.
+func (c *ControlPlane) resumeAdoptionImports() error {
+	if c.checkWorkDir == "" {
+		return nil
+	}
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, err := c.cards.loadAdoption()
+	if err != nil || !saved.needsImportScan() {
+		return err
+	}
+	if established, err := c.workspaceHasDesign(); err != nil || established {
+		return err
+	}
+	return c.saveCheckedAdoption(saved)
+}
+
+// baselineImports reuses the operation's own scan, including one captured
+// during a repair. Only older checks need a fresh static scan of the exact
+// commit, and only while the original project directory is still bound.
+func (c *ControlPlane) baselineImports(saved savedAdoption) (_ serviceImportScan, retErr error) {
+	check := saved.Baseline
+	if !opIDPattern.MatchString(check.OpID) || c.checkWorkDir == "" {
+		return serviceImportScan{}, errors.New("missing service import check operation")
+	}
+	dir := filepath.Join(c.checkWorkDir, check.OpID)
+	scan, err := readServiceImports(dir)
+	if err != nil || scan.Outcome != "" {
+		return scan, err
+	}
+	ctx, cancel := c.checkDeadline(c.serverCtx)
+	defer cancel()
+	insp, target, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return serviceImportScan{}, err
+	}
+	if target != saved.BaselineTarget || target.Commit != check.Commit || target.Module != check.ModulePath {
+		return serviceImportScan{}, genhighbay.MakeConflict(errors.New("the tested project or commit changed; reopen Discover first"))
+	}
+	if err := validateAdoptionCommit(insp, target, check.Commit); err != nil {
+		return serviceImportScan{}, err
+	}
+	snapshot, err := os.MkdirTemp(dir, "committed-module-")
+	if err != nil {
+		return serviceImportScan{}, err
+	}
+	defer func() { retErr = errors.Join(retErr, os.RemoveAll(snapshot)) }()
+	if err := exportBaselineModule(ctx, insp.GitRoot, insp.ModulePrefix, string(check.Commit), snapshot); err != nil {
+		return serviceImportScan{}, err
+	}
+	scan, err = scanServiceImports(ctx, snapshot)
+	if err != nil {
+		return serviceImportScan{}, err
+	}
+	if err := c.requireCurrentAdoption(ctx, target); err != nil {
+		return serviceImportScan{}, err
+	}
+	if len(scan.Findings) > 0 {
+		if err := scan.appendReport(dir); err != nil {
+			return serviceImportScan{}, err
+		}
+	}
+	return scan, scan.save(dir)
+}
+
+// appendReport publishes an immutable continuation. A crash before the scan
+// is saved can only replace this same report, never append it a second time.
+func (scan serviceImportScan) appendReport(dir string) error {
+	file, err := os.CreateTemp(dir, ".import-report-")
+	if err != nil {
+		return err
+	}
+	out := &capWriter{f: file, limit: maxCheckLogBytes}
+	fmt.Fprintln(out)
+	if err := errors.Join(scan.report(out), out.err, file.Sync(), file.Close()); err != nil {
+		return fmt.Errorf("save service import report: %w", err)
+	}
+	return os.Rename(file.Name(), filepath.Join(dir, importReportFile))
+}

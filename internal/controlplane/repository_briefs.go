@@ -224,7 +224,7 @@ func (c *ControlPlane) briefNextAction(
 	if !c.adoptionAllowsBriefStart(adoption) {
 		return "none"
 	}
-	if delivery == nil || (adoption.NextAction == "review_service_imports" && delivery.State == "queued") {
+	if delivery == nil || (adoption.NextAction == "review_service_imports" && delivery.State != "sending") {
 		return "start"
 	}
 	if adoption.Repository.Commit != nil && delivery.Commit != *adoption.Repository.Commit {

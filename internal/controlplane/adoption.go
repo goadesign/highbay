@@ -48,6 +48,9 @@ type (
 	savedAdoption struct {
 		Baseline       *genhighbay.BaselineCheck `json:"baseline,omitempty"`
 		BaselineTarget adoptionTarget            `json:"baseline_target"`
+		// ImportScan distinguishes an older pass from an inspected module,
+		// including a module that has no generated inventory.
+		ImportScan importScanOutcome `json:"import_scan,omitempty"`
 		// ServiceImports summarizes the check output for Discover.
 		ServiceImports *genhighbay.ServiceImportReview `json:"service_imports,omitempty"`
 		// ImportDecision comes from the accepted request, never a second saved copy.
@@ -321,7 +324,7 @@ func workspaceAdoption(
 	case insp.Class == repoclass.ClassNew:
 		readiness = "write_request"
 	case !insp.Class.IsGo() || target.Commit == "":
-	case baseline == nil || saved.BaselineTarget != target:
+	case baseline == nil || saved.BaselineTarget != target || saved.needsImportScan():
 		readiness = "run_baseline"
 	default:
 		switch baseline.State {

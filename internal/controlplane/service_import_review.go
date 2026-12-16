@@ -21,11 +21,12 @@ import (
 // the exact evidence, including the identities that a later build must match.
 func (c *ControlPlane) saveCheckedAdoption(saved savedAdoption) error {
 	if saved.Baseline.State == "passed" {
-		findings, err := c.checkedServiceImports(saved.Baseline.OpID)
+		scan, err := c.baselineImports(saved)
 		if err != nil {
 			return err
 		}
-		saved.ServiceImports = serviceImportSummary(findings)
+		saved.ImportScan = scan.Outcome
+		saved.ServiceImports = serviceImportSummary(scan.Findings)
 	}
 	return c.cards.saveAdoption(saved)
 }

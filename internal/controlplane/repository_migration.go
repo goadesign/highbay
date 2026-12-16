@@ -329,7 +329,7 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 	if err != nil {
 		return nil, err
 	}
-	if saved.Baseline == nil || saved.Baseline.State != "passed" {
+	if saved.Baseline == nil || saved.Baseline.State != "passed" || saved.needsImportScan() {
 		return result, nil
 	}
 	if saved.BaselineTarget != migration.Target {
