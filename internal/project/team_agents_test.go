@@ -918,7 +918,7 @@ func TestInstalledLaunchArgsFlowIntoManagedTerminals(t *testing.T) {
 
 	byRole := map[string]hc.RunRequest{}
 	for _, run := range fakes.core.runs {
-		byRole[run.Labels[labelRole]] = run
+		byRole[run.Labels[labelRole]] = run.RunRequest
 	}
 	assert.Equal(t, []string{"/bin/codex", "--no-daemon", "--"}, byRole["guide"].Argv[:3])
 	assert.Equal(t, []string{"/bin/codex", "--no-daemon", "--"}, byRole["builder"].Argv[:3])

@@ -722,20 +722,6 @@ func checkFirstBriefInBrowser(t *testing.T) {
 	var firstTerminal atomic.Pointer[string]
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/__test/architect-terminal" {
-			// The fixture reports as the managed Architect, whose relay names
-			// the terminal Herdr runs it in (HC_TERMINAL_ID) on each call. A
-			// restart replaces that terminal, so the fixture asks when it reports.
-			terminals, err := server.listRoleTerminals(r.Context(), core, "guide")
-			if err != nil || len(terminals) != 1 {
-				http.Error(w, "expected one live managed Architect", http.StatusConflict)
-				return
-			}
-			if _, err := io.WriteString(w, terminals[0].Address); err != nil {
-				t.Errorf("write the Architect's terminal: %v", err)
-			}
-			return
-		}
 		if r.Method != http.MethodPost || r.URL.Path != "/__test/finish-first-agent-turn" {
 			upstream.ServeHTTP(w, r)
 			return

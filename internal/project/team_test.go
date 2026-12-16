@@ -34,7 +34,7 @@ type (
 		// next numbers the next terminal Run creates.
 		next int
 		// runs, labels, kills and removes record the calls.
-		runs    []hc.RunRequest
+		runs    []fakeLaunch
 		labels  []string
 		kills   []string
 		removes []string
@@ -56,6 +56,12 @@ type (
 		attaches []hc.AttachRequest
 		// now stamps new terminals.
 		now func() time.Time
+	}
+
+	// fakeLaunch keeps the request alongside the address returned from Run.
+	fakeLaunch struct {
+		hc.RunRequest
+		address string
 	}
 
 	// fakeStream stands in for one viewer's stream to a terminal.
@@ -303,7 +309,7 @@ func (f *fakeCore) Run(_ context.Context, req hc.RunRequest) (hc.Terminal, error
 		Address: "t" + strconv.Itoa(f.next), Labels: maps.Clone(req.Labels), Argv: req.Argv, Cwd: req.Cwd,
 		State: hc.StateLive, PID: uint32(1000 + f.next), CreatedMS: uint64(f.now().UnixMilli()),
 	}
-	f.runs = append(f.runs, req)
+	f.runs = append(f.runs, fakeLaunch{RunRequest: req, address: terminal.Address})
 	f.terminals[terminal.Address] = terminal
 	f.updates <- hc.Event{Terminal: terminal.Address, Change: hc.Created{Terminal: terminal}}
 	return terminal, nil

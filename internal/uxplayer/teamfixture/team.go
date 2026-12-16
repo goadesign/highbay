@@ -23,7 +23,7 @@ type (
 	// Team carries the terminal and conversation events of one isolated project.
 	Team struct {
 		mu            sync.Mutex
-		terms         map[string]hc.Terminal
+		terms         map[string]fixtureTerminal
 		members       map[string]*genchorus.Agent
 		posts         map[string][]*genchorus.Message
 		positions     map[string]map[string]int
@@ -32,6 +32,12 @@ type (
 		chorusChanged chan struct{}
 		next          int
 		version       uint64
+	}
+
+	// fixtureTerminal retains the program ID delivered in this terminal's launch environment.
+	fixtureTerminal struct {
+		hc.Terminal
+		program string
 	}
 
 	// Observation records a label or addressed post at the external boundary.
@@ -47,7 +53,7 @@ type (
 // New creates independent in-memory effects for the project server.
 func New() *Team {
 	return &Team{
-		terms: make(map[string]hc.Terminal), members: make(map[string]*genchorus.Agent),
+		terms: make(map[string]fixtureTerminal), members: make(map[string]*genchorus.Agent),
 		posts: make(map[string][]*genchorus.Message), positions: make(map[string]map[string]int),
 		termsChanged: make(chan struct{}), chorusChanged: make(chan struct{}),
 	}
@@ -109,10 +115,32 @@ func (t *Team) Terminal(handle string) (hc.Terminal, bool) {
 	defer t.mu.Unlock()
 	for _, term := range t.terms {
 		if term.Labels["chorus.handle"] == handle && term.State == hc.StateLive {
-			return term, true
+			return term.Terminal, true
 		}
 	}
 	return hc.Terminal{}, false
+}
+
+// ManagedLaunch returns the address and program ID the fixture received for
+// the participant's live managed launch. Scripted clients keep that pair
+// for their lifetime, so a client from before a restart remains identifiable.
+func (t *Team) ManagedLaunch(handle string) (address, program string, err error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, term := range t.terms {
+		if term.Labels["chorus.handle"] != handle ||
+			term.Labels["highbay.managed"] != "true" || term.State != hc.StateLive {
+			continue
+		}
+		if address != "" {
+			return "", "", fmt.Errorf("multiple live managed launches for %s", handle)
+		}
+		address, program = term.Address, term.program
+	}
+	if program == "" {
+		return "", "", fmt.Errorf("no live managed launch with a program ID for %s", handle)
+	}
+	return address, program, nil
 }
 
 // EndTerminal publishes a normal exit without removing the terminal record.
