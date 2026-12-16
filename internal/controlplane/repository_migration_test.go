@@ -75,7 +75,13 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	// review must still allow a separate migration on the observed branch.
 	inspected := repoclass.Inspection{GitRoot: repo, Class: repoclass.ClassGoaGoldenPath}
 	target := adoptionTarget{Class: inspected.Class, Directory: repo, Commit: commit}
-	review := &genhighbay.WorkspaceAdoption{NextAction: "review_service_imports"}
+	review := &genhighbay.WorkspaceAdoption{NextAction: "review_service_imports", ServiceImports: &genhighbay.ServiceImportReview{
+		Total: 1, Groups: []*genhighbay.ServiceImportGroup{{
+			Policy: "Imports of shared module or design packages", Count: 1, File: "services/orders/order.go",
+			Detail: "imports module package example.com/shop/shared outside this service's directory and generated contract",
+		}},
+		Migration: genhighbay.NewBoundaryMigrationAvailable(&genhighbay.MigrationAvailable{}),
+	}}
 	delivery := queuedRepositoryDelivery(commit, request.Service)
 	delivery.Strategy = request.Strategy
 	require.NoError(t, cp.admitRepositoryStrategy(user, inspected, target, review, delivery))
