@@ -157,6 +157,157 @@ func Callback() func() (*embedded, error) { return nil }
 	}
 }
 
+// TestSharedScalarContracts checks the same imports from design, runtime and
+// test code. The slice and whole-system checks must agree without loading a
+// compiler or running any of the imported code.
+func TestSharedScalarContracts(t *testing.T) {
+	t.Parallel()
+	const module = "example.org/shop"
+	dir := t.TempDir()
+	inventory := Inventory{"cart": {ServiceLocation: HighbayServiceLocation("cart")}}
+	writeFixture(t, dir, "go.mod", "module "+module+"\n\ngo 1.24\n")
+	writeFixture(t, dir, "internal/size/unit.go", "package size\nconst Limit = 4 * 1024\n")
+	writeFixture(t, dir, "status/values.go", `package status
+type Code string
+type Name = Code
+const (
+	Ready Code = "ready"
+	Busy Name = "busy"
+)
+type Level uint8
+const (
+	Low Level = iota
+	High
+)
+func (c Code) Known() bool {
+	switch c {
+	case Ready, Busy:
+		return true
+	default:
+		return false
+	}
+}
+`)
+	writeFixture(t, dir, "status/rules.go", `package status
+import text "strings"
+func Pending(s string) bool { return text.HasPrefix(s, "pending-") || s == string(Busy) }
+func InRange(n Level) bool { return Low <= n && n <= High }
+`)
+	writeFixture(t, dir, "status/rules_test.go", "package status_test\nimport _ \"net/http\"\n")
+	const useStatus = "\nimport \"" + module + "/status\"\n"
+	writeFixture(t, dir, "services/cart/design/design.go", "package design"+useStatus+"const Default = string(status.Ready)")
+	writeFixture(t, dir, "services/cart/cart.go", "package cart"+useStatus+"func Ready(c status.Code) bool { return c.Known() }")
+	writeFixture(t, dir, "services/cart/cart_test.go", "package cart_test"+useStatus+"const Expected = status.Busy")
+	writeFixture(t, dir, "services/cart/limits.go", "package cart\nimport \""+module+"/internal/size\"\nconst Max = size.Limit\n")
+	findings, err := CheckService(t.Context(), dir, os.Environ(), inventory, "cart", nil, nil)
+	require.NoError(t, err)
+	require.Empty(t, findings)
+
+	// Reinspect a new snapshot. One incompatible production file closes
+	// the package even on platforms where Go would skip that file.
+	writeFixture(t, dir, "status/state_plan9.go", "package status\nvar Current Code\n")
+	findings, err = Check(t.Context(), dir, inventory, nil, nil)
+	require.NoError(t, err)
+	require.Len(t, findings, 3)
+	for _, f := range findings {
+		assert.Equal(t, "imports module package "+module+"/status outside this service's directory and generated contract", f.Message)
+	}
+}
+
+// TestSharedScalarExclusions keeps normal import findings for code that a
+// constant declaration alone cannot make shareable.
+func TestSharedScalarExclusions(t *testing.T) {
+	t.Parallel()
+	const module = "example.org/shop"
+	const values = "package values\nconst Key = 1\n"
+	dir := t.TempDir()
+	writeFixture(t, dir, "go.mod", "module "+module+"\n\ngo 1.24\n\nrequire "+module+"/separate v1.0.0\n")
+	writeFixture(t, dir, "nested/go.mod", "module example.org/nested\n")
+	inventory := Inventory{
+		"cart":  {ServiceLocation: HighbayServiceLocation("cart")},
+		"stock": {ServiceLocation: ServiceLocation{Composition: ProjectServiceWithoutCommand, Implementation: "internal/stock"}},
+	}
+	var imports strings.Builder
+	imports.WriteString("package cart\nimport (\n")
+	var want []string
+	for _, tc := range []struct{ dir, file, source string }{
+		{"empty", "main.go", "package values\ntype Key string"},
+		{"blank", "main.go", "package values\nconst _ = 1"},
+		{"state", "main.go", values + "var local int"},
+		{"body", "main.go", values + "const N = len([1]func(){func() { println(Key) }})"},
+		{"tagged", "extra.go", "//go:build unusual\n\npackage values\nfunc init() {}"},
+		{"imported", "extra.go", "package values\nimport _ \"net/http\""},
+		{"embedded", "extra.go", "package values\nimport _ \"embed\"\n//go:embed data.txt\nvar data string"},
+		{"wrongtype", "main.go", values + "type Data = []byte"},
+		{"shadow", "main.go", values + "type bool string\nfunc Value(s string) bool { return bool(s) }"},
+		{"nonpredicate", "main.go", values + "func Value() int { return Key }"},
+		{"sideeffect", "main.go", values + "func Valid(n int) bool { println(n); return true }"},
+		{"method", "main.go", values + "type ID int\nfunc (id ID) Same(n int) bool { return int(id)==n }"},
+		{"helper", "main.go", values + "func Match(n int) bool { return Match(n) }"},
+		{"compute", "extra.go", "package values\nimport \"strings\"\nfunc Match(s string) bool { return strings.Compare(s, \"ok\") == 0 }"},
+		{"foreign", "other.s", ""},
+		{"nested/sub", "", ""},
+		{"internal/testdata/ids", "", ""},
+		{"_private", "", ""},
+		{"separate", "", ""},
+		{"internal/stock", "", ""},
+		{"internal/STOCK/nested", "", ""},
+		{"gen/stock", "", ""},
+		{"design/ids", "", ""},
+		{"diagram/model", "", ""},
+	} {
+		writeFixture(t, dir, tc.dir+"/main.go", values)
+		if tc.file != "" {
+			writeFixture(t, dir, tc.dir+"/"+tc.file, tc.source)
+		}
+		imports.WriteString("_ \"" + module + "/" + tc.dir + "\"\n")
+		want = append(want, module+"/"+tc.dir)
+	}
+	writeFixture(t, dir, "services/cart/cart.go", imports.String()+")\n")
+	findings, err := Check(t.Context(), dir, inventory, nil, nil)
+	require.NoError(t, err)
+	assert.Len(t, findings, len(want))
+	for _, target := range want {
+		assert.Condition(t, func() bool {
+			for _, f := range findings {
+				if strings.Contains(f.Message, target) {
+					return true
+				}
+			}
+			return false
+		}, "missing import finding for %s", target)
+	}
+}
+
+// TestSharedSourceInspectionErrors distinguishes an unreadable source tree
+// from a readable package whose declarations do not qualify for sharing.
+func TestSharedSourceInspectionErrors(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeFixture(t, dir, "go.mod", "module example.org/shop\n\ngo 1.24\n")
+	for _, name := range []string{"ordinary/sub", "manifest", "source", "syntax"} {
+		writeFixture(t, dir, name+"/main.go", "package values\nconst Key = 1\n")
+	}
+	require.NoError(t, os.Symlink("ordinary", filepath.Join(dir, "linked")))
+	require.NoError(t, os.Symlink("../go.mod", filepath.Join(dir, "manifest/go.mod")))
+	require.NoError(t, os.Symlink("main.go", filepath.Join(dir, "source/other.go")))
+	writeFixture(t, dir, "syntax/other.go", "package values\nfunc")
+	inventory := Inventory{"cart": {ServiceLocation: HighbayServiceLocation("cart")}}
+	for _, tc := range []struct{ pkg, reason string }{
+		{"linked/sub", "linked is a symbolic link"},
+		{"manifest", "manifest/go.mod must be a regular file"},
+		{"source", "source/other.go must be a regular file"},
+		{"syntax", "syntax/other.go contains invalid Go syntax"},
+	} {
+		t.Run(tc.pkg, func(t *testing.T) {
+			writeFixture(t, dir, "services/cart/cart.go", "package cart\nimport _ \"example.org/shop/"+tc.pkg+"\"")
+			_, err := Check(t.Context(), dir, inventory, nil, nil)
+			require.ErrorContains(t, err, tc.reason)
+			assert.NotContains(t, err.Error(), dir)
+		})
+	}
+}
+
 // TestCheckAllServiceSource includes imports that Go skips in a normal build
 // and packages which a handwritten file could use to bypass the service boundary.
 func TestCheckAllServiceSource(t *testing.T) {

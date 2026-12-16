@@ -30,6 +30,10 @@ type (
 	moduleImports struct {
 		main  string
 		local map[string]string
+		// reserved excludes service and module roots even on case-insensitive volumes.
+		reserved map[string]bool
+		// shared records the eligibility of each referenced package for this check.
+		shared map[string]bool
 		// services resolves actual package roots to their logical service key.
 		services map[string]string
 		// commands associates an exact project-owned command package with a service.
@@ -109,18 +113,31 @@ func readModuleImports(root *os.Root, inventory Inventory) (moduleImports, error
 	}
 	modules := moduleImports{
 		main: manifest.Module.Mod.Path, local: make(map[string]string),
+		reserved: make(map[string]bool),
+		shared:   make(map[string]bool),
 		services: make(map[string]string, len(inventory)),
 		commands: make(map[string]string),
 	}
 	for key, service := range inventory {
 		modules.services[service.Implementation] = key
+		modules.reserved[strings.ToLower(service.Implementation)] = true
 		if service.Composition == ProjectComposition {
 			modules.commands[service.Command] = key
+			modules.reserved[strings.ToLower(service.Command)] = true
+		}
+	}
+	for _, r := range manifest.Require {
+		if rel, ok := strings.CutPrefix(r.Mod.Path, modules.main+"/"); ok {
+			modules.reserved[strings.ToLower(rel)] = true
 		}
 	}
 	for _, r := range manifest.Replace {
+		if rel, ok := strings.CutPrefix(r.Old.Path, modules.main+"/"); ok {
+			modules.reserved[strings.ToLower(rel)] = true
+		}
 		if dir, inside := gomod.LocalReplacementDir(r.New.Path); r.New.Version == "" && inside {
 			modules.local[r.Old.Path] = dir
+			modules.reserved[strings.ToLower(dir)] = true
 		}
 	}
 	return modules, nil
@@ -307,9 +324,9 @@ func checkServiceSource(root *os.Root, modules moduleImports, name string, inven
 		if err != nil {
 			return nil, fmt.Errorf("read import in %s: %w", name, err)
 		}
-		rule, msg, err := checkImport(imported, modules, key, local, service, scope)
+		rule, msg, err := modules.checkImport(root, imported, key, local, service, scope)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("inspect %s imported by %s: %w", imported, name, err)
 		}
 		if rule != "" {
 			issue := SourceIssue{Rule: rule, Service: key, File: name, Imported: imported}
@@ -319,11 +336,10 @@ func checkServiceSource(root *os.Root, modules moduleImports, name string, inven
 	return findings, nil
 }
 
-// checkImport enforces one dependency at its authored source. Business files
-// can reach only their own service tree and exact generated contract packages.
-// It returns the refused rule and its explanation, or an empty rule.
-func checkImport(
-	imported string, modules moduleImports, key, local string, service Service, scope importScope,
+// checkImport checks service and generated boundaries before considering
+// whether an otherwise unrelated package contains shareable scalar constants.
+func (modules moduleImports) checkImport(
+	root *os.Root, imported, key, local string, service Service, scope importScope,
 ) (SourceRule, string, error) {
 	dependency, relative := modules.directory(imported)
 	if relative {
@@ -353,6 +369,9 @@ func checkImport(
 		default:
 			if scope == projectWiringScope {
 				return "", "", nil
+			}
+			if shared, err := modules.sharedContract(root, dependency); err != nil || shared {
+				return "", "", err
 			}
 			return RuleModulePackage, fmt.Sprintf("imports module package %s outside this service's directory and generated contract", imported), nil
 		}

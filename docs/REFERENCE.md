@@ -2406,7 +2406,7 @@ proposal and its saved revision.
 
 | Refusal | When |
 | --- | --- |
-| `unprocessable` (`422`) | The project folder has no `go.mod` or was replaced; a draft file is not valid UTF-8 or cannot be parsed as Go; a Go file imports a package of the project that the draft does not hold (`…: imports <package>, which the draft does not hold: of the project's packages, a design imports only those under design/, services/*/design/ or diagram/, outside hidden, vendor and testdata folders and nested modules`); or `.highbay-draft` is a link or a file, not a folder. |
+| `unprocessable` (`422`) | The project folder has no `go.mod` or was replaced, a draft file is not valid UTF-8 or cannot be parsed as Go, or `.highbay-draft` is a link or a file. |
 | `not_implemented` (`501`) | Starting the draft would create the adopted project's first `eval/` module, and the running Highbay has no exact published version to pin. Follow the [starter generation recovery](#init_project), then call `refresh_story` again. |
 | `unavailable` (`503`) | The server is stopping. |
 
@@ -2817,14 +2817,14 @@ retained cache directory. Projects keep separate caches.
 
 #### The import check
 
-In a system, each service reaches another only through the client package
-that generation writes for their C4 relationship. Highbay checks this on
-every slice's `check_project` (that service's code) and before every
-verification and live start of a build (all services), against the base
-commit's `gen/highbay_imports.json`. Each rule produces a finding that names
-the package and file:
+In a system, each service calls another through the client package that
+generation writes for their C4 relationship. Each slice's `check_project`
+checks imports across all services and client types and mocks for the
+assigned service. Before verification or live start of a build, Highbay
+checks all services and clients. It uses the base commit's
+`gen/highbay_imports.json` to identify the packages each service can import.
 
-| Code under `services/<svc>/` that | Finding |
+| Service code that | Finding |
 | --- | --- |
 | Belongs to no service of the design | `package belongs to a service absent from the system design` |
 | Sits directly in `clients/` | `client source must belong to a declared client package` |
@@ -2833,12 +2833,38 @@ the package and file:
 | Imports another service's packages | `imports <package> from another service. Call it through services/<svc>/clients` |
 | Imports a design package (`design/`, `diagram/`, `services/*/design/`) outside design code | `imports authored design package <package>. Runtime code uses the generated contract` |
 | Imports generated code outside the service's own contract and its shared types (the service's `cmd/<svc>` and its generated clients may) | `imports generated package <package> outside this service's contract. Use a declared client` |
-| Imports any other package of the module outside the service | `imports module package <package> outside this service's directory and generated contract` |
+| Imports another main-module package outside the service that does not qualify for [shared constants](#shared-constants), except in a project-owned command | `imports module package <package> outside this service's directory and generated contract` |
 | Imports a service, design or generated package from a `testdata`, `vendor`, hidden or `_`-prefixed folder | `imports <package> from a directory intended for fixtures or ignored source` |
 | Imports `goa.design/pulse` directly (outside the generated wiring) | `imports <package> directly. Use the service's generated Pulse client` |
 | Has a client whose exported signatures use generated types | `exposes generated type <type>. Define the client-facing type in this package` |
 | Has an external client's mock that no longer matches its `client.go` | `external client mock is outdated. Run generate_code before checking again` |
 | Declares a client whose package is missing | `declared client package is missing` |
+
+##### Shared constants
+
+A service's design, implementation and tests can import the same package of
+enum values or other constants. For example, define `type Status string` and
+`const Ready Status = "ready"` in `internal/status`. Both the design and the
+service can use `status.Ready`. The package name has no special meaning.
+
+Keep the package in the main module, outside service and command directories,
+`design/`, `diagram/`, `gen/`, `eval/`, nested modules and replacements.
+Highbay excludes hidden, `_`-prefixed, `vendor` and `testdata` directories.
+
+The package must declare at least one named constant. It can also define
+scalar types and aliases (strings, numbers and booleans) and functions that
+test one scalar value and return `bool`. A method's receiver counts as that
+value. These tests can use comparisons, boolean expressions, scalar
+conversions, `if`, `switch` and `return`. The only allowed import is
+`strings` for `HasPrefix`, `HasSuffix`, `Contains`, `ContainsAny`,
+`ContainsRune` or `EqualFold`.
+
+Highbay checks every production file, including files selected by other
+platforms or build tags. It skips the shared package's `*_test.go` files.
+Package variables, `init` functions, native code or other helpers disqualify
+the package. If a directory in the package path or a build input is a symbolic
+link, or if a Go file fails to parse, Highbay stops inspection and names the
+path to fix.
 
 #### `update_dependencies`
 
@@ -3554,12 +3580,17 @@ numbered build, Highbay switches its copy to its branch (first committing any
 uncommitted files left on an earlier build branch of that role onto that
 earlier branch with `Left uncommitted when change <id> started`). Highbay
 includes project files in `eval/gen/` in that commit. It leaves ignored files
-out of Git. If switching branches would overwrite one, or the index holds
-unresolved or staged changes in `eval/gen/`, Highbay stops and names a path.
-Save the staged work, resolve the conflict or move the ignored file before
-reading the assignment again. Highbay commits accepted tests on
-`highbay/tests-<n>`. Deleting a working copy loses only uncommitted work.
-The next build recreates the folder.
+out of Git and stops if switching would overwrite one there. Before saving the
+Tester's work, Highbay restores its generated guide, Story table and pending
+publication record from the earlier branch.
+
+If you stage a project file and then edit it again, the staged version can
+differ from both the last commit and the files Highbay would record. Highbay
+keeps that staged version, names a path and stops before moving the branch.
+Save the staged work, resolve any conflict or move the ignored file before
+reading the assignment again. Highbay applies the same check when recording
+accepted tests on `highbay/tests-<n>`. Deleting a working copy loses only
+uncommitted work. The next build recreates the folder.
 
 A project has one open numbered build. The owner can add one or more ready
 agreements to it by sending the latest accepted target ID. A new target stays
@@ -3894,7 +3925,7 @@ Private checks contribute only a general reason.
 | Refusal | When |
 | --- | --- |
 | `copy_off_branch` (`409`) | The working copy has a Git operation in progress, holds uncommitted files Highbay will not move, or could not be rebased onto a new base commit without conflict; the message names the step, such as committing the service's changes or running `git rebase`. |
-| `working_copy_busy` (`409`) | Another operation is using the working copy, its files changed while Highbay moved it, or a new build started. |
+| `working_copy_busy` (`409`) | Another operation is using the working copy, its files or checked-out commit changed while Highbay switched branches, or a new build started. |
 | `working_folder_missing` (`409`) | The working folder is missing or not a directory. |
 
 ### `get_test_writer_assignment`
