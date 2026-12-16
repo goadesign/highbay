@@ -89036,7 +89036,7 @@ func (registryDeclarations) field4452() *genregistry.ToolFieldMetadata {
 
 // schema4453 constructs one generated schema declaration.
 func (declarations registryDeclarations) schema4453() *genregistry.ToolSchema {
-	registryText1 := "Read the isolated folder, branch, and failed baseline for your repair. Use the baseline operation ID with read_check_output before editing."
+	registryText1 := "Read your repair folder, branch, starting evidence, and check progress. During preparation or a check, Highbay waits up to 30 seconds before returning the current progress."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.get_test_repair_assignment",
 		Description:            &registryText1,
@@ -89047,16 +89047,16 @@ func (declarations registryDeclarations) schema4453() *genregistry.ToolSchema {
 			Kind:  "service",
 			Title: "Get Test Repair Assignment",
 			Search: &genregistry.ToolSearchDocument{
-				Length: 31,
-				Terms:  map[string]int{"and": 1, "assignment": 2, "baseline": 2, "before": 1, "branch": 1, "check": 1, "editing": 1, "failed": 1, "folder": 1, "for": 1, "get": 2, "highbay": 1, "id": 1, "isolated": 1, "operation": 1, "output": 1, "read": 2, "repair": 3, "test": 2, "the": 2, "use": 1, "with": 1, "your": 1},
+				Length: 35,
+				Terms:  map[string]int{"30": 1, "a": 1, "and": 1, "assignment": 2, "before": 1, "branch": 1, "check": 2, "current": 1, "during": 1, "evidence": 1, "folder": 1, "get": 2, "highbay": 2, "or": 1, "preparation": 1, "progress": 2, "read": 1, "repair": 3, "returning": 1, "seconds": 1, "starting": 1, "test": 2, "the": 1, "to": 1, "up": 1, "waits": 1, "your": 1},
 			},
 			RequiresUI: false,
 			TextOnly: &genregistry.TextOnlyToolContract{
 				ExecutionSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
-				Description:     "Read the isolated folder, branch, and failed baseline for your repair. Use the baseline operation ID with read_check_output before editing.",
+				Description:     "Read your repair folder, branch, starting evidence, and check progress. During preparation or a check, Highbay waits up to 30 seconds before returning the current progress.",
 				Search: &genregistry.ToolSearchDocument{
-					Length: 31,
-					Terms:  map[string]int{"and": 1, "assignment": 2, "baseline": 2, "before": 1, "branch": 1, "check": 1, "editing": 1, "failed": 1, "folder": 1, "for": 1, "get": 2, "highbay": 1, "id": 1, "isolated": 1, "operation": 1, "output": 1, "read": 2, "repair": 3, "test": 2, "the": 2, "use": 1, "with": 1, "your": 1},
+					Length: 35,
+					Terms:  map[string]int{"30": 1, "a": 1, "and": 1, "assignment": 2, "before": 1, "branch": 1, "check": 2, "current": 1, "during": 1, "evidence": 1, "folder": 1, "get": 2, "highbay": 2, "or": 1, "preparation": 1, "progress": 2, "read": 1, "repair": 3, "returning": 1, "seconds": 1, "starting": 1, "test": 2, "the": 1, "to": 1, "up": 1, "waits": 1, "your": 1},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
 				Payload:       declarations.metadata4486(),
