@@ -37,7 +37,8 @@ export function EditorSuggestions({ open, editor, onDismiss, list, children }: {
   list: React.ReactElement;
   children: React.ReactElement;
 }) {
-  const portalContainer = useDialogPortalContainer();
+  const dialog = useDialogPortalContainer();
+  const portalContainer = dialog ?? editor.current?.ownerDocument.body;
   return (
     <Primitive.Root open={open} onOpenChange={(next) => { if (!next) onDismiss(); }}>
       <Primitive.Anchor asChild>{children}</Primitive.Anchor>

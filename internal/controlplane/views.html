@@ -44564,7 +44564,7 @@ children
 ] });
 }
 function EditorSuggestions({ open: open2, editor, onDismiss, list: list2, children }) {
-let portalContainer = useDialogPortalContainer();
+let portalContainer = useDialogPortalContainer() ?? editor.current?.ownerDocument.body;
 return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(dist_exports6.Root, { open: open2, onOpenChange: (next) => {
 next || onDismiss();
 }, children: [

@@ -10545,6 +10545,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const prevGlobals = {
     window: globalThis.window,
     document: globalThis.document,
+    CustomEvent: globalThis.CustomEvent,
     HTMLElement: globalThis.HTMLElement,
     HTMLFormElement: globalThis.HTMLFormElement,
     HTMLTextAreaElement: globalThis.HTMLTextAreaElement,
@@ -10565,6 +10566,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const domGlobals = {
     window: dom.window,
     document: dom.window.document,
+    CustomEvent: dom.window.CustomEvent,
     HTMLElement: dom.window.HTMLElement,
     HTMLFormElement: dom.window.HTMLFormElement,
     HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
