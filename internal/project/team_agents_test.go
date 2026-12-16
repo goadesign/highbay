@@ -73,7 +73,9 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 		role := teamRole{Role: want.role, Handle: handle, Folder: want.folder}
 		assert.Equal(t, []string{want.program, "--", roleFirstMessage(role, record.Team)}, run.Argv)
 		assert.Equal(t, &hc.Size{Cols: 100, Rows: 32}, run.Size)
-		assert.Equal(t, map[string]string{"LOGIN": "yes"}, run.Env)
+		assert.Len(t, run.Env, 2)
+		assert.Equal(t, "yes", run.Env["LOGIN"])
+		assert.True(t, validManagedProgramID(run.Env[ManagedProgramEnv]))
 		assert.True(t, run.NoParent && run.OutliveParent && run.NoNotify, "an agent's terminal has no parent and outlives the server")
 	}
 	assert.Len(t, fakes.trust, 2, "trust is prepared for each agent about to start")
@@ -822,6 +824,64 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Empty(t, orphanState.Dir)
 	})
 
+	t.Run("indeterminate restart leaves an ended Skeptic offline", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
+			return controlplane.TeamAssignments{SkepticHasWork: true}, nil
+		})
+		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		skeptic := roleOf(t, server, "skeptic")
+		server.team.observed.chorusRead(&genchorus.SwarmView{
+			Agents: []*genchorus.Agent{{Handle: skeptic.Handle, LastSeenUnix: server.now().Unix()}},
+		}, true)
+
+		fakes.core.runErr = hc.ErrClosed
+		user := userContext(server.state)
+		assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, "skeptic", nil)))
+		fakes.core.runErr = nil
+		observeCore(t, server, fakes)
+
+		stopped := roleOf(t, server, "skeptic")
+		assert.Equal(t, genhighbay.RoleAvailability("stopped"), stopped.Availability)
+		assert.Equal(t, "not_started", stopped.State)
+		require.NoError(t, server.EnsureSkeptic(t.Context()))
+		terminal, restarted := fakes.core.record("t2")
+		require.True(t, restarted, "stale Chorus presence must not prevent a new Skeptic")
+		program := fakes.core.runs[1].Env[ManagedProgramEnv]
+		require.True(t, validManagedProgramID(program))
+		report := func(program, headline string) error {
+			return server.RecordRoleProgress("skeptic", skeptic.Handle, program, terminal.Address,
+				&genhighbay.TeamRoleProgress{Stage: "designing", Headline: headline}, nil)
+		}
+		require.NoError(t, report(program, "Reading the design"))
+		terminal, err := fakes.core.Label(t.Context(), terminal.Address, map[string]string{labelManaged: ""})
+		require.NoError(t, err)
+		observeCore(t, server, fakes)
+		server.reconcileObservedManagedTerminals(t.Context(), fakes.core, hc.Event{
+			Terminal: terminal.Address, Change: hc.LabelsChanged{Labels: terminal.Labels, Record: &terminal},
+		}, server.state.Record.ID)
+		assert.Empty(t, server.state.managedTerminalBindings(), "the user-owned terminal is no longer a managed binding")
+		require.NoError(t, report(program, "Continuing in the user-owned terminal"))
+		caller := controlplane.Principal{
+			Kind: controlplane.CallerSkeptic, CallerID: skeptic.Handle, Terminal: terminal.Address,
+		}
+		_, err = fakes.core.Label(t.Context(), terminal.Address, map[string]string{"chorus.handle": ""})
+		require.NoError(t, err)
+		observeCore(t, server, fakes)
+		assert.Nil(t, server.RecordRoleActivity(t.Context(), caller, "", "Unassigned terminal", nil))
+		_, err = fakes.core.Label(t.Context(), terminal.Address, map[string]string{"chorus.handle": skeptic.Handle})
+		require.NoError(t, err)
+		observeCore(t, server, fakes)
+
+		finish := server.RecordRoleActivity(t.Context(), caller, "", "Reviewing the design", nil)
+		require.NotNil(t, finish, "the freshly started user-owned Skeptic can report")
+		finish(true, "", "")
+		require.NoError(t, report("", "Reviewing from the new session"))
+		assert.Error(t, report(program, "Reporting from the previous session"))
+		caller.Program = program
+		assert.Nil(t, server.RecordRoleActivity(t.Context(), caller, "", "Previous work", nil))
+	})
+
 	t.Run("falls back to sole installed family and posts unread review notice in Chorus", func(t *testing.T) {
 		server, fakes := teamServer(t)
 		server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
@@ -916,7 +976,7 @@ func TestInstalledLaunchArgsFlowIntoManagedTerminals(t *testing.T) {
 
 	byRole := map[string]hc.RunRequest{}
 	for _, run := range fakes.core.runs {
-		byRole[run.Labels[labelRole]] = run
+		byRole[run.Labels[labelRole]] = run.RunRequest
 	}
 	assert.Equal(t, []string{"/bin/codex", "--no-daemon", "--"}, byRole["guide"].Argv[:3])
 	assert.Equal(t, []string{"/bin/codex", "--no-daemon", "--"}, byRole["builder"].Argv[:3])

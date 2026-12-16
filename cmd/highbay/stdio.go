@@ -47,6 +47,13 @@ import (
 )
 
 type (
+	// stdioProcess holds the identity inherited from the coding agent's
+	// terminal. A managed launch keeps its program ID across relay binds.
+	stdioProcess struct {
+		terminal       string
+		managedProgram string
+	}
+
 	// stdioSession is one coding agent's connection. Its role is fixed when
 	// stdio starts. Its relay is set on the first request that needs the
 	// running project and replaced when the server stops accepting it.
@@ -107,10 +114,8 @@ type (
 		// credential is the agent's bearer credential; it never leaves the
 		// Authorization header.
 		credential string
-		// program is the program_id this process attached with as the guide,
-		// sent on every call so the server can tell this session's reports
-		// from another session's. Empty for workers and for a guide Highbay
-		// started, which never attach.
+		// program identifies this session's attachment or managed launch,
+		// and stays fixed even if it connects again after a replacement.
 		program string
 		// http has no overall timeout: each request carries its own context.
 		http *http.Client
@@ -197,7 +202,11 @@ func runStdio(args []string, in io.Reader, out, diagnostics io.Writer, runtime p
 	if err != nil {
 		return err
 	}
-	session, err := newStdioSession(runtime, cwd, os.Getenv("HC_TERMINAL_ID"), diagnostics)
+	caller := stdioProcess{
+		terminal:       os.Getenv("HC_TERMINAL_ID"),
+		managedProgram: os.Getenv(project.ManagedProgramEnv),
+	}
+	session, err := newStdioSession(runtime, cwd, caller, diagnostics)
 	if err != nil {
 		return err
 	}
@@ -225,21 +234,40 @@ func runStdio(args []string, in io.Reader, out, diagnostics io.Writer, runtime p
 // newStdioSession derives the agent's role from the physical folder cwd and
 // prepares its binding and, for an interactive guide, offline discovery without
 // creating any project state.
-func newStdioSession(runtime projectRuntime, cwd, terminal string, diagnostics io.Writer) (*stdioSession, error) {
-	return newStdioSessionWithLineage(runtime, cwd, terminal, diagnostics, defaultStdioLineageInspector())
+func newStdioSession(
+	runtime projectRuntime, cwd string, caller stdioProcess, diagnostics io.Writer,
+) (*stdioSession, error) {
+	return newStdioSessionWithLineage(runtime, cwd, caller, diagnostics, defaultStdioLineageInspector())
 }
 
-// newStdioSessionWithLineage prepares a stdioSession using lineage to validate
-// whether an inherited HC_TERMINAL_ID belongs to a Highbay-managed guide terminal.
+// newStdioSessionWithLineage prepares a relay after checking whether a shared
+// process passed down someone else's terminal or managed launch ID.
 func newStdioSessionWithLineage(
-	runtime projectRuntime, cwd, terminal string, diagnostics io.Writer, lineage stdioLineageInspector,
+	runtime projectRuntime, cwd string, caller stdioProcess, diagnostics io.Writer, lineage stdioLineageInspector,
 ) (*stdioSession, error) {
 	physical, err := abspath.Eval(cwd)
 	if err != nil {
 		return nil, fmt.Errorf("resolve the working folder: %w", err)
 	}
 	role, folder := stdioWorkerRole(physical)
+	if caller.managedProgram != "" || role != controlplane.CallerGuide && caller.terminal != "" {
+		// The daemon's environment belongs to the session that started it, not
+		// to an individual conversation it now serves.
+		if _, shared := lineage.inspectLineage(context.Background()); shared {
+			caller = stdioProcess{}
+		}
+	}
+	terminal := caller.terminal
 	session := &stdioSession{role: role, terminal: terminal}
+	if role == controlplane.CallerGuide && caller.managedProgram != "" {
+		// A managed Architect never attempts to attach as an interactive
+		// Architect, even if its first call arrives after its replacement.
+		session.managed = true
+		session.bindManaged = func(ctx context.Context) (*stdioRelay, error) {
+			return bindStdioManagedGuide(ctx, runtime, physical, terminal, caller.managedProgram)
+		}
+		return session, nil
+	}
 	if role == controlplane.CallerGuide {
 		// One stdio process serves one coding-agent program: every attach it
 		// makes, including after the project server restarts, names it the same.
@@ -256,7 +284,7 @@ func newStdioSessionWithLineage(
 				return lineage.effectiveTerminal(ctx, terminal) != ""
 			}
 			session.bindManaged = func(ctx context.Context) (*stdioRelay, error) {
-				return bindStdioManagedGuide(ctx, runtime, physical, terminal)
+				return bindStdioManagedGuide(ctx, runtime, physical, terminal, "")
 			}
 		}
 		session.bind = func(ctx context.Context, client string) (*stdioRelay, guideReconnect, error) {
@@ -264,7 +292,7 @@ func newStdioSessionWithLineage(
 		}
 	} else {
 		session.bind = func(ctx context.Context, _ string) (*stdioRelay, guideReconnect, error) {
-			relay, err := bindStdioWorker(ctx, runtime, physical, role, folder)
+			relay, err := bindStdioWorker(ctx, runtime, physical, role, folder, caller.managedProgram)
 			return relay, nil, err
 		}
 	}

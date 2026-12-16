@@ -647,11 +647,12 @@ func (f *teamServiceFixture) BindAssignments(read AssignmentReader) {
 
 // RecordRoleActivity updates the fixture's role snapshot after a work step.
 func (f *teamServiceFixture) RecordRoleActivity(
-	role, callerID, program, changeID, activity string, _ *BuildIdentity,
+	_ context.Context, caller Principal, changeID, activity string, _ *BuildIdentity,
 ) func(bool, string, string) {
-	if f.replacedProgram != "" && program == f.replacedProgram {
+	if f.replacedProgram != "" && caller.Program == f.replacedProgram {
 		return nil
 	}
+	role, callerID := string(caller.Kind), caller.CallerID
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i, state := range f.snapshot.Roles {

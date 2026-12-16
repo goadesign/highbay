@@ -153,7 +153,7 @@ func failingBind(t *testing.T) func(context.Context, string) (*stdioRelay, guide
 func TestStdioDiscoveryCreatesNothing(t *testing.T) {
 	configRoot := t.TempDir()
 	dir := t.TempDir()
-	session, err := newStdioSession(testProjectRuntimeAt(configRoot), dir, "t42", io.Discard)
+	session, err := newStdioSession(testProjectRuntimeAt(configRoot), dir, stdioProcess{terminal: "t42"}, io.Discard)
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.CallerGuide, session.role)
 	session.bind = failingBind(t)
@@ -226,7 +226,7 @@ func TestStdioSelectsRoleFromPhysicalWorkingFolder(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), c.dir, "", io.Discard)
+			session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), c.dir, stdioProcess{}, io.Discard)
 			require.NoError(t, err)
 			assert.Equal(t, c.role, session.role)
 			assert.Equal(t, c.role == controlplane.CallerGuide, session.guideDiscovery != nil)
@@ -244,7 +244,7 @@ func TestStdioWorkerWithoutARunningProjectNeverBecomesAGuide(t *testing.T) {
 	discover := `{"jsonrpc":"2.0","id":7,"method":"tools/list"}`
 
 	// No operator storage: the copy belongs to no project.
-	session, err := newStdioSession(runtime, worker, "t42", io.Discard)
+	session, err := newStdioSession(runtime, worker, stdioProcess{terminal: "t42"}, io.Discard)
 	require.NoError(t, err)
 	reply := runStdioFrames(t, session, discover)["7"]
 	require.NotNil(t, reply.Error)
@@ -257,7 +257,7 @@ func TestStdioWorkerWithoutARunningProjectNeverBecomesAGuide(t *testing.T) {
 	root, err := runtime.operatorRoot(workspace)
 	require.NoError(t, err)
 	initializeTestProject(t, root, workspace)
-	session, err = newStdioSession(runtime, worker, "t42", io.Discard)
+	session, err = newStdioSession(runtime, worker, stdioProcess{terminal: "t42"}, io.Discard)
 	require.NoError(t, err)
 	reply = runStdioFrames(t, session, discover)["7"]
 	require.NotNil(t, reply.Error)
@@ -304,7 +304,7 @@ func TestStdioRelaysCallsWithTheBoundCredential(t *testing.T) {
 	}))
 	defer server.Close()
 
-	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
+	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), stdioProcess{}, io.Discard)
 	require.NoError(t, err)
 	var binds []string
 	credentials := []string{"stale", "fresh"}
@@ -334,7 +334,7 @@ func TestStdioRelaysCallsWithTheBoundCredential(t *testing.T) {
 }
 
 func TestStdioReportsABindFailureToTheAgent(t *testing.T) {
-	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
+	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), stdioProcess{}, io.Discard)
 	require.NoError(t, err)
 	session.bind = func(context.Context, string) (*stdioRelay, guideReconnect, error) {
 		return nil, nil, errStdioServerStopped
@@ -360,7 +360,7 @@ func TestStdioCancelledRequestGetsNoReply(t *testing.T) {
 	defer server.Close()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
+	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), stdioProcess{}, io.Discard)
 	require.NoError(t, err)
 	session.bind = func(context.Context, string) (*stdioRelay, guideReconnect, error) {
 		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: server.Client()}, nil, nil
@@ -411,7 +411,7 @@ func TestStdioEOFDisconnectsWaitingTestWriter(t *testing.T) {
 	defer server.Close()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
+	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), stdioProcess{}, io.Discard)
 	require.NoError(t, err)
 	session.bind = func(context.Context, string) (*stdioRelay, guideReconnect, error) {
 		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: server.Client()}, nil, nil
@@ -447,7 +447,7 @@ func TestStdioEOFDisconnectsWaitingTestWriter(t *testing.T) {
 }
 
 func TestStdioDiscoveryAnswersWhileTheFirstCallBinds(t *testing.T) {
-	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
+	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), stdioProcess{}, io.Discard)
 	require.NoError(t, err)
 	binding := make(chan struct{})
 	release := make(chan struct{})
@@ -585,7 +585,7 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	cwd, err := os.Getwd()
 	require.NoError(t, err)
 	require.NotEqual(t, workspace, cwd)
-	guide, err := newStdioSessionWithLineage(runtime, workspace, "", io.Discard, editorLineage)
+	guide, err := newStdioSessionWithLineage(runtime, workspace, stdioProcess{}, io.Discard, editorLineage)
 	require.NoError(t, err)
 	reply := runStdioFrames(t, guide, stdioCall(1, "list_changes"))["1"]
 	require.Nil(t, reply.Error, string(reply.Result))
@@ -638,7 +638,7 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 		require.NoError(t, management.RegisterBuildRoles(t.Context(), controlplane.SliceBuilders{
 			Builders: []controlplane.BuilderWorkerSlot{{Folder: builder, ServiceKey: "shop"}},
 		}))
-		worker, err := newStdioSession(runtime, filepath.Join(builder, "sub"), "", io.Discard)
+		worker, err := newStdioSession(runtime, filepath.Join(builder, "sub"), stdioProcess{}, io.Discard)
 		require.NoError(t, err)
 		require.Equal(t, controlplane.CallerBuilder, worker.role)
 		reply := runStdioFrames(t, worker, stdioRequest(3, "tools/list", "", mcpruntime.ProtocolVersion))["3"]
@@ -651,7 +651,7 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	// on a builder-only build, and never becomes a guide.
 	leftover := filepath.Join(workspace, "shop", ".highbay-tests", "eval")
 	require.NoError(t, os.MkdirAll(leftover, 0o755))
-	worker, err := newStdioSession(runtime, leftover, "", io.Discard)
+	worker, err := newStdioSession(runtime, leftover, stdioProcess{}, io.Discard)
 	require.NoError(t, err)
 	reply = runStdioFrames(t, worker, stdioRequest(4, "tools/list", "", mcpruntime.ProtocolVersion))["4"]
 	require.NotNil(t, reply.Error)
@@ -664,7 +664,7 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 		"guide": {Client: "codex", Program: "/fixture/codex"},
 	})
 	require.NoError(t, err)
-	second, err := newStdioSessionWithLineage(runtime, workspace, "", io.Discard, editorLineage)
+	second, err := newStdioSessionWithLineage(runtime, workspace, stdioProcess{}, io.Discard, editorLineage)
 	require.NoError(t, err)
 	reply = runStdioFrames(t, second, stdioCall(7, "list_changes"))["7"]
 	require.NotNil(t, reply.Error)
@@ -697,7 +697,7 @@ func TestStdioWorkerRootMatchesItsRegisteredWorktree(t *testing.T) {
 	discover := stdioRequest(1, "tools/list", "", mcpruntime.ProtocolVersion)
 
 	t.Run("registered worktree root", func(t *testing.T) {
-		session, err := newStdioSession(runtime, registeredRoot, "", io.Discard)
+		session, err := newStdioSession(runtime, registeredRoot, stdioProcess{}, io.Discard)
 		require.NoError(t, err)
 		reply := runStdioFrames(t, session, discover)["1"]
 		require.Nil(t, reply.Error)
@@ -713,7 +713,7 @@ func TestStdioWorkerRootMatchesItsRegisteredWorktree(t *testing.T) {
 		{"parent outside the registered worktree", workspace},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			session, err := newStdioSession(runtime, test.folder, "", io.Discard)
+			session, err := newStdioSession(runtime, test.folder, stdioProcess{}, io.Discard)
 			require.NoError(t, err)
 			reply := runStdioFrames(t, session, discover)["1"]
 			require.NotNil(t, reply.Error)
@@ -753,7 +753,7 @@ func TestStdioParallelBuildersUseTheirOwnWorktreeRoot(t *testing.T) {
 		{filepath.Join(secondRoot, "apps"), "payments"},
 	} {
 		t.Run(filepath.Base(test.folder), func(t *testing.T) {
-			session, err := newStdioSession(runtime, test.folder, "", io.Discard)
+			session, err := newStdioSession(runtime, test.folder, stdioProcess{}, io.Discard)
 			require.NoError(t, err)
 			reply := runStdioFrames(t, session, stdioRequest(1, "tools/list", "", mcpruntime.ProtocolVersion))["1"]
 			require.Nil(t, reply.Error, string(reply.Result))
@@ -838,7 +838,7 @@ func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
 			{mcpruntime.ProtocolVersion, stdioRequest(1, "server/discover", "", mcpruntime.ProtocolVersion)},
 		} {
 			t.Run(worker.name+"/"+protocol.version, func(t *testing.T) {
-				session, err := newStdioSession(runtime, worker.folder, "", io.Discard)
+				session, err := newStdioSession(runtime, worker.folder, stdioProcess{}, io.Discard)
 				require.NoError(t, err)
 				handshake := runStdioFrames(t, session, protocol.handshake)["1"]
 				require.Nil(t, handshake.Error, string(handshake.Result))
@@ -883,7 +883,7 @@ func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
 
 	unregistered := filepath.Join(workspace, "shop", ".highbay-build-2", "app")
 	require.NoError(t, os.MkdirAll(unregistered, 0o755))
-	session, err := newStdioSession(runtime, unregistered, "", io.Discard)
+	session, err := newStdioSession(runtime, unregistered, stdioProcess{}, io.Discard)
 	require.NoError(t, err)
 	reply := runStdioFrames(t, session, legacyHandshake)["1"]
 	require.NotNil(t, reply.Error)
@@ -891,7 +891,7 @@ func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
 	assert.Nil(t, session.currentRelay())
 
 	wrongProject.Store(true)
-	session, err = newStdioSession(runtime, builder, "", io.Discard)
+	session, err = newStdioSession(runtime, builder, stdioProcess{}, io.Discard)
 	require.NoError(t, err)
 	reply = runStdioFrames(t, session, legacyHandshake)["1"]
 	require.NotNil(t, reply.Error)
@@ -1037,7 +1037,7 @@ func TestStdioForwardsProgressAheadOfTheResponse(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
+	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), stdioProcess{}, io.Discard)
 	require.NoError(t, err)
 	session.bind = func(context.Context, string) (*stdioRelay, guideReconnect, error) {
 		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: &http.Client{}}, nil, nil
@@ -1115,7 +1115,7 @@ func TestStdioRetriesOnlyRequestsTheServerNeverRan(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
+			session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), stdioProcess{}, io.Discard)
 			require.NoError(t, err)
 			binds := 0
 			session.bind = func(context.Context, string) (*stdioRelay, guideReconnect, error) {
@@ -1147,7 +1147,7 @@ func TestStdioGuideBindErrorsRetryTheTool(t *testing.T) {
 	runtime := testProjectRuntime()
 	runtime.preflight = func(bool) error { return nil }
 
-	guide, err := newStdioSession(runtime, workspace, "", io.Discard)
+	guide, err := newStdioSession(runtime, workspace, stdioProcess{}, io.Discard)
 	require.NoError(t, err)
 	reply := runStdioFrames(t, guide, stdioCall(1, "list_changes"))["1"]
 	require.NotNil(t, reply.Error)
@@ -1255,7 +1255,7 @@ func TestStdioAttachedGuideReconnectsWithoutAttaching(t *testing.T) {
 		assert.NoError(t, err)
 	}))
 	defer server.Close()
-	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
+	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), stdioProcess{}, io.Discard)
 	require.NoError(t, err)
 	var managedNow atomic.Bool
 	var attaches, reconnects, managedBinds atomic.Int32
@@ -1305,8 +1305,13 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 
 	// Mark the running server as another Highbay build and tag its MCP catalog
 	// so offline local discovery cannot pass as discovery from this server.
+	var relayedProgram, relayedTerminal atomic.Value
 	management := startStdioProjectServer(t, state, func(handler http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/mcp" {
+				relayedProgram.Store(r.Header.Get(project.ProgramHeader))
+				relayedTerminal.Store(r.Header.Get(project.ManagedTerminalHeader))
+			}
 			recorder := httptest.NewRecorder()
 			handler.ServeHTTP(recorder, r)
 			body := recorder.Body.Bytes()
@@ -1359,7 +1364,7 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 
 	// Child stdio created BEFORE StartAgents finishes persisting "t1" must still
 	// relay to the running server once StartAgents completes (no eager offline latch).
-	earlySession, err := newStdioSessionWithLineage(runtime, subdir, "t1", io.Discard, directLineage)
+	earlySession, err := newStdioSessionWithLineage(runtime, subdir, stdioProcess{terminal: "t1"}, io.Discard, directLineage)
 	require.NoError(t, err)
 
 	// Launch a managed guide through the real StartAgents path so project.json
@@ -1368,6 +1373,14 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 		"guide": {Client: "codex", Program: "/fixture/codex"},
 	})
 	require.NoError(t, err)
+	var sessions map[string]struct {
+		Program string `json:"attached_program"`
+	}
+	rawSessions, err := os.ReadFile(filepath.Join(state.Dir, "managed-agent-sessions.json"))
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(rawSessions, &sessions))
+	program := sessions["guide-"+state.Record.ID[:12]].Program
+	require.NotEmpty(t, program)
 
 	t.Run("managed_guide_created_before_registration_relays_after_start", func(t *testing.T) {
 		handshake := runStdioFrames(t, earlySession, legacyHandshake)["1"]
@@ -1396,7 +1409,9 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 				assert.NoError(t, guideLock.Close())
 			}
 		}()
-		session, sessErr := newStdioSessionWithLineage(runtime, subdir, "t2", io.Discard, directLineage)
+		session, sessErr := newStdioSessionWithLineage(
+			runtime, subdir, stdioProcess{terminal: "t2", managedProgram: program}, io.Discard, directLineage,
+		)
 		require.NoError(t, sessErr)
 
 		done := make(chan map[string]stdioReply, 1)
@@ -1426,6 +1441,7 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 		assert.Contains(t, string(results["1"].Result), "running-highbay")
 		require.Nil(t, results["2"].Error)
 		assert.Contains(t, string(results["2"].Result), "changes")
+		assert.Equal(t, program, relayedProgram.Load())
 
 		// Restore persisted terminal back to "t1" for the remaining subtests.
 		require.NoError(t, os.WriteFile(filepath.Join(state.Dir, "project.json"), raw, 0o600))
@@ -1438,7 +1454,7 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 		{mcpruntime.ProtocolVersion, stdioRequest(1, "server/discover", "", mcpruntime.ProtocolVersion)},
 	} {
 		t.Run("managed_guide_relays_discovery_and_calls/"+protocol.version, func(t *testing.T) {
-			session, sessErr := newStdioSessionWithLineage(runtime, subdir, "t1", io.Discard, directLineage)
+			session, sessErr := newStdioSessionWithLineage(runtime, subdir, stdioProcess{terminal: "t1"}, io.Discard, directLineage)
 			require.NoError(t, sessErr)
 
 			handshake := runStdioFrames(t, session, protocol.handshake)["1"]
@@ -1461,21 +1477,23 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 		})
 	}
 
-	// Interactive guides (empty terminal, different terminal, or codex app-server
-	// inheriting the managed terminal ID) keep offline discovery and strict errOtherBuild.
+	// Interactive guides keep offline discovery and strict errOtherBuild even
+	// when a shared app-server inherited the running Architect's launch identity.
 	for _, tc := range []struct {
 		name           string
 		terminal       string
+		program        string
 		lineage        stdioLineageInspector
 		checkZeroProcs bool
 	}{
 		{name: "no_terminal", terminal: "", lineage: directLineage},
 		{name: "unrecorded_terminal", terminal: "t-other", lineage: directLineage, checkZeroProcs: true},
-		{name: "codex_app_server_inherited_terminal", terminal: "t1", lineage: daemonLineage},
+		{name: "codex_app_server_inherited_launch", terminal: "t1", program: program, lineage: daemonLineage},
 	} {
 		t.Run("interactive_guide_preserves_errOtherBuild/"+tc.name, func(t *testing.T) {
 			tableReads.Store(0)
-			session, sessErr := newStdioSessionWithLineage(runtime, workspace, tc.terminal, io.Discard, tc.lineage)
+			caller := stdioProcess{terminal: tc.terminal, managedProgram: tc.program}
+			session, sessErr := newStdioSessionWithLineage(runtime, workspace, caller, io.Discard, tc.lineage)
 			require.NoError(t, sessErr)
 
 			results := runStdioFrames(t, session,
@@ -1495,14 +1513,39 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 		})
 	}
 
+	t.Run("shared_daemon_worker_uses_registration_without_launch_identity", func(t *testing.T) {
+		builder := filepath.Join(workspace, ".highbay-build", "app")
+		require.NoError(t, os.MkdirAll(builder, 0o755))
+		require.NoError(t, management.RegisterBuildRoles(t.Context(), controlplane.SliceBuilders{
+			Builders: []controlplane.BuilderWorkerSlot{{Folder: builder, ServiceKey: "shop"}},
+		}))
+		for _, inheritedProgram := range []string{"", program} {
+			caller := stdioProcess{terminal: "t1", managedProgram: inheritedProgram}
+			session, err := newStdioSessionWithLineage(runtime, builder, caller, io.Discard, daemonLineage)
+			require.NoError(t, err)
+			reply := runStdioFrames(t, session, legacyHandshake)["1"]
+			require.Nil(t, reply.Error)
+			assert.Contains(t, string(reply.Result), "running-highbay")
+			assert.Equal(t, "", relayedProgram.Load())
+			assert.Equal(t, "", relayedTerminal.Load())
+		}
+	})
+
 	// Restart retires the previous managed terminal. Its old MCP process
 	// cannot bind as the Architect once the replacement is registered.
 	require.NoError(t, management.RestartRole(t.Context(), "guide", nil))
 	assert.False(t, managedGuideRegistered(t.Context(), runtime, workspace, "t1"))
 	assert.True(t, managedGuideRegistered(t.Context(), runtime, workspace, "t2"))
-	_, err = bindStdioManagedGuide(t.Context(), runtime, workspace, "t1")
+	_, err = bindStdioManagedGuide(t.Context(), runtime, workspace, "t1", "")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no longer registered")
+	late, err := newStdioSessionWithLineage(
+		runtime, subdir, stdioProcess{terminal: "t1", managedProgram: program}, io.Discard, directLineage,
+	)
+	require.NoError(t, err)
+	refusal := runStdioFrames(t, late, stdioCall(1, "list_changes"))["1"]
+	require.NotNil(t, refusal.Error)
+	assert.Contains(t, refusal.Error.Message, "no longer registered")
 
 	// A stopped project (card store not in use) never reports a managed guide
 	// registered even if a stale Terminal remained on disk, and stopProjectAgents

@@ -292,7 +292,7 @@ type stdioEditors struct {
 func (e *stdioEditors) open(client string) *stdioSession {
 	// The editor's ancestry contains no terminal process.
 	lineage := stdioLineageInspector{selfPID: func() int { return 0 }}
-	session, err := newStdioSessionWithLineage(e.runtime, e.workspace, "", io.Discard, lineage)
+	session, err := newStdioSessionWithLineage(e.runtime, e.workspace, stdioProcess{}, io.Discard, lineage)
 	require.NoError(e.t, err)
 	reply := runStdioFrames(e.t, session, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{`+
 		`"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"`+client+`","version":"1"}}}`)["1"]

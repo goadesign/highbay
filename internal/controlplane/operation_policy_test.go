@@ -171,17 +171,17 @@ func TestWorkerActivityUsesCurrentBuild(t *testing.T) {
 	_, err = check(asCaller(owner, CallerBuilder), nil)
 	assert.NoError(t, err)
 	caller := Principal{ID: owner, Kind: CallerBuilder}
-	begin := cp.beginOperationActivity(caller, "start_live_target",
+	begin := cp.beginOperationActivity(t.Context(), caller, "start_live_target",
 		&genhighbay.StartLiveTargetPayload{ChangeID: followup})
 	require.NotNil(t, begin, "an accepted agreement can publish its worker's activity")
 	begin(nil, true)
 	state, err := f.ReadTeam(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, new(followup), state.Roles[0].ActiveChangeID)
-	assert.Nil(t, cp.beginOperationActivity(caller, "start_live_target",
+	assert.Nil(t, cp.beginOperationActivity(t.Context(), caller, "start_live_target",
 		&genhighbay.StartLiveTargetPayload{ChangeID: "chg-other"}))
 
-	begin = cp.beginOperationActivity(caller, "get_builder_assignment", nil)
+	begin = cp.beginOperationActivity(t.Context(), caller, "get_builder_assignment", nil)
 	require.NotNil(t, begin)
 	begin(builderOutcome(builderWorkSnapshot{kind: genhighbay.BuilderWorkKindAssigned},
 		&genhighbay.BuilderAssignment{ChangeID: build.ChangeID}), true)

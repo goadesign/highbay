@@ -195,13 +195,24 @@ func awaitRepairAssignment(ctx context.Context, ws *workspace) error {
 	return nil
 }
 
-// reopenFixtureSlices reads the new assignments before reporting any progress.
+// reopenFixtureSlices connects to the replacement managed Builders and reads
+// their assignments. A Builder taken over by the user keeps its original relay.
 func reopenFixtureSlices(ctx context.Context, ws *workspace) error {
-	for _, worker := range ws.run.workers {
-		if worker.role == "builder" {
-			if _, ok := ws.team.Terminal(worker.handle); !ok {
-				return errAwaitInput
+	for i := range ws.run.workers {
+		worker := &ws.run.workers[i]
+		if worker.role != "builder" {
+			continue
+		}
+		terminal, ok := ws.team.Terminal(worker.handle)
+		if !ok {
+			return errAwaitInput
+		}
+		if terminal.Labels["highbay.managed"] == "true" {
+			api, err := ws.managedAgentClient(worker.handle)
+			if err != nil {
+				return err
 			}
+			worker.api = api
 		}
 	}
 	for i, worker := range ws.run.workers {

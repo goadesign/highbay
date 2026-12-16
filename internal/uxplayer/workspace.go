@@ -60,15 +60,10 @@ type (
 	requestAuth struct {
 		bearer string
 		origin string
-		// program is the program_id the scripted Architect attached with,
-		// sent as its `highbay stdio` relay sends it. Empty for other callers.
+		// program is the ID sent by the real relay for this attachment or launch.
 		program string
-		// terminal returns the address of the live terminal Highbay runs
-		// the scripted agent in, sent on each call as the agent's relay
-		// sends the HC_TERMINAL_ID Herdr gave it. An agent Highbay restarts
-		// runs in a new terminal, so the address is read per call. Nil for
-		// other callers.
-		terminal func() string
+		// terminal is the address Herdr gave this managed launch.
+		terminal string
 	}
 )
 
@@ -246,7 +241,7 @@ func (ws *workspace) connectCallers(ctx context.Context) error {
 		return fmt.Errorf("attach scripted Architect: %w", err)
 	}
 	ws.guideHandle = attached.Handle
-	ws.guide, err = ws.agentClient(attached.Handle, scriptedArchitectProgram)
+	ws.guide, err = ws.agentClient(attached.Handle, requestAuth{program: scriptedArchitectProgram})
 	if err != nil {
 		return err
 	}
@@ -272,14 +267,18 @@ func (ws *workspace) connectUser(ctx context.Context) error {
 }
 
 // startGuide starts the Architect through the real user endpoint. The
-// scripted Architect then stands for the program Highbay started, whose
-// `highbay stdio` relay binds as the managed guide and sends no program_id,
-// so its reports and steps are the Architect's again.
+// scripted Architect uses the same launch identity as the real relay.
 func (ws *workspace) startGuide(ctx context.Context) error {
 	if _, err := ws.user.StartTeamRole()(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}); err != nil {
 		return err
 	}
-	guide, err := ws.agentClient(ws.guideHandle, "")
+	return ws.connectManagedGuide()
+}
+
+// connectManagedGuide makes the fixture's Architect client represent the
+// launch observed after startup or replacement.
+func (ws *workspace) connectManagedGuide() error {
+	guide, err := ws.managedAgentClient(ws.guideHandle)
 	if err != nil {
 		return err
 	}
@@ -294,21 +293,22 @@ func (ws *workspace) management(ctx context.Context) context.Context {
 	})
 }
 
-// agentClient reads the current credential from its project owner. program
-// is the program_id the agent attached with, or empty when Highbay started
-// it: such an agent names the terminal it runs in at the time of each call.
-func (ws *workspace) agentClient(handle, program string) (*genhighbayhttp.Client, error) {
+// managedAgentClient binds a scripted agent to the launch observed by Herdr.
+func (ws *workspace) managedAgentClient(handle string) (*genhighbayhttp.Client, error) {
+	terminal, program, err := ws.team.ManagedLaunch(handle)
+	if err != nil {
+		return nil, err
+	}
+	return ws.agentClient(handle, requestAuth{program: program, terminal: terminal})
+}
+
+// agentClient adds the role credential to the caller's attachment or launch.
+func (ws *workspace) agentClient(handle string, auth requestAuth) (*genhighbayhttp.Client, error) {
 	credential, err := ws.state.AgentCredential(handle)
 	if err != nil {
 		return nil, fmt.Errorf("read scripted agent credential: %w", err)
 	}
-	auth := requestAuth{bearer: credential, program: program}
-	if program == "" {
-		auth.terminal = func() string {
-			term, _ := ws.team.Terminal(handle)
-			return term.Address
-		}
-	}
+	auth.bearer = credential
 	return ws.apiClient(auth), nil
 }
 
@@ -330,10 +330,8 @@ func (auth requestAuth) Do(req *http.Request) (*http.Response, error) {
 	if auth.program != "" {
 		req.Header.Set(project.ProgramHeader, auth.program)
 	}
-	if auth.terminal != nil {
-		if address := auth.terminal(); address != "" {
-			req.Header.Set(project.ManagedTerminalHeader, address)
-		}
+	if auth.terminal != "" {
+		req.Header.Set(project.ManagedTerminalHeader, auth.terminal)
 	}
 	return http.DefaultClient.Do(req)
 }

@@ -461,14 +461,16 @@ process ID, so after the server misses terminal events or reopens, it
 compares the terminal it sees now with the saved one, and a new program
 never shows an earlier program's report as its checklist.
 
-Two events end a running role's report, so Activity shows nothing in its
+These events end a running role's report, so Activity shows nothing in its
 place:
 
 - A managed launch, or an `attach_guide` whose `program_id` differs from
   the session that attached last, saves that a new program is taking over.
   This matters in the user's own shell, where the terminal and its process ID
-  stay the same. From then on only that program reports for the role:
-  `highbay stdio` sends its `program_id` with every call it relays, and the
+  stay the same. Before a managed launch, Highbay saves a new program ID and
+  passes it to the coding agent's process. `highbay stdio` sends the same ID
+  every time it binds to Highbay, even if it first binds after a replacement.
+  From then on only the current program reports for the role. The
   project refuses a report from any other program with `architect_replaced`
   and publishes none of its steps. The check runs under the lock the attach
   or launch takes to save the new program, so a call already in flight from
@@ -485,7 +487,16 @@ place:
   attaching, so it keeps its report. The reconnect reopens the project under
   its start lock and refuses, before it creates or starts anything, a state
   folder that was removed or now holds another project.
+- A person takes over the Skeptic's, Builder's, or Tester's terminal and starts
+  a fresh client. The running relay can still report after the ownership label
+  changes. A fresh relay without a managed launch ID takes over reporting only
+  when Highbay confirms its terminal is the role's one live user-owned terminal.
+  Highbay refuses reports from the earlier program after that transfer.
 - The role's build assignment changes.
+
+When a shared Codex app-server starts a relay, Highbay discards the terminal
+and launch IDs inherited from the daemon. An Architect from that relay uses
+the same attachment flow as a session outside a terminal.
 
 An `attach_guide` is committed when it saves the new program. Every refusal
 comes before that save, or from a save that left the file as it was, so a

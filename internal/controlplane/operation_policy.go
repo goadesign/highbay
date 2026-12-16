@@ -200,7 +200,7 @@ func authorizeOperation(
 		defer observe(principal)()
 		var accepted bool
 		if begin != nil {
-			if finish := begin(principal, name, req); finish != nil {
+			if finish := begin(ctx, principal, name, req); finish != nil {
 				defer func() { finish(result, accepted) }()
 			}
 		}

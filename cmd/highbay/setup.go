@@ -26,6 +26,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
 
+	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/skills"
 )
 
@@ -533,7 +534,7 @@ func sameJSON(existing any, want map[string]any) bool {
 }
 
 // mergeCodexConfig sets mcp_servers.highbay to command = executable,
-// args = ["stdio"], env_vars containing "HC_TERMINAL_ID" (preserving both plain
+// args = ["stdio"], env_vars containing both terminal and program IDs (preserving plain
 // strings and structured { name = ..., source = ... } items), and adds
 // default_tools_approval_mode = "approve" to [mcp_servers.highbay] and an
 // existing standard [mcp_servers.chorus] table only when no approval mode is
@@ -549,7 +550,7 @@ func mergeCodexConfigWithLock(lockDir, path, executable string) (bool, error) {
 	const (
 		argsValue       = `["stdio"]`
 		approvalValue   = `"approve"`
-		defaultEnvVars  = `["HC_TERMINAL_ID"]`
+		defaultEnvVars  = `["HC_TERMINAL_ID", "` + project.ManagedProgramEnv + `"]`
 		terminalEnvName = "HC_TERMINAL_ID"
 	)
 	byHand := fmt.Sprintf("set [mcp_servers.highbay] command = %s and args = %s by hand", commandValue, argsValue)
@@ -571,8 +572,8 @@ func mergeCodexConfigWithLock(lockDir, path, executable string) (bool, error) {
 		var (
 			highbayEntry      map[string]any
 			highbayHasApprove bool
-			envVarsMatched    bool
 		)
+		missingEnvVars := []string{terminalEnvName, project.ManagedProgramEnv}
 		if entry, ok := servers[highbayServerName].(map[string]any); ok {
 			highbayEntry = entry
 			if _, ok := entry["url"]; ok {
@@ -580,18 +581,18 @@ func mergeCodexConfigWithLock(lockDir, path, executable string) (bool, error) {
 			}
 			_, highbayHasApprove = entry["default_tools_approval_mode"]
 			if rawVars, present := entry["env_vars"]; present {
-				matched, err := codexEnvVarsHasName(rawVars, terminalEnvName)
+				missing, err := missingCodexEnvVars(rawVars, missingEnvVars)
 				if err != nil {
 					return nil, false, fmt.Errorf("%s: %w; %s", path, err, byHand)
 				}
-				envVarsMatched = matched
+				missingEnvVars = missing
 			}
 		}
 		highbayMatched := highbayEntry != nil &&
 			highbayEntry["command"] == executable &&
 			reflect.DeepEqual(highbayEntry["args"], []any{"stdio"}) &&
 			highbayHasApprove &&
-			envVarsMatched
+			len(missingEnvVars) == 0
 
 		chorusEntry, hasChorus := servers["chorus"].(map[string]any)
 		_, chorusHasApproval := chorusEntry["default_tools_approval_mode"]
@@ -676,13 +677,15 @@ func mergeCodexConfigWithLock(lockDir, path, executable string) (bool, error) {
 				missing += keyPrefix + "default_tools_approval_mode = " + approvalValue + "\n"
 			}
 			if edit.envVars.Length > 0 {
-				if !envVarsMatched {
+				if len(missingEnvVars) > 0 {
 					rawArray := content[edit.envVars.Offset : edit.envVars.Offset+edit.envVars.Length]
-					spliced, spliceErr := appendTOMLArrayString(rawArray, terminalEnvName)
-					if spliceErr != nil {
-						return nil, false, fmt.Errorf("%s: %w; %s", path, spliceErr, byHand)
+					for _, name := range missingEnvVars {
+						rawArray, err = appendTOMLArrayString(rawArray, name)
+						if err != nil {
+							return nil, false, fmt.Errorf("%s: %w; %s", path, err, byHand)
+						}
 					}
-					edits = append(edits, replacement{int(edit.envVars.Offset), int(edit.envVars.Length), string(spliced)})
+					edits = append(edits, replacement{int(edit.envVars.Offset), int(edit.envVars.Length), string(rawArray)})
 				}
 			} else {
 				missing += keyPrefix + "env_vars = " + defaultEnvVars + "\n"
@@ -700,34 +703,29 @@ func mergeCodexConfigWithLock(lockDir, path, executable string) (bool, error) {
 	})
 }
 
-// codexEnvVarsHasName validates a Codex env_vars array (accepting both string
-// entries and inline tables with a non-empty string "name") and reports whether
-// targetName is already listed.
-func codexEnvVarsHasName(rawVars any, targetName string) (bool, error) {
+// missingCodexEnvVars validates strings and named tables and returns only
+// the required variables the existing Codex configuration does not pass.
+func missingCodexEnvVars(rawVars any, required []string) ([]string, error) {
 	items, ok := rawVars.([]any)
 	if !ok {
-		return false, errors.New("mcp_servers.highbay.env_vars is not an array")
+		return nil, errors.New("mcp_servers.highbay.env_vars is not an array")
 	}
-	found := false
+	found := make(map[string]bool, len(items))
 	for _, item := range items {
 		switch entry := item.(type) {
 		case string:
-			if entry == targetName {
-				found = true
-			}
+			found[entry] = true
 		case map[string]any:
 			name, ok := entry["name"].(string)
 			if !ok || name == "" {
-				return false, errors.New(`mcp_servers.highbay.env_vars must contain strings or { name = "..." } tables`)
+				return nil, errors.New(`mcp_servers.highbay.env_vars must contain strings or { name = "..." } tables`)
 			}
-			if name == targetName {
-				found = true
-			}
+			found[name] = true
 		default:
-			return false, errors.New(`mcp_servers.highbay.env_vars must contain strings or { name = "..." } tables`)
+			return nil, errors.New(`mcp_servers.highbay.env_vars must contain strings or { name = "..." } tables`)
 		}
 	}
-	return found, nil
+	return slices.DeleteFunc(required, func(name string) bool { return found[name] }), nil
 }
 
 // appendTOMLArrayString appends value as a quoted string to a validated TOML

@@ -240,7 +240,7 @@ func (s *Server) authenticate(r *http.Request) (controlplane.Principal, error) {
 			// program's, is refused only for a report or activity of a role
 			// the session no longer runs.
 			program := r.Header.Get(ProgramHeader)
-			if program != "" && !validProgramID(program) {
+			if program != "" && !validProgramID(program) && !validManagedProgramID(program) {
 				return controlplane.Principal{}, errors.New("the " + ProgramHeader + " header is not a program_id")
 			}
 			// The terminal grants nothing either: RecordRoleProgress decides

@@ -64,7 +64,7 @@ func TestArchitectAttachIsCommittedWhenItsProgramIsSaved(t *testing.T) {
 		require.NoError(t, readJSON(sessionsFile, &sessions))
 		state.mu.Lock()
 		defer state.mu.Unlock()
-		return sessions[handle].AttachedProgram, state.sessions[handle].AttachedProgram
+		return sessions[handle].Program, state.sessions[handle].Program
 	}
 	first, second, third := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)
 
@@ -102,7 +102,7 @@ func TestArchitectAttachIsCommittedWhenItsProgramIsSaved(t *testing.T) {
 	_, err = attach(second)
 	assert.Equal(t, "team_unavailable", errorName(err))
 	state.mu.Lock()
-	assert.Equal(t, first, state.sessions[handle].AttachedProgram, "a save that replaced nothing attaches nothing")
+	assert.Equal(t, first, state.sessions[handle].Program, "a save that replaced nothing attaches nothing")
 	state.mu.Unlock()
 	require.NoError(t, os.Remove(sessionsFile))
 	require.NoError(t, os.WriteFile(sessionsFile, sessions, 0o600))

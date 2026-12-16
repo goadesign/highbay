@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -31,6 +32,7 @@ import (
 	genprojectserver "github.com/goadesign/highbay/gen/http/project/server"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/hc"
 )
 
 type (
@@ -707,7 +709,8 @@ func (f *viewsWorkspacePageFixture) RestartTeamRole(
 // startViewsProject starts a project on its saved address with a control
 // plane configured by opts. Test-only endpoints restart the project
 // (POST /__test/restart) and mint a browser link from the server currently
-// answering (POST /__test/link).
+// answering (POST /__test/link). GET /__test/architect-terminal gives the
+// scripted agent the address and program ID recorded by the fake launcher.
 func startViewsProject(t *testing.T, opts controlplane.Options) *viewsProject {
 	t.Helper()
 	state := testState(t)
@@ -744,6 +747,8 @@ func startViewsProject(t *testing.T, opts controlplane.Options) *viewsProject {
 			if _, err := io.WriteString(w, link); err != nil {
 				t.Errorf("write minted link: %v", err)
 			}
+		case r.Method == http.MethodGet && r.URL.Path == "/__test/architect-terminal":
+			vp.writeArchitectLaunch(t, w, r)
 		default:
 			(*vp.handler.Load()).ServeHTTP(w, r)
 		}
@@ -755,6 +760,44 @@ func startViewsProject(t *testing.T, opts controlplane.Options) *viewsProject {
 	api.Start()
 	t.Cleanup(api.Close)
 	return vp
+}
+
+// writeArchitectLaunch lets the browser script act as the current managed
+// Architect. The terminal and ID come from the same fake Herdr launch.
+func (vp *viewsProject) writeArchitectLaunch(t *testing.T, w http.ResponseWriter, r *http.Request) {
+	t.Helper()
+	terminals, err := vp.server.Load().team.dependencies.DialTerminals(r.Context())
+	if err != nil {
+		http.Error(w, "the fixture terminal connection is unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	core, ok := terminals.(*fakeCore)
+	if !ok {
+		http.Error(w, "the fixture requires a fake Herdr core", http.StatusInternalServerError)
+		return
+	}
+	core.mu.Lock()
+	var address, program string
+	for _, launch := range slices.Backward(core.runs) {
+		if launch.Labels[labelRole] == "guide" {
+			if terminal := core.terminals[launch.address]; terminal.State == hc.StateLive {
+				address, program = launch.address, launch.Env[ManagedProgramEnv]
+			}
+			break
+		}
+	}
+	core.mu.Unlock()
+	if program == "" {
+		http.Error(w, "expected a live managed Architect with a program ID", http.StatusConflict)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(struct {
+		Terminal string `json:"terminal"`
+		Program  string `json:"program"`
+	}{Terminal: address, Program: program}); err != nil {
+		t.Errorf("write the Architect's launch: %v", err)
+	}
 }
 
 // restart stops the current control plane, if any, and starts a new control

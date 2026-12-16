@@ -592,18 +592,41 @@ func (o *teamObservation) reportingProgram(role teamRole, caller reportCaller) *
 		}
 		return &reportingProgram{}
 	}
-	var live []observedTerminal
-	for _, terminal := range terminals {
-		if terminal.State == hc.StateLive && terminal.Reason == "" {
-			live = append(live, terminal)
-		}
-	}
-	if caller.terminal == "" || len(live) != 1 || live[0].Address != caller.terminal || betweenTurns(live[0]) {
+	live, found := reportTerminal(terminals, caller.terminal)
+	if !found || betweenTurns(live) {
 		return nil
 	}
 	return &reportingProgram{Terminal: &programTerminal{
-		Address: live[0].Address, PID: live[0].PID, Turn: live[0].Turn,
+		Address: live.Address, PID: live.PID, Turn: live.Turn,
 	}}
+}
+
+// userOwnsReportTerminal checks that the reporting relay names the role's
+// only live terminal and that Highbay no longer manages it.
+func (o *teamObservation) userOwnsReportTerminal(role teamRole, address string) bool {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	if !o.terminalsKnown || address == "" {
+		return false
+	}
+	terminal, found := reportTerminal(o.workerTerminalsLocked(role), address)
+	return found && terminal.Labels[labelManaged] != "true" && terminal.Labels["chorus.handle"] == role.Handle
+}
+
+// reportTerminal returns the named terminal only if it is the role's one
+// live terminal. Multiple live terminals cannot identify the reporter.
+func reportTerminal(terminals []observedTerminal, address string) (observedTerminal, bool) {
+	var live observedTerminal
+	for _, terminal := range terminals {
+		if terminal.State != hc.StateLive || terminal.Reason != "" {
+			continue
+		}
+		if live.Address != "" {
+			return observedTerminal{}, false
+		}
+		live = terminal
+	}
+	return live, address != "" && live.Address == address
 }
 
 // betweenTurns reports whether Herdr shows terminal's program between

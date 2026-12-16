@@ -245,8 +245,9 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 			assert.Equal(t, headline, history.Headline, why)
 		}
 	}
+	program := ""
 	report := func(server *Server, headline string) {
-		require.NoError(t, server.RecordRoleProgress(repairRole, handle, "", in, &genhighbay.TeamRoleProgress{
+		require.NoError(t, server.RecordRoleProgress(repairRole, handle, program, in, &genhighbay.TeamRoleProgress{
 			Stage: "repairing", Headline: headline,
 			Steps: []*genhighbay.ProgressStep{
 				{Title: "Read the assignment", Status: "done"},
@@ -321,15 +322,17 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 	// Highbay's own start of the handle ends every earlier report for good.
 	// The new program's first report, made before Highbay sees it start or
 	// restart, is the role's dated last report, never the old one.
-	_, err = reopened.forgetPreviousProgram(role, "codex")
+	start, err := reopened.forgetPreviousProgram(role, "codex")
 	require.NoError(t, err)
+	program = start.after.Program
 	_, history = shown(reopened)
 	assert.Nil(t, history, "the new program shows no earlier report")
 	report(reopened, "Starting over")
 	observe(reopened, hc.Event{Terminal: "t1", Change: hc.Restarted{Terminal: unreported(44)}})
 	dated(reopened, "unknown", "Starting over", "the report came before the restart was applied")
-	_, err = reopened.forgetPreviousProgram(role, "codex")
+	start, err = reopened.forgetPreviousProgram(role, "codex")
 	require.NoError(t, err)
+	program = start.after.Program
 	in = "t2"
 	require.NoError(t, reopened.state.bindAgentSession(handle, in))
 	observe(reopened, hc.Event{Terminal: "t1", Change: hc.Removed{}})

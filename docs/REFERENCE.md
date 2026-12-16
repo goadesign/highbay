@@ -4756,7 +4756,9 @@ still connected or with a call in flight, can no longer report as the
 Architect ([`report_progress`](#report_progress) refuses it with
 `architect_replaced`), and Activity shows none of its work as the
 Architect's. When Highbay starts the Architect itself, an attached session is
-replaced the same way. A call without `program_id` is refused as
+replaced the same way. Highbay also gives each managed launch its own program
+ID, so a previous managed session can no longer report for the role. A call
+to `attach_guide` without `program_id` is refused as
 invalid; it comes from a connection that began before an update (see
 [`highbay update`](#highbay-update)). Highbay matches a
 live local terminal to the project and registers `has_terminal: true`

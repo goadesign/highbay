@@ -43,7 +43,7 @@ func (c TerminalConnection) Run(_ context.Context, req hc.RunRequest) (hc.Termin
 		PID: uint32(1000 + t.next), CreatedMS: uint64(time.Now().UnixMilli()),
 		Cols: 100, Rows: 32,
 	}
-	t.terms[term.Address] = term
+	t.terms[term.Address] = fixtureTerminal{Terminal: term, program: req.Env[project.ManagedProgramEnv]}
 	handle := term.Labels["chorus.handle"]
 	if handle != "" {
 		t.wake = append(t.wake, Observation{Kind: "terminal_labeled", Recipient: handle})
@@ -71,7 +71,7 @@ func (c TerminalConnection) Get(_ context.Context, address string) (hc.Terminal,
 	if !found {
 		return hc.Terminal{}, missingTerminal(address)
 	}
-	return term, nil
+	return term.Terminal, nil
 }
 
 // Label applies changes to a terminal's labels as Herdr does.
@@ -100,7 +100,7 @@ func (c TerminalConnection) Label(_ context.Context, address string, labels map[
 		t.notifyChorus()
 	}
 	t.notifyTerms()
-	return term, nil
+	return term.Terminal, nil
 }
 
 // Kill publishes the terminal's exit; Remove can discard its retained record.
@@ -216,7 +216,7 @@ func (t *Team) matches(req hc.ListRequest) []hc.Terminal {
 			}
 		}
 		if labelsMatch && (req.All || term.State == hc.StateLive) {
-			matched = append(matched, term)
+			matched = append(matched, term.Terminal)
 		}
 	}
 	return matched

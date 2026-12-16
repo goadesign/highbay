@@ -287,10 +287,10 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 
 	// Record a design operation activity (propose_change -> "Preparing the proposal")
 	// and completed pre-agreement reviewing checklists from Architect and Skeptic on chg-main.
-	finishPropose := cp.beginOperationActivity(guidePrincipal, "propose_change", &genhighbay.ProposeChangePayload{})
+	finishPropose := cp.beginOperationActivity(t.Context(), guidePrincipal, "propose_change", &genhighbay.ProposeChangePayload{})
 	require.NotNil(t, finishPropose)
 	finishPropose(pendingCard, true)
-	finishReview := cp.beginOperationActivity(skepticPrincipal, "submit_design_review", &genhighbay.SubmitDesignReviewPayload{
+	finishReview := cp.beginOperationActivity(t.Context(), skepticPrincipal, "submit_design_review", &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: pendingCard.ChangeID,
 	})
 	require.NotNil(t, finishReview)
@@ -339,7 +339,7 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 	require.NoError(t, err)
 	savedBuild := fixtureOpenBuild(t, cp, agreedCard, buildRolesBuilderAndTestWriter)
 	require.NoError(t, cp.cards.saveOpenBuild(savedBuild))
-	finishVerify := cp.beginOperationActivity(builderPrincipal, "verify_change", &genhighbay.VerifyChangePayload{
+	finishVerify := cp.beginOperationActivity(t.Context(), builderPrincipal, "verify_change", &genhighbay.VerifyChangePayload{
 		ChangeID: agreedCard.ChangeID,
 	})
 	require.NotNil(t, finishVerify)
@@ -462,7 +462,7 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 		Steps:    doneChecklist(),
 	})
 	require.NoError(t, err)
-	finishRevise := cp.beginOperationActivity(guidePrincipal, "revise_change", &genhighbay.ReviseChangePayload{
+	finishRevise := cp.beginOperationActivity(t.Context(), guidePrincipal, "revise_change", &genhighbay.ReviseChangePayload{
 		ChangeID: agreedCard.ChangeID,
 	})
 	require.NotNil(t, finishRevise)
@@ -503,7 +503,7 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 		}
 		require.NoError(t, cp.cards.save(rec))
 	}()
-	finishEarlyReview := cp.beginOperationActivity(skepticPrincipal, "submit_design_review", &genhighbay.SubmitDesignReviewPayload{
+	finishEarlyReview := cp.beginOperationActivity(t.Context(), skepticPrincipal, "submit_design_review", &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: agreedCard.ChangeID,
 	})
 	require.NotNil(t, finishEarlyReview)

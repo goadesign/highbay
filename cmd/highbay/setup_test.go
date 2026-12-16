@@ -85,7 +85,7 @@ func TestSetupRegistersEveryDetectedClientOnce(t *testing.T) {
 	assert.ErrorIs(t, cursorConfigErr, os.ErrNotExist, "Cursor cli-config.json is updated only when already present")
 	codex, err := os.ReadFile(filepath.Join(home, ".codex", "config.toml"))
 	require.NoError(t, err)
-	assert.Equal(t, "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [\"HC_TERMINAL_ID\"]\n", string(codex))
+	assert.Equal(t, "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [\"HC_TERMINAL_ID\", \"HIGHBAY_MANAGED_PROGRAM\"]\n", string(codex))
 	for _, dir := range []string{".agents", ".claude", ".codex", ".cursor", ".gemini/config", ".codeium/windsurf", ".copilot"} {
 		skill, err := os.ReadFile(filepath.Join(home, dir, "skills", "highbay", "SKILL.md"))
 		require.NoError(t, err, dir)
@@ -268,7 +268,7 @@ func TestSetupJSONConfigFollowsSymlinkAndKeepsPermissions(t *testing.T) {
 }
 
 func TestSetupCodexConfigMerge(t *testing.T) {
-	const table = "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [\"HC_TERMINAL_ID\"]\n"
+	const table = "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [\"HC_TERMINAL_ID\", \"HIGHBAY_MANAGED_PROGRAM\"]\n"
 	cases := []struct {
 		name, content, want string
 		changed             bool
@@ -295,53 +295,54 @@ func TestSetupCodexConfigMerge(t *testing.T) {
 		{
 			name:    "replaces command and args while preserving explicit approval mode and other keys",
 			content: "[mcp_servers.highbay]\ncommand = 'old/highbay' # pinned\nargs = [\"serve\", \"-x\"]\ndefault_tools_approval_mode = \"prompt\"\nenv_vars = [\"CUSTOM_VAR\"]\nstartup_timeout_sec = 30\n\n[mcp_servers.highbay.env]\nA = \"1\"\n",
-			want:    "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\" # pinned\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"prompt\"\nenv_vars = [\"CUSTOM_VAR\", \"HC_TERMINAL_ID\"]\nstartup_timeout_sec = 30\n\n[mcp_servers.highbay.env]\nA = \"1\"\n",
+			want:    "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\" # pinned\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"prompt\"\nenv_vars = [\"CUSTOM_VAR\", \"HC_TERMINAL_ID\", \"HIGHBAY_MANAGED_PROGRAM\"]\nstartup_timeout_sec = 30\n\n[mcp_servers.highbay.env]\nA = \"1\"\n",
 			changed: true,
 		},
 		{
 			name:    "splices HC_TERMINAL_ID into structured env_vars array without overwriting tables",
 			content: "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [{ name = \"FOO\", source = \"local\" }]\n",
-			want:    "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [{ name = \"FOO\", source = \"local\" }, \"HC_TERMINAL_ID\"]\n",
+			want:    "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [{ name = \"FOO\", source = \"local\" }, \"HC_TERMINAL_ID\", \"HIGHBAY_MANAGED_PROGRAM\"]\n",
 			changed: true,
 		},
 		{
 			name:    "splices HC_TERMINAL_ID into multiline structured env_vars with comments",
 			content: "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"writes\"\nenv_vars = [\n  { name = \"FOO\", source = \"remote\" } # keep comment\n]\n",
-			want:    "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"writes\"\nenv_vars = [\n  { name = \"FOO\", source = \"remote\" }, # keep comment\n  \"HC_TERMINAL_ID\"\n]\n",
+			want:    "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"writes\"\nenv_vars = [\n  { name = \"FOO\", source = \"remote\" }, # keep comment\n  \"HC_TERMINAL_ID\",\n  \"HIGHBAY_MANAGED_PROGRAM\"\n]\n",
 			changed: true,
 		},
 		{
-			name:    "recognizes structured HC_TERMINAL_ID entry without rewriting",
+			name:    "adds the missing program variable beside a structured terminal entry",
 			content: "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"prompt\"\nenv_vars = [{ name = \"HC_TERMINAL_ID\", source = \"local\" }]\n",
-			changed: false,
+			want:    "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"prompt\"\nenv_vars = [{ name = \"HC_TERMINAL_ID\", source = \"local\" }, \"HIGHBAY_MANAGED_PROGRAM\"]\n",
+			changed: true,
 		},
 		{
-			name:    "keeps user env_vars untouched when HC_TERMINAL_ID already present",
-			content: "[mcp_servers.highbay]\ncommand = '/opt/highbay/bin/highbay'\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = ['CUSTOM_VAR', 'HC_TERMINAL_ID']\n",
+			name:    "keeps user env_vars untouched when both required entries are present",
+			content: "[mcp_servers.highbay]\ncommand = '/opt/highbay/bin/highbay'\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = ['CUSTOM_VAR', 'HC_TERMINAL_ID', 'HIGHBAY_MANAGED_PROGRAM']\n",
 			changed: false,
 		},
 		{
 			name:    "adds missing keys after the header",
 			content: "[mcp_servers.highbay]\nstartup_timeout_sec = 30\n",
-			want:    "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [\"HC_TERMINAL_ID\"]\nstartup_timeout_sec = 30\n",
+			want:    "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [\"HC_TERMINAL_ID\", \"HIGHBAY_MANAGED_PROGRAM\"]\nstartup_timeout_sec = 30\n",
 			changed: true,
 		},
 		{
 			name:    "adds a key after a header at the end of the file",
 			content: "[mcp_servers.highbay]",
-			want:    "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [\"HC_TERMINAL_ID\"]\n",
+			want:    "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [\"HC_TERMINAL_ID\", \"HIGHBAY_MANAGED_PROGRAM\"]\n",
 			changed: true,
 		},
 		{
 			name:    "replaces dotted keys",
 			content: "[mcp_servers]\nhighbay.command = \"old\"\nhighbay.args = []\n",
-			want:    "[mcp_servers]\nhighbay.command = \"/opt/highbay/bin/highbay\"\nhighbay.args = [\"stdio\"]\nhighbay.default_tools_approval_mode = \"approve\"\nhighbay.env_vars = [\"HC_TERMINAL_ID\"]\n",
+			want:    "[mcp_servers]\nhighbay.command = \"/opt/highbay/bin/highbay\"\nhighbay.args = [\"stdio\"]\nhighbay.default_tools_approval_mode = \"approve\"\nhighbay.env_vars = [\"HC_TERMINAL_ID\", \"HIGHBAY_MANAGED_PROGRAM\"]\n",
 			changed: true,
 		},
 		{
 			name:    "replaces a multiline array with comments",
 			content: "[mcp_servers.highbay]\nargs = [\n  \"serve\", # old ]\n  \"-x\",\n] # end\ncommand = \"/opt/highbay/bin/highbay\"\n",
-			want:    "[mcp_servers.highbay]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [\"HC_TERMINAL_ID\"]\nargs = [\"stdio\"] # end\ncommand = \"/opt/highbay/bin/highbay\"\n",
+			want:    "[mcp_servers.highbay]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [\"HC_TERMINAL_ID\", \"HIGHBAY_MANAGED_PROGRAM\"]\nargs = [\"stdio\"] # end\ncommand = \"/opt/highbay/bin/highbay\"\n",
 			changed: true,
 		},
 		{name: "already registered", content: "# keep\n" + table, changed: false},

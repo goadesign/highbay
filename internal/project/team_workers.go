@@ -5,6 +5,7 @@ package project
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -657,11 +658,14 @@ func (s *Server) runRole(
 		finish := s.team.observed.beginManagedLaunch(role, tasked)
 		defer func() { finish(observedAddress) }()
 	}
+	env := make(map[string]string, len(s.team.dependencies.AgentEnv)+1)
+	maps.Copy(env, s.team.dependencies.AgentEnv)
+	env[ManagedProgramEnv] = start.after.Program
 	started := time.Now()
 	created, err := client.Run(ctx, hc.RunRequest{
 		Argv:          argv,
 		Cwd:           role.Folder,
-		Env:           s.team.dependencies.AgentEnv,
+		Env:           env,
 		Labels:        labels,
 		Size:          &hc.Size{Cols: 100, Rows: 32},
 		NoParent:      true,
