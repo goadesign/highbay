@@ -115,6 +115,7 @@ export interface QuickMessagePopoverProps {
   working: ReadonlySet<string>;
   words: string;
   recipient: ChannelRecipientTarget;
+  reply?: { name: string; cancel: () => void };
   busy: boolean;
   disabled: boolean;
   error: string | null;
@@ -130,6 +131,20 @@ export interface QuickMessagePopoverProps {
   onStartRole?: (role: TeamRoleState) => void;
 }
 
+// ChannelReplyDraft shows the draft's parent wherever the person edits it.
+export function ChannelReplyDraft({ name, disabled, onCancel }: {
+  name: string;
+  disabled: boolean;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="channel-reply-draft">
+      <span>Replying to {name}</span>
+      <Button variant="ghost" onClick={onCancel} disabled={disabled}>Cancel reply</Button>
+    </div>
+  );
+}
+
 // QuickMessagePopover floats cleanly at the bottom-right corner without blocking
 // the active stage, sharing the Project channel draft and sending directly to
 // the selected agent on Enter (Shift+Enter for newline).
@@ -140,6 +155,7 @@ export function QuickMessagePopover({
   working,
   words,
   recipient,
+  reply,
   busy,
   disabled,
   error,
@@ -190,6 +206,8 @@ export function QuickMessagePopover({
   if (!open) return null;
 
   const recipientOptions: SelectOption[] = [
+    { value: "team", label: "Project channel", detail: reply === undefined
+      ? "Notify the Architect unless you mention another agent" : "Post this reply in Project channel" },
     { value: "guide", label: "Architect", detail: "Always notify the Architect" },
     { value: "skeptic", label: "Skeptic", detail: "Independent design review" },
     ...builders.map((builder) => {
@@ -203,13 +221,9 @@ export function QuickMessagePopover({
     { value: "all", label: "Everyone", detail: "Notify every active agent" },
   ];
 
-  const activeRecipientValue = encodeRecipient(recipient.to === "team" && !recipient.broadcast ? { to: "guide" } : recipient);
-  const targetRole = roles.find((role) =>
-    recipient.to === "guide" ? role.role === "guide"
-      : recipient.to === "skeptic" ? role.role === "skeptic"
-        : recipient.to === "test_writer" ? role.role === "test_writer"
-          : recipient.to === "builder" ? role.role === "builder" && (recipient.serviceKey === undefined || role.service_key === recipient.serviceKey)
-            : role.role === "guide");
+  const targetRole = recipient.to === "team" ? undefined : roles.find((role) =>
+    role.role === recipient.to &&
+    (recipient.to !== "builder" || recipient.serviceKey === undefined || role.service_key === recipient.serviceKey));
 
   return (
     <aside
@@ -219,11 +233,13 @@ export function QuickMessagePopover({
     >
       <div className="quick-message-head">
         <div className="quick-message-title" id={titleID}>
-          <RoleAvatar role={targetRole?.role ?? "guide"} />
+          {recipient.to === "team"
+            ? <RoleAvatar role="service" initial={recipient.broadcast ? "@" : "#"} />
+            : <RoleAvatar role={recipient.to} />}
           <Select
             size="sm"
             aria-label="Message recipient"
-            value={activeRecipientValue}
+            value={encodeRecipient(recipient)}
             options={recipientOptions}
             disabled={busy || disabled}
             onValueChange={(next) => {
@@ -247,7 +263,7 @@ export function QuickMessagePopover({
         </p>
       ) : null}
 
-      {words.trim() === "" && suggestions.length > 0 ? (
+      {reply === undefined && words.trim() === "" && suggestions.length > 0 ? (
         <div className="quick-message-chips" aria-label="Suggested prompts">
           {suggestions.map((chip) => (
             <Button
@@ -278,6 +294,12 @@ export function QuickMessagePopover({
           if (canSend) onSend();
         }}
       >
+        {reply === undefined ? null : (
+          <ChannelReplyDraft name={reply.name} disabled={busy || disabled} onCancel={() => {
+            reply.cancel();
+            inputRef.current?.focus({ preventScroll: true });
+          }} />
+        )}
         <Textarea
           ref={inputRef}
           aria-label="Quick message to agent"

@@ -4,7 +4,7 @@
 
 import type { TeamMessage, TeamMessageMention, TeamMessageRef, TeamRoleState } from "../types";
 import {
-  formatSenderName, roleAttentionKind, type RoleAttentionMap, type ServerRoleAttentionKind,
+  formatMessageSender, formatSenderName, roleAttentionKind, type RoleAttentionMap, type ServerRoleAttentionKind,
 } from "./roles";
 
 interface ChannelAttachment {
@@ -133,6 +133,18 @@ export function teamMessageRefMatches(
   ref: TeamMessageRef,
 ): boolean {
   return message.target === ref.channel && message.seq === ref.seq && message.sent_at_ms === ref.sent_at_ms;
+}
+
+// channelReplyName describes the parent of the shared draft. A person
+// question names its asker even if Highbay posted its channel message.
+export function channelReplyName(
+  messages: readonly TeamMessage[], channel: string | undefined, seq: number | undefined,
+  questions?: ReadonlyMap<string, { askerName: string }>,
+): string | undefined {
+  if (seq === undefined) return undefined;
+  const reply = messages.find((message) => message.target === channel && message.seq === seq);
+  if (reply === undefined) return "an earlier message";
+  return questions?.get(teamMessageRefKey(teamMessageToRef(reply)))?.askerName ?? formatMessageSender(reply);
 }
 
 // teamMessageToRef extracts the server-verified TeamMessageRef from a TeamMessage.

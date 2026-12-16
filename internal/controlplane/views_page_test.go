@@ -1165,6 +1165,9 @@ reopened.close();
 //     to:"team" plus reply_to with @mention autocomplete.
 func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T) {
 	t.Parallel()
+	const repairHandle = "repair-0123456789abcdef12345678"
+	const cleanupHandle = "cleanup-0123456789abcdef12345678"
+	const builderHandle = "builder-1-0123456789ab"
 	messages := []*genhighbay.TeamMessage{
 		{
 			ID:         fixtureTeamChannel + ":1",
@@ -1207,8 +1210,10 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 			Roles: []*genhighbay.TeamRoleState{
 				{Role: "guide", Handle: "guide-1", Availability: "running", State: "working", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
 				{Role: "skeptic", Handle: "skeptic-1", Availability: "running", State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
-				{Role: "builder", Handle: "builder-intake", ServiceKey: new("intake"), Availability: "running", State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
+				{Role: "builder", Handle: builderHandle, ServiceKey: new("intake"), Availability: "running", State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
 				{Role: "builder", Handle: "builder-correlator", ServiceKey: new("correlator"), Availability: "running", State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
+				{Role: "test_repair", Handle: repairHandle, Availability: "running", State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
+				{Role: "legacy_cleanup", Handle: cleanupHandle, Availability: "running", State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
 			},
 		},
 		personQuestions: []*genhighbay.PersonQuestionRequest{{
@@ -1318,8 +1323,8 @@ const projectChannel = await until(() => page.$('#highbay-agents [role=tab][aria
 projectChannel.focus();
 const composer = await until(() => page.$(".workspace-channel textarea"),
   "Project channel did not open the composer");
-expect(page.text(".channel-recipient-select").includes("To: Architect · Project channel"),
-  "fresh Project channel composer did not start on To: Architect · Project channel");
+expect(page.text('.channel-recipient-select [role="combobox"]') === "To: Project channel",
+  "fresh composer did not name Project channel as the route");
 page.type(composer, "@Skeptic double-check the error rate");
 composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 const freshReq = await until(() => page.sent("POST", "/team/messages")[1], "fresh composer manual @Skeptic message did not send");
@@ -1335,8 +1340,8 @@ const departedReply = await until(() => page.$('[id="channel-message-' + input.c
 departedReply.click();
 await until(() => page.text(".channel-reply-draft").includes("Replying to Builder"),
   "clicking Reply on departed Builder did not show reply banner");
-expect(page.text(".channel-recipient-select").includes("To: Architect · Project channel"),
-  "channel reply to departed Builder must keep To: Architect · Project channel rather than an invalid builder target");
+expect(page.text('.channel-recipient-select [role="combobox"]') === "To: Project channel",
+  "reply to a departed Builder did not keep the Project channel route");
 page.type(composer, "Following up @ar");
 composer.selectionStart = composer.value.length;
 composer.selectionEnd = composer.value.length;
@@ -1346,11 +1351,25 @@ expect(listbox.textContent.includes("@Architect"), "autocomplete did not match @
 composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 await until(() => composer.value === "Following up @Architect ", "pressing Enter did not insert @Architect");
 page.type(composer, "Following up @Architect on that migration.");
+const mentionWorker = async (query, token) => {
+  page.type(composer, composer.value.trimEnd() + " " + query);
+  composer.selectionStart = composer.value.length;
+  composer.selectionEnd = composer.value.length;
+  composer.dispatchEvent(new page.win.Event("select", { bubbles: true }));
+  await until(() => page.$(".channel-mention-menu"), "autocomplete did not offer the worker for " + query);
+  composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  await until(() => composer.value.endsWith(token + " "), "autocomplete did not insert " + token);
+};
+await mentionWorker("@test", "@Test repair");
+await mentionWorker("@legacy", "@Legacy cleanup");
+await mentionWorker("@intake", "@Builder · intake");
+const addressedReply = "Following up @Architect on that migration. @Test repair @Legacy cleanup @Builder · intake ";
+expect(composer.value === addressedReply, "the mentions replaced words or exposed a handle");
 composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 const departedReq = await until(() => page.sent("POST", "/team/messages")[2], "departed Builder reply did not send");
 expect(departedReq.body.to === "team" && departedReq.body.reply_to === 1 && departedReq.body.service_key === undefined &&
-  departedReq.body.text.includes("@Architect"),
-  "channel reply to departed Builder must send to:team + reply_to without service_key");
+  departedReq.body.text === addressedReply,
+  "channel reply must keep the reply and all addressed workers without picking a different recipient");
 await until(() => composer.value === "", "composer did not clear after departed Builder reply");
 
 // 3. Close dock, open Needs you tray, click Reply to pre-bind reply_to=3, then submit;
@@ -1386,6 +1405,33 @@ await until(() => page.sent("POST", "/team/questions/q-skeptic-1/dismiss")[0],
   "clicking Dismiss did not call POST /team/questions/q-skeptic-1/dismiss");
 expect(page.sent("POST", "/team/messages").length === messagesBeforeDismiss,
   "silent Dismiss must never post a message to Chorus");
+
+// Quick message restores the channel draft and lets the person cancel its reply.
+const replyAgain = await until(() => page.$('[id="channel-message-' + input.channel + ':1"] button[aria-label="Reply to Builder"]'),
+  "the departed Builder reply action did not reappear");
+replyAgain.click();
+await until(() => page.text(".channel-reply-draft").includes("Replying to Builder"), "the channel reply did not reopen");
+const recipientPicker = page.$('.channel-recipient-select [role="combobox"]');
+recipientPicker.focus();
+recipientPicker.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+const selectSkeptic = await until(() => page.$$('[role="option"]').find(el => el.textContent.startsWith("To: Skeptic")),
+  "the explicit Skeptic recipient did not appear");
+selectSkeptic.focus();
+selectSkeptic.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+await until(() => recipientPicker.textContent === "To: Skeptic", "the recipient picker did not select Skeptic");
+page.type(page.$(".workspace-channel textarea"), "Keep these words.");
+page.$("#highbay-dock-close").click();
+await until(() => page.$(".workspace-channel") === null, "the channel dock did not close");
+page.win.document.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "j", metaKey: true, bubbles: true }));
+const quickReply = await until(() => page.$(".quick-message-popover .channel-reply-draft"), "Quick message lost the reply context");
+expect(quickReply.textContent.includes("Replying to Builder"), "Quick message did not name the reply parent");
+const quickComposer = page.$(".quick-message-popover textarea");
+expect(quickComposer.value === "Keep these words.", "Quick message did not restore the shared draft");
+quickReply.querySelector("button").click();
+await until(() => page.$(".quick-message-popover .channel-reply-draft") === null, "Quick message did not cancel the reply");
+expect(quickComposer.value === "Keep these words." && page.text('.quick-message-popover [role="combobox"]') === "Skeptic" &&
+  page.sent("POST", "/team/messages").length === messagesBeforeDismiss,
+  "canceling the reply changed the words or recipient, or sent the draft");
 page.close();
 `)
 }

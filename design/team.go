@@ -424,7 +424,7 @@ var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 	Attribute("service_key", String, "Optional service slice key when targeting a specific multi-service builder worker.", func() {
 		MinLength(1)
 	})
-	Attribute("text", String, "Plain-English or Markdown message text. Use @Architect, @Skeptic, @Tester, @Builder, @Builder(service_key), or an exact handle to address a project role. @all addresses the channel's agents. Text may be empty when at least one attachment is supplied.", func() {
+	Attribute("text", String, "Plain-English or Markdown message text. Use @Architect, @Skeptic, @Tester, @Builder, @Builder(service_key), @Test repair, @Legacy cleanup, or an exact handle to address a project role. Worker role names address the current worker when sent. @all addresses the channel's agents. Text may be empty when at least one attachment is supplied.", func() {
 		MaxLength(3500)
 	})
 	Attribute("reply_to", Int, "Optional sequence number in the primary #channel being replied to.", func() { Minimum(1) })
@@ -551,7 +551,7 @@ func teamMethods() {
 		Error("answer_not_recorded", UnrecordedPersonAnswer, "Chorus accepted the reply to a person question, but Highbay could not save it as the answer.")
 		Error("not_found", ErrorResult, "A revise_answers context names a change_id with no Change Card.")
 		Error("conflict", ErrorResult, "The person question was already answered or was closed during this send. A revise_answers context may also name a request_revision that is not the change's latest revision, or another revision may have become latest during the post, in which case the message was sent and no answer was recorded.")
-		Error("unprocessable", ErrorResult, "Neither non-blank text nor an attachment was supplied, the selected guide client is not installed, does not support the requested options, the target worker role is not registered yet, the message with its context and attachment manifest exceeds Chorus's 4,000-character limit, a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide, or a revise_answers context carries no answer or answers a question the revision does not ask.")
+		Error("unprocessable", ErrorResult, "Neither non-blank text nor an attachment was supplied, the selected guide client is not installed or does not support the requested options, a worker recipient or role mention cannot identify one registered worker, the message with its context and attachment manifest exceeds Chorus's 4,000-character limit, a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide, or a revise_answers context carries no answer or answers a question the revision does not ask.")
 		HTTP(func() {
 			POST("/team/messages")
 			Response(StatusCreated)

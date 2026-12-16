@@ -14,7 +14,7 @@ import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-view";
 import { ArrivalToast, Button, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea, TextInput, finishLiveLayout } from "./ui";
-import { teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
+import { channelReplyName, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import {
   canInspectTerminal, formatSenderName, isConfigurableAgentRole,
   serverRoleAttentionByHandle, type RoleAttentionMap,
@@ -210,6 +210,9 @@ export function WorkspaceOverlays({
           askerName: formatSenderName(request.value.role, request.value.service_key, serviceTitles, singleServiceKey),
         }] as const]
       : []));
+  const quickReply = agentsState.quickMessageOpen
+    ? channelReplyName(agents.mergedMessages(team), team.channel, agentsState.channelDraft.replyTo, personQuestionByRefKey)
+    : undefined;
   const arrivalMatch = !channelVisible && !agentsState.needsYouOpen && agentsState.arrivalToastKey !== null
     ? workspace.waiting.find(({ request }) =>
         request.type === "person_question" &&
@@ -447,6 +450,7 @@ export function WorkspaceOverlays({
         working={working}
         words={agentsState.channelDraft.words}
         recipient={agentsState.channelDraft.recipient}
+        reply={quickReply === undefined ? undefined : { name: quickReply, cancel: () => agents.setChannelReply(undefined) }}
         busy={agentsState.sendingMessage}
         disabled={disabled}
         error={agentsState.channelError}
@@ -484,7 +488,6 @@ export function WorkspaceOverlays({
             serviceTitles={serviceTitles}
             singleServiceKey={singleServiceKey}
             onTerminal={agents.openTerminal}
-            onMentionRole={(role) => agents.mentionAgentInChannel(role, serviceTitles, singleServiceKey)}
             onStartRole={startRoleFromTracker}
             words={agentsState.channelDraft.words}
             files={agentsState.channelFiles}

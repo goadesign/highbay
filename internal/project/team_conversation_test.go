@@ -203,12 +203,15 @@ func TestMessageTextResolvesRoleMentions(t *testing.T) {
 	tester := teamRole{Role: "test_writer", Handle: "tests-1"}
 	billing := teamRole{Role: "builder", Handle: "builder-1", ServiceKey: "billing-v2"}
 	shipping := teamRole{Role: "builder", Handle: "builder-2", ServiceKey: "shipping"}
+	repair := teamRole{Role: "test_repair", Handle: "repair-0123456789abcdef12345678"}
+	cleanup := teamRole{Role: "legacy_cleanup", Handle: "cleanup-0123456789abcdef12345678"}
 	billingKey := billing.ServiceKey
 	for _, test := range []struct {
-		name    string
-		payload genhighbay.SendTeamMessagePayload
-		roles   []teamRole
-		want    string
+		name      string
+		payload   genhighbay.SendTeamMessagePayload
+		roles     []teamRole
+		want      string
+		wantError string
 	}{
 		{
 			name:    "friendly names use the current handles",
@@ -241,14 +244,79 @@ func TestMessageTextResolvesRoleMentions(t *testing.T) {
 			want:    "@all @Builder-1 @external me@builder.dev mid@Architect café@Architect",
 		},
 		{
-			name:    "unregistered and ambiguous aliases are left in the text",
-			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "@all @Builder @Builder(unknown) @Tester"},
+			name:    "unrelated prose and explicitly entered handles are kept",
+			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "@all @external @Test repairing @Legacy cleanups café@Test repair café@Tester"},
 			roles:   []teamRole{billing, shipping},
-			want:    "@all @Builder @Builder(unknown) @Tester",
+			want:    "@all @external @Test repairing @Legacy cleanups café@Test repair café@Tester",
+		},
+		{
+			name:      "unregistered tester refuses the message",
+			payload:   genhighbay.SendTeamMessagePayload{To: "team", Text: "@Tester status?"},
+			roles:     []teamRole{billing},
+			wantError: "Tester mention needs one registered worker",
+		},
+		{
+			name:    "ambiguous tester refuses the message",
+			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "@test_writer status?"},
+			roles: []teamRole{
+				tester, {Role: "test_writer", Handle: "tests-2"},
+			},
+			wantError: "Tester mention needs one registered worker",
+		},
+		{
+			name:      "unknown hyphenated builder service refuses the message",
+			payload:   genhighbay.SendTeamMessagePayload{To: "team", Text: "@Builder-removed-service status?"},
+			roles:     []teamRole{billing, shipping},
+			wantError: "Builder mention needs one registered worker",
+		},
+		{
+			name:    "repository worker names keep the selected recipient and other mentions",
+			payload: genhighbay.SendTeamMessagePayload{To: "skeptic", Text: "Ask @Test repair and @Legacy cleanup about @Builder · billing-v2."},
+			roles:   []teamRole{repair, cleanup, billing, shipping},
+			want:    "@skeptic-1 Ask @" + repair.Handle + " and @" + cleanup.Handle + " about @builder-1.",
+		},
+		{
+			name: "an exact repair handle retains its spelling",
+			payload: genhighbay.SendTeamMessagePayload{
+				To: "team", Text: "@" + strings.ToUpper(repair.Handle) + " status?",
+			},
+			roles: []teamRole{repair},
+			want:  "@" + strings.ToUpper(repair.Handle) + " status?",
+		},
+		{
+			name:      "unregistered test repair refuses the message",
+			payload:   genhighbay.SendTeamMessagePayload{To: "team", Text: "@Test repair status?"},
+			roles:     []teamRole{cleanup},
+			wantError: "Test repair mention needs one registered worker",
+		},
+		{
+			name:    "ambiguous cleanup refuses the message",
+			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "@Legacy cleanup status?"},
+			roles: []teamRole{
+				cleanup, {Role: "legacy_cleanup", Handle: "cleanup-abcdef0123456789abcdef01"},
+			},
+			wantError: "Legacy cleanup mention needs one registered worker",
+		},
+		{
+			name:      "unscoped builder requires one registered worker",
+			payload:   genhighbay.SendTeamMessagePayload{To: "team", Text: "@Builder status?"},
+			roles:     []teamRole{billing, shipping},
+			wantError: "Builder mention needs one registered worker",
+		},
+		{
+			name:      "unknown builder service refuses the message",
+			payload:   genhighbay.SendTeamMessagePayload{To: "team", Text: "@Builder · removed-service status?"},
+			roles:     []teamRole{billing, shipping},
+			wantError: "Builder mention needs one registered worker",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			got, _, err := messageText(&test.payload, guide, skeptic, test.roles, "", false, nil, nil)
+			if test.wantError != "" {
+				require.ErrorContains(t, err, test.wantError)
+				assert.Empty(t, got)
+				return
+			}
 			require.NoError(t, err)
 			assert.Equal(t, test.want, got)
 		})
@@ -364,6 +432,31 @@ func TestSendMessageStartsMentionedSkeptic(t *testing.T) {
 	}
 	require.Equal(t, 1, len(fakes.core.runs))
 	assert.Equal(t, "skeptic", fakes.core.runs[0].Labels[labelRole])
+}
+
+// TestSendMessageRoutesRepositoryMention checks that the posted handle and the
+// returned delivery recipient agree when the person uses a readable worker name.
+func TestSendMessageRoutesRepositoryMention(t *testing.T) {
+	server, fakes := teamServer(t)
+	worker, err := registerTestAgent(server, "repair-1", "test_repair", t.TempDir())
+	require.NoError(t, err)
+	ctx := userContext(server.state)
+
+	message, err := server.SendMessage(ctx, &genhighbay.SendTeamMessagePayload{
+		To: "team", Text: "@Test repair please check the candidate",
+	}, nil)
+	require.NoError(t, err)
+	posts := fakes.chorus.posted()
+	require.Len(t, posts, 1)
+	assert.Equal(t, "@"+worker.ActorID+" please check the candidate", posts[0].Text)
+	assert.Equal(t, genhighbay.NewMessageRecipientOne(genhighbay.MessageRecipientBranchOne(worker.ActorID)), message.Recipient)
+
+	_, err = server.SendMessage(ctx, &genhighbay.SendTeamMessagePayload{
+		To: "team", Text: "@Legacy cleanup please check the candidate",
+	}, nil)
+	assert.Equal(t, "unprocessable", errorName(err))
+	assert.Len(t, fakes.chorus.posted(), 1, "a missing worker leaves the channel unchanged")
+	assert.Empty(t, fakes.core.runs, "neither message starts the Architect")
 }
 
 // TestSendMessageBroadcastStartsRegisteredDesignRoles broadcasts to the

@@ -1996,10 +1996,11 @@ async function checkQuickMessageHandoff(tab) {
   }
 }
 
-// checkChannelMentionClosing keeps the composer focused while a reader
-// dismisses a suggestion or inserts the selected mention.
-async function checkChannelMentionClosing(tab) {
+// Check that suggestions are reachable even above a short dock, and that
+// dismissing or inserting one leaves the reader in the same draft.
+async function checkChannelMentions(tab, viewports, themes) {
   const composer = 'document.querySelector(".workspace-channel-compose textarea")';
+  const grip = 'document.querySelector("#highbay-agents .ui-dock-grip")';
   const menu = ".channel-mention-menu";
   const original = await evaluate(tab, `${composer}.value`);
   const writeDraft = (words) => evaluate(tab, `(() => {
@@ -2009,21 +2010,35 @@ async function checkChannelMentionClosing(tab) {
     setter.call(field, ${JSON.stringify(words)});
     field.dispatchEvent(new Event("input", { bubbles: true }));
   })()`);
+  const phone = withCompactPhoneViewport(viewports).find(({ height, mobile }) => mobile && height === 667);
+  await setViewportAndTheme(tab, phone, themes.at(-1), "reduce");
+  await evaluate(tab, `${grip}.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }))`);
   for (const [key, query, expected] of [
-    ["Escape", "@Arch", "@Arch"],
+    ["Escape", "@", "@"],
     ["Enter", "@Architect", "@Architect "],
   ]) {
     await writeDraft(query);
     const offers = await until(tab, 'document.querySelector(".channel-mention-menu [aria-selected=true]") !== null');
     if (offers.timed_out) throw new Error("the Project channel mention picker did not appear");
+    await waitForPaint(tab);
+    const hidden = await evaluate(tab, `Array.from(document.querySelectorAll("${menu} [role=option]")).flatMap(option => {
+      const { left, right, top, bottom } = option.getBoundingClientRect();
+      const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+      return left < 0 || right > innerWidth || top < 0 || bottom > innerHeight || !option.contains(hit)
+        ? [option.textContent] : [];
+    })`);
+    if (hidden.length > 0) throw new Error(`Project channel clipped mention choices: ${hidden.join(", ")}`);
     await openWithoutOverlay(tab, `${composer}.dispatchEvent(new KeyboardEvent("keydown", {
       key: ${JSON.stringify(key)}, bubbles: true, cancelable: true,
     }))`, menu, `mention suggestions stayed over Project channel after ${key}`);
     const continued = await evaluate(tab, `document.activeElement === ${composer} &&
-      ${composer}.value === ${JSON.stringify(expected)} && !${composer}.hasAttribute("aria-activedescendant")`);
+      ${composer}.value === ${JSON.stringify(expected)} && !${composer}.hasAttribute("aria-activedescendant") &&
+      document.querySelector("#highbay-agents[data-state=open][data-tab=channel]") !== null`);
     if (!continued) throw new Error(`Project channel did not keep the draft and composer focus after ${key}`);
   }
   await writeDraft(original);
+  await evaluate(tab, `${grip}.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
 }
 
 // exerciseIdentityReply responds to an Architect @You question via either the
@@ -6045,7 +6060,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     if (scenarioName === "identity-wake-spoof" && state.step_name === "answer-observed") {
       await checkChannelRecipientCloses(tab);
       await checkQuickMessageHandoff(tab);
-      await checkChannelMentionClosing(tab);
+      await checkChannelMentions(tab, viewports, themes);
       // Close the Agents dock before replacement Architect posts so the replacement
       // arrival measures an unobstructed stage and tests explicit Hide + NeedsYouTray.
       await closeAgentsDock(tab);
