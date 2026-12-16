@@ -25,7 +25,6 @@ import (
 	"github.com/gorilla/websocket"
 	"go.opentelemetry.io/otel"
 	goahttp "goa.design/goa/v3/http"
-	goa "goa.design/goa/v3/pkg"
 )
 
 type (
@@ -248,8 +247,7 @@ func (s *Server) authenticate(r *http.Request) (controlplane.Principal, error) {
 func (s *Server) Handler(application http.Handler) http.Handler {
 	mux := goahttp.NewMuxer()
 	endpoints := genproject.NewEndpoints(s)
-	server := genprojectserver.New(endpoints, mux, controlplane.StrictJSONRequestDecoder, goahttp.ResponseEncoder,
-		nil, formatProjectError)
+	server := genprojectserver.New(endpoints, mux, controlplane.StrictJSONRequestDecoder, goahttp.ResponseEncoder, nil, nil)
 	genprojectserver.Mount(mux, server)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -465,25 +463,6 @@ func writeAccessError(w http.ResponseWriter, r *http.Request, status int, name, 
 	if err := goahttp.ResponseEncoder(r.Context(), w).Encode(response); err != nil {
 		otel.Handle(err)
 	}
-}
-
-// formatProjectError writes the project contract's error responses as goa
-// does, and adds the recovery step to an attach_guide refused for a missing
-// program_id. Only a `highbay stdio` process that a build without program_id
-// started sends none: Highbay was updated while that coding agent stayed
-// connected, and its next attach, for example after the project server
-// restarts, fails until the user reconnects it. Delete this in the release
-// after the first release that requires program_id.
-func formatProjectError(ctx context.Context, err error) goahttp.Statuser {
-	var missing *goa.ServiceError
-	if ctx.Value(goa.MethodKey) == "attach_guide" && errors.As(err, &missing) &&
-		missing.Name == goa.MissingField && missing.Field != nil && *missing.Field == "program_id" {
-		outdated := *missing
-		outdated.Message += ": this coding agent's Highbay connection started before Highbay was updated; " +
-			"ask the user to reconnect the agent's highbay MCP server, or restart the agent, once"
-		err = &outdated
-	}
-	return goahttp.NewErrorResponse(ctx, err)
 }
 
 // readBuildIdentity hashes the file this process's executable path names.

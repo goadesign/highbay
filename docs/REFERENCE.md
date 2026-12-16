@@ -214,10 +214,9 @@ the displayed release. The page waits for the restarted server and offers
 A coding agent that you connected to Highbay yourself, rather than one
 Highbay started, keeps its Highbay connection across the update. When that
 connection began before Highbay required [`program_id`](#attach_guide), the
-agent's next Highbay call can fail with *this coding agent's Highbay
-connection started before Highbay was updated*. Reconnect the agent's
-`highbay` MCP server, or restart the agent, once. Agents that Highbay started
-are not affected.
+agent's next Highbay call can fail with *`"program_id" is missing from
+body`*. Reconnect the agent's `highbay` MCP server, or restart the agent,
+once. Agents that Highbay started are not affected.
 
 <a id="hbay-setup--global"></a>
 ### `highbay setup -global`
@@ -4377,9 +4376,9 @@ client provides them from a direct Herdr Core session. Every call also sends
 chooses once per process. The same session sends the same value each time it
 attaches, for example after the project server restarts, and keeps the
 Architect's last report. Another value is a new program: the last report then
-stops describing current work. A call without `program_id` comes from a
-connection that began before an update and is refused with a recovery step
-(see [`highbay update`](#highbay-update)). Highbay matches a
+stops describing current work. A call without `program_id` is refused as
+invalid; it comes from a connection that began before an update (see
+[`highbay update`](#highbay-update)). Highbay matches a
 live local terminal to the project and registers `has_terminal: true`
 when it can label that terminal. The result also includes `team` and the
 Architect's `handle`. A coding session registered without a matching terminal
