@@ -3651,58 +3651,6 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   assert.equal(agentsCtrl.state.channelDraft.replyTo, undefined);
 });
 
-test("sender-menu mentions address the selected worker and preserve an existing draft", async () => {
-  const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts");
-  const sends = [];
-  const agents = createAgentsController({
-    request: async (method, payload) => {
-      assert.equal(method, "send_team_message");
-      sends.push(payload);
-      return { ok: true, result: undefined };
-    },
-    refresh: async () => true,
-    render: () => {},
-    canAct: () => true,
-    isSessionActive: () => true,
-  });
-  const builder = { role: "builder", handle: "builder-2", service_key: "billing-v2" };
-  const repair = { role: "test_repair", handle: "test-repair-3" };
-  const cleanup = { role: "legacy_cleanup", handle: "legacy-cleanup-4" };
-  const guide = { role: "guide", handle: "guide-1" };
-  const skeptic = { role: "skeptic", handle: "skeptic-1" };
-  const tester = { role: "test_writer", handle: "test-writer-1" };
-  for (const [role, mention, recipient] of [
-    [repair, "@test-repair-3", "team"],
-    [cleanup, "@legacy-cleanup-4", "team"],
-    [builder, "@builder-2", "team"],
-    [guide, "@Architect", "guide"],
-    [skeptic, "@Skeptic", "skeptic"],
-    [tester, "@Tester", "test_writer"],
-  ]) {
-    agents.setChannelWords("", { to: "team" });
-    agents.mentionAgentInChannel(role);
-    await agents.sendChannelMessage();
-    const sent = sends.at(-1);
-    assert.deepEqual([sent.text, sent.to, sent.service_key], [`${mention} `, recipient, undefined], role.role);
-  }
-
-  agents.setChannelWords("", { to: "skeptic" });
-  agents.mentionAgentInChannel(builder);
-  await agents.sendChannelMessage();
-  const addressed = sends.at(-1);
-  assert.deepEqual([addressed.text, addressed.to], ["@builder-2 ", "skeptic"],
-    "a recipient selected before typing is still the recipient");
-
-  agents.setChannelReply(12);
-  agents.setChannelWords("Please review this with");
-  agents.mentionAgentInChannel(builder);
-  agents.mentionAgentInChannel(cleanup);
-  await agents.sendChannelMessage();
-  const reply = sends.at(-1);
-  assert.deepEqual([reply.text, reply.to, reply.reply_to],
-    ["Please review this with @builder-2 @legacy-cleanup-4 ", "team", 12]);
-});
-
 test("repository writes stay pending until the workspace read settles", async () => {
   const built = buildSync({
     entryPoints: [path.join(dirname, "src/workspace-adoption-controller.ts")],
@@ -4947,7 +4895,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.ok(popHtml.includes('readOnly=""') && !/<textarea[^>]*\bdisabled\b/.test(popHtml),
     "QuickMessagePopover textarea must use readOnly while sending so focus does not drop to BODY");
   const channelPopHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, {
-    ...quickMessage, words: "@builder-1 Please check this", recipient: { to: "team" }, busy: false, tracker: undefined,
+    ...quickMessage, words: "@Builder · catalog Please check this", recipient: { to: "team" }, busy: false, tracker: undefined,
   }));
   assert.match(channelPopHtml, /role="combobox"[^>]*>[^]*?<span[^>]*>Project channel<\/span>/,
     "the shared channel draft keeps the Project channel recipient in Quick message");
@@ -5131,7 +5079,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       mergedMessages: () => [],
       openChannel: () => {}, openTerminal: () => {}, close: () => {}, selectTab: () => {},
       closeQuickMessage: () => {}, setChannelWords: () => {}, setChannelRecipient: () => {},
-      sendChannelMessage: async () => {}, mentionAgentInChannel: () => {}, startModelRole: async () => {},
+      sendChannelMessage: async () => {}, startModelRole: async () => {},
       rememberChannelReading: () => {}, forceChannelRefresh: () => {}, setChannelReply: () => {},
       setChannelFiles: () => {}, consumeTerminalAutoFocus: () => {}, createTerminalTicket: async () => ({ ok: false, message: "" }),
       restartTerminal: async () => {}, refreshOptions: async () => {}, setModelDraftChoice: () => {},

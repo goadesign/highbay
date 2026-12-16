@@ -120,6 +120,7 @@ export interface QuickMessagePopoverProps {
   working: ReadonlySet<string>;
   words: string;
   recipient: ChannelRecipientTarget;
+  reply?: { name: string; cancel: () => void };
   busy: boolean;
   disabled: boolean;
   error: string | null;
@@ -135,6 +136,20 @@ export interface QuickMessagePopoverProps {
   onStartRole?: (role: TeamRoleState) => void;
 }
 
+// ChannelReplyDraft shows the draft's parent wherever the person edits it.
+export function ChannelReplyDraft({ name, disabled, onCancel }: {
+  name: string;
+  disabled: boolean;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="channel-reply-draft">
+      <span>Replying to {name}</span>
+      <Button variant="ghost" onClick={onCancel} disabled={disabled}>Cancel reply</Button>
+    </div>
+  );
+}
+
 // QuickMessagePopover floats cleanly at the bottom-right corner without blocking
 // the active stage, sharing the Project channel draft and sending directly to
 // the selected agent on Enter (Shift+Enter for newline).
@@ -145,6 +160,7 @@ export function QuickMessagePopover({
   working,
   words,
   recipient,
+  reply,
   busy,
   disabled,
   error,
@@ -195,7 +211,8 @@ export function QuickMessagePopover({
   if (!open) return null;
 
   const recipientOptions: SelectOption[] = [
-    { value: "team", label: "Project channel", detail: "Notify the Architect unless you mention or reply to another agent" },
+    { value: "team", label: "Project channel", detail: reply === undefined
+      ? "Notify the Architect unless you mention another agent" : "Post this reply in Project channel" },
     { value: "guide", label: "Architect", detail: "Always notify the Architect" },
     { value: "skeptic", label: "Skeptic", detail: "Independent design review" },
     ...builders.map((builder) => {
@@ -253,7 +270,7 @@ export function QuickMessagePopover({
         </p>
       ) : null}
 
-      {words.trim() === "" && suggestions.length > 0 ? (
+      {reply === undefined && words.trim() === "" && suggestions.length > 0 ? (
         <div className="quick-message-chips" aria-label="Suggested prompts">
           {suggestions.map((chip) => (
             <Button
@@ -284,6 +301,12 @@ export function QuickMessagePopover({
           if (canSend) onSend();
         }}
       >
+        {reply === undefined ? null : (
+          <ChannelReplyDraft name={reply.name} disabled={busy || disabled} onCancel={() => {
+            reply.cancel();
+            inputRef.current?.focus({ preventScroll: true });
+          }} />
+        )}
         <Textarea
           ref={inputRef}
           aria-label="Quick message to agent"

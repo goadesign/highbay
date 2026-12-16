@@ -4916,9 +4916,10 @@ type SendTeamMessagePayload struct {
 	// worker.
 	ServiceKey *string
 	// Plain-English or Markdown message text. Use @Architect, @Skeptic, @Tester,
-	// @Builder, @Builder(service_key), or an exact handle to address a project
-	// role. @all addresses the channel's agents. Text may be empty when at least
-	// one attachment is supplied.
+	// @Builder, @Builder(service_key), @Test repair, @Legacy cleanup, or an exact
+	// handle to address a project role. Worker role names address the current
+	// worker when sent. @all addresses the channel's agents. Text may be empty
+	// when at least one attachment is supplied.
 	Text string
 	// Optional sequence number in the primary #channel being replied to.
 	ReplyTo *int
@@ -19659,9 +19660,10 @@ type jsonSendTeamMessagePayloadTransport struct {
 	// worker.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Plain-English or Markdown message text. Use @Architect, @Skeptic, @Tester,
-	// @Builder, @Builder(service_key), or an exact handle to address a project
-	// role. @all addresses the channel's agents. Text may be empty when at least
-	// one attachment is supplied.
+	// @Builder, @Builder(service_key), @Test repair, @Legacy cleanup, or an exact
+	// handle to address a project role. Worker role names address the current
+	// worker when sent. @all addresses the channel's agents. Text may be empty
+	// when at least one attachment is supplied.
 	Text *string `json:"text"`
 	// Optional sequence number in the primary #channel being replied to.
 	ReplyTo *sendTeamMessagePayloadIntTransport `json:"reply_to,omitempty"`
@@ -139479,7 +139481,7 @@ func validateSendTeamMessagePayloadJSONValue(path string, value any, description
 		case "text":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Plain-English or Markdown message text. Use @Architect, @Skeptic, @Tester, @Builder, @Builder(service_key), or an exact handle to address a project role. @all addresses the channel's agents. Text may be empty when at least one attachment is supplied.",
+				typed[key], "Plain-English or Markdown message text. Use @Architect, @Skeptic, @Tester, @Builder, @Builder(service_key), @Test repair, @Legacy cleanup, or an exact handle to address a project role. Worker role names address the current worker when sent. @all addresses the channel's agents. Text may be empty when at least one attachment is supplied.",
 			); err != nil {
 				return err
 			}

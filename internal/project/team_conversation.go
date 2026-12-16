@@ -278,7 +278,10 @@ func messageText(
 	if err := validateMessageTarget(p, roles); err != nil {
 		return "", nil, err
 	}
-	body, mentions := resolveRoleMentions(p.Text, guide, skeptic, roles)
+	body, mentions, err := resolveRoleMentions(p.Text, guide, skeptic, roles)
+	if err != nil {
+		return "", nil, genhighbay.MakeUnprocessable(err)
+	}
 	var target string
 	switch p.To {
 	case "team":
@@ -327,14 +330,15 @@ func messageText(
 // resolveRoleMentions rewrites friendly role names in the user's text to the
 // exact handles Chorus wakes and returns the resolved recipients. Role names
 // use the active service bindings, while an explicit handle keeps its spelling.
-func resolveRoleMentions(text string, guide, skeptic teamRole, roles []teamRole) (string, []string) {
+// An addressed worker alias that has no single recipient refuses the send.
+func resolveRoleMentions(text string, guide, skeptic teamRole, roles []teamRole) (string, []string, error) {
 	var rewritten strings.Builder
 	var mentions []string
 	last := 0
 	for at, end := range chorusMentionSpans(text) {
 		name := text[at+1 : end]
-		handle, extra := resolveRoleMention(name, text[end:], guide, skeptic, roles)
-		if handle == "" {
+		handle, extra, err := resolveRoleMention(name, text[end:], guide, skeptic, roles)
+		if handle == "" && err == nil {
 			continue
 		}
 		rewrite := extra != 0 || !strings.EqualFold(name, handle)
@@ -343,6 +347,9 @@ func resolveRoleMentions(text string, guide, skeptic teamRole, roles []teamRole)
 			if unicode.IsLetter(previous) || unicode.IsNumber(previous) || unicode.IsMark(previous) {
 				continue
 			}
+		}
+		if err != nil {
+			return "", nil, err
 		}
 		if !slices.Contains(mentions, handle) {
 			mentions = append(mentions, handle)
@@ -355,80 +362,124 @@ func resolveRoleMentions(text string, guide, skeptic teamRole, roles []teamRole)
 		last = end + extra
 	}
 	if last == 0 {
-		return text, mentions
+		return text, mentions, nil
 	}
 	rewritten.WriteString(text[last:])
-	return rewritten.String(), mentions
+	return rewritten.String(), mentions, nil
 }
 
 // resolveRoleMention checks an exact handle before interpreting a role alias.
-// It returns how much of the suffix belongs to a service-scoped Builder name.
-func resolveRoleMention(name, suffix string, guide, skeptic teamRole, roles []teamRole) (string, int) {
+// It returns how much of the suffix belongs to a multi-word worker name.
+func resolveRoleMention(
+	name, suffix string, guide, skeptic teamRole, roles []teamRole,
+) (string, int, error) {
 	alias := strings.ToLower(name)
 	for _, role := range roles {
 		if strings.EqualFold(role.Handle, name) {
-			return role.Handle, 0
+			return role.Handle, 0, nil
 		}
 	}
 	switch alias {
 	case "all":
-		return "all", 0
+		return "all", 0, nil
 	case "architect", "guide":
-		return guide.Handle, 0
+		return guide.Handle, 0, nil
 	case "skeptic":
-		return skeptic.Handle, 0
+		return skeptic.Handle, 0, nil
 	case "tester", "test_writer":
 		for _, role := range roles {
 			if role.Role == "test_writer" {
-				return role.Handle, 0
+				return role.Handle, 0, nil
 			}
 		}
+	case "test":
+		return resolveRepositoryWorkerMention(suffix, " repair", "test_repair", "Test repair", roles)
+	case "legacy":
+		return resolveRepositoryWorkerMention(suffix, " cleanup", "legacy_cleanup", "Legacy cleanup", roles)
 	}
 	if strings.EqualFold(guide.Handle, name) {
-		return guide.Handle, 0
+		return guide.Handle, 0, nil
 	}
 	if strings.EqualFold(skeptic.Handle, name) {
-		return skeptic.Handle, 0
+		return skeptic.Handle, 0, nil
 	}
 	if alias == "builder" || strings.HasPrefix(alias, "builder-") {
 		return resolveBuilderMention(alias, suffix, roles)
 	}
-	return "", 0
+	return "", 0, nil
+}
+
+// resolveRepositoryWorkerMention recognizes the second word of a repository
+// worker's name and accepts it only when one registered role can receive it.
+func resolveRepositoryWorkerMention(
+	suffix, word, role, label string, roles []teamRole,
+) (string, int, error) {
+	if len(suffix) < len(word) || !strings.EqualFold(suffix[:len(word)], word) {
+		return "", 0, nil
+	}
+	if len(suffix) > len(word) {
+		next, _ := utf8.DecodeRuneInString(suffix[len(word):])
+		if unicode.IsLetter(next) || unicode.IsNumber(next) || unicode.IsMark(next) || next == '_' || next == '-' {
+			return "", 0, nil
+		}
+	}
+	handle := uniqueWorkerMention(roles, role, "")
+	if handle == "" {
+		return "", 0, fmt.Errorf("the %s mention needs one registered worker. Remove it or wait for the worker", label)
+	}
+	return handle, len(word), nil
 }
 
 // resolveBuilderMention accepts a service key after a hyphen, in parentheses,
 // or after the middle dot used to display a Builder's slice. A bare name needs
-// one registered Builder. An unknown slice leaves the user's text unchanged.
-func resolveBuilderMention(alias, suffix string, roles []teamRole) (string, int) {
-	service, scoped := strings.CutPrefix(alias, "builder-")
+// one registered Builder. A hyphenated token may instead be an exact handle.
+func resolveBuilderMention(alias, suffix string, roles []teamRole) (string, int, error) {
+	if service, hyphenated := strings.CutPrefix(alias, "builder-"); hyphenated {
+		if service == "" {
+			return "", 0, nil
+		}
+		return uniqueWorkerMention(roles, "builder", service), 0, nil
+	}
+	var service string
 	extra := 0
-	if !scoped {
-		if trailing, ok := strings.CutPrefix(suffix, "("); ok {
-			key, _, closed := strings.Cut(trailing, ")")
-			if !closed {
-				return "", 0
-			}
-			service, scoped, extra = key, true, len(key)+2
-		} else if trailing, ok := strings.CutPrefix(suffix, " · "); ok {
-			end := 0
-			for end < len(trailing) && isChorusHandleChar(trailing[end]) {
-				end++
-			}
-			service, scoped, extra = trailing[:end], true, len(" · ")+end
+	refusal := errors.New("the Builder mention needs one registered worker. Choose a Builder for a service or remove the mention")
+	if trailing, ok := strings.CutPrefix(suffix, "("); ok {
+		key, _, closed := strings.Cut(trailing, ")")
+		if !closed {
+			return "", 0, refusal
 		}
+		service, extra = key, len(key)+2
+	} else if trailing, ok := strings.CutPrefix(suffix, " · "); ok {
+		end := 0
+		for end < len(trailing) && isChorusHandleChar(trailing[end]) {
+			end++
+		}
+		service, extra = trailing[:end], len(" · ")+end
 	}
-	if scoped && service == "" || !scoped && countRole(roles, "builder") != 1 {
-		return "", 0
+	if extra != 0 && (service == "" || extra < len(suffix) && isChorusHandleChar(suffix[extra])) {
+		return "", 0, refusal
 	}
-	if extra != 0 && extra < len(suffix) && isChorusHandleChar(suffix[extra]) {
-		return "", 0
+	handle := uniqueWorkerMention(roles, "builder", service)
+	if handle == "" {
+		return "", 0, refusal
 	}
+	return handle, extra, nil
+}
+
+// uniqueWorkerMention selects an existing worker by role and, when supplied,
+// service key. A missing or ambiguous binding has no address.
+func uniqueWorkerMention(roles []teamRole, kind, service string) string {
+	var handle string
 	for _, role := range roles {
-		if role.Role == "builder" && (!scoped || strings.EqualFold(role.ServiceKey, service)) {
-			return role.Handle, extra
+		if role.Role != kind || service != "" && !strings.EqualFold(role.ServiceKey, service) {
+			continue
 		}
+		if handle != "" {
+			return ""
+		}
+		handle = role.Handle
 	}
-	return "", 0
+	return handle
 }
 
 // messageContext says, in Markdown the recipient can act on, what on the page

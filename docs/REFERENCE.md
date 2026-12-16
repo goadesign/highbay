@@ -4138,7 +4138,10 @@ both are empty). `to` accepts `team`, `guide` (the default), `skeptic`,
 `builder`, or `test_writer`; with several Builders, `to: "builder"` also
 needs `service_key` to choose one. Highbay resolves role mentions in `text`
 to the project's Chorus handles. Use `@Builder` for one registered Builder,
-or `@Builder(billing-v2)` for the Builder assigned to `billing-v2`. `@all`
+or `@Builder(billing-v2)` for the Builder assigned to `billing-v2`. Use
+`@Test repair` or `@Legacy cleanup` for that registered repository worker.
+Highbay resolves these names when you send and returns `422` when one does
+not identify a single worker. `@all`
 addresses the channel's agents. Supply `reply_to` to reply to a message in
 the channel. A team message with no mention or reply to a present agent
 addresses the Architect. Highbay writes uploaded attachments as `0600`
