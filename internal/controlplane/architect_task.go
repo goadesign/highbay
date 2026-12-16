@@ -115,6 +115,10 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 	if migration.ChangeID == "" {
 		return ArchitectTask{}, nil
 	}
+	adoption, err := readAdoption()
+	if err != nil || !adoptionReady(adoption) {
+		return ArchitectTask{}, err
+	}
 	_, started, err := c.cards.loadBrief(migrationChangeID(migration))
 	if err != nil || started {
 		return ArchitectTask{}, err

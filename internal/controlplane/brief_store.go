@@ -55,6 +55,9 @@ type (
 		briefRepositoryScope
 		State     string               `json:"state"`
 		Migration *repositoryMigration `json:"migration,omitempty"`
+		// DesignTarget authorizes running one module's design. A commit can
+		// contain several modules. Older requests granted no such authority.
+		DesignTarget *adoptionTarget `json:"design_target,omitempty"`
 		// ImportCheck identifies the reviewed evidence the owner explicitly left in place.
 		ImportCheck string `json:"import_check,omitempty"`
 		// KeptServiceImports preserves the count shown when the owner accepted that check.

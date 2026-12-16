@@ -4,10 +4,10 @@ import React, { useId } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { RepositoryMigration } from "../../types";
-import { shortCommit } from "../../domain/adoption";
+import { shortCommit, type AdoptionBadgeVariant } from "../../domain/adoption";
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
-  cleanupStatusSummary, cleanupStoryCheckSummary, expectedMigrationCommit,
+  cleanupStatusSummary, cleanupStoryCheckSummary,
   isActiveLegacyCleanup, migrationStatusSummary, partitionRetiredFiles,
   requiresDeliberateCleanupConfirmation, type CleanupStoryReportState,
 } from "../../domain/migration";
@@ -17,6 +17,18 @@ import {
 } from "../../domain/roles";
 import { RepairCheckCard, type RepairAttentionTerminal } from "./test-repair-panel";
 
+export interface MigrationServiceCheckState {
+  label: string;
+  variant: AdoptionBadgeVariant;
+  action: "prepare_service_imports" | "checking_service_imports" | "retry_service_imports";
+  summary: string;
+  failure?: string;
+  notice?: string;
+  starting?: boolean;
+  retryError?: string | null;
+  onRetry?: () => void;
+}
+
 export interface RepositoryMigrationPanelProps {
   migration: RepositoryMigration;
   disabled: boolean;
@@ -24,6 +36,7 @@ export interface RepositoryMigrationPanelProps {
   error: string | null;
   confirmedKey: string | null;
   baselineFailed?: boolean;
+  serviceCheck?: MigrationServiceCheckState;
   inFeatureBrief?: boolean;
   placement?: "above" | "below";
   attentionTerminal?: RepairAttentionTerminal;
@@ -50,6 +63,7 @@ export function RepositoryMigrationPanel({
   error,
   confirmedKey,
   baselineFailed = false,
+  serviceCheck,
   inFeatureBrief = false,
   placement = "above",
   attentionTerminal,
@@ -67,6 +81,7 @@ export function RepositoryMigrationPanel({
 }: RepositoryMigrationPanelProps) {
   const headingID = useId();
   const confirmID = useId();
+  const serviceNoticeID = useId();
   const cleanup = migration.cleanup;
   const activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : undefined;
   const retainedCleanup = activeCleanup ??
@@ -99,7 +114,6 @@ export function RepositoryMigrationPanel({
     candidate.module_check.state !== "running";
   const showCleanupChoice = migration.state === "cleanup" && activeCleanup === undefined;
   const showCheckoutMoved = migration.state === "checkout_changed";
-  const expectedCommitShort = shortCommit(expectedMigrationCommit(migration));
   const retiredCount = candidate?.retired_files.length ?? 0;
   const partitionedRetired = candidate === undefined ? null : partitionRetiredFiles(candidate.retired_files);
   const confirmKey = activeCleanup === undefined ? null : cleanupConfirmationKey(activeCleanup);
@@ -110,11 +124,13 @@ export function RepositoryMigrationPanel({
   const showTopDiscard = !canApproveCleanup && showCleanupDiscard;
   const showMigrationLink = migration.migration_change_id !== undefined &&
     (migration.state === "designing" || migration.state === "waiting_for_architect");
-  const showFeatureLink = !inFeatureBrief &&
-    (migration.state === "ready" || migration.state === "restart" || migration.state === "unowned_files");
+  const showFeatureLink = !inFeatureBrief && (migration.state === "ready" || migration.state === "restart" ||
+    migration.state === "unowned_files" || serviceCheck !== undefined);
+  const showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== undefined &&
+    (serviceCheck.action === "retry_service_imports" || serviceCheck.action === "prepare_service_imports");
   const showRetryButton = !inFeatureBrief && migration.state === "retry_architect" && onRetryArchitect !== undefined;
   const showTopActions = showCleanupChoice || showTopResume || canOpenCleanupDiff ||
-    showTopDiscard || showMigrationLink || showFeatureLink || showRetryButton;
+    showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showRetryButton;
 
   const storySummary = candidate === undefined ? null : cleanupStoryCheckSummary(candidate);
   const storyRunID = candidate?.story_run_id;
@@ -144,18 +160,29 @@ export function RepositoryMigrationPanel({
             ) : null}
           </div>
         </div>
-        <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>
+        <Badge variant={serviceCheck?.variant ?? status.badgeVariant}>{serviceCheck?.label ?? status.badgeLabel}</Badge>
       </header>
 
-      <p className="repair-copy">{status.detail}</p>
+      <p className="repair-copy">{serviceCheck?.summary ?? status.detail}</p>
+
+      {serviceCheck?.failure === undefined ? null : (
+        <p className="workspace-error" role="alert">{serviceCheck.failure}</p>
+      )}
+
+      {serviceCheck?.notice !== undefined && (showServiceAction || serviceCheck.action === "checking_service_imports") ? (
+        <p className="repair-copy" id={serviceNoticeID}>{serviceCheck.notice}</p>
+      ) : null}
+
+      {serviceCheck?.retryError !== undefined && serviceCheck.retryError !== null ? (
+        <p className="workspace-error" role="alert">{serviceCheck.retryError}</p>
+      ) : null}
 
       {showCheckoutMoved ? (
         <Alert variant="warning">
           <div className="repair-alert-row">
             <span>
-              Check out branch <code>{migration.target_branch}</code>
-              {expectedCommitShort === undefined ? null : <> at commit <code>{expectedCommitShort}</code></>}
-              {" "}to continue this migration.
+              Continue this migration on branch <code>{migration.target_branch}</code> at commit{" "}
+              <code title={migration.checkout_commit}>{shortCommit(migration.checkout_commit)}</code>.
             </span>
             <Button variant="secondary" disabled={busy} onClick={onRefresh}>
               Check again
@@ -197,13 +224,29 @@ export function RepositoryMigrationPanel({
               Open migration
             </WorkspaceLink>
           ) : null}
+          {showServiceAction && serviceCheck?.onRetry !== undefined ? (
+            <Button
+              variant="primary"
+              aria-describedby={serviceCheck.notice === undefined ? undefined : serviceNoticeID}
+              disabled={busy || serviceCheck.starting === true}
+              onClick={serviceCheck.onRetry}
+            >
+              {serviceCheck.starting === true
+                ? "Starting…"
+                : serviceCheck.action === "retry_service_imports"
+                  ? "Retry boundary check"
+                  : "Check service boundaries"}
+            </Button>
+          ) : null}
           {showFeatureLink ? (
             <WorkspaceLink
-              variant="accent"
+              variant={showServiceAction ? undefined : "accent"}
               address={{ kind: "change", id: migration.feature_change_id }}
               onNavigate={onNavigate}
             >
-              Open saved request
+              {!showServiceAction && serviceCheck?.action === "retry_service_imports"
+                ? "Open saved request to retry"
+                : "Open saved request"}
             </WorkspaceLink>
           ) : null}
           {showRetryButton ? (

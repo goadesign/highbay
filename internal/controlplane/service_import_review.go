@@ -26,6 +26,7 @@ func (c *ControlPlane) saveCheckedAdoption(saved savedAdoption) error {
 			return err
 		}
 		saved.ImportScan = scan.Outcome
+		saved.ImportCheckFailure = nil
 		saved.ServiceImports = serviceImportSummary(scan.Findings)
 	}
 	return c.cards.saveAdoption(saved)

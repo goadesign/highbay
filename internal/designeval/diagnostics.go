@@ -86,49 +86,37 @@ var modulePhases = []string{phaseCheckFiles, phaseLoadModules, phaseCompile, pha
 // phaseBuildTools reports a host dependency the design needs for generation.
 const phaseBuildTools = "resolving pinned protobuf tools"
 
-// GenerationDiagnostic describes the phase where generation failed and any
-// available output of the build or the design program, with exact private
-// directory names replaced. HTTP and MCP callers receive this message while
-// CLI callers and traces keep err unchanged. A compiler error exit does not
-// distinguish invalid source from cache, disk, or setup failures, so this
-// function never makes that verdict. Module-loading stderr is always withheld
-// because those commands run with the operator's HOME and proxy settings; when
-// the snapshot shows that a design file imports the Story language its go.mod
-// does not require, the message names the go get step that adds the
-// requirement instead.
+// GenerationDiagnostic describes the failure and includes available build or
+// design program output, replacing exact private directory names. It withholds
+// module-loading stderr because those commands use the operator's Go settings.
 //
-// Known-path substitution is diagnostic hygiene, not confidentiality. The
-// executed design is an ordinary process with the user's file and network
-// access, so its output can hold anything the user can read.
+// The executed design has the user's file and network access. Use
+// GenerationDiagnosticSummary when a caller should receive only the phase and
+// known remedies, because program output can contain anything the user can read.
 func GenerationDiagnostic(err error) string {
-	phase := "starting the design compiler"
-	var operation *phaseError
-	if errors.As(err, &operation) {
-		phase = operation.phase
-	}
-	message := "Code generation failed while " + phase + "."
-	if phase == phaseBuildTools {
-		message += "\nRun highbay up -protobuf -yes, then generate the module again."
-	}
+	message := generationDiagnosticPhase(err)
 	var validation *snapshotValidationError
 	if errors.As(err, &validation) {
 		message += "\n" + validation.Error()
 	}
-	var story *storyRequirementError
-	if errors.As(err, &story) {
-		message += "\nThe design imports the Story language, but its module's go.mod does not require it. " +
-			"In the folder that holds that go.mod, run: go get " + harnessStoryModule + "@" + story.version +
-			", then try again."
-	}
-	var upgrade *moduleUpgradeError
-	if errors.As(err, &upgrade) {
-		message += "\n" + upgrade.Error()
-	}
+	message += generationDiagnosticRemedies(err)
 	var output *commandOutputError
 	if errors.As(err, &output) && output.output != "" {
 		message += "\nOutput:\n" + output.paths.forCaller(output.output)
 	}
 	return message
+}
+
+// GenerationDiagnosticSummary reports the failed phase and known remedies
+// without command output or values quoted from a rejected module input.
+// The phase alone does not say whether source, storage, or setup caused it.
+func GenerationDiagnosticSummary(err error) string {
+	message := generationDiagnosticPhase(err)
+	var validation *snapshotValidationError
+	if errors.As(err, &validation) {
+		message += "\nCheck the committed module manifests and design files."
+	}
+	return message + generationDiagnosticRemedies(err)
 }
 
 // FailedOnModule reports whether err, from Evaluate or Generate, ended in a
@@ -194,6 +182,38 @@ func (e *commandOutputError) Error() string { return fmt.Sprintf("%s (%s)", e.er
 
 // Unwrap preserves the command's actual failure without inferring its cause.
 func (e *commandOutputError) Unwrap() error { return e.err }
+
+// generationDiagnosticPhase names the evaluator's operation and its pinned
+// tool remedy when it could not resolve protobuf tools.
+func generationDiagnosticPhase(err error) string {
+	phase := "starting the design compiler"
+	var operation *phaseError
+	if errors.As(err, &operation) {
+		phase = operation.phase
+	}
+	message := "Code generation failed while " + phase + "."
+	if phase == phaseBuildTools {
+		message += "\nRun highbay up -protobuf -yes, then generate the module again."
+	}
+	return message
+}
+
+// generationDiagnosticRemedies adds only dependency fixes established by the
+// module and version checks, never the dependency command's own output.
+func generationDiagnosticRemedies(err error) string {
+	message := ""
+	var story *storyRequirementError
+	if errors.As(err, &story) {
+		message += "\nThe design imports the Story language, but its module's go.mod does not require it. " +
+			"In the folder that holds that go.mod, run: go get " + harnessStoryModule + "@" + story.version +
+			", then try again."
+	}
+	var upgrade *moduleUpgradeError
+	if errors.As(err, &upgrade) {
+		message += "\n" + upgrade.Error()
+	}
+	return message
+}
 
 // forCaller replaces only exact known directory names, both as raw text and as
 // the interior of a Go %q string. Replacing the encoded spelling is necessary

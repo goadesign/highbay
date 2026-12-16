@@ -1,14 +1,23 @@
 // Discover summary, readiness findings, baseline test controls, per-request
 // service selector, and captured check-output pane for existing repositories.
 import React, { useEffect, useId, useState } from "react";
-import { Badge, Button, DetailPane, PillSwitch, Select } from "../../ui";
+import { Badge, Button, DetailPane, PillSwitch, Select, WorkspaceLink } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
-import type { DependencyFloorBlock, WorkspaceAdoption } from "../../types";
+import type { WorkspaceAddress } from "../../domain/journey";
+import type { DependencyFloorBlock, WorkspaceAdoption, WorkspaceChange } from "../../types";
 import {
-  adoptionReadinessBadge, baselineSummary, findingBadge, isGoRepositoryClass,
+  adoptionReadinessBadge, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
   repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
   type AdoptionService, type AdoptionStrategy, type BaselineOutputState, type BoundaryChoice, type BoundaryReview,
 } from "../../domain/adoption";
+
+export interface ServiceCheckActionState {
+  brief?: Pick<WorkspaceChange, "change_id" | "summary" | "action">;
+  starting?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+  onNavigate?: (address: WorkspaceAddress) => void;
+}
 
 interface AdoptionPanelProps {
   adoption: WorkspaceAdoption;
@@ -21,6 +30,7 @@ interface AdoptionPanelProps {
   primaryBaselineAction?: boolean;
   hideServiceNotice?: boolean;
   requestSaved?: boolean;
+  serviceCheckAction?: ServiceCheckActionState;
   outputOpen?: boolean;
   placement?: "above" | "below";
   onRunBaseline: (commit: string) => void;
@@ -78,6 +88,7 @@ export function AdoptionPanel({
   primaryBaselineAction = false,
   hideServiceNotice = false,
   requestSaved = false,
+  serviceCheckAction,
   outputOpen = false,
   placement = "above",
   onRunBaseline,
@@ -85,6 +96,7 @@ export function AdoptionPanel({
   onOpenOutput,
   onRefresh,
 }: AdoptionPanelProps) {
+  const serviceNoticeID = useId();
   const { repository, baseline, next_action: next } = adoption;
   if (repository.dependency_floor_block !== undefined) {
     const commit = repository.commit;
@@ -99,6 +111,7 @@ export function AdoptionPanel({
   const currentCommit = repository.commit;
   const commitShort = shortCommit(currentCommit);
   const showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== undefined;
+  const servicePending = hasServiceCheck(adoption);
   const findings = hideServiceNotice
     ? repository.findings.filter((finding) => finding.code !== "no_serving_entrypoint")
     : repository.findings;
@@ -112,7 +125,19 @@ export function AdoptionPanel({
         ? `Check commit ${commitShort}`
         : "Check baseline tests";
   const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.op_id !== "";
+  const baselineOnlyOutput = servicePending && baseline?.state === "passed";
+  const outputButtonLabel = baseline?.state === "tests_failed"
+    ? "View test output"
+    : baselineOnlyOutput
+      ? "View baseline test output"
+      : "View check output";
+  const outputPaneTitle = baselineOnlyOutput ? "Baseline test output" : "Baseline check output";
   const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
+  const showHomeServiceFailure = serviceCheckAction !== undefined && next === "retry_service_imports";
+  const homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : undefined;
+  const retryBrief = serviceCheckAction?.brief;
+  const retryStarting = serviceCheckAction?.starting === true;
+  const retryError = serviceCheckAction?.error ?? null;
 
   return (
     <section
@@ -129,7 +154,7 @@ export function AdoptionPanel({
             {repository.dirty ? <span>Uncommitted changes</span> : null}
           </div>
         </div>
-        {(showBaseline && next !== "review_service_imports") || (requestSaved && headBadge.label === "Ready")
+        {(showBaseline && next !== "review_service_imports" && !servicePending) || (requestSaved && headBadge.label === "Ready")
           ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
       </header>
 
@@ -157,6 +182,47 @@ export function AdoptionPanel({
             );
           })}
         </ul>
+      ) : null}
+
+      {showHomeServiceFailure ? (
+        <div className="adoption-baseline" aria-label="Service boundary check">
+          {adoption.import_check_failure === undefined ? null : (
+            <p className="workspace-error" role="alert">{adoption.import_check_failure.message}</p>
+          )}
+          {retryBrief === undefined ? null : (
+            <p className="adoption-baseline-copy">
+              Saved request: <strong>{retryBrief.summary}</strong>.
+            </p>
+          )}
+          {homeServiceNotice !== undefined && (serviceCheckAction?.onRetry !== undefined || retryBrief !== undefined) ? (
+            <p className="adoption-baseline-copy" id={serviceNoticeID}>{homeServiceNotice}</p>
+          ) : null}
+          {retryError !== null ? <p className="workspace-error" role="alert">{retryError}</p> : null}
+          <div className="adoption-actions">
+            {serviceCheckAction?.onRetry === undefined ? null : (
+              <Button
+                variant="primary"
+                aria-describedby={homeServiceNotice === undefined ? undefined : serviceNoticeID}
+                disabled={disabled || retryStarting}
+                onClick={serviceCheckAction.onRetry}
+              >
+                {retryStarting ? "Starting…" : "Retry boundary check"}
+              </Button>
+            )}
+            {retryBrief !== undefined && serviceCheckAction?.onNavigate !== undefined ? (
+              <WorkspaceLink
+                variant={serviceCheckAction.onRetry === undefined ? "accent" : undefined}
+                address={{ kind: "change", id: retryBrief.change_id }}
+                onNavigate={serviceCheckAction.onNavigate}
+              >
+                {serviceCheckAction.onRetry === undefined ? "Open saved request to retry" : "Open saved request"}
+              </WorkspaceLink>
+            ) : null}
+            <Button variant="ghost" disabled={disabled || retryStarting} onClick={onRefresh}>
+              Check again
+            </Button>
+          </div>
+        </div>
       ) : null}
 
       {showBaseline && summary !== null ? (
@@ -192,9 +258,9 @@ export function AdoptionPanel({
                 variant={next === "fix_tests" ? "secondary" : "ghost"}
                 disabled={disabled}
                 aria-pressed={outputOpen || undefined}
-                onClick={() => onOpenOutput(baseline.op_id, "Baseline check output")}
+                onClick={() => onOpenOutput(baseline.op_id, outputPaneTitle)}
               >
-                {baseline.state === "tests_failed" ? "View test output" : "View check output"}
+                {outputButtonLabel}
               </Button>
             ) : null}
             {next === "fix_tests" || next === "resolve_findings" ? (
@@ -273,8 +339,8 @@ export function ServiceBoundaryReview({
         <p className="adoption-baseline-copy">
           {unowned.count === 1 ? "One Go file is" : `${unowned.count} Go files are`} outside every service in your
           design, so a migration can&apos;t fix {unowned.count === 1 ? "it" : "them"}. To migrate instead,
-          {unowned.count === 1 ? " move it" : " move each one"} into a service or delete it, then commit. Discover
-          checks the new commit again.
+          {unowned.count === 1 ? " move it" : " move each one"} into a service or delete it, commit your changes,
+          and choose <strong>Check commit</strong> in Discover.
         </p>
       )}
     </section>

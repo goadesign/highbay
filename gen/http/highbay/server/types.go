@@ -2300,6 +2300,9 @@ type SkipLegacyCleanupResponseBody struct {
 	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// Commit the migration currently expects on the target branch. When the
+	// checkout changed, return to this commit to continue the saved request.
+	CheckoutCommit string `form:"checkout_commit" json:"checkout_commit" xml:"checkout_commit"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
 	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
@@ -14319,6 +14322,9 @@ type WorkspaceAdoptionResponseBody struct {
 	Repository *RepositoryInspectionResponseBody `form:"repository" json:"repository" xml:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
+	// Why the service check stopped. Present when the next action is
+	// retry_service_imports.
+	ImportCheckFailure *ServiceImportCheckFailureResponseBody `form:"import_check_failure,omitempty" json:"import_check_failure,omitempty" xml:"import_check_failure,omitempty"`
 	// Existing service source findings on this commit. When the next action is
 	// review_service_imports, choose whether to migrate or leave them in place
 	// before design.
@@ -14394,6 +14400,14 @@ type BaselineCheckResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 	// Result or recovery instructions after the operation ends.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ServiceImportCheckFailureResponseBody is used to define fields on response
+// body types.
+type ServiceImportCheckFailureResponseBody struct {
+	// What prevented the check and what the project owner can do before trying
+	// again.
+	Message string `form:"message" json:"message" xml:"message"`
 }
 
 // ServiceImportReviewResponseBody is used to define fields on response body
@@ -14556,6 +14570,9 @@ type RepositoryMigrationResponseBody struct {
 	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
+	// Commit the migration currently expects on the target branch. When the
+	// checkout changed, return to this commit to continue the saved request.
+	CheckoutCommit string `form:"checkout_commit" json:"checkout_commit" xml:"checkout_commit"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
 	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
@@ -34367,6 +34384,7 @@ func NewSkipLegacyCleanupResponseBody(res *highbay.RepositoryMigration) *SkipLeg
 		MigrationChangeID: res.MigrationChangeID,
 		StartingCommit:    string(res.StartingCommit),
 		TargetBranch:      res.TargetBranch,
+		CheckoutCommit:    string(res.CheckoutCommit),
 		State:             res.State,
 	}
 	if res.MigrationCommit != nil {

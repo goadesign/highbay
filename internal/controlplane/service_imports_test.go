@@ -166,7 +166,7 @@ func TestRepairServiceImportEvidence(t *testing.T) {
 	require.NoError(t, capture())
 	scan, err := readServiceImports(dir)
 	require.NoError(t, err)
-	assert.Equal(t, noImportInventory, scan.Outcome)
+	assert.Equal(t, noServiceDesign, scan.Outcome)
 
 	// A broken inventory must stop the check before any test can run.
 	inventory := filepath.Join(module, importguard.InventoryPath)

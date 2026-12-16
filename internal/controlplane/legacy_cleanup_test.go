@@ -126,10 +126,11 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.Equal(t, "checkout_changed", workspace.Migration.State)
 	assert.Equal(t, "main", workspace.Migration.TargetBranch)
 	assert.Equal(t, &migrated, workspace.Migration.MigrationCommit)
+	assert.Equal(t, migrated, workspace.Migration.CheckoutCommit)
 	_, err = cp.StartLegacyCleanup(user, start)
-	require.ErrorContains(t, err, "check out the migration branch")
+	require.ErrorIs(t, err, errMigrationCheckoutMoved)
 	_, err = cp.SkipLegacyCleanup(user, skip)
-	require.ErrorContains(t, err, "check out the migration branch")
+	require.ErrorIs(t, err, errMigrationCheckoutMoved)
 	adoptionTestGit(t, repo, "switch", "main")
 
 	// Local Git rules can block the cleanup checkout after a migration lands.
@@ -239,7 +240,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.NotNil(t, workspace.Migration.Cleanup)
 	assert.Equal(t, &runID, workspace.Migration.Cleanup.Candidate.StoryRunID)
 	_, err = cp.ApproveLegacyCleanup(user, approval)
-	require.ErrorContains(t, err, "check out the migration branch")
+	require.ErrorIs(t, err, errMigrationCheckoutMoved)
 	adoptionTestGit(t, repo, "switch", "main")
 
 	// A saved review can list a separate module's file the commit never deleted.
@@ -341,6 +342,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "checkout_changed", settled.State)
 	assert.Equal(t, &approval.CandidateCommit, settled.FeatureCommit)
+	assert.Equal(t, approval.CandidateCommit, settled.CheckoutCommit)
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
 	adoptionTestGit(t, repo, "switch", "main")
 	adoptionTestGit(t, repo, "rm", "--", "design/design.go")

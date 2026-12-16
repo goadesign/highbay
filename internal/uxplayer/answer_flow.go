@@ -4,6 +4,7 @@ package uxplayer
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -61,6 +62,24 @@ func saveAnswerBrief(ctx context.Context, ws *workspace) error {
 // prepareAnswerFlow publishes a design with two open choices and keeps the
 // Skeptic at startup while the reader moves its Architect checklist into Design.
 func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	if err != nil {
+		return err
+	}
+	// Wait for the owner to accept the boundary check for the design-only
+	// commit before the Architect asks Highbay to refresh Story.
+	if view.Adoption == nil {
+		return errors.New("answer scenario is missing repository readiness")
+	}
+	switch view.Adoption.NextAction {
+	case "prepare_service_imports", "checking_service_imports":
+		return errAwaitInput
+	case "retry_service_imports":
+		return errors.New(view.Adoption.ImportCheckFailure.Message)
+	case "send_request":
+	default:
+		return fmt.Errorf("answer scenario cannot start design while %s", view.Adoption.NextAction)
+	}
 	draft, err := ws.prepareReservationQuestions(ctx)
 	if err != nil {
 		return err

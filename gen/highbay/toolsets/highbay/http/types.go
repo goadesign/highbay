@@ -4545,6 +4545,15 @@ type (
 		// check output lists every file.
 		File *string `json:"file"`
 	}
+	// ServiceImportCheckFailureTransport is the internal JSON transport type for ServiceImportCheckFailureTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceImportCheckFailureTransport struct {
+		// What prevented the check and what the project owner can do before trying
+		// again.
+		Message *string `json:"message"`
+	}
 	// ServiceImportGroupTransport is the internal JSON transport type for ServiceImportGroupTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -6523,6 +6532,9 @@ type (
 		Repository *RepositoryInspectionTransport `json:"repository"`
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheckTransport `json:"baseline,omitempty"`
+		// Why the service check stopped. Present when the next action is
+		// retry_service_imports.
+		ImportCheckFailure *ServiceImportCheckFailureTransport `json:"import_check_failure,omitempty"`
 		// Existing service source findings on this commit. When the next action is
 		// review_service_imports, choose whether to migrate or leave them in place
 		// before design.

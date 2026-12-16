@@ -314,6 +314,9 @@ func (c *ControlPlane) acceptBrowserBrief(
 	if err := c.cards.saveBrief(brief, p.Attachments); err != nil {
 		return briefRecord{}, false, err
 	}
+	if err := c.acceptDesignCheckRetry(delivery); err != nil {
+		return briefRecord{}, false, err
+	}
 	return brief, true, nil
 }
 
@@ -468,7 +471,8 @@ func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRe
 		)
 		if briefNeedsMigration(brief) {
 			migration, err = c.readRepositoryMigrationProgress(ctx, brief)
-		} else {
+		}
+		if err == nil && (migration == nil || migration.State == "waiting_for_baseline") {
 			adoption, err = c.readWorkspaceAdoption(ctx)
 		}
 		if err == nil {

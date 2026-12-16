@@ -51,6 +51,8 @@ type (
 		// ImportScan distinguishes an older pass from an inspected module,
 		// including a module that has no generated inventory.
 		ImportScan importScanOutcome `json:"import_scan,omitempty"`
+		// ImportCheckFailure persists a failed generation until the owner retries.
+		ImportCheckFailure *genhighbay.ServiceImportCheckFailure `json:"import_check_failure,omitempty"`
 		// ServiceImports summarizes the check output for Discover.
 		ServiceImports *genhighbay.ServiceImportReview `json:"service_imports,omitempty"`
 		// ImportDecision comes from the accepted request, never a second saved copy.
@@ -229,6 +231,17 @@ func (c *ControlPlane) adoptionForDesign(
 		state.NextAction = "prepare_dependency_update"
 		return state, nil
 	}
+	if state.NextAction == "send_request" && saved.ImportScan == needsDesignInventory {
+		switch {
+		case saved.Baseline.OpID == active:
+			state.NextAction = "checking_service_imports"
+		case saved.ImportCheckFailure != nil:
+			state.NextAction = "retry_service_imports"
+			state.ImportCheckFailure = saved.ImportCheckFailure
+		default:
+			state.NextAction = "prepare_service_imports"
+		}
+	}
 	return state, nil
 }
 
@@ -277,7 +290,7 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 		return "", false, err
 	}
 	sum := sha256.Sum256(raw)
-	checking = saved.Baseline != nil && saved.Baseline.State == "running" && saved.Baseline.OpID == active
+	checking = active != "" && saved.Baseline != nil && saved.Baseline.OpID == active
 	return hex.EncodeToString(sum[:]), checking, nil
 }
 

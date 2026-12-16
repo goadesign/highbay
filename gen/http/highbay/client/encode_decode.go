@@ -21576,6 +21576,9 @@ func unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(v *Workspa
 	if v.Baseline != nil {
 		res.Baseline = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v.Baseline)
 	}
+	if v.ImportCheckFailure != nil {
+		res.ImportCheckFailure = unmarshalServiceImportCheckFailureResponseBodyToHighbayServiceImportCheckFailure(v.ImportCheckFailure)
+	}
 	if v.ServiceImports != nil {
 		res.ServiceImports = unmarshalServiceImportReviewResponseBodyToHighbayServiceImportReview(v.ServiceImports)
 	}
@@ -21669,6 +21672,17 @@ func unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v *BaselineCheckRe
 		ModulePath: *v.ModulePath,
 		State:      *v.State,
 		Message:    v.Message,
+	}
+
+	return res
+}
+
+// unmarshalServiceImportCheckFailureResponseBodyToHighbayServiceImportCheckFailure
+// builds a value of type *highbay.ServiceImportCheckFailure from a value of
+// type *ServiceImportCheckFailureResponseBody.
+func unmarshalServiceImportCheckFailureResponseBodyToHighbayServiceImportCheckFailure(v *ServiceImportCheckFailureResponseBody) *highbay.ServiceImportCheckFailure {
+	res := &highbay.ServiceImportCheckFailure{
+		Message: *v.Message,
 	}
 
 	return res
@@ -21947,6 +21961,7 @@ func unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(v *Rep
 		MigrationChangeID: v.MigrationChangeID,
 		StartingCommit:    highbay.RepositoryCommit(*v.StartingCommit),
 		TargetBranch:      *v.TargetBranch,
+		CheckoutCommit:    highbay.RepositoryCommit(*v.CheckoutCommit),
 		State:             *v.State,
 	}
 	if v.MigrationCommit != nil {

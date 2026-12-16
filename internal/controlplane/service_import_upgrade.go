@@ -9,14 +9,28 @@ import (
 	"path/filepath"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // needsImportScan identifies a passing baseline saved by an earlier server,
 // including a review saved before it recorded whether migration is available.
 func (saved savedAdoption) needsImportScan() bool {
 	return saved.Baseline != nil && saved.Baseline.State == "passed" &&
-		(saved.ImportScan != importsChecked && saved.ImportScan != noImportInventory ||
+		(saved.ImportScan.needsStaticScan(saved.BaselineTarget.Class) ||
 			saved.ServiceImports != nil && saved.ServiceImports.Migration.Kind() == "")
+}
+
+// needsStaticScan also reclassifies the old no-inventory result for Goa modules.
+// A new scan records whether the owner needs to start a check of the design.
+func (outcome importScanOutcome) needsStaticScan(class repoclass.Class) bool {
+	switch outcome {
+	case legacyNoImportInventory:
+		return class.IsGoa()
+	case importsChecked, noServiceDesign, needsDesignInventory:
+		return false
+	default:
+		return true
+	}
 }
 
 // resumeAdoptionImports checks a previous pass before queued requests resume.
@@ -49,7 +63,7 @@ func (c *ControlPlane) baselineImports(saved savedAdoption) (_ serviceImportScan
 	}
 	dir := filepath.Join(c.checkWorkDir, check.OpID)
 	scan, err := readServiceImports(dir)
-	if err != nil || scan.Outcome != "" {
+	if err != nil || !scan.Outcome.needsStaticScan(saved.BaselineTarget.Class) {
 		return scan, err
 	}
 	ctx, cancel := c.checkDeadline(c.serverCtx)
@@ -79,12 +93,17 @@ func (c *ControlPlane) baselineImports(saved savedAdoption) (_ serviceImportScan
 	if err := c.requireCurrentAdoption(ctx, target); err != nil {
 		return serviceImportScan{}, err
 	}
+	return scan, scan.publish(dir)
+}
+
+// publish makes the operation's readable report available before its evidence.
+func (scan serviceImportScan) publish(dir string) error {
 	if len(scan.Findings) > 0 {
 		if err := scan.appendReport(dir); err != nil {
-			return serviceImportScan{}, err
+			return err
 		}
 	}
-	return scan, scan.save(dir)
+	return scan.save(dir)
 }
 
 // appendReport publishes an immutable continuation. A crash before the scan

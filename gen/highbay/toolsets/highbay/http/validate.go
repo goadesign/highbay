@@ -4154,8 +4154,8 @@ func ValidateBriefWorkspaceActionTransport(body *BriefWorkspaceActionTransport) 
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if body.Action != nil {
-		if !(string(*body.Action) == "write_request" || string(*body.Action) == "resolve_findings" || string(*body.Action) == "run_baseline" || string(*body.Action) == "wait_for_baseline" || string(*body.Action) == "fix_tests" || string(*body.Action) == "prepare_dependency_update" || string(*body.Action) == "review_service_imports" || string(*body.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*body.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
+		if !(string(*body.Action) == "write_request" || string(*body.Action) == "resolve_findings" || string(*body.Action) == "run_baseline" || string(*body.Action) == "wait_for_baseline" || string(*body.Action) == "fix_tests" || string(*body.Action) == "prepare_dependency_update" || string(*body.Action) == "prepare_service_imports" || string(*body.Action) == "checking_service_imports" || string(*body.Action) == "retry_service_imports" || string(*body.Action) == "review_service_imports" || string(*body.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*body.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -7919,6 +7919,19 @@ func ValidateServiceFilesWithoutOwnerTransport(body *ServiceFilesWithoutOwnerTra
 	return
 }
 
+// ValidateServiceImportCheckFailureTransport runs the validations defined on ServiceImportCheckFailureTransport.
+func ValidateServiceImportCheckFailureTransport(body *ServiceImportCheckFailureTransport) (err error) {
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
+		}
+	}
+	return
+}
+
 // ValidateServiceImportGroupTransport runs the validations defined on ServiceImportGroupTransport.
 func ValidateServiceImportGroupTransport(body *ServiceImportGroupTransport) (err error) {
 	if body.Policy == nil {
@@ -11604,14 +11617,19 @@ func ValidateWorkspaceAdoptionTransport(body *WorkspaceAdoptionTransport) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.ImportCheckFailure != nil {
+		if err2 := ValidateServiceImportCheckFailureTransport(body.ImportCheckFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.ServiceImports != nil {
 		if err2 := ValidateServiceImportReviewTransport(body.ServiceImports); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.NextAction != nil {
-		if !(string(*body.NextAction) == "write_request" || string(*body.NextAction) == "resolve_findings" || string(*body.NextAction) == "run_baseline" || string(*body.NextAction) == "wait_for_baseline" || string(*body.NextAction) == "fix_tests" || string(*body.NextAction) == "prepare_dependency_update" || string(*body.NextAction) == "review_service_imports" || string(*body.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*body.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
+		if !(string(*body.NextAction) == "write_request" || string(*body.NextAction) == "resolve_findings" || string(*body.NextAction) == "run_baseline" || string(*body.NextAction) == "wait_for_baseline" || string(*body.NextAction) == "fix_tests" || string(*body.NextAction) == "prepare_dependency_update" || string(*body.NextAction) == "prepare_service_imports" || string(*body.NextAction) == "checking_service_imports" || string(*body.NextAction) == "retry_service_imports" || string(*body.NextAction) == "review_service_imports" || string(*body.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*body.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -11619,8 +11637,8 @@ func ValidateWorkspaceAdoptionTransport(body *WorkspaceAdoptionTransport) (err e
 
 // ValidateWorkspaceNextActionTransport runs the validations defined on WorkspaceNextActionTransport.
 func ValidateWorkspaceNextActionTransport(body WorkspaceNextActionTransport) (err error) {
-	if !(string(body) == "write_request" || string(body) == "resolve_findings" || string(body) == "run_baseline" || string(body) == "wait_for_baseline" || string(body) == "fix_tests" || string(body) == "prepare_dependency_update" || string(body) == "review_service_imports" || string(body) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
+	if !(string(body) == "write_request" || string(body) == "resolve_findings" || string(body) == "run_baseline" || string(body) == "wait_for_baseline" || string(body) == "fix_tests" || string(body) == "prepare_dependency_update" || string(body) == "prepare_service_imports" || string(body) == "checking_service_imports" || string(body) == "retry_service_imports" || string(body) == "review_service_imports" || string(body) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return
 }

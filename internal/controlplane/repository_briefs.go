@@ -34,7 +34,7 @@ func (c *ControlPlane) StartRepositoryBrief(
 		return err
 	})
 	if err == nil && created {
-		c.work.start(checkWork, func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), p.Commit) })
+		c.startAcceptedBrief(ctx, brief.Delivery)
 	}
 	c.workspaceMu.RUnlock()
 	if err != nil {
@@ -59,7 +59,7 @@ func (c *ControlPlane) StartSavedRepositoryBrief(
 		if delivery.Migration != nil && !briefNeedsMigration(brief) {
 			c.work.start(checkWork, func() { c.resumeMigratedFeature(context.WithoutCancel(ctx), brief) })
 		} else {
-			c.work.start(checkWork, func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), p.Commit) })
+			c.startAcceptedBrief(ctx, brief.Delivery)
 		}
 	}
 	c.workspaceMu.RUnlock()
@@ -92,10 +92,27 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		}
 		delivery.Strategy = brief.Delivery.Strategy
 	}
-	if brief.Delivery != nil {
-		if reflect.DeepEqual(brief.Delivery.briefRepositoryScope, delivery.briefRepositoryScope) {
-			return brief, false, nil
+	if brief.Delivery != nil && reflect.DeepEqual(brief.Delivery.briefRepositoryScope, delivery.briefRepositoryScope) {
+		// A request from an earlier server may have a scope but no
+		// authorization to run the design. A failed check also needs Start.
+		saved, err := c.cards.loadAdoption()
+		if err != nil || !saved.needsDesignCheck() || saved.BaselineTarget.Commit != delivery.Commit ||
+			c.activeAdoptionBaseline != "" || brief.Delivery.State == "sending" {
+			return brief, false, err
 		}
+		if err := c.requirePendingAdoption(); err != nil {
+			return briefRecord{}, false, err
+		}
+		if err := c.requireCurrentAdoption(ctx, saved.BaselineTarget); err != nil {
+			return briefRecord{}, false, err
+		}
+		if restart {
+			if err := c.requireMigrationCheckout(ctx, *brief.Delivery.Migration, delivery.Commit); err != nil {
+				return briefRecord{}, false, err
+			}
+		}
+		brief.Delivery.DesignTarget = &saved.BaselineTarget
+		return brief, true, c.saveAcceptedRepositoryScope(brief)
 	}
 	if _, proposed, err := c.cards.load(changeID); err != nil {
 		return briefRecord{}, false, err
@@ -108,8 +125,16 @@ func (c *ControlPlane) setSavedRepositoryScope(
 			return briefRecord{}, false, err
 		}
 	case restart:
-		if err := c.prepareMigrationRestart(ctx, brief, delivery); err != nil {
+		designTarget, err := c.prepareMigrationRestart(ctx, brief, delivery)
+		if err != nil {
 			return briefRecord{}, false, err
+		}
+		if designTarget != nil {
+			if c.activeAdoptionBaseline != "" {
+				return brief, false, nil
+			}
+			brief.Delivery.DesignTarget = designTarget
+			return brief, true, c.saveAcceptedRepositoryScope(brief)
 		}
 	case migrationPending:
 		if err := c.prepareMigratedFeature(ctx, brief, delivery); err != nil {
@@ -132,10 +157,16 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	}
 	brief.Delivery = delivery
 	brief.ArchitectReadAt = nil
+	return brief, true, c.saveAcceptedRepositoryScope(brief)
+}
+
+// saveAcceptedRepositoryScope makes the new scope and any retry durable before
+// the owner sees success. The caller holds the card lock.
+func (c *ControlPlane) saveAcceptedRepositoryScope(brief briefRecord) error {
 	if err := c.cards.replaceBriefManifest(brief); err != nil {
-		return briefRecord{}, false, err
+		return err
 	}
-	return brief, true, nil
+	return c.acceptDesignCheckRetry(brief.Delivery)
 }
 
 // repositoryBriefAdoption checks current checkout, optional service, and
@@ -186,6 +217,9 @@ func (c *ControlPlane) repositoryBriefAdoption(
 	if err := c.requireCurrentAdoption(ctx, target); err != nil {
 		return nil, err
 	}
+	if target.Class.IsGoa() {
+		delivery.DesignTarget = &target
+	}
 	return adoption, nil
 }
 
@@ -196,7 +230,8 @@ func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAd
 	case "run_baseline":
 		return c.checker != nil && c.checkWorkDir != "" &&
 			(adoption.Baseline == nil || adoption.Baseline.State != "running")
-	case "wait_for_baseline", "send_request", "fix_tests", "review_service_imports":
+	case "wait_for_baseline", "send_request", "fix_tests", "review_service_imports",
+		"prepare_service_imports", "checking_service_imports", "retry_service_imports":
 		return true
 	default:
 		return false
@@ -209,6 +244,11 @@ func (c *ControlPlane) briefNextAction(
 	delivery *genhighbay.BriefDelivery, read bool, adoption *genhighbay.WorkspaceAdoption,
 	migration *genhighbay.RepositoryMigration,
 ) genhighbay.BriefAction {
+	if adoption != nil && (adoption.NextAction == "prepare_service_imports" || adoption.NextAction == "retry_service_imports") &&
+		(migration == nil || migration.State == "waiting_for_baseline") &&
+		(delivery == nil || delivery.State != "sending") {
+		return "start"
+	}
 	if delivery != nil && delivery.Strategy != nil && *delivery.Strategy == "migrate_first" {
 		if migration != nil {
 			switch migration.State {
@@ -327,11 +367,20 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 		otel.Handle(err)
 		return
 	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		otel.Handle(err)
+	}
+	resumeDesignCheck := saved.needsDesignCheck() && saved.ImportCheckFailure == nil
 	queued := make(map[genhighbay.RepositoryCommit]struct{})
 	var released []briefRecord
 	for _, brief := range briefs.pending {
 		if brief.Delivery == nil {
 			continue
+		}
+		// An authorized check can outlive any state of the separate notice.
+		if target := brief.Delivery.DesignTarget; resumeDesignCheck && target != nil && *target == saved.BaselineTarget {
+			queued[target.Commit] = struct{}{}
 		}
 		if briefNeedsMigration(brief) {
 			migration := brief.Delivery.Migration
@@ -422,7 +471,9 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 			queued = append(queued, brief)
 		}
 	}
-	if len(queued) == 0 {
+	if len(queued) == 0 && !slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool {
+		return brief.Delivery != nil && brief.Delivery.DesignTarget != nil && brief.Delivery.DesignTarget.Commit == commit
+	}) {
 		return false
 	}
 	probe, finishProbe := context.WithTimeout(ctx, workspaceGitTimeout)
@@ -448,8 +499,14 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 		otel.Handle(err)
 		return false
 	}
+	if adoption.NextAction == "prepare_service_imports" {
+		if err := c.startDesignImports(ctx, insp, target, saved.Baseline.OpID); err != nil && !expectedRequestRefusal(err) {
+			otel.Handle(err)
+		}
+		return true
+	}
 	if adoption.NextAction != "send_request" {
-		return false
+		return adoption.NextAction == "checking_service_imports" || adoption.NextAction == "retry_service_imports"
 	}
 	for _, brief := range queued {
 		probe, finishProbe := context.WithTimeout(ctx, workspaceGitTimeout)

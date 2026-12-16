@@ -13,13 +13,14 @@ var RepositoryMigration = Type("RepositoryMigration", func() {
 	Attribute("migration_change_id", String, "The separate change that adopts the existing behavior once the Architect frames it.")
 	Attribute("starting_commit", RepositoryCommit, "Commit whose existing behavior the migration must preserve.")
 	Attribute("target_branch", String, "The original local branch the owner selected for migration.")
+	Attribute("checkout_commit", RepositoryCommit, "Commit the migration currently expects on the target branch. When the checkout changed, return to this commit to continue the saved request.")
 	Attribute("migration_commit", RepositoryCommit, "Commit where the migration landed and from which the owner can start cleanup or skip it.")
 	Attribute("feature_commit", RepositoryCommit, "Commit recorded after cleanup settles. The owner can start the feature when this commit is checked out on the target branch.")
 	Attribute("cleanup", LegacyCleanup, "The isolated cleanup attempt after the owner starts one.")
 	Attribute("state", String, "Outstanding migration work before the saved feature can start. unowned_files: the passing baseline of the current checkout found Go files in service folders that no service in the design owns, so a migration cannot start until each file belongs to a service; the workspace's service_imports review names them and still allows leaving existing exceptions as is.", func() {
 		Enum("waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "ready")
 	})
-	Required("feature_change_id", "starting_commit", "target_branch", "state")
+	Required("feature_change_id", "starting_commit", "target_branch", "checkout_commit", "state")
 })
 
 // migrationMethods declares the Architect's entry to the owner-selected migration.

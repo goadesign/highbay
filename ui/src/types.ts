@@ -868,6 +868,7 @@ export interface RepositoryInspection {
 }
 
 export interface RepositoryMigration {
+  checkout_commit: string;
   cleanup?: LegacyCleanup;
   feature_change_id: string;
   feature_commit?: string;
@@ -964,6 +965,10 @@ export interface ServerError {
 export interface ServiceFilesWithoutOwner {
   count: number;
   file: string;
+}
+
+export interface ServiceImportCheckFailure {
+  message: string;
 }
 
 export interface ServiceImportGroup {
@@ -1944,7 +1949,8 @@ export interface WorkspaceActivityWork {
 
 export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
-  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "review_service_imports" | "send_request";
+  import_check_failure?: ServiceImportCheckFailure;
+  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "prepare_service_imports" | "checking_service_imports" | "retry_service_imports" | "review_service_imports" | "send_request";
   repository: RepositoryInspection;
   service_imports?: ServiceImportReview;
 }
@@ -8463,9 +8469,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "feature_change_id",
       "starting_commit",
       "target_branch",
+      "checkout_commit",
       "state"
     ],
     "properties": {
+      "checkout_commit": {
+        "type": "string"
+      },
       "cleanup": {
         "$ref": "#/$defs/LegacyCleanup"
       },
@@ -8923,6 +8933,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "minimum": 1
       },
       "file": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceImportCheckFailure": {
+    "type": "object",
+    "required": [
+      "message"
+    ],
+    "properties": {
+      "message": {
         "type": "string"
       }
     },
@@ -14616,6 +14638,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "baseline": {
         "$ref": "#/$defs/BaselineCheck"
       },
+      "import_check_failure": {
+        "$ref": "#/$defs/ServiceImportCheckFailure"
+      },
       "next_action": {
         "type": "string",
         "enum": [
@@ -14625,6 +14650,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "wait_for_baseline",
           "fix_tests",
           "prepare_dependency_update",
+          "prepare_service_imports",
+          "checking_service_imports",
+          "retry_service_imports",
           "review_service_imports",
           "send_request"
         ]

@@ -62,17 +62,19 @@ open the module root and commit the code you want to check.
   Fix failing tests and check the new commit. Commit pending changes to the
   design, diagram layout and Go manifests the draft reads. Discover also
   checks minimum dependency versions for existing Goa designs.
-- **Service boundary exceptions** require your choice when baseline tests or an
-  approved test repair pass on a commit that has a committed
-  `gen/highbay_imports.json` inventory with existing service-source findings.
-  Modules without that inventory get strict checks with no exceptions. Highbay
-  writes every finding at the start of the check output and groups them by
-  policy in Discover. **Migrate boundaries first** keeps your request queued
-  and opens a separate migration change for your review. A migration assigns
-  each repair to the service that owns its file, so Discover offers it only
-  when every finding is in a file a designed service owns. Otherwise it names
-  the first file without an owner: move each such file into a service or
-  delete it, commit, and Discover checks the new commit. **Leave existing as is
+- **Service boundary exceptions** require your choice when Highbay finds
+  existing violations on a passing commit. Highbay uses the committed service
+  inventory (`gen/highbay_imports.json`) when available. For a Goa system
+  design without one, [starting design](HOW_IT_WORKS.md#existing-go-and-goa-repositories)
+  lets Highbay run committed design code with your file and network access to
+  generate the inventory. Checking baseline tests alone never authorizes that
+  step. Discover groups findings by policy and links to the full output.
+  **Migrate boundaries first** keeps your request queued
+  and opens a separate migration change for your review. Discover offers this
+  when each affected file has a service owner. Otherwise it shows the first
+  unowned file in the findings. Move each unowned file into a service or
+  delete it, commit the changes, and choose **Check commit** in Discover.
+  **Leave existing as is
   and start design** admits only those exact reviewed service-source findings
   that are still present at the start of the build in the same checkout.
   It never admits client signatures that expose

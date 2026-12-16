@@ -3699,6 +3699,12 @@ type (
 		// check output lists every file.
 		File string
 	}
+	// ServiceImportCheckFailure is a nested type used by the generated JSON contract.
+	ServiceImportCheckFailure = struct {
+		// What prevented the check and what the project owner can do before trying
+		// again.
+		Message string
+	}
 	// ServiceImportGroup is a nested type used by the generated JSON contract.
 	ServiceImportGroup = struct {
 		// The service boundary rule these files break.
@@ -5281,6 +5287,9 @@ type (
 		Repository *RepositoryInspection
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheck
+		// Why the service check stopped. Present when the next action is
+		// retry_service_imports.
+		ImportCheckFailure *ServiceImportCheckFailure
 		// Existing service source findings on this commit. When the next action is
 		// review_service_imports, choose whether to migrate or leave them in place
 		// before design.

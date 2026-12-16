@@ -2300,6 +2300,9 @@ type SkipLegacyCleanupResponseBody struct {
 	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit the migration currently expects on the target branch. When the
+	// checkout changed, return to this commit to continue the saved request.
+	CheckoutCommit *string `form:"checkout_commit,omitempty" json:"checkout_commit,omitempty" xml:"checkout_commit,omitempty"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
 	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
@@ -14319,6 +14322,9 @@ type WorkspaceAdoptionResponseBody struct {
 	Repository *RepositoryInspectionResponseBody `form:"repository,omitempty" json:"repository,omitempty" xml:"repository,omitempty"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
+	// Why the service check stopped. Present when the next action is
+	// retry_service_imports.
+	ImportCheckFailure *ServiceImportCheckFailureResponseBody `form:"import_check_failure,omitempty" json:"import_check_failure,omitempty" xml:"import_check_failure,omitempty"`
 	// Existing service source findings on this commit. When the next action is
 	// review_service_imports, choose whether to migrate or leave them in place
 	// before design.
@@ -14393,6 +14399,14 @@ type BaselineCheckResponseBody struct {
 	// Progress or outcome of the selected module's check.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Result or recovery instructions after the operation ends.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ServiceImportCheckFailureResponseBody is used to define fields on response
+// body types.
+type ServiceImportCheckFailureResponseBody struct {
+	// What prevented the check and what the project owner can do before trying
+	// again.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -14556,6 +14570,9 @@ type RepositoryMigrationResponseBody struct {
 	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
+	// Commit the migration currently expects on the target branch. When the
+	// checkout changed, return to this commit to continue the saved request.
+	CheckoutCommit *string `form:"checkout_commit,omitempty" json:"checkout_commit,omitempty" xml:"checkout_commit,omitempty"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
 	MigrationCommit *string `form:"migration_commit,omitempty" json:"migration_commit,omitempty" xml:"migration_commit,omitempty"`
@@ -38602,6 +38619,7 @@ func NewSkipLegacyCleanupRepositoryMigrationOK(body *SkipLegacyCleanupResponseBo
 		MigrationChangeID: body.MigrationChangeID,
 		StartingCommit:    highbay.RepositoryCommit(*body.StartingCommit),
 		TargetBranch:      *body.TargetBranch,
+		CheckoutCommit:    highbay.RepositoryCommit(*body.CheckoutCommit),
 		State:             *body.State,
 	}
 	if body.MigrationCommit != nil {
@@ -47847,11 +47865,17 @@ func ValidateSkipLegacyCleanupResponseBody(body *SkipLegacyCleanupResponseBody) 
 	if body.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
 	}
+	if body.CheckoutCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", "body"))
+	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
 	if body.StartingCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckoutCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.checkout_commit", *body.CheckoutCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.MigrationCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.migration_commit", *body.MigrationCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -72711,14 +72735,19 @@ func ValidateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.ImportCheckFailure != nil {
+		if err2 := validateServiceImportCheckFailureResponseBody(body.ImportCheckFailure, "body.import_check_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.ServiceImports != nil {
 		if err2 := validateServiceImportReviewResponseBody(body.ServiceImports, "body.service_imports"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "prepare_service_imports" || *body.NextAction == "checking_service_imports" || *body.NextAction == "retry_service_imports" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -72743,14 +72772,19 @@ func validateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody, 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.ImportCheckFailure != nil {
+		if err2 := validateServiceImportCheckFailureResponseBody(body.ImportCheckFailure, path+".import_check_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.ServiceImports != nil {
 		if err2 := validateServiceImportReviewResponseBody(body.ServiceImports, path+".service_imports"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "prepare_service_imports" || *body.NextAction == "checking_service_imports" || *body.NextAction == "retry_service_imports" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -73049,6 +73083,35 @@ func validateBaselineCheckResponseBody(body *BaselineCheckResponseBody, path str
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	return
+}
+
+// ValidateServiceImportCheckFailureResponseBody runs the validations defined
+// on ServiceImportCheckFailure
+func ValidateServiceImportCheckFailureResponseBody(body *ServiceImportCheckFailureResponseBody) (err error) {
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
+		}
+	}
+	return
+}
+
+// validateServiceImportCheckFailureResponseBody checks
+// ServiceImportCheckFailure and reports errors using the path supplied by its
+// caller
+func validateServiceImportCheckFailureResponseBody(body *ServiceImportCheckFailureResponseBody, path string) (err error) {
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
 		}
 	}
 	return
@@ -73815,11 +73878,17 @@ func ValidateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 	if body.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
 	}
+	if body.CheckoutCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", "body"))
+	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
 	if body.StartingCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckoutCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.checkout_commit", *body.CheckoutCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.MigrationCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.migration_commit", *body.MigrationCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -73852,11 +73921,17 @@ func validateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 	if body.TargetBranch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", path))
 	}
+	if body.CheckoutCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout_commit", path))
+	}
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
 	}
 	if body.StartingCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckoutCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".checkout_commit", *body.CheckoutCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.MigrationCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".migration_commit", *body.MigrationCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -74848,8 +74923,8 @@ func ValidateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "prepare_service_imports" || *body.Action == "checking_service_imports" || *body.Action == "retry_service_imports" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -74862,8 +74937,8 @@ func validateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "review_service_imports", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "prepare_service_imports" || *body.Action == "checking_service_imports" || *body.Action == "retry_service_imports" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return

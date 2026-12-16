@@ -153,7 +153,7 @@ func briefMethods() {
 		})
 	})
 	Method("start_repository_brief", func() {
-		Description("Save the owner's brief and attachments with the observed Go commit and any required service selection. The project server starts or joins that module's baseline and notifies the Architect after it passes. Repeating the submission key with the same words, files, commit, and service returns the saved brief.")
+		Description("Save the owner's request for the observed commit and start or join its baseline. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. The Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, and choices returns the saved brief.")
 		Payload(func() {
 			briefSubmissionFields()
 			Extend(RepositoryScope)
@@ -175,7 +175,7 @@ func briefMethods() {
 		})
 	})
 	Method("start_saved_repository_brief", func() {
-		Description("Start design for a saved request or choose a newer commit before its first proposal. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.")
+		Description("Start design for a saved request, retry a failed service check, or choose a newer commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.")
 		Payload(func() {
 			Attribute("change_id", String, "The saved brief to start.", func() { MinLength(1) })
 			Extend(RepositoryScope)

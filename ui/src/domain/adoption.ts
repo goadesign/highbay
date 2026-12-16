@@ -67,6 +67,20 @@ export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): bo
   return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
 }
 
+// adoptionLeadsProjectHome reports whether repository setup or recovery leads Project Home above the composer.
+export function adoptionLeadsProjectHome(
+  adoption: WorkspaceAdoption | undefined,
+  hasActiveRepair: boolean,
+  hasMigration: boolean,
+): boolean {
+  if (hasActiveRepair || hasMigration) return true;
+  return adoption !== undefined && (
+    adoptionBlocksStart(adoption) ||
+    adoption.next_action === "fix_tests" ||
+    adoption.next_action === "retry_service_imports"
+  );
+}
+
 // isGoRepositoryClass reports whether cls is one of the existing Go module classes.
 export function isGoRepositoryClass(cls: RepositoryInspection["class"]): boolean {
   return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
@@ -119,8 +133,64 @@ export function canStartRepositoryBrief(adoption: WorkspaceAdoption | undefined)
   return adoption.next_action === "run_baseline" ||
     adoption.next_action === "wait_for_baseline" ||
     adoption.next_action === "fix_tests" ||
+    hasServiceCheck(adoption) ||
     adoption.next_action === "review_service_imports" ||
     adoption.next_action === "send_request";
+}
+
+// A missing service inventory can need a separate check after tests pass.
+export function hasServiceCheck(adoption: WorkspaceAdoption | undefined, migration?: RepositoryMigration): boolean {
+  return serviceCheckStep(adoption, migration) !== undefined;
+}
+
+// serviceCheckStep reads the check state shared by the saved request and Discover.
+export function serviceCheckStep(adoption: WorkspaceAdoption | undefined, migration?: RepositoryMigration) {
+  if (migration !== undefined && migration.state !== "waiting_for_baseline") return undefined;
+  const action = adoption?.next_action;
+  if (action === "prepare_service_imports" || action === "checking_service_imports" || action === "retry_service_imports") {
+    return action;
+  }
+  return undefined;
+}
+
+export interface DesignStartNoticeOptions {
+  migration?: boolean;
+  commit?: string;
+}
+
+// Starting design or migration can authorize the host check before or after Docker tests finish.
+export function designStartNotice(
+  adoption: WorkspaceAdoption | undefined,
+  options?: DesignStartNoticeOptions,
+): string | undefined {
+  const migration = options?.migration === true;
+  const commit = options?.commit;
+  switch (adoption?.next_action) {
+    case "run_baseline":
+    case "wait_for_baseline":
+      if (adoption.repository.class !== "goa_golden_path" && adoption.repository.class !== "goa_off_path") return undefined;
+      if (commit !== undefined) {
+        return migration
+          ? `Start migration on commit ${commit} to run baseline tests in Docker. Highbay may also run committed design code on this computer with your file and network access to check service boundaries before migrating.`
+          : `Start designing on commit ${commit} to run baseline tests in Docker. Highbay may also run committed design code on this computer with your file and network access to check service boundaries.`;
+      }
+      return migration
+        ? "Baseline tests run in Docker. Starting migration may also run committed design code on this computer with your file and network access to check service boundaries before migrating."
+        : "Baseline tests run in Docker. Starting design may also run committed design code on this computer with your file and network access to check service boundaries.";
+    case "prepare_service_imports":
+      if (commit !== undefined) {
+        return migration
+          ? `To check service boundaries on commit ${commit} before migrating, Highbay will run the committed design code on this computer with your file and network access.`
+          : `To check service boundaries on commit ${commit}, Highbay will run the committed design code on this computer with your file and network access.`;
+      }
+      return migration
+        ? "To check service boundaries before migrating, Highbay will run the committed design code on this computer with your file and network access."
+        : "To check service boundaries, Highbay will run the committed design code on this computer with your file and network access.";
+    case "retry_service_imports":
+      return `To retry the service boundary check${commit === undefined ? "" : ` on commit ${commit}`}${migration ? " before migrating" : ""}, Highbay will run the committed design code on this computer with your file and network access.`;
+    case "checking_service_imports":
+      return "Highbay is running the committed design code on this computer with your file and network access.";
+  }
 }
 
 // shortCommit formats a 40- or 64-character Git commit digest for display.
@@ -159,6 +229,12 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
       return { variant: "accent", label: "Checking baseline" };
     case "run_baseline":
       return { variant: "warning", label: "Baseline needed" };
+    case "prepare_service_imports":
+      return { variant: "warning", label: "Check service boundaries" };
+    case "checking_service_imports":
+      return { variant: "accent", label: "Checking service boundaries" };
+    case "retry_service_imports":
+      return { variant: "warning", label: "Service boundary check failed" };
     case "review_service_imports":
       return { variant: "warning", label: "Review boundaries" };
     case "send_request":
@@ -301,8 +377,13 @@ export function deliveryRowLabel(
   migration?: RepositoryMigration,
 ): string | undefined {
   if (change.state === "proposal") return undefined;
-  if (migration !== undefined && migration.feature_change_id === change.change_id) {
-    return migrationRowLabel(migration, change.action, testRepair, adoption?.next_action === "fix_tests");
+  const held = migration?.feature_change_id === change.change_id ? migration : undefined;
+  if (adoption !== undefined && hasServiceCheck(adoption, held) &&
+    (change.delivery?.commit === adoption.repository.commit || held !== undefined)) {
+    return adoptionReadinessBadge(adoption).label;
+  }
+  if (held !== undefined) {
+    return migrationRowLabel(held, change.action, testRepair, adoption?.next_action === "fix_tests");
   }
   const currentCommit = adoption?.repository.commit;
   if (change.action === "start") {

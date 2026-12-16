@@ -166,7 +166,7 @@ func (c *ControlPlane) requireMigrationCheckout(
 	}
 	ref, err := existingStarterBranch(ctx, repo)
 	if err != nil || repo != migration.Repo || ref != migration.Ref || head != string(expected) {
-		return genhighbay.MakeConflict(errors.New("check out the migration branch and its reviewed commit before continuing"))
+		return migrationStartingPointChanged()
 	}
 	return nil
 }

@@ -102,12 +102,6 @@ export function canDiscardLegacyCleanup(cleanup: LegacyCleanup): boolean {
     cleanup.state !== "discarding" && cleanup.state !== "discarded";
 }
 
-// expectedMigrationCommit returns the exact commit the owner's branch must point
-// to in order to continue the current migration or cleanup stage.
-export function expectedMigrationCommit(migration: RepositoryMigration): string {
-  return migration.feature_commit ?? migration.migration_commit ?? migration.starting_commit;
-}
-
 // migrationStatusSummary describes the overall migrate-first lifecycle state.
 export function migrationStatusSummary(
   migration: RepositoryMigration,
@@ -174,7 +168,9 @@ export function migrationStatusSummary(
         badgeLabel: "Branch moved",
         detail: migration.cleanup?.candidate !== undefined
           ? "Your repository checkout moved away from the commit recorded for this migration. Any checked cleanup evidence remains available to inspect below."
-          : "Your repository checkout moved away from the commit recorded for this migration.",
+          : migration.migration_change_id === undefined
+            ? "Your request stays saved while you are on another branch."
+            : "Your repository checkout moved away from the commit recorded for this migration.",
       };
     case "ready":
       if (migration.migration_commit === undefined) {
