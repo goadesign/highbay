@@ -1,8 +1,10 @@
 package genpublish
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +14,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"syscall"
 )
 
 // genStage is the .highbay-gen-<random> directory Publish creates in the module
@@ -26,6 +29,8 @@ type genStage struct {
 	// removes a gen this run created, or, after the exchange, the module's
 	// old gen.
 	dir *os.Root
+	// original identifies the tree whose files were preserved, if there was one.
+	original fs.FileInfo
 }
 
 // stagePrefix starts the name of every staging directory.
@@ -35,7 +40,8 @@ const stagePrefix = ".highbay-gen-"
 // acquires it with acquireStage.
 func newStage(root *os.Root) (*genStage, error) {
 	name := stagePrefix + strings.ToLower(rand.Text())
-	if err := root.Mkdir(name, 0o755); err != nil {
+	// This wrapper also protects the old tree between exchange and cleanup.
+	if err := root.Mkdir(name, 0o700); err != nil {
 		return nil, fmt.Errorf("create staging directory: %w", err)
 	}
 	return acquireStage(root, name)
@@ -61,6 +67,15 @@ func acquireStage(root *os.Root, name string) (*genStage, error) {
 	if err != nil {
 		return refuse(err)
 	}
+	// Do not put any bytes into a substituted public directory or one
+	// whose inherited access list could make private files readable.
+	info, err := projectAccess(listing)
+	if err != nil {
+		return refuse(errors.Join(err, listing.Close()))
+	}
+	if info.Mode().Perm() != 0o700 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+		return refuse(errors.Join(errors.New("staging directory is not private to the current user"), listing.Close()))
+	}
 	entries, err := listing.Readdirnames(1)
 	if err := errors.Join(listingErr(err), listing.Close()); err != nil {
 		return refuse(err)
@@ -82,19 +97,19 @@ func listingErr(err error) error {
 	return err
 }
 
-// currentGenDir reports whether root holds a gen directory. A gen that is not
+// currentGenDir identifies the gen directory in root, if present. A gen that is not
 // a directory, such as a symbolic link, is an error.
-func currentGenDir(root *os.Root) (bool, error) {
+func currentGenDir(root *os.Root) (fs.FileInfo, error) {
 	info, err := root.Lstat("gen")
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return false, nil
+		return nil, nil
 	case err != nil:
-		return false, fmt.Errorf("inspect gen/: %w", err)
+		return nil, fmt.Errorf("inspect gen/: %w", err)
 	case !info.IsDir():
-		return false, fmt.Errorf("gen is not a directory (%s); move it away and run highbay gen again", info.Mode().Type())
+		return nil, fmt.Errorf("gen is not a directory (%s); move it away and run highbay gen again", info.Mode().Type())
 	}
-	return true, nil
+	return info, nil
 }
 
 // syncDir syncs the directory name inside root.
@@ -108,48 +123,82 @@ func syncDir(root *os.Root, name string) error {
 
 // treeDigests returns the SHA-256 of every regular file under gen/ in root,
 // keyed by its slash-separated path. A missing gen/ is an empty tree.
-func treeDigests(root *os.Root) (map[string][sha256.Size]byte, error) {
-	out := map[string][sha256.Size]byte{}
+func treeDigests(root *os.Root) (map[string]string, error) {
+	out := make(map[string]string)
 	if _, err := root.Lstat("gen"); errors.Is(err, fs.ErrNotExist) {
 		return out, nil
 	}
-	err := fs.WalkDir(root.FS(), "gen", func(p string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if !d.Type().IsRegular() {
+	err := walkGen(root, "gen", false, func(name string, file *os.File, _ bool) error {
+		if file == nil {
 			return nil
 		}
-		content, err := root.ReadFile(p)
-		if err != nil {
-			return err
+		digest, err := fileDigest(file)
+		if err == nil {
+			out[name] = digest
 		}
-		out[p] = sha256.Sum256(content)
-		return nil
-	})
+		return err
+	}, nil)
 	return out, err
 }
 
-// writeGuide writes the agent guide at the module root through a temporary
-// file renamed over the old one, both inside root.
-// writeSynced creates name inside root, which must not exist, with exactly
-// the permission bits perm (whatever the umask), writes content, syncs it and
-// closes it.
-func writeSynced(root *os.Root, name string, content []byte, perm os.FileMode) error {
-	f, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
+// writeSynced creates a generated file or carries a project file's access
+// restrictions from original. The private wrapper encloses every write.
+func writeSynced(root *os.Root, name string, content io.Reader, original fs.FileInfo) error {
+	f, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
-	if err := f.Chmod(perm); err != nil {
+	if original == nil {
+		err = f.Chmod(0o644)
+	} else {
+		err = preserveAccess(original, f)
+	}
+	if err != nil {
 		return errors.Join(err, f.Close())
 	}
-	if _, err := f.Write(content); err != nil {
+	if _, err := io.Copy(f, content); err != nil {
 		return errors.Join(err, f.Close())
 	}
 	if err := f.Sync(); err != nil {
 		return errors.Join(err, f.Close())
 	}
 	return f.Close()
+}
+
+// projectAccess returns the permissions of a held file or directory only
+// when mode bits can describe its access. Never copy a privileged executable.
+func projectAccess(file *os.File) (fs.FileInfo, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() && info.Mode()&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky) != 0 {
+		return nil, errors.New("cannot preserve special file permission bits")
+	}
+	return info, checkFileSecurity(file, info)
+}
+
+// preserveAccess applies the original permissions regardless of umask. The
+// same mode can grant different people access under a different owner or
+// group. Verify the result because chmod can silently clear set-group-ID.
+func preserveAccess(from fs.FileInfo, staged *os.File) error {
+	mode := from.Mode() & (os.ModePerm | os.ModeSticky | os.ModeSetgid | os.ModeSetuid)
+	if err := staged.Chmod(mode); err != nil {
+		return err
+	}
+	to, err := staged.Stat()
+	if err != nil {
+		return err
+	}
+	old, next := from.Sys().(*syscall.Stat_t), to.Sys().(*syscall.Stat_t)
+	groupMatters := mode>>3&7 != mode&7 || mode&os.ModeSetgid != 0
+	if old.Uid != next.Uid || groupMatters && old.Gid != next.Gid {
+		return errors.New("cannot preserve access with a different owner or group")
+	}
+	if from.Mode() != to.Mode() {
+		return errors.New("the filesystem did not retain the original permissions")
+	}
+	return nil
 }
 
 // removeIfPresent removes name inside root, treating a missing name as done.
@@ -243,15 +292,16 @@ func openLeftover(root *os.Root, name string, inspected fs.FileInfo) (*genStage,
 	return &genStage{name: name, dir: dir}, nil
 }
 
-// write builds gen/ in the staging directory: every generated file, and a
-// copy of each top-level regular file of the module's current gen/ that is
-// not generated, which `goa gen` also keeps. It syncs every file and both
-// directories. The module's gen/ must be a directory or missing.
-func (s *genStage) write(root *os.Root, generated map[string][]byte) error {
+// write stages the generator outputs and their ownership record alongside
+// the existing project files. Only a complete tree can be exchanged.
+func (s *genStage) write(
+	root *os.Root, generated map[string][]byte, prune obsolete,
+) error {
 	current, err := currentGenDir(root)
 	if err != nil {
 		return err
 	}
+	outputs := make(map[string]string)
 	for _, p := range slices.Sorted(maps.Keys(generated)) {
 		if !strings.HasPrefix(p, "gen/") {
 			continue
@@ -259,12 +309,22 @@ func (s *genStage) write(root *os.Root, generated map[string][]byte) error {
 		if err := s.dir.MkdirAll(path.Dir(p), 0o755); err != nil {
 			return fmt.Errorf("stage %s: %w", p, err)
 		}
-		if err := writeSynced(s.dir, p, generated[p], 0o644); err != nil {
+		if err := writeSynced(s.dir, p, bytes.NewReader(generated[p]), nil); err != nil {
 			return fmt.Errorf("stage %s: %w", p, err)
 		}
+		sum := sha256.Sum256(generated[p])
+		outputs[p] = hex.EncodeToString(sum[:])
 	}
-	if current {
-		if err := s.keepUserFiles(root, generated); err != nil {
+	record, err := encodeOutputs(outputs)
+	if err != nil {
+		return err
+	}
+	if err := writeSynced(s.dir, OutputsPath, bytes.NewReader(record), nil); err != nil {
+		return err
+	}
+	s.original = current
+	if current != nil {
+		if err := s.keepUserFiles(root, generated, prune); err != nil {
 			return err
 		}
 	}
@@ -284,6 +344,9 @@ func (s *genStage) exchange(root *os.Root) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if s.original != nil && (current == nil || !os.SameFile(s.original, current)) {
+		return false, errors.New("gen/ changed during staging; rerun generation")
+	}
 	module, err := root.Open(".")
 	if err != nil {
 		return false, fmt.Errorf("open module directory: %w", err)
@@ -293,7 +356,7 @@ func (s *genStage) exchange(root *os.Root) (bool, error) {
 		return false, errors.Join(fmt.Errorf("open staging directory: %w", err), module.Close())
 	}
 	var exchangeErr error
-	if current {
+	if s.original != nil {
 		exchangeErr = exchangeNames(int(staged.Fd()), "gen", int(module.Fd()), "gen")
 	} else {
 		exchangeErr = noReplace(int(staged.Fd()), "gen", int(module.Fd()), "gen")
@@ -352,40 +415,4 @@ func (s *genStage) cleanup(root *os.Root) error {
 		return errors.Join(fmt.Errorf("left %s", s.name), err, closeErr)
 	}
 	return closeErr
-}
-
-// keepUserFiles copies into the staged gen/ each top-level regular file of
-// the module's gen/ that is not generated.
-func (s *genStage) keepUserFiles(root *os.Root, generated map[string][]byte) error {
-	dir, err := root.Open("gen")
-	if err != nil {
-		return fmt.Errorf("read gen/: %w", err)
-	}
-	entries, readErr := dir.ReadDir(-1)
-	if err := errors.Join(readErr, dir.Close()); err != nil {
-		return fmt.Errorf("read gen/: %w", err)
-	}
-	for _, e := range entries {
-		p := "gen/" + e.Name()
-		if !e.Type().IsRegular() || p == ManifestPath {
-			continue
-		}
-		if _, ok := generated[p]; ok {
-			continue
-		}
-		info, err := e.Info()
-		if err != nil {
-			return fmt.Errorf("keep %s: %w", p, err)
-		}
-		content, err := root.ReadFile(p)
-		if err != nil {
-			return fmt.Errorf("keep %s: %w", p, err)
-		}
-		// The copy keeps the file's permission bits, as goa gen, which leaves
-		// the file in place, would.
-		if err := writeSynced(s.dir, p, content, info.Mode().Perm()); err != nil {
-			return fmt.Errorf("keep %s: %w", p, err)
-		}
-	}
-	return nil
 }

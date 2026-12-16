@@ -48,12 +48,30 @@ var (
 )
 
 // Publish writes generated files under the module's held root. It replaces
-// gen in one atomic exchange and records generated files elsewhere in a
-// synced manifest. A failed side output leaves the pending manifest visible
-// so the next publication can finish or prune it. Handwritten side-path
-// conflicts are refused before exchanging gen. Go manifests are untouched.
+// gen in one atomic exchange, including the digests of the files it generated
+// and regular project files carried over at every depth. A separate synced
+// manifest records generated files elsewhere in the module. A failed side
+// output leaves the pending manifest visible so the next publication can
+// finish or prune it. Handwritten side-path conflicts are refused before
+// exchanging gen. Go manifests are untouched.
 func Publish(
 	ctx context.Context, root *os.Root, generated map[string][]byte,
+) (Result, error) {
+	return publish(ctx, root, generated, ownsOutput)
+}
+
+// Publish refreshes the Tester's generated files under a held module root.
+// Only obsolete files matching the pinned Build may be removed. It uses the
+// same atomic exchange, failure handling and side-file rules as Publish.
+func (o Outputs) Publish(
+	ctx context.Context, root *os.Root, generated map[string][]byte,
+) (Result, error) {
+	return publish(ctx, root, generated, o.ownsCopy)
+}
+
+// publish holds the module lock until the staged tree and side files are complete.
+func publish(
+	ctx context.Context, root *os.Root, generated map[string][]byte, prune obsolete,
 ) (result Result, err error) {
 	if err := checkGeneratedPaths(generated); err != nil {
 		return result, err
@@ -85,7 +103,7 @@ func Publish(
 			err = errors.Join(err, stage.cleanup(root))
 		}
 	}()
-	if err := stage.write(root, generated); err != nil {
+	if err := stage.write(root, generated, prune); err != nil {
 		return result, err
 	}
 	if len(side.next) > 0 {
@@ -256,8 +274,7 @@ func checkGeneratedPaths(generated map[string][]byte) error {
 			if !hasInventory && strings.HasPrefix(dir, "services/") && strings.Count(dir, "/") == 3 {
 				continue
 			}
-		} else if sideOutput(name) ||
-			(fs.ValidPath(name) && strings.HasPrefix(name, "gen/") && name != ManifestPath) {
+		} else if sideOutput(name) || generatedPath(name) {
 			continue
 		}
 		return fmt.Errorf("refusing to write %q: outside Highbay's generated paths", name)

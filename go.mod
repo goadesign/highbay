@@ -21,13 +21,14 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.1
 	go.temporal.io/api v1.64.6
 	go.temporal.io/sdk v1.53.0
-	goa.design/goa-ai v0.92.3-0.20261215181638-7dcd1c518193
+	goa.design/goa-ai v0.92.3-0.20261216011714-2aafe7a4ce03
 	goa.design/goa/v3 v3.37.2-0.20261214233037-fa6fb2f7120b
 	goa.design/model v1.16.12-0.20261214060932-e084941a9c44
 	goa.design/pulse v1.11.2-0.20261123230349-30f952eba62c
 	golang.org/x/mod v0.44.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0
+	golang.org/x/text v0.45.0
 	golang.org/x/tools v0.54.0
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
@@ -111,7 +112,6 @@ require (
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/api v0.319.0 // indirect
 	google.golang.org/genai v1.82.0 // indirect

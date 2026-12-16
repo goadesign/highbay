@@ -61,32 +61,47 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(module, "service.go"), []byte("package service\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "starting_test.go"), []byte("package service\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "testdata", "starting.txt"), []byte("starting fixture"), 0o700))
+	writeTree(t, module, map[string]string{"tools/go.mod": "module example.com/tools\n\ngo 1.27\n", "tools/tool.go": "package tools\n"})
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
 	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Initial repository")
 	earlier := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
-	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/service.go", "backend/starting_test.go", "backend/testdata/starting.txt")
+	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/service.go", "backend/starting_test.go", "backend/testdata/starting.txt",
+		"backend/tools/go.mod", "backend/tools/tool.go")
 	adoptionTestGit(t, repo, "commit", "-m", "Starting Go module")
 	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 
 	// The fake engine distinguishes the old baseline, candidate, and hybrid
 	// trees. A wrong test or fixture in a mounted snapshot cannot pass this proof.
 	var originalProof atomic.Int32
+	proxy := newCheckModuleCache(t)
 	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+		if container.Args[0] != "mod" {
+			assert.Equal(t, "none", container.Network)
+			assert.Contains(t, container.Env, "GOPROXY=off")
+			for _, mount := range container.Mounts {
+				assert.NotEqual(t, proxy, mount.Source, "inventory and tests cannot read the proxy")
+			}
+		}
 		switch container.Args[0] {
 		case "mod":
 			if !slices.Equal(container.Args, []string{"mod", "download"}) ||
 				container.WorkDir != filepath.Join(containerWork, "mod") ||
-				len(container.Mounts) != 2 {
+				len(container.Mounts) != 3 {
 				return "unexpected manifest download", "", 1
 			}
+			assert.Equal(t, proxy, findMount(t, container, "/highbay-goproxy/0").Source)
 			workMount := findMount(t, container, containerWork)
 			if _, err := os.Stat(filepath.Join(workMount.Source, "mod", "go.mod")); err != nil {
 				return "missing staged go.mod", "", 1
 			}
 			return "", "", 0
 		case "list":
+			assert.Contains(t, []string{"/src/base", "/src/hybrid"}, container.WorkDir)
 			if originalProof.Load() == 1 && filepath.Base(container.WorkDir) == "hybrid" {
 				return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service"}`, container.WorkDir) + "\n", "", 0
+			}
+			if originalProof.Load() == 3 && container.WorkDir == "/src/hybrid" {
+				return `{"Dir":"/src/base","ImportPath":"example.com/service","TestGoFiles":["starting_test.go"]}` + "\n", "", 0
 			}
 			return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service","TestGoFiles":["starting_test.go"]}`,
 				container.WorkDir) + "\n", "", 0
@@ -127,7 +142,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	options := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		GoProxyEnv: []string{"GOPROXY=file://" + proxy},
+		Checker:    candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, options)
 	request := &genhighbay.StartTestRepairPayload{Commit: base}
@@ -243,6 +259,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	}{
 		{1, "no longer discovers an original test package"},
 		{2, "did not report a result for every original test package"},
+		{3, "Go did not resolve a test package inside the selected module"},
 	} {
 		originalProof.Store(failed.fault)
 		_, err = cp.CheckTestRepair(worker)
@@ -346,6 +363,87 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	_, err = cp.ApproveTestRepair(user, approval)
 	require.ErrorContains(t, err, "candidate changed")
 	approval.CandidateCommit = genhighbay.RepositoryCommit(adoptionTestGit(t, worktree, "rev-parse", "HEAD"))
+
+	// A saved review can list a separate module's file the commit never changed.
+	// The approval control and the action refuse it the same way, and the
+	// candidate and its diff stay until the owner discards the repair.
+	cp.mu.Lock()
+	checked, found, err := cp.cards.loadTestRepair()
+	require.NoError(t, err)
+	require.True(t, found)
+	checkedCandidate := *checked.Candidate
+	widened := checkedCandidate
+	widened.ChangedFiles = append(slices.Clone(checkedCandidate.ChangedFiles),
+		&genhighbay.RepairFileChange{Path: "tools/tool.go", Change: "modified", Category: "production"})
+	checked.Candidate = &widened
+	require.NoError(t, cp.cards.saveTestRepair(checked))
+	cp.mu.Unlock()
+	const mismatch = `entry for "tools/tool.go" does not match the checked commit`
+	widenedView, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	unavailable, ok := widenedView.TestRepair.Approval.AsUnavailable()
+	require.True(t, ok)
+	assert.Contains(t, unavailable.Reason, mismatch)
+	assert.Contains(t, unavailable.Reason, "discard it and start again")
+	_, err = cp.ApproveTestRepair(user, approval)
+	require.ErrorContains(t, err, mismatch)
+	_, err = cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{RepairID: started.RepairID})
+	require.NoError(t, err)
+	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	// Missing, malformed or duplicate entries cannot authorize a merge.
+	// The page still reads the candidate and explains the refusal.
+	for _, corrupt := range []struct {
+		files  []*genhighbay.RepairFileChange
+		reason string
+	}{
+		{append(slices.Clone(checkedCandidate.ChangedFiles), nil),
+			fmt.Sprintf("cannot read 1 of the %d changed files", len(checkedCandidate.ChangedFiles)+1)},
+		{[]*genhighbay.RepairFileChange{}, "lists no changed files"},
+		{checkedCandidate.ChangedFiles[1:], "does not match the checked commit"},
+		{append(slices.Clone(checkedCandidate.ChangedFiles), checkedCandidate.ChangedFiles[0]), "does not match the checked commit"},
+		{[]*genhighbay.RepairFileChange{{Path: "../outside.go", Change: "added", Category: "production"}},
+			`entry for "../outside.go" does not match the checked commit`},
+		// An earlier build accepted a new nested module in another letter case.
+		{append(slices.Clone(checkedCandidate.ChangedFiles),
+			&genhighbay.RepairFileChange{Path: "extra/Go.Mod", Change: "added", Category: "manifest"},
+			&genhighbay.RepairFileChange{Path: "extra/new.go", Change: "added", Category: "production"}),
+			`entry for "extra/Go.Mod" does not match the checked commit`},
+	} {
+		cp.mu.Lock()
+		saved := checkedCandidate
+		saved.ChangedFiles = corrupt.files
+		checked.Candidate = &saved
+		require.NoError(t, cp.cards.saveTestRepair(checked))
+		cp.mu.Unlock()
+		corruptView, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		assert.NotContains(t, corruptView.TestRepair.Candidate.ChangedFiles, (*genhighbay.RepairFileChange)(nil))
+		unavailable, ok := corruptView.TestRepair.Approval.AsUnavailable()
+		require.True(t, ok)
+		assert.Contains(t, unavailable.Reason, corrupt.reason)
+		assert.Contains(t, unavailable.Reason, "discard it and start again")
+		_, err = cp.ApproveTestRepair(user, approval)
+		require.ErrorContains(t, err, corrupt.reason)
+	}
+	// A restart before Git moved cannot apply an incomplete saved review.
+	cp.mu.Lock()
+	missing := checkedCandidate
+	missing.ChangedFiles = checkedCandidate.ChangedFiles[1:]
+	checked.Candidate, checked.State = &missing, "merging"
+	require.NoError(t, cp.cards.saveTestRepair(checked))
+	cp.mu.Unlock()
+	cp.reconcileRepairWrite(checked)
+	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	cp.mu.Lock()
+	checked, found, err = cp.cards.loadTestRepair()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, genhighbay.TestRepairState("ready_for_approval"), checked.State)
+	assert.Contains(t, checked.Message, "does not match the checked commit")
+	checked.Candidate = &checkedCandidate
+	require.NoError(t, cp.cards.saveTestRepair(checked))
+	cp.mu.Unlock()
+
 	notes := filepath.Join(repo, "notes.txt")
 	require.NoError(t, os.WriteFile(notes, []byte("untracked project notes"), 0o600))
 	merged, err := cp.ApproveTestRepair(user, approval)

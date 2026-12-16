@@ -115,7 +115,7 @@ func transplantOntoBase(
 	for _, c := range commits {
 		mergedTree, paths, mErr := mergeTreeOnto(ctx, project, prevParent, cur, c)
 		if mErr == nil && len(paths) > 0 && (generated.tester || generated.serviceDir != "") {
-			mergedTree, paths, mErr = generated.resolve(ctx, project, newB, mergedTree, paths)
+			mergedTree, paths, mErr = generated.resolve(ctx, project, newB, c, mergedTree, paths)
 		}
 		if mErr != nil || len(paths) > 0 {
 			return "", paths, mErr
@@ -156,7 +156,7 @@ func CheckSliceOwnedPaths(
 	if err != nil {
 		return nil, nil, "", err
 	}
-	out, err := readGit(ctx, project, "diff-tree", "-r", "-z", "--raw", "--no-renames", b, c)
+	out, err := readGit(ctx, project, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--ignore-submodules=none", b, c)
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("diff slice commit %s against base %s: %w", c, b, err)
 	}
@@ -218,7 +218,7 @@ func CheckSliceWorkingTreePaths(
 	if err != nil {
 		return nil, nil, err
 	}
-	out, err := readGit(ctx, copyRoot, "status", "--porcelain=v1", "-z", "-uall")
+	out, err := readGit(ctx, copyRoot, copyStatusArgs...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("inspect working tree status: %w", err)
 	}
@@ -230,24 +230,11 @@ func CheckSliceWorkingTreePaths(
 	if err != nil {
 		return nil, nil, err
 	}
-	entries := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
-	var rawPaths []string
-	for i := 0; i < len(entries); i++ {
-		entry := entries[i]
+	for entry := range strings.SplitSeq(out, "\x00") {
 		if len(entry) < 4 {
 			continue
 		}
-		xy := entry[:2]
-		rawPaths = append(rawPaths, entry[3:])
-		if (xy[0] == 'R' || xy[0] == 'C') && i+1 < len(entries) {
-			i++
-			rawPaths = append(rawPaths, entries[i])
-		}
-	}
-	for _, repoRel := range rawPaths {
-		if repoRel == "" {
-			continue
-		}
+		repoRel := entry[3:]
 		modRel, inPrefix := stripRepoPrefix(repoRel, cleanPrefix)
 		if !inPrefix {
 			changed = append(changed, repoRel)
@@ -491,14 +478,8 @@ func (w WorkingCopy) JoinSlice(
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
 	defer cancel()
 	if onEarlier {
-		stopped, sErr := w.recoverStoppedSwitch(writeCtx, baseCommit)
-		if sErr != nil {
-			return w.handleJoinWriteError(writeCtx, role, sErr)
-		}
-		if !stopped {
-			if cErr := w.commitLeftoversOnEarlier(writeCtx, rawBranch, changeID, joinHooks{}); cErr != nil {
-				return w.handleJoinWriteError(writeCtx, role, cErr)
-			}
+		if err := w.prepareEarlierBranch(writeCtx, role, rawBranch, baseCommit, changeID, joinHooks{}); err != nil {
+			return w.handleJoinWriteError(writeCtx, role, err)
 		}
 	}
 	var switchArgs []string
@@ -560,7 +541,8 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 	}
 	cleanPrefix := cleanRepoPrefix(projectRel)
 	var testerAuthored []string
-	if facts.UncommittedCount > 0 && role == TestsRole {
+	// Even a clean Git status can hide an ignored file the target would overwrite.
+	if role == TestsRole {
 		var hasDisallowed bool
 		testerAuthored, _, hasDisallowed, err = w.classifyTesterUncommitted(ctx, cleanPrefix)
 		if err != nil {
@@ -644,11 +626,11 @@ func (w WorkingCopy) restorePreparedTests(ctx context.Context, branch, head stri
 	}
 	for _, name := range paths {
 		local, inProject := stripRepoPrefix(name, cleanRepoPrefix(projectRel))
-		if !inProject || !isTestOutput(local) {
+		if !inProject || name != path.Join(filepath.ToSlash(projectRel), local) || !isTestOutput(local) {
 			return false, facts, nil
 		}
 	}
-	return true, facts, w.restoreTestsGenerated(ctx)
+	return w.restoreTesterForCarry(ctx, head)
 }
 
 // AdvanceCleanSliceToCommit moves w's checked-out sliceBranch and working tree
@@ -878,7 +860,8 @@ func (w WorkingCopy) recoverSliceAdvance(
 	if branch != sliceBranch || ref != oldHead || facts.Operation != "none" || facts.IndexLock != "" {
 		return false, facts, errors.Join(failure, inspect)
 	}
-	if _, err := w.git(ctx, w.dir, nil, "diff", "--quiet", "--cached", "--no-ext-diff", newTip, "--"); err != nil {
+	if _, err := w.git(ctx, w.dir, nil, "diff", "--quiet", "--cached", "--no-ext-diff",
+		"--ignore-submodules=none", newTip, "--"); err != nil {
 		return false, facts, errors.Join(failure, inspect, err)
 	}
 	if _, err := w.git(ctx, w.dir, nil, "read-tree", "-m", "-u", newTip, oldHead); err != nil {

@@ -80,7 +80,10 @@ func managedGuideAddress(server *Server) string {
 }
 
 // guidePresentInChorus makes Chorus show the project's guide as last active
-// at seen, without a watch.
+// at seen, without a watch. It writes the server's observation directly, so
+// it holds only while no control plane is bound: a bound one runs the
+// server's own Chorus reader, which replaces it at its next read. Use
+// changeChorus there.
 func guidePresentInChorus(server *Server, seen time.Time) {
 	record, roles := server.currentTeam()
 	guide := server.guide(record, roles)

@@ -61,6 +61,7 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          reuse-compatible: 'true'
       # The pages group runs controlplane page tests. The other-concurrency
       # group runs project page tests.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -137,6 +138,7 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          reuse-compatible: 'true'
       # Share compiler inputs, but select each module's toolchain and report
       # its failures even when another check on this runner has failed.
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0

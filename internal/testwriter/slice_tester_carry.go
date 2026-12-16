@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -36,7 +37,11 @@ func isTesterAuthoredPath(local string) bool {
 func (w WorkingCopy) classifyTesterUncommitted(
 	ctx context.Context, cleanPrefix string,
 ) (authored []string, hasGenerated, hasDisallowed bool, err error) {
-	out, err := w.git(ctx, w.dir, nil, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
+	authored, err = w.ignoredTesterFiles(ctx, cleanPrefix)
+	if err != nil {
+		return nil, false, false, err
+	}
+	out, err := w.git(ctx, w.dir, nil, copyStatusArgs...)
 	if err != nil {
 		return nil, false, false, fmt.Errorf("read the working copy's status: %w", err)
 	}
@@ -47,7 +52,7 @@ func (w WorkingCopy) classifyTesterUncommitted(
 		xy := entry[:2]
 		p := entry[3:]
 		local, inProject := stripRepoPrefix(p, cleanPrefix)
-		if !inProject {
+		if !inProject || p != path.Join(cleanPrefix, local) {
 			return nil, false, true, nil
 		}
 		if isTestOutput(local) {
@@ -83,7 +88,8 @@ func (w WorkingCopy) classifyTesterUncommitted(
 // changedPathsBetween returns the sorted repository-relative paths whose tree
 // entries differ between oldHead and newTip.
 func (w WorkingCopy) changedPathsBetween(ctx context.Context, oldHead, newTip string) ([]string, error) {
-	out, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--name-only", "--no-renames", oldHead, newTip)
+	out, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--name-only", "--no-renames",
+		"--ignore-submodules=none", oldHead, newTip)
 	if err != nil {
 		return nil, fmt.Errorf("list base paths changed from %s to %s: %w", oldHead, newTip, err)
 	}
@@ -124,6 +130,38 @@ func isReadTreeDirtyError(err error) bool {
 		strings.Contains(msg, "would be overwritten") ||
 		strings.Contains(msg, "would be removed") ||
 		strings.Contains(msg, "Cannot merge")
+}
+
+// restoreTesterForCarry restores generated outputs before either kind of
+// Tester base advance. A concurrent Git change requires the Tester to read
+// the assignment again. Other failures still report the underlying error.
+func (w WorkingCopy) restoreTesterForCarry(ctx context.Context, head string) (bool, CopyFacts, error) {
+	err := w.restoreTestsGenerated(ctx, head)
+	if err == nil {
+		return true, CopyFacts{}, nil
+	}
+	var staged *stagedOnlyError
+	var lock *IndexLockError
+	var step string
+	switch {
+	case errors.Is(err, errHeadMoved):
+		step = "The tests branch moved while Highbay was updating the test working copy. Inspect the new commit, then call get_test_writer_assignment again."
+	case errors.As(err, &staged):
+		step = fmt.Sprintf("Updating the test working copy would discard staged work for %s. Reconcile the staged versions with your files, then call get_test_writer_assignment again.", ShownStagedPaths(staged.paths))
+	case errors.As(err, &lock):
+		step = indexLockStep(TestsRole, lock.Path)
+	default:
+		return false, CopyFacts{}, err
+	}
+	facts, readErr := w.Facts(ctx)
+	if readErr != nil {
+		return false, CopyFacts{}, errors.Join(err, readErr)
+	}
+	facts.Step = step
+	if staged != nil {
+		facts.StagedOnly = staged.paths
+	}
+	return false, facts, nil
 }
 
 // rebaseTesterWithAuthoredWork advances sliceBranch from oldHead to newTip
@@ -184,8 +222,12 @@ func (w WorkingCopy) rebaseTesterWithAuthoredWork(
 		return SliceRebaseConflict, "", facts, nil
 	}
 	if hasGenerated {
-		if err := w.restoreTestsGenerated(writeCtx); err != nil {
+		ok, current, err := w.restoreTesterForCarry(writeCtx, oldHead)
+		if err != nil {
 			return 0, "", CopyFacts{}, err
+		}
+		if !ok {
+			return SliceRebaseDirty, "", current, nil
 		}
 	}
 

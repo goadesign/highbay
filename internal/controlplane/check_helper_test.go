@@ -129,23 +129,34 @@ func TestCheckHelperFinishesTheOperationWhenItsServerIsKilled(t *testing.T) {
 }
 
 // TestCheckHelperWithoutASpecMakesNoDockerCall starts the helper with an
-// empty or cut-off spec, as when its server dies before sending one: it
-// exits non-zero before any docker command.
+// incomplete spec or invalid host paths. The helper must exit before
+// issuing any Docker command.
 func TestCheckHelperWithoutASpecMakesNoDockerCall(t *testing.T) {
 	installFakeDocker(t)
 	daemon := newFakeDockerDaemon(t)
 	t.Setenv("DOCKER_HOST", daemon.hostURI)
 	id := strings.Repeat("ab", 16)
-	invalidCache, err := json.Marshal(checkHelperSpec{
+	spec := checkHelperSpec{
 		Tool: checkToolProject, OpID: id, Dir: filepath.Join(realTempDir(t), id),
 		GrantRoot: realTempDir(t), WorkspaceRel: ".", CheckTimeout: time.Minute,
 		ModuleCacheDir: "relative",
-	})
+	}
+	invalidCache, err := json.Marshal(spec)
+	require.NoError(t, err)
+	spec.ModuleCacheDir = ""
+	spec.WorkspaceRel = "../sibling"
+	outsideGrant, err := json.Marshal(spec)
+	require.NoError(t, err)
+	spec.WorkspaceRel = "."
+	spec.GrantRoot = "relative"
+	relativeGrant, err := json.Marshal(spec)
 	require.NoError(t, err)
 	for _, tc := range []struct{ stdin, want string }{
 		{"", "read the check helper spec"},
 		{`{"tool":"check_project","op_id":`, "read the check helper spec"},
 		{string(invalidCache), "check module cache directory"},
+		{string(outsideGrant), "is not inside the grant"},
+		{string(relativeGrant), "is not absolute"},
 	} {
 		cmd := testCheckHelper(t)()
 		cmd.Stdin = strings.NewReader(tc.stdin)
@@ -579,7 +590,7 @@ func runKillCase(t *testing.T, self string, tc killCase) {
 			// Resolving dependencies changed go.sum in the copy. Cancellation
 			// must keep the change from being published.
 			created := daemon.createdContainers()
-			src := findMount(t, &created[len(created)-1], working).Source
+			src := findMount(t, &created[len(created)-1], "/src").Source
 			assert.NoError(t, os.WriteFile(filepath.Join(src, "go.sum"), []byte("new-sum\n"), 0o644))
 		}
 		close(blocked)
@@ -783,7 +794,7 @@ func runTestCheckHelper() int {
 			return errors.Join(err, prior(fd))
 		}
 	}
-	if err := RunCheckHelper(candidate.NewContainerRunner(), tp, os.Stdin, os.Stdout); err != nil {
+	if err := RunCheckHelper(candidate.NewContainerRunner(), tp, "", os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}

@@ -1,5 +1,5 @@
-// This file validates the retained dependency input at server and helper ingress.
-// The cache lives outside operation storage so recovery cannot remove it.
+// This file admits private Docker check inputs outside operation storage
+// so recovery cannot remove the operator's proxy or the retained caches.
 package controlplane
 
 import (
@@ -34,19 +34,16 @@ func resolveStartupCheckCache(label, dir string) (string, error) {
 	return resolved, nil
 }
 
-// validateStartupCheckCaches ensures any configured Docker module and build
-// caches are private, physical, separate from storage/source, and separate
-// from each other.
+// validateStartupCheckCaches admits only the retained caches at startup.
+// The helper checks local proxies when a dependency command needs them.
 func validateStartupCheckCaches(
 	opts Options, runsDir, initStageDir string, verif verifier, protectedDirs []string,
 ) error {
 	if opts.CheckModuleCacheDir == "" && opts.CheckBuildCacheDir == "" {
 		return nil
 	}
-	excluded := append([]string{opts.CardsDir, runsDir, initStageDir, opts.BuildCacheDir}, protectedDirs...)
-	if cfg := verifierRuns(verif); cfg != nil {
-		excluded = append(excluded, cfg.RunsDir, cfg.Plan.ReportDir)
-	}
+	excluded := checkProtectedDirs(protectedDirs, runsDir, initStageDir, opts.BuildCacheDir, verif)
+	excluded = append(excluded, opts.CardsDir)
 	if opts.CheckModuleCacheDir != "" {
 		modExcluded := append(slices.Clone(excluded), opts.CheckBuildCacheDir)
 		if err := validateCheckModuleCacheDir(opts.CheckModuleCacheDir, modExcluded...); err != nil {
@@ -62,24 +59,38 @@ func validateStartupCheckCaches(
 	return nil
 }
 
+// checkProtectedDirs keeps both caches and local proxies separate from the
+// original checkout and server storage, even when the helper checks a snapshot
+// and the operator stores verification reports outside project state.
+func checkProtectedDirs(
+	workspace []string, runsDir, initStageDir, buildCacheDir string, verif verifier,
+) []string {
+	dirs := append([]string{runsDir, initStageDir, buildCacheDir}, workspace...)
+	if cfg := verifierRuns(verif); cfg != nil {
+		dirs = append(dirs, cfg.RunsDir, cfg.Plan.ReportDir)
+	}
+	return dirs
+}
+
 // validateCheckModuleCacheDir admits an existing physical, private directory
 // owned by the effective user. excluded contains source and independently
 // cleaned storage roots; neither may contain the other. The server validates
 // configuration once, and the helper validates its transient process input
 // before allocating scratch or contacting Docker.
 func validateCheckModuleCacheDir(dir string, excluded ...string) error {
-	return validateCheckCacheDir("check module cache directory", dir, excluded...)
+	return validateCheckInputDir("check module cache directory", dir, unix.R_OK|unix.W_OK|unix.X_OK, excluded...)
 }
 
 // validateCheckBuildCacheDir admits an existing physical, private directory
 // owned by the effective user for retained Linux Docker GOCACHE entries.
 func validateCheckBuildCacheDir(dir string, excluded ...string) error {
-	return validateCheckCacheDir("check build cache directory", dir, excluded...)
+	return validateCheckInputDir("check build cache directory", dir, unix.R_OK|unix.W_OK|unix.X_OK, excluded...)
 }
 
-// validateCheckCacheDir verifies a retained Docker check cache directory is an
-// absolute physical private directory outside every excluded root.
-func validateCheckCacheDir(label, dir string, excluded ...string) error {
+// validateCheckInputDir admits a physical, private directory with the access
+// needed for its use. Caches must also be writable. Compare real filesystem
+// identities so a case alias cannot bypass a protected root.
+func validateCheckInputDir(label, dir string, access uint32, excluded ...string) error {
 	physical, err := abspath.Eval(dir)
 	if err != nil {
 		return fmt.Errorf("resolve %s %s: %w", label, dir, err)
@@ -96,30 +107,28 @@ func validateCheckCacheDir(label, dir string, excluded ...string) error {
 	if err != nil {
 		return fmt.Errorf("stat %s %s: %w", label, dir, err)
 	}
-	if st.Uid != uint32(os.Geteuid()) || st.Mode&0o777 != 0o700 {
+	mode := st.Mode & 0o777
+	readOnly := access&unix.W_OK == 0 && mode == 0o500
+	if st.Uid != uint32(os.Geteuid()) || mode != 0o700 && !readOnly {
 		return fmt.Errorf("%s %s must be owned by effective uid %d with mode 0700", label, dir, os.Geteuid())
 	}
-	if err := unix.Faccessat(unix.AT_FDCWD, dir, unix.R_OK|unix.W_OK|unix.X_OK, unix.AT_EACCESS); err != nil {
+	if err := unix.Faccessat(unix.AT_FDCWD, dir, access, unix.AT_EACCESS); err != nil {
 		return fmt.Errorf("%s %s is not accessible: %w", label, dir, err)
 	}
 	for _, root := range excluded {
 		if root == "" {
 			continue
 		}
-		physicalRoot, err := abspath.EvalMissing(root)
-		if err != nil {
-			return fmt.Errorf("resolve %s exclusion %s: %w", label, root, err)
-		}
-		inside, err := filepath.Rel(physicalRoot, dir)
+		contains, err := abspath.Within(dir, root)
 		if err != nil {
 			return err
 		}
-		contains, err := filepath.Rel(dir, physicalRoot)
-		if err != nil {
+		inside, err := abspath.Within(root, dir)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-		if filepath.IsLocal(inside) || filepath.IsLocal(contains) {
-			return fmt.Errorf("%s %s must be separate from source and operation storage %s", label, dir, physicalRoot)
+		if contains || inside {
+			return fmt.Errorf("%s %s must be separate from source and operation storage %s", label, dir, root)
 		}
 	}
 	return nil

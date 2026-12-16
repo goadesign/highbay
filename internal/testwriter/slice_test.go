@@ -247,6 +247,7 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 	t.Parallel()
 
 	repo, _ := newProject(t, map[string]string{
+		".gitmodules":                                      "[submodule \"lib\"]\n path = services/intake/lib\n ignore = all\n",
 		"gen/highbay_manifest.json":                        `{"services/intake/clients/correlator/client_gen.go":""}`,
 		"go.mod":                                           "module example.com/incidents\n\ngo 1.24\n",
 		"services/intake/design/design.go":                 "package design\n",
@@ -318,16 +319,39 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 		"services/intake/clients/correlator/mocks/mock_gen.go": "package mocks\n// tampered\n",
 	})
 	runGit(t, repo, "add", ".")
-	runGit(t, repo, "commit", "-m", "Attempt symlink and internal client decoy")
+	runGit(t, repo, "update-index", "--add", "--cacheinfo", "160000,"+base+",services/intake/lib")
+	runGit(t, repo, "commit", "-m", "Attempt symlink, submodule and internal client decoy")
 	escapeTip := runGit(t, repo, "rev-parse", "HEAD")
 
 	_, escapeDisallowed, _, err := CheckSliceOwnedPaths(t.Context(), repo, ".", base, escapeTip, importguard.HighbayServiceLocation("intake"))
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{
 		"services/intake/escape_link.go",
+		"services/intake/lib",
 		"services/intake/clients/correlator/client.go",
 		"services/intake/clients/correlator/mocks/mock_gen.go",
 	}, escapeDisallowed)
+
+	// The submodule's checkout can move without changing the parent index.
+	// Both the decision to check a working tree and its path check must see it.
+	wc, err := MakeCopy(t.Context(), repo, BuilderSlotRole(1), SliceBranch(2, "intake"), escapeTip)
+	require.NoError(t, err)
+	const library = "services/intake/lib"
+	runGit(t, wc.Dir(), "clone", "--quiet", "--local", "--no-checkout", repo, library)
+	submodule := filepath.Join(wc.Dir(), library)
+	runGit(t, submodule, "switch", "--detach", base)
+	facts, err := wc.Facts(t.Context())
+	require.NoError(t, err)
+	assert.Zero(t, facts.UncommittedCount)
+	runGit(t, submodule, "switch", "--detach", validTip)
+	facts, err = wc.Facts(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []string{library}, facts.Uncommitted)
+	assert.Equal(t, 1, facts.UncommittedCount)
+	changed, disallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, wc.Dir(), ".", escapeTip, importguard.HighbayServiceLocation("intake"))
+	require.NoError(t, err)
+	assert.Equal(t, []string{library}, changed)
+	assert.Equal(t, []string{library}, disallowed)
 
 	// Working-tree check must inspect beyond CopyFacts's 5-entry cap, reject
 	// symlinks, and reject internal-client decoys before commit.
@@ -477,14 +501,15 @@ func TestRebaseBuilderGeneratedConflict(t *testing.T) {
 	}
 }
 
-// TestRebaseTesterIgnoresPreparedOutputs rejects files outside eval/ untouched
-// while carrying handwritten eval/ work intact and clearing generated suite
-// outputs so the assignment read refreshes them after a base advance.
+// TestRebaseTesterIgnoresPreparedOutputs leaves the mixed gen/ tree for
+// assignment preparation, which knows exactly which paths it will replace.
 func TestRebaseTesterIgnoresPreparedOutputs(t *testing.T) {
 	t.Parallel()
 	repo, _ := newProject(t, map[string]string{
-		"go.mod":                "module example.com/service\n\ngo 1.24\n",
-		"eval/design/design.go": "package design\n",
+		"go.mod":                        "module example.com/service\n\ngo 1.24\n",
+		"eval/design/design.go":         "package design\n",
+		"eval/gen/orders/assets/labels": "base\n",
+		".gitignore":                    "/eval/gen/orders/ignored\n",
 	})
 	oldBase := runGit(t, repo, "rev-parse", "HEAD")
 	writeFiles(t, repo, map[string]string{"go.mod": "module example.com/service\n\ngo 1.24\n// new base\n"})
@@ -501,9 +526,12 @@ func TestRebaseTesterIgnoresPreparedOutputs(t *testing.T) {
 	authored := "package acceptance\n"
 	outsidePath := "notes.txt"
 	writeFiles(t, copy.Project(), map[string]string{
-		generatedPath: generated,
-		authoredPath:  authored,
-		outsidePath:   "outside eval\n",
+		generatedPath:                   generated,
+		"eval/gen/orders/assets/labels": "edited\n",
+		"eval/gen/orders/extra":         "untracked\n",
+		"eval/gen/orders/ignored":       "ignored\n",
+		authoredPath:                    authored,
+		outsidePath:                     "outside eval\n",
 	})
 
 	outcome, _, _, err := copy.RebaseSliceOntoBase(t.Context(), TestsRole, branch, oldBase, newBase, "")
@@ -518,10 +546,62 @@ func TestRebaseTesterIgnoresPreparedOutputs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, SliceRebased, outcome)
 	assert.Equal(t, newBase, tip)
-	assert.NoFileExists(t, filepath.Join(copy.Project(), generatedPath))
+	for name, want := range map[string]string{
+		generatedPath: generated, "eval/gen/orders/assets/labels": "edited\n",
+		"eval/gen/orders/extra": "untracked\n", "eval/gen/orders/ignored": "ignored\n",
+	} {
+		data, err := os.ReadFile(filepath.Join(copy.Project(), name))
+		require.NoError(t, err, name)
+		assert.Equal(t, want, string(data), name)
+	}
 	kept, err := os.ReadFile(filepath.Join(copy.Project(), authoredPath))
 	require.NoError(t, err)
 	assert.Equal(t, authored, string(kept))
+}
+
+// TestTesterReplayKeepsProjectConflicts uses real Git merges to distinguish
+// a shared package's project files from files generated on both branches.
+func TestTesterReplayKeepsProjectConflicts(t *testing.T) {
+	t.Parallel()
+	const header = "// Code generated by highbay; DO NOT EDIT.\n"
+	const file = "backend/eval/gen/orders/details"
+	for _, tc := range []struct {
+		name, baseHeader, testerHeader string
+		nested                         bool
+		want                           SliceRebaseOutcome
+	}{
+		{"project conflict", "", "", false, SliceRebaseConflict},
+		{"project edit against generated replacement", header, "", false, SliceRebaseConflict},
+		{"both generated", header, header, false, SliceRebased},
+		{"generated by nested module", header, header, true, SliceRebaseConflict},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := map[string]string{file: "original\n"}
+			if tc.nested {
+				files["backend/eval/gen/orders/go.mod"] = "module example.com/orders\n"
+			}
+			repo, _ := newProject(t, files)
+			base := runGit(t, repo, "rev-parse", "HEAD")
+			branch := TestsRole.Branch(1)
+			copy, err := MakeCopy(t.Context(), filepath.Join(repo, "backend"), TestsRole, branch, base)
+			require.NoError(t, err)
+			writeFiles(t, copy.Dir(), map[string]string{file: tc.testerHeader + "mine\n"})
+			runGit(t, copy.Dir(), "commit", "-am", "Save Tester changes")
+			tip := runGit(t, copy.Dir(), "rev-parse", "HEAD")
+			writeFiles(t, repo, map[string]string{file: tc.baseHeader + "updated\n"})
+			runGit(t, repo, "commit", "-am", "Advance the base")
+			next := runGit(t, repo, "rev-parse", "HEAD")
+			outcome, _, facts, err := copy.RebaseSliceOntoBase(t.Context(), TestsRole, branch, base, next, "")
+			require.NoError(t, err)
+			require.Equal(t, tc.want, outcome)
+			if outcome == SliceRebaseConflict {
+				assert.Equal(t, []string{file}, facts.ConflictPaths)
+				assert.Equal(t, tip, runGit(t, copy.Dir(), "rev-parse", "HEAD"))
+			} else {
+				assert.Equal(t, header+"updated", runGit(t, copy.Dir(), "show", "HEAD:"+file))
+			}
+		})
+	}
 }
 
 // TestJoinSliceRebaseAndAssembleCandidate verifies sequential slice switching,
@@ -643,6 +723,7 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 			"go.mod":                     "module example.com/testercarry\n\ngo 1.24.0\n",
 			"eval/go.mod":                "module example.com/testercarry/eval\n\ngo 1.24.0\n",
 			"eval/existing_test.go":      "package eval\n\nconst Existing = 1\n",
+			"eval/gen/orders/notes":      "base\n",
 			"eval/design/story_tests.go": "package design\n// base0\n",
 			"services/orders/service.go": "package orders\nconst Version = 1\n",
 		})
@@ -662,6 +743,34 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 		wc, err := MakeCopy(t.Context(), repo, TestsRole, testsBranch, base0)
 		require.NoError(t, err)
 		return repo, base0, base1, wc, testsBranch
+	}
+
+	for _, authored := range []bool{false, true} {
+		name := "generated only"
+		if authored {
+			name = "with authored tests"
+		}
+		t.Run("branch moves during generated restore "+name, func(t *testing.T) {
+			repo, base, next, wc, branch := makeHarness(t)
+			const story = "eval/design/story_tests.go"
+			const dirty = "package design\n// regenerated\n"
+			writeFiles(t, wc.Dir(), map[string]string{story: dirty})
+			if authored {
+				writeFiles(t, wc.Dir(), map[string]string{"eval/extra_test.go": "package eval\n"})
+			}
+			moved := runGit(t, repo, "commit-tree", "--no-gpg-sign", base+"^{tree}", "-p", base, "-m", "Moved")
+			armGitMutation(t, "reset", repo, "refs/heads/"+branch, base, moved, "")
+			outcome, tip, facts, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, branch, base, next, "")
+			require.NoError(t, err)
+			assert.Equal(t, SliceRebaseDirty, outcome)
+			assert.Empty(t, tip)
+			assert.Contains(t, facts.Step, "get_test_writer_assignment")
+			assert.Contains(t, facts.Uncommitted, story)
+			assert.Equal(t, moved, runGit(t, wc.Dir(), "rev-parse", "HEAD"))
+			data, err := os.ReadFile(filepath.Join(wc.Dir(), story))
+			require.NoError(t, err)
+			assert.Equal(t, dirty, string(data))
+		})
 	}
 
 	t.Run("carries_modified_untracked_nested_and_staged_only_eval_files", func(t *testing.T) {
@@ -735,9 +844,9 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 
 	t.Run("preserves_staged_and_distinct_unstaged_versions_of_same_eval_file", func(t *testing.T) {
 		_, base0, base1, wc, testsBranch := makeHarness(t)
-		targetPath := filepath.Join(wc.Project(), "eval", "existing_test.go")
+		targetPath := filepath.Join(wc.Project(), "eval", "gen", "orders", "notes")
 		require.NoError(t, os.WriteFile(targetPath, []byte("package eval\n\nconst Existing = 100 // staged\n"), 0o600))
-		runGit(t, wc.Project(), "add", "eval/existing_test.go")
+		runGit(t, wc.Project(), "add", "eval/gen/orders/notes")
 		require.NoError(t, os.WriteFile(targetPath, []byte("package eval\n\nconst Existing = 200 // unstaged\n"), 0o600))
 		beforeInfo, err := os.Stat(targetPath)
 		require.NoError(t, err)
@@ -748,7 +857,7 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 		assert.Equal(t, base1, tip)
 		assert.Equal(t, base1, runGit(t, wc.Project(), "rev-parse", "HEAD"))
 
-		staged := runGit(t, wc.Project(), "show", ":eval/existing_test.go")
+		staged := runGit(t, wc.Project(), "show", ":eval/gen/orders/notes")
 		assert.Contains(t, staged, "const Existing = 100 // staged")
 		worktree, err := os.ReadFile(targetPath)
 		require.NoError(t, err)

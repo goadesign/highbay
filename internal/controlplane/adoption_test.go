@@ -159,6 +159,9 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	assert.Contains(t, calls[1].Args, "./...")
 
 	require.NoError(t, cp.Close())
+	// The helper's grant is an exported snapshot. A valid private directory
+	// in a sibling module of the original checkout must still be refused.
+	opts.GoProxyEnv = []string{"GOPROXY=file://" + filepath.Join(repo, "sibling") + "|https://proxy.example.test"}
 	reopened := newControlPlane(t, opts)
 	resumed, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
@@ -166,6 +169,20 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	recovered, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, saved, recovered)
+
+	_, err = reopened.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: current})
+	require.NoError(t, err)
+	reopened.work.wait(checkWork)
+	refused, err := reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Equal(t, "setup_failed", refused.Adoption.Baseline.State)
+	require.NotNil(t, refused.Adoption.Baseline.Message)
+	assert.Contains(t, *refused.Adoption.Baseline.Message, "outside the project")
+	assert.NotContains(t, *refused.Adoption.Baseline.Message, repo)
+	assert.Len(t, daemon.createdContainers(), len(calls), "no fallback after a refused file proxy")
+	require.NoError(t, reopened.Close())
+	opts.GoProxyEnv = nil
+	reopened = newControlPlane(t, opts)
 
 	draftInput := filepath.Join(node, "go.sum")
 	require.NoError(t, os.WriteFile(draftInput, nil, 0o600))
@@ -430,6 +447,7 @@ func TestUnbornRepositoryStagingBlocksInitialization(t *testing.T) {
 	adoptionTestGit(t, root, "add", "README.md")
 	staged := adoptionTestGit(t, root, "ls-files", "--stage")
 	cp := newControlPlane(t, opts)
+	cp.changesWait, cp.changesPoll = 400*time.Millisecond, 20*time.Millisecond
 	user := WithPrincipal(t.Context(), Principal{ID: opts.Team.Owner, Kind: CallerUser})
 	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
@@ -444,6 +462,30 @@ func TestUnbornRepositoryStagingBlocksInitialization(t *testing.T) {
 	assert.Equal(t, staged, adoptionTestGit(t, root, "ls-files", "--stage"))
 	assert.NoFileExists(t, filepath.Join(root, ".git", "refs", "heads", "source"))
 	assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+
+	// Unstaging changes readiness without changing a single working file.
+	unstage := func(name, version string) {
+		t.Helper()
+		adoptionTestGit(t, root, "rm", "--cached", "--", name)
+		changed, err := cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: version})
+		require.NoError(t, err)
+		assert.NotEqual(t, version, changed.Version)
+		ready, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		assert.Equal(t, changed.Version, ready.Version)
+		assert.Equal(t, genhighbay.WorkspaceNextAction("write_request"), ready.Adoption.NextAction)
+	}
+	unstage("README.md", view.Version)
+	// A working .gitmodules can hide the only staged entry from Git diffs.
+	writeTree(t, root, map[string]string{".gitmodules": "[submodule \"lib\"]\n path = lib\n ignore = all\n"})
+	adoptionTestGit(t, root, "update-index", "--add", "--cacheinfo", "160000,"+strings.Repeat("1", 40)+",lib")
+	view, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("resolve_findings"), view.Adoption.NextAction)
+	_, err = initInPlaceForTest(cp)
+	assert.ErrorContains(t, err, finding.Detail)
+	unstage("lib", view.Version)
 }
 
 // TestUnbornRepositoryKeepsTheUsersFirstCommit checks recovery when someone

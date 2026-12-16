@@ -294,8 +294,10 @@ func NewCheckerWithCache(
 // already holds that tree, as when the copy did not change since the last
 // record, it returns the branch's commit and makes
 // none, after confirming that the tip still equals checkedTip. Edits made
-// after Check are not recorded. AuthorError marks a changed tip/branch or a
-// Git operation the author can fix. Other errors preserve operational causes;
+// after Check are not recorded. AuthorError marks a changed tip/branch, an
+// index entry staged in a version that matches neither the checked tip nor the
+// recorded files (recording would replace the index and drop it), or a Git
+// operation the author can fix. Other errors preserve operational causes;
 // if the reference was published but its index could not be updated, both the
 // returned commit and error name that publication. Empty branch, checkedTip
 // or message, and a verdict not made by Check or with findings are refused.
@@ -591,13 +593,16 @@ func (v Verdict) Accepted() bool {
 // listing, this publication's own staging folder) all describe work beside a
 // gen/ that already holds the generated files, so they are recorded as events
 // on ctx's span and the caller goes on.
-func publish(ctx context.Context, root *os.Root, files map[string][]byte) error {
+func publish(
+	ctx context.Context, root *os.Root, files map[string][]byte,
+	write func(context.Context, *os.Root, map[string][]byte) (genpublish.Result, error),
+) error {
 	span := trace.SpanFromContext(ctx)
 	if err := genpublish.RemoveLeftoverStages(root); err != nil {
 		span.AddEvent("staging folders of earlier publications were left in the test module",
 			trace.WithAttributes(attribute.String("highbay.error", err.Error())))
 	}
-	res, err := genpublish.Publish(ctx, root, files)
+	res, err := write(ctx, root, files)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrWriteGenerated, err)
 	}
@@ -973,7 +978,13 @@ func (c *Checker) generate(
 			s.Command, designeval.AcceptancePackage))
 	}
 	generated[designeval.StoryTestsPath] = table
-	if err := publish(ctx, root, generated); err != nil {
+	source := gitread.NewModuleSource(ctx, wc.gitDir, modulePath, base)
+	defer func() { err = errors.Join(err, source.Close()) }()
+	outputs, err := genpublish.ReadOutputs(source)
+	if err != nil {
+		return nil, fmt.Errorf("%w: read generated files at %s: %w", ErrWriteGenerated, base, err)
+	}
+	if err := publish(ctx, root, generated, outputs.Publish); err != nil {
 		if errors.Is(err, genpublish.ErrHandwrittenOutput) {
 			return nil, author(err, fmt.Sprintf("%s/%s is not a Highbay-generated table. Move your file to another name, then report again.",
 				modulePath, designeval.StoryTestsPath))

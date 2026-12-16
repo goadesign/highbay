@@ -23,6 +23,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval/designdoc"
+	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
@@ -651,7 +652,7 @@ func walkNoFollow(parent *os.File, relDir string, visit func(rel string, data []
 		return fmt.Errorf("readdir %s: %w", relDir, err)
 	}
 	for _, entry := range entries {
-		if entry.Name() == "go.mod" && !entry.IsDir() {
+		if gomod.IsModuleManifest(entry.Name(), entry.IsDir()) {
 			return nil
 		}
 	}

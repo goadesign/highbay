@@ -112,7 +112,7 @@ func checkCommitAttributes(ctx context.Context, repo string, commits []string) e
 	}
 	for _, commit := range commits {
 		paths, err := runMergeGit(ctx, repo, os.DevNull, "", "diff-tree", "-r", "--no-commit-id", "--no-ext-diff", "--no-textconv",
-			"--name-only", "-z", empty, commit, "--", repositoryAttributeFiles)
+			"--ignore-submodules=none", "--name-only", "-z", empty, commit, "--", repositoryAttributeFiles)
 		if err != nil {
 			return err
 		}

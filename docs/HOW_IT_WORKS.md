@@ -1,6 +1,6 @@
 # How Highbay works
 
-[README](../README.md) · [Architecture](ARCHITECTURE_PLAYBOOK.md) · [Reference](REFERENCE.md)
+[README](../README.md) · [Policies Highbay enforces](POLICIES.md) · [Architecture](ARCHITECTURE_PLAYBOOK.md) · [Reference](REFERENCE.md)
 
 Start with what the software should do. Highbay saves that request in your
 project and gives the Architect the words and files you submitted. The
@@ -119,7 +119,10 @@ observed repository class, module path, commit, and any readiness findings:
   tests yourself, commit, and select **Start designing** on the open request for
   the new commit without re-entering your words or files, or select **Have
   Highbay fix tests first** to start a dedicated repair worker in an isolated
-  branch and worktree without touching your checkout. When the repair worker
+  branch and worktree without touching your checkout. The repair may change
+  only the selected module. It can use a nested module with its own `go.mod`,
+  such as a local `replace` target, but not change it, because the selected
+  module's tests never run that module's tests. When the repair worker
   checks a candidate commit, Highbay runs the candidate's own tests and then
   runs the starting commit's unmodified tests and fixtures against the candidate
   production code. Discover shows the diff, both test results, and any changed
@@ -127,6 +130,9 @@ observed repository class, module path, commit, and any readiness findings:
   a fast-forward merge onto your local branch (requiring explicit confirmation
   whenever tests or fixtures changed or original tests did not pass) or discard
   the repair without changing your branch.
+  If a repair check stops during testing, Discover shows the package failures
+  Go confirmed and keeps the saved output. Approval stays unavailable until
+  both checks finish.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
 saves your request and returns the current setup state. Finish any baseline

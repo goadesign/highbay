@@ -49,7 +49,7 @@ var headerCommand = regexp.MustCompile(`(?m)^// \$ .*$`)
 
 // TestGenMatchesGoaGenByteForByte compares highbay gen with the module-pinned
 // host goa gen on Highbay's own trusted test design: every path and byte must
-// match, apart from the header's command line.
+// match, apart from the header's command line and Highbay's output record.
 func TestGenMatchesGoaGenByteForByte(t *testing.T) {
 	snapshot := testmodule.Snapshot(t, completeSourcesGoa, genDesign)
 	hostDir := writeModule(t, snapshot)
@@ -63,6 +63,8 @@ func TestGenMatchesGoaGenByteForByte(t *testing.T) {
 	require.NoError(t, runGen([]string{"-dir", highbayDir}, io.Discard, io.Discard))
 
 	want, got := normalized(t, hostDir), normalized(t, highbayDir)
+	require.Contains(t, got, genpublish.OutputsPath)
+	delete(got, genpublish.OutputsPath)
 	assert.Equal(t, keys(want), keys(got), "the same paths")
 	for p, w := range want {
 		assert.Equal(t, w, got[p], p)
@@ -112,12 +114,14 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 		created[record] = string(data)
 	}
 	for _, module := range []string{dir, filepath.Join(dir, "eval")} {
+		// The previous version had no record of the paths it generated in gen/.
+		require.NoError(t, os.Remove(filepath.Join(module, genpublish.OutputsPath)))
 		var out, warnings bytes.Buffer
 		require.NoError(t, runGen([]string{"-dir", module}, &out, &warnings))
-		assert.Contains(t, out.String(), "added: 0\nchanged: 0\nremoved: 0\n", module)
+		assert.Contains(t, out.String(), "added: 1\n  "+genpublish.OutputsPath+"\nchanged: 0\nremoved: 0\n", module)
 		assert.Empty(t, warnings.String(), module)
 	}
-	assert.Equal(t, created, files(t, dir, "."), "regenerating with the saved records changes no byte")
+	assert.Equal(t, created, files(t, dir, "."), "the only addition to the previous records is the same output record as a fresh project")
 }
 
 // TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart creates a

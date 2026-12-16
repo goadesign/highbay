@@ -46,6 +46,8 @@ diagram/layout.json                    saved diagram layout
 docs/design/                           design doc
 gen/                                   generated: Goa transports and types
 gen/highbay_imports.json               generated: service locations and allowed imports
+gen/highbay_outputs.json               generated: paths and digests of Highbay outputs in gen/
+gen/highbay_manifest.json              generated: Highbay outputs outside gen/
 services/<svc>/design/                 the service's contract
 services/<svc>/cmd/<svc>/main.go       generated: the service's command
 services/<svc>/dependencies_gen.go     generated: the Dependencies handed to New
@@ -93,8 +95,13 @@ changed.
 Build and `highbay gen` generate HTTP, JSON-RPC, MCP and gRPC transports.
 gRPC generation uses the
 pinned protobuf compiler and Go plugins that `highbay up -protobuf` installs.
-Files under `gen/` and files listed in Highbay's generation record are
-read-only for Builders. The
+The CLI, Studio, and Test Repair use `internal/genpublish` to stage the new
+`gen/` tree and exchange it with the previous tree in one rename. The
+publisher keeps other tools' files alongside the generated code and uses
+`gen/highbay_outputs.json` to remove obsolete outputs whose bytes still
+match. The separate `gen/highbay_manifest.json` lets Highbay finish updating
+files outside `gen/` after an interruption. Files under `gen/` and the
+files listed in that manifest are read-only for Builders. The
 [Golden Path's Loop](../internal/goldenpath/GOLDEN_PATH.md#0-loop) gives the
 rules agents follow around generation, and [`highbay gen`](REFERENCE.md#highbay-gen)
 gives the command's contract.
@@ -941,6 +948,14 @@ the check built, including the regenerated Story table and `eval/gen/`, so a
 merged build brings them onto the user's branch, and a later build's base
 commit holds them.
 
+When the target advances, the Tester keeps project files under `eval/gen/`.
+Highbay resolves a replay conflict there only when both commits identify
+the file as generated. During preparation and checking, `internal/genpublish`
+compares obsolete files with the pinned base. An edited record in the
+working copy cannot authorize deletion. Verification and live starts use
+the same ownership checks on the common ancestor and accepted test commit
+[when checking a candidate](REFERENCE.md#verify_change).
+
 The control plane runs one report checker per project: it starts when the server binds the team and drains before the stores close. The Builders' copy turns (one per slot) and the Tester's working-copy turn (`ControlPlane.workingCopyTurn`) guard the working copies. With the workspace lock as the outer gate, in-process locks are always taken in this order: the Builder copy turns, the working-copy turn, the report lock, the draft lock (`ControlPlane.draftMu`, which serializes the Architect's draft and its made-from list), the card lock. A build start takes the Builder copy turns and then the working-copy turn and releases them after registering the roles, without writing tests; the Tester's marking assignment read and each report check hold the working-copy turn and write the required tests, and either can take minutes. The report lock (`ControlPlane.reportMu`) makes a newly arriving report wait while the checker confirms the build is the one it checked, records the accepted tests and saves the verdict. Git and the commands that build and run the Tester's code never run under the card lock. When a Tester-only build's tests are accepted, the control plane starts its verification itself, after releasing these locks. [Story flows and the tests a build requires](STORY_TEST_DESIGN.md) describes [the copies](STORY_TEST_DESIGN.md#the-test-writers-working-copy) and [the check and its findings](STORY_TEST_DESIGN.md#how-highbay-judges-a-report).
 
 When a Builder or Tester reads an assignment, the control plane prepares the
@@ -1116,6 +1131,18 @@ caches and need no `BuildCacheDir`. Go's recorded download checks do not rehash
 extracted cached source, and Go's build cache trusts its compiled objects on
 disk. The read-only module mount preserves the dependency write boundary;
 neither cache confines other same-user host processes.
+
+The project server reads Go proxy and checksum settings outside the checkout.
+It sends the original checkout and storage paths to the helper through
+private stdin, even for checks of exported snapshots. The helper also protects
+its own private state, source, scratch and cache directories. It validates
+each active [local Go module proxy](REFERENCE.md#local-go-proxy) immediately
+before a dependency command. A refusal stops that command and leaves the
+server available. The helper mounts an approved directory read-only without
+nested mounts and rewrites the URL to its container path. This applies to
+baseline and Test Repair downloads, Studio package loading, dependency
+resolution and tidy. Offline tests and test inventory receive no proxy
+mount. Neither the model nor the durable operation record supplies the path.
 
 ### Project state cleanup
 

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/goadesign/highbay/internal/gitenv"
@@ -48,6 +49,12 @@ type (
 		// Err is the underlying git read-tree failure.
 		Err error
 	}
+
+	// stagedOnlyError names staged entries that a reset or replacement
+	// of the working copy's index would discard.
+	stagedOnlyError struct {
+		paths []string
+	}
 )
 
 const (
@@ -58,6 +65,14 @@ const (
 	maxGitStderr = 4 << 10
 )
 
+// errHeadMoved means a concurrent Git update changed the commit during
+// index preparation. The private index was never installed.
+var errHeadMoved = errors.New("the working copy's checked-out commit changed while preparing its index")
+
+// copyStatusArgs lists each working-copy change separately, including both
+// ends of a rename and submodule edits hidden by the project's Git settings.
+var copyStatusArgs = []string{"status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=none"}
+
 // gitFlags prevent optional read-side index refreshes and turn off what git
 // would otherwise run on the repository's or the
 // working copy's say: hooks (a repository's core.hooksPath may name a folder
@@ -67,6 +82,11 @@ const (
 // stand for another one, and a base compared with the copy could show the
 // author's own changes as already there.
 var gitFlags = []string{"--no-optional-locks", "--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}
+
+// Error names the first path whose staged entries would be dropped.
+func (e *stagedOnlyError) Error() string {
+	return "replacing the working copy's index would discard staged work for " + ShownStagedPaths(e.paths)
+}
 
 // Error returns the underlying failure's text.
 func (e *IndexLockError) Error() string {
@@ -139,7 +159,8 @@ func changedSince(ctx context.Context, wc WorkingCopy, index, base string) ([]ch
 	if err != nil {
 		return nil, fmt.Errorf("record the working copy's files: %w", err)
 	}
-	out, err := wc.git(ctx, wc.dir, nil, "diff-tree", "-r", "-z", "--name-status", "--no-renames", base, tree)
+	out, err := wc.git(ctx, wc.dir, nil, "diff-tree", "-r", "-z", "--name-status", "--no-renames",
+		"--ignore-submodules=none", base, tree)
 	if err != nil {
 		return nil, fmt.Errorf("compare the working copy with its base: %w", err)
 	}
@@ -178,8 +199,10 @@ func writeTree(ctx context.Context, wc WorkingCopy, index, src string) (string, 
 
 // commitTree records an accepted tree only on the exact tip the caller
 // checked. Its index reservation spans the expected-tip reference CAS; the
-// real index is published only after that CAS succeeds. Join retains its
-// separate commitTreeWithHook ordering and crash-recovery boundary below.
+// real index is published only after that CAS succeeds. Under that
+// reservation it refuses, recording nothing, when the index stages an entry
+// that matches neither the checked tip nor tree. Join retains its separate
+// commitTreeWithHook ordering and crash-recovery boundary below.
 func commitTree(
 	ctx context.Context, wc WorkingCopy, ref, tree, checkedTip, message string,
 ) (commit string, err error) {
@@ -212,19 +235,59 @@ func commitTree(
 		return "", fmt.Errorf("commit the working copy's changes: %w", err)
 	}
 
-	// Reserve the ordinary Git index lock while preparing a replacement
-	// privately. A rejected reference CAS must never alter the real index.
+	// Prepare the replacement index privately while holding the ordinary Git
+	// index lock. A rejected reference CAS must never alter the real index.
+	err = reserveIndex(wc, func() error {
+		// Ordinary Git switches need this same index lock. Revalidate after
+		// reserving it so a switch completed during commit-tree cannot make us
+		// publish an index for a different checked-out branch.
+		rawBranch, facts, err := wc.readFacts(ctx)
+		if err != nil {
+			return err
+		}
+		if facts.Detached || rawBranch != branch || facts.Operation != "none" {
+			// This call removes its own reservation before the finding is
+			// returned; it must not tell the author to clear our index lock.
+			facts.IndexLock = ""
+			return &AuthorError{Finding: workingCopyFinding(branch, facts)}
+		}
+		staged, err := stagedOnlyPaths(ctx, wc, checkedTip, tree)
+		if err != nil {
+			return err
+		}
+		if len(staged) > 0 {
+			return &AuthorError{Finding: Finding{Kind: FindingWorkingCopy, Message: fmt.Sprintf(
+				"Git's index in your working copy stages entries for %s that match neither the last commit on %s nor the files Highbay is about to record, and recording replaces the index. Highbay recorded nothing. Inspect the staged versions and save any you need, reconcile them with your files, and report again.",
+				ShownStagedPaths(staged), ShownBranch(branch))}}
+		}
+		return publishIndex(ctx, wc, false, []string{"read-tree", created}, func() error {
+			if _, err := wc.git(ctx, wc.dir, nil, "update-ref", ref, created, checkedTip); err != nil {
+				return fmt.Errorf("move %s to the new commit: %w", branch, err)
+			}
+			commit = created
+			return nil
+		})
+	})
+	if commit != "" && err != nil {
+		err = fmt.Errorf("recorded tests as commit %s on %s, but could not finish updating the working copy's index: %w", commit, ShownBranch(branch), err)
+	}
+	return commit, err
+}
+
+// reserveIndex holds the copy's ordinary Git index lock while fn runs, so no
+// Git command changes the index between fn's checks and its replacement. A
+// lock another actor replaced while fn ran is left intact.
+func reserveIndex(wc WorkingCopy, fn func() error) (err error) {
 	lockPath := filepath.Join(wc.gitDir, "index.lock")
 	lock, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		wrapped := fmt.Errorf("lock the working copy's index: %w", err)
 		if errors.Is(err, os.ErrExist) {
-			return "", &IndexLockError{Path: lockPath, Err: wrapped}
+			return &IndexLockError{Path: lockPath, Err: wrapped}
 		}
-		return "", wrapped
+		return wrapped
 	}
 	defer func() {
-		// Preserve a lock another actor replaced while this call ran.
 		owned, ownedErr := lock.Stat()
 		current, currentErr := os.Lstat(lockPath)
 		var removeErr error
@@ -240,60 +303,160 @@ func commitTree(
 			removeErr = errors.New("the working copy's index lock was replaced; it was left intact")
 		}
 		err = errors.Join(err, lock.Close(), removeErr)
-		if commit != "" && err != nil {
-			err = fmt.Errorf("recorded tests as commit %s on %s, but could not finish updating the working copy's index: %w", commit, ShownBranch(branch), err)
-		}
 	}()
-	// Ordinary Git switches need this same index lock. Revalidate after
-	// reserving it so a switch completed during commit-tree cannot make us
-	// publish an index for a different checked-out branch.
-	rawBranch, facts, err := wc.readFacts(ctx)
+	return fn()
+}
+
+// publishIndex runs one Git command on a private index and moves that index
+// over the copy's own after beforeRename succeeds. With fromCurrent the private
+// index starts as a copy of the current one, as a command that compares with
+// the existing entries or working files needs; otherwise it starts empty. The
+// caller holds the index lock through reserveIndex.
+func publishIndex(
+	ctx context.Context, wc WorkingCopy, fromCurrent bool, args []string, beforeRename func() error,
+) (err error) {
+	tmp, err := os.MkdirTemp(wc.gitDir, "highbay-index-*")
 	if err != nil {
-		return "", err
-	}
-	if facts.Detached || rawBranch != branch || facts.Operation != "none" {
-		// This call removes its own reservation before the finding is returned;
-		// it must not tell the author to clear our transient index lock.
-		facts.IndexLock = ""
-		return "", &AuthorError{Finding: workingCopyFinding(branch, facts)}
-	}
-	tmp, err := os.MkdirTemp(wc.gitDir, "highbay-record-*")
-	if err != nil {
-		return "", err
+		return err
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(tmp)) }()
 	index := filepath.Join(tmp, "index")
-	if _, err := wc.git(ctx, wc.dir, []string{"GIT_INDEX_FILE=" + index}, "read-tree", created); err != nil {
-		return "", fmt.Errorf("prepare the working copy's index: %w", err)
+	if fromCurrent {
+		current, err := os.ReadFile(filepath.Join(wc.gitDir, "index"))
+		if err != nil {
+			return fmt.Errorf("read the working copy's index: %w", err)
+		}
+		if err := os.WriteFile(index, current, 0o600); err != nil {
+			return err
+		}
 	}
-	if _, err := wc.git(ctx, wc.dir, nil, "update-ref", ref, created, checkedTip); err != nil {
-		return "", fmt.Errorf("move %s to the new commit: %w", branch, err)
+	if _, err := wc.git(ctx, wc.dir, []string{"GIT_INDEX_FILE=" + index}, args...); err != nil {
+		return fmt.Errorf("prepare the working copy's index: %w", err)
 	}
-	commit = created
-	if err := os.Rename(index, filepath.Join(wc.gitDir, "index")); err != nil {
-		return commit, err
+	if err := beforeRename(); err != nil {
+		return err
 	}
-	return commit, nil
+	return os.Rename(index, filepath.Join(wc.gitDir, "index"))
+}
+
+// checkIndexHead verifies the commit used to prepare an index just before
+// publication. A ref-only Git update does not take the index lock.
+func checkIndexHead(ctx context.Context, wc WorkingCopy, expected string) error {
+	current, err := wc.requireCommit(ctx, "HEAD")
+	if err != nil {
+		return err
+	}
+	if current != expected {
+		return errHeadMoved
+	}
+	return nil
+}
+
+// replaceIndex installs the pinned tree in the copy's index and, during
+// switch recovery, its working files. Under the index lock it refuses with a
+// *stagedOnlyError, changing nothing, when the index stages an entry that
+// matches neither HEAD nor treeish.
+func replaceIndex(ctx context.Context, wc WorkingCopy, head, treeish string, withFiles bool) error {
+	return reserveIndex(wc, func() error {
+		staged, err := stagedOnlyPaths(ctx, wc, head, treeish)
+		if err != nil {
+			return err
+		}
+		if len(staged) > 0 {
+			return &stagedOnlyError{paths: staged}
+		}
+		args := []string{"read-tree", treeish}
+		if withFiles {
+			// Recovery writes working files while preparing the private
+			// index, before the final check at index publication.
+			if err := checkIndexHead(ctx, wc, head); err != nil {
+				return err
+			}
+			args = []string{"read-tree", "-u", "--reset", treeish}
+		}
+		return publishIndex(ctx, wc, withFiles, args, func() error {
+			return checkIndexHead(ctx, wc, head)
+		})
+	})
+}
+
+// resetFilesToHead restores the named index entries under the index lock.
+// Git removes staged children of any path it resets. Restoring a tracked
+// file also removes a staged file in place of its parent directory, which
+// a diff limited to the restored paths would miss.
+func resetFilesToHead(
+	ctx context.Context, wc WorkingCopy, head string, files []string, inHead map[string]bool,
+) error {
+	return reserveIndex(wc, func() error {
+		raw, err := indexChanges(ctx, wc, head)
+		if err != nil {
+			return err
+		}
+		var conflicts []string
+		for name := range strings.SplitSeq(strings.TrimSuffix(raw, "\x00"), "\x00") {
+			for _, file := range files {
+				if strings.HasPrefix(name, file+"/") || inHead[file] && strings.HasPrefix(file, name+"/") {
+					conflicts = append(conflicts, name)
+					break
+				}
+			}
+		}
+		if len(conflicts) > 0 {
+			return &stagedOnlyError{paths: slices.Compact(conflicts)}
+		}
+		args := append([]string{"--literal-pathspecs", "reset", "--quiet", head, "--"}, files...)
+		return publishIndex(ctx, wc, true, args, func() error {
+			return checkIndexHead(ctx, wc, head)
+		})
+	})
+}
+
+// stagedOnlyPaths lists, in Git's order, each path whose entry in the copy's
+// own index matches neither HEAD nor treeish, the tree about to replace the
+// index; an unmerged path matches neither. Replacing the index would drop those
+// entries, so the caller, holding the index lock, refuses instead. Rename
+// detection is off, so a staged rename keeps both of its paths. Working files
+// are not consulted: they can change at any time.
+func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, head, treeish string) ([]string, error) {
+	fromHead, err := indexChanges(ctx, wc, head)
+	if err != nil || fromHead == "" {
+		return nil, err
+	}
+	fromTree, err := indexChanges(ctx, wc, treeish)
+	if err != nil {
+		return nil, err
+	}
+	differs := make(map[string]bool)
+	for name := range strings.SplitSeq(strings.TrimSuffix(fromTree, "\x00"), "\x00") {
+		differs[name] = name != ""
+	}
+	var paths []string
+	for name := range strings.SplitSeq(strings.TrimSuffix(fromHead, "\x00"), "\x00") {
+		if differs[name] && (len(paths) == 0 || paths[len(paths)-1] != name) {
+			paths = append(paths, name)
+		}
+	}
+	return paths, nil
+}
+
+// indexChanges lists the NUL-separated paths the index changes from treeish.
+// Both ends of a rename and submodule revisions hidden by .gitmodules must
+// count before replacing the index or resetting any of its entries.
+func indexChanges(ctx context.Context, wc WorkingCopy, treeish string) (string, error) {
+	return wc.git(ctx, wc.dir, nil, "diff-index", "--cached", "--no-renames",
+		"--ignore-submodules=none", "--name-only", "-z", treeish, "--")
 }
 
 // commitTreeWithHook commits tree onto ref (a full refs/heads/<branch> name)
 // in wc, updating wc's index first when wc has ref checked out, calling
 // afterCopyIndex if non-nil, and then updating ref with compare-and-swap on
-// its previous head commit.
-func commitTreeWithHook(ctx context.Context, wc WorkingCopy, ref, tree, message string,
-	afterCopyIndex func() error) (string, error) {
+// its previous head commit. The index update runs under the index lock and
+// refuses with a *stagedOnlyError, before ref moves, when the index stages an
+// entry that matches neither HEAD nor the new commit.
+func commitTreeWithHook(
+	ctx context.Context, wc WorkingCopy, ref, head, tree, message string, afterCopyIndex func() error,
+) (string, error) {
 	branch := strings.TrimPrefix(ref, "refs/heads/")
-	head, err := wc.git(ctx, wc.dir, nil, "rev-parse", "--verify", "--end-of-options", ref+"^{commit}")
-	if err != nil {
-		return "", err
-	}
-	headTree, err := wc.git(ctx, wc.dir, nil, "rev-parse", "--verify", head+"^{tree}")
-	if err != nil {
-		return "", err
-	}
-	if headTree == tree {
-		return head, nil
-	}
 	commit, err := wc.git(ctx, wc.dir, nil, "commit-tree", "--no-gpg-sign", tree, "-p", head, "-m", message)
 	if err != nil {
 		return "", fmt.Errorf("commit the working copy's changes: %w", err)
@@ -303,15 +466,8 @@ func commitTreeWithHook(ctx context.Context, wc WorkingCopy, ref, tree, message 
 		return "", err
 	}
 	if checkedOut == ref {
-		if _, err := wc.git(ctx, wc.dir, nil, "read-tree", commit); err != nil {
-			wrapped := fmt.Errorf("update the working copy's index: %w", err)
-			if isIndexLockFailure(err) {
-				return "", &IndexLockError{
-					Path: filepath.Join(wc.gitDir, "index.lock"),
-					Err:  wrapped,
-				}
-			}
-			return "", wrapped
+		if err := replaceIndex(ctx, wc, head, commit, false); err != nil {
+			return "", err
 		}
 	}
 	if afterCopyIndex != nil {
@@ -323,13 +479,6 @@ func commitTreeWithHook(ctx context.Context, wc WorkingCopy, ref, tree, message 
 		return "", fmt.Errorf("move %s to the new commit: %w", branch, err)
 	}
 	return commit, nil
-}
-
-// isIndexLockFailure reports whether err came from Git failing to create
-// index.lock in its captured stderr (under LC_ALL=C).
-func isIndexLockFailure(err error) bool {
-	msg := err.Error()
-	return strings.Contains(msg, "Unable to create '") && strings.Contains(msg, "/index.lock': File exists")
 }
 
 // gitEnv is the server's environment without the variables that would make

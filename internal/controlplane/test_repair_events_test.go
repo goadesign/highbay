@@ -22,18 +22,18 @@ func TestRepairTestEvents(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, len(chunk), written)
 	}
-	outcome := events.outcome("operation", false)
+	outcome := events.outcome("operation", false, nil)
 	assert.Equal(t, "build_failed", outcome.Check.State)
 	assert.Equal(t, []string{"example.com/compile"}, outcome.Check.BuildFailedPackages)
 	assert.Equal(t, []*genhighbay.TestPackageFailure{{
 		Package: "example.com/runtime", FailedTests: []string{"TestRequest/empty"},
 	}}, outcome.Check.FailedPackages)
-	assert.Equal(t, "setup_failed", events.outcome("operation", true).Check.State)
+	assert.Equal(t, "setup_failed", events.outcome("operation", true, nil).Check.State)
 
 	for _, incomplete := range []string{stream + unfinished + "\n", stream + "truncated", stream + "not JSON\n"} {
 		var events repairTestEvents
 		_, err := events.Write([]byte(incomplete))
 		require.NoError(t, err)
-		assert.Equal(t, "setup_failed", events.outcome("operation", false).Check.State)
+		assert.Equal(t, "setup_failed", events.outcome("operation", false, nil).Check.State)
 	}
 }

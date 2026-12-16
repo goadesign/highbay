@@ -188,7 +188,7 @@ func (c *ControlPlane) readTestWriterAssignment(
 		switch outcome {
 		case testwriter.ChangedDuringJoin:
 			return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(fmt.Errorf(
-				"Files in your working folder changed while Highbay moved it to change %s; nothing was lost. Call get_test_writer_assignment again.",
+				"Your working folder or branch changed while Highbay was switching to change %s. Call get_test_writer_assignment again.",
 				owned.file.ChangeID,
 			)), "join test-writer copy")
 		case testwriter.Refused:
@@ -598,8 +598,18 @@ func copyOffBranchRefusal(
 	}
 
 	switch {
+	case len(facts.StagedOnly) > 0:
+		parts = append(parts, fmt.Sprintf(
+			"Switching to %s would discard staged work for %s. Highbay kept the copy on %s. Inspect the staged versions and save any you need, reconcile them with your files, then call %s again.",
+			ownBranch, testwriter.ShownStagedPaths(facts.StagedOnly), formatRefusalBranch(facts.Branch), operation,
+		))
 	case !isTester && (facts.Operation != "none" || facts.IndexLock != ""):
 		parts = append(parts, fmt.Sprintf("Highbay kept the copy. When Git releases it, call %s again.", operation))
+	case isTester && len(facts.ConflictPaths) > 0:
+		parts = append(parts, fmt.Sprintf(
+			"Highbay kept your copy. Check %s before switching to %s. Resolve any Git conflict, save staged edits before unstaging them, and move any ignored file that the new branch would overwrite. Then call %s again.",
+			testwriter.ShownName(facts.ConflictPaths[0]), ownBranch, operation,
+		))
 	case !joined && !isTester:
 		parts = append(parts, fmt.Sprintf(
 			"Highbay kept the copy. Change %s expects branch %s. After preserving any existing changes, call %s again.",

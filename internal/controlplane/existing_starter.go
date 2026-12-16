@@ -219,7 +219,7 @@ func prepareExistingStarter(
 		return nil, err
 	}
 	before, err := runGitRead(ctx, repo, "diff-tree", "-r", "--no-renames", "--name-only", "--diff-filter=DMRTUXB",
-		prior.Base, commit)
+		"--ignore-submodules=none", prior.Base, commit)
 	if err != nil {
 		return nil, err
 	}
@@ -337,7 +337,7 @@ func finishCommittedStarter(ctx context.Context, repo, head string, pending exis
 	if err := checkMergeWorktree(ctx, repo); err != nil {
 		return genhighbay.MakeConflict(err)
 	}
-	dirty, err := runGitRead(ctx, repo, "status", "--porcelain", "-z", "--untracked-files=all")
+	dirty, err := readWorktreeStatus(ctx, repo)
 	if err != nil {
 		return err
 	}
@@ -418,7 +418,8 @@ func (c *ControlPlane) finishUnbornStarter(
 			return err
 		}
 	}
-	changes, err := runGitRead(ctx, repo, "diff-index", "--cached", "--name-only", "-z", pending.Commit)
+	changes, err := runGitRead(ctx, repo, "diff-index", "--cached", "--name-only", "-z",
+		"--ignore-submodules=none", pending.Commit)
 	if err != nil {
 		return err
 	}

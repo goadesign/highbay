@@ -727,9 +727,37 @@ summary. It gives no compatibility verdict.
 
 Regenerates a design module from its Go design (`design/`, and in a system
 also `services/<svc>/design/` and `diagram/`) and replaces `gen/` in one
-atomic rename. Generated subfolders the design no longer produces disappear.
-Top-level files in `gen/` that Highbay did not generate are kept. Highbay
-also updates the generated files it owns elsewhere in the module. If a
+atomic rename. Highbay replaces each file it generates and keeps other
+regular files at any depth, even in the same package as generated code.
+For example, if another tool writes `gen/orders/assets/labels`, removing
+the orders service keeps that file. Highbay preserves the permissions on
+the files it keeps and their directories, including `gen/` itself. For
+example, a private `gen/orders/assets/` stays private even if the file
+inside it is readable by everyone.
+
+Generation needs writable directories so it can remove the old tree after
+the rename. If Highbay cannot preserve access, for example because a file
+has an extended access control list or the new owner would differ, it
+stops before replacing `gen/`. Run generation as the project owner in a
+writable checkout with ordinary Unix permissions.
+
+Commit `gen/highbay_outputs.json` with the generated code. It records the
+paths and SHA-256 digests of the files Highbay generated under `gen/`.
+When a path disappears from the design, Highbay removes the file only if
+it still matches the recorded digest. It keeps edited files. On the first
+run without this record, Highbay recognizes obsolete files only by its own
+generation header or a Goa header that names `highbay gen` as the command.
+Highbay leaves obsolete files inside a nested Go module to that module.
+If the design would write a file inside another module, generation stops
+before replacing `gen/`. For example, if `gen/tools/go.mod` exists and a
+new service needs `gen/tools/service.go`, move the nested module or change
+the service name, then generate again.
+Review any unmarked files left by older versions. If the record is invalid,
+a path is blocked, or `gen/` contains a symbolic link or another special
+file, generation stops before replacing the directory. Restore the record
+from version control or move the conflicting file and rerun generation.
+
+Highbay also updates the generated files it owns elsewhere in the module. If a
 handwritten file occupies one of those paths, it reports the conflict before
 changing `gen/`. If publication is interrupted after the exchange, rerun
 generation to finish updating the other generated files.
@@ -1275,6 +1303,8 @@ recorded output. Returns `conflict` (`409`) if `HEAD` moved or another baseline
 check is already running, `unprocessable` (`422`) when repository blockers must
 be resolved first, `not_implemented` (`501`) when no check runner is configured,
 or `unavailable` (`503`) during shutdown.
+If setup fails because Docker cannot fetch a private module, see
+[Using a local Go module proxy](#local-go-proxy).
 
 #### `start_test_repair`
 
@@ -1300,15 +1330,16 @@ as server merge.
 `POST /workspace/adoption/repairs/{repair_id}/approve`, the browser user. Input
 is `repair_id` and the exact reviewed `candidate_commit`. Verifies that the
 candidate passed its own tests, completed the starting commit's unmodified
-original-test proof, has a complete saved diff, and that the local branch is
-still clean at `base_commit`. A dependency update also needs a passing design
-and generation check. Dependency versions must still meet the current minimum
-for a dependency update. Approval stops the repair worker, fast-forwards the
-original branch (`--ff-only`) to `candidate_commit`, and records the passing
-baseline for `candidate_commit`. The server removes the isolated worktree
-and repair branch when the operation completes. Returns
-`TestRepair` (`200 OK`), or `not_found` (`404`), `conflict`
-(`409`), `unprocessable` (`422`), or `unavailable` (`503`).
+original-test proof, has a complete saved diff, changes no file of a separate
+module (a directory with its own `go.mod` at `base_commit`), and that the local
+branch is still clean at `base_commit`. A dependency update also needs a
+passing design and generation check. Dependency versions must still meet the
+current minimum for a dependency update. Approval stops the repair worker,
+fast-forwards the original branch (`--ff-only`) to `candidate_commit`, and
+records the passing baseline for `candidate_commit`. The server removes the
+isolated worktree and repair branch when the operation completes. Returns
+`TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
+`unprocessable` (`422`), or `unavailable` (`503`).
 
 #### `discard_test_repair`
 
@@ -1345,7 +1376,13 @@ diagnostic. The assignment waits while a repair preparation or check runs. Retur
 `POST /workspace/adoption/repair-assignment/check`, the authenticated
 `test_repair` worker (MCP tool and HTTP). Validates that the isolated worktree
 is clean with one commit directly on `base_commit` touching only the selected
-module and captures the full diff. For a dependency update, the server first
+module and captures the full diff. A directory with its own `go.mod` file at
+`base_commit`, such as a local `replace` target, is a separate module: the
+commit may import it but not change it, and it may not add or edit a nested
+`go.mod` or any `go.work`. A case-insensitive disk such as APFS treats
+`Go.Mod`, or an `é` written as `e` plus a combining accent, as the same name,
+so these file names and the directories leading to them match in any letter
+case and either Unicode spelling. For a dependency update, the server first
 evaluates the committed design and checks its generated contracts in the
 exported copy. The server runs candidate tests (`go test -count=1 -json
 ./...`), and when they pass runs the starting commit's unmodified `*_test.go`
@@ -1422,12 +1459,12 @@ request becomes ready to start on the landed commit. Returns
 
 `POST /workspace/adoption/cleanups/{cleanup_id}/approve`, the browser user.
 Input is `cleanup_id` and the exact reviewed `candidate_commit`. Verifies that
-only eligible pre-migration files were deleted, both Go module tests and a
-replay of the accepted migration Story passed on `candidate_commit`, and the
-target branch is still clean at `base_commit`, then fast-forwards the branch
-and unblocks the held feature request on `candidate_commit`. Returns
-`LegacyCleanup` (`200 OK`), or `not_found` (`404`), `conflict` (`409`), or
-`unprocessable` (`422`).
+only eligible pre-migration files were deleted, none in a separate module with
+its own `go.mod`, both Go module tests and a replay of the accepted migration
+Story passed on `candidate_commit`, and the target branch is still clean at
+`base_commit`, then fast-forwards the branch and unblocks the held feature
+request on `candidate_commit`. Returns `LegacyCleanup` (`200 OK`), or
+`not_found` (`404`), `conflict` (`409`), or `unprocessable` (`422`).
 
 #### `discard_legacy_cleanup`
 
@@ -1455,10 +1492,11 @@ with the isolated module `folder`, `branch`, `starting_commit`,
 `POST /workspace/adoption/cleanup-assignment/check`, the authenticated
 `legacy_cleanup` worker (MCP tool and HTTP). Validates that the isolated
 worktree is clean with one deletion-only commit of eligible pre-migration files
-on `migration_commit`, captures the diff, runs Go module tests, and then
-replays the accepted migration Story verification run (readable by the owner
-via [`get_verification`](#get_verification) and excluded from build-run
-history). Returns `LegacyCleanupAssignment` (`202 Accepted`).
+on `migration_commit`, none in a directory with its own `go.mod`, captures the
+diff, runs Go module tests, and then replays the accepted migration Story
+verification run (readable by the owner via
+[`get_verification`](#get_verification) and excluded from build-run history).
+Returns `LegacyCleanupAssignment` (`202 Accepted`).
 
 #### `recover_brief_submission`
 
@@ -2386,7 +2424,7 @@ proposal and its saved revision.
 
 | Refusal | When |
 | --- | --- |
-| `unprocessable` (`422`) | The project folder has no `go.mod` or was replaced; a draft file is not valid UTF-8 or cannot be parsed as Go; a Go file imports a package of the project that the draft does not hold (`…: imports <package>, which the draft does not hold: of the project's packages, a design imports only those under design/, services/*/design/ or diagram/, outside hidden, vendor and testdata folders and nested modules`); or `.highbay-draft` is a link or a file, not a folder. |
+| `unprocessable` (`422`) | The project folder has no `go.mod` or was replaced, a draft file is not valid UTF-8 or cannot be parsed as Go, or `.highbay-draft` is a link or a file. |
 | `not_implemented` (`501`) | Starting the draft would create the adopted project's first `eval/` module, and the running Highbay has no exact published version to pin. Follow the [starter generation recovery](#init_project), then call `refresh_story` again. |
 | `unavailable` (`503`) | The server is stopping. |
 
@@ -2704,7 +2742,8 @@ the files (leaving out `.git` and `.highbay*`, never following a link) into a
 private folder, then runs the module in two Linux containers from
 `golang:1.27.3`: first preparing dependencies with your `GOPROXY`,
 `GOSUMDB`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB` and `GOINSECURE` and no
-credentials, then testing with no network. Dependency preparation omits package
+credentials, then testing with no network. You can supply private dependencies
+through a [local Go module proxy](#local-go-proxy). Dependency preparation omits package
 names so they cannot displace Go's errors from the failure message. A helper
 process, `highbay check-run`, owns the containers on the server's lifetime and
 finishes removing them even when the caller disconnects or the server stops.
@@ -2722,6 +2761,13 @@ notice in Project channel. `message` (at most 16 KiB) names the first failure; r
 [`read_check_output`](#read_check_output). When the message says `go.sum` needs
 entries or `go.mod` needs an update, call
 [`update_dependencies`](#update_dependencies).
+
+In Docker check output, `/src` names the private copy. For example, a
+Builder checking `services/shop` in a larger checkout sees
+`/src/services/shop`. A baseline check copies only the selected module, so
+it runs at `/src`. Test Repair compares the original test packages in
+`/src/base` with those in `/src/hybrid`, where it runs the original tests
+against the proposed production code.
 
 <a id="check_project-on-a-slice"></a>
 
@@ -2790,21 +2836,76 @@ retained cache directory. Projects keep separate caches.
 | `no_build` (`409`), `assignment_unread` (`409`), `copy_off_branch` (`409`), `working_folder_missing` (`409`), `working_copy_busy` (`409`) | As for `generate_code`. |
 | `conflict` (`409`) | On a system's build: every slice assigned to this Builder's slot is already verified at the current base generation (Highbay starts verification when the sibling slices and tests are ready); for `update_dependencies`, also when the open build or the shared base changed while dependencies were resolved (read the current assignment, then retry). |
 | `unprocessable` (`422`) | The Builder's working folder has no Go module. |
-| `unavailable` (`503`) | `docker` is missing, the engine does not answer or is not local, or the image cannot be pulled. Start Docker and call again: the server looks Docker up on every call. An engine other than the default needs `DOCKER_HOST` or the Docker context in the server's environment. |
+| `unavailable` (`503`) | A [local Go module proxy](#local-go-proxy) cannot be mounted safely, or Docker is missing, unreachable, remote or unable to pull the image. Correct the proxy directory or start Docker and call again. The server looks Docker up on every call. An engine other than the default needs `DOCKER_HOST` or the Docker context in the server's environment. |
 | An error naming a path or a container | The files changed while they were copied, or a container's removal could not be confirmed (`docker rm -f <name>`). The server checks again at every stop and start. |
+
+<a id="local-go-proxy"></a>
+
+#### Using a local Go module proxy
+
+If a baseline check, Test Repair, `check_project` or `update_dependencies`
+cannot fetch a private dependency directly, you can give Docker a local
+directory of approved modules. Highbay reads the Go settings from the shell
+that starts the project server. It does not forward your Git credentials.
+Local file proxies require [Docker CLI 25.0 or later](https://docs.docker.com/engine/release-notes/25.0/#2500)
+for the `bind-recursive=disabled` mount option.
+
+1. Prepare a dedicated directory in the
+   [Go module proxy format](https://go.dev/ref/mod#goproxy-protocol).
+   Include the required versions and their `.info`, `.mod` and `.zip` files,
+   plus version lists for version queries. With only a file proxy, include
+   public dependencies and any required toolchains too.
+2. Use a physical directory you own with mode `0700` or `0500`, outside the
+   project, Highbay's private state and check directories. Use an absolute
+   path without symlinks that your local Docker engine can mount. Keep it
+   stable during checks. Dependency commands can read the **entire directory**
+   through a read-only mount that excludes nested mounts. Never point it at
+   your home, a checkout, a general Go cache or a directory with credentials.
+   Tests and test inventory commands cannot see this mount.
+3. Save any work in Highbay-managed terminals. In the project folder,
+   [stop the project server](#highbay-and-highbay-stop) and start it from
+   the configured shell. Replace the path and module prefix in this example.
+
+   ```sh
+   highbay stop
+   export GOPROXY=file:///srv/approved-go-modules
+   export GOPRIVATE=example.test
+   export GONOPROXY=none
+   export GONOSUMDB=example.test
+   highbay
+   ```
+
+   `GOPRIVATE` normally makes Go bypass proxies for matching modules.
+   `GONOPROXY=none` sends them through the configured proxy instead.
+   Keep `GONOSUMDB` limited to private prefixes so public modules retain
+   checksum database verification. Preserve any other private prefixes you use.
+4. Retry the same check or resume Test Repair. To stop sharing the directory,
+   restore your previous Go settings and restart the project server.
+   Modules already downloaded stay in this project's private cache.
+
+Use a `file:///` URL without a host, credentials, query or fragment. Encode
+commas and pipes in a path as `%2C` and `%7C`. The server can start even if a
+directory is unavailable. Before Go runs, Highbay checks every file entry up
+to the first `off` or `direct`. An invalid entry stops dependency setup even
+with a fallback. Correct the directory and retry, or change `GOPROXY` and
+restart the server.
+
+Once setup succeeds, Go tries proxies in order. A comma allows fallback for
+a missing module and a pipe allows it on any error. **A fallback can send private module
+names to the next server.** Use only endpoints allowed to see those names.
 
 <a id="import-check"></a>
 
 #### The import check
 
-In a system, each service reaches another only through the client package
-that generation writes for their C4 relationship. Highbay checks this on
-every slice's `check_project` (that service's code) and before every
-verification and live start of a build (all services), against the base
-commit's `gen/highbay_imports.json`. Each rule produces a finding that names
-the package and file:
+In a system, each service calls another through the client package that
+generation writes for their C4 relationship. Each slice's `check_project`
+checks imports across all services and client types and mocks for the
+assigned service. Before verification or live start of a build, Highbay
+checks all services and clients. It uses the base commit's
+`gen/highbay_imports.json` to identify the packages each service can import.
 
-| Code under `services/<svc>/` that | Finding |
+| Service code that | Finding |
 | --- | --- |
 | Belongs to no service of the design | `package belongs to a service absent from the system design` |
 | Sits directly in `clients/` | `client source must belong to a declared client package` |
@@ -2813,12 +2914,38 @@ the package and file:
 | Imports another service's packages | `imports <package> from another service. Call it through services/<svc>/clients` |
 | Imports a design package (`design/`, `diagram/`, `services/*/design/`) outside design code | `imports authored design package <package>. Runtime code uses the generated contract` |
 | Imports generated code outside the service's own contract and its shared types (the service's `cmd/<svc>` and its generated clients may) | `imports generated package <package> outside this service's contract. Use a declared client` |
-| Imports any other package of the module outside the service | `imports module package <package> outside this service's directory and generated contract` |
+| Imports another main-module package outside the service that does not qualify for [shared constants](#shared-constants), except in a project-owned command | `imports module package <package> outside this service's directory and generated contract` |
 | Imports a service, design or generated package from a `testdata`, `vendor`, hidden or `_`-prefixed folder | `imports <package> from a directory intended for fixtures or ignored source` |
 | Imports `goa.design/pulse` directly (outside the generated wiring) | `imports <package> directly. Use the service's generated Pulse client` |
 | Has a client whose exported signatures use generated types | `exposes generated type <type>. Define the client-facing type in this package` |
 | Has an external client's mock that no longer matches its `client.go` | `external client mock is outdated. Run generate_code before checking again` |
 | Declares a client whose package is missing | `declared client package is missing` |
+
+##### Shared constants
+
+A service's design, implementation and tests can import the same package of
+enum values or other constants. For example, define `type Status string` and
+`const Ready Status = "ready"` in `internal/status`. Both the design and the
+service can use `status.Ready`. The package name has no special meaning.
+
+Keep the package in the main module, outside service and command directories,
+`design/`, `diagram/`, `gen/`, `eval/`, nested modules and replacements.
+Highbay excludes hidden, `_`-prefixed, `vendor` and `testdata` directories.
+
+The package must declare at least one named constant. It can also define
+scalar types and aliases (strings, numbers and booleans) and functions that
+test one scalar value and return `bool`. A method's receiver counts as that
+value. These tests can use comparisons, boolean expressions, scalar
+conversions, `if`, `switch` and `return`. The only allowed import is
+`strings` for `HasPrefix`, `HasSuffix`, `Contains`, `ContainsAny`,
+`ContainsRune` or `EqualFold`.
+
+Highbay checks every production file, including files selected by other
+platforms or build tags. It skips the shared package's `*_test.go` files.
+Package variables, `init` functions, native code or other helpers disqualify
+the package. If a directory in the package path or a build input is a symbolic
+link, or if a Go file fails to parse, Highbay stops inspection and names the
+path to fix.
 
 #### `update_dependencies`
 
@@ -3195,7 +3322,18 @@ provider's settings.
 | `design_changed_outside` | A design file at `candidate_commit`'s merge base with the project's commit was changed outside Highbay. |
 | `tests_not_accepted` | Highbay has not accepted the build's tests. The message names their state (assigned, reported, needs changes, could not run) and who acts next, and ends with the Builder's own step, for example `the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready`. |
 | `no_test_layout` | A commit lacks the layout, naming what is missing (in a system, also a service's `./services/<svc>/cmd/<svc>`): the Builder fixes its commit, or the Tester reports again for the tests commit. Also an accepted tests commit the repository does not hold (the Tester reports again, or the user builds again), and a project folder in no Git repository (make it one and commit). |
-| `conflict` | The card is not confirmed or `request_revision` is stale; on a Studio build, not every slice is checked and assembled (`Highbay starts Studio verification once every service slice has passed check_project and the tests are ready.`), `candidate_commit` is not the assembled commit (`… see the assembled commit in the build view`), or a [contract check](#studio-candidate-checks) fails; Highbay is using the Builder's working copy (call `verify_change` again when that operation has ended); `candidate_commit` is not in the repository (commit it and try again) or shares no history with the project's current commit; without stored verification settings, `candidate_commit` changes hand-written files of the test module since the last commit it shares with the accepted tests commit (`eval/gen/...` and `eval/AGENTS_QUICKSTART.md` excluded; the message names up to 20 files, notes on `eval/go.mod` changes that renaming the service module is the user's to do on their own branch between changes, and gives the `git restore` or `git rm -f` command to restore or remove them and commit again) or shares no commit with the accepted tests commit (build the change again from the project's current commit, then read the new assignments and verify again); or the project folder was replaced after the server started (stop and start Highbay). |
+| `conflict` | The card is not confirmed or `request_revision` is stale; on a Studio build, not every slice is checked and assembled (`Highbay starts Studio verification once every service slice has passed check_project and the tests are ready.`), `candidate_commit` is not the assembled commit (`… see the assembled commit in the build view`), or a [contract check](#studio-candidate-checks) fails; Highbay is using the Builder's working copy (call `verify_change` again when that operation has ended); `candidate_commit` is not in the repository (commit it and try again) or shares no history with the project's current commit; without stored verification settings, `candidate_commit` changes the Tester's files in `eval/` (see below) or shares no commit with the accepted tests commit (build the change again from the project's current commit, then read the new assignments and verify again); or the project folder was replaced after the server started (stop and start Highbay). |
+
+When Highbay uses the project's tests, verification and live targets compare
+the candidate's `eval/` files with the last commit it shares with the accepted
+tests. The Builder can replace or remove files that [Highbay generated](#hbay-gen)
+under `eval/gen/` at that commit. New generated files must match the accepted
+tests exactly. The generated guide `eval/AGENTS_QUICKSTART.md` and publication
+records can also change. A candidate's own record cannot authorize changes to
+other files, such as `eval/gen/orders/assets/labels`. The refusal names up to
+20 files. Restore the files from the shared commit, remove any unauthorized
+additions, and commit the correction. Only the user can rename the service
+module between changes.
 
 `not_found` (`404`) means no card has this `change_id`. On a system's build,
 `forbidden` (`403`) means the caller is not a Builder registered for the open
@@ -3521,9 +3659,19 @@ clean. Starting a build creates any missing working copy and leaves existing
 copies where they are; when each worker first reads its assignment for a new
 numbered build, Highbay switches its copy to its branch (first committing any
 uncommitted files left on an earlier build branch of that role onto that
-earlier branch with `Left uncommitted when change <id> started`). Accepted
-tests are commits on `highbay/tests-<n>`, so deleting a working copy loses
-only uncommitted work: the next build recreates the folder.
+earlier branch with `Left uncommitted when change <id> started`). Highbay
+includes project files in `eval/gen/` in that commit. It leaves ignored files
+out of Git and stops if switching would overwrite one there. Before saving the
+Tester's work, Highbay restores its generated guide, Story table and pending
+publication record from the earlier branch.
+
+If you stage a project file and then edit it again, the staged version can
+differ from both the last commit and the files Highbay would record. Highbay
+keeps that staged version, names a path and stops before moving the branch.
+Save the staged work, resolve any conflict or move the ignored file before
+reading the assignment again. Highbay applies the same check when recording
+accepted tests on `highbay/tests-<n>`. Deleting a working copy loses only
+uncommitted work. The next build recreates the folder.
 
 A project has one open numbered build. The owner can add one or more ready
 agreements to it by sending the latest accepted target ID. A new target stays
@@ -3858,7 +4006,7 @@ Private checks contribute only a general reason.
 | Refusal | When |
 | --- | --- |
 | `copy_off_branch` (`409`) | The working copy has a Git operation in progress, holds uncommitted files Highbay will not move, or could not be rebased onto a new base commit without conflict; the message names the step, such as committing the service's changes or running `git rebase`. |
-| `working_copy_busy` (`409`) | Another operation is using the working copy, its files changed while Highbay moved it, or a new build started. |
+| `working_copy_busy` (`409`) | Another operation is using the working copy, its files or checked-out commit changed while Highbay switched branches, or a new build started. |
 | `working_folder_missing` (`409`) | The working folder is missing or not a directory. |
 
 ### `get_test_writer_assignment`
@@ -3925,10 +4073,15 @@ writes the tests in `eval/` of `working_folder`, checks them with
 and then reports. It leaves the Story table, `eval/design/story_tests.go`,
 as it is: Highbay writes it from the agreed Story and generates `eval/gen/`
 while preparing the first assignment read and again at each report.
+Both steps refresh the selected outputs and keep other files under
+`eval/gen/`. Highbay removes an obsolete file only when its bytes still
+match a generated file in the build's base commit. If a file from an
+intermediate generation causes a compiler error, inspect the named file,
+move it out of the package if it is obsolete, and report again.
 After changing the test module's design, the Tester
-reports, and Highbay generates the module again; it can also run `highbay gen
--dir eval` in `working_folder` first, which writes the same files (see [the
-system's test module](#system-test-module)).
+reports, and Highbay generates the module again. The Tester can also run
+[`highbay gen -dir eval`](#hbay-gen) in `working_folder` first. That command
+uses the local output record to identify obsolete files.
 Highbay marks the cycle read when its material or verdict is ready and the
 call is still open. If the Tester disconnects during preparation, Highbay
 can finish preparing the copy and save the verdict. The next read can still
@@ -4639,14 +4792,17 @@ operating system version.
 [The root selector](../.github/scripts/test-root.sh) owns the complete Linux
 partitions and the full macOS nightly and manual native partitions. New roots,
 examples and fuzz targets land in the complementary groups. [The native
-selector](../.github/scripts/test-native.sh) owns three parallel macOS PR and
-push jobs for resource packages, project server contracts, and CLI contracts.
-They cover process groups, signals, executable and descriptor identity, physical
-paths, permissions, atomic rename, locks, staging, and project-server start and
-stop. Run the selector without an argument to execute all three groups locally.
-Pushes also verify the pinned macOS protobuf tools by downloading them,
-generating mixed HTTP and gRPC code, and compiling the result. When a native
-boundary gains or renames a test, update its selector in the same change.
+selector](../.github/scripts/test-native.sh) runs three groups on pull requests,
+pushes to `main` and manual runs of all suites. One macOS runner checks resource
+packages and the CLI in separate steps. A second checks the project server in
+parallel. The tests cover process groups, signals, executable and descriptor
+identity, physical paths, permissions, atomic rename, locks, staging, and project
+server start and stop. Run the selector without an argument to execute all
+three groups locally.
+Pushes and manual runs of all suites also verify the pinned macOS protobuf
+tools by downloading them, generating mixed HTTP and gRPC code, and compiling
+the result. When a native boundary gains or renames a test, update its selector
+in the same change.
 New packages retain an owner in the complete suites, including packages
 without tests. Project page tests stay with the project package. Control-plane
 page tests belong to the page group. Packages recorded as concurrency owners
@@ -4695,8 +4851,14 @@ closure. Archive keys include the exact Go toolchain, operating system and
 architecture, module inputs, starter templates and published fixture versions;
 compiler keys also include the hosted OS image family and race profile. Module
 archives remain separate from compiled-package archives. Producers populate
-archives that later PR and push checks can restore. Private
-project state and credentials are never cached.
+archives that later PR and push checks can restore. When the exact
+compiled-package archive is missing, a producer starts from the newest one for
+the same archive version, Go toolchain, operating system, architecture and image
+family, so only packages whose inputs changed compile. Go keys each entry by its
+inputs. A Go command trims entries unused for five days, at most once a day,
+which bounds the archive's growth only on a best-effort basis. A producer never
+restores an earlier module archive, so none is carried forward into the one it
+saves. Private project state and credentials are never cached.
 
 The producer's macOS and Linux dependency lists contain only standard-library
 native inputs: `net`, `os/user`, `runtime/cgo` and the race runtime. The
@@ -4718,7 +4880,7 @@ Race instrumentation follows
 The wrapper uses Go's active `TestGoFiles` and `XTestGoFiles` metadata to
 instrument listed packages with tests. A listed package without tests still
 builds and vets in the plain group; adding its first test automatically
-selects race instrumentation. The cold producer uses the same selection.
+selects race instrumentation. The producer uses the same selection.
 [The syntax check](../.github/scripts/racecheck/main.go) rejects handwritten
 production goroutines, synchronization imports or channel operations outside
 that list, and rejects listed owners that no longer contain them. It checks
@@ -4745,13 +4907,14 @@ CI=true bash .github/scripts/test-root.sh cli-first </dev/null
 
 The [Docker checks](../.github/workflows/integration.yml) run three independent
 jobs on Ubuntu for trusted pushes, nightly and manual Docker runs. They verify
-dependency repair through one server, the three-service Studio journey, and
+dependency repair through one server, local Go proxy access during setup,
+the three-service Studio journey, and
 the container owner's execution and lifecycle contracts. Each keeps
 `-tags=e2e,docker`, race instrumentation and its own package alarm. To run the
 journey locally with a running Docker engine:
 
 ```sh
-go test -race -count=1 -timeout 40m -tags=e2e,docker -run '^TestCheckProjectRepairsDependenciesOnOneServer$' ./cmd/highbay </dev/null
+go test -race -count=1 -timeout 40m -tags=e2e,docker -run '^Test(CheckProjectRepairsDependenciesOnOneServer|CheckWithLocalModuleProxy)$' ./cmd/highbay ./internal/controlplane </dev/null
 ```
 
 ### Committed test module profiles
@@ -4789,10 +4952,10 @@ in this repository, run:
 ```sh
 GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.91.0 </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.3-0.20261215181638-7dcd1c518193 </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.3-0.20261216011714-2aafe7a4ce03 </dev/null
 GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.3-0.20261215181638-7dcd1c518193 </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.3-0.20261216011714-2aafe7a4ce03 </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod download all </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod download all </dev/null
 ```

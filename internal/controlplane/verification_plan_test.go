@@ -15,10 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/verify"
 )
@@ -100,9 +101,9 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 		assert.Equal(t, refusedTestModuleChanged, refusal.reason)
 		assert.Equal(t, tests, refusal.baseCommit)
 		assert.Equal(t, "eval", refusal.testModule)
-		assert.Equal(t, []string{"eval/go.mod"}, refusal.changed)
+		assert.Equal(t, []string{"eval/gen/cmd/renamed-evals/main.go", "eval/go.mod"}, refusal.changed)
 		assert.ErrorContains(t, err,
-			"candidate commit "+candidate+" changes hand-written files in the test module eval since base commit "+tests+" (eval/go.mod);"+
+			"candidate commit "+candidate+" changes hand-written files in the test module eval since base commit "+tests+" (eval/gen/cmd/renamed-evals/main.go, eval/go.mod);"+
 				" tests in eval belong to the test writer, not the builder;"+
 				" renaming the service module is the user's to do on their own branch between changes, not during a build:"+
 				" restore these files to their versions or absence in commit "+tests+", commit, and call verify_change or start_live_target again")
@@ -157,39 +158,94 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 	})
 }
 
-// TestTestModuleChangedPathsPreserveGitNames checks the goal's path facts
-// after status data is removed: NUL-delimited names retain special characters,
-// deleted and added paths stay ordered, and generated files remain excluded.
+// TestTestModuleChangedPathsPreserveGitNames checks that the candidate cannot
+// claim another generator's work, even with matching output records of its own.
+// The refusal keeps Git's order and every byte of unusual file names.
 func TestTestModuleChangedPathsPreserveGitNames(t *testing.T) {
 	t.Parallel()
 	repo := realTempDir(t)
 	gitForLayoutTest(t, repo, "init", "-q")
 	writeStarterAt(t, repo, "example.com/shop")
+	// Use the publisher at each commit, including the candidate's misleading
+	// record. Only the base and accepted tests can supply trusted evidence.
+	publish := func(outputs map[string][]byte) {
+		t.Helper()
+		root, err := os.OpenRoot(filepath.Join(repo, "eval"))
+		require.NoError(t, err)
+		outputs["gen/cmd/shop-evals/main.go"] = []byte("package main\n")
+		_, publishErr := genpublish.Publish(t.Context(), root, outputs)
+		require.NoError(t, root.Close())
+		require.NoError(t, publishErr)
+	}
+	publish(map[string][]byte{
+		"gen/edited.go":    []byte("generated before an edit\n"),
+		"gen/generated.go": []byte("first generation\n"),
+		"gen/obsolete":     []byte("no longer generated\n"),
+		"gen/replaced":     []byte("regular file\n"),
+	})
 	writeTree(t, repo, map[string]string{
-		"eval/acceptance/deleted.go":    "package acceptance\n",
-		"eval/acceptance/space name.go": "package acceptance\n",
+		"eval/gen/edited.go":             "project edit after generation\n",
+		"eval/gen/orders/assets/labels":  "project data\n",
+		"eval/gen/orders/assets/retired": "keep me\n",
+		"eval/acceptance/deleted.go":     "package acceptance\n",
+		"eval/acceptance/space name.go":  "package acceptance\n",
 	})
 	base := commitAllForLayoutTest(t, repo)
+	publish(map[string][]byte{
+		"gen/added.go":             []byte("accepted output\n"),
+		"gen/different.go":         []byte("accepted output\n"),
+		"gen/orders/assets/labels": []byte("generated only in accepted tests\n"),
+	})
+	writeTree(t, repo, map[string]string{"eval/gen/other": "same authored file\n"})
+	tests := commitAllForLayoutTest(t, repo)
+	gitForLayoutTest(t, repo, "checkout", "-q", "--detach", base)
+	publish(map[string][]byte{
+		"gen/added.go":                []byte("accepted output\n"),
+		"gen/different.go":            []byte("other bytes\n"),
+		"gen/generated.go":            []byte("next generation\n"),
+		"gen/orders/assets/labels":    []byte("generated only in accepted tests\n"),
+		"gen/orders/assets/new\nfile": []byte("candidate only\n"),
+	})
+	require.NoError(t, os.Remove(filepath.Join(repo, "eval", "gen", "orders", "assets", "retired")))
+	require.NoError(t, os.Symlink("../../go.mod", filepath.Join(repo, "eval", "gen", "replaced")))
+	require.NoError(t, os.Symlink("../go.mod", filepath.Join(repo, "eval", genpublish.PendingManifestPath)))
 	require.NoError(t, os.Remove(filepath.Join(repo, "eval", "acceptance", "deleted.go")))
 	writeTree(t, repo, map[string]string{
 		"eval/acceptance/line\nbreak.go":  "package acceptance\n",
 		"eval/acceptance/quote'\tname.go": "package acceptance\n",
 		"eval/acceptance/space name.go":   "package acceptance\n// Edited.\n",
-		"eval/gen/generated.go":           "package generated\n",
+		"eval/gen/edited.go":              "candidate edit\n",
+		"eval/gen/other":                  "same authored file\n",
 		"eval/AGENTS_QUICKSTART.md":       "generated instructions\n",
 	})
 	candidate := commitAllForLayoutTest(t, repo)
-	changed, err := changedTestModuleFiles(t.Context(), repo, base, candidate, "eval")
-	require.NoError(t, err)
+	_, err := planServer(t, repo).starterPlanAt(t.Context(), candidate, tests, base, testWriterActs)
+	var refusal *layoutRefusal
+	require.ErrorAs(t, err, &refusal)
+	assert.Equal(t, refusedTestModuleChanged, refusal.reason)
 	assert.Equal(t, []string{
+		"eval/" + genpublish.PendingManifestPath,
 		"eval/acceptance/deleted.go",
 		"eval/acceptance/line\nbreak.go",
 		"eval/acceptance/quote'\tname.go",
 		"eval/acceptance/space name.go",
-	}, changed)
-	unchanged, err := changedTestModuleFiles(t.Context(), repo, candidate, candidate, "eval")
+		"eval/gen/different.go",
+		"eval/gen/edited.go",
+		"eval/gen/orders/assets/labels",
+		"eval/gen/orders/assets/new\nfile",
+		"eval/gen/orders/assets/retired",
+		"eval/gen/other",
+		"eval/gen/replaced",
+	}, refusal.changed)
+	unchanged, err := changedTestModuleFiles(t.Context(), repo, candidate, tests, candidate, "eval")
 	require.NoError(t, err)
 	assert.Empty(t, unchanged)
+
+	// A damaged trusted record cannot turn into a header-only comparison.
+	writeTree(t, repo, map[string]string{"eval/" + genpublish.OutputsPath: "{"})
+	damaged := commitAllForLayoutTest(t, repo)
+	_, err = changedTestModuleFiles(t.Context(), repo, damaged, damaged, base, "eval")
+	assert.ErrorContains(t, err, genpublish.OutputsPath)
 }
 
 // TestWrittenVerificationRefusesRetiredCommandLayout exercises a saved
@@ -404,7 +460,7 @@ func writeStarterAt(t *testing.T, dir, modulePath string) {
 		"services/" + name + "/cmd/" + name + "/main.go": "package main\n",
 		importguard.InventoryPath:                        fixtureServiceInventory(t, name),
 		"eval/go.mod":                                    "module " + modulePath + "/eval\n\ngo 1.26\n",
-		"eval/gen/cmd/" + name + "-evals/main.go":        "package main\n",
+		"eval/gen/cmd/" + name + "-evals/main.go":        "// Code generated by highbay; DO NOT EDIT.\npackage main\n",
 	})
 }
 

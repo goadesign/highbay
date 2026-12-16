@@ -11,7 +11,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path"
 	"strings"
 	"time"
 
@@ -158,41 +157,113 @@ func mergeBaseCommit(ctx context.Context, repoRoot, a, b string) (base string, f
 	return "", false, err
 }
 
-// changedTestModuleFiles returns the hand-written paths under testModule
-// (such as "eval" or "services/shop/eval") that differ between baseCommit and
-// candidateCommit in repoRoot, in git diff-tree's lexical order. The evaluator generator derives
-// its outputs and publication records from the design, so this excludes them.
+// changedTestModuleFiles lists the Tester's paths changed by the candidate,
+// preserving Git's order and names. The common ancestor proves which existing
+// files can be regenerated. Only the accepted tests can vouch for a new file,
+// and only when the candidate took that exact file.
 func changedTestModuleFiles(
-	ctx context.Context, repoRoot, baseCommit, candidateCommit, testModule string,
-) ([]string, error) {
+	ctx context.Context, repoRoot, baseCommit, testsCommit, candidateCommit, testModule string,
+) (_ []string, retErr error) {
 	out, err := runGitRead(
 		ctx, repoRoot,
-		"diff-tree", "-r", "-z", "--name-only", "--no-renames",
+		"diff-tree", "-r", "-z", "--raw", "--abbrev", "--no-renames", "--ignore-submodules=none",
 		baseCommit, candidateCommit, "--", testModule,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("compare %s between %s and %s: %w", testModule, baseCommit, candidateCommit, err)
 	}
-	fields := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
-	if len(fields) == 1 && fields[0] == "" {
+	if len(out) == 0 {
 		return nil, nil
 	}
+	fields := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
+	if len(fields)%2 != 0 {
+		return nil, errors.New("git diff-tree returned an incomplete test module change")
+	}
 	var changed []string
-	for _, p := range fields {
-		if isGeneratedTestModuleFile(testModule, p) {
+	var differsFromTests map[string]bool
+	outputs := make(map[string]genpublish.Outputs)
+	for i := 0; i < len(fields); i += 2 {
+		meta := strings.Fields(strings.TrimPrefix(fields[i], ":"))
+		if len(meta) != 5 {
+			return nil, errors.New("git diff-tree returned an invalid test module change")
+		}
+		before, after := committedTreeEntry{mode: meta[0]}, committedTreeEntry{mode: meta[1]}
+		filename := fields[i+1]
+		name := strings.TrimPrefix(filename, testModule+"/")
+		if before.mode != "000000" && !before.regular() || after.mode != "000000" && !after.regular() {
+			changed = append(changed, filename)
 			continue
 		}
-		changed = append(changed, p)
+		switch name {
+		case "AGENTS_QUICKSTART.md", genpublish.PendingManifestPath, genpublish.ManifestPath, genpublish.OutputsPath:
+			continue
+		}
+		if !strings.HasPrefix(name, "gen/") {
+			changed = append(changed, filename)
+			continue
+		}
+
+		trusted := baseCommit
+		if before.mode == "000000" {
+			if differsFromTests == nil && testsCommit != baseCommit {
+				differsFromTests, err = differingTestOutputs(ctx, repoRoot, testsCommit, candidateCommit, testModule)
+				if err != nil {
+					return nil, err
+				}
+			}
+			if testsCommit == baseCommit || differsFromTests[filename] {
+				changed = append(changed, filename)
+				continue
+			}
+			trusted = testsCommit
+		}
+
+		// Only open the two trusted trees if a changed path needs their records.
+		record, ok := outputs[trusted]
+		if !ok {
+			source := gitread.NewModuleSource(ctx, repoRoot, testModule, trusted)
+			defer func() { retErr = errors.Join(retErr, source.Close()) }()
+			record, err = genpublish.ReadOutputs(source)
+			if err != nil {
+				return nil, fmt.Errorf("read %s outputs at %s: %w", testModule, trusted, err)
+			}
+			outputs[trusted] = record
+		}
+		owned, err := record.Owns(name)
+		if err != nil {
+			return nil, fmt.Errorf("check generated file %s at %s: %w", filename, trusted, err)
+		}
+		if !owned {
+			changed = append(changed, filename)
+		}
 	}
 	return changed, nil
 }
 
-// isGeneratedTestModuleFile reports whether p is an evaluator generator output
-// or its publication record under testModule.
-func isGeneratedTestModuleFile(testModule, p string) bool {
-	return p == path.Join(testModule, "AGENTS_QUICKSTART.md") ||
-		p == path.Join(testModule, genpublish.PendingManifestPath) ||
-		strings.HasPrefix(p, testModule+"/gen/")
+// readWorktreeStatus includes all untracked files and submodule edits,
+// even when the project's Git settings hide them from ordinary status.
+func readWorktreeStatus(ctx context.Context, repo string) ([]byte, error) {
+	return runGitRead(ctx, repo, "status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none")
+}
+
+// differingTestOutputs compares all additions with the accepted tests in
+// one Git query. Matching files have identical modes and blob IDs. No file
+// in the candidate, including its output record, can grant ownership.
+func differingTestOutputs(
+	ctx context.Context, repoRoot, testsCommit, candidateCommit, testModule string,
+) (map[string]bool, error) {
+	diff, err := runGitRead(ctx, repoRoot, "diff-tree", "-r", "-z", "--name-only",
+		"--no-renames", "--ignore-submodules=none", testsCommit, candidateCommit, "--", testModule+"/gen")
+	if err != nil {
+		return nil, fmt.Errorf("compare evaluator outputs with accepted tests %s: %w", testsCommit, err)
+	}
+	files := make(map[string]bool)
+	for file := range strings.SplitSeq(string(diff), "\x00") {
+		if file != "" {
+			files[file] = true
+		}
+	}
+	return files, nil
 }
 
 // readGitBlob reads the committed regular file at <commit>:<treePath> in

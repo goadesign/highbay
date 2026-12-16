@@ -75,7 +75,7 @@ func TestRecordV1CASRejectionPreservesTheIndex(t *testing.T) {
 	before, err := os.ReadFile(index)
 	require.NoError(t, err)
 	foreign := runGit(t, repo, "commit-tree", "--no-gpg-sign", tip+"^{tree}", "-p", tip, "-m", "Concurrent parent")
-	armRecordGitMutation(t, repo, "refs/heads/"+branch, tip, foreign, "")
+	armGitMutation(t, "update-ref", repo, "refs/heads/"+branch, tip, foreign, "")
 	commit, err := Record(t.Context(), verdict, branch, tip, "Accept tests")
 	require.Error(t, err)
 	var author *AuthorError
@@ -91,7 +91,7 @@ func TestRecordV1CASRejectionPreservesTheIndex(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "judged\n", string(file))
 	assert.NoFileExists(t, filepath.Join(wc.gitDir, "index.lock"))
-	left, err := filepath.Glob(filepath.Join(wc.gitDir, "highbay-record-*"))
+	left, err := filepath.Glob(filepath.Join(wc.gitDir, "highbay-index-*"))
 	require.NoError(t, err)
 	assert.Empty(t, left)
 }
@@ -109,7 +109,7 @@ func TestRecordV1IndexPublicationFailureNamesTheDurableCommit(t *testing.T) {
 	index := filepath.Join(wc.gitDir, "index")
 	before, err := os.ReadFile(index)
 	require.NoError(t, err)
-	armRecordGitMutation(t, repo, "refs/heads/"+branch, tip, "", index)
+	armGitMutation(t, "update-ref", repo, "refs/heads/"+branch, tip, "", index)
 	commit, err := Record(t.Context(), verdict, branch, tip, "Accept tests")
 	require.Error(t, err)
 	require.NotEmpty(t, commit)
@@ -126,15 +126,14 @@ func TestRecordV1IndexPublicationFailureNamesTheDurableCommit(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(wc.gitDir, "index.lock"))
 }
 
-// armRecordGitMutation uses the real update-ref command as a deterministic
-// publication boundary. A foreign ID moves it before CAS; an index path
-// obstructs index publication after successful CAS. These are test-owned paths.
-func armRecordGitMutation(t *testing.T, repo, ref, checkedTip, foreign, index string) {
+// armGitMutation moves a test-owned ref before the selected Git command
+// or obstructs index publication after a successful update-ref.
+func armGitMutation(t *testing.T, command, repo, ref, checkedTip, foreign, index string) {
 	t.Helper()
 	realGit, err := exec.LookPath("git")
 	require.NoError(t, err)
 	bin := t.TempDir()
-	script := "#!/bin/sh\nfor arg do\nif [ \"$arg\" = update-ref ]; then\n" +
+	script := "#!/bin/sh\nfor arg do\nif [ \"$arg\" = \"$HIGHBAY_MUTATION_COMMAND\" ]; then\n" +
 		"if [ -n \"$HIGHBAY_RECORD_FOREIGN\" ]; then\n" +
 		"\"$HIGHBAY_RECORD_GIT\" -C \"$HIGHBAY_RECORD_REPO\" -c core.hooksPath=/dev/null update-ref \"$HIGHBAY_RECORD_REF\" \"$HIGHBAY_RECORD_FOREIGN\" \"$HIGHBAY_RECORD_TIP\" || exit $?\n" +
 		"exec \"$HIGHBAY_RECORD_GIT\" \"$@\"\nfi\n" +
@@ -143,7 +142,8 @@ func armRecordGitMutation(t *testing.T, repo, ref, checkedTip, foreign, index st
 		"exec \"$HIGHBAY_RECORD_GIT\" \"$@\"\n"
 	require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o700))
 	for key, value := range map[string]string{
-		"HIGHBAY_RECORD_GIT": realGit, "HIGHBAY_RECORD_REPO": repo, "HIGHBAY_RECORD_REF": ref,
+		"HIGHBAY_MUTATION_COMMAND": command,
+		"HIGHBAY_RECORD_GIT":       realGit, "HIGHBAY_RECORD_REPO": repo, "HIGHBAY_RECORD_REF": ref,
 		"HIGHBAY_RECORD_TIP": checkedTip, "HIGHBAY_RECORD_FOREIGN": foreign, "HIGHBAY_RECORD_INDEX": index,
 	} {
 		t.Setenv(key, value)
