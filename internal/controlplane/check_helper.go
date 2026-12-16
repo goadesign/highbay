@@ -256,7 +256,9 @@ func RunCheckHelper(
 	case checkToolRepair, checkToolOriginalTests:
 		result.Repair, err = op.checkRepair(ctx, spec.Tool == checkToolOriginalTests)
 	}
-	if err != nil {
+	// A stopped test provides partial evidence as well as a private error.
+	// The helper traces the error while the result carries the observed failures.
+	if err != nil && (result.Repair == nil || result.Repair.State != "interrupted") {
 		result = checkHelperResult{Error: newCheckHelperError(err)}
 	}
 	if cause := context.Cause(ctx); cause != nil {

@@ -1,14 +1,30 @@
 package controlplane
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestRepairRetainsFindingsAfterCheckTimeout verifies that an unfinished check
+// preserves the tests Go did report, without authorizing approval after reopen.
+func TestRepairRetainsFindingsAfterCheckTimeout(t *testing.T) {
+	checkRepairRetainsFindings(t, false)
+}
+
+// TestRepairRetainsFindingsWhenServerStops verifies that shutdown preserves
+// the same evidence and leaves the repair available to resume after reopen.
+func TestRepairRetainsFindingsWhenServerStops(t *testing.T) {
+	checkRepairRetainsFindings(t, true)
+}
 
 // TestRepairRecoversAcceptedWork checks the saved decisions that span a
 // shutdown, including cleanup of a discarded copy with edits of its own.
@@ -110,4 +126,121 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 			}
 		})
 	}
+}
+
+// checkRepairRetainsFindings compares a check's own deadline with server shutdown
+// while the engine has already sent test events but has not sent its exit status.
+func checkRepairRetainsFindings(t *testing.T, shutdown bool) {
+	t.Helper()
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	var testingStarted atomic.Bool
+	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+		if container.Args[0] != "test" {
+			return "", "", 0
+		}
+		testingStarted.Store(true)
+		return `{"Action":"fail","Package":"example.com/repair","Test":"TestCandidate"}` + "\n" +
+			`{"Action":"fail","Package":"example.com/repair"}` + "\n" +
+			`{"Action":"start","Package":"example.com/remaining"}` + "\n", "", 1
+	})
+	// The helper has received the events by the time it asks for the exit status.
+	waiting := make(chan struct{}, 1)
+	daemon.setBeforeCall(func(ctx context.Context, verb string) {
+		if verb == "wait" && testingStarted.Load() {
+			select {
+			case waiting <- struct{}{}:
+			default:
+			}
+			select {
+			case <-ctx.Done():
+			case <-daemon.stopCh:
+			}
+		}
+	})
+
+	repo := realTempDir(t)
+	writeTree(t, repo, map[string]string{
+		"go.mod":     "module example.com/repair\n\ngo 1.27\n",
+		"service.go": "package repair\n",
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "go.mod", "service.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Starting module")
+	team := testTeamBinding()
+	options := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: 3 * time.Second,
+	}
+	if shutdown {
+		options.CheckTimeout = time.Minute
+	}
+	cp := newControlPlane(t, options)
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	_, target, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	repair := testRepairRecord{
+		ID: genhighbay.TestRepairID(newOperationID()), Repo: repo, Target: target,
+		TargetRef: "refs/heads/main", State: "working",
+		Baseline: &genhighbay.BaselineCheck{
+			OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
+		},
+	}
+	require.NoError(t, repair.checkout(cp.cards.dir).create(user, string(target.Commit)))
+	worktree := repair.worktree(cp.cards.dir)
+	writeTree(t, worktree, map[string]string{"changed.go": "package repair\n"})
+	adoptionTestGit(t, worktree, "add", "changed.go")
+	adoptionTestGit(t, worktree, "commit", "-m", "Repair candidate")
+	require.NoError(t, cp.cards.saveTestRepair(repair))
+	worker := WithPrincipal(t.Context(), Principal{
+		ID: team.Owner, CallerID: repair.workerHandle(), Kind: CallerTestRepair,
+	})
+	started, err := cp.CheckTestRepair(worker)
+	require.NoError(t, err)
+	require.NotNil(t, started.CandidateCheck)
+	opID := started.CandidateCheck.OpID
+	if shutdown {
+		select {
+		case <-waiting:
+		case <-time.After(10 * time.Second):
+			t.Fatal("the test command never reached its exit wait")
+		}
+	} else {
+		cp.work.wait(checkWork)
+		require.True(t, testingStarted.Load(), "the check deadline must stop the test, not setup")
+	}
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, options)
+	cp.work.wait(checkWork)
+
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.TestRepair)
+	wantState, wantMessage := genhighbay.TestRepairState("working"), "time limit of 3s"
+	if shutdown {
+		wantState, wantMessage = "interrupted", "The project server stopped"
+	}
+	assert.Equal(t, wantState, view.TestRepair.State)
+	require.NotNil(t, view.TestRepair.Candidate)
+	assert.Nil(t, view.TestRepair.Candidate.OriginalTestProof)
+	check := view.TestRepair.Candidate.CandidateCheck
+	require.NotNil(t, check)
+	assert.Equal(t, opID, check.OpID)
+	assert.Equal(t, "interrupted", check.State)
+	require.NotNil(t, check.Message)
+	assert.Contains(t, *check.Message, wantMessage)
+	assert.Equal(t, []*genhighbay.TestPackageFailure{{
+		Package: "example.com/repair", FailedTests: []string{"TestCandidate"},
+	}}, check.FailedPackages)
+	_, available := view.TestRepair.Approval.AsAvailable()
+	assert.False(t, available)
+	_, err = cp.ApproveTestRepair(user, &genhighbay.ApproveTestRepairPayload{
+		RepairID: repair.ID, CandidateCommit: view.TestRepair.Candidate.Commit,
+	})
+	assert.ErrorContains(t, err, "passing candidate tests and a complete original test proof")
+	assert.Equal(t, string(target.Commit), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	output, err := cp.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{OpID: &opID})
+	require.NoError(t, err)
+	assert.Contains(t, output.Text, "TestCandidate")
 }

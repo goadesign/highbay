@@ -19,24 +19,22 @@ func (c *ControlPlane) checkLegacyCandidate(ctx context.Context, feature briefRe
 	cleanup := *migration.Cleanup
 	commit := string(cleanup.Candidate.Commit)
 	opID := cleanup.Candidate.ModuleCheck.OpID
-	work, cancel := c.checkDeadline(ctx)
-	result, err := c.runExportedModuleCheck(work, opID, checkToolRepair, func(dir string) error {
+	report := c.runRepairModuleCheck(ctx, opID, checkToolRepair, func(work context.Context, dir string) error {
 		if err := captureRepositoryDiff(work, migration.Repo, string(cleanup.Base), commit, filepath.Dir(dir)); err != nil {
 			return err
 		}
 		return exportBaselineModule(work, migration.Repo, migration.Prefix, commit, dir)
 	})
-	cancel()
-	if ctx.Err() != nil {
+	stopping := ctx.Err() != nil || c.serverCtx.Err() != nil
+	if stopping && report.State != "interrupted" {
 		return
-	}
-	report := result.Repair
-	if err != nil {
-		report = repairSetupFailure(opID, validText([]byte(clipText(err.Error(), 1500))))
 	}
 	if report.State != "passed" {
 		c.updateLegacyCleanup(feature, "checking", func(current *legacyCleanupRecord) {
 			current.State = "working"
+			if stopping {
+				current.State = "interrupted"
+			}
 			current.Candidate.ModuleCheck = report
 		})
 		return

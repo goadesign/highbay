@@ -130,6 +130,9 @@ observed repository class, module path, commit, and any readiness findings:
   a fast-forward merge onto your local branch (requiring explicit confirmation
   whenever tests or fixtures changed or original tests did not pass) or discard
   the repair without changing your branch.
+  If a repair check stops during testing, Discover shows the package failures
+  Go confirmed and keeps the saved output. Approval stays unavailable until
+  both checks finish.
 - **Service boundary exceptions:** When baseline tests or an approved test
   repair pass on a commit whose committed `gen/highbay_imports.json` reports
   existing service-source violations, Discover pauses before waking the
@@ -144,8 +147,8 @@ observed repository class, module path, commit, and any readiness findings:
   **Migrate boundaries first** to keep your feature request queued while the
   Architect opens a separate migration change for your review. Discover offers
   it only when every finding is in a file a designed service owns; otherwise it
-  names the first file without an owner and how to fix it. Or choose
-  **Leave existing as is and start design** to keep only those exact reviewed
+  says how many files no service owns and how to make a migration possible. Or
+  choose **Leave existing as is and start design** to keep only those exact reviewed
   service-source occurrences (`N boundary exceptions kept` on **Your request**)
   while Highbay blocks new or moved imports, edits to files refused as a whole
   by location, and client signature, external mock, missing-client, or local
