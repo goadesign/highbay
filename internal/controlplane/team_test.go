@@ -94,6 +94,13 @@ type teamServiceFixture struct {
 	validateChoices func(context.Context) error
 	// recordProgress lets tests observe ReportProgress forwarding.
 	recordProgress func(role, callerID string, progress *genhighbay.TeamRoleProgress, work *BuildWork)
+	// reportedTerminal is the terminal address the last accepted report
+	// named, as ReportProgress forwarded it from the caller's principal.
+	reportedTerminal string
+	// replacedProgram, when set, is a program whose reports the fixture
+	// refuses and whose steps it does not publish, as the project server
+	// does for a session another one replaced.
+	replacedProgram string
 }
 
 const (
@@ -323,7 +330,8 @@ func (f *teamServiceFixture) PrepareAgentChoices(
 func fixtureTeamMessage(text string) *genhighbay.TeamMessage {
 	return &genhighbay.TeamMessage{
 		ID: fixtureTeamChannel + ":1", Target: fixtureTeamChannel, Seq: 1,
-		Sender: "you", SenderRole: "you", Text: text, Mentions: []*genhighbay.TeamMessageMention{}, SentAtMs: 1,
+		Sender: "you", SenderRole: "you", Text: text, Mentions: []*genhighbay.TeamMessageMention{},
+		Recipient: genhighbay.NewMessageRecipientNone(&genhighbay.NoRecipient{}), SentAtMs: 1,
 	}
 }
 
@@ -638,7 +646,12 @@ func (f *teamServiceFixture) BindAssignments(read AssignmentReader) {
 }
 
 // RecordRoleActivity updates the fixture's role snapshot after a work step.
-func (f *teamServiceFixture) RecordRoleActivity(role, callerID, changeID, activity string, _ *BuildIdentity) func(bool, string, string) {
+func (f *teamServiceFixture) RecordRoleActivity(
+	role, callerID, program, changeID, activity string, _ *BuildIdentity,
+) func(bool, string, string) {
+	if f.replacedProgram != "" && program == f.replacedProgram {
+		return nil
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i, state := range f.snapshot.Roles {
@@ -685,9 +698,13 @@ func (f *teamServiceFixture) RecordRoleActivity(role, callerID, changeID, activi
 
 // RecordRoleProgress stores the latest reported progress on the matching fixture role.
 func (f *teamServiceFixture) RecordRoleProgress(
-	role, callerID string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
+	role, callerID, program, terminal string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
 ) error {
+	if f.replacedProgram != "" && program == f.replacedProgram {
+		return genhighbay.MakeArchitectReplaced(errors.New("another session now runs the Architect"))
+	}
 	f.mu.Lock()
+	f.reportedTerminal = terminal
 	progress.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 	cb := f.recordProgress
 	for i, state := range f.snapshot.Roles {

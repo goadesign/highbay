@@ -23,6 +23,12 @@ type AttachGuideRequestBody struct {
 	Client *string `form:"client,omitempty" json:"client,omitempty" xml:"client,omitempty"`
 	// Invoking process and ancestor OS process IDs.
 	AncestorPids []int `form:"ancestor_pids,omitempty" json:"ancestor_pids,omitempty" xml:"ancestor_pids,omitempty"`
+	// Identifies the invoking coding-agent program. highbay stdio chooses one
+	// value per process and sends it on its attach_guide call and on every call it
+	// relays. A session attaches once: after the project server restarts, it
+	// reconnects under the same value without attaching. A new value is a new
+	// program and ends the Architect's last report as current work.
+	ProgramID string `form:"program_id" json:"program_id" xml:"program_id"`
 }
 
 // StopForUpgradeRequestBody is the type of the "project" service
@@ -763,9 +769,10 @@ type RoleStatusResponseBody struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int `form:"channel_read_seq,omitempty" json:"channel_read_seq,omitempty" xml:"channel_read_seq,omitempty"`
-	// Last checklist for this role's current work. A Builder or Tester can wait
-	// between turns with a checklist. The state field still describes the
-	// terminal's current activity.
+	// Last checklist this role's program reported, present only while Highbay sees
+	// the role working, or waiting between turns of the build assignment the
+	// checklist belongs to. Activity shows any other report as the role's dated
+	// last report. The state field still describes the terminal's current activity.
 	Progress *TeamRoleProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -852,6 +859,7 @@ func NewAttachGuideRequestBody(p *project.AttachGuidePayload) *AttachGuideReques
 	body := &AttachGuideRequestBody{
 		HcTerminalID: p.HcTerminalID,
 		Client:       p.Client,
+		ProgramID:    p.ProgramID,
 	}
 	if p.AncestorPids != nil {
 		body.AncestorPids = make([]int, len(p.AncestorPids))

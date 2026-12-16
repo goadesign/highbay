@@ -124,9 +124,9 @@ func (events *repairTestEvents) record(line []byte) {
 	events.invalid = events.nameBytes > maxRepairTestNameBytes
 }
 
-// outcome requires a complete set of package verdicts consistent with the
-// process exit. A setup failure does not authorize landing a candidate.
-func (events *repairTestEvents) outcome(opID string, passed bool) repairTestOutcome {
+// outcome records confirmed package failures even when the test command was
+// stopped. A verdict requires a complete stream consistent with the process exit.
+func (events *repairTestEvents) outcome(opID string, passed bool, stopped error) repairTestOutcome {
 	check := genhighbay.RepairCheck{
 		OpID: opID, State: "passed", FailedPackages: []*genhighbay.TestPackageFailure{},
 		BuildFailedPackages: []string{},
@@ -150,6 +150,9 @@ func (events *repairTestEvents) outcome(opID string, passed bool) repairTestOutc
 	}
 	failed := len(check.FailedPackages) > 0 || len(check.BuildFailedPackages) > 0
 	switch {
+	case stopped != nil:
+		check.State = "interrupted"
+		check.Message = new("The check stopped before Go reported a complete test verdict. Read the saved output.")
 	case !complete || failed == passed:
 		check.State = "setup_failed"
 		check.Message = new("Go did not report a complete test verdict. Read the check output and run the check again.")

@@ -580,10 +580,11 @@ func (u *AdoptionService) UnmarshalJSON(data []byte) error {
 
 // AgentActivityState holds exactly one of its branch values.
 type AgentActivityState struct {
-	kind    AgentActivityStateKind
-	current *CurrentAgentActivity
-	idle    *IdleAgentActivity
-	stopped *StoppedAgentActivity
+	kind     AgentActivityStateKind
+	current  *CurrentAgentActivity
+	idle     *IdleAgentActivity
+	reported *ReportedAgentActivity
+	stopped  *StoppedAgentActivity
 }
 
 // AgentActivityStateKind records which AgentActivityState branch is selected.
@@ -594,6 +595,8 @@ const (
 	AgentActivityStateKindCurrent AgentActivityStateKind = "current"
 	// AgentActivityStateKindIdle identifies the idle branch.
 	AgentActivityStateKindIdle AgentActivityStateKind = "idle"
+	// AgentActivityStateKindReported identifies the reported branch.
+	AgentActivityStateKindReported AgentActivityStateKind = "reported"
 	// AgentActivityStateKindStopped identifies the stopped branch.
 	AgentActivityStateKindStopped AgentActivityStateKind = "stopped"
 )
@@ -651,6 +654,30 @@ func (u *AgentActivityState) SetIdle(v *IdleAgentActivity) {
 	}
 }
 
+// NewAgentActivityStateReported constructs AgentActivityState with the reported branch set.
+func NewAgentActivityStateReported(v *ReportedAgentActivity) AgentActivityState {
+	return AgentActivityState{
+		kind:     AgentActivityStateKindReported,
+		reported: v,
+	}
+}
+
+// AsReported returns the value when the reported branch is selected.
+func (u AgentActivityState) AsReported() (_ *ReportedAgentActivity, ok bool) {
+	if u.kind != AgentActivityStateKindReported {
+		return
+	}
+	return u.reported, true
+}
+
+// SetReported selects the reported branch and stores v.
+func (u *AgentActivityState) SetReported(v *ReportedAgentActivity) {
+	*u = AgentActivityState{
+		kind:     AgentActivityStateKindReported,
+		reported: v,
+	}
+}
+
 // NewAgentActivityStateStopped constructs AgentActivityState with the stopped branch set.
 func NewAgentActivityStateStopped(v *StoppedAgentActivity) AgentActivityState {
 	return AgentActivityState{
@@ -689,6 +716,7 @@ func (u AgentActivityState) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(AgentActivityStateKindCurrent),
 			string(AgentActivityStateKindIdle),
+			string(AgentActivityStateKindReported),
 			string(AgentActivityStateKindStopped),
 		})
 	case AgentActivityStateKindCurrent:
@@ -701,6 +729,11 @@ func (u AgentActivityState) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "AgentActivityState")
 		}
 		return u.idle, nil
+	case AgentActivityStateKindReported:
+		if u.reported == nil {
+			return nil, goa.MissingFieldError("value", "AgentActivityState")
+		}
+		return u.reported, nil
 	case AgentActivityStateKindStopped:
 		if u.stopped == nil {
 			return nil, goa.MissingFieldError("value", "AgentActivityState")
@@ -710,6 +743,7 @@ func (u AgentActivityState) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(AgentActivityStateKindCurrent),
 			string(AgentActivityStateKindIdle),
+			string(AgentActivityStateKindReported),
 			string(AgentActivityStateKindStopped),
 		})
 	}
@@ -758,6 +792,12 @@ func (u *AgentActivityState) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetIdle(v)
+	case string(AgentActivityStateKindReported):
+		var v *ReportedAgentActivity
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReported(v)
 	case string(AgentActivityStateKindStopped):
 		var v *StoppedAgentActivity
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -771,6 +811,7 @@ func (u *AgentActivityState) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(AgentActivityStateKindCurrent),
 			string(AgentActivityStateKindIdle),
+			string(AgentActivityStateKindReported),
 			string(AgentActivityStateKindStopped),
 		})
 	}
@@ -6140,6 +6181,202 @@ func (u *MergeableTestSuite) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("source", raw.Type, []any{
 			string(MergeableTestSuiteKindEvaluator),
 			string(MergeableTestSuiteKindWrittenTests),
+		})
+	}
+	return nil
+}
+
+// MessageRecipient holds exactly one of its branch values.
+type MessageRecipient struct {
+	kind    MessageRecipientKind
+	one     MessageRecipientBranchOne
+	several *SeveralRecipients
+	none    *NoRecipient
+}
+
+// MessageRecipientKind records which MessageRecipient branch is selected.
+type MessageRecipientKind string
+
+const (
+	// MessageRecipientKindOne identifies the one branch.
+	MessageRecipientKindOne MessageRecipientKind = "one"
+	// MessageRecipientKindSeveral identifies the several branch.
+	MessageRecipientKindSeveral MessageRecipientKind = "several"
+	// MessageRecipientKindNone identifies the none branch.
+	MessageRecipientKindNone MessageRecipientKind = "none"
+)
+
+// Kind returns the selected branch.
+func (u MessageRecipient) Kind() MessageRecipientKind {
+	return u.kind
+}
+
+// NewMessageRecipientOne constructs MessageRecipient with the one branch set.
+func NewMessageRecipientOne(v MessageRecipientBranchOne) MessageRecipient {
+	return MessageRecipient{
+		kind: MessageRecipientKindOne,
+		one:  v,
+	}
+}
+
+// AsOne returns the value when the one branch is selected.
+func (u MessageRecipient) AsOne() (_ MessageRecipientBranchOne, ok bool) {
+	if u.kind != MessageRecipientKindOne {
+		return
+	}
+	return u.one, true
+}
+
+// SetOne selects the one branch and stores v.
+func (u *MessageRecipient) SetOne(v MessageRecipientBranchOne) {
+	*u = MessageRecipient{
+		kind: MessageRecipientKindOne,
+		one:  v,
+	}
+}
+
+// NewMessageRecipientSeveral constructs MessageRecipient with the several branch set.
+func NewMessageRecipientSeveral(v *SeveralRecipients) MessageRecipient {
+	return MessageRecipient{
+		kind:    MessageRecipientKindSeveral,
+		several: v,
+	}
+}
+
+// AsSeveral returns the value when the several branch is selected.
+func (u MessageRecipient) AsSeveral() (_ *SeveralRecipients, ok bool) {
+	if u.kind != MessageRecipientKindSeveral {
+		return
+	}
+	return u.several, true
+}
+
+// SetSeveral selects the several branch and stores v.
+func (u *MessageRecipient) SetSeveral(v *SeveralRecipients) {
+	*u = MessageRecipient{
+		kind:    MessageRecipientKindSeveral,
+		several: v,
+	}
+}
+
+// NewMessageRecipientNone constructs MessageRecipient with the none branch set.
+func NewMessageRecipientNone(v *NoRecipient) MessageRecipient {
+	return MessageRecipient{
+		kind: MessageRecipientKindNone,
+		none: v,
+	}
+}
+
+// AsNone returns the value when the none branch is selected.
+func (u MessageRecipient) AsNone() (_ *NoRecipient, ok bool) {
+	if u.kind != MessageRecipientKindNone {
+		return
+	}
+	return u.none, true
+}
+
+// SetNone selects the none branch and stores v.
+func (u *MessageRecipient) SetNone(v *NoRecipient) {
+	*u = MessageRecipient{
+		kind: MessageRecipientKindNone,
+		none: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u MessageRecipient) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u MessageRecipient) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(MessageRecipientKindOne),
+			string(MessageRecipientKindSeveral),
+			string(MessageRecipientKindNone),
+		})
+	case MessageRecipientKindOne:
+		return u.one, nil
+	case MessageRecipientKindSeveral:
+		if u.several == nil {
+			return nil, goa.MissingFieldError("value", "MessageRecipient")
+		}
+		return u.several, nil
+	case MessageRecipientKindNone:
+		if u.none == nil {
+			return nil, goa.MissingFieldError("value", "MessageRecipient")
+		}
+		return u.none, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(MessageRecipientKindOne),
+			string(MessageRecipientKindSeveral),
+			string(MessageRecipientKindNone),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u MessageRecipient) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *MessageRecipient) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "MessageRecipient")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(MessageRecipientKindOne):
+		var v MessageRecipientBranchOne
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOne(v)
+	case string(MessageRecipientKindSeveral):
+		var v *SeveralRecipients
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSeveral(v)
+	case string(MessageRecipientKindNone):
+		var v *NoRecipient
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNone(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "MessageRecipient")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(MessageRecipientKindOne),
+			string(MessageRecipientKindSeveral),
+			string(MessageRecipientKindNone),
 		})
 	}
 	return nil

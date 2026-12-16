@@ -1177,6 +1177,7 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 			Target:     fixtureTeamChannel,
 			Text:       "Finished the initial schema migration slice.",
 			Mentions:   []*genhighbay.TeamMessageMention{},
+			Recipient:  genhighbay.NewMessageRecipientNone(&genhighbay.NoRecipient{}),
 			SentAtMs:   1_700_000_000_000,
 		},
 		{
@@ -1187,6 +1188,7 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 			Target:     fixtureTeamChannel,
 			Text:       "Drafted **checkout rollback** flows and C4 boundaries.\n\nThe responder sees the approval step.",
 			Mentions:   []*genhighbay.TeamMessageMention{},
+			Recipient:  genhighbay.NewMessageRecipientNone(&genhighbay.NoRecipient{}),
 			SentAtMs:   1_700_000_001_000,
 		},
 		{
@@ -1197,6 +1199,7 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 			Target:     fixtureTeamChannel,
 			Text:       "Should **Sev-1 canary** rollbacks require responder sign-off?\n\n- Option A: always require on-call approval.\n- Option B: auto-rollback canaries under 5 minutes.",
 			Mentions:   []*genhighbay.TeamMessageMention{},
+			Recipient:  genhighbay.NewMessageRecipientNone(&genhighbay.NoRecipient{}),
 			SentAtMs:   1_700_000_002_000,
 		},
 	}

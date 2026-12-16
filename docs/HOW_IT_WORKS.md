@@ -130,6 +130,9 @@ observed repository class, module path, commit, and any readiness findings:
   a fast-forward merge onto your local branch (requiring explicit confirmation
   whenever tests or fixtures changed or original tests did not pass) or discard
   the repair without changing your branch.
+  If a repair check stops during testing, Discover shows the package failures
+  Go confirmed and keeps the saved output. Approval stays unavailable until
+  both checks finish.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
 saves your request and returns the current setup state. Finish any baseline
@@ -191,8 +194,11 @@ The submitted request shows whether the Architect has opened it and what they
 are doing. Open **Design** to see the Architect’s checklist while the proposal
 takes shape. **Activity** shows work happening elsewhere. It keeps your
 place as agents report progress and points to arrivals outside the visible
-rows. An agent who is waiting keeps their current checklist under **Between
-steps**. When an agent stops, their last report shows the saved step and time.
+rows. An agent who is waiting between turns of their build assignment keeps
+their checklist under **Between steps**. Any other agent Highbay does not see
+working shows their checklist under **Last report** and the report's time,
+so an earlier report never looks like work in progress. When an agent stops,
+their last report shows the saved step and time.
 It stays available after you reopen the project. The panel links to live
 terminals and recent posts in **Project channel**.
 If the Architect stops before opening a saved request, use

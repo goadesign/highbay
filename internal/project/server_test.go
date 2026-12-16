@@ -328,7 +328,8 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 					{http.MethodPost, "/project/stop", ""},
 					{http.MethodPost, "/project/stop-for-upgrade", `{"build":"0000000000000000000000000000000000000000000000000000000000000000"}`},
 					{http.MethodPost, "/project/team", ""},
-					{http.MethodPost, "/project/attach-guide", `{}`},
+					// A valid body, so the refusal comes from the caller's role.
+					{http.MethodPost, "/project/attach-guide", `{"program_id":"` + attachingProgram + `"}`},
 					{http.MethodGet, "/project/status", ""},
 					{http.MethodPost, "/project/browser-link", ""},
 				} {
@@ -412,7 +413,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 		})
 	}
 	// The page can read an attached Guide even when the user has saved no launch choice.
-	attached, err := client.AttachGuide(t.Context(), &genproject.AttachGuidePayload{Client: new("claude")})
+	attached, err := client.AttachGuide(t.Context(), &genproject.AttachGuidePayload{ProgramID: attachingProgram, Client: new("claude")})
 	require.NoError(t, err)
 	teamTransport := genhighbayclient.NewClient(
 		"http", state.Address(), headerDoer{client: api.Client(), token: session.Session, browser: true},

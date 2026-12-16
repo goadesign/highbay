@@ -211,6 +211,13 @@ approved version. The browser's **Update & Restart** button also targets
 the displayed release. The page waits for the restarted server and offers
 **Reload** when new assets are ready. You can finish editing before reloading.
 
+A coding agent that you connected to Highbay yourself, rather than one
+Highbay started, keeps its Highbay connection across the update. When that
+connection began before Highbay required [`program_id`](#attach_guide), the
+agent's next Highbay call can fail with *`"program_id" is missing from
+body`*. Reconnect the agent's `highbay` MCP server, or restart the agent,
+once. Agents that Highbay started are not affected.
+
 <a id="hbay-setup--global"></a>
 ### `highbay setup -global`
 
@@ -1296,6 +1303,8 @@ recorded output. Returns `conflict` (`409`) if `HEAD` moved or another baseline
 check is already running, `unprocessable` (`422`) when repository blockers must
 be resolved first, `not_implemented` (`501`) when no check runner is configured,
 or `unavailable` (`503`) during shutdown.
+If setup fails because Docker cannot fetch a private module, see
+[Using a local Go module proxy](#local-go-proxy).
 
 #### `start_test_repair`
 
@@ -1636,12 +1645,22 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   change, exact build target, or verification run, in that order. Subjects of
   the same kind follow ID order. Each subject lists agents in team order,
   followed by saved Design updates in queue order and Highbay operations.
-  An agent's `state` is `current` or `stopped`. A stopped state has a
-  `last_report` with `reported` or `none`. A report carries the saved
-  headline, checklist, timestamp, and its original subject. The page labels
-  a report from an earlier build assignment as past work. Passing
-  results that need your review appear in `waiting`. While Highbay evaluates
-  the workspace draft, `evaluating_design` appears on the active open proposal.
+  An agent's `state` is `current`, `idle` (only its completed milestone rows
+  remain), `reported`, or `stopped`. A `reported` state carries the
+  `last_report` of a running role that Highbay does not see working. It
+  stays until Highbay starts a new program for the role or the role's build
+  assignment changes; a later turn of the same program does not end it, and
+  that program's next report replaces it. A stopped state has a
+  `last_report` with `reported` or `none`. A
+  report carries the saved headline, checklist, timestamp, and its original
+  subject. A build report's `assignment` is `current`, `earlier` when Highbay
+  has read that the role's assignment changed or its build ended, or
+  `unknown` while Highbay has not read the build's assignments. The page
+  labels only an `earlier` report as past work. While the assignments are
+  unread, a Builder's or Tester's report on the build this page shows stays
+  with that build. Passing results that need your review appear in `waiting`. While
+  Highbay evaluates the workspace draft, `evaluating_design` appears on the
+  active open proposal.
   A change in activity can wake the browser through `wait_for_changes`.
 - `has_current_design` is `true` when the project has at least one merged
   change or a committed Goa Golden Path repository design readable under
@@ -2406,7 +2425,7 @@ proposal and its saved revision.
 
 | Refusal | When |
 | --- | --- |
-| `unprocessable` (`422`) | The project folder has no `go.mod` or was replaced; a draft file is not valid UTF-8 or cannot be parsed as Go; a Go file imports a package of the project that the draft does not hold (`…: imports <package>, which the draft does not hold: of the project's packages, a design imports only those under design/, services/*/design/ or diagram/, outside hidden, vendor and testdata folders and nested modules`); or `.highbay-draft` is a link or a file, not a folder. |
+| `unprocessable` (`422`) | The project folder has no `go.mod` or was replaced, a draft file is not valid UTF-8 or cannot be parsed as Go, or `.highbay-draft` is a link or a file. |
 | `not_implemented` (`501`) | Starting the draft would create the adopted project's first `eval/` module, and the running Highbay has no exact published version to pin. Follow the [starter generation recovery](#init_project), then call `refresh_story` again. |
 | `unavailable` (`503`) | The server is stopping. |
 
@@ -2724,7 +2743,8 @@ the files (leaving out `.git` and `.highbay*`, never following a link) into a
 private folder, then runs the module in two Linux containers from
 `golang:1.27.3`: first preparing dependencies with your `GOPROXY`,
 `GOSUMDB`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB` and `GOINSECURE` and no
-credentials, then testing with no network. Dependency preparation omits package
+credentials, then testing with no network. You can supply private dependencies
+through a [local Go module proxy](#local-go-proxy). Dependency preparation omits package
 names so they cannot displace Go's errors from the failure message. A helper
 process, `highbay check-run`, owns the containers on the server's lifetime and
 finishes removing them even when the caller disconnects or the server stops.
@@ -2742,6 +2762,13 @@ notice in Project channel. `message` (at most 16 KiB) names the first failure; r
 [`read_check_output`](#read_check_output). When the message says `go.sum` needs
 entries or `go.mod` needs an update, call
 [`update_dependencies`](#update_dependencies).
+
+In Docker check output, `/src` names the private copy. For example, a
+Builder checking `services/shop` in a larger checkout sees
+`/src/services/shop`. A baseline check copies only the selected module, so
+it runs at `/src`. Test Repair compares the original test packages in
+`/src/base` with those in `/src/hybrid`, where it runs the original tests
+against the proposed production code.
 
 <a id="check_project-on-a-slice"></a>
 
@@ -2810,21 +2837,76 @@ retained cache directory. Projects keep separate caches.
 | `no_build` (`409`), `assignment_unread` (`409`), `copy_off_branch` (`409`), `working_folder_missing` (`409`), `working_copy_busy` (`409`) | As for `generate_code`. |
 | `conflict` (`409`) | On a system's build: every slice assigned to this Builder's slot is already verified at the current base generation (Highbay starts verification when the sibling slices and tests are ready); for `update_dependencies`, also when the open build or the shared base changed while dependencies were resolved (read the current assignment, then retry). |
 | `unprocessable` (`422`) | The Builder's working folder has no Go module. |
-| `unavailable` (`503`) | `docker` is missing, the engine does not answer or is not local, or the image cannot be pulled. Start Docker and call again: the server looks Docker up on every call. An engine other than the default needs `DOCKER_HOST` or the Docker context in the server's environment. |
+| `unavailable` (`503`) | A [local Go module proxy](#local-go-proxy) cannot be mounted safely, or Docker is missing, unreachable, remote or unable to pull the image. Correct the proxy directory or start Docker and call again. The server looks Docker up on every call. An engine other than the default needs `DOCKER_HOST` or the Docker context in the server's environment. |
 | An error naming a path or a container | The files changed while they were copied, or a container's removal could not be confirmed (`docker rm -f <name>`). The server checks again at every stop and start. |
+
+<a id="local-go-proxy"></a>
+
+#### Using a local Go module proxy
+
+If a baseline check, Test Repair, `check_project` or `update_dependencies`
+cannot fetch a private dependency directly, you can give Docker a local
+directory of approved modules. Highbay reads the Go settings from the shell
+that starts the project server. It does not forward your Git credentials.
+Local file proxies require [Docker CLI 25.0 or later](https://docs.docker.com/engine/release-notes/25.0/#2500)
+for the `bind-recursive=disabled` mount option.
+
+1. Prepare a dedicated directory in the
+   [Go module proxy format](https://go.dev/ref/mod#goproxy-protocol).
+   Include the required versions and their `.info`, `.mod` and `.zip` files,
+   plus version lists for version queries. With only a file proxy, include
+   public dependencies and any required toolchains too.
+2. Use a physical directory you own with mode `0700` or `0500`, outside the
+   project, Highbay's private state and check directories. Use an absolute
+   path without symlinks that your local Docker engine can mount. Keep it
+   stable during checks. Dependency commands can read the **entire directory**
+   through a read-only mount that excludes nested mounts. Never point it at
+   your home, a checkout, a general Go cache or a directory with credentials.
+   Tests and test inventory commands cannot see this mount.
+3. Save any work in Highbay-managed terminals. In the project folder,
+   [stop the project server](#highbay-and-highbay-stop) and start it from
+   the configured shell. Replace the path and module prefix in this example.
+
+   ```sh
+   highbay stop
+   export GOPROXY=file:///srv/approved-go-modules
+   export GOPRIVATE=example.test
+   export GONOPROXY=none
+   export GONOSUMDB=example.test
+   highbay
+   ```
+
+   `GOPRIVATE` normally makes Go bypass proxies for matching modules.
+   `GONOPROXY=none` sends them through the configured proxy instead.
+   Keep `GONOSUMDB` limited to private prefixes so public modules retain
+   checksum database verification. Preserve any other private prefixes you use.
+4. Retry the same check or resume Test Repair. To stop sharing the directory,
+   restore your previous Go settings and restart the project server.
+   Modules already downloaded stay in this project's private cache.
+
+Use a `file:///` URL without a host, credentials, query or fragment. Encode
+commas and pipes in a path as `%2C` and `%7C`. The server can start even if a
+directory is unavailable. Before Go runs, Highbay checks every file entry up
+to the first `off` or `direct`. An invalid entry stops dependency setup even
+with a fallback. Correct the directory and retry, or change `GOPROXY` and
+restart the server.
+
+Once setup succeeds, Go tries proxies in order. A comma allows fallback for
+a missing module and a pipe allows it on any error. **A fallback can send private module
+names to the next server.** Use only endpoints allowed to see those names.
 
 <a id="import-check"></a>
 
 #### The import check
 
-In a system, each service reaches another only through the client package
-that generation writes for their C4 relationship. Highbay checks this on
-every slice's `check_project` (that service's code) and before every
-verification and live start of a build (all services), against the base
-commit's `gen/highbay_imports.json`. Each rule produces a finding that names
-the package and file:
+In a system, each service calls another through the client package that
+generation writes for their C4 relationship. Each slice's `check_project`
+checks imports across all services and client types and mocks for the
+assigned service. Before verification or live start of a build, Highbay
+checks all services and clients. It uses the base commit's
+`gen/highbay_imports.json` to identify the packages each service can import.
 
-| Code under `services/<svc>/` that | Finding |
+| Service code that | Finding |
 | --- | --- |
 | Belongs to no service of the design | `package belongs to a service absent from the system design` |
 | Sits directly in `clients/` | `client source must belong to a declared client package` |
@@ -2833,12 +2915,38 @@ the package and file:
 | Imports another service's packages | `imports <package> from another service. Call it through services/<svc>/clients` |
 | Imports a design package (`design/`, `diagram/`, `services/*/design/`) outside design code | `imports authored design package <package>. Runtime code uses the generated contract` |
 | Imports generated code outside the service's own contract and its shared types (the service's `cmd/<svc>` and its generated clients may) | `imports generated package <package> outside this service's contract. Use a declared client` |
-| Imports any other package of the module outside the service | `imports module package <package> outside this service's directory and generated contract` |
+| Imports another main-module package outside the service that does not qualify for [shared constants](#shared-constants), except in a project-owned command | `imports module package <package> outside this service's directory and generated contract` |
 | Imports a service, design or generated package from a `testdata`, `vendor`, hidden or `_`-prefixed folder | `imports <package> from a directory intended for fixtures or ignored source` |
 | Imports `goa.design/pulse` directly (outside the generated wiring) | `imports <package> directly. Use the service's generated Pulse client` |
 | Has a client whose exported signatures use generated types | `exposes generated type <type>. Define the client-facing type in this package` |
 | Has an external client's mock that no longer matches its `client.go` | `external client mock is outdated. Run generate_code before checking again` |
 | Declares a client whose package is missing | `declared client package is missing` |
+
+##### Shared constants
+
+A service's design, implementation and tests can import the same package of
+enum values or other constants. For example, define `type Status string` and
+`const Ready Status = "ready"` in `internal/status`. Both the design and the
+service can use `status.Ready`. The package name has no special meaning.
+
+Keep the package in the main module, outside service and command directories,
+`design/`, `diagram/`, `gen/`, `eval/`, nested modules and replacements.
+Highbay excludes hidden, `_`-prefixed, `vendor` and `testdata` directories.
+
+The package must declare at least one named constant. It can also define
+scalar types and aliases (strings, numbers and booleans) and functions that
+test one scalar value and return `bool`. A method's receiver counts as that
+value. These tests can use comparisons, boolean expressions, scalar
+conversions, `if`, `switch` and `return`. The only allowed import is
+`strings` for `HasPrefix`, `HasSuffix`, `Contains`, `ContainsAny`,
+`ContainsRune` or `EqualFold`.
+
+Highbay checks every production file, including files selected by other
+platforms or build tags. It skips the shared package's `*_test.go` files.
+Package variables, `init` functions, native code or other helpers disqualify
+the package. If a directory in the package path or a build input is a symbolic
+link, or if a Go file fails to parse, Highbay stops inspection and names the
+path to fix.
 
 #### `update_dependencies`
 
@@ -4097,7 +4205,13 @@ read.
 
 Once a live terminal finishes starting, a missing agent status appears as
 `unknown` (Status unavailable in the browser). Highbay still shows `working`
-or `waiting` when it observes current work or an agent waiting for messages.
+while a Highbay operation the role called is pending, and `waiting` when the
+agent's own Chorus watch holds its terminal or the open build needs nothing
+from a Skeptic, Builder or Tester. A Chorus watch running in the background
+can coexist with a turn, so it shows no wait. A report or a finished
+operation says what the agent did, not what it does now, so neither shows
+`working`. Activity shows such a role's last report as **Last report** with
+its time, step and checklist.
 
 | Role field | Values |
 | --- | --- |
@@ -4117,7 +4231,7 @@ or `waiting` when it observes current work or an agent waiting for messages.
 | `activity_since` | UTC time when Highbay started the operation described by `activity`, when known. |
 | `observed_activity` | Short terminal status or foreground process name while the role is working, when the terminal provides displayable activity. |
 | `channel_read_seq` | Highest project-channel message sequence number Chorus reports this role has read, when known. |
-| `progress` | Latest checklist reported by this role via [`report_progress`](#report_progress). A Builder or Tester keeps the checklist between turns for the same assignment. |
+| `progress` | Latest checklist reported via [`report_progress`](#report_progress) by the program now running for this role, while the role is `working`, or `waiting` between turns of the build assignment the checklist belongs to. A new program, including one started in the same terminal, starts without it. A report accepted while Highbay could not tell which program made it never appears here. Activity shows any other report as the role's **Last report**. |
 
 ### `get_team_conversation`
 
@@ -4126,8 +4240,16 @@ connection status, chronological channel and user direct messages, and
 its optional pin. Every message includes its sender, sender role, target,
 sequence within the target, text, and timestamp in Unix milliseconds.
 A reply includes `reply_to`, the original message's sequence in the same
-target. New messages, answers to person questions, and silent question
-dismissals advance `wait_for_changes`.
+target. `recipient` says whom the message addresses, the way Chorus wakes
+its readers: in the channel, every handle its text mentions, everyone for
+`@all`, and the author of the message it replies to, even after that
+message is no longer retained; in a direct-message thread, its owner. The
+sender, you, and Highbay's own senders do not count. `recipient` is `one`
+with that handle, `several`, or `none`. For example, `@all please review
+this with @Skeptic` addresses `several`, and so does a reply to the
+Builder that names the Skeptic. The page shows whether a message was read
+only for a message with `one` recipient. New messages, answers to person
+questions, and silent question dismissals advance `wait_for_changes`.
 
 ### `send_team_message`
 
@@ -4325,13 +4447,15 @@ Highbay derives the calling role and Chorus handle from authentication,
 validates or derives `change_id` from the caller's work, and saves the last
 accepted report for this registration. A later report replaces it. If the
 write fails, callers receive a server error and can retry. The previous
-report remains available.
+report remains available. A report from an Architect session that another
+session replaced is refused; see [`attach_guide`](#attach_guide).
 
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | The supplied `change_id` does not match a saved Change Card or brief owned by this caller. |
 | `unprocessable` (`422`) | The supplied `change_id` is not part of this worker's active build. |
 | `team_unavailable` (`503`) | The project team is not configured to accept agent progress updates. |
+| `architect_replaced` (`409`) | The caller's session does not run the Architect: another coding session attached after it, Highbay started the Architect, or the session's attach never reached the project server. Highbay saves nothing; the work continues in the session that runs the Architect. |
 
 ### `ask_person`
 
@@ -4406,7 +4530,25 @@ server's management client. The call only reads project team metadata.
 
 `POST /project/attach-guide` registers an existing coding session as the
 Architect. Send its `client`, `hc_terminal_id`, and `ancestor_pids` when the
-client provides them from a direct Herdr Core session. Highbay matches a
+client provides them from a direct Herdr Core session. Every call also sends
+`program_id`, 32 lowercase hexadecimal characters that `highbay stdio`
+chooses once per process. A session attaches once and keeps the Architect's
+last report: after the project server restarts, `highbay stdio` reconnects it
+under the same `program_id` without attaching. It sends `attach_guide` again
+only after the server refused it. When the answer is lost after the request
+was sent, the server may have saved the attach, so `highbay stdio` connects
+the session as the project's Architect under its `program_id` without
+attaching; its reports count only if that attach was saved and no session
+attached since. Another value is a new program: the last report then stops
+describing current work. `highbay stdio` also sends its `program_id`
+with every call it relays, so the session the new program replaced, even one
+still connected or with a call in flight, can no longer report as the
+Architect ([`report_progress`](#report_progress) refuses it with
+`architect_replaced`), and Activity shows none of its work as the
+Architect's. When Highbay starts the Architect itself, an attached session is
+replaced the same way. A call without `program_id` is refused as
+invalid; it comes from a connection that began before an update (see
+[`highbay update`](#highbay-update)). Highbay matches a
 live local terminal to the project and registers `has_terminal: true`
 when it can label that terminal. The result also includes `team` and the
 Architect's `handle`. A coding session registered without a matching terminal
@@ -4774,13 +4916,14 @@ CI=true bash .github/scripts/test-root.sh cli-first </dev/null
 
 The [Docker checks](../.github/workflows/integration.yml) run three independent
 jobs on Ubuntu for trusted pushes, nightly and manual Docker runs. They verify
-dependency repair through one server, the three-service Studio journey, and
+dependency repair through one server, local Go proxy access during setup,
+the three-service Studio journey, and
 the container owner's execution and lifecycle contracts. Each keeps
 `-tags=e2e,docker`, race instrumentation and its own package alarm. To run the
 journey locally with a running Docker engine:
 
 ```sh
-go test -race -count=1 -timeout 40m -tags=e2e,docker -run '^TestCheckProjectRepairsDependenciesOnOneServer$' ./cmd/highbay </dev/null
+go test -race -count=1 -timeout 40m -tags=e2e,docker -run '^Test(CheckProjectRepairsDependenciesOnOneServer|CheckWithLocalModuleProxy)$' ./cmd/highbay ./internal/controlplane </dev/null
 ```
 
 ### Committed test module profiles
@@ -4818,10 +4961,10 @@ in this repository, run:
 ```sh
 GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.91.0 </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.3-0.20261215181638-7dcd1c518193 </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.3-0.20261216011714-2aafe7a4ce03 </dev/null
 GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.3-0.20261215181638-7dcd1c518193 </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.37.2-0.20261214233037-fa6fb2f7120b -require=goa.design/goa-ai@v0.92.3-0.20261216011714-2aafe7a4ce03 </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod download all </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod download all </dev/null
 ```

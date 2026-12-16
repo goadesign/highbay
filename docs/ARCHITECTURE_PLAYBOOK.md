@@ -442,12 +442,65 @@ the version that wakes waiting browsers. The workspace renders that
 selection in the activity panel.
 
 When an agent reports progress, the project server saves the accepted
-report with that role's managed-session record. A stopped role can show the
-report's original request or build assignment after the project server
-reopens. The project owns the report's file format and uses it to produce
-workspace responses. The agent's current phase and next step stay with the
-live session. The next accepted report replaces the saved report, and
-removing the registration removes it.
+report with that role's managed-session record, together with the program
+that made it: the address, process ID and turn of the role's one live Herdr
+Core terminal, or no terminal for an agent connected without one. A report
+that arrives while the server cannot see the terminals, or while two live
+terminals claim the role, names no program.
+
+The browser shows the report as the role's checklist only while the server
+sees the role working, or waiting between turns of the build assignment the
+report belongs to, and only while the program that made it runs in the
+role's terminal. A report by itself proves no work: a program that reports
+no status counts as working only while a Highbay operation it called is
+still pending, and as waiting while its own Chorus watch holds its
+terminal. Otherwise Activity shows the report as the role's **Last report**:
+its time, step and checklist, claiming neither that the agent still does
+that work nor that it stopped. Herdr Core gives a restarted program a new
+process ID, so after the server misses terminal events or reopens, it
+compares the terminal it sees now with the saved one, and a new program
+never shows an earlier program's report as its checklist.
+
+Two events end a running role's report, so Activity shows nothing in its
+place:
+
+- A managed launch, or an `attach_guide` whose `program_id` differs from
+  the session that attached last, saves that a new program is taking over.
+  This matters in the user's own shell, where the terminal and its process ID
+  stay the same. From then on only that program reports for the role:
+  `highbay stdio` sends its `program_id` with every call it relays, and the
+  project refuses a report from any other program with `architect_replaced`
+  and publishes none of its steps. The check runs under the lock the attach
+  or launch takes to save the new program, so a call already in flight from
+  the replaced session is refused too. The `program_id` only narrows what a
+  credential can do; it never grants anything. A managed launch that Herdr
+  Core refuses starts no program, so Highbay gives the role back the session
+  the launch replaced and that session's report, keeping any report that
+  arrived meanwhile. A session attaches once: after the project server
+  restarts, `highbay stdio` reconnects it under the same `program_id`
+  without attaching, so it keeps its report.
+- The role's build assignment changes.
+
+A later turn of the program that made the report does not end it: Herdr
+Core orders a terminal's turns but not a report against them, so the report
+becomes the role's **Last report** until that program reports again.
+
+A stopped role still shows the report with its original request or build
+assignment after the project server reopens. The project owns the report's
+file format and uses it to produce workspace responses. The next accepted
+report replaces the saved report, and removing the registration removes it.
+
+Herdr Core numbers the events it sends, but the numbers cannot place a
+report, which reaches the project server through a separate MCP call. The
+server therefore never orders a terminal update against a report. A wait or
+a wake, in either order and however late the server applies it, changes the
+role's state but never ends or revives a report. A report that arrives
+before the server applies a program's start or restart stays the role's
+last report, and the new program never gets it as its checklist. One limit
+remains: when a program that reports its status ends a turn and reports
+again before the server applies that turn's end, the server stops showing
+the newer report as the checklist too, and shows it as the role's **Last
+report** until the program reports again.
 
 The first browser message to the Architect starts the selected coding agent
 through Herdr Core when there is no active Architect. The server then posts the
@@ -1084,6 +1137,18 @@ caches and need no `BuildCacheDir`. Go's recorded download checks do not rehash
 extracted cached source, and Go's build cache trusts its compiled objects on
 disk. The read-only module mount preserves the dependency write boundary;
 neither cache confines other same-user host processes.
+
+The project server reads Go proxy and checksum settings outside the checkout.
+It sends the original checkout and storage paths to the helper through
+private stdin, even for checks of exported snapshots. The helper also protects
+its own private state, source, scratch and cache directories. It validates
+each active [local Go module proxy](REFERENCE.md#local-go-proxy) immediately
+before a dependency command. A refusal stops that command and leaves the
+server available. The helper mounts an approved directory read-only without
+nested mounts and rewrites the URL to its container path. This applies to
+baseline and Test Repair downloads, Studio package loading, dependency
+resolution and tidy. Offline tests and test inventory receive no proxy
+mount. Neither the model nor the durable operation record supplies the path.
 
 ### Project state cleanup
 

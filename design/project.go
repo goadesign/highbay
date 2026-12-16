@@ -159,6 +159,10 @@ var _ = Service("project", func() {
 			Attribute("hc_terminal_id", String, "Invoking local herdr-core terminal identity when present in the environment.", func() { MinLength(1) })
 			Attribute("client", String, "Invoking coding-agent client.", func() { Enum("claude", "codex", "antigravity", "cursor", "opencode") })
 			Attribute("ancestor_pids", ArrayOf(Int, func() { Minimum(1) }), "Invoking process and ancestor OS process IDs.", func() { MaxLength(64) })
+			Attribute("program_id", String, "Identifies the invoking coding-agent program. highbay stdio chooses one value per process and sends it on its attach_guide call and on every call it relays. A session attaches once: after the project server restarts, it reconnects under the same value without attaching. A new value is a new program and ends the Architect's last report as current work.", func() {
+				Pattern("^[0-9a-f]{32}$")
+			})
+			Required("program_id")
 		})
 		Result(func() {
 			Attribute("team", String, "Stable project team name.")

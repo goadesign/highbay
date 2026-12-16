@@ -727,14 +727,22 @@ func modelSettingsEndpoint(state *project.State) goa.Endpoint {
 // and highbay stdio's guide attachment share these errors, so a retry is worded "try
 // again", which is running highbay again for one and calling the tool again for the other.
 // Response status belongs to this invocation's Doer, including a changed-key retry.
+// A call whose request was sent but whose answer did not arrive, or a success
+// answer that could not be read, fails with an *unansweredCall: the server may
+// have applied it.
 func managementCall(
 	state *project.State,
 	client *http.Client,
 	endpoint func(goahttp.Doer) goa.Endpoint,
 ) goa.Endpoint {
-	return func(ctx context.Context, payload any) (any, error) {
+	return func(ctx context.Context, payload any) (result any, err error) {
 		doer := &managementDoer{state: state, client: client}
-		result, err := endpoint(doer)(ctx, payload)
+		defer func() {
+			if err != nil && doer.sent && (doer.lastStatus == 0 || doer.lastStatus/100 == 2) {
+				err = &unansweredCall{err: err}
+			}
+		}()
+		result, err = endpoint(doer)(ctx, payload)
 		if err == nil {
 			return result, nil
 		}
@@ -847,6 +855,17 @@ type managementDoer struct {
 	lastStatus int
 	// localErr retains a private-file failure without a peer-authored error wrapper.
 	localErr error
+	// sent reports that a request went to the transport, so the server may
+	// have received it.
+	sent bool
+}
+
+// unansweredCall is a management call that may have reached the project
+// server without its answer reaching this process: the connection failed or
+// timed out after the request was sent, or a success answer could not be
+// read. The server may have applied the call, or may still apply it.
+type unansweredCall struct {
+	err error
 }
 
 // Do reads authority before opening a fresh connection for this invocation.
@@ -858,6 +877,7 @@ func (d *managementDoer) Do(r *http.Request) (*http.Response, error) {
 	}
 	r.Header.Set("Authorization", "Bearer "+running.ManagementCredential)
 	d.lastStatus = 0
+	d.sent = true
 	response, err := d.client.Do(r)
 	if response != nil {
 		d.lastStatus = response.StatusCode
@@ -898,6 +918,16 @@ func (d *managementDoer) Do(r *http.Request) (*http.Response, error) {
 		return nil, managementConnectionError(r.Context(), err)
 	}
 	return response, err
+}
+
+// Error returns the call's error text.
+func (e *unansweredCall) Error() string {
+	return e.err.Error()
+}
+
+// Unwrap returns the call's error.
+func (e *unansweredCall) Unwrap() error {
+	return e.err
 }
 
 // managementConnectionError keeps malformed HTTP and transport diagnostics out of

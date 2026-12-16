@@ -75,11 +75,6 @@
   font-weight: 600;
 }
 
-.delivery-detail {
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .delivery-actions {
   display: flex;
   align-items: center;

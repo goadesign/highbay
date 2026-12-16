@@ -6,6 +6,7 @@ package controlplane
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -19,8 +20,9 @@ import (
 )
 
 // TestReportProgressDerivesCallerAndTrimsFields verifies that ReportProgress
-// forwards the authenticated role and CallerID (never trusting payload identity)
-// and normalizes headline, step titles, detail, and next_step.
+// forwards the authenticated role, CallerID, program and terminal (never
+// trusting payload identity), normalizes headline, step titles, detail, and
+// next_step, and returns the owner's architect_replaced refusal as it is.
 func TestReportProgressDerivesCallerAndTrimsFields(t *testing.T) {
 	t.Parallel()
 	var (
@@ -28,7 +30,7 @@ func TestReportProgressDerivesCallerAndTrimsFields(t *testing.T) {
 		gotCallerID string
 		gotProgress *genhighbay.TeamRoleProgress
 	)
-	team := &teamServiceFixture{}
+	team := &teamServiceFixture{replacedProgram: strings.Repeat("a", 32)}
 	team.recordProgress = func(role, callerID string, progress *genhighbay.TeamRoleProgress, _ *BuildWork) {
 		gotRole = role
 		gotCallerID = callerID
@@ -42,7 +44,8 @@ func TestReportProgressDerivesCallerAndTrimsFields(t *testing.T) {
 	detail := "  checking refund preconditions  "
 	next := "  run refresh_story  "
 	guideCtx := WithPrincipal(t.Context(), Principal{
-		ID: "alice@example.com", CallerID: "guide-1234", Kind: CallerGuide,
+		ID: "alice@example.com", CallerID: "guide-1234", Kind: CallerGuide, Program: strings.Repeat("b", 32),
+		Terminal: "w1:t2",
 	})
 	res, err := cp.ReportProgress(guideCtx, &genhighbay.ReportProgressPayload{
 		Stage:    "designing",
@@ -56,6 +59,7 @@ func TestReportProgressDerivesCallerAndTrimsFields(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "guide", gotRole)
 	assert.Equal(t, "guide-1234", gotCallerID)
+	assert.Equal(t, "w1:t2", team.reportedTerminal, "the owner decides whether this terminal proves anything")
 	require.NotNil(t, gotProgress)
 	assert.Equal(t, "Drafting refund flow", res.Headline)
 	require.NotNil(t, res.NextStep)
@@ -65,6 +69,14 @@ func TestReportProgressDerivesCallerAndTrimsFields(t *testing.T) {
 	require.NotNil(t, res.Steps[1].Detail)
 	assert.Equal(t, "checking refund preconditions", *res.Steps[1].Detail)
 	assert.NotEmpty(t, res.UpdatedAt)
+
+	replacedCtx := WithPrincipal(t.Context(), Principal{
+		ID: "alice@example.com", CallerID: "guide-1234", Kind: CallerGuide, Program: strings.Repeat("a", 32),
+	})
+	_, err = cp.ReportProgress(replacedCtx, &genhighbay.ReportProgressPayload{Stage: "designing", Headline: "Old work"})
+	var refusal *goa.ServiceError
+	require.ErrorAs(t, err, &refusal)
+	assert.Equal(t, "architect_replaced", refusal.Name)
 }
 
 // TestReportProgressValidatesChangeOwnershipAndRejectsBlockedStatus proves

@@ -42,7 +42,7 @@ on that wording.
 | Work within a build | Prepare, named services, Acceptance tests, Verify |
 | Executing checks and reviewing the result | Verification, scenario, test, verification run, verification result, Evidence & runs, Try it live, Check again |
 | Accepting a passing result into the project branch | Approve and merge, approval, Merged |
-| Running work and actions waiting for the person | Activity panel, checklist, Details, Between steps, Needs you |
+| Running work and actions waiting for the person | Activity panel, checklist, Details, Between steps, Last report, Needs you |
 | The agents and their controls | Architect, Skeptic, Builder, Tester, Agents, Project channel, Open terminal, Models |
 | Existing-repository setup | Repository readiness, baseline tests, migration, test repair |
 | Help and diagnostics | Reference, Support info |

@@ -46,7 +46,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	if check.State != "passed" {
 		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
 			current.State = "working"
-			if check.State == "interrupted" {
+			if check.State == "interrupted" && (ctx.Err() != nil || c.serverCtx.Err() != nil) {
 				current.State = "interrupted"
 			}
 			current.Candidate = &candidate
@@ -64,7 +64,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 		current.State = "working"
 		if originalRepairProofComplete(proof) {
 			current.State = "ready_for_approval"
-		} else if proof.State == "interrupted" {
+		} else if proof.State == "interrupted" && (ctx.Err() != nil || c.serverCtx.Err() != nil) {
 			current.State = "interrupted"
 		}
 		current.Candidate = &candidate
@@ -77,9 +77,7 @@ func (c *ControlPlane) runRepairCheck(
 	ctx context.Context, repair testRepairRecord, opID, tool string,
 	verify func(context.Context, string) error,
 ) *genhighbay.RepairCheck {
-	work, cancel := c.checkDeadline(ctx)
-	defer cancel()
-	result, err := c.runExportedModuleCheck(work, opID, tool, func(destination string) error {
+	return c.runRepairModuleCheck(ctx, opID, tool, func(work context.Context, destination string) error {
 		if tool == checkToolOriginalTests {
 			return exportRepairProofTrees(work, repair, destination)
 		}
@@ -94,14 +92,41 @@ func (c *ControlPlane) runRepairCheck(
 		}
 		return nil
 	})
-	if err == nil {
-		return result.Repair
+}
+
+// runRepairModuleCheck owns the time limit and result for a committed module
+// checked during Test repair or Legacy cleanup. Only the server can tell its
+// time limit from a shutdown that ended the helper's test stream.
+func (c *ControlPlane) runRepairModuleCheck(
+	ctx context.Context, opID, tool string, export func(context.Context, string) error,
+) *genhighbay.RepairCheck {
+	work, cancel := c.checkDeadline(ctx)
+	defer cancel()
+	result, err := c.runExportedModuleCheck(work, opID, tool, func(dir string) error { return export(work, dir) })
+	check := result.Repair
+	cause := context.Cause(work)
+	if cause == nil {
+		if err != nil {
+			return repairSetupFailure(opID, validText([]byte(clipText(err.Error(), 1500))))
+		}
+		return check
 	}
-	check := repairSetupFailure(opID, validText([]byte(clipText(err.Error(), 1500))))
-	if ctx.Err() != nil {
-		check.State = "interrupted"
-		check.Message = new("The repair check was interrupted before it produced a verdict.")
+	if err == nil && check.State != "interrupted" {
+		return check
 	}
+	var message string
+	switch {
+	case errors.Is(cause, errCheckTimeLimit):
+		message = fmt.Sprintf("Highbay stopped the check at its time limit of %s.", c.checkTimeout)
+	case c.serverCtx.Err() != nil:
+		message = "The project server stopped before the check finished."
+	default:
+		message = "The check was canceled before it finished."
+	}
+	if err != nil {
+		check = repairSetupFailure(opID, message)
+	}
+	check.State, check.Message = "interrupted", &message
 	return check
 }
 
@@ -335,10 +360,13 @@ func (op *checkOperation) checkRepair(ctx context.Context, original bool) (*genh
 	_, passed, err := op.runGo(ctx, module, "test", "none", false, []string{"GOPROXY=off"},
 		"test", "-count=1", "-json", "./...")
 	op.inspectOutput = nil
-	if err != nil {
+	if err != nil && ctx.Err() == nil {
 		return nil, op.finish(err)
 	}
-	result := events.outcome(op.id, passed)
+	result := events.outcome(op.id, passed, err)
+	if err != nil {
+		return &result.Check, op.finish(err)
+	}
 	for _, name := range expected {
 		if !slices.Contains(result.Packages, name) {
 			return repairSetupFailure(op.id, "Go did not report a result for every original test package."), op.finish(nil)
@@ -375,7 +403,7 @@ func (op *checkOperation) repairTestPackages(ctx context.Context, module string)
 		return nil, errors.New("Go did not produce a complete test package inventory")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(capture.buf.Bytes()))
-	root := filepath.Join(op.grantRoot, filepath.FromSlash(op.moduleGrantRel(module)))
+	root := op.containerModuleDir(module)
 	packages := make(map[string]string)
 	for {
 		var pkg struct {

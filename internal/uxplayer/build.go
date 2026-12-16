@@ -106,7 +106,7 @@ func (ws *workspace) reviewProposal(ctx context.Context, changeID, revision stri
 	}); err != nil {
 		return err
 	}
-	api, err := ws.agentClient(handle)
+	api, err := ws.agentClient(handle, "")
 	if err != nil {
 		return err
 	}
@@ -673,7 +673,7 @@ func (ws *workspace) readAssignments(ctx context.Context) error {
 		if role.Role != "builder" && role.Role != "test_writer" {
 			continue
 		}
-		api, err := ws.agentClient(role.Handle)
+		api, err := ws.agentClient(role.Handle, "")
 		if err != nil {
 			return err
 		}

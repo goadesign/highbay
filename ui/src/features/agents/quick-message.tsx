@@ -24,8 +24,8 @@ export interface DeliveryStatusLineProps {
   inChannel?: boolean;
 }
 
-// DeliveryStatusLine renders the truthful 4-stage Chorus delivery and processing
-// state derived from channel_read_seq and observed role state.
+// DeliveryStatusLine renders what Highbay knows about a sent message: its
+// Chorus read position (channel_read_seq) and the addressed role's state.
 export function DeliveryStatusLine({
   tracker,
   offline = false,
@@ -36,25 +36,21 @@ export function DeliveryStatusLine({
   compact = false,
   inChannel = false,
 }: DeliveryStatusLineProps) {
-  const { phase, agent, queuedCount, currentWork } = tracker;
+  const { phase, agent, queuedCount } = tracker;
   const name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey);
   const animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking");
   const countPrefix = queuedCount > 1 ? `${queuedCount} messages sent` : "Sent";
 
   let summary: string;
-  let detail: string | undefined;
   switch (phase) {
-    case "queued":
-      summary = `${countPrefix} · Waiting for ${name}`;
-      detail = currentWork !== undefined
-        ? `Busy: ${currentWork} · your message is waiting`
-        : `${name} is busy · your message is waiting`;
-      break;
     case "waking":
       summary = `${countPrefix} · Starting the ${name}…`;
       break;
-    case "delivering":
-      summary = `${countPrefix} · Delivering to ${name}…`;
+    case "unread":
+      summary = `${countPrefix} · Waiting to be read`;
+      break;
+    case "read_unknown":
+      summary = `${countPrefix} · Read status unavailable`;
       break;
     case "working":
       summary = `Read by ${name} · Working…`;
@@ -99,7 +95,6 @@ export function DeliveryStatusLine({
       </span>
       <span className="delivery-copy">
         <strong className="delivery-summary">{summary}</strong>
-        {detail === undefined ? null : <span className="delivery-detail">{detail}</span>}
       </span>
       <span className="delivery-actions">
         {phase === "offline" && canStartRoleSession(agent) && onStartRole !== undefined ? (
@@ -264,9 +259,7 @@ export function QuickMessagePopover({
       </div>
       {targetRole !== undefined && working.has(targetRole.handle) ? (
         <p className="quick-message-busy">
-          {tracker?.phase === "queued"
-            ? "Busy · your message is waiting"
-            : "Busy right now · you can still leave a message"}
+          Busy right now · you can still leave a message
         </p>
       ) : null}
 

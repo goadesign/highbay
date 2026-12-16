@@ -73,22 +73,35 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	// The fake engine distinguishes the old baseline, candidate, and hybrid
 	// trees. A wrong test or fixture in a mounted snapshot cannot pass this proof.
 	var originalProof atomic.Int32
+	proxy := newCheckModuleCache(t)
 	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+		if container.Args[0] != "mod" {
+			assert.Equal(t, "none", container.Network)
+			assert.Contains(t, container.Env, "GOPROXY=off")
+			for _, mount := range container.Mounts {
+				assert.NotEqual(t, proxy, mount.Source, "inventory and tests cannot read the proxy")
+			}
+		}
 		switch container.Args[0] {
 		case "mod":
 			if !slices.Equal(container.Args, []string{"mod", "download"}) ||
 				container.WorkDir != filepath.Join(containerWork, "mod") ||
-				len(container.Mounts) != 2 {
+				len(container.Mounts) != 3 {
 				return "unexpected manifest download", "", 1
 			}
+			assert.Equal(t, proxy, findMount(t, container, "/highbay-goproxy/0").Source)
 			workMount := findMount(t, container, containerWork)
 			if _, err := os.Stat(filepath.Join(workMount.Source, "mod", "go.mod")); err != nil {
 				return "missing staged go.mod", "", 1
 			}
 			return "", "", 0
 		case "list":
+			assert.Contains(t, []string{"/src/base", "/src/hybrid"}, container.WorkDir)
 			if originalProof.Load() == 1 && filepath.Base(container.WorkDir) == "hybrid" {
 				return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service"}`, container.WorkDir) + "\n", "", 0
+			}
+			if originalProof.Load() == 3 && container.WorkDir == "/src/hybrid" {
+				return `{"Dir":"/src/base","ImportPath":"example.com/service","TestGoFiles":["starting_test.go"]}` + "\n", "", 0
 			}
 			return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service","TestGoFiles":["starting_test.go"]}`,
 				container.WorkDir) + "\n", "", 0
@@ -129,7 +142,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	options := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		GoProxyEnv: []string{"GOPROXY=file://" + proxy},
+		Checker:    candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, options)
 	request := &genhighbay.StartTestRepairPayload{Commit: base}
@@ -245,6 +259,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	}{
 		{1, "no longer discovers an original test package"},
 		{2, "did not report a result for every original test package"},
+		{3, "Go did not resolve a test package inside the selected module"},
 	} {
 		originalProof.Store(failed.fault)
 		_, err = cp.CheckTestRepair(worker)

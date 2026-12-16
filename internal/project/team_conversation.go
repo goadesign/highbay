@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"iter"
 	"os"
 	"path/filepath"
 	"slices"
@@ -446,84 +445,9 @@ func teamMessage(target string, message *genchorus.Message, record Record, roles
 		Text:       message.Text,
 		Mentions:   resolveMessageMentions(message.Text, record, roles),
 		ReplyTo:    message.ReplyTo,
+		Recipient:  messageRecipient(target, message, record),
 		SentAtMs:   message.SentAtMs,
 	}
-}
-
-// resolveMessageMentions extracts project-owned mentions in order. Chorus
-// addresses live handles without regard to case. Historic bindings are exact.
-func resolveMessageMentions(text string, record Record, roles []teamRole) []*genhighbay.TeamMessageMention {
-	mentions := []*genhighbay.TeamMessageMention{}
-	if !strings.Contains(text, "@") {
-		return mentions
-	}
-	seen := make(map[string]bool)
-	for at, end := range chorusMentionSpans(text) {
-		handle := text[at+1 : end]
-		if seen[handle] {
-			continue
-		}
-		var resolved *genhighbay.TeamMessageMention
-		for _, registered := range roles {
-			if strings.EqualFold(registered.Handle, handle) {
-				mention := &genhighbay.TeamMessageMention{Handle: handle, Role: registered.Role}
-				if registered.ServiceKey != "" {
-					sk := registered.ServiceKey
-					mention.ServiceKey = &sk
-				}
-				resolved = mention
-				break
-			}
-		}
-		if resolved == nil {
-			switch {
-			case strings.EqualFold(handle, userHandle(record)):
-				resolved = &genhighbay.TeamMessageMention{Handle: handle, Role: "you"}
-			case strings.EqualFold(handle, highbayHandle(record)):
-				resolved = &genhighbay.TeamMessageMention{Handle: handle, Role: "service"}
-			default:
-				if role := record.RetiredAgentRoles[handle]; role != "" {
-					resolved = &genhighbay.TeamMessageMention{Handle: handle, Role: role}
-				}
-			}
-		}
-		if resolved != nil {
-			seen[handle] = true
-			mentions = append(mentions, resolved)
-		}
-	}
-	return mentions
-}
-
-// chorusMentionSpans reports each mention from its '@' to the end of the
-// handle. The word boundary follows Chorus and excludes addresses such as
-// me@builder.dev. Outbound aliases can add a service key after this span.
-func chorusMentionSpans(text string) iter.Seq2[int, int] {
-	return func(yield func(int, int) bool) {
-		for i := 0; i+1 < len(text); i++ {
-			if text[i] != '@' || !isChorusHandleStart(text[i+1]) || i > 0 && isChorusHandleChar(text[i-1]) {
-				continue
-			}
-			end := i + 2
-			for end < len(text) && isChorusHandleChar(text[end]) {
-				end++
-			}
-			if !yield(i, end) {
-				return
-			}
-			i = end - 1
-		}
-	}
-}
-
-// isChorusHandleStart reports whether b can start a Chorus handle.
-func isChorusHandleStart(b byte) bool {
-	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9'
-}
-
-// isChorusHandleChar reports whether b can appear inside a Chorus handle.
-func isChorusHandleChar(b byte) bool {
-	return isChorusHandleStart(b) || b == '_' || b == '-'
 }
 
 // attachmentsContext renders saved attachments as a structured Markdown list

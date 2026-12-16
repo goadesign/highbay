@@ -115,6 +115,34 @@ func TestWorkspaceActivityKeepsChecklistsBetweenSteps(t *testing.T) {
 	assert.Empty(t, current.Steps)
 }
 
+// TestWorkspaceActivityShowsALastReportAsHistory shows the last report of a
+// running role that Highbay does not see working as dated history, never as
+// work, and adds no entry for such a role without one.
+func TestWorkspaceActivityShowsALastReportAsHistory(t *testing.T) {
+	t.Parallel()
+	repair := &genhighbay.TeamRoleState{
+		Role: "test_repair", Handle: "test-repair-1", Availability: "running", Assignment: "no_work",
+	}
+	report := &genhighbay.AgentReport{
+		Headline: "Updating the dependencies", ReportedAt: "2026-12-15T18:50:50Z",
+		Steps: []*genhighbay.ProgressStep{
+			{Title: "Read the assignment", Status: "done"},
+			{Title: "Reproduce the failure", Status: "in_progress"},
+		},
+		Subject: genhighbay.NewAgentReportSubjectProject(&genhighbay.ProjectActivitySubject{}),
+	}
+	for _, state := range []string{"unknown", "waiting"} {
+		repair.State = state
+		work, _ := selectAgentActivity(repair, ObservedWorkspaceWork{LastReport: report}, nil, nil, "")
+		require.NotNil(t, work, state)
+		reported, ok := work.State.AsReported()
+		require.True(t, ok, state)
+		assert.Same(t, report, reported.LastReport, state)
+	}
+	work, _ := selectAgentActivity(repair, ObservedWorkspaceWork{}, nil, nil, "")
+	assert.Nil(t, work)
+}
+
 // TestWorkspaceActivityShowsWorkingBeforeAssignmentRead keeps observed
 // terminal work visible while the worker's build ownership is still unknown.
 func TestWorkspaceActivityShowsWorkingBeforeAssignmentRead(t *testing.T) {
@@ -137,6 +165,67 @@ func TestWorkspaceActivityShowsWorkingBeforeAssignmentRead(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "working", current.Status)
 	assert.Empty(t, current.Steps)
+}
+
+// TestWorkspaceActivityDatesAReportOnTheOpenBuildBeforeAssignmentRead keeps a
+// worker's last report with the build the stage shows while Highbay has not
+// read whether that build is still the worker's assignment: as dated history
+// while its program runs, and as Stopped once it has stopped, for example
+// when the project server reopens. The entry claims no current work, and a
+// report on any other build is not this build's work.
+func TestWorkspaceActivityDatesAReportOnTheOpenBuildBeforeAssignmentRead(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name         string
+		availability genhighbay.RoleAvailability
+		state        string
+	}{
+		{name: "running", availability: "running", state: "unknown"},
+		{name: "stopped", availability: "stopped", state: "ended"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			state, target := activityBuildFixture()
+			worker := state.workspaceTeam.Snapshot.Roles[0]
+			worker.Availability, worker.State, worker.Assignment, worker.Progress = test.availability, test.state, "unknown", nil
+			state.workspaceTeam.Snapshot.Roles = []*genhighbay.TeamRoleState{worker}
+			report := &genhighbay.AgentReport{
+				Headline: "Implementing the agreement", ReportedAt: "2026-12-10T08:02:00Z",
+				Steps: []*genhighbay.ProgressStep{{Title: "Check the saved agreement", Status: "in_progress"}},
+				Subject: genhighbay.NewAgentReportSubjectBuild(&genhighbay.AgentBuildReportSubject{
+					TargetID: target, Assignment: "unknown",
+				}),
+			}
+			state.workspaceTeam.ObservedWork[worker.Handle] = ObservedWorkspaceWork{LastReport: report}
+
+			activity := selectWorkspaceActivity(state, "alice", false)
+			require.Len(t, activity, 1)
+			build, ok := activity[0].Subject.AsBuild()
+			require.True(t, ok)
+			assert.Equal(t, target, build, "the report stays with the build it describes")
+			require.Len(t, activity[0].Work, 1)
+			agent, ok := activity[0].Work[0].Actor.AsAgent()
+			require.True(t, ok)
+			if test.availability == "stopped" {
+				stopped, ok := agent.State.AsStopped()
+				require.True(t, ok, "a stopped worker stays stopped")
+				past, ok := stopped.LastReport.AsReported()
+				require.True(t, ok)
+				assert.Same(t, report, past)
+			} else {
+				reported, ok := agent.State.AsReported()
+				require.True(t, ok, "a report Highbay cannot tie to the assignment is history, not work")
+				assert.Same(t, report, reported.LastReport)
+			}
+
+			other := *report
+			other.Subject = genhighbay.NewAgentReportSubjectBuild(&genhighbay.AgentBuildReportSubject{
+				TargetID: genhighbay.BuildTargetID(strings.Repeat("b", 32)), Assignment: "unknown",
+			})
+			state.workspaceTeam.ObservedWork[worker.Handle] = ObservedWorkspaceWork{LastReport: &other}
+			assert.Empty(t, selectWorkspaceActivity(state, "alice", false), "a report on another build")
+		})
+	}
 }
 
 // TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment checks
@@ -163,7 +252,7 @@ func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testin
 	facts.LastReport = &genhighbay.AgentReport{
 		Headline: role.Progress.Headline, ReportedAt: role.Progress.UpdatedAt, Steps: role.Progress.Steps,
 		Subject: genhighbay.NewAgentReportSubjectBuild(&genhighbay.AgentBuildReportSubject{
-			TargetID: previous, ServiceKey: new("refunds"), CurrentAssignment: false,
+			TargetID: previous, ServiceKey: new("refunds"), Assignment: "earlier",
 		}),
 	}
 	state.workspaceTeam.ObservedWork[role.Handle] = facts
@@ -183,7 +272,7 @@ func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testin
 	assert.Equal(t, previous, subject.TargetID, "the saved report still points to its original build")
 	require.NotNil(t, subject.ServiceKey)
 	assert.Equal(t, "refunds", *subject.ServiceKey)
-	assert.False(t, subject.CurrentAssignment)
+	assert.Equal(t, "earlier", subject.Assignment)
 
 	role.State, role.Availability = "working", "running"
 	role.Progress = nil

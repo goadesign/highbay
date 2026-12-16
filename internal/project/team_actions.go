@@ -109,7 +109,7 @@ func (s *Server) readTeam(
 		result.SavedChoices[role] = &choice
 	}
 	now := s.now()
-	guideClient := s.team.observed.attachedGuideClient()
+	guideClient := s.state.guideClient()
 	observed := controlplane.WorkspaceTeam{Snapshot: result}
 	for _, role := range roles {
 		state, activityPending, recovery, work := s.team.observed.observeRole(now, role, s.team.dependencies.Shell)
@@ -174,31 +174,71 @@ func (s *Server) SaveParallelBuilderLimit(ctx context.Context, limit int) error 
 
 // RecordRoleActivity publishes the in-flight Highbay work step. The returned
 // callback restores the prior accepted step on failure. Herdr and Chorus
-// still report liveness.
+// still report liveness. A call from a program that no longer runs the role
+// publishes nothing and returns nil: its work is not the role's.
 func (s *Server) RecordRoleActivity(
-	role, callerID, changeID, activity string, build *controlplane.BuildIdentity,
+	role, callerID, program, changeID, activity string, build *controlplane.BuildIdentity,
 ) func(bool, string, string) {
+	// An attach that replaces the program saves the new one under this lock
+	// and then clears the role's activity: a step published before it is
+	// cleared, and none is published after it.
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	if s.state.sessions[callerID].AttachedProgram != program {
+		return nil
+	}
 	return s.team.observed.recordRoleActivity(s.now, role, callerID, changeID, activity, build)
 }
 
-// RecordRoleProgress saves a registration's latest checklist before making it
-// visible to the browser. Terminal retirement keeps the saved report.
+// RecordRoleProgress saves a registration's latest checklist before the
+// browser reads it. Terminal retirement keeps the saved report. It refuses,
+// with architect_replaced, a report from a program other than the one
+// attached last for the role: another session attached since, or Highbay
+// started the role's program. The check runs under the lock the attach
+// takes, so a report already in flight when the other session attaches is
+// refused too.
+//
+// The report records the terminal that made it only when Highbay can prove
+// the caller runs there: the terminal the attached session's attachment
+// found, or, for a program Highbay started, the terminal the caller's relay
+// names. While Highbay keeps a started terminal for the role, only that
+// terminal counts: the program it replaced can still run in the earlier
+// one. Once that terminal ended or the person took it over, the relay's
+// terminal counts when it is the role's one live terminal. terminal is the
+// relay's Herdr address, empty when it sends none. Any other report is saved
+// as the role's dated last report, never as its current checklist.
 func (s *Server) RecordRoleProgress(
-	role, callerID string, progress *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
+	role, callerID, program, terminal string,
+	progress *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
 ) error {
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
-	if _, registered := s.state.Record.Agents[callerID]; !registered {
+	agent, registered := s.state.Record.Agents[callerID]
+	if !registered {
 		return errors.New("the reporting agent's registration ended")
 	}
 	session := s.state.sessions[callerID]
-	accepted := newRoleProgress(progress, work, s.now())
-	session.LastReport = accepted.report
+	if session.AttachedProgram != program {
+		return genhighbay.MakeArchitectReplaced(errors.New(
+			"Another session now runs this project's Architect, so Highbay did not save this report. " +
+				"Continue the work in that session.",
+		))
+	}
+	var caller reportCaller
+	switch {
+	case program != "":
+		caller = reportCaller{terminal: session.AttachedTerminal, outside: session.AttachedTerminal == ""}
+	case terminal != "":
+		if saved := s.state.managedTerminalLocked(callerID, agent); saved == "" || saved == terminal {
+			caller.terminal = terminal
+		}
+	}
+	madeBy := s.team.observed.reportingProgram(teamRole{Role: role, Handle: callerID}, caller)
+	session.LastReport = newAgentReport(progress, work, s.now(), madeBy)
 	if err := s.state.saveManagedSessionLocked(callerID, session); err != nil {
 		return err
 	}
-	progress.UpdatedAt = accepted.report.ReportedAt.Format(time.RFC3339)
-	s.team.observed.recordRoleProgress(role, callerID, accepted)
+	progress.UpdatedAt = session.LastReport.ReportedAt.Format(time.RFC3339)
 	return nil
 }
 

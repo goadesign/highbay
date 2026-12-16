@@ -195,7 +195,7 @@ func (s *Server) chooseInstalledRoles(
 ) map[string]*genhighbay.RoleAgentChoice {
 	choices := make(map[string]*genhighbay.RoleAgentChoice, len(roles))
 	seed := make(map[string]*genhighbay.RoleAgentChoice, len(roles)+2)
-	guideClient := s.team.observed.attachedGuideClient()
+	guideClient := s.state.guideClient()
 	if guideClient != "" {
 		seed["guide"] = &genhighbay.RoleAgentChoice{Client: guideClient}
 	} else if guideSaved, ok := saved["guide"]; ok && guideSaved.Client != "" {

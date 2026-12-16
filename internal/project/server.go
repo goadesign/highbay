@@ -236,7 +236,23 @@ func (s *Server) authenticate(r *http.Request) (controlplane.Principal, error) {
 			return controlplane.Principal{}, err
 		}
 		if credentialEqual(token, credential) {
-			return controlplane.Principal{ID: owner, CallerID: id, Kind: controlplane.CallerKind(role.Role)}, nil
+			// The program grants nothing: a call without it, or with another
+			// program's, is refused only for a report or activity of a role
+			// the session no longer runs.
+			program := r.Header.Get(ProgramHeader)
+			if program != "" && !validProgramID(program) {
+				return controlplane.Principal{}, errors.New("the " + ProgramHeader + " header is not a program_id")
+			}
+			// The terminal grants nothing either: RecordRoleProgress decides
+			// whether a report counts as made in it.
+			var terminal string
+			if address := r.Header.Get(ManagedTerminalHeader); validTerminalAddress(address) {
+				terminal = address
+			}
+			return controlplane.Principal{
+				ID: owner, CallerID: id, Kind: controlplane.CallerKind(role.Role), Program: program,
+				Terminal: terminal,
+			}, nil
 		}
 	}
 	return controlplane.Principal{}, errors.New("session or credential is no longer valid; run highbay in the project folder, or ask your coding agent to open Highbay views")

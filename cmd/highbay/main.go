@@ -200,7 +200,7 @@ func dispatch(sub string, args []string, stdout io.Writer, runtime projectRuntim
 	case "verify-run":
 		return runVerifyRun(args)
 	case "check-run":
-		return runCheckRun(args)
+		return runtime.runCheckRun(args)
 	default:
 		return fmt.Errorf("unknown command %q; run \"highbay help\" to list the commands", sub)
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	goa "goa.design/goa/v3/pkg"
 )
 
 // TestManagedSessionReportUsesPrivateStorageTypes protects the file from
@@ -33,7 +34,7 @@ func TestManagedSessionReportUsesPrivateStorageTypes(t *testing.T) {
 		TargetID:      strings.Repeat("a", 32),
 		ServiceKey:    "catalog",
 	}
-	require.NoError(t, server.RecordRoleProgress("builder", agent.ActorID, &genhighbay.TeamRoleProgress{
+	require.NoError(t, server.RecordRoleProgress("builder", agent.ActorID, "", "", &genhighbay.TeamRoleProgress{
 		Stage: "verifying", Headline: "Compare pickup windows", NextStep: new("Wait for the picker"),
 		Steps: []*genhighbay.ProgressStep{{Title: "Read the contract", Status: "done"}},
 	}, &work))
@@ -51,19 +52,20 @@ func TestManagedSessionReportUsesPrivateStorageTypes(t *testing.T) {
 	assert.Equal(t, work.TargetID, report.Assignment.TargetID)
 	assert.Equal(t, work.ServiceKey, report.Assignment.ServiceKey)
 	assert.Equal(t, started.UTC(), report.Assignment.StartedAt)
-	build, ok := report.stoppedReport(work).Subject.AsBuild()
-	require.True(t, ok)
-	assert.True(t, build.CurrentAssignment)
+	assert.Equal(t, "current", report.assignmentNow(work))
 	work.RepairRunID = "repair-run"
-	earlierBuild, ok := report.stoppedReport(work).Subject.AsBuild()
+	assert.Equal(t, "earlier", report.assignmentNow(work), "a repair of the same service is a new assignment")
+	build, ok := report.pastReport("unknown").Subject.AsBuild()
 	require.True(t, ok)
-	assert.False(t, earlierBuild.CurrentAssignment, "a repair of the same service is a new assignment")
+	assert.Equal(t, "unknown", build.Assignment)
 	raw, err := readPrivate(path)
 	require.NoError(t, err)
 	assert.Contains(t, string(raw), "Compare pickup windows")
 	assert.Contains(t, string(raw), "Read the contract")
-	assert.NotContains(t, string(raw), "verifying")
-	assert.NotContains(t, string(raw), "Wait for the picker")
+	// The live checklist survives a server restart with its phase.
+	assert.Equal(t, "verifying", report.Stage)
+	assert.Equal(t, new("Wait for the picker"), report.NextStep)
+	assert.Nil(t, report.Program, "Highbay saw no terminals, so it cannot name the reporting program")
 
 	examined := map[reflect.Type]bool{}
 	var checkType func(reflect.Type)
@@ -120,13 +122,17 @@ func TestWorkspaceKeepsStoppedReportAfterServerRestart(t *testing.T) {
 func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	t.Helper()
 	server, fakes := teamServer(t)
+	// program is what the Architect's relay sends with each call: nothing for
+	// a program Highbay started, the attach program for an attached session.
+	program := ""
 	if managed {
 		_, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 			To: "guide", Text: "Review the delivery options.",
 		}, nil)
 		require.NoError(t, err)
 	} else {
-		attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+		program = attachingProgram
+		attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
 		require.NoError(t, err)
 		require.False(t, attached.HasTerminal)
 	}
@@ -141,7 +147,7 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 		})
 	}
 	agent := controlplane.WithPrincipal(t.Context(), controlplane.Principal{
-		ID: record.Owner, CallerID: guide.Handle, Kind: controlplane.CallerGuide,
+		ID: record.Owner, CallerID: guide.Handle, Kind: controlplane.CallerGuide, Program: program,
 	})
 	report, err := cp.ReportProgress(agent, &genhighbay.ReportProgressPayload{
 		Stage: "designing", Headline: "Reviewing delivery options",
@@ -226,7 +232,11 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 		assert.True(t, reopened.guide(savedRecord, savedRoles).ManagedStopped)
 	}
 
-	attached, err := reopened.AttachGuide(teamContext(saved), &genproject.AttachGuidePayload{})
+	// A new session attaches for the stopped Architect.
+	newProgram := strings.Repeat("b", 32)
+	attached, err := reopened.AttachGuide(teamContext(saved), &genproject.AttachGuidePayload{
+		ProgramID: newProgram,
+	})
 	require.NoError(t, err)
 	assert.Equal(t, guide.Handle, attached.Handle)
 	changeChorus(t, reopened, fakes, func(view *genchorus.SwarmView) {
@@ -236,7 +246,10 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	require.NoError(t, err)
 	assert.Empty(t, duringAttach.Activity, "the stopped report does not become live when the role attaches")
 
-	replacement, err := next.ReportProgress(agent, &genhighbay.ReportProgressPayload{
+	newSession := controlplane.WithPrincipal(t.Context(), controlplane.Principal{
+		ID: record.Owner, CallerID: guide.Handle, Kind: controlplane.CallerGuide, Program: newProgram,
+	})
+	replacement, err := next.ReportProgress(newSession, &genhighbay.ReportProgressPayload{
 		Stage: "designing", Headline: "Reviewing the new delivery request",
 	})
 	require.NoError(t, err)
@@ -344,7 +357,7 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 	}
 
 	nextStep := "Run refresh_story once draft compiles"
-	setObservedRoleProgress(t, obs, "guide", "guide-abc", &genhighbay.TeamRoleProgress{
+	guideRole = reportedRole(t, obs, guideRole, reportCaller{terminal: "t-guide"}, &genhighbay.TeamRoleProgress{
 		Stage:     "designing",
 		Headline:  "Drafting refund flow and service boundaries",
 		NextStep:  &nextStep,
@@ -354,7 +367,7 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 			{Title: "Write Story flows", Status: "in_progress"},
 		},
 	}, nil)
-	setObservedRoleProgress(t, obs, "builder", "builder-1-abc", &genhighbay.TeamRoleProgress{
+	builder1 = reportedRole(t, obs, builder1, reportCaller{terminal: "t-b1"}, &genhighbay.TeamRoleProgress{
 		Stage:     "building",
 		Headline:  "Implementing orders service handlers",
 		UpdatedAt: now.Format(time.RFC3339),
@@ -376,7 +389,8 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 	gotB2 := obs.roleState(now, builder2, "/bin/zsh")
 	assert.Nil(t, gotB2.Progress)
 
-	// Transitioning guide to blocked (needs_you) clears/hides stale progress immediately.
+	// Transitioning guide to blocked (needs_you) clears/hides stale progress
+	// immediately. Herdr Core ends the turn as the status leaves working.
 	obs.applyTerminals(hc.Event{
 		Terminal: "t-guide",
 		Change: hc.StatusChanged{
@@ -384,10 +398,17 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 			Status:   &hc.Status{State: "blocked", Kind: "question"},
 		},
 	}, "p")
+	obs.applyTerminals(hc.Event{Terminal: "t-guide", Change: hc.TurnEnded{Turn: 1, State: "blocked"}}, "p")
 	gotBlocked := obs.roleState(now, guideRole, "/bin/zsh")
 	assert.Equal(t, "needs_you", gotBlocked.State)
 	assert.Equal(t, "question", gotBlocked.Attention)
 	assert.Nil(t, gotBlocked.Progress, "stale working checklist must never sit beside a needs_you blocker")
+	// The report stays the Architect's dated last report: a later turn does
+	// not prove that the work it described ended.
+	_, _, _, blockedWork := obs.observeRole(now, guideRole, "/bin/zsh")
+	if assert.NotNil(t, blockedWork.LastReport, "the turn the report was made in ended") {
+		assert.Equal(t, "Drafting refund flow and service boundaries", blockedWork.LastReport.Headline)
+	}
 
 	// Returning to working does not resurrect the cleared progress.
 	obs.applyTerminals(hc.Event{
@@ -398,6 +419,21 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 		},
 	}, "p")
 	assert.Nil(t, obs.roleState(now, guideRole, "/bin/zsh").Progress)
+
+	// Nor does a turn that ended while the observer missed its events: a
+	// snapshot that shows the next turn at work retires the earlier report.
+	guideRole = reportedRole(t, obs, guideRole, reportCaller{terminal: "t-guide"}, &genhighbay.TeamRoleProgress{
+		Stage: "designing", Headline: "Comparing refund windows", UpdatedAt: now.Format(time.RFC3339),
+	}, nil)
+	require.NotNil(t, obs.roleState(now, guideRole, "/bin/zsh").Progress)
+	next := obs.terminals["t-guide"].Terminal
+	next.Turn++
+	obs.applyTerminals(hc.Missed{Terminals: []hc.Terminal{
+		next, obs.terminals["t-b1"].Terminal, obs.terminals["t-b2"].Terminal,
+	}}, "p")
+	assert.Equal(t, "working", obs.roleState(now, guideRole, "/bin/zsh").State)
+	assert.Nil(t, obs.roleState(now, guideRole, "/bin/zsh").Progress,
+		"the report described the turn that ended unseen")
 
 	// Merging the open build hides the finished build's worker progress.
 	obs.assignmentsRead(controlplane.TeamAssignments{
@@ -465,7 +501,7 @@ func TestProgressScopeStaysFixedAcrossActiveChangeSwitch(t *testing.T) {
 	}
 
 	obs.recordRoleActivity(time.Now, "guide", "guide-abc", "chg-receipts", "Reading receipts brief", nil)
-	setObservedRoleProgress(t, obs, "guide", "guide-abc", &genhighbay.TeamRoleProgress{
+	guideRole = reportedRole(t, obs, guideRole, reportCaller{terminal: "t-guide"}, &genhighbay.TeamRoleProgress{
 		Stage:     "discovering",
 		Headline:  "Mapping receipt delivery paths",
 		UpdatedAt: now.Format(time.RFC3339),
@@ -508,11 +544,13 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	billingProgress := &genhighbay.TeamRoleProgress{
 		Stage: "building", Headline: "Implementing billing", UpdatedAt: now.Format(time.RFC3339), ChangeID: &build.ChangeID,
 	}
-	setObservedRoleProgress(t, &observed, sibling.Role, sibling.Handle, orderProgress, &orders)
-	setObservedRoleProgress(t, &observed, idle.Role, idle.Handle, billingProgress, &billing)
+	sibling = reportedRole(t, &observed, sibling, reportCaller{terminal: "t1"}, orderProgress, &orders)
+	idle = reportedRole(t, &observed, idle, reportCaller{terminal: "t2"}, billingProgress, &billing)
 	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.StatusChanged{
 		Status: &hc.Status{State: "idle"}, Reported: true,
 	}}, "project")
+	// The assignment's checklist outlives the turn that ended.
+	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.TurnEnded{Turn: 1, State: "idle"}}, "project")
 	role, _, _, waitingWork := observed.observeRole(now, idle, "")
 	assert.Equal(t, "waiting", role.State)
 	assert.Equal(t, billingProgress, role.Progress)
@@ -536,9 +574,13 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	reassigned, _, _, newWork := observed.observeRole(now, idle, "")
 	assert.Equal(t, genhighbay.BuildTargetID("target-2"), newWork.AssignedTarget)
 	assert.Nil(t, reassigned.Progress, "the new target must not show the previous target's checklist")
-	setObservedRoleProgress(t, &observed, idle.Role, idle.Handle, billingProgress, new(tasks.WorkerTasks[idle.Handle]))
-	observed.clearWorkerActivity(idle)
-	assert.Nil(t, observed.roleState(now, idle, "").Progress)
+	idle = reportedRole(t, &observed, idle, reportCaller{terminal: "t2"}, billingProgress, new(tasks.WorkerTasks[idle.Handle]))
+	require.NotNil(t, observed.roleState(now, idle, "").Progress)
+	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.Restarted{Terminal: hc.Terminal{
+		Address: "t2", State: hc.StateLive, PID: 7, Reported: true, Status: &hc.Status{State: "working"},
+		Labels: map[string]string{labelRole: idle.Role, "chorus.handle": idle.Handle},
+	}}}, "project")
+	assert.Nil(t, observed.roleState(now, idle, "").Progress, "the restarted program did none of that work")
 	assert.Equal(t, orderProgress, observed.roleState(now, sibling, "").Progress)
 	tasks.Paused = true
 	observed.assignmentsRead(tasks, true)
@@ -546,15 +588,252 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	assert.Empty(t, pausedWork.AssignedTarget, "paused work has no active target")
 }
 
-// setObservedRoleProgress gives an observation test an already-accepted report.
-func setObservedRoleProgress(
-	t *testing.T, observation *teamObservation, role, handle string,
+// TestConnectedArchitectShowsItsLastReport follows an Architect that runs
+// outside Herdr. Its checklist is live only while a Highbay operation it
+// called is pending, and only when Highbay saw, while accepting the report,
+// that no terminal stands for it. Otherwise, including a quiet minute after
+// the report and while it waits for messages, the report is its dated last
+// report. A report accepted while Highbay reconnects to Herdr Core names no
+// program.
+func TestConnectedArchitectShowsItsLastReport(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	quiet := now.Add(time.Minute)
+	guide := teamRole{Role: "guide", Handle: "guide-abc"}
+	var obs teamObservation
+	obs.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
+		{Handle: guide.Handle, LastSeenUnix: quiet.Unix()},
+	}}, true)
+	progress := &genhighbay.TeamRoleProgress{
+		Stage: "designing", Headline: "Reading the request", UpdatedAt: now.Format(time.RFC3339),
+	}
+	// dated asserts the Architect shows the report only as dated history.
+	dated := func(role teamRole, at time.Time, state, why string) {
+		t.Helper()
+		observed, _, _, work := obs.observeRole(at, role, "")
+		assert.Equal(t, genhighbay.RoleAvailability("connected"), observed.Availability, why)
+		assert.Equal(t, state, observed.State, why)
+		assert.Nil(t, observed.Progress, why)
+		if assert.NotNil(t, work.LastReport, why) {
+			assert.Equal(t, progress.Headline, work.LastReport.Headline, why)
+		}
+	}
+	finish := obs.recordRoleActivity(func() time.Time { return now }, guide.Role, guide.Handle, "", "Reviewing the request", nil)
+	unseen := reportedRole(t, &obs, guide, reportCaller{outside: true}, progress, nil)
+	obs.applyTerminals(hc.Snapshot{}, "p")
+	dated(unseen, now, "working", "Highbay could not tell which program reported")
+
+	seen := reportedRole(t, &obs, guide, reportCaller{outside: true}, progress, nil)
+	assert.Equal(t, progress, obs.roleState(now, seen, "").Progress, "the Architect is working on what it reported")
+	finish(true, "", "")
+	dated(seen, now, "unknown", "the operation returned")
+	dated(seen, quiet, "unknown", "a quiet minute later")
+	obs.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
+		{Handle: guide.Handle, WatchingOnThisServer: true},
+	}}, true)
+	dated(seen, quiet, "waiting", "waiting for messages")
+}
+
+// TestAttachedArchitectStartsWithoutEarlierChecklist starts Architect
+// programs the way a coding session does, through attach_guide. In the user's
+// own shell the terminal and its PID stay the same, so only the program_id
+// tells the programs apart. The program that attached last keeps its report
+// when it attaches again after the project server restarts. A new program
+// shows none of the earlier report, and neither does the earlier session
+// attaching again after Highbay started a program for the role. The
+// registration keeps each report as the stopped role's last report. A session
+// another program replaced, still connected or with a call in flight, can no
+// longer report or show a step as the Architect's. A start that Herdr Core
+// refuses replaces nothing: the attached session keeps its report, unless a
+// report arrived since, and its authority to report.
+func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
+	t.Parallel()
+	server, fakes := teamServer(t)
+	first, second := strings.Repeat("a", 32), strings.Repeat("b", 32)
+	attach := func(server *Server, program string) string {
+		t.Helper()
+		attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: program})
+		require.NoError(t, err)
+		guidePresentInChorus(server, server.now())
+		observeCore(t, server, fakes)
+		require.NotEqual(t, genhighbay.RoleAvailability("stopped"), roleOf(t, server, "guide").Availability,
+			"a stopped role shows its last report whichever program attached")
+		return attached.Handle
+	}
+	report := func(server *Server, handle, program, headline string) error {
+		t.Helper()
+		return server.RecordRoleProgress("guide", handle, program, "", &genhighbay.TeamRoleProgress{
+			Stage: "designing", Headline: headline,
+		}, nil)
+	}
+	// replaced asserts that a report from program is refused as one from a
+	// session that no longer runs the Architect.
+	replaced := func(err error) {
+		t.Helper()
+		var refusal *goa.ServiceError
+		require.ErrorAs(t, err, &refusal)
+		assert.Equal(t, "architect_replaced", refusal.Name)
+	}
+	// history reads the report Activity shows as the Architect's last one.
+	history := func(server *Server) *genhighbay.AgentReport {
+		record, roles := server.currentTeam()
+		_, _, _, work := server.team.observed.observeRole(server.now(), server.guide(record, roles), "")
+		return work.LastReport
+	}
+	handle := attach(server, first)
+	require.NoError(t, report(server, handle, first, "Reviewing delivery options"))
+	require.NotNil(t, history(server))
+
+	reopened := reopenTeamServer(t, server)
+	attach(reopened, first)
+	require.NotNil(t, history(reopened), "the program that attached last keeps its report after a restart")
+	assert.Equal(t, "Reviewing delivery options", history(reopened).Headline)
+
+	attach(reopened, second)
+	assert.Nil(t, roleOf(t, reopened, "guide").Progress, "the new program has not reported yet")
+	assert.Nil(t, history(reopened), "the new program shows no earlier report")
+	// The first session is still connected, or its call was in flight while
+	// the second attached: neither its report nor its step is the Architect's.
+	replaced(report(reopened, handle, first, "Still reviewing delivery options"))
+	assert.Nil(t, history(reopened), "the replaced session's report is not saved")
+	assert.Nil(t, reopened.RecordRoleActivity("guide", handle, first, "", "Reviewing the request", nil))
+	assert.NotEqual(t, "working", roleOf(t, reopened, "guide").State, "the replaced session's step is not shown")
+	finish := reopened.RecordRoleActivity("guide", handle, second, "", "Reviewing the request", nil)
+	working := roleOf(t, reopened, "guide")
+	assert.Equal(t, "working", working.State)
+	assert.Nil(t, working.Progress, "the new program's work is not the earlier report")
+	finish(true, "", "")
+	record, roles := reopened.currentTeam()
+	require.NotNil(t, reopened.guide(record, roles).LastReport)
+	assert.Equal(t, "Reviewing delivery options", reopened.guide(record, roles).LastReport.Headline)
+
+	_, err := reopened.forgetPreviousProgram(teamRole{Role: "guide", Handle: handle}, "codex")
+	require.NoError(t, err)
+	replaced(report(reopened, handle, second, "Choosing a carrier"))
+	require.NoError(t, report(reopened, handle, "", "Comparing carriers"), "the program Highbay started sends none")
+	require.NotNil(t, history(reopened), "the program Highbay started reported")
+	assert.Equal(t, "Comparing carriers", history(reopened).Headline)
+	attach(reopened, second)
+	assert.Nil(t, history(reopened), "the earlier session attaching again is a new program")
+
+	// Once the attached session's Chorus presence expires, a start can replace
+	// it. A start that Herdr Core refuses runs no program: the attached
+	// session keeps its report and still reports. A start whose outcome is
+	// unknown may run one, so the attached session no longer reports.
+	require.NoError(t, report(reopened, handle, second, "Booking the carrier"))
+	restart := func(launch error) error {
+		t.Helper()
+		guidePresentInChorus(reopened, reopened.now().Add(-2*chorusOnlineWindow))
+		fakes.core.mu.Lock()
+		fakes.core.runErr = launch
+		fakes.core.mu.Unlock()
+		defer func() {
+			fakes.core.mu.Lock()
+			fakes.core.runErr = nil
+			fakes.core.mu.Unlock()
+			guidePresentInChorus(reopened, reopened.now())
+		}()
+		return reopened.RestartRole(userContext(reopened.state), "guide", nil)
+	}
+	assert.Equal(t, "team_unavailable", errorName(restart(&hc.KindError{Code: -32000, Kind: "internal", Message: "launch refused"})))
+	require.NotNil(t, history(reopened), "a refused start keeps the attached session's report")
+	assert.Equal(t, "Booking the carrier", history(reopened).Headline)
+	require.NoError(t, report(reopened, handle, second, "Confirming the booking"),
+		"a refused start keeps the attached session's authority to report")
+	// A report saved while the refused start ran stays: the start gives back
+	// only what it changed.
+	fakes.core.mu.Lock()
+	fakes.core.onRun = func() {
+		assert.NoError(t, report(reopened, handle, "", "Reported during the start"))
+	}
+	fakes.core.mu.Unlock()
+	assert.Equal(t, "team_unavailable", errorName(restart(&hc.KindError{Code: -32000, Kind: "internal", Message: "launch refused"})))
+	fakes.core.mu.Lock()
+	fakes.core.onRun = nil
+	fakes.core.mu.Unlock()
+	require.NotNil(t, history(reopened))
+	assert.Equal(t, "Reported during the start", history(reopened).Headline)
+	require.NoError(t, report(reopened, handle, second, "Paying the carrier"))
+	assert.Equal(t, "team_unavailable", errorName(restart(hc.ErrClosed)))
+	replaced(report(reopened, handle, second, "Still paying the carrier"))
+}
+
+// TestAttachedArchitectReportNeedsItsOwnTerminal attaches a second Architect
+// session in its own terminal while Highbay still sees the first session's
+// terminal as the Architect's. The second session's first report, made
+// before Highbay sees its terminal relabeled, is saved as its dated last
+// report: the terminal Highbay sees is not the one the session attached in,
+// so the report never becomes that terminal's checklist. Its next report,
+// once Highbay sees its terminal, is the Architect's current checklist.
+func TestAttachedArchitectReportNeedsItsOwnTerminal(t *testing.T) {
+	t.Parallel()
+	server, fakes := teamServer(t)
+	record, _ := server.currentTeam()
+	first, second := strings.Repeat("a", 32), strings.Repeat("b", 32)
+	// session adds a live terminal in the project folder whose program works
+	// on a turn, and attaches the program from it.
+	session := func(address string, pid uint32, program string) string {
+		t.Helper()
+		fakes.core.add(hc.Terminal{
+			Address: address, State: hc.StateLive, PID: pid, Cwd: record.Directory,
+			Reported: true, Status: &hc.Status{State: "working"},
+			Foreground: &hc.Foreground{Argv: []string{"/bin/claude"}, PID: int32(pid)},
+		})
+		attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{
+			ProgramID: program, HcTerminalID: &address,
+		})
+		require.NoError(t, err)
+		require.True(t, attached.HasTerminal)
+		return attached.Handle
+	}
+	report := func(handle, program, headline string) {
+		t.Helper()
+		require.NoError(t, server.RecordRoleProgress("guide", handle, program, "", &genhighbay.TeamRoleProgress{
+			Stage: "designing", Headline: headline,
+		}, nil))
+	}
+	// history reads the report Activity shows as the Architect's last one.
+	history := func() *genhighbay.AgentReport {
+		record, roles := server.currentTeam()
+		_, _, _, work := server.team.observed.observeRole(server.now(), server.guide(record, roles), "")
+		return work.LastReport
+	}
+
+	handle := session("t-first", 11, first)
+	observeCore(t, server, fakes)
+	guidePresentInChorus(server, server.now())
+	report(handle, first, "Reading the request")
+	require.NotNil(t, roleOf(t, server, "guide").Progress)
+
+	session("t-second", 12, second)
+	report(handle, second, "Comparing pickup windows")
+	assert.Nil(t, roleOf(t, server, "guide").Progress,
+		"Highbay sees only the first session's terminal at work, which did not make the report")
+	if dated := history(); assert.NotNil(t, dated) {
+		assert.Equal(t, "Comparing pickup windows", dated.Headline)
+	}
+	observeCore(t, server, fakes)
+	assert.Nil(t, roleOf(t, server, "guide").Progress,
+		"a report saved without its terminal stays dated once Highbay sees that terminal")
+
+	report(handle, second, "Drafting the pickup flow")
+	current := roleOf(t, server, "guide")
+	require.NotNil(t, current.Progress)
+	assert.Equal(t, "Drafting the pickup flow", current.Progress.Headline)
+}
+
+// reportedRole gives an observation test role with report as Highbay accepted
+// it at its UpdatedAt time from caller, naming the program the observation
+// confirms for role.
+func reportedRole(
+	t *testing.T, observation *teamObservation, role teamRole, caller reportCaller,
 	report *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
-) {
+) teamRole {
 	t.Helper()
 	reportedAt, err := time.Parse(time.RFC3339, report.UpdatedAt)
 	require.NoError(t, err)
-	observation.recordRoleProgress(role, handle, newRoleProgress(report, work, reportedAt))
+	role.LastReport = newAgentReport(report, work, reportedAt, observation.reportingProgram(role, caller))
+	return role
 }
 
 // TestReadWorkspaceTeamReportsPendingActivityState verifies that
@@ -574,7 +853,7 @@ func TestReadWorkspaceTeamReportsPendingActivityState(t *testing.T) {
 		Status:   &hc.Status{State: "working"},
 	}})
 
-	finish := server.RecordRoleActivity("guide", "guide-123", "chg-1", "Revising the proposal", nil)
+	finish := server.RecordRoleActivity("guide", "guide-123", "", "chg-1", "Revising the proposal", nil)
 	require.NotNil(t, finish)
 
 	wt, err := server.ReadWorkspaceTeam(t.Context())
@@ -586,4 +865,138 @@ func TestReadWorkspaceTeamReportsPendingActivityState(t *testing.T) {
 	wt, err = server.ReadWorkspaceTeam(t.Context())
 	require.NoError(t, err)
 	assert.False(t, wt.PendingActivities[key], "completed operation must clear its pending marker on ReadWorkspaceTeam")
+}
+
+// TestBuilderReportAcceptedWhileTerminalIdleStaysDated proves a Builder
+// report accepted from its live terminal while Herdr reports the terminal
+// idle is dated history, never current progress, even after the terminal
+// turns working. The positive control (working at acceptance) is current.
+func TestBuilderReportAcceptedWhileTerminalIdleStaysDated(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	builder := teamRole{Role: "builder", Handle: "builder-1-abc", ServiceKey: "orders"}
+	build := controlplane.BuildIdentity{ChangeID: "chg-1", StartedAt: now.Add(-time.Minute)}
+	work := controlplane.BuildWork{BuildIdentity: build, ServiceKey: "orders"}
+	progress := &genhighbay.TeamRoleProgress{
+		Stage: "building", Headline: "Implementing orders service handlers",
+		UpdatedAt: now.Format(time.RFC3339),
+	}
+	observe := func(status string) (*teamObservation, teamRole) {
+		obs := &teamObservation{
+			terminalsKnown: true,
+			terminals: map[string]observedTerminal{
+				"t-b1": {Terminal: hc.Terminal{
+					Address:    "t-b1",
+					State:      hc.StateLive,
+					Reported:   true,
+					Labels:     map[string]string{labelProject: "p", labelRole: "builder", "chorus.handle": builder.Handle, labelManaged: "true"},
+					Status:     &hc.Status{State: status},
+					Foreground: &hc.Foreground{Name: "claude"},
+				}},
+			},
+			assignmentsKnown: true,
+			assignments: controlplane.TeamAssignments{
+				BuildIdentity: &build,
+				WorkerHasWork: map[string]bool{builder.Handle: true},
+				WorkerTasks:   map[string]controlplane.BuildWork{builder.Handle: work},
+			},
+		}
+		return obs, reportedRole(t, obs, builder, reportCaller{terminal: "t-b1"}, progress, &work)
+	}
+
+	idleObs, idleRole := observe("idle")
+	idleObs.applyTerminals(hc.Event{Terminal: "t-b1", Change: hc.StatusChanged{
+		Reported: true,
+		Status:   &hc.Status{State: "working"},
+	}}, "p")
+	assert.Nil(t, idleObs.roleState(now, idleRole, "").Progress,
+		"a report accepted while the terminal was idle must never become current when it turns working")
+	_, _, _, idleWork := idleObs.observeRole(now, idleRole, "")
+	if assert.NotNil(t, idleWork.LastReport, "the idle-accepted report is kept as dated history") {
+		assert.Equal(t, progress.Headline, idleWork.LastReport.Headline)
+	}
+
+	workingObs, workingRole := observe("working")
+	got := workingObs.roleState(now, workingRole, "")
+	require.NotNil(t, got.Progress, "a report accepted while the terminal was working is current")
+	assert.Equal(t, progress.Headline, got.Progress.Headline)
+}
+
+// TestStartedBuilderProgressNeedsOwnTerminal proves a Builder Highbay
+// started (no attached program) only earns current progress when its report
+// arrives from its own terminal. A missing terminal header or a different
+// terminal keeps the report dated, headline kept. While Highbay keeps a
+// replacement terminal for the role, the terminal it replaced stays dated
+// even when it is the only one live. Once the person takes the terminal
+// over, its report is current again.
+func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
+	t.Parallel()
+	server, _ := teamServer(t)
+	agent, err := registerTestAgent(server, "builder-1", "builder", t.TempDir())
+	require.NoError(t, err)
+	handle := agent.ActorID
+	now := time.Now().UTC()
+	build := controlplane.BuildIdentity{ChangeID: "chg-1", StartedAt: now.Add(-time.Minute)}
+	work := controlplane.BuildWork{BuildIdentity: build, ServiceKey: "orders"}
+
+	require.NoError(t, server.state.bindAgentSession(handle, "t-b1"))
+
+	server.team.observed.replaceTerminals([]hc.Terminal{{
+		Address:  "t-b1",
+		State:    hc.StateLive,
+		Reported: true,
+		Labels:   map[string]string{labelRole: "builder", "chorus.handle": handle, labelManaged: "true"},
+		Status:   &hc.Status{State: "working"},
+	}})
+	server.team.observed.assignmentsRead(controlplane.TeamAssignments{
+		BuildIdentity: &build,
+		WorkerHasWork: map[string]bool{handle: true},
+		WorkerTasks:   map[string]controlplane.BuildWork{handle: work},
+	}, true)
+
+	dated := func(terminal, headline string) {
+		t.Helper()
+		require.NoError(t, server.RecordRoleProgress("builder", handle, "", terminal, &genhighbay.TeamRoleProgress{
+			Stage: "building", Headline: headline,
+		}, &work))
+		assert.Nil(t, roleOf(t, server, "builder").Progress,
+			"report from terminal %q must stay dated", terminal)
+		_, _, _, roleWork := server.team.observed.observeRole(server.now(),
+			teamRole{Role: "builder", Handle: handle, LastReport: server.state.sessions[handle].LastReport}, "")
+		if assert.NotNil(t, roleWork.LastReport, "the dated report is kept") {
+			assert.Equal(t, headline, roleWork.LastReport.Headline)
+		}
+	}
+	dated("", "Implementing orders handlers")
+	dated("t-old", "Implementing orders handlers again")
+
+	require.NoError(t, server.RecordRoleProgress("builder", handle, "", "t-b1", &genhighbay.TeamRoleProgress{
+		Stage: "building", Headline: "Implementing orders handlers live",
+	}, &work))
+	got := roleOf(t, server, "builder")
+	require.NotNil(t, got.Progress, "a report from the saved managed terminal is current")
+	assert.Equal(t, "Implementing orders handlers live", got.Progress.Headline)
+
+	// Highbay saved a replacement terminal that Herdr does not show yet; the
+	// program in t-b1 still runs and reports.
+	require.NoError(t, server.state.bindAgentSession(handle, "t-b2"))
+	dated("t-b1", "Implementing orders handlers in the replaced terminal")
+
+	// The person took t-b1 over: Highbay no longer keeps a terminal for the
+	// Builder, and t-b1 is the role's one live terminal.
+	require.NoError(t, server.state.bindAgentSession(handle, "t-b1"))
+	server.team.observed.replaceTerminals([]hc.Terminal{{
+		Address:  "t-b1",
+		State:    hc.StateLive,
+		Reported: true,
+		Labels:   map[string]string{labelRole: "builder", "chorus.handle": handle},
+		Status:   &hc.Status{State: "working"},
+	}})
+	require.NoError(t, server.state.confirmManagedTerminalEnded("t-b1"))
+	require.NoError(t, server.RecordRoleProgress("builder", handle, "", "t-b1", &genhighbay.TeamRoleProgress{
+		Stage: "building", Headline: "Implementing orders handlers in the person's terminal",
+	}, &work))
+	got = roleOf(t, server, "builder")
+	require.NotNil(t, got.Progress, "a report from the terminal the person took over is current")
+	assert.Equal(t, "Implementing orders handlers in the person's terminal", got.Progress.Headline)
 }
