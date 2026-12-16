@@ -81,10 +81,12 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 					}
 					current.Headline = nil
 					current.Steps = []*genhighbay.ProgressStep{}
-				} else if build, ok := reportedBuild(work); ok && state.target != nil && build == state.target.Target.ID {
-					// A dated report on the build this stage shows stays with
-					// that build while Highbay cannot read whether it is still
-					// the role's assignment. It claims no current work.
+				} else if build, ok := lastReportBuild(facts.LastReport); ok && state.target != nil && build == state.target.Target.ID {
+					// A worker's last report on the build this stage shows
+					// stays with that build, for example while Highbay has
+					// not read whether it is still the role's assignment. It
+					// stays dated history, or Stopped when the worker's
+					// program has stopped, and claims no current work.
 					subject = genhighbay.NewWorkspaceActivitySubjectBuild(build)
 					key = "build:" + string(build)
 				} else if attention[role.Handle] == "" {
@@ -313,13 +315,12 @@ func workerHasActiveTarget(facts ObservedWorkspaceWork, current genhighbay.Build
 	return !paused && current != "" && facts.AssignedTarget == current
 }
 
-// reportedBuild names the build a worker's dated last report describes.
-func reportedBuild(work *genhighbay.WorkspaceAgentActivity) (genhighbay.BuildTargetID, bool) {
-	reported, ok := work.State.AsReported()
-	if !ok {
+// lastReportBuild names the build a worker's last report describes.
+func lastReportBuild(report *genhighbay.AgentReport) (genhighbay.BuildTargetID, bool) {
+	if report == nil {
 		return "", false
 	}
-	build, ok := reported.LastReport.Subject.AsBuild()
+	build, ok := report.Subject.AsBuild()
 	if !ok {
 		return "", false
 	}
