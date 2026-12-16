@@ -106,7 +106,10 @@ observed repository class, module path, commit, and any readiness findings:
   service in your design owns, the migration waits: your request stays saved,
   and Discover shows those files with **Leave existing as is and start
   design**. Giving each file a service and committing makes the migration
-  possible again.
+  possible again. On a Golden Path project, a newer passing commit with no
+  service boundary exceptions left needs no migration: Discover shows **Ready
+  for feature**, and **Start designing** sends the same saved request to the
+  Architect on that commit.
   Once that migration merges onto your branch, Discover lets you either **Clean
   up legacy code** in an isolated worktree (retiring only pre-migration files
   outside protected Golden Path paths, root `.gitignore`, and `LICENSE*`,

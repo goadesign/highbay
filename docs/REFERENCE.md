@@ -1296,7 +1296,11 @@ inventory (applying [shared constants](#shared-constants) eligibility), saves
 any service-source findings with the check, and writes every finding
 (`Service import "<file>": <message>`) at the start of the captured output ahead
 of Go test logs, failing the check if truncation would drop any finding; a
-snapshot without `gen/highbay_imports.json` records no exceptions. When tests
+snapshot without `gen/highbay_imports.json` records no exceptions. A Go file
+whose package clause or imports do not parse, such as a broken service test
+file, leaves Go's result in place (usually `tests_failed`), but a check whose
+tests pass without readable service imports ends `setup_failed` naming that
+file and records no exceptions. When tests
 pass with recorded findings and no pending brief for that commit has recorded a
 boundary strategy, `adoption.next_action` becomes `review_service_imports` and
 queued briefs wait for the owner's choice instead of waking the Architect.
@@ -1737,7 +1741,12 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   `ready`) even after `adoption` clears when the migration opens its design.
   `unowned_files` means the passing baseline of the current checkout found Go
   files that no service in the design owns, so the migration cannot start;
-  `adoption.service_imports` names them.
+  `adoption.service_imports` names them. `ready` without `migration_commit`
+  means a newer passing Golden Path commit on the migration's branch has no
+  service import findings, so no migration is needed: `feature_commit` names
+  that commit, and `start_saved_repository_brief` with it and no `strategy`
+  sends the same request to the Architect as an ordinary request. Its first
+  submission keeps the original `migrate_first` choice.
 - When a build is open, `open_build` identifies its exact revision, start time,
   optional checked and total service slice counts (`checked_slices`,
   `total_slices`), and `target_progress` (`BuildTargetProgress`).
