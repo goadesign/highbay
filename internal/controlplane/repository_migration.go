@@ -40,8 +40,8 @@ type repositoryMigration struct {
 }
 
 // errMigrationCheckoutMoved refuses a migration whose checkout left its
-// original branch or starting commit.
-var errMigrationCheckoutMoved = errors.New("check out the migration branch and its reviewed commit in the selected Go module before continuing")
+// original branch or reviewed commit.
+var errMigrationCheckoutMoved = errors.New("check out the migration's original branch and its reviewed commit in the selected Go module")
 
 // BeginMigrationChange opens the separate migration card selected by the owner.
 // A deterministic identity makes replay independent of the Architect's session.
