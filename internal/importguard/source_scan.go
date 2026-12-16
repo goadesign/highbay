@@ -26,20 +26,20 @@ type (
 	// file content is a different issue.
 	SourceIssue struct {
 		// Rule is the rule the file breaks.
-		Rule SourceRule
+		Rule SourceRule `json:"rule"`
 		// Service is the inventory key that owns File. It is empty only for
 		// RuleUnknownService, where no designed service owns the file.
-		Service string
+		Service string `json:"service"`
 		// File is the module-relative, slash-separated source file.
-		File string
+		File string `json:"file"`
 		// Imported is the import path an import rule refuses. It is empty for
 		// whole-file rules.
-		Imported string
+		Imported string `json:"imported,omitempty"`
 		// Content is the hex SHA-256 of File's bytes for a whole-file rule,
 		// whose early refusal leaves the file's imports unjudged. Any edit,
 		// including an added import, changes the issue. It is empty for import
 		// rules.
-		Content string
+		Content string `json:"content,omitempty"`
 	}
 
 	// SourceFinding is one service-source issue with its explanation.

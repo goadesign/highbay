@@ -466,7 +466,22 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 		))
 	}
 
-	// 6. Run importguard.Check on an immutable export against baseCommit's inventory.
+	// 6. Check package boundaries, leaving out the issues the owner approved
+	// for the build's starting commit. The candidate never supplies them.
+	known, err := c.approvedServiceImports(compileCtx, repo, prefix, saved.Base)
+	if err != nil {
+		return err
+	}
+	return c.checkStudioCandidateImports(compileCtx, repo, prefix, candidateCommit, inv, replacementPackages, known)
+}
+
+// checkStudioCandidateImports runs importguard.Check on an immutable export
+// of candidateCommit against the base generation's inventory. A service-source
+// finding matched by known is left out; nil known reports every finding.
+func (c *ControlPlane) checkStudioCandidateImports(
+	compileCtx context.Context, repo, prefix, candidateCommit string, inv importguard.Inventory,
+	replacementPackages []importguard.ReplacementPackage, known []importguard.SourceIssue,
+) (retErr error) {
 	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-verify-gate-*")
 	if err != nil {
 		return fmt.Errorf("create Studio verification gate directory: %w", err)
@@ -486,7 +501,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	if err != nil {
 		return fmt.Errorf("list changed replacement packages in candidate commit: %w", err)
 	}
-	findings, err := importguard.Check(compileCtx, modDir, inv, replacementPackages, nil)
+	findings, err := importguard.Check(compileCtx, modDir, inv, replacementPackages, known)
 	if err != nil {
 		if compileCtx.Err() != nil || c.serverCtx.Err() != nil {
 			return fmt.Errorf("Studio import boundary inspection interrupted: %w", err)

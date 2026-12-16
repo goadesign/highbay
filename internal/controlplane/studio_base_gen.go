@@ -491,7 +491,7 @@ func (c *ControlPlane) completePendingBaseGeneration(
 		}
 		if sl.State == "checked" {
 			transplanted[sl.ServiceKey] = c.transplantAndRecheckSlice(
-				ctx, repo, prefix, nextGen, prevBaseCommit, nextBaseCommit, sl, current.DesignDeps,
+				ctx, repo, prefix, current.Base, nextGen, prevBaseCommit, nextBaseCommit, sl, current.DesignDeps,
 			)
 		}
 	}
@@ -605,15 +605,21 @@ func (c *ControlPlane) stopDependencyTarget(id, step string, failure error) erro
 // verifyExportedSliceTest exports sliceCommit into a scratch tree and runs the
 // containerized check helper scoped to serviceKey (with baseCommit's immutable
 // import inventory and go.mod) so transplanted checked slices pass both
-// importguard and containerized tests under the new base generation.
+// importguard and containerized tests under the new base generation. The
+// package check leaves out the issues the owner approved for projectCommit,
+// the build's starting commit.
 func (c *ControlPlane) verifyExportedSliceTest(
-	ctx context.Context, repo, prefix, baseCommit, sliceCommit, serviceKey string,
+	ctx context.Context, repo, prefix, projectCommit, baseCommit, sliceCommit, serviceKey string,
 	changed []string,
 ) (retErr error) {
 	if c.checker == nil || c.checkWorkDir == "" {
 		return errors.New("check_project is not configured on this server")
 	}
 	invBytes, goModBytes, baseModules, _, err := readStudioBaseCheckInputs(ctx, repo, prefix, baseCommit, serviceKey)
+	if err != nil {
+		return err
+	}
+	knownImports, err := c.approvedServiceImports(ctx, repo, prefix, projectCommit)
 	if err != nil {
 		return err
 	}
@@ -670,6 +676,7 @@ func (c *ControlPlane) verifyExportedSliceTest(
 		StudioBaseGoMod:           goModBytes,
 		StudioBaseModules:         baseModules,
 		StudioReplacementPackages: replacementPackages,
+		StudioKnownImports:        knownImports,
 		TraceContext:              map[string]string{},
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
