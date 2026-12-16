@@ -307,7 +307,7 @@ func (c *ControlPlane) applyTestRepair(
 		return testRepairRecord{}, err
 	}
 	c.mu.Lock()
-	err = c.saveCheckedAdoption(savedAdoption{
+	_, err = c.saveCheckedAdoption(savedAdoption{
 		BaselineTarget: target,
 		Baseline: &genhighbay.BaselineCheck{
 			OpID: repair.Candidate.CandidateCheck.OpID, Commit: commit, ModulePath: target.Module, State: "passed",
@@ -358,6 +358,11 @@ func (c *ControlPlane) completeCandidateImports(
 			return nil, err
 		}
 		return nil, scan.publish(dir)
+	}
+	// The message reports the branch as observed now, not as it was before the
+	// scan: another actor can move it meanwhile, which the existing conflict covers.
+	if err := c.requireRepairProjectTip(ctx, repair, repair.Target.Commit); err != nil {
+		return nil, err
 	}
 	failure := repairSetupFailure(check.OpID, validText([]byte(clipText(incompleteImportReview(err).Error(), 1500))))
 	message := fmt.Sprintf("Approval stopped before changing %s, which still points to its starting commit. "+

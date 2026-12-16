@@ -17,27 +17,28 @@ import (
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
-// saveCheckedAdoption records only a summary in the workspace. The check owns
-// the exact evidence, including the identities that a later build must match.
-// A pass whose commit holds a Go file the import scan cannot parse becomes the
-// setup failure a fresh check records; the check's own output stays as it was.
-func (c *ControlPlane) saveCheckedAdoption(saved savedAdoption) error {
+// saveCheckedAdoption records only a summary in the workspace and returns what
+// it saved. The check owns the exact evidence, including the identities that a
+// later build must match. A pass whose commit holds a Go file the import scan
+// cannot parse becomes the setup failure a fresh check records; the check's own
+// output stays as it was.
+func (c *ControlPlane) saveCheckedAdoption(saved savedAdoption) (savedAdoption, error) {
 	if saved.Baseline.State == "passed" {
 		scan, err := c.baselineImports(saved)
 		if unparsable := (*importguard.UnparsableSourceError)(nil); errors.As(err, &unparsable) {
 			failed := *saved.Baseline
 			failed.State, failed.Message = "setup_failed", new(incompleteImportReview(err).Error())
 			saved.Baseline = &failed
-			return c.cards.saveAdoption(saved)
+			return saved, c.cards.saveAdoption(saved)
 		}
 		if err != nil {
-			return err
+			return savedAdoption{}, err
 		}
 		saved.ImportScan = scan.Outcome
 		saved.ImportCheckFailure = nil
 		saved.ServiceImports = serviceImportSummary(scan.Findings)
 	}
-	return c.cards.saveAdoption(saved)
+	return saved, c.cards.saveAdoption(saved)
 }
 
 // serviceImportSummary groups findings in source order. The first file for

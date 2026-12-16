@@ -51,7 +51,8 @@ func (c *ControlPlane) resumeAdoptionImports() error {
 	if established, err := c.workspaceHasDesign(); err != nil || established {
 		return err
 	}
-	return c.saveCheckedAdoption(saved)
+	_, err = c.saveCheckedAdoption(saved)
+	return err
 }
 
 // baselineImports reuses the operation's own scan, including one captured

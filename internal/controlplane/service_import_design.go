@@ -125,7 +125,8 @@ func (c *ControlPlane) finishDesignImports(
 		current.ImportCheckFailure = &genhighbay.ServiceImportCheckFailure{Message: message}
 		return errors.Join(failure, c.cards.saveAdoption(current))
 	}
-	return c.saveCheckedAdoption(current)
+	_, err = c.saveCheckedAdoption(current)
+	return err
 }
 
 // requireDesignStart checks both the current physical module and an owner

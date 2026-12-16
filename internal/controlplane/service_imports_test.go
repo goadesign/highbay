@@ -123,7 +123,7 @@ func TestReviewedDesignIssuesReadTheReviewedCommit(t *testing.T) {
 // a commit whose service file has imports that do not parse. Highbay records the
 // setup failure a fresh check records, once, and the earlier output stays readable.
 func TestAdoptionRecordsUnparsableLegacyPass(t *testing.T) {
-	t.Parallel()
+	startFakeGoTests(t, "", 0)
 	const broken = "services/orders/order_test.go"
 	pass := saveLegacyPass(t, map[string]string{
 		"go.mod":                   "module example.com/shop\n\ngo 1.27\n",
@@ -163,6 +163,18 @@ func TestAdoptionRecordsUnparsableLegacyPass(t *testing.T) {
 	next, err := reopened.ReadCheckOutput(pass.user, &genhighbay.ReadCheckOutputPayload{Cursor: pass.page.NextCursor})
 	require.NoError(t, err)
 	assert.Equal(t, "end of previous output\n", next.Text)
+
+	// A second attempt runs a fresh check of the same commit, which names the
+	// failure exactly as the upgraded pass recorded it.
+	again, err := reopened.RunBaselineCheck(pass.user, &genhighbay.RunBaselineCheckPayload{Commit: pass.target.Commit})
+	require.NoError(t, err)
+	assert.NotEqual(t, failed.OpID, again.OpID)
+	reopened.work.wait(checkWork)
+	view, err = reopened.GetWorkspace(pass.user)
+	require.NoError(t, err)
+	assert.Equal(t, "setup_failed", view.Adoption.Baseline.State)
+	require.NotNil(t, view.Adoption.Baseline.Message)
+	assert.Equal(t, *failed.Message, *view.Adoption.Baseline.Message)
 	require.NoError(t, reopened.Close())
 }
 

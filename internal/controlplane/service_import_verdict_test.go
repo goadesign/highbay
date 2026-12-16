@@ -159,7 +159,7 @@ func TestApprovalCompletesLegacyCandidateImports(t *testing.T) {
 				"gen/highbay_imports.json": shopInventoryFixture,
 				"services/shop/shop.go":    "package shop\n",
 			})
-			adoptionTestGit(t, repo, "init", "--initial-branch=main")
+			adoptionTestGit(t, repo, "init", "--initial-branch=trunk")
 			adoptionTestGit(t, repo, "add", ".")
 			adoptionTestGit(t, repo, "commit", "-m", "Starting module")
 			team := testTeamBinding()
@@ -172,7 +172,7 @@ func TestApprovalCompletesLegacyCandidateImports(t *testing.T) {
 			require.NoError(t, err)
 			repair := testRepairRecord{
 				ID: genhighbay.TestRepairID(newOperationID()), Repo: repo, Target: target,
-				TargetRef: "refs/heads/main", State: "merging",
+				TargetRef: "refs/heads/trunk", State: "merging",
 				Baseline: &genhighbay.BaselineCheck{
 					OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
 				},
@@ -217,7 +217,7 @@ func TestApprovalCompletesLegacyCandidateImports(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, found)
 			assert.Equal(t, result, saved)
-			tip := adoptionTestGit(t, repo, "rev-parse", "refs/heads/main")
+			tip := adoptionTestGit(t, repo, "rev-parse", "refs/heads/trunk")
 			output, err := os.ReadFile(filepath.Join(dir, outputFile))
 			require.NoError(t, err)
 			assert.Equal(t, "candidate output\n", string(output), "the earlier output stays as it was")
@@ -231,7 +231,7 @@ func TestApprovalCompletesLegacyCandidateImports(t *testing.T) {
 				require.NotNil(t, check.Message)
 				assert.Contains(t, *check.Message, "could not check this commit's service imports")
 				assert.Contains(t, *check.Message, unparsableShopTestFile)
-				assert.Equal(t, "Approval stopped before changing main, which still points to its starting commit. "+
+				assert.Equal(t, "Approval stopped before changing trunk, which still points to its starting commit. "+
 					"Highbay could not check the service imports in "+unparsableShopTestFile+". In Project channel, ask "+
 					"Test repair to fix that file and check the repair again. If Test repair has stopped, resume it first.",
 					result.Message)
