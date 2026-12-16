@@ -269,9 +269,9 @@ func (c *ControlPlane) leaveHeldMigration(ctx context.Context, feature briefReco
 
 // migrationRestartPoint admits the exact passing baseline of a newer commit in
 // the original module and branch. It reports resolved when that commit is a
-// Golden Path project whose baseline found no service import findings: nothing
-// is left to migrate, so the held feature can start there as it is. The caller
-// holds the workspace and card locks.
+// Golden Path project whose completed import scan found no service import
+// findings: nothing is left to migrate, so the held feature can start there as
+// it is. The caller holds the workspace and card locks.
 func (c *ControlPlane) migrationRestartPoint(
 	ctx context.Context, migration repositoryMigration, saved savedAdoption,
 ) (_ repoclass.Inspection, resolved bool, _ error) {
@@ -291,6 +291,12 @@ func (c *ControlPlane) migrationRestartPoint(
 		target.Module != migration.Target.Module || !target.Class.IsGo() {
 		return repoclass.Inspection{}, false, migrationHoldsFeature()
 	}
+	// Without a completed import scan, as when the commit has no service
+	// inventory, Highbay cannot tell whether boundary findings remain.
+	goldenPath := target.Class == repoclass.ClassGoaGoldenPath
+	if goldenPath && saved.ServiceImports == nil && saved.ImportScan != importsChecked {
+		return repoclass.Inspection{}, false, migrationHoldsFeature()
+	}
 	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, c.activeAdoptionBaseline)
 	if err != nil {
 		return repoclass.Inspection{}, false, err
@@ -304,7 +310,7 @@ func (c *ControlPlane) migrationRestartPoint(
 	if err := c.requireMigrationCheckout(ctx, migration, target.Commit); err != nil {
 		return repoclass.Inspection{}, false, err
 	}
-	return insp, target.Class == repoclass.ClassGoaGoldenPath && saved.ServiceImports == nil, nil
+	return insp, goldenPath && saved.ServiceImports == nil, nil
 }
 
 // deliverMigrationNotice sends the Architect a separate request after the

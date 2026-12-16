@@ -333,7 +333,9 @@ func setMigrationNotice(t *testing.T, cp *ControlPlane, featureID, notice string
 }
 
 // TestCleanCommitReleasesHeldMigration holds a migrate-first request on a
-// Golden Path commit with an import finding, then commits the fix. Before the
+// Golden Path commit with an import finding. A commit that only drops the
+// service inventory keeps the hold: no completed scan shows the finding gone.
+// Then the owner commits the fix. Before the
 // new commit is checked, the migration waits for its baseline instead of
 // claiming the Architect is opening it. Once it passes with no findings,
 // nothing is left to migrate: the same request starts on that commit.
@@ -381,11 +383,34 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	cp.work.wait(checkWork)
 	require.Contains(t, fixture.calls, "wake-migration")
 
-	// The fix is committed but not checked yet.
-	writeTree(t, repo, map[string]string{"services/alpha/handler.go": "package alpha\n"})
-	adoptionTestGit(t, repo, "commit", "-q", "-am", "Stop importing shared state")
-	clean := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	// Removing the inventory proves nothing: the import is still there, so
+	// the request stays held and cannot start on that commit.
+	adoptionTestGit(t, repo, "rm", "-q", importguard.InventoryPath)
+	adoptionTestGit(t, repo, "commit", "-q", "-m", "Drop the service inventory")
+	bare := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: bare})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
 	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	assert.Equal(t, "waiting_for_baseline", workspace.Migration.State)
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: bare,
+	})
+	assert.Equal(t, "unprocessable", goaErrorName(err))
+	_, migrating, err := cp.savedRepositoryMigration()
+	require.NoError(t, err)
+	assert.True(t, migrating, "missing evidence keeps the migrate-first hold")
+
+	// The fix restores the inventory and removes the import, not yet checked.
+	writeTree(t, repo, map[string]string{
+		"services/alpha/handler.go": "package alpha\n", importguard.InventoryPath: string(raw),
+	})
+	adoptionTestGit(t, repo, "add", "services/alpha/handler.go", importguard.InventoryPath)
+	adoptionTestGit(t, repo, "commit", "-q", "-m", "Stop importing shared state")
+	clean := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Migration)
 	assert.Equal(t, "waiting_for_baseline", workspace.Migration.State)
@@ -409,7 +434,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	cp.work.wait(checkWork)
 	assert.Contains(t, fixture.calls, "wake:"+feature.ChangeID)
 	assert.NotContains(t, fixture.calls, "wake-migration")
-	_, migrating, err := cp.savedRepositoryMigration()
+	_, migrating, err = cp.savedRepositoryMigration()
 	require.NoError(t, err)
 	assert.False(t, migrating)
 	_, err = cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{Brief: "Migrate."})
