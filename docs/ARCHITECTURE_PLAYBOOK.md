@@ -1098,6 +1098,30 @@ extracted cached source, and Go's build cache trusts its compiled objects on
 disk. The read-only module mount preserves the dependency write boundary;
 neither cache confines other same-user host processes.
 
+When Go selects a test declaring a required executable, the check helper
+passes its name to the Docker runner. The runner's preparation containers
+receive a private scratch directory and the pinned Go image. They use its
+Debian keyring and configured archives, verify the native package versions
+and hashes, and install only additional packages offline. The resulting
+image stays in the local Docker image store under an identity derived from
+the base image and requested commands. The test container uses the prepared
+image by digest with the same offline, read-only filesystem policy. For Test
+Repair the server stages the candidate and both original-test trees together
+and passes the candidate's image to the second check through the helper's
+private protocol. Tests in a prepared image keep their compiled Go files in
+operation scratch because the added system libraries are outside Go's cache
+key. See [Commands required by Go tests](REFERENCE.md#test-commands).
+
+```mermaid
+flowchart LR
+    Tests[Go-selected tests] --> Check[Check helper]
+    Check -->|Required command names| Prepare[Source-free package preparation]
+    Archive[Signed Debian archives] --> Prepare
+    Prepare -->|Verified added packages| Image[Prepared Go image]
+    Image -->|Exact image ID| Candidate[Offline Go tests]
+    Image -->|Same image ID| Original[Offline original-test proof]
+```
+
 The project server reads Go proxy and checksum settings outside the checkout.
 It sends the original checkout and storage paths to the helper through
 private stdin, even for checks of exported snapshots. The helper also protects

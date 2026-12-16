@@ -2784,12 +2784,12 @@ error means nothing was written; a warning means the mocks were written.
 Builds and tests the Builder's slice in Linux containers, without changing
 its files, as described [below](#check_project-on-a-slice). The server copies
 the files (leaving out `.git` and `.highbay*`, never following a link) into a
-private folder, then runs the module in two Linux containers from
-`golang:1.27.3`: first preparing dependencies with your `GOPROXY`,
-`GOSUMDB`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB` and `GOINSECURE` and no
-credentials, then testing with no network. You can supply private dependencies
-through a [local Go module proxy](#local-go-proxy). Dependency preparation omits package
-names so they cannot displace Go's errors from the failure message. A helper
+private folder and uses the pinned `golang:1.27.3` image. Highbay prepares Go
+dependencies with your `GOPROXY`, `GOSUMDB`, `GOPRIVATE`, `GONOPROXY`,
+`GONOSUMDB` and `GOINSECURE` settings without forwarding credentials. You can
+supply private dependencies through a [local Go module proxy](#local-go-proxy).
+It then [prepares required test commands](#test-commands) and runs the tests
+with no network. A helper
 process, `highbay check-run`, owns the containers on the server's lifetime and
 finishes removing them even when the caller disconnects or the server stops.
 `check_project` waits up to 40 seconds for the check to finish; if the check is
@@ -2883,6 +2883,25 @@ retained cache directory. Projects keep separate caches.
 | `unprocessable` (`422`) | The Builder's working folder has no Go module. |
 | `unavailable` (`503`) | A [local Go module proxy](#local-go-proxy) cannot be mounted safely, or Docker is missing, unreachable, remote or unable to pull the image. Correct the proxy directory or start Docker and call again. The server looks Docker up on every call. An engine other than the default needs `DOCKER_HOST` or the Docker context in the server's environment. |
 | An error naming a path or a container | The files changed while they were copied, or a container's removal could not be confirmed (`docker rm -f <name>`). The server checks again at every stop and start. |
+
+<a id="test-commands"></a>
+
+#### Commands required by Go tests
+
+If a selected Go test calls `exec.LookPath("jq")` and immediately fails on
+that lookup's error with `t.Fatal`, `t.Fatalf`, or `require.NoError`, Highbay
+checks for `jq` in the Linux test image. When it is missing, Highbay uses the
+image's signed Debian archives to prepare it and its libraries before running
+tests. A test that skips when its tool is absent keeps that behavior. A
+command used only in a script needs an explicit check in the Go test for
+Highbay to discover it automatically.
+
+This applies to baseline checks, Test Repair, Legacy cleanup, and Builder
+checks. A repair candidate and its original tests use the same prepared
+image. The check output records the originating test and verified package
+versions and hashes. If the archive has no unique match or the command needs
+to replace a package in the original image, preparation stops with the
+command name and the check output identifies the test that required it.
 
 <a id="local-go-proxy"></a>
 

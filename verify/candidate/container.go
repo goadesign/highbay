@@ -79,6 +79,9 @@ type (
 		Env []string
 		// Args are the arguments to the go command, such as ["test", "./..."].
 		Args []string
+		// ToolsImage is the immutable image prepared for this check. Only
+		// offline Go tests can consume it. An empty value uses CheckImage.
+		ToolsImage string
 	}
 
 	// DependencySpec supplies the approved image and private storage for one
@@ -415,6 +418,13 @@ func runDocker(ctx context.Context, docker string, args, env []string, stdin io.
 // is read-only with no capabilities, no privilege escalation, a process
 // limit, no Docker-kept logs, and only spec's environment and mounts.
 func (e *Engine) createArgs(spec ContainerSpec) ([]string, error) {
+	image := CheckImage
+	if spec.ToolsImage != "" {
+		if spec.Network != "none" || !validImageID(spec.ToolsImage) {
+			return nil, errors.New("prepared check tools require an immutable image and an offline test")
+		}
+		image = spec.ToolsImage
+	}
 	args := []string{
 		"create",
 		"--name", spec.Name,
@@ -439,7 +449,7 @@ func (e *Engine) createArgs(spec ContainerSpec) ([]string, error) {
 	for _, kv := range spec.Env {
 		args = append(args, "--env", kv)
 	}
-	args = append(args, CheckImage)
+	args = append(args, image)
 	return append(args, spec.Args...), nil
 }
 

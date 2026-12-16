@@ -119,9 +119,12 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 				return "the original baseline failed", "", 1
 			}
 			const begin = "{\"Action\":\"start\",\"Package\":\"example.com/service\"}\n"
-			src := container.Mounts[0].Source
-			if filepath.Base(container.WorkDir) == "hybrid" {
-				src = filepath.Join(src, "hybrid")
+			module, err := filepath.Rel(containerSource, container.WorkDir)
+			if err != nil || !filepath.IsLocal(module) {
+				return "test working directory is outside the mounted source", "", 1
+			}
+			src := filepath.Join(findMount(t, container, containerSource).Source, module)
+			if module == "hybrid" {
 				fixture, err := os.ReadFile(filepath.Join(src, "testdata", "starting.txt"))
 				info, infoErr := os.Stat(filepath.Join(src, "testdata", "starting.txt"))
 				_, originalErr := os.Stat(filepath.Join(src, "starting_test.go"))
