@@ -63,10 +63,12 @@ type (
 		// program is the program_id the scripted Architect attached with,
 		// sent as its `highbay stdio` relay sends it. Empty for other callers.
 		program string
-		// terminal is the address of the terminal Highbay started the
-		// scripted agent in, sent as its relay sends the HC_TERMINAL_ID
-		// Herdr gives it. Empty for other callers.
-		terminal string
+		// terminal returns the address of the live terminal Highbay runs
+		// the scripted agent in, sent on each call as the agent's relay
+		// sends the HC_TERMINAL_ID Herdr gave it. An agent Highbay restarts
+		// runs in a new terminal, so the address is read per call. Nil for
+		// other callers.
+		terminal func() string
 	}
 )
 
@@ -294,7 +296,7 @@ func (ws *workspace) management(ctx context.Context) context.Context {
 
 // agentClient reads the current credential from its project owner. program
 // is the program_id the agent attached with, or empty when Highbay started
-// it: such an agent names the terminal it runs in on every call.
+// it: such an agent names the terminal it runs in at the time of each call.
 func (ws *workspace) agentClient(handle, program string) (*genhighbayhttp.Client, error) {
 	credential, err := ws.state.AgentCredential(handle)
 	if err != nil {
@@ -302,8 +304,9 @@ func (ws *workspace) agentClient(handle, program string) (*genhighbayhttp.Client
 	}
 	auth := requestAuth{bearer: credential, program: program}
 	if program == "" {
-		if term, ok := ws.team.Terminal(handle); ok {
-			auth.terminal = term.Address
+		auth.terminal = func() string {
+			term, _ := ws.team.Terminal(handle)
+			return term.Address
 		}
 	}
 	return ws.apiClient(auth), nil
@@ -327,8 +330,10 @@ func (auth requestAuth) Do(req *http.Request) (*http.Response, error) {
 	if auth.program != "" {
 		req.Header.Set(project.ProgramHeader, auth.program)
 	}
-	if auth.terminal != "" {
-		req.Header.Set(project.ManagedTerminalHeader, auth.terminal)
+	if auth.terminal != nil {
+		if address := auth.terminal(); address != "" {
+			req.Header.Set(project.ManagedTerminalHeader, address)
+		}
 	}
 	return http.DefaultClient.Do(req)
 }

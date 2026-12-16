@@ -880,8 +880,11 @@ func TestBuilderReportAcceptedWhileTerminalIdleStaysDated(t *testing.T) {
 
 // TestStartedBuilderProgressNeedsOwnTerminal proves a Builder Highbay
 // started (no attached program) only earns current progress when its report
-// arrives from its own saved managed terminal. A missing terminal header or
-// a different terminal keeps the report dated, headline kept.
+// arrives from its own terminal. A missing terminal header or a different
+// terminal keeps the report dated, headline kept. While Highbay keeps a
+// replacement terminal for the role, the terminal it replaced stays dated
+// even when it is the only one live. Once the person takes the terminal
+// over, its report is current again.
 func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	t.Parallel()
 	server, _ := teamServer(t)
@@ -929,4 +932,27 @@ func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	got := roleOf(t, server, "builder")
 	require.NotNil(t, got.Progress, "a report from the saved managed terminal is current")
 	assert.Equal(t, "Implementing orders handlers live", got.Progress.Headline)
+
+	// Highbay saved a replacement terminal that Herdr does not show yet; the
+	// program in t-b1 still runs and reports.
+	require.NoError(t, server.state.bindAgentSession(handle, "t-b2"))
+	dated("t-b1", "Implementing orders handlers in the replaced terminal")
+
+	// The person took t-b1 over: Highbay no longer keeps a terminal for the
+	// Builder, and t-b1 is the role's one live terminal.
+	require.NoError(t, server.state.bindAgentSession(handle, "t-b1"))
+	server.team.observed.replaceTerminals([]hc.Terminal{{
+		Address:  "t-b1",
+		State:    hc.StateLive,
+		Reported: true,
+		Labels:   map[string]string{labelRole: "builder", "chorus.handle": handle},
+		Status:   &hc.Status{State: "working"},
+	}})
+	require.NoError(t, server.state.confirmManagedTerminalEnded("t-b1"))
+	require.NoError(t, server.RecordRoleProgress("builder", handle, "", "t-b1", &genhighbay.TeamRoleProgress{
+		Stage: "building", Headline: "Implementing orders handlers in the person's terminal",
+	}, &work))
+	got = roleOf(t, server, "builder")
+	require.NotNil(t, got.Progress, "a report from the terminal the person took over is current")
+	assert.Equal(t, "Implementing orders handlers in the person's terminal", got.Progress.Headline)
 }

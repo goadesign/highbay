@@ -200,8 +200,11 @@ func (s *Server) RecordRoleActivity(
 //
 // The report records the terminal that made it only when Highbay can prove
 // the caller runs there: the terminal the attached session's attachment
-// found, or, for a program Highbay started, terminal when the caller's relay
-// names the very terminal Highbay started for the role. terminal is the
+// found, or, for a program Highbay started, the terminal the caller's relay
+// names. While Highbay keeps a started terminal for the role, only that
+// terminal counts: the program it replaced can still run in the earlier
+// one. Once that terminal ended or the person took it over, the relay's
+// terminal counts when it is the role's one live terminal. terminal is the
 // relay's Herdr address, empty when it sends none. Any other report is saved
 // as the role's dated last report, never as its current checklist.
 func (s *Server) RecordRoleProgress(
@@ -225,8 +228,10 @@ func (s *Server) RecordRoleProgress(
 	switch {
 	case program != "":
 		caller = reportCaller{terminal: session.AttachedTerminal, outside: session.AttachedTerminal == ""}
-	case terminal != "" && terminal == s.state.managedTerminalLocked(callerID, agent):
-		caller.terminal = terminal
+	case terminal != "":
+		if saved := s.state.managedTerminalLocked(callerID, agent); saved == "" || saved == terminal {
+			caller.terminal = terminal
+		}
 	}
 	madeBy := s.team.observed.reportingProgram(teamRole{Role: role, Handle: callerID}, caller)
 	session.LastReport = newAgentReport(progress, work, s.now(), madeBy)
