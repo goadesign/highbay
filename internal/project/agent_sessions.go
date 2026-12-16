@@ -212,7 +212,8 @@ func (s *State) retireManagedBindingLocked(handle string, agent agentRecord) err
 // previous program can no longer report. The report stays the stopped role's
 // last report. Starts call it before the new program can report, and pass
 // the returned transition to undoProgramStart when Herdr Core refuses the
-// launch.
+// launch. The caller has already released or confirmed the old worker
+// terminal ended; its address cannot belong to the new program.
 func (s *State) startProgram(handle, client string) (programStart, error) {
 	id, err := randomCredential()
 	if err != nil {
@@ -221,6 +222,9 @@ func (s *State) startProgram(handle, client string) (programStart, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := s.sessions[handle]
+	if before.Terminal != "" {
+		before.Terminal, before.Retired = "", true
+	}
 	if err := s.newProgramLocked(handle, managedAgentSession{Program: managedProgramPrefix + id, Client: client}); err != nil {
 		return programStart{}, err
 	}
@@ -232,7 +236,8 @@ func (s *State) startProgram(handle, client string) (programStart, error) {
 // client, and its last report unless a report replaced it since.
 // The caller holds the team lock from startProgram on, so no other start or
 // attachment saved in between. A report did not wait for that lock, and it
-// stays, as does the role's managed terminal binding.
+// stays. The old worker terminal was already released, so rollback restores
+// its reporting identity without binding its terminal again.
 func (s *State) undoProgramStart(start programStart) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -288,7 +293,7 @@ func (s *State) newProgramLocked(handle string, program managedAgentSession) err
 	session.AttachedTerminal = program.AttachedTerminal
 	session.Client = program.Client
 	if validManagedProgramID(program.Program) {
-		session.Retired = false
+		session.Terminal, session.Retired = "", false
 	}
 	session.LastReport = session.LastReport.retired()
 	return s.saveManagedSessionLocked(handle, session)

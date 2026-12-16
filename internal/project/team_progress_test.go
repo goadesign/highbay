@@ -1077,13 +1077,22 @@ func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	finish(true, "", "")
 
 	// A new Highbay launch invalidates the user reporter before the terminal
-	// is saved, even while the previous user-owned terminal is still observed.
+	// is saved, even if the retirement event for its old binding arrives late.
+	require.NoError(t, server.state.bindAgentSession(handle, "t-b1"))
 	replacement, err := server.state.startProgram(handle, "codex")
 	require.NoError(t, err)
+	require.NoError(t, server.state.confirmManagedTerminalEnded("t-b1"))
 	assert.Nil(t, server.RecordRoleActivity(t.Context(), caller, build.ChangeID, "Old work", &build))
 	assert.Error(t, server.RecordRoleProgress("builder", handle, "", "t-b1", &genhighbay.TeamRoleProgress{
 		Stage: "building", Headline: "Reporting after Highbay restarted the role",
 	}, &work))
+	assert.Equal(t, replacement.after.Program, server.state.sessions[handle].Program)
+	require.NoError(t, server.state.undoProgramStart(replacement))
+	assert.Empty(t, server.state.sessions[handle].Program, "a refused launch restores the user reporter")
+	assert.Empty(t, server.state.sessions[handle].Terminal, "a refused launch does not restore the retired terminal binding")
+	assert.True(t, server.state.sessions[handle].Retired)
+	replacement, err = server.state.startProgram(handle, "codex")
+	require.NoError(t, err)
 	require.NoError(t, server.state.bindAgentSession(handle, "t-b2"))
 	server.team.observed.replaceTerminals([]hc.Terminal{{
 		Address:  "t-b2",
