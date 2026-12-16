@@ -384,6 +384,14 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 		Branch: "a name that is not shown", Operation: "merge",
 	}, "get_test_writer_assignment")
 	assert.Equal(t, "Your working copy is on branch a name that is not shown. A merge is in progress in your working copy: abort it. Uncommitted: none. Highbay puts it on change c2's new branch highbay/tests-2 only when nothing is uncommitted, or when it is on an earlier numbered highbay/tests branch, where Highbay commits what is left. Return your copy to an earlier highbay/tests branch with your files, where Highbay commits them, or remove them; then call get_test_writer_assignment again.", testsUnprintable.Message)
+	testsStaged := copyOffBranchRefusal(testwriter.TestsRole, "c2", "highbay/tests-2", false, testwriter.CopyFacts{
+		Branch: "highbay/tests-1", Operation: "none", Uncommitted: []string{"eval/a_test.go"}, UncommittedCount: 1,
+		StagedOnly: []string{"eval/a_test.go", "eval/b_test.go"},
+	}, "get_test_writer_assignment")
+	assert.Contains(t, testsStaged.Message, "Switching to highbay/tests-2 would discard staged work for 'eval/a_test.go' and 1 other path. Highbay kept the copy on 'highbay/tests-1'.")
+	assert.Contains(t, testsStaged.Message, "Inspect the staged versions and save any you need, reconcile them with your files, then call get_test_writer_assignment again.")
+	assert.NotContains(t, testsStaged.Message, "git add")
+	assert.NotContains(t, testsStaged.Message, "Return your copy")
 }
 
 // TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch verifies:
@@ -442,7 +450,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 
 	_, err = getBuilderMaterial(cp, builder)
 	assertRefused(t, err, "working_copy_busy")
-	assert.EqualError(t, err, "Files in your working folder changed while Highbay moved it to slice shop (highbay/build-2-shop); nothing was lost. Call get_builder_assignment again.")
+	assert.EqualError(t, err, "Your working folder or branch changed while Highbay was switching to slice shop (highbay/build-2-shop). Call get_builder_assignment again.")
 	assert.Equal(t, b2, productionBuildGit(t, repo, "rev-parse", "highbay/build-2-shop"),
 		"a refused join leaves the prepared slice branch at its base")
 	assert.Equal(t, "highbay/build-1-shop", productionBuildGit(t, builderDir, "symbolic-ref", "--short", "HEAD"))

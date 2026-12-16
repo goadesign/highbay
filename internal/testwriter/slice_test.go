@@ -745,6 +745,34 @@ func TestRebaseTesterCarriesAuthoredEvalFiles(t *testing.T) {
 		return repo, base0, base1, wc, testsBranch
 	}
 
+	for _, authored := range []bool{false, true} {
+		name := "generated only"
+		if authored {
+			name = "with authored tests"
+		}
+		t.Run("branch moves during generated restore "+name, func(t *testing.T) {
+			repo, base, next, wc, branch := makeHarness(t)
+			const story = "eval/design/story_tests.go"
+			const dirty = "package design\n// regenerated\n"
+			writeFiles(t, wc.Dir(), map[string]string{story: dirty})
+			if authored {
+				writeFiles(t, wc.Dir(), map[string]string{"eval/extra_test.go": "package eval\n"})
+			}
+			moved := runGit(t, repo, "commit-tree", "--no-gpg-sign", base+"^{tree}", "-p", base, "-m", "Moved")
+			armGitMutation(t, "reset", repo, "refs/heads/"+branch, base, moved, "")
+			outcome, tip, facts, err := wc.RebaseSliceOntoBase(t.Context(), TestsRole, branch, base, next, "")
+			require.NoError(t, err)
+			assert.Equal(t, SliceRebaseDirty, outcome)
+			assert.Empty(t, tip)
+			assert.Contains(t, facts.Step, "get_test_writer_assignment")
+			assert.Contains(t, facts.Uncommitted, story)
+			assert.Equal(t, moved, runGit(t, wc.Dir(), "rev-parse", "HEAD"))
+			data, err := os.ReadFile(filepath.Join(wc.Dir(), story))
+			require.NoError(t, err)
+			assert.Equal(t, dirty, string(data))
+		})
+	}
+
 	t.Run("carries_modified_untracked_nested_and_staged_only_eval_files", func(t *testing.T) {
 		_, base0, base1, wc, testsBranch := makeHarness(t)
 		writeFiles(t, wc.Project(), map[string]string{
