@@ -130,6 +130,9 @@ observed repository class, module path, commit, and any readiness findings:
   a fast-forward merge onto your local branch (requiring explicit confirmation
   whenever tests or fixtures changed or original tests did not pass) or discard
   the repair without changing your branch.
+  If a repair check stops during testing, Discover shows the package failures
+  Go confirmed and keeps the saved output. Approval stays unavailable until
+  both checks finish.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
 saves your request and returns the current setup state. Finish any baseline
