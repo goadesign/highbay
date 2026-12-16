@@ -266,11 +266,12 @@ func (s *Server) roleReporterLocked(role teamRole, program, terminal string) (ma
 	if session.Program == program {
 		return session, true
 	}
-	if !workerRole(role.Role) || program != "" || !session.Retired ||
+	if program != "" || session.Terminal == "" || !session.Retired ||
 		!s.team.observed.userOwnsReportTerminal(role, terminal) {
 		return session, false
 	}
 	session.Program = ""
+	session.Terminal = ""
 	session.LastReport = session.LastReport.retired()
 	return session, true
 }

@@ -487,11 +487,11 @@ place:
   attaching, so it keeps its report. The reconnect reopens the project under
   its start lock and refuses, before it creates or starts anything, a state
   folder that was removed or now holds another project.
-- A person takes over a worker's terminal and starts a fresh client. The
-  running relay can still report after the ownership label changes. A fresh
-  relay without a managed launch ID takes over reporting only when Highbay
-  confirms its terminal is the worker's one live user-owned terminal. Highbay
-  refuses reports from the earlier program after that transfer.
+- A person takes over the Skeptic's, Builder's, or Tester's terminal and starts
+  a fresh client. The running relay can still report after the ownership label
+  changes. A fresh relay without a managed launch ID takes over reporting only
+  when Highbay confirms its terminal is the role's one live user-owned terminal.
+  Highbay refuses reports from the earlier program after that transfer.
 - The role's build assignment changes.
 
 When a shared Codex app-server starts a relay, Highbay discards the terminal

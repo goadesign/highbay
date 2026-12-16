@@ -845,8 +845,41 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Equal(t, genhighbay.RoleAvailability("stopped"), stopped.Availability)
 		assert.Equal(t, "not_started", stopped.State)
 		require.NoError(t, server.EnsureSkeptic(t.Context()))
-		_, restarted := fakes.core.record("t2")
-		assert.True(t, restarted, "stale Chorus presence must not prevent a new Skeptic")
+		terminal, restarted := fakes.core.record("t2")
+		require.True(t, restarted, "stale Chorus presence must not prevent a new Skeptic")
+		program := fakes.core.runs[1].Env[ManagedProgramEnv]
+		require.True(t, validManagedProgramID(program))
+		report := func(program, headline string) error {
+			return server.RecordRoleProgress("skeptic", skeptic.Handle, program, terminal.Address,
+				&genhighbay.TeamRoleProgress{Stage: "designing", Headline: headline}, nil)
+		}
+		require.NoError(t, report(program, "Reading the design"))
+		terminal, err := fakes.core.Label(t.Context(), terminal.Address, map[string]string{labelManaged: ""})
+		require.NoError(t, err)
+		observeCore(t, server, fakes)
+		server.reconcileObservedManagedTerminals(t.Context(), fakes.core, hc.Event{
+			Terminal: terminal.Address, Change: hc.LabelsChanged{Labels: terminal.Labels, Record: &terminal},
+		}, server.state.Record.ID)
+		assert.Empty(t, server.state.managedTerminalBindings(), "the user-owned terminal is no longer a managed binding")
+		require.NoError(t, report(program, "Continuing in the user-owned terminal"))
+		caller := controlplane.Principal{
+			Kind: controlplane.CallerSkeptic, CallerID: skeptic.Handle, Terminal: terminal.Address,
+		}
+		_, err = fakes.core.Label(t.Context(), terminal.Address, map[string]string{"chorus.handle": ""})
+		require.NoError(t, err)
+		observeCore(t, server, fakes)
+		assert.Nil(t, server.RecordRoleActivity(t.Context(), caller, "", "Unassigned terminal", nil))
+		_, err = fakes.core.Label(t.Context(), terminal.Address, map[string]string{"chorus.handle": skeptic.Handle})
+		require.NoError(t, err)
+		observeCore(t, server, fakes)
+
+		finish := server.RecordRoleActivity(t.Context(), caller, "", "Reviewing the design", nil)
+		require.NotNil(t, finish, "the freshly started user-owned Skeptic can report")
+		finish(true, "", "")
+		require.NoError(t, report("", "Reviewing from the new session"))
+		assert.Error(t, report(program, "Reporting from the previous session"))
+		caller.Program = program
+		assert.Nil(t, server.RecordRoleActivity(t.Context(), caller, "", "Previous work", nil))
 	})
 
 	t.Run("falls back to sole installed family and posts unread review notice in Chorus", func(t *testing.T) {

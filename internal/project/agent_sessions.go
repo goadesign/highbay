@@ -16,6 +16,9 @@ type (
 	// for the registration. The guide's live binding is already
 	// stored with its credential registration for the stdio relay.
 	managedAgentSession struct {
+		// Terminal is the address bound to this program. After retirement it
+		// only records that the program had a managed terminal. The guide's
+		// binding is kept with its registration instead.
 		Terminal string `json:"terminal,omitempty"`
 		Retired  bool   `json:"retired,omitempty"`
 		// LastReport survives terminal replacement and project server restart.
@@ -197,7 +200,7 @@ func (s *State) confirmManagedTerminalEnded(terminal string) error {
 // the observer can retry releasing the old address.
 func (s *State) retireManagedBindingLocked(handle string, agent agentRecord) error {
 	session := s.sessions[handle]
-	session.Terminal, session.Retired = "", true
+	session.Retired = true
 	if err := s.saveManagedSessionLocked(handle, session); err != nil {
 		return err
 	}
@@ -222,13 +225,11 @@ func (s *State) startProgram(handle, client string) (programStart, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := s.sessions[handle]
-	starting := before
-	if workerRole(s.Record.Agents[handle].Role) {
-		starting.Terminal, starting.Retired = "", false
-		if before.Terminal != "" {
-			before.Terminal, before.Retired = "", true
-		}
+	if before.Terminal != "" {
+		before.Retired = true
 	}
+	starting := before
+	starting.Terminal = ""
 	program := managedAgentSession{Program: managedProgramPrefix + id, Client: client}
 	if err := s.newProgramLocked(handle, starting, program); err != nil {
 		return programStart{}, err
@@ -250,6 +251,7 @@ func (s *State) undoProgramStart(start programStart) error {
 	session.Program = start.before.Program
 	session.AttachedTerminal = start.before.AttachedTerminal
 	session.Client = start.before.Client
+	session.Terminal = start.before.Terminal
 	if session.Retired == start.after.Retired {
 		session.Retired = start.before.Retired
 	}
@@ -311,7 +313,11 @@ func (s *State) managedTerminalLocked(handle string, agent agentRecord) string {
 	if agent.Role == "guide" {
 		return agent.Terminal
 	}
-	return s.sessions[handle].Terminal
+	session := s.sessions[handle]
+	if session.Retired {
+		return ""
+	}
+	return session.Terminal
 }
 
 // setGuideTerminalLocked updates the live binding used by managed stdio.

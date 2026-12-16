@@ -610,7 +610,7 @@ func (o *teamObservation) userOwnsReportTerminal(role teamRole, address string) 
 		return false
 	}
 	terminal, found := reportTerminal(o.workerTerminalsLocked(role), address)
-	return found && terminal.Labels[labelManaged] != "true"
+	return found && terminal.Labels[labelManaged] != "true" && terminal.Labels["chorus.handle"] == role.Handle
 }
 
 // reportTerminal returns the named terminal only if it is the role's one

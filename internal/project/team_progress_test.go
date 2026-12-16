@@ -1089,7 +1089,7 @@ func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	assert.Equal(t, replacement.after.Program, server.state.sessions[handle].Program)
 	require.NoError(t, server.state.undoProgramStart(replacement))
 	assert.Empty(t, server.state.sessions[handle].Program, "a refused launch restores the user reporter")
-	assert.Empty(t, server.state.sessions[handle].Terminal, "a refused launch does not restore the retired terminal binding")
+	assert.Empty(t, server.state.managedTerminalBindings(), "a refused launch does not restore the retired terminal binding")
 	assert.True(t, server.state.sessions[handle].Retired)
 	replacement, err = server.state.startProgram(handle, "codex")
 	require.NoError(t, err)
