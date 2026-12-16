@@ -880,9 +880,6 @@ func (op *checkOperation) runGoContainer(
 	// preparation or an earlier command in this operation took a long time.
 	if network == "bridge" {
 		env, proxies, err := dockerGoProxy(extraEnv, op.proxyExclusions...)
-		if err == nil && len(proxies) > 0 {
-			err = checkProxyTargets(mounts)
-		}
 		if err != nil {
 			err = fmt.Errorf("%w. Correct the directory or restart the project server with a different GOPROXY, then retry", err)
 			fmt.Fprintln(op.out, err)

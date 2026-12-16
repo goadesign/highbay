@@ -234,7 +234,7 @@ func TestCheckProjectLifecycle(t *testing.T) {
 		assert.NoFileExists(t, filepath.Join(srcMount.Source, ".git", "HEAD"))
 		assert.NoFileExists(t, filepath.Join(srcMount.Source, ".highbay", "cards", "c1.json"))
 		assert.FileExists(t, filepath.Join(srcMount.Source, "shop_test.go"))
-		assert.Equal(t, workspace, c.WorkDir)
+		assert.Equal(t, "/src", c.WorkDir)
 
 		assert.NotContains(t, c.Env, goProxy[0])
 		if c.Network == "bridge" {
@@ -425,8 +425,8 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 		workspace := clients.workingFolder
 		daemon.resetContainers()
 		daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
-			srcMount := findMount(t, c, workspace)
-			assert.Equal(t, workspace, c.WorkDir)
+			srcMount := findMount(t, c, "/src")
+			assert.Equal(t, "/src", c.WorkDir)
 			assert.Equal(t, "bridge", c.Network)
 			assert.False(t, srcMount.ReadOnly)
 			assert.False(t, findMount(t, c, containerModCache).ReadOnly)
@@ -451,28 +451,32 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 	})
 
 	t.Run("enclosing_grant_with_gowork_resolves_only_the_slice_module", func(t *testing.T) {
-		projectGrant := realTempDir(t)
+		projectGrant := filepath.Join(realTempDir(t), "shared checkout")
+		require.NoError(t, os.Mkdir(projectGrant, 0o700))
 		runGitForTest(t, projectGrant, "init", "-q")
 		project := filepath.Join(projectGrant, "services", "shop")
 		const workFile = "go 1.24\n\nuse ./services/shop\n"
+		const sibling = "module example.com/shared\n\ngo 1.24\n"
 		writeTree(t, projectGrant, map[string]string{
-			"go.work":               workFile,
-			"services/shop/go.mod":  "module example.com/shop\n\ngo 1.24\n",
-			"services/shop/go.sum":  "initial-checksums\n",
-			"services/shop/main.go": "package main\n",
+			"go.work":                workFile,
+			"services/shared/go.mod": sibling,
+			"services/shop/go.mod":   "module example.com/shop\n\ngo 1.24\n",
+			"services/shop/go.sum":   "initial-checksums\n",
+			"services/shop/main.go":  "package main\n",
 		})
 		clients := newCheckTestServer(t, Options{WorkspaceDir: project})
 		_, workspace, grant, err := builderSlotCopyFolder(ctx, project, 0)
 		require.NoError(t, err)
 		daemon.resetContainers()
 		daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
-			srcMount := findMount(t, c, grant)
+			srcMount := findMount(t, c, "/src")
 			assert.Equal(t, "bridge", c.Network)
 			assert.False(t, srcMount.ReadOnly)
-			assert.Equal(t, workspace, c.WorkDir)
+			assert.Equal(t, "/src/services/shop", c.WorkDir)
 			assert.Contains(t, c.Env, "GOWORK=off")
 			assert.Equal(t, []string{"list", "-mod=mod", "-deps", "-test", `-f={{""}}`, ".", "./services/shop/..."}, c.Args)
 			assertFileContent(t, filepath.Join(srcMount.Source, "services", "shop", "go.sum"), "initial-checksums\n")
+			assertFileContent(t, filepath.Join(srcMount.Source, "services", "shared", "go.mod"), sibling)
 			assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "go.work.sum"), []byte("scratch-work-sum\n"), 0o644))
 			return "", "", 0
 		})
@@ -509,7 +513,7 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 			require.NoError(t, err)
 			daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
 				if tc.edit {
-					copied := findMount(t, c, workspace)
+					copied := findMount(t, c, "/src")
 					assert.NoError(t, os.WriteFile(filepath.Join(copied.Source, "go.mod"),
 						[]byte(string(before)+"\n// resolved\n"), 0o600))
 					assert.NoError(t, os.WriteFile(liveManifest,
@@ -753,10 +757,9 @@ func testConcurrentCheckAndUpdate(t *testing.T, daemon *fakeDockerDaemon) {
 	firstCheck, firstUpdate := &created[0], &created[3]
 	assert.NotEqual(t, firstCheck.Label, firstUpdate.Label)
 	assert.NotEqual(t, firstCheck.DockerConfig, firstUpdate.DockerConfig)
-	assert.NotEqual(t, workspace, firstCheck.WorkDir, "a clean check uses the committed export")
-	assert.Equal(t, workspace, firstUpdate.WorkDir)
-	assert.NotEqual(t, findMount(t, firstCheck, firstCheck.WorkDir).Source, findMount(t, firstUpdate, firstUpdate.WorkDir).Source)
-	for _, target := range []string{containerModCache, containerWork} {
+	assert.Equal(t, "/src", firstCheck.WorkDir)
+	assert.Equal(t, "/src", firstUpdate.WorkDir)
+	for _, target := range []string{"/src", containerModCache, containerWork} {
 		assert.NotEqual(t, findMount(t, firstCheck, target).Source, findMount(t, firstUpdate, target).Source)
 	}
 	checkPage, err := httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(checkRes.OpID)})
@@ -775,8 +778,8 @@ func testConcurrentCheckAndUpdate(t *testing.T, daemon *fakeDockerDaemon) {
 // scratch writes. Neither operation may publish a file outside the manifests.
 func testIndependentServerUpdates(t *testing.T, daemon *fakeDockerDaemon) {
 	t.Helper()
-	projectA := newShopModule(t, nil)
-	projectB := newShopModule(t, nil)
+	projectA := newShopModule(t, map[string]string{"project": "from-a\n"})
+	projectB := newShopModule(t, map[string]string{"project": "from-b\n"})
 	cacheA, cacheB := newCheckModuleCache(t), newCheckModuleCache(t)
 	srvA := newCheckTestServer(t, Options{WorkspaceDir: projectA, CheckModuleCacheDir: cacheA})
 	srvB := newCheckTestServer(t, Options{WorkspaceDir: projectB, CheckModuleCacheDir: cacheB})
@@ -794,17 +797,15 @@ func testIndependentServerUpdates(t *testing.T, daemon *fakeDockerDaemon) {
 	})
 	daemon.resetContainers()
 	daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
-		value := "from-a\n"
-		cache := cacheA
-		if c.WorkDir == srvB.workingFolder {
-			value = "from-b\n"
-			cache = cacheB
-		} else {
-			assert.Equal(t, srvA.workingFolder, c.WorkDir)
+		mount := findMount(t, c, "/src")
+		project, err := os.ReadFile(filepath.Join(mount.Source, "project"))
+		if err != nil {
+			return "", err.Error(), 1
 		}
+		value := string(project)
+		cache := map[string]string{"from-a\n": cacheA, "from-b\n": cacheB}[value]
 		assert.Contains(t, c.Args, "-mod=mod")
 		assert.Equal(t, cache, findMount(t, c, containerModCache).Source)
-		mount := findMount(t, c, c.WorkDir)
 		marker := filepath.Join(mount.Source, "resolution-marker")
 		if slices.Contains(c.Env, "CGO_ENABLED=0") {
 			assertFileContent(t, marker, value)

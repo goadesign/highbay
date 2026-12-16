@@ -105,8 +105,12 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 			}
 			return "", "", 0
 		case "list":
+			assert.Contains(t, []string{"/src/base", "/src/hybrid"}, container.WorkDir)
 			if originalProof.Load() == 1 && filepath.Base(container.WorkDir) == "hybrid" {
 				return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service"}`, container.WorkDir) + "\n", "", 0
+			}
+			if originalProof.Load() == 3 && container.WorkDir == "/src/hybrid" {
+				return `{"Dir":"/src/base","ImportPath":"example.com/service","TestGoFiles":["starting_test.go"]}` + "\n", "", 0
 			}
 			return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service","TestGoFiles":["starting_test.go"]}`,
 				container.WorkDir) + "\n", "", 0
@@ -268,6 +272,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	}{
 		{1, "no longer discovers an original test package"},
 		{2, "did not report a result for every original test package"},
+		{3, "Go did not resolve a test package inside the selected module"},
 	} {
 		originalProof.Store(failed.fault)
 		_, err = cp.CheckTestRepair(worker)

@@ -54,8 +54,8 @@ type (
 		// moduleCacheDir is retained project input when supplied by the server;
 		// otherwise start creates it inside dir for operation-local cleanup.
 		moduleCacheDir string
-		// grantRoot is the live grant's path when the operation started. It
-		// names the source mount point inside containers and nothing else.
+		// grantRoot is the host path used to verify the inherited grant
+		// descriptor and keep caches and proxies outside the source tree.
 		grantRoot string
 		// grantFD holds the live grant directory open for the whole
 		// operation, reached from the identity-verified workspace root. The
@@ -145,6 +145,8 @@ const (
 	outputFile = "output.log"
 	// outputMetaFile records captured and dropped byte counts.
 	outputMetaFile = "output.json"
+	// containerSource keeps host directory names out of Go's working paths.
+	containerSource = "/src"
 	// containerModCache is the module cache path inside containers.
 	containerModCache = "/gomodcache"
 	// containerBuildCache is the retained Linux Go build cache path inside containers.
@@ -502,14 +504,14 @@ func (op *checkOperation) runGo(ctx context.Context, mod, step, network string, 
 		return moduleOutcome{}, false, err
 	}
 	mounts := []candidate.Mount{
-		{Source: op.path("src"), Target: op.grantRoot, ReadOnly: srcReadOnly},
+		{Source: op.path("src"), Target: containerSource, ReadOnly: srcReadOnly},
 		{Source: op.moduleCacheDir, Target: containerModCache, ReadOnly: step == "test" || step == "inventory"},
 		{Source: work, Target: containerWork},
 	}
 	if op.buildCacheDir != "" {
 		mounts = append(mounts, candidate.Mount{Source: op.buildCacheDir, Target: containerBuildCache, ReadOnly: false})
 	}
-	workDir := filepath.Join(op.grantRoot, filepath.FromSlash(op.moduleGrantRel(mod)))
+	workDir := op.containerModuleDir(mod)
 	return op.runGoContainer(ctx, name, mod, step, network, workDir, mounts, extraEnv, args...)
 }
 
@@ -658,6 +660,12 @@ func (op *checkOperation) gapNote() string {
 		return ""
 	}
 	return fmt.Sprintf("\nOutput after byte %d was not captured: %d bytes dropped.", op.out.captured, op.out.dropped)
+}
+
+// containerModuleDir gives Go and Test Repair the same path for a module
+// inside the copied checkout, preserving its position relative to siblings.
+func (op *checkOperation) containerModuleDir(mod string) string {
+	return path.Join(containerSource, op.moduleGrantRel(mod))
 }
 
 // moduleGrantRel returns the workspace module mod as a grant-relative slash

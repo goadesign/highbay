@@ -2807,6 +2807,13 @@ notice in Project channel. `message` (at most 16 KiB) names the first failure; r
 entries or `go.mod` needs an update, call
 [`update_dependencies`](#update_dependencies).
 
+In Docker check output, `/src` names the private copy. For example, a
+Builder checking `services/shop` in a larger checkout sees
+`/src/services/shop`. A baseline check copies only the selected module, so
+it runs at `/src`. Test Repair compares the original test packages in
+`/src/base` with those in `/src/hybrid`, where it runs the original tests
+against the proposed production code.
+
 <a id="check_project-on-a-slice"></a>
 
 **On a Studio slice**, `check_project` is also how a slice becomes checked:

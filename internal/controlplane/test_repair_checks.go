@@ -408,7 +408,7 @@ func (op *checkOperation) repairTestPackages(ctx context.Context, module string)
 		return nil, errors.New("Go did not produce a complete test package inventory")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(capture.buf.Bytes()))
-	root := filepath.Join(op.grantRoot, filepath.FromSlash(op.moduleGrantRel(module)))
+	root := op.containerModuleDir(module)
 	packages := make(map[string]string)
 	for {
 		var pkg struct {
