@@ -21,10 +21,19 @@ type (
 		// Its Program and Retired say whether it is still current work.
 		LastReport *savedAgentReport `json:"last_report,omitempty"`
 		// AttachedProgram is the program_id of the coding session that last
-		// attached as the guide. The same session attaching again, for
-		// example after the project server restarts, keeps its report as
-		// current work. Empty after Highbay starts a program for the role.
+		// attached as the guide. Only that session's reports and steps are
+		// saved for the role. Empty after Highbay starts a program for the
+		// role.
 		AttachedProgram string `json:"attached_program,omitempty"`
+		// AttachedTerminal is the Herdr address of the terminal the attached
+		// session runs in, as attach_guide found it, and empty when it
+		// attached outside any terminal or Highbay started the program. A
+		// report from the attached session counts as made in this terminal.
+		AttachedTerminal string `json:"attached_terminal,omitempty"`
+		// Client is the coding-agent client family of the role's current
+		// program: the one the attached session named, or the one Highbay
+		// started. Empty when unknown.
+		Client string `json:"client,omitempty"`
 	}
 	// managedTerminalBinding identifies a live session by its registered role.
 	managedTerminalBinding struct {
@@ -186,35 +195,54 @@ func (s *State) retireManagedBindingLocked(handle string, agent agentRecord) err
 	return nil
 }
 
-// retireReport records that Highbay is starting a new program for handle,
-// so its last report stops describing current work. The report stays the
-// stopped role's last report. Starts call it before the new program can
-// report.
-func (s *State) retireReport(handle string) error {
+// startProgram records that Highbay is starting a new program for handle
+// from client, so the last report stops describing current work. The report
+// stays the stopped role's last report. Starts call it before the new
+// program can report.
+func (s *State) startProgram(handle, client string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.newProgramLocked(handle, "")
+	return s.newProgramLocked(handle, managedAgentSession{Client: client})
 }
 
 // attachProgram records that the coding session identified by program
-// attached as handle and reports whether it is a new program for the role.
-// Only a new program retires the last report: the session that attached
-// last, attaching again after the project server restarts, keeps it.
-func (s *State) attachProgram(handle, program string) (bool, error) {
+// attached as handle, from client, in the terminal at terminal or outside
+// any terminal when it is empty. It reports whether this is a new program
+// for the role. Only a new program retires the last report.
+func (s *State) attachProgram(handle, program, terminal, client string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.sessions[handle].AttachedProgram == program {
-		return false, nil
+	attached := managedAgentSession{AttachedProgram: program, AttachedTerminal: terminal, Client: client}
+	session := s.sessions[handle]
+	if session.AttachedProgram != program {
+		return true, s.newProgramLocked(handle, attached)
 	}
-	return true, s.newProgramLocked(handle, program)
+	session.AttachedTerminal, session.Client = terminal, client
+	return false, s.saveManagedSessionLocked(handle, session)
 }
 
-// newProgramLocked saves that program, or a program Highbay starts when
-// program is empty, now runs as handle: the last report stops describing
-// current work. The caller holds s.mu.
-func (s *State) newProgramLocked(handle, program string) error {
+// guideClient returns the coding-agent client family of the program that
+// runs as the project's guide, or "" when unknown or no guide is registered.
+func (s *State) guideClient() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for handle, agent := range s.Record.Agents {
+		if agent.Role == "guide" {
+			return s.sessions[handle].Client
+		}
+	}
+	return ""
+}
+
+// newProgramLocked saves that the program program describes now runs as
+// handle: its program_id, terminal and client replace the previous
+// program's, and the last report stops describing current work. The caller
+// holds s.mu.
+func (s *State) newProgramLocked(handle string, program managedAgentSession) error {
 	session := s.sessions[handle]
-	session.AttachedProgram = program
+	session.AttachedProgram = program.AttachedProgram
+	session.AttachedTerminal = program.AttachedTerminal
+	session.Client = program.Client
 	if session.LastReport != nil && !session.LastReport.Retired {
 		session.LastReport = session.LastReport.retired()
 	}

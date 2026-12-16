@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/modelsettings"
@@ -49,7 +50,7 @@ func stdioWorkerRole(dir string) (controlplane.CallerKind, string) {
 // hands it this process's model provider settings, attaches the agent program
 // identified by program as the project's guide (labeling its herdr-core
 // terminal when it runs in one) and returns a relay with the guide's
-// credential.
+// credential. The relay reconnects without attaching again.
 func bindStdioGuide(
 	ctx context.Context, runtime projectRuntime, dir, terminal, client, program string, diagnostics io.Writer,
 ) (*stdioRelay, error) {
@@ -63,17 +64,7 @@ func bindStdioGuideWithLineage(
 	ctx context.Context, runtime projectRuntime, dir, terminal, client, program string, diagnostics io.Writer,
 	lineage stdioLineageInspector,
 ) (*stdioRelay, error) {
-	if err := runtime.preflight(false); err != nil {
-		return nil, err
-	}
-	state, err := runtime.admitAndDiscover(ctx, dir)
-	if err != nil {
-		return nil, err
-	}
-	management, created, err := runtime.attachProject(ctx, state, nil)
-	if created {
-		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
-	}
+	state, management, err := openStdioGuideProject(ctx, runtime, dir, diagnostics)
 	if err != nil {
 		return nil, err
 	}
@@ -82,10 +73,78 @@ func bindStdioGuideWithLineage(
 	if err != nil {
 		return nil, fmt.Errorf("attach this agent as the project's guide: %w", err)
 	}
+	relay, err := connectStdioGuide(ctx, state, attached.Handle, program, diagnostics)
+	if err != nil {
+		return nil, err
+	}
+	projectID, handle := state.Record.ID, attached.Handle
+	relay.reconnect = func(ctx context.Context) (*stdioRelay, error) {
+		return reconnectStdioGuide(ctx, runtime, dir, projectID, handle, program, diagnostics)
+	}
+	return relay, nil
+}
+
+// reconnectStdioGuide connects a guide session that attached earlier to its
+// project's server again, after the server stopped accepting its relay, for
+// example after a restart or a credential change. It starts the server when
+// needed and hands over model settings as the first bind does, then reads
+// the guide's current credential. It never attaches: a session attaches
+// once, so one that another session replaced since cannot take the
+// Architect back by reconnecting, and its reports stay refused. A project
+// that was replaced by another one at dir is an error.
+func reconnectStdioGuide(
+	ctx context.Context, runtime projectRuntime, dir, projectID, handle, program string, diagnostics io.Writer,
+) (*stdioRelay, error) {
+	state, _, err := openStdioGuideProject(ctx, runtime, dir, diagnostics)
+	if err != nil {
+		return nil, err
+	}
+	if state.Record.ID != projectID {
+		return nil, errors.New("the Highbay project this session worked in was replaced; ask the user to reopen Highbay from their coding agent (/highbay)")
+	}
+	relay, err := connectStdioGuide(ctx, state, handle, program, diagnostics)
+	if err != nil {
+		return nil, err
+	}
+	relay.reconnect = func(ctx context.Context) (*stdioRelay, error) {
+		return reconnectStdioGuide(ctx, runtime, dir, projectID, handle, program, diagnostics)
+	}
+	return relay, nil
+}
+
+// openStdioGuideProject checks the host, then starts or attaches to the
+// project server of the physical folder dir and returns the project and its
+// management client.
+func openStdioGuideProject(
+	ctx context.Context, runtime projectRuntime, dir string, diagnostics io.Writer,
+) (*project.State, *genproject.Client, error) {
+	if err := runtime.preflight(false); err != nil {
+		return nil, nil, err
+	}
+	state, err := runtime.admitAndDiscover(ctx, dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	management, created, err := runtime.attachProject(ctx, state, nil)
+	if created {
+		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	return state, management, nil
+}
+
+// connectStdioGuide hands the project server this process's model provider
+// settings and returns a relay with the current credential of the guide
+// handle, sending program on every call.
+func connectStdioGuide(
+	ctx context.Context, state *project.State, handle, program string, diagnostics io.Writer,
+) (*stdioRelay, error) {
 	if err := handOverModelSettings(ctx, state, modelsettings.Select(os.Environ()), diagnostics); err != nil {
 		return nil, err
 	}
-	credential, err := state.AgentCredential(attached.Handle)
+	credential, err := state.AgentCredential(handle)
 	if err != nil {
 		return nil, fmt.Errorf("read the guide's credential: %w", err)
 	}

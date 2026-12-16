@@ -94,6 +94,9 @@ type teamServiceFixture struct {
 	validateChoices func(context.Context) error
 	// recordProgress lets tests observe ReportProgress forwarding.
 	recordProgress func(role, callerID string, progress *genhighbay.TeamRoleProgress, work *BuildWork)
+	// reportedTerminal is the terminal address the last accepted report
+	// named, as ReportProgress forwarded it from the caller's principal.
+	reportedTerminal string
 	// replacedProgram, when set, is a program whose reports the fixture
 	// refuses and whose steps it does not publish, as the project server
 	// does for a session another one replaced.
@@ -695,12 +698,13 @@ func (f *teamServiceFixture) RecordRoleActivity(
 
 // RecordRoleProgress stores the latest reported progress on the matching fixture role.
 func (f *teamServiceFixture) RecordRoleProgress(
-	role, callerID, program string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
+	role, callerID, program, terminal string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
 ) error {
 	if f.replacedProgram != "" && program == f.replacedProgram {
 		return genhighbay.MakeArchitectReplaced(errors.New("another session now runs the Architect"))
 	}
 	f.mu.Lock()
+	f.reportedTerminal = terminal
 	progress.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 	cb := f.recordProgress
 	for i, state := range f.snapshot.Roles {

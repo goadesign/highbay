@@ -44,14 +44,20 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	}
 	record, roles := s.currentTeam()
 	guide := s.guide(record, roles)
-	attached := false
-	managedTerminal := ""
+	// terminal is the address of the Herdr terminal the session runs in,
+	// and empty when it attaches from anywhere else.
+	var terminal, managedTerminal string
 	if p.HcTerminalID != nil || len(p.AncestorPids) > 0 {
+		var managed bool
 		var err error
-		if attached, managedTerminal, err = s.labelGuideTerminal(ctx, record, guide, p); err != nil {
+		if terminal, managed, err = s.labelGuideTerminal(ctx, record, guide, p); err != nil {
 			return nil, teamUnavailable(ctx, "label_guide", "hc")
 		}
+		if managed {
+			managedTerminal = terminal
+		}
 	}
+	attached := terminal != ""
 	if !attached {
 		if err := s.admitGuideWithoutTerminal(ctx, record, guide.Handle); err != nil {
 			return nil, err
@@ -72,19 +78,18 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	}
 	// The user's own shell can keep its terminal and PID across programs, so
 	// only the program_id tells a new program apart from the one that
-	// attached last and attaches again after the project server restarts.
-	newProgram, err := s.state.attachProgram(handle, p.ProgramID)
+	// attached last.
+	var clientFamily string
+	if p.Client != nil {
+		clientFamily = *p.Client
+	}
+	newProgram, err := s.state.attachProgram(handle, p.ProgramID, terminal, clientFamily)
 	if err != nil {
 		return nil, stateUnavailable(ctx, "bind_guide", s.recordWriteFailure(err))
 	}
 	if newProgram {
 		s.team.observed.clearWorkerActivity(teamRole{Role: "guide", Handle: handle})
 	}
-	var clientFamily string
-	if p.Client != nil {
-		clientFamily = *p.Client
-	}
-	s.team.observed.guideBegan(clientFamily)
 	span.SetAttributes(attribute.Bool("team.guide_terminal", attached))
 	return &genproject.AttachGuideResult{Team: record.Team, Handle: handle, HasTerminal: attached}, nil
 }
@@ -150,21 +155,22 @@ func guideSessionTerminal(terminal hc.Terminal, directory string, p *genproject.
 }
 
 // labelGuideTerminal finds the herdr-core terminal the calling session runs
-// in and labels it as the guide. It reports false, without an error, when
-// the session runs in no terminal of this project folder or herdr-core
-// cannot be reached: the session is then a guide without a terminal. Other
-// terminals that stood for the guide stop doing so.
+// in, labels it as the guide and returns its address, and whether Highbay
+// started that terminal. It returns no address, without an error, when the
+// session runs in no terminal of this project folder or herdr-core cannot be
+// reached: the session is then a guide without a terminal. Other terminals
+// that stood for the guide stop doing so.
 func (s *Server) labelGuideTerminal(
 	ctx context.Context, record Record, guide teamRole, p *genproject.AttachGuidePayload,
-) (bool, string, error) {
+) (address string, managed bool, err error) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
 		// Without herdr-core the session cannot be inside one of its terminals.
-		return false, "", nil
+		return "", false, nil
 	}
 	live, err := client.List(ctx, hc.ListRequest{})
 	if err != nil {
-		return false, "", err
+		return "", false, err
 	}
 	var found []hc.Terminal
 	for _, terminal := range live {
@@ -174,12 +180,12 @@ func (s *Server) labelGuideTerminal(
 	}
 	if len(found) != 1 {
 		// None, or several that cannot be told apart: label nothing.
-		return false, "", nil
+		return "", false, nil
 	}
 	// The session's own terminal is kept: a guide Highbay started calls
 	// this from inside the terminal that already stands for the guide.
 	if err := s.replaceWorkerTerminals(ctx, client, record, guide, found[0].Address); err != nil {
-		return false, "", err
+		return "", false, err
 	}
 	terminal := found[0]
 	labels := roleLabels(record, guide)
@@ -188,13 +194,9 @@ func (s *Server) labelGuideTerminal(
 		labels = map[string]string{labelProject: record.ID, labelRole: guide.Role}
 	}
 	if _, err := client.Label(ctx, terminal.Address, labels); err != nil {
-		return false, "", err
+		return "", false, err
 	}
-	managedTerminal := ""
-	if found[0].Labels[labelManaged] == "true" {
-		managedTerminal = found[0].Address
-	}
-	return true, managedTerminal, nil
+	return terminal.Address, terminal.Labels[labelManaged] == "true", nil
 }
 
 // forgetEndedGuideTerminals removes the guide's terminals whose program has

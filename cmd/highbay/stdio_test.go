@@ -608,7 +608,8 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	require.Nil(t, reply.Error, string(reply.Result))
 	assert.Contains(t, string(reply.Result), "changes")
 
-	// A rotated credential is refused once, then the guide binds again.
+	// A rotated credential is refused once, then the guide connects again
+	// with the new one.
 	var guideHandle string
 	reloaded, err := project.Discover(filepath.Dir(state.Dir), workspace)
 	require.NoError(t, err)
@@ -622,9 +623,10 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	reply = runStdioFrames(t, guide, stdioCall(2, "list_changes"))["2"]
 	require.Nil(t, reply.Error, string(reply.Result))
 	assert.Equal(t, strings.Repeat("ab", 32), guide.currentRelay().credential)
-	// It attaches again as the same program, so Highbay keeps its last report.
-	require.Len(t, attached(), 2)
-	assert.Equal(t, attached()[0], attached()[1], "a session attaching again names the same program")
+	// It does not attach again: only a session's first bind claims the
+	// Architect, so a session another one replaced cannot take it back.
+	require.Len(t, attached(), 1)
+	assert.Equal(t, attached()[0], lastRelayed(), "the reconnected guide keeps the program it attached with")
 
 	// Workers bind to the registered folder that holds them, in the project
 	// folder's own copy and in a child project folder's copy.
@@ -668,8 +670,8 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	require.NotNil(t, reply.Error)
 	assert.Contains(t, reply.Error.Message, "Continue with it in Project channel.")
 	assert.Nil(t, second.currentRelay())
-	require.Len(t, attached(), 3)
-	assert.NotEqual(t, attached()[0], attached()[2], "another session is another program")
+	require.Len(t, attached(), 2)
+	assert.NotEqual(t, attached()[0], attached()[1], "another session is another program")
 }
 
 func TestStdioWorkerRootMatchesItsRegisteredWorktree(t *testing.T) {
@@ -1233,13 +1235,15 @@ func TestStdioLineageInspectorAttachPayload(t *testing.T) {
 	})
 }
 
-// TestStdioAttachedGuideReconnectsByAttaching covers a guide session whose
-// terminal turns out to be the managed Architect's only after it attached, for
-// example when the launch took longer to save than the session waited. After
-// the server refuses its credential and a reconnect fails, the session
-// attaches again: binding as the managed guide would drop the program_id the
-// server tells its reports apart by.
-func TestStdioAttachedGuideReconnectsByAttaching(t *testing.T) {
+// TestStdioAttachedGuideReconnectsWithoutAttaching covers a guide session
+// whose terminal turns out to be the managed Architect's only after it
+// attached, for example when the launch took longer to save than the session
+// waited. After the server refuses its credential and a reconnect fails, the
+// session reconnects as the guide it attached as, with its program_id. It
+// neither attaches again, which would take the Architect back from a session
+// that attached since, nor binds as the managed guide, which would drop the
+// program_id the server tells its reports apart by.
+func TestStdioAttachedGuideReconnectsWithoutAttaching(t *testing.T) {
 	var refuse atomic.Bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if refuse.Load() {
@@ -1254,17 +1258,26 @@ func TestStdioAttachedGuideReconnectsByAttaching(t *testing.T) {
 	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
 	require.NoError(t, err)
 	var managedNow atomic.Bool
-	var attaches, managedBinds atomic.Int32
+	var attaches, reconnects, managedBinds atomic.Int32
 	session.checkManagedGuide = func(context.Context) bool { return managedNow.Load() }
 	session.bindManaged = func(context.Context) (*stdioRelay, error) {
 		managedBinds.Add(1)
 		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: server.Client()}, nil
 	}
-	session.bind = func(context.Context, string) (*stdioRelay, error) {
-		if attaches.Add(1) == 2 {
+	var reconnect func(context.Context) (*stdioRelay, error)
+	reconnect = func(context.Context) (*stdioRelay, error) {
+		if reconnects.Add(1) == 1 {
 			return nil, errors.New("the project server is restarting")
 		}
-		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", program: "p", http: server.Client()}, nil
+		return &stdioRelay{
+			endpoint: server.URL + "/mcp", credential: "c", program: "p", reconnect: reconnect, http: server.Client(),
+		}, nil
+	}
+	session.bind = func(context.Context, string) (*stdioRelay, error) {
+		attaches.Add(1)
+		return &stdioRelay{
+			endpoint: server.URL + "/mcp", credential: "c", program: "p", reconnect: reconnect, http: server.Client(),
+		}, nil
 	}
 
 	reply := runStdioFrames(t, session, stdioCall(1, "list_changes"))["1"]
@@ -1276,7 +1289,8 @@ func TestStdioAttachedGuideReconnectsByAttaching(t *testing.T) {
 	refuse.Store(false)
 	reply = runStdioFrames(t, session, stdioCall(1, "list_changes"))["1"]
 	require.Nil(t, reply.Error, string(reply.Result))
-	assert.Equal(t, int32(3), attaches.Load())
+	assert.Equal(t, int32(1), attaches.Load(), "a session attaches once")
+	assert.Equal(t, int32(2), reconnects.Load())
 	assert.Zero(t, managedBinds.Load(), "a session that attached never binds as the managed guide")
 	assert.Equal(t, "p", session.currentRelay().program)
 }

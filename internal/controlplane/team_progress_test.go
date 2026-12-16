@@ -20,9 +20,9 @@ import (
 )
 
 // TestReportProgressDerivesCallerAndTrimsFields verifies that ReportProgress
-// forwards the authenticated role, CallerID and program (never trusting
-// payload identity), normalizes headline, step titles, detail, and next_step,
-// and returns the owner's architect_replaced refusal as it is.
+// forwards the authenticated role, CallerID, program and terminal (never
+// trusting payload identity), normalizes headline, step titles, detail, and
+// next_step, and returns the owner's architect_replaced refusal as it is.
 func TestReportProgressDerivesCallerAndTrimsFields(t *testing.T) {
 	t.Parallel()
 	var (
@@ -45,6 +45,7 @@ func TestReportProgressDerivesCallerAndTrimsFields(t *testing.T) {
 	next := "  run refresh_story  "
 	guideCtx := WithPrincipal(t.Context(), Principal{
 		ID: "alice@example.com", CallerID: "guide-1234", Kind: CallerGuide, Program: strings.Repeat("b", 32),
+		Terminal: "w1:t2",
 	})
 	res, err := cp.ReportProgress(guideCtx, &genhighbay.ReportProgressPayload{
 		Stage:    "designing",
@@ -58,6 +59,7 @@ func TestReportProgressDerivesCallerAndTrimsFields(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "guide", gotRole)
 	assert.Equal(t, "guide-1234", gotCallerID)
+	assert.Equal(t, "w1:t2", team.reportedTerminal, "the owner decides whether this terminal proves anything")
 	require.NotNil(t, gotProgress)
 	assert.Equal(t, "Drafting refund flow", res.Headline)
 	require.NotNil(t, res.NextStep)

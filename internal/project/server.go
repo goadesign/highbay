@@ -243,8 +243,15 @@ func (s *Server) authenticate(r *http.Request) (controlplane.Principal, error) {
 			if program != "" && !validProgramID(program) {
 				return controlplane.Principal{}, errors.New("the " + ProgramHeader + " header is not a program_id")
 			}
+			// The terminal grants nothing either: a report counts as made in
+			// it only when it is the terminal Highbay started for the role.
+			var terminal string
+			if address := r.Header.Get(ManagedTerminalHeader); validTerminalAddress(address) {
+				terminal = address
+			}
 			return controlplane.Principal{
 				ID: owner, CallerID: id, Kind: controlplane.CallerKind(role.Role), Program: program,
+				Terminal: terminal,
 			}, nil
 		}
 	}

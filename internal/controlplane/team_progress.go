@@ -124,7 +124,7 @@ func (c *ControlPlane) ReportProgress(
 	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.save_role_progress")
 	defer span.End()
 	err := c.team.Service.RecordRoleProgress(
-		string(principal.Kind), principal.CallerID, principal.Program, progress, work,
+		string(principal.Kind), principal.CallerID, principal.Program, principal.Terminal, progress, work,
 	)
 	// A refusal the method declares, such as a report from a session that no
 	// longer runs the Architect, is an expected result the caller reads.

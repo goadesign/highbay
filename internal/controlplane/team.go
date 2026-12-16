@@ -45,14 +45,14 @@ type (
 			role, callerID, program, changeID, activity string, build *BuildIdentity,
 		) (finish func(accepted bool, savedChangeID, completedActivity string))
 		// RecordRoleProgress publishes an authenticated agent's current plain-English
-		// work headline and checklist. program is the caller's Principal.Program.
-		// Builder and Tester reports belong to the saved assignment that was
-		// current when they were accepted. The owner sets the report's time upon
-		// acceptance. A failure leaves the prior accepted report in place; the
-		// owner refuses a report from a program that no longer runs the role with
-		// architect_replaced.
+		// work headline and checklist. program and terminal are the caller's
+		// Principal.Program and Principal.Terminal. Builder and Tester reports
+		// belong to the saved assignment that was current when they were
+		// accepted. The owner sets the report's time upon acceptance. A failure
+		// leaves the prior accepted report in place; the owner refuses a report
+		// from a program that no longer runs the role with architect_replaced.
 		RecordRoleProgress(
-			role, callerID, program string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
+			role, callerID, program, terminal string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
 		) error
 		ReadConversation(context.Context) (*genhighbay.TeamConversation, error)
 		SendMessage(

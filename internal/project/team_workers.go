@@ -588,14 +588,14 @@ func (s *Server) checkRoleFolder(ctx context.Context, role teamRole) error {
 }
 
 // forgetPreviousProgram ends what role's previous program was doing before
-// Highbay starts a new program for it: its Highbay step, and its last report
-// as current work. The report stays the stopped role's last report, and a
-// coding session that attached earlier attaches as a new program. A start
-// calls it before the new program holds a way to report. The retirement is
-// saved before the step is cleared, so a session that attached earlier can
-// no longer publish a step once it is cleared.
-func (s *Server) forgetPreviousProgram(role teamRole) error {
-	if err := s.state.retireReport(role.Handle); err != nil {
+// Highbay starts a new program for it from client: its Highbay step, and its
+// last report as current work. The report stays the stopped role's last
+// report, and a coding session that attached earlier can no longer report.
+// A start calls it before the new program holds a way to report. The new
+// program is saved before the step is cleared, so a session that attached
+// earlier can no longer publish a step once it is cleared.
+func (s *Server) forgetPreviousProgram(role teamRole, client string) error {
+	if err := s.state.startProgram(role.Handle, client); err != nil {
 		return err
 	}
 	s.team.observed.clearWorkerActivity(role)
@@ -644,7 +644,7 @@ func (s *Server) runRole(
 			}
 		}()
 	}
-	if err := s.forgetPreviousProgram(role); err != nil {
+	if err := s.forgetPreviousProgram(role, choice.Client); err != nil {
 		return userTeamError(stateUnavailable(ctx, "release_report", s.recordWriteFailure(err)))
 	}
 	var observedAddress string
@@ -676,9 +676,6 @@ func (s *Server) runRole(
 	if bindErr := s.state.bindAgentSession(role.Handle, created.Address); bindErr != nil {
 		return userTeamError(stateUnavailable(ctx, "bind_agent",
 			errors.Join(s.recordWriteFailure(bindErr), s.removeTerminal(ctx, client, created))))
-	}
-	if role.Role == "guide" {
-		s.team.observed.guideBegan(choice.Client)
 	}
 	observedAddress = created.Address
 	trace.SpanFromContext(ctx).AddEvent("agent.terminal_bound",
@@ -785,8 +782,7 @@ func (s *Server) removeManagedRoleTerminals(ctx context.Context, client TeamTerm
 
 // removeManagedWorkerTerminals ends and removes the terminals Highbay started
 // for role (scoped by chorus.handle for Builder slots). It touches no
-// user-attached terminal. Ending the guide's terminal is recorded so stale
-// Chorus presence stops counting before a new terminal starts.
+// user-attached terminal.
 func (s *Server) removeManagedWorkerTerminals(
 	ctx context.Context, client TeamTerminals, role teamRole,
 ) error {
@@ -801,9 +797,6 @@ func (s *Server) removeManagedWorkerTerminals(
 		if err := s.removeTerminal(ctx, client, terminal); err != nil {
 			return err
 		}
-	}
-	if role.Role == "guide" {
-		s.team.observed.guideEnded()
 	}
 	return nil
 }

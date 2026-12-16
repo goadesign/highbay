@@ -135,7 +135,7 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 		"a finished operation says what the Builder did, and a background watch can run during a model turn")
 	assert.Nil(t, quiet.Progress)
 
-	builder = reportedRole(t, &observation, builder, &genhighbay.TeamRoleProgress{
+	builder = reportedRole(t, &observation, builder, reportCaller{terminal: "t1"}, &genhighbay.TeamRoleProgress{
 		Headline: "Checking the request", UpdatedAt: now.Format(time.RFC3339),
 	}, &work)
 	reported, _, _, observed := observation.observeRole(now, builder, "")
@@ -199,6 +199,10 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 	require.NoError(t, err)
 	handle := agent.ActorID
 	role := teamRole{Role: repairRole, Handle: handle}
+	// in is the terminal Highbay started the program in, which its relay
+	// names on each report.
+	in := "t1"
+	require.NoError(t, server.state.bindAgentSession(handle, in))
 	unreported := func(pid uint32) hc.Terminal {
 		return hc.Terminal{
 			Address: "t1", State: hc.StateLive, PID: pid,
@@ -242,7 +246,7 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 		}
 	}
 	report := func(server *Server, headline string) {
-		require.NoError(t, server.RecordRoleProgress(repairRole, handle, "", &genhighbay.TeamRoleProgress{
+		require.NoError(t, server.RecordRoleProgress(repairRole, handle, "", in, &genhighbay.TeamRoleProgress{
 			Stage: "repairing", Headline: headline,
 			Steps: []*genhighbay.ProgressStep{
 				{Title: "Read the assignment", Status: "done"},
@@ -317,13 +321,15 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 	// Highbay's own start of the handle ends every earlier report for good.
 	// The new program's first report, made before Highbay sees it start or
 	// restart, is the role's dated last report, never the old one.
-	require.NoError(t, reopened.forgetPreviousProgram(role))
+	require.NoError(t, reopened.forgetPreviousProgram(role, "codex"))
 	_, history = shown(reopened)
 	assert.Nil(t, history, "the new program shows no earlier report")
 	report(reopened, "Starting over")
 	observe(reopened, hc.Event{Terminal: "t1", Change: hc.Restarted{Terminal: unreported(44)}})
 	dated(reopened, "unknown", "Starting over", "the report came before the restart was applied")
-	require.NoError(t, reopened.forgetPreviousProgram(role))
+	require.NoError(t, reopened.forgetPreviousProgram(role, "codex"))
+	in = "t2"
+	require.NoError(t, reopened.state.bindAgentSession(handle, in))
 	observe(reopened, hc.Event{Terminal: "t1", Change: hc.Removed{}})
 	report(reopened, "Starting in a new terminal")
 	observe(reopened, hc.Event{Terminal: "t2", Change: hc.Created{Terminal: func() hc.Terminal {

@@ -72,18 +72,19 @@ type (
 		// and one guide attachment. Offline guide discovery and requests
 		// that already have a relay proceed independently.
 		binding sync.Mutex
-		// mu guards client, managed, attached, and relay.
+		// mu guards client, managed, reconnect, and relay.
 		mu sync.Mutex
 		// client is the coding-agent client named by initialize's clientInfo.
 		client string
 		// managed remembers that this session bound as a managed guide so a
 		// reconnect after 401 or ECONNREFUSED stays on bindManaged.
 		managed bool
-		// attached remembers that a session that could bind as a managed
-		// guide attached with its program_id instead, so a reconnect attaches
-		// again: a managed binding sends no program_id, and the server would
-		// refuse the session's reports as another session's.
-		attached bool
+		// reconnect connects again, after the server stops accepting the
+		// relay, as the guide this session attached as: never by attaching
+		// again, which would take the Architect back from a session that
+		// attached since. It is nil until a guide session attaches, and for
+		// every other session, whose bind claims nothing.
+		reconnect func(ctx context.Context) (*stdioRelay, error)
 		// relay is the bound server connection, nil until the first bind.
 		relay *stdioRelay
 	}
@@ -101,6 +102,9 @@ type (
 		// from another session's. Empty for workers and for a guide Highbay
 		// started, which never attach.
 		program string
+		// reconnect, set only for a guide that attached, connects to the
+		// project again as the same guide and program without attaching.
+		reconnect func(ctx context.Context) (*stdioRelay, error)
 		// http has no overall timeout: each request carries its own context.
 		http *http.Client
 	}
@@ -293,7 +297,8 @@ func newStdioGuideDiscovery() http.Handler {
 // binds before its first request. An interactive guide binds on its first call
 // or resource read and uses the offline catalog until then. A bound session
 // relays every request. If the server rejects the credential or refuses the
-// connection, the session binds again and sends the request once more. It
+// connection, the session connects again and sends the request once more: a
+// guide that attached reconnects as that guide without attaching again. It
 // reports other failures to avoid repeating an operation that may already have run.
 func (s *stdioSession) dispatch(
 	ctx context.Context, payload []byte, raw *jsonrpc.RawRequest, notify func([]byte),
@@ -312,10 +317,9 @@ func (s *stdioSession) dispatch(
 		defer span.End()
 	}
 	span := trace.SpanFromContext(ctx)
-	relay, wasManaged, attached := s.relayAndBinding()
-	managed := wasManaged
-	if relay == nil && s.guideDiscovery != nil {
-		if managed || !attached && s.checkManagedGuide != nil && s.checkManagedGuide(ctx) {
+	relay, managed, attached := s.relayAndBinding()
+	if relay == nil && s.guideDiscovery != nil && !managed {
+		if !attached && s.checkManagedGuide != nil && s.checkManagedGuide(ctx) {
 			managed = true
 		} else if method != "tools/call" && method != "resources/read" {
 			return serveStdioDiscovery(ctx, s.guideDiscovery, payload, raw)
@@ -401,31 +405,36 @@ func (s *stdioSession) currentRelay() *stdioRelay {
 }
 
 // relayAndBinding returns the bound relay and whether this session has
-// already bound as a managed guide or attached in place of one.
+// already bound as a managed guide or attached as the guide.
 func (s *stdioSession) relayAndBinding() (relay *stdioRelay, managed, attached bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.relay, s.managed, s.attached
+	return s.relay, s.managed, s.reconnect != nil
 }
 
 // bindRelay binds the session once at a time: concurrent first calls share
-// one start and one guide attachment.
+// one start and one guide attachment. A guide session that attached
+// reconnects as the guide it attached as; every other session binds as it
+// first did, which claims nothing.
 func (s *stdioSession) bindRelay(ctx context.Context, managed bool) (*stdioRelay, error) {
 	s.binding.Lock()
 	defer s.binding.Unlock()
 	s.mu.Lock()
-	relay, client, wasManaged := s.relay, s.client, s.managed
+	relay, client, wasManaged, reconnect := s.relay, s.client, s.managed, s.reconnect
 	s.mu.Unlock()
 	if relay != nil {
 		return relay, nil
 	}
 	bindCtx, cancel := context.WithTimeout(ctx, stdioBindTimeout)
 	defer cancel()
-	useManaged := (managed || wasManaged) && s.bindManaged != nil
+	useManaged := reconnect == nil && (managed || wasManaged) && s.bindManaged != nil
 	var err error
-	if useManaged {
+	switch {
+	case reconnect != nil:
+		relay, err = reconnect(bindCtx)
+	case useManaged:
 		relay, err = s.bindManaged(bindCtx)
-	} else {
+	default:
 		relay, err = s.bind(bindCtx, client)
 	}
 	if err != nil {
@@ -435,8 +444,8 @@ func (s *stdioSession) bindRelay(ctx context.Context, managed bool) (*stdioRelay
 	s.relay = relay
 	if useManaged {
 		s.managed = true
-	} else if s.bindManaged != nil {
-		s.attached = true
+	} else if reconnect == nil {
+		s.reconnect = relay.reconnect
 	}
 	s.mu.Unlock()
 	return relay, nil

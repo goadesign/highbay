@@ -63,6 +63,10 @@ type (
 		// program is the program_id the scripted Architect attached with,
 		// sent as its `highbay stdio` relay sends it. Empty for other callers.
 		program string
+		// terminal is the address of the terminal Highbay started the
+		// scripted agent in, sent as its relay sends the HC_TERMINAL_ID
+		// Herdr gives it. Empty for other callers.
+		terminal string
 	}
 )
 
@@ -289,13 +293,20 @@ func (ws *workspace) management(ctx context.Context) context.Context {
 }
 
 // agentClient reads the current credential from its project owner. program
-// is the program_id the agent attached with, or empty when it never attached.
+// is the program_id the agent attached with, or empty when Highbay started
+// it: such an agent names the terminal it runs in on every call.
 func (ws *workspace) agentClient(handle, program string) (*genhighbayhttp.Client, error) {
 	credential, err := ws.state.AgentCredential(handle)
 	if err != nil {
 		return nil, fmt.Errorf("read scripted agent credential: %w", err)
 	}
-	return ws.apiClient(requestAuth{bearer: credential, program: program}), nil
+	auth := requestAuth{bearer: credential, program: program}
+	if program == "" {
+		if term, ok := ws.team.Terminal(handle); ok {
+			auth.terminal = term.Address
+		}
+	}
+	return ws.apiClient(auth), nil
 }
 
 // apiClient uses the generated transport for all workspace API calls.
@@ -315,6 +326,9 @@ func (auth requestAuth) Do(req *http.Request) (*http.Response, error) {
 	}
 	if auth.program != "" {
 		req.Header.Set(project.ProgramHeader, auth.program)
+	}
+	if auth.terminal != "" {
+		req.Header.Set(project.ManagedTerminalHeader, auth.terminal)
 	}
 	return http.DefaultClient.Do(req)
 }

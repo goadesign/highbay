@@ -34,7 +34,7 @@ func TestManagedSessionReportUsesPrivateStorageTypes(t *testing.T) {
 		TargetID:      strings.Repeat("a", 32),
 		ServiceKey:    "catalog",
 	}
-	require.NoError(t, server.RecordRoleProgress("builder", agent.ActorID, "", &genhighbay.TeamRoleProgress{
+	require.NoError(t, server.RecordRoleProgress("builder", agent.ActorID, "", "", &genhighbay.TeamRoleProgress{
 		Stage: "verifying", Headline: "Compare pickup windows", NextStep: new("Wait for the picker"),
 		Steps: []*genhighbay.ProgressStep{{Title: "Read the contract", Status: "done"}},
 	}, &work))
@@ -320,7 +320,7 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 	}
 
 	nextStep := "Run refresh_story once draft compiles"
-	guideRole = reportedRole(t, obs, guideRole, &genhighbay.TeamRoleProgress{
+	guideRole = reportedRole(t, obs, guideRole, reportCaller{terminal: "t-guide"}, &genhighbay.TeamRoleProgress{
 		Stage:     "designing",
 		Headline:  "Drafting refund flow and service boundaries",
 		NextStep:  &nextStep,
@@ -330,7 +330,7 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 			{Title: "Write Story flows", Status: "in_progress"},
 		},
 	}, nil)
-	builder1 = reportedRole(t, obs, builder1, &genhighbay.TeamRoleProgress{
+	builder1 = reportedRole(t, obs, builder1, reportCaller{terminal: "t-b1"}, &genhighbay.TeamRoleProgress{
 		Stage:     "building",
 		Headline:  "Implementing orders service handlers",
 		UpdatedAt: now.Format(time.RFC3339),
@@ -366,8 +366,12 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 	assert.Equal(t, "needs_you", gotBlocked.State)
 	assert.Equal(t, "question", gotBlocked.Attention)
 	assert.Nil(t, gotBlocked.Progress, "stale working checklist must never sit beside a needs_you blocker")
+	// The report stays the Architect's dated last report: a later turn does
+	// not prove that the work it described ended.
 	_, _, _, blockedWork := obs.observeRole(now, guideRole, "/bin/zsh")
-	assert.Nil(t, blockedWork.LastReport, "the program completed the turn its report described")
+	if assert.NotNil(t, blockedWork.LastReport, "the turn the report was made in ended") {
+		assert.Equal(t, "Drafting refund flow and service boundaries", blockedWork.LastReport.Headline)
+	}
 
 	// Returning to working does not resurrect the cleared progress.
 	obs.applyTerminals(hc.Event{
@@ -381,7 +385,7 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 
 	// Nor does a turn that ended while the observer missed its events: a
 	// snapshot that shows the next turn at work retires the earlier report.
-	guideRole = reportedRole(t, obs, guideRole, &genhighbay.TeamRoleProgress{
+	guideRole = reportedRole(t, obs, guideRole, reportCaller{terminal: "t-guide"}, &genhighbay.TeamRoleProgress{
 		Stage: "designing", Headline: "Comparing refund windows", UpdatedAt: now.Format(time.RFC3339),
 	}, nil)
 	require.NotNil(t, obs.roleState(now, guideRole, "/bin/zsh").Progress)
@@ -460,7 +464,7 @@ func TestProgressScopeStaysFixedAcrossActiveChangeSwitch(t *testing.T) {
 	}
 
 	obs.recordRoleActivity(time.Now, "guide", "guide-abc", "chg-receipts", "Reading receipts brief", nil)
-	guideRole = reportedRole(t, obs, guideRole, &genhighbay.TeamRoleProgress{
+	guideRole = reportedRole(t, obs, guideRole, reportCaller{terminal: "t-guide"}, &genhighbay.TeamRoleProgress{
 		Stage:     "discovering",
 		Headline:  "Mapping receipt delivery paths",
 		UpdatedAt: now.Format(time.RFC3339),
@@ -503,8 +507,8 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	billingProgress := &genhighbay.TeamRoleProgress{
 		Stage: "building", Headline: "Implementing billing", UpdatedAt: now.Format(time.RFC3339), ChangeID: &build.ChangeID,
 	}
-	sibling = reportedRole(t, &observed, sibling, orderProgress, &orders)
-	idle = reportedRole(t, &observed, idle, billingProgress, &billing)
+	sibling = reportedRole(t, &observed, sibling, reportCaller{terminal: "t1"}, orderProgress, &orders)
+	idle = reportedRole(t, &observed, idle, reportCaller{terminal: "t2"}, billingProgress, &billing)
 	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.StatusChanged{
 		Status: &hc.Status{State: "idle"}, Reported: true,
 	}}, "project")
@@ -533,7 +537,7 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	reassigned, _, _, newWork := observed.observeRole(now, idle, "")
 	assert.Equal(t, genhighbay.BuildTargetID("target-2"), newWork.AssignedTarget)
 	assert.Nil(t, reassigned.Progress, "the new target must not show the previous target's checklist")
-	idle = reportedRole(t, &observed, idle, billingProgress, new(tasks.WorkerTasks[idle.Handle]))
+	idle = reportedRole(t, &observed, idle, reportCaller{terminal: "t2"}, billingProgress, new(tasks.WorkerTasks[idle.Handle]))
 	require.NotNil(t, observed.roleState(now, idle, "").Progress)
 	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.Restarted{Terminal: hc.Terminal{
 		Address: "t2", State: hc.StateLive, PID: 7, Reported: true, Status: &hc.Status{State: "working"},
@@ -578,11 +582,11 @@ func TestConnectedArchitectShowsItsLastReport(t *testing.T) {
 		}
 	}
 	finish := obs.recordRoleActivity(func() time.Time { return now }, guide.Role, guide.Handle, "", "Reviewing the request", nil)
-	unseen := reportedRole(t, &obs, guide, progress, nil)
+	unseen := reportedRole(t, &obs, guide, reportCaller{outside: true}, progress, nil)
 	obs.applyTerminals(hc.Snapshot{}, "p")
 	dated(unseen, now, "working", "Highbay could not tell which program reported")
 
-	seen := reportedRole(t, &obs, guide, progress, nil)
+	seen := reportedRole(t, &obs, guide, reportCaller{outside: true}, progress, nil)
 	assert.Equal(t, progress, obs.roleState(now, seen, "").Progress, "the Architect is working on what it reported")
 	finish(true, "", "")
 	dated(seen, now, "unknown", "the operation returned")
@@ -619,7 +623,7 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	}
 	report := func(server *Server, handle, program, headline string) error {
 		t.Helper()
-		return server.RecordRoleProgress("guide", handle, program, &genhighbay.TeamRoleProgress{
+		return server.RecordRoleProgress("guide", handle, program, "", &genhighbay.TeamRoleProgress{
 			Stage: "designing", Headline: headline,
 		}, nil)
 	}
@@ -664,7 +668,7 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	require.NotNil(t, reopened.guide(record, roles).LastReport)
 	assert.Equal(t, "Reviewing delivery options", reopened.guide(record, roles).LastReport.Headline)
 
-	require.NoError(t, reopened.forgetPreviousProgram(teamRole{Role: "guide", Handle: handle}))
+	require.NoError(t, reopened.forgetPreviousProgram(teamRole{Role: "guide", Handle: handle}, "codex"))
 	replaced(report(reopened, handle, second, "Choosing a carrier"))
 	require.NoError(t, report(reopened, handle, "", "Comparing carriers"), "the program Highbay started sends none")
 	require.NotNil(t, history(reopened), "the program Highbay started reported")
@@ -673,16 +677,81 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	assert.Nil(t, history(reopened), "the earlier session attaching again is a new program")
 }
 
+// TestAttachedArchitectReportNeedsItsOwnTerminal attaches a second Architect
+// session in its own terminal while Highbay still sees the first session's
+// terminal as the Architect's. The second session's first report, made
+// before Highbay sees its terminal relabeled, is saved as its dated last
+// report: the terminal Highbay sees is not the one the session attached in,
+// so the report never becomes that terminal's checklist. Its next report,
+// once Highbay sees its terminal, is the Architect's current checklist.
+func TestAttachedArchitectReportNeedsItsOwnTerminal(t *testing.T) {
+	t.Parallel()
+	server, fakes := teamServer(t)
+	record, _ := server.currentTeam()
+	first, second := strings.Repeat("a", 32), strings.Repeat("b", 32)
+	// session adds a live terminal in the project folder whose program works
+	// on a turn, and attaches the program from it.
+	session := func(address string, pid uint32, program string) string {
+		t.Helper()
+		fakes.core.add(hc.Terminal{
+			Address: address, State: hc.StateLive, PID: pid, Cwd: record.Directory,
+			Reported: true, Status: &hc.Status{State: "working"},
+			Foreground: &hc.Foreground{Argv: []string{"/bin/claude"}, PID: int32(pid)},
+		})
+		attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{
+			ProgramID: program, HcTerminalID: &address,
+		})
+		require.NoError(t, err)
+		require.True(t, attached.HasTerminal)
+		return attached.Handle
+	}
+	report := func(handle, program, headline string) {
+		t.Helper()
+		require.NoError(t, server.RecordRoleProgress("guide", handle, program, "", &genhighbay.TeamRoleProgress{
+			Stage: "designing", Headline: headline,
+		}, nil))
+	}
+	// history reads the report Activity shows as the Architect's last one.
+	history := func() *genhighbay.AgentReport {
+		record, roles := server.currentTeam()
+		_, _, _, work := server.team.observed.observeRole(server.now(), server.guide(record, roles), "")
+		return work.LastReport
+	}
+
+	handle := session("t-first", 11, first)
+	observeCore(t, server, fakes)
+	guidePresentInChorus(server, server.now())
+	report(handle, first, "Reading the request")
+	require.NotNil(t, roleOf(t, server, "guide").Progress)
+
+	session("t-second", 12, second)
+	report(handle, second, "Comparing pickup windows")
+	assert.Nil(t, roleOf(t, server, "guide").Progress,
+		"Highbay sees only the first session's terminal at work, which did not make the report")
+	if dated := history(); assert.NotNil(t, dated) {
+		assert.Equal(t, "Comparing pickup windows", dated.Headline)
+	}
+	observeCore(t, server, fakes)
+	assert.Nil(t, roleOf(t, server, "guide").Progress,
+		"a report saved without its terminal stays dated once Highbay sees that terminal")
+
+	report(handle, second, "Drafting the pickup flow")
+	current := roleOf(t, server, "guide")
+	require.NotNil(t, current.Progress)
+	assert.Equal(t, "Drafting the pickup flow", current.Progress.Headline)
+}
+
 // reportedRole gives an observation test role with report as Highbay accepted
-// it at its UpdatedAt time, naming the program the observation sees for role.
+// it at its UpdatedAt time from caller, naming the program the observation
+// confirms for role.
 func reportedRole(
-	t *testing.T, observation *teamObservation, role teamRole,
+	t *testing.T, observation *teamObservation, role teamRole, caller reportCaller,
 	report *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
 ) teamRole {
 	t.Helper()
 	reportedAt, err := time.Parse(time.RFC3339, report.UpdatedAt)
 	require.NoError(t, err)
-	role.LastReport = newAgentReport(report, work, reportedAt, observation.reportingProgram(role))
+	role.LastReport = newAgentReport(report, work, reportedAt, observation.reportingProgram(role, caller))
 	return role
 }
 

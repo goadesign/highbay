@@ -50,9 +50,17 @@ type (
 		requests map[string]roleRequests
 		// launches follows the first assigned turn of each current managed session.
 		launches map[string]*managedLaunch
-		// guideClient records the coding-agent client family reported by the
-		// most recently attached or started guide session.
-		guideClient string
+	}
+	// reportCaller is what Highbay can prove, when it accepts a report, about
+	// where the program making it runs. The zero value proves nothing.
+	reportCaller struct {
+		// terminal is the Herdr address of the terminal the program is proven
+		// to run in: the one its attachment saved, or the one Highbay started
+		// for the role when the relay names that same terminal.
+		terminal string
+		// outside says the program attached from outside any terminal, such
+		// as an editor.
+		outside bool
 	}
 	// observedTerminal keeps the current Core record and the receipt time of a
 	// status transition when the live event did not supply its own timestamp.
@@ -447,7 +455,7 @@ func (o *teamObservation) observeRole(
 	}
 	// Any other accepted report is the role's dated last report, which claims
 	// neither current work nor a stop. Highbay starting a new program for the
-	// role, a changed assignment and a completed turn end it instead.
+	// role and a changed assignment end it instead.
 	if report := role.LastReport; report != nil && (state.Availability == "stopped" ||
 		state.Progress == nil && !report.Retired && !ended) {
 		assignment := "unknown"
@@ -560,19 +568,28 @@ func applyRoleActivity(state *genhighbay.TeamRoleState, step *roleActivity) {
 	}
 }
 
-// reportingProgram names the program making a report for role from the
-// current terminal observation: the one live terminal Highbay matches to the
-// role, or none for an agent connected without a terminal. It is nil when
-// the observation cannot tell, for example while it reconnects to Herdr Core
-// or when two live terminals claim the role.
-func (o *teamObservation) reportingProgram(role teamRole) *reportingProgram {
+// reportingProgram names the program making a report for role, from what
+// Highbay proved about its caller and the current terminal observation. It
+// names the caller's terminal only while that terminal is the role's one
+// live terminal and Herdr does not show it between turns, and no terminal
+// only for a caller that attached from outside any terminal while the role
+// has none. It is nil, leaving the report dated, whenever the observation
+// cannot confirm the caller: for example while it reconnects to Herdr Core,
+// before it sees the terminal a new session attached in, for a started
+// program whose relay does not name its terminal, or for a report that
+// arrives once Herdr shows the turn ended, which the next turn would
+// otherwise show as its own.
+func (o *teamObservation) reportingProgram(role teamRole, caller reportCaller) *reportingProgram {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	if !o.terminalsKnown {
 		return nil
 	}
 	terminals := o.workerTerminalsLocked(role)
-	if len(terminals) == 0 {
+	if caller.outside {
+		if len(terminals) != 0 {
+			return nil
+		}
 		return &reportingProgram{}
 	}
 	var live []observedTerminal
@@ -581,7 +598,7 @@ func (o *teamObservation) reportingProgram(role teamRole) *reportingProgram {
 			live = append(live, terminal)
 		}
 	}
-	if len(live) != 1 {
+	if caller.terminal == "" || len(live) != 1 || live[0].Address != caller.terminal || betweenTurns(live[0]) {
 		return nil
 	}
 	return &reportingProgram{Terminal: &programTerminal{
@@ -589,15 +606,25 @@ func (o *teamObservation) reportingProgram(role teamRole) *reportingProgram {
 	}}
 }
 
+// betweenTurns reports whether Herdr shows terminal's program between
+// turns: it reported that its last turn ended, or failed. A program in a
+// turn, waiting on a permission prompt in one, or reporting no status at
+// all is not.
+func betweenTurns(terminal observedTerminal) bool {
+	return terminal.Status != nil && terminal.Status.State != "working" && terminal.Status.State != "blocked"
+}
+
 // currentRoleProgress returns the role's saved report while it can still be
 // the checklist of the program running for the role: the same terminal and
-// process, and the same turn or build assignment. ended says a real boundary
-// passed since the report: the role's build assignment changed, or the same
-// program completed the turn the report described. Neither holds for a report
+// process, and the same turn or build assignment. ended says the role's
+// build assignment changed since the report. Neither holds for a report
 // Highbay cannot tie to the program it observes now, for example while it
-// cannot read the role's terminals or assignments, or when the report arrived
-// before Highbay saw the program that made it start. The caller holds the
-// observation's read lock.
+// cannot read the role's terminals or assignments, after the turn the report
+// was made in, or when Highbay could not confirm the reporting program's
+// terminal. Such a report stays the role's dated last report: Herdr orders
+// a terminal's turns but not a report against them, so a later turn does not
+// prove that the report's work ended. The caller holds the observation's read
+// lock.
 func (o *teamObservation) currentRoleProgress(
 	state *genhighbay.TeamRoleState, role teamRole, terminals, live []observedTerminal,
 ) (current *savedAgentReport, ended bool) {
@@ -628,7 +655,7 @@ func (o *teamObservation) currentRoleProgress(
 		return nil, false
 	}
 	if report.Assignment == nil && live[0].Turn != made.Turn {
-		return nil, true
+		return nil, false
 	}
 	return report, false
 }
@@ -717,30 +744,6 @@ func (o *teamObservation) present(now time.Time, handle string) bool {
 		return now.Sub(seen) < chorusOnlineWindow
 	}
 	return false
-}
-
-// guideEnded drops the coding-client display name of the ended guide.
-func (o *teamObservation) guideEnded() {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.guideClient = ""
-}
-
-// guideBegan remembers the coding client when the guide starts or attaches.
-func (o *teamObservation) guideBegan(client string) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if client != "" {
-		o.guideClient = client
-	}
-}
-
-// attachedGuideClient returns the coding-agent client family recorded for the
-// active guide session, or "" when unknown.
-func (o *teamObservation) attachedGuideClient() string {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
-	return o.guideClient
 }
 
 // watching reports whether Chorus holds a watch for handle. o.mu is held.

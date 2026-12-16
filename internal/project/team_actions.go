@@ -109,7 +109,7 @@ func (s *Server) readTeam(
 		result.SavedChoices[role] = &choice
 	}
 	now := s.now()
-	guideClient := s.team.observed.attachedGuideClient()
+	guideClient := s.state.guideClient()
 	observed := controlplane.WorkspaceTeam{Snapshot: result}
 	for _, role := range roles {
 		state, activityPending, recovery, work := s.team.observed.observeRole(now, role, s.team.dependencies.Shell)
@@ -190,20 +190,28 @@ func (s *Server) RecordRoleActivity(
 	return s.team.observed.recordRoleActivity(s.now, role, callerID, changeID, activity, build)
 }
 
-// RecordRoleProgress saves a registration's latest checklist, with the
-// program the terminal observation says made it, before the browser reads it.
-// Terminal retirement keeps the saved report. It refuses, with
-// architect_replaced, a report from a program other than the one attached
-// last for the role: another session attached since, or Highbay started the
-// role's program. The check runs under the lock the attach takes, so a report
-// already in flight when the other session attaches is refused too.
+// RecordRoleProgress saves a registration's latest checklist before the
+// browser reads it. Terminal retirement keeps the saved report. It refuses,
+// with architect_replaced, a report from a program other than the one
+// attached last for the role: another session attached since, or Highbay
+// started the role's program. The check runs under the lock the attach
+// takes, so a report already in flight when the other session attaches is
+// refused too.
+//
+// The report records the terminal that made it only when Highbay can prove
+// the caller runs there: the terminal the attached session's attachment
+// found, or, for a program Highbay started, terminal when the caller's relay
+// names the very terminal Highbay started for the role. terminal is the
+// relay's Herdr address, empty when it sends none. Any other report is saved
+// as the role's dated last report, never as its current checklist.
 func (s *Server) RecordRoleProgress(
-	role, callerID, program string,
+	role, callerID, program, terminal string,
 	progress *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
 ) error {
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
-	if _, registered := s.state.Record.Agents[callerID]; !registered {
+	agent, registered := s.state.Record.Agents[callerID]
+	if !registered {
 		return errors.New("the reporting agent's registration ended")
 	}
 	session := s.state.sessions[callerID]
@@ -213,7 +221,14 @@ func (s *Server) RecordRoleProgress(
 				"Continue the work in that session.",
 		))
 	}
-	madeBy := s.team.observed.reportingProgram(teamRole{Role: role, Handle: callerID})
+	var caller reportCaller
+	switch {
+	case program != "":
+		caller = reportCaller{terminal: session.AttachedTerminal, outside: session.AttachedTerminal == ""}
+	case terminal != "" && terminal == s.state.managedTerminalLocked(callerID, agent):
+		caller.terminal = terminal
+	}
+	madeBy := s.team.observed.reportingProgram(teamRole{Role: role, Handle: callerID}, caller)
 	session.LastReport = newAgentReport(progress, work, s.now(), madeBy)
 	if err := s.state.saveManagedSessionLocked(callerID, session); err != nil {
 		return err

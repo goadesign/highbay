@@ -77,6 +77,19 @@ func TestManagementLifetime(t *testing.T) {
 	actor, err = second.Authenticate(request)
 	require.NoError(t, err)
 	assert.Equal(t, program, actor.Program)
+	assert.Empty(t, actor.Terminal, "a relay outside any terminal names none")
+
+	// It also names the terminal it runs in. That grants nothing, so a value
+	// that is not a terminal address is left out rather than refused.
+	request.Header.Set(ManagedTerminalHeader, "w1:t2")
+	actor, err = second.Authenticate(request)
+	require.NoError(t, err)
+	assert.Equal(t, "w1:t2", actor.Terminal)
+	request.Header.Set(ManagedTerminalHeader, "w1 t2")
+	actor, err = second.Authenticate(request)
+	require.NoError(t, err)
+	assert.Empty(t, actor.Terminal)
+	request.Header.Del(ManagedTerminalHeader)
 	for _, malformed := range []string{program[:31], strings.ToUpper(program), program + "0"} {
 		request.Header.Set(ProgramHeader, malformed)
 		_, err = second.Authenticate(request)
