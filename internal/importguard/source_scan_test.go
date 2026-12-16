@@ -70,6 +70,40 @@ func TestScanServiceSourcesNamesEachRule(t *testing.T) {
 	assert.ErrorContains(t, err, "read source imports", "a file the scan cannot read is never a waivable finding")
 }
 
+// TestScanDesignImports checks only imports whose shared-package eligibility
+// can be judged from the proposal. Build owns the other inventory checks.
+func TestScanDesignImports(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeFixture(t, dir, "shared/enums/values.go", "package enums\nconst Paid = 1\n")
+	writeFixture(t, dir, "shared/flags/values.go", "package flags\nvar Enabled bool\n")
+	writeFixture(t, dir, "unrelated/bad.go", "package invalid\nfunc")
+	root, err := os.OpenRoot(dir)
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, root.Close()) }()
+	const mod = "module example.org/shop\n"
+	const file = "services/orders/design/types/status_plan9.go"
+	const refused = "example.org/shop/shared/flags"
+	authored := map[string]string{
+		file:                                 ordersSource(refused),
+		"design/design.go":                   ordersSource(refused),
+		"diagram/model/model.go":             ordersSource(refused),
+		"services/orders/design/_ignored.go": ordersSource(refused),
+	}
+	locations := scanInventory().Locations()
+	findings, err := ScanDesignImports(t.Context(), authored, mod, locations, localContracts{root})
+	require.NoError(t, err)
+	require.Len(t, findings, 1)
+	assert.Equal(t, SourceIssue{
+		Rule: RuleModulePackage, Service: "orders", File: file, Imported: refused,
+	}, findings[0].SourceIssue)
+
+	authored[file] = ordersSource("example.org/shop/unrelated")
+	_, err = ScanDesignImports(t.Context(), authored, mod, locations, localContracts{root})
+	require.ErrorContains(t, err, "unrelated/bad.go contains invalid Go syntax")
+	assert.ErrorContains(t, err, file)
+}
+
 // TestPartitionSourceFindings matches only exact recorded issues, counts
 // repeats, and ignores wording.
 func TestPartitionSourceFindings(t *testing.T) {

@@ -2452,6 +2452,14 @@ user drops a build with [`drop_build`](#drop_build), Highbay remakes
 `.highbay-draft` from the project folder and notes in `message` that edits made
 before the drop are gone until a revision is saved.
 
+Once all service locations resolve, Highbay checks the draft's service
+designs for imports of [shared constants](#shared-constants) using the same
+project commit and [reviewed exceptions](#existing-service-import-exceptions)
+as the proposed change. A new import that fails this rule returns
+`state: failed`. The `diagnostic` names the file and package. Correct the
+draft import, or commit the package fix and call [`update_draft`](#update_draft)
+to use the newer commit. Then call `refresh_story` again.
+
 When a draft path starts with `services/`, `diagram/`, `docs/` or
 `design/stories/`, is `design/events.go`, or a `design/*.go` file uses
 `story/pulse`, `Area(`, `Trigger(` or `Decision(`, the evaluation is the

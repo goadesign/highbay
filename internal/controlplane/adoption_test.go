@@ -15,6 +15,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -31,14 +32,16 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	repo := realTempDir(t)
 	node := filepath.Join(repo, "backend")
 	require.NoError(t, os.Mkdir(node, 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(node, "go.mod"), []byte("module example.com/backend\n\ngo 1.27\n"), 0o600))
+	const mod = "module example.com/backend\n\ngo 1.27\n"
+	require.NoError(t, os.WriteFile(filepath.Join(node, "go.mod"), []byte(mod), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(node, "main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
 	require.NoError(t, os.Mkdir(filepath.Join(repo, "sibling"), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "sibling", "go.mod"), []byte("module example.com/sibling\n"), 0o600))
-	const shopFile = "services/shop/shop.go"
+	const shopFile = "services/shop/design/shop.go"
+	const existing = "package design\nimport _ \"example.com/backend/shared\"\n"
 	writeWorkspaceFiles(t, node, map[string]string{
 		"gen/highbay_imports.json": shopInventoryFixture,
-		shopFile:                   "package shop\nimport _ \"example.com/backend/shared\"\n",
+		shopFile:                   existing,
 		"shared/state.go":          "package shared\nvar Enabled bool\n",
 	})
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
@@ -263,10 +266,23 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, known, 1)
 	assert.Equal(t, "example.com/backend/shared", known[0].Imported)
+	// Refresh uses the same saved decision as Build. A second file cannot
+	// inherit the original service design's permission after a restart.
+	locations := map[string]importguard.ServiceLocation{"shop": importguard.HighbayServiceLocation("shop")}
+	draft := map[string]string{shopFile: existing + "// Edited\n"}
+	diagnostic, err := resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), draft, mod, locations)
+	require.NoError(t, err)
+	assert.Empty(t, diagnostic)
+	const added = "services/shop/design/added.go"
+	draft[added] = existing
+	diagnostic, err = resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), draft, mod, locations)
+	require.NoError(t, err)
+	assert.Contains(t, diagnostic, added)
+	assert.NotContains(t, diagnostic, shopFile)
 	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", string(base))
 	require.NoError(t, err)
 	assert.Empty(t, known, "an older branch cannot inherit a later decision")
-	writeWorkspaceFiles(t, node, map[string]string{shopFile: "package shop\n"})
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: "package design\n"})
 	adoptionTestGit(t, repo, "commit", "-m", "Remove the direct import", "--", "backend/"+shopFile)
 	clean := adoptionTestGit(t, repo, "rev-parse", "HEAD")
 	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", clean)

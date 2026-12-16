@@ -227,7 +227,7 @@ evaluated design and its agreement inputs.
 | Repository classification | `internal/repoclass` | Read-only, bounded, symlink-safe classification of existing folders (`new`, `not_go`, `scan_incomplete`, `go`, `goa_off_path`, `goa_golden_path`), enclosing Go module discovery, and readiness findings |
 | The control plane | `internal/controlplane` | Briefs, first-use repository adoption and baseline checks, Change Cards, agreements, build targets and assignments, test reports, verification plans, merging, live targets and diagnostics |
 | The design evaluator | `internal/designeval`, `internal/designeval/designdoc` | Evaluating the four design parts together, naming the tests a Story requires, and generating a system's code and its evaluation suite |
-| The import guard | `internal/importguard` | Which packages each service's code may import, checked against the generated `gen/highbay_imports.json` |
+| The import guard | `internal/importguard` | Which packages a service may import, using resolved service locations during Story refresh and `gen/highbay_imports.json` during Build |
 | Design drafts and publication | `internal/designversion`, `internal/genpublish` | Reading a draft's authored design files and their versions; replacing a module's generated files safely |
 | The build working copies | `internal/testwriter` | The `.highbay-build`, `.highbay-build-1` to `.highbay-build-4` and `.highbay-tests` folders, the numbered `highbay/base-<n>-g<k>`, `highbay/build-<n>`, `highbay/build-<n>-<service_key>` and `highbay/tests-<n>` branches, slice path ownership, the required tests, the check of a report and the commit of accepted tests |
 | Verification runs | `internal/verifyrun`, `internal/verify`, `verify/suite` | One folder per verification run (its run directory), the processes that build, run and report it, and the Redis and Temporal servers a run shares among its scenarios |
@@ -575,6 +575,14 @@ examples or `docs/design/<svc>.md` changed. A build has one slice per affected
 service.
 
 ### The import guard
+
+After Story refresh resolves every service location, the control plane asks
+`internal/importguard` to check the draft's service-design imports against
+the project commit used for evaluation. The guard reads only the referenced
+packages to apply the [shared constants rule](REFERENCE.md#shared-constants).
+The control plane applies the same [reviewed exceptions](REFERENCE.md#existing-service-import-exceptions)
+as Build. A new violation fails the refresh before the Architect can propose
+the draft. Build still checks the full service source against generated ownership.
 
 Generation writes `gen/highbay_imports.json`: for each service, its own
 generated package, the shared generated packages it uses, and its client

@@ -21,6 +21,58 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestStoryRefreshChecksCommittedServiceImports follows the Architect from
+// a new service-design import through correction in a later project commit.
+func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
+	t.Parallel()
+	repo := realTempDir(t)
+	files := studioTwoServiceModule(t)
+	for _, key := range []string{"alpha", "beta"} {
+		files["services/"+key+"/service.go"] = "package " + key + "\nimport _ \"example.com/studiobuild/gen/" + key + "\"\n"
+	}
+	const variant = "status/state_plan9.go"
+	const design = "services/alpha/design/status.go"
+	const shared = "example.com/studiobuild/status"
+	files["status/values.go"] = "package status\nconst Ready = 1\n"
+	files[variant] = "package status\nvar Current int\n"
+	writeWorkspaceFiles(t, repo, files)
+	require.NoError(t, initCommittedFixtureGit(repo))
+	cp := newControlPlane(t, Options{WorkspaceDir: repo})
+	guide := asCaller(studioOwner, CallerGuide)
+	readDraftForTest(t, cp)
+	draft := filepath.Join(repo, draftFolderName)
+	writeWorkspaceFiles(t, draft, map[string]string{
+		design: "package design\nimport \"" + shared + "\"\nconst InitialStatus = status.Ready\n",
+	})
+	// The working copy is already fixed. Only the committed copy counts.
+	writeWorkspaceFiles(t, repo, map[string]string{variant: "package status\nconst Busy = 2\n"})
+	_, err := cp.RefreshStory(guide)
+	require.NoError(t, err)
+	cp.work.wait(storyRefreshWork)
+	failed, err := cp.GetStoryRefresh(guide)
+	require.NoError(t, err)
+	require.Equal(t, storyRefreshStateFailed, failed.State, "%+v", failed)
+	require.NotNil(t, failed.Diagnostic)
+	assert.Contains(t, *failed.Diagnostic, design)
+	assert.Contains(t, *failed.Diagnostic, shared)
+	assert.Contains(t, *failed.Diagnostic, "constants")
+	assert.Contains(t, *failed.Diagnostic, "refresh_story")
+	_, err = cp.adoptStoryRefresh(Principal{ID: studioOwner}, *failed.OpID)
+	assert.ErrorContains(t, err, "failed")
+
+	// The new name also proves the compiler uses the reconciled commit.
+	writeWorkspaceFiles(t, repo, map[string]string{"status/values.go": "package status\nconst Accepted = 1\n"})
+	productionBuildGit(t, repo, "commit", "-m", "Keep only constants", "--", variant, "status/values.go")
+	_, err = cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, draft, map[string]string{
+		design: "package design\nimport \"" + shared + "\"\nconst InitialStatus = status.Accepted\n",
+	})
+	retried := mustRefreshStory(t, cp, guide)
+	assert.NotEqual(t, *failed.OpID, *retried.OpID)
+	assert.Len(t, retried.ServicePlacements, 2)
+}
+
 // TestStoryRefreshPreconditionsAndExpectedAbsence verifies authentication,
 // missing-go.mod errors without "pass design in the request" advice, expected
 // absence ("none") before any refresh and after a server restart, and
