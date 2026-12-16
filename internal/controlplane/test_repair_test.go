@@ -13,6 +13,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -62,11 +63,19 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(module, "starting_test.go"), []byte("package service\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "testdata", "starting.txt"), []byte("starting fixture"), 0o700))
 	writeTree(t, module, map[string]string{"tools/go.mod": "module example.com/tools\n\ngo 1.27\n", "tools/tool.go": "package tools\n"})
+	const serviceFile = "services/orders/orders.go"
+	const serviceTest = "services/orders/extra_test.go"
+	const source = "package orders\nimport _ \"example.com/service\"\n"
+	writeTree(t, module, map[string]string{
+		importguard.InventoryPath: `{"orders":{"composition":"highbay","implementation_dir":"services/orders",
+			"command_dir":"services/orders/cmd/orders","service_package":"gen/orders","generated":[],"clients":[]}}`,
+		serviceFile: source,
+	})
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
 	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Initial repository")
 	earlier := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/service.go", "backend/starting_test.go", "backend/testdata/starting.txt",
-		"backend/tools/go.mod", "backend/tools/tool.go")
+		"backend/tools/go.mod", "backend/tools/tool.go", "backend/"+importguard.InventoryPath, "backend/"+serviceFile)
 	adoptionTestGit(t, repo, "commit", "-m", "Starting Go module")
 	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 
@@ -110,9 +119,12 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 				return "the original baseline failed", "", 1
 			}
 			const begin = "{\"Action\":\"start\",\"Package\":\"example.com/service\"}\n"
-			src := container.Mounts[0].Source
-			if filepath.Base(container.WorkDir) == "hybrid" {
-				src = filepath.Join(src, "hybrid")
+			module, err := filepath.Rel(containerSource, container.WorkDir)
+			if err != nil || !filepath.IsLocal(module) {
+				return "test working directory is outside the mounted source", "", 1
+			}
+			src := filepath.Join(findMount(t, container, containerSource).Source, module)
+			if module == "hybrid" {
 				fixture, err := os.ReadFile(filepath.Join(src, "testdata", "starting.txt"))
 				info, infoErr := os.Stat(filepath.Join(src, "testdata", "starting.txt"))
 				_, originalErr := os.Stat(filepath.Join(src, "starting_test.go"))
@@ -199,8 +211,11 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.Equal(t, "tests_failed", assignedBaseline.State)
 	_, err = cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{OpID: new(strings.Repeat("4", 32))})
 	require.ErrorContains(t, err, "no check with the requested operation ID")
-	_, err = cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{OpID: new(assignedBaseline.OpID)})
+	baselinePage, err := cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{OpID: new(assignedBaseline.OpID)})
 	require.NoError(t, err)
+	const issue = "imports module package example.com/service"
+	assert.Contains(t, baselinePage.Text, serviceFile)
+	assert.Equal(t, 1, strings.Count(baselinePage.Text, issue))
 	_, err = cp.CheckTestRepair(worker)
 	require.ErrorContains(t, err, "one commit directly on the starting commit")
 
@@ -250,7 +265,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(assignment.Folder, "service.go"), []byte(long), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(assignment.Folder, "zz_service.go"),
 		[]byte(long+"// End of the large reviewed diff.\n"), 0o600))
-	adoptionTestGit(t, worktree, "add", "backend/candidate_test.go", "backend/service.go", "backend/zz_service.go")
+	writeTree(t, assignment.Folder, map[string]string{serviceTest: source})
+	adoptionTestGit(t, worktree, "add", "backend/candidate_test.go", "backend/service.go", "backend/zz_service.go", "backend/"+serviceTest)
 	adoptionTestGit(t, worktree, "commit", "--amend", "-m", "Repair module")
 	var priorCheckID string
 	for _, failed := range []struct {
@@ -302,6 +318,10 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, currentPage.NextCursor)
+	beforeDownload, _, found := strings.Cut(currentPage.Text, "==> download")
+	require.True(t, found)
+	assert.Equal(t, 2, strings.Count(beforeDownload, issue))
+	assert.Contains(t, beforeDownload, serviceTest)
 	_, err = cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{Cursor: currentPage.NextCursor})
 	require.NoError(t, err)
 
@@ -309,7 +329,13 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	assert.True(t, approved)
 	proof := view.TestRepair.Candidate.OriginalTestProof
 	require.NotNil(t, proof)
+	proofPage, err := cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{OpID: &proof.OpID})
+	require.NoError(t, err)
+	assert.NotContains(t, proofPage.Text, issue)
 	assert.Equal(t, "failed", proof.State)
+	originalImports, err := cp.checkedServiceImports(proof.OpID)
+	require.NoError(t, err)
+	assert.Nil(t, originalImports)
 	assert.Equal(t, []*genhighbay.TestPackageFailure{{
 		Package: "example.com/service", FailedTests: []string{"TestStartingBehavior"},
 	}}, proof.FailedPackages)
@@ -487,6 +513,17 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NotNil(t, reopened.Adoption)
 	assert.Equal(t, genhighbay.TestRepairState("merged"), reopened.TestRepair.State)
 	assert.Equal(t, workspace.Adoption.Baseline, reopened.Adoption.Baseline)
+	// Recovery keeps the original operation's typed evidence outside the
+	// mounted module, even after the repair checkout is gone.
+	findings, err := cp.checkedServiceImports(reopened.Adoption.Baseline.OpID)
+	require.NoError(t, err)
+	require.Len(t, findings, 2)
+	for i, file := range []string{serviceTest, serviceFile} {
+		assert.Equal(t, importguard.SourceIssue{
+			Rule: importguard.RuleModulePackage, Service: "orders", File: file, Imported: "example.com/service",
+		}, findings[i].SourceIssue)
+		assert.Contains(t, findings[i].Message, issue)
+	}
 	assert.Equal(t, string(approval.CandidateCommit), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
 

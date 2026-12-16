@@ -19,8 +19,12 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"go.opentelemetry.io/otel"
 	"golang.org/x/mod/modfile"
 )
+
+// repairCandidateModule names the candidate inside the paired repair export.
+const repairCandidateModule = "candidate"
 
 // goaValidationLocation matches the declaration prefix Goa prints for
 // validation errors. The example values and field names stay in its output.
@@ -41,7 +45,61 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 			return nil
 		}
 	}
-	check := c.runRepairCheck(ctx, repair, candidate.CandidateCheck.OpID, checkToolRepair, verifyDesign)
+	// Both operations borrow the same committed export. The original proof
+	// owns it, but its output ID is only reported after the candidate passes.
+	checkID, originalID := candidate.CandidateCheck.OpID, newOperationID()
+	proofOp := &checkOperation{id: originalID, dir: filepath.Join(c.checkWorkDir, originalID), grantFD: -1, workspaceFD: -1}
+	root := proofOp.path("committed-module")
+	var proofLock *os.File
+	defer func() {
+		if proofLock != nil {
+			if err := errors.Join(removeOperationScratch(proofOp.dir), proofLock.Close()); err != nil {
+				otel.Handle(err)
+			}
+		}
+	}()
+	// The candidate's import evidence belongs to its own operation. As for a
+	// baseline, a file the scan cannot parse fails only a passing verdict.
+	var unparsable error
+	check, image := c.runRepairVerdict(ctx, checkID, func(work context.Context) (checkHelperResult, error) {
+		var err error
+		proofLock, err = lockNewOperationDir(proofOp.dir)
+		if err != nil {
+			return checkHelperResult{}, err
+		}
+		if err := os.Mkdir(root, 0o700); err != nil {
+			return checkHelperResult{}, err
+		}
+		if err := exportRepairProofTrees(work, repair, root); err != nil {
+			return checkHelperResult{}, err
+		}
+		op := &checkOperation{id: checkID, dir: filepath.Join(c.checkWorkDir, checkID), grantFD: -1, workspaceFD: -1}
+		lock, err := lockNewOperationDir(op.dir)
+		if err != nil {
+			return checkHelperResult{}, err
+		}
+		if err := captureRepositoryDiff(work, repair.Repo, string(repair.Target.Commit), string(repair.Candidate.Commit), op.dir); err != nil {
+			return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
+		}
+		if unparsable, err = captureServiceImports(work, filepath.Join(root, repairCandidateModule), op.dir); err != nil {
+			return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
+		}
+		if verifyDesign != nil {
+			if err := verifyDesign(work, filepath.Join(root, repairCandidateModule)); err != nil {
+				return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
+			}
+		}
+		toolSetup, err := committedCheckToolSetup(work, repair.Repo, repair.Prefix,
+			string(repair.Target.Commit), string(repair.Candidate.Commit))
+		if err != nil {
+			return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
+		}
+		return c.runBoundModuleCheck(work, op, checkToolRepair, lock,
+			exportedModuleSnapshot{root: root, repairModule: repairCandidateModule, toolSetup: toolSetup})
+	})
+	if unparsable != nil && check.State == "passed" {
+		check = repairSetupFailure(checkID, validText([]byte(clipText(incompleteImportReview(unparsable).Error(), 1500))))
+	}
 	candidate.CandidateCheck = check
 	if check.State != "passed" {
 		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
@@ -54,11 +112,15 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 		})
 		return
 	}
-	originalID := newOperationID()
 	candidate.OriginalTestProof = repairSetupFailure(originalID, "Checking the starting commit's original tests and fixtures.")
 	candidate.OriginalTestProof.State = "running"
 	c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) { current.Candidate = &candidate })
-	proof := c.runRepairCheck(ctx, repair, originalID, checkToolOriginalTests, nil)
+	proof, _ := c.runRepairVerdict(ctx, originalID, func(work context.Context) (checkHelperResult, error) {
+		lock := proofLock
+		proofLock = nil
+		return c.runBoundModuleCheck(work, proofOp, checkToolOriginalTests, lock,
+			exportedModuleSnapshot{root: root, toolsImage: image})
+	})
 	candidate.OriginalTestProof = proof
 	c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
 		current.State = "working"
@@ -71,48 +133,36 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	})
 }
 
-// runRepairCheck selects a committed snapshot and delegates all Go execution
-// and container cleanup to the supervised helper.
-func (c *ControlPlane) runRepairCheck(
-	ctx context.Context, repair testRepairRecord, opID, tool string,
-	verify func(context.Context, string) error,
+// runRepairModuleCheck runs the committed Go module for Legacy cleanup.
+func (c *ControlPlane) runRepairModuleCheck(
+	ctx context.Context, opID, tool string, export func(context.Context, string) (map[string]checkToolSource, error),
 ) *genhighbay.RepairCheck {
-	return c.runRepairModuleCheck(ctx, opID, tool, func(work context.Context, destination string) error {
-		if tool == checkToolOriginalTests {
-			return exportRepairProofTrees(work, repair, destination)
-		}
-		if err := captureRepositoryDiff(work, repair.Repo, string(repair.Target.Commit), string(repair.Candidate.Commit), filepath.Dir(destination)); err != nil {
-			return err
-		}
-		if err := exportBaselineModule(work, repair.Repo, repair.Prefix, string(repair.Candidate.Commit), destination); err != nil {
-			return err
-		}
-		if verify != nil {
-			return verify(work, destination)
-		}
-		return nil
+	check, _ := c.runRepairVerdict(ctx, opID, func(work context.Context) (checkHelperResult, error) {
+		return c.runExportedModuleCheck(work, opID, tool, func(dir string) (map[string]checkToolSource, error) {
+			return export(work, dir)
+		})
 	})
+	return check
 }
 
-// runRepairModuleCheck owns the time limit and result for a committed module
-// checked during Test repair or Legacy cleanup. Only the server can tell its
-// time limit from a shutdown that ended the helper's test stream.
-func (c *ControlPlane) runRepairModuleCheck(
-	ctx context.Context, opID, tool string, export func(context.Context, string) error,
-) *genhighbay.RepairCheck {
+// runRepairVerdict turns one supervised check result into a public verdict.
+// Only the server can distinguish the deadline from a shutdown.
+func (c *ControlPlane) runRepairVerdict(
+	ctx context.Context, opID string, run func(context.Context) (checkHelperResult, error),
+) (*genhighbay.RepairCheck, string) {
 	work, cancel := c.checkDeadline(ctx)
 	defer cancel()
-	result, err := c.runExportedModuleCheck(work, opID, tool, func(dir string) error { return export(work, dir) })
+	result, err := run(work)
 	check := result.Repair
 	cause := context.Cause(work)
 	if cause == nil {
 		if err != nil {
-			return repairSetupFailure(opID, validText([]byte(clipText(err.Error(), 1500))))
+			return repairSetupFailure(opID, validText([]byte(clipText(err.Error(), 1500)))), ""
 		}
-		return check
+		return check, result.ToolsImage
 	}
 	if err == nil && check.State != "interrupted" {
-		return check
+		return check, result.ToolsImage
 	}
 	var message string
 	switch {
@@ -127,7 +177,7 @@ func (c *ControlPlane) runRepairModuleCheck(
 		check = repairSetupFailure(opID, message)
 	}
 	check.State, check.Message = "interrupted", &message
-	return check
+	return check, ""
 }
 
 // checkRepairDesign evaluates the candidate and regenerates only
@@ -278,9 +328,9 @@ func repairExampleLocations(output, module string, authored map[string]string) [
 	return locations
 }
 
-// exportRepairProofTrees prepares the original inventory and a hybrid test
-// tree. Selecting entries before writing excludes new candidate tests without
-// deleting or changing any checkout.
+// exportRepairProofTrees prepares the candidate, original inventory and
+// hybrid test tree once. Selecting entries before writing excludes new
+// candidate tests from the hybrid without changing either checkout.
 func exportRepairProofTrees(ctx context.Context, repair testRepairRecord, destination string) error {
 	original, err := listBaselineFiles(ctx, repair.Repo, repair.Prefix, string(repair.Target.Commit))
 	if err != nil {
@@ -291,12 +341,16 @@ func exportRepairProofTrees(ctx context.Context, repair testRepairRecord, destin
 		return err
 	}
 	baseDir, hybridDir := filepath.Join(destination, "base"), filepath.Join(destination, "hybrid")
-	for _, dir := range []string{baseDir, hybridDir} {
+	candidateDir := filepath.Join(destination, repairCandidateModule)
+	for _, dir := range []string{baseDir, hybridDir, candidateDir} {
 		if err := os.Mkdir(dir, 0o700); err != nil {
 			return err
 		}
 	}
 	if err := exportBaselineFiles(ctx, repair.Repo, original, baseDir); err != nil {
+		return err
+	}
+	if err := exportBaselineFiles(ctx, repair.Repo, candidate, candidateDir); err != nil {
 		return err
 	}
 	hybrid := make([]baselineFile, 0, len(candidate))
@@ -315,11 +369,16 @@ func exportRepairProofTrees(ctx context.Context, repair testRepairRecord, destin
 
 // checkRepair runs inside the same check helper used for selected baselines.
 // The original proof verifies package discovery on both trees before testing.
-func (op *checkOperation) checkRepair(ctx context.Context, original bool) (*genhighbay.RepairCheck, error) {
+func (op *checkOperation) checkRepair(
+	ctx context.Context, original bool, candidateModule, preparedImage string,
+) (*genhighbay.RepairCheck, error) {
 	if err := op.start(ctx); err != nil {
 		return nil, err
 	}
 	module := "."
+	if candidateModule != "" {
+		module = candidateModule
+	}
 	var originalPackages map[string]string
 	if original {
 		module = "hybrid"
@@ -334,12 +393,39 @@ func (op *checkOperation) checkRepair(ctx context.Context, original bool) (*genh
 		if err != nil {
 			return repairSetupFailure(op.id, "Highbay could not identify the starting commit's original test packages."), op.finish(err)
 		}
+	} else if err := op.reportServiceImports(); err != nil {
+		return nil, op.finish(err)
 	}
 	if !slices.Contains(op.copy.modules, module) {
 		return nil, op.finish(errors.New("the repair snapshot has no selected Go module"))
 	}
 	if outcome, err := op.downloadRepairModules(ctx, module); err != nil || outcome != nil {
 		return outcome, op.finish(err)
+	}
+	if original {
+		op.toolsImage = preparedImage
+		if preparedImage != "" {
+			fmt.Fprintf(op.out, "using the candidate's prepared test tools image %s\n", preparedImage)
+		}
+	} else {
+		needs, err := op.checkModuleToolRequirements(ctx, module)
+		if err != nil {
+			return nil, op.finish(err)
+		}
+		if candidateModule != "" {
+			originalNeeds, outcome, err := op.checkRepairOriginalToolRequirements(ctx)
+			if err != nil {
+				return nil, op.finish(err)
+			}
+			if outcome != nil {
+				return outcome, op.finish(nil)
+			}
+			needs = append(needs, originalNeeds...)
+		}
+		op.toolsImage, err = op.prepareCheckTools(ctx, needs)
+		if err != nil {
+			return nil, op.finish(err)
+		}
 	}
 	var expected []string
 	if original {
@@ -373,6 +459,22 @@ func (op *checkOperation) checkRepair(ctx context.Context, original bool) (*genh
 		}
 	}
 	return &result.Check, op.finish(nil)
+}
+
+// checkRepairOriginalToolRequirements inventories the hybrid only when
+// the original tests may require a command in the paired image.
+func (op *checkOperation) checkRepairOriginalToolRequirements(
+	ctx context.Context,
+) ([]checkToolRequirement, *genhighbay.RepairCheck, error) {
+	needed, err := op.moduleNeedsToolInventory("hybrid")
+	if err != nil || !needed {
+		return nil, nil, err
+	}
+	if outcome, err := op.downloadRepairModules(ctx, "hybrid"); err != nil || outcome != nil {
+		return nil, outcome, err
+	}
+	needs, err := op.inventoryModuleCheckTools(ctx, "hybrid")
+	return needs, nil, err
 }
 
 // downloadRepairModules separates dependency preparation from test outcomes.

@@ -670,9 +670,11 @@ func (s *Server) runRole(
 	})
 	if err != nil {
 		trace.SpanFromContext(ctx).SetAttributes(attribute.String("team.role", role.Role))
-		// Herdr Core answered with a refusal, so no new program runs and the
-		// previous one keeps reporting. Any other failure may have started it.
-		if refused := new(hc.KindError); errors.As(err, &refused) {
+		// Herdr Core proved that it started no program, so the previous one
+		// keeps reporting. Any other failure may have started it, including
+		// an "unavailable" answer after a start the core could not save: the
+		// previous program then stays refused.
+		if hc.RunRefused(err) {
 			if undoErr := s.state.undoProgramStart(start); undoErr != nil {
 				return userTeamError(stateUnavailable(ctx, "restore_report", s.recordWriteFailure(undoErr)))
 			}

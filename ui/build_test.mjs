@@ -192,7 +192,7 @@ test("the Work brief shows and submits saved Models choices until the person ove
     },
   };
   let controller = module.exports.createBriefController(host);
-  const composer = () => controller.renderComposer(false).props;
+  const composer = () => controller.renderComposer(false, null).props;
   const picker = () => composer().launchOptions.props;
   const submit = async () => {
     composer().onSubmit();
@@ -236,7 +236,51 @@ test("the Work brief shows and submits saved Models choices until the person ove
   stored.clear();
   controller = module.exports.createBriefController(host);
   assert.equal(picker().choices.guide, codex, "a missing inherited choice uses the server suggestion");
+
+  // A checked commit needs its own decision. Neither a normal submit nor a
+  // choice from a previously displayed commit can authorize a fresh review.
+  const adoption = importReviewFixture("a".repeat(40));
+  host.getAdoption = () => adoption;
+  composer().onWords("Add an order search.");
+  assert.equal(composer().strategySelector, undefined);
+  const review = composer().reviewActions(false);
+  await submit();
+  assert.equal(calls.length, 3);
+  review.props.onChoose("leave_as_is");
+  await new Promise(setImmediate);
+  assert.equal(calls[3].operation, "start_repository_brief");
+  assert.equal(calls[3].payload.commit, adoption.repository.commit);
+  assert.equal(calls[3].payload.strategy, "leave_as_is");
+  host.getAdoption = () => importReviewFixture("b".repeat(40));
+  review.props.onChoose("migrate_first");
+  await new Promise(setImmediate);
+  assert.equal(calls.length, 4);
+  assert.equal(composer().draft.words, "Add an order search.");
+  composer().reviewActions(false).props.onChoose("migrate_first");
+  await new Promise(setImmediate);
+  assert.equal(calls[4].payload.commit, "b".repeat(40));
+  assert.equal(calls[4].payload.strategy, "migrate_first");
+
+  host.getAdoption = () => ({ ...adoption, next_action: "send_request" });
+  composer().onWords("Add a second report on the reviewed commit.");
+  assert.equal(composer().strategySelector, undefined, "another tab already settled this commit");
+  await submit();
+  assert.equal(calls[5].payload.strategy, undefined);
 });
+
+// importReviewFixture describes a tested service with two uses of the same
+// prohibited import. The first file represents the group on the review page.
+function importReviewFixture(commit) {
+  return {
+    repository: { class: "goa_off_path", commit, findings: [], main_packages: [], source: "committed_tree", dirty: false },
+    baseline: { commit, op_id: "a".repeat(32), state: "passed", module_path: "example.org/shop" },
+    next_action: "review_service_imports",
+    service_imports: { total: 2, groups: [{
+      policy: "Service imports", count: 2, file: "services/orders/service.go",
+      detail: "imports example.org/shop/services/billing from another service. Call it through services/orders/clients",
+    }], migration: { type: "available", value: {} } },
+  };
+}
 
 test("browser storage keeps the tab usable when storage is blocked", () => {
   const bundle = buildSync({
@@ -2771,6 +2815,66 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onRefresh: () => {},
   };
   const readyBriefElement = WorkspaceBriefStage(briefStageProps);
+  const reviewAdoption = importReviewFixture(migrationCommit);
+  const pending = {
+    ...briefStageProps, migration: undefined, workspaceAdoption: reviewAdoption,
+    brief: { ...briefStageProps.brief, delivery: { commit: startCommit, state: "queued" } },
+  };
+  const queued = WorkspaceBriefStage(pending);
+  const reviewHtml = renderToStaticMarkup(queued);
+  assert.match(reviewHtml, /Review existing service boundaries/);
+  assert.match(reviewHtml, /Add refund alerts/);
+  assert.match(reviewHtml, /services\/orders\/service.go/);
+  assert.match(reviewHtml, /View all 2 exceptions/);
+  assert.match(reviewHtml, /Migrate boundaries first/);
+  assert.match(reviewHtml, /Leave existing as is and start design/);
+  assert.doesNotMatch(reviewHtml, />Start designing<|>Start migration<|Adopt with my request/);
+  // A file no service owns leaves only Leave as is, names the file and says
+  // what makes a migration possible.
+  const unownedHtml = renderToStaticMarkup(WorkspaceBriefStage({
+    ...pending, workspaceAdoption: { ...reviewAdoption, service_imports: {
+      ...reviewAdoption.service_imports,
+      migration: { type: "unowned_files", value: { count: 3, file: "services/stray/helper.go" } },
+    } },
+  }));
+  assert.doesNotMatch(unownedHtml, /Migrate boundaries first/);
+  assert.match(unownedHtml, /Leave existing as is and start design/);
+  assert.match(unownedHtml, /3 Go files are outside every service in your design, so a migration can&#x27;t fix them/);
+  assert.match(unownedHtml, /Choose how to handle the existing service boundaries/);
+  assert.match(unownedHtml, /move each one into a service or delete it, then commit/);
+  assert.equal(deliveryRowLabel({ ...pending.brief, state: "brief_saved" }, reviewAdoption), "Review existing service boundaries");
+  queued.props.importReview.props.onChoose("leave_as_is");
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is"]);
+  const kept = {
+    ...pending, brief: {
+      ...pending.brief, action: "none",
+      delivery: { commit: migrationCommit, strategy: "leave_as_is", state: "sent", kept_service_imports: 2 },
+    },
+    workspaceAdoption: { ...reviewAdoption, next_action: "send_request" },
+  };
+  assert.match(renderToStaticMarkup(WorkspaceBriefStage(kept)), /2 boundary exceptions kept/);
+  // The first proposal replaces repository setup. The saved request still shows the original decision.
+  const reopened = renderToStaticMarkup(WorkspaceBriefStage({
+    ...kept, workspaceAdoption: undefined,
+    designAddress: { kind: "change", id: kept.brief.change_id, proposal: { revision: 1 } },
+  }));
+  assert.match(reopened, /2 boundary exceptions kept at start/);
+  const held = renderToStaticMarkup(WorkspaceBriefStage({
+    ...briefStageProps, workspaceAdoption: kept.workspaceAdoption,
+    brief: { ...briefStageProps.brief, action: "none", delivery: { ...briefStageProps.brief.delivery, commit: migrationCommit } },
+    migration: { state: "designing", feature_change_id: "chg-feature", migration_change_id: "chg-migration", starting_commit: migrationCommit },
+  }));
+  assert.match(held, /Open migration/);
+  assert.doesNotMatch(held, /Waiting for the repository checks/);
+  for (const delivery of [undefined, pending.brief.delivery]) {
+    const another = renderToStaticMarkup(WorkspaceBriefStage({
+      ...pending, workspaceAdoption: kept.workspaceAdoption, brief: { ...pending.brief, delivery },
+    }));
+    assert.match(another, /Start designing/);
+    assert.doesNotMatch(another, /to run baseline checks|to check its baseline|Adopt with my request/);
+  }
+  kept.workspaceAdoption.repository.commit = cleanupCommitA;
+  assert.doesNotMatch(renderToStaticMarkup(WorkspaceBriefStage(kept)), /boundary exceptions kept/);
   assert.equal(readyBriefElement.props.startSavedLabel, "Start designing");
   assert.equal(readyBriefElement.props.savedServiceSelector, undefined);
   assert.equal(readyBriefElement.props.savedStrategySelector, undefined);
@@ -2881,6 +2985,62 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(restartHtml.includes("Existing Go repository"));
   assert.equal(restartHtml.includes("Ready to restart"), false,
     "Saved Restart screen must not repeat the buttonless migration card below Restart migration");
+
+  // A held migration that the current review blocks says why it waits, shows
+  // that review with only Leave as is, and sends leave_as_is for the commit the
+  // review checked. Discover links to the saved request.
+  const heldMigration = { ...restartMigration, state: "unowned_files" };
+  const heldReview = importReviewFixture(migrationCommit);
+  const blockedAdoption = { ...heldReview, service_imports: {
+    ...heldReview.service_imports,
+    migration: { type: "unowned_files", value: { count: 1, file: "services/stray/helper.go" } },
+  } };
+  assert.equal(
+    deliveryRowLabel(briefStageProps.brief, blockedAdoption, undefined, heldMigration),
+    "Files need a service",
+  );
+  const heldElement = WorkspaceBriefStage({
+    ...briefStageProps, migration: heldMigration, workspaceAdoption: blockedAdoption,
+  });
+  const heldHtml = renderToStaticMarkup(heldElement);
+  assert.match(heldHtml, /Give every Go file a service before migrating/);
+  assert.match(heldHtml, /Files need a service/);
+  assert.match(heldHtml, /so the migration can&#x27;t start\. Your request stays saved/);
+  assert.doesNotMatch(heldHtml, /Migrate boundaries first|Restart migration|Start migration/);
+  assert.match(heldHtml, /Leave existing as is and start design/);
+  assert.match(heldHtml, /One Go file is outside every service in your design, so a migration can&#x27;t fix it\. To migrate instead, move it into a service or delete it/);
+  heldElement.props.importReview.props.onChoose("leave_as_is");
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is"]);
+  const heldPanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: heldMigration,
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(heldPanelHtml.includes("Files need a service"));
+  assert.ok(heldPanelHtml.includes("Open saved request"));
+
+  // A clean Golden Path commit releases a held migration that never ran: the
+  // saved request is ready without claiming a migration or cleanup happened.
+  const releasedMigration = { ...restartMigration, state: "ready", feature_commit: repairedCommit };
+  const releasedHtml = renderToStaticMarkup(WorkspaceBriefStage({
+    ...briefStageProps, migration: releasedMigration, workspaceAdoption: undefined,
+  }));
+  assert.match(releasedHtml, /No migration needed — ready to start your request/);
+  assert.match(releasedHtml, /with no service boundary exceptions left/);
+  assert.doesNotMatch(releasedHtml, /Migration and cleanup settled|Migration and legacy cleanup settled/);
+  assert.match(releasedHtml, />Start designing</);
 
   // Baseline-failed migration copy aligns across Designing row and migration card.
   const waitingMigration = {

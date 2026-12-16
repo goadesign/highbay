@@ -71,7 +71,7 @@ func TestStudioSpecificationChangeNeedsExistingFinishedFlow(t *testing.T) {
 		}},
 	}}
 	changes := designeval.ChangedServices(baseline, baseline, []string{"docs/design/commander.md"})
-	require.Equal(t, []designeval.ServiceChange{{ServiceKey: "commander", SpecificationOnly: true}}, changes)
+	require.Equal(t, []designeval.ServiceChange{{ServiceKey: "commander", CanReuseFlow: true}}, changes)
 	require.ErrorContains(t, checkStudioFlowOrExampleChange(baseline, baseline, changes), `Day-2 change modifies service "commander"`)
 }
 

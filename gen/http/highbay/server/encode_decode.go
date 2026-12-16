@@ -15590,8 +15590,9 @@ func marshalHighbayProposalDeferralToProposalDeferralResponseBody(v *highbay.Pro
 // type *BriefDeliveryResponseBody from a value of type *highbay.BriefDelivery.
 func marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(v *highbay.BriefDelivery) *BriefDeliveryResponseBody {
 	res := &BriefDeliveryResponseBody{
-		State:  v.State,
-		Commit: string(v.Commit),
+		KeptServiceImports: v.KeptServiceImports,
+		State:              v.State,
+		Commit:             string(v.Commit),
 	}
 	if v.Strategy != nil {
 		strategy := string(*v.Strategy)
@@ -16737,6 +16738,9 @@ func marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(v *highbay.W
 	if v.Baseline != nil {
 		res.Baseline = marshalHighbayBaselineCheckToBaselineCheckResponseBody(v.Baseline)
 	}
+	if v.ServiceImports != nil {
+		res.ServiceImports = marshalHighbayServiceImportReviewToServiceImportReviewResponseBody(v.ServiceImports)
+	}
 
 	return res
 }
@@ -16839,6 +16843,86 @@ func marshalHighbayBaselineCheckToBaselineCheckResponseBody(v *highbay.BaselineC
 		ModulePath: v.ModulePath,
 		State:      v.State,
 		Message:    v.Message,
+	}
+
+	return res
+}
+
+// marshalHighbayServiceImportReviewToServiceImportReviewResponseBody builds a
+// value of type *ServiceImportReviewResponseBody from a value of type
+// *highbay.ServiceImportReview.
+func marshalHighbayServiceImportReviewToServiceImportReviewResponseBody(v *highbay.ServiceImportReview) *ServiceImportReviewResponseBody {
+	res := &ServiceImportReviewResponseBody{
+		Total: v.Total,
+	}
+	if v.Groups != nil {
+		res.Groups = make([]*ServiceImportGroupResponseBody, len(v.Groups))
+		for i, val := range v.Groups {
+			if val == nil {
+				res.Groups[i] = nil
+				continue
+			}
+			res.Groups[i] = marshalHighbayServiceImportGroupToServiceImportGroupResponseBody(val)
+		}
+	} else {
+		res.Groups = []*ServiceImportGroupResponseBody{}
+	}
+	if v.Migration.Kind() != "" {
+		switch string(v.Migration.Kind()) {
+		case "available":
+			actual, _ := v.Migration.AsAvailable()
+			var obj *MigrationAvailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayMigrationAvailableToMigrationAvailableResponseBody(actual)
+			}
+			u := res.Migration
+			u.SetAvailable((*MigrationAvailableResponseBody)(obj))
+			res.Migration = u
+		case "unowned_files":
+			actual, _ := v.Migration.AsUnownedFiles()
+			var obj *ServiceFilesWithoutOwnerResponseBody
+			if actual != nil {
+				obj = marshalHighbayServiceFilesWithoutOwnerToServiceFilesWithoutOwnerResponseBody(actual)
+			}
+			u := res.Migration
+			u.SetUnownedFiles((*ServiceFilesWithoutOwnerResponseBody)(obj))
+			res.Migration = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayServiceImportGroupToServiceImportGroupResponseBody builds a
+// value of type *ServiceImportGroupResponseBody from a value of type
+// *highbay.ServiceImportGroup.
+func marshalHighbayServiceImportGroupToServiceImportGroupResponseBody(v *highbay.ServiceImportGroup) *ServiceImportGroupResponseBody {
+	res := &ServiceImportGroupResponseBody{
+		Policy: v.Policy,
+		Count:  v.Count,
+		File:   v.File,
+		Detail: v.Detail,
+	}
+
+	return res
+}
+
+// marshalHighbayMigrationAvailableToMigrationAvailableResponseBody builds a
+// value of type *MigrationAvailableResponseBody from a value of type
+// *highbay.MigrationAvailable.
+func marshalHighbayMigrationAvailableToMigrationAvailableResponseBody(v *highbay.MigrationAvailable) *MigrationAvailableResponseBody {
+	res := &MigrationAvailableResponseBody{}
+
+	return res
+}
+
+// marshalHighbayServiceFilesWithoutOwnerToServiceFilesWithoutOwnerResponseBody
+// builds a value of type *ServiceFilesWithoutOwnerResponseBody from a value of
+// type *highbay.ServiceFilesWithoutOwner.
+func marshalHighbayServiceFilesWithoutOwnerToServiceFilesWithoutOwnerResponseBody(v *highbay.ServiceFilesWithoutOwner) *ServiceFilesWithoutOwnerResponseBody {
+	res := &ServiceFilesWithoutOwnerResponseBody{
+		Count: v.Count,
+		File:  v.File,
 	}
 
 	return res

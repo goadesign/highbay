@@ -44,31 +44,36 @@ type (
 // go.sum, or source. It compares direct imports, client signatures, and
 // external mocks to the agreed inventory across every service. Errors report
 // that Go could not load a package, so a caller cannot mistake incomplete
-// inspection for a clean check.
-func Check(ctx context.Context, dir string, inventory Inventory, replacements []ReplacementPackage) ([]Finding, error) {
-	return checkPackages(ctx, dir, os.Environ(), inventory, "", replacements)
+// inspection for a clean check. A service-source finding matched by known
+// (see PartitionSourceFindings) is left out; nil known reports every finding.
+// Replacement, client and mock findings are always reported.
+func Check(
+	ctx context.Context, dir string, inventory Inventory, replacements []ReplacementPackage, known []SourceIssue,
+) ([]Finding, error) {
+	return checkPackages(ctx, dir, os.Environ(), inventory, "", replacements, known)
 }
 
 // CheckService enforces all Studio source import boundaries across services/
 // and type-checks the declared client packages and external mocks belonging
-// to serviceKey using env without changing go.mod, go.sum, or source.
+// to serviceKey using env without changing go.mod, go.sum, or source. known
+// leaves out matched service-source findings as for Check.
 func CheckService(
 	ctx context.Context, dir string, env []string, inventory Inventory, serviceKey string,
-	replacements []ReplacementPackage,
+	replacements []ReplacementPackage, known []SourceIssue,
 ) ([]Finding, error) {
 	if _, ok := inventory[serviceKey]; !ok {
 		return nil, fmt.Errorf("unknown Studio service %q in import inventory", serviceKey)
 	}
-	return checkPackages(ctx, dir, env, inventory, serviceKey, replacements)
+	return checkPackages(ctx, dir, env, inventory, serviceKey, replacements, known)
 }
 
-// checkPackages runs AST import checks across all services/ sources and loads
-// declared client packages (for all services when scopeService is empty, or
-// only scopeService when non-empty) to check external mocks and client public
-// signatures without mutating dir.
+// checkPackages runs AST import checks across all services/ sources, leaving
+// out findings matched by known, and loads declared client packages (for all
+// services when scopeService is empty, or only scopeService when non-empty)
+// to check external mocks and client public signatures without mutating dir.
 func checkPackages(
 	ctx context.Context, dir string, env []string, inventory Inventory, scopeService string,
-	replacements []ReplacementPackage,
+	replacements []ReplacementPackage, known []SourceIssue,
 ) (_ []Finding, retErr error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -80,10 +85,12 @@ func checkPackages(
 	if err != nil {
 		return nil, err
 	}
-	findings, err := checkServiceSources(root, symlinks, inventory, modules)
+	sources, err := checkServiceSources(ctx, root, symlinks, inventory, modules)
 	if err != nil {
 		return nil, err
 	}
+	_, unmatched := PartitionSourceFindings(sources, known)
+	findings := sourceFindings(unmatched)
 	localFindings, err := checkReplacementPackages(ctx, dir, env, root, modules, scopeService, inventory, replacements)
 	if err != nil {
 		return nil, err

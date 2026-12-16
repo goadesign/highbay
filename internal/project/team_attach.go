@@ -12,6 +12,7 @@ import (
 	"github.com/goadesign/highbay/internal/hc"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 )
 
 // ProgramHeader carries, on every call a guide's `highbay stdio` relay makes
@@ -29,6 +30,17 @@ const ProgramHeader = "X-Highbay-Program"
 // session anywhere else, such as an editor, can attach only when no project
 // terminal runs the Architect. A conflict preserves the live Architect's
 // terminal and credential.
+//
+// The attach is committed when the program is saved in the project's managed
+// agent sessions. Every refusal comes before that save, or from a save that
+// left the file as it was, so a refused session has attached nothing and its
+// next call attaches again. A save that replaced the file but could not sync
+// its folder has attached the program: every reader on this machine sees it,
+// so AttachGuide returns success and records the sync failure on its span.
+// That success does not promise the attach survives a power loss or an
+// operating-system crash before the folder reaches the disk; after one, the
+// previous program may be the attached one, and this session's reports are
+// refused until the user restarts it.
 func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePayload) (*genproject.AttachGuideResult, error) {
 	if err := managementOnly(ctx, "attach_guide"); err != nil {
 		return nil, err
@@ -84,8 +96,13 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 		clientFamily = *p.Client
 	}
 	newProgram, err := s.state.attachProgram(handle, p.ProgramID, terminal, clientFamily)
-	if err != nil {
+	if err != nil && !fileReplaced(err) {
 		return nil, stateUnavailable(ctx, "bind_guide", s.recordWriteFailure(err))
+	}
+	if err != nil {
+		// The program is attached, so nothing below may refuse this call.
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "the attached program was saved but its folder could not be synced")
 	}
 	if newProgram {
 		s.team.observed.clearWorkerActivity(teamRole{Role: "guide", Handle: handle})

@@ -2,11 +2,11 @@
 // legacy cleanup cards to the adoption controller without coupling views to app state.
 import React from "react";
 import { BriefView } from "./features/brief/brief-view";
-import { AdoptionPanel, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
+import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
-  isUnblockedNewWorkspace, needsAdoptionStrategy, needsServiceChoice,
+  currentServiceImports, isUnblockedNewWorkspace, needsAdoptionStrategy, needsServiceChoice,
   resolveServiceSelection, resolveStrategySelection,
   type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
@@ -223,6 +223,8 @@ export function WorkspaceBriefStage({
     ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService)
     : undefined;
   const canStartSaved = brief.action === "start" && currentCommit !== undefined;
+  const review = canStartSaved && !postMigrationReady && !migrationRestart && workspaceAdoption?.next_action === "review_service_imports"
+    ? currentServiceImports(workspaceAdoption) : undefined;
   const staleSavedBrief = !postMigrationReady && brief.delivery !== undefined && currentCommit !== undefined &&
     brief.delivery.commit !== currentCommit;
   const activeRepair = isActiveTestRepair(testRepair) ? testRepair : undefined;
@@ -265,6 +267,12 @@ export function WorkspaceBriefStage({
       testRepair={testRepair}
       migration={migrationForBrief}
       adoptionPanel={adoptionPanel}
+      importReview={review === undefined ? undefined : (
+        <ServiceBoundaryReview review={review} disabled={disabled || disconnected || startingSavedBrief}
+          outputOpen={adoption.state.output.opID === review.baseline.op_id}
+          onOpenOutput={adoption.openOutput}
+          onChoose={(strategy) => onStartSavedBrief(changeID, review.baseline.commit, resolvedSavedService, strategy)} />
+      )}
       savedStrategySelector={showSavedStrategy ? (
         <StrategyChoiceSection
           value={chosenSavedStrategy}
@@ -297,7 +305,7 @@ export function WorkspaceBriefStage({
       activeNote={activeNote}
       sendingNote={sendingNote}
       onSend={() => onSendBrief(changeID)}
-      onStartSaved={canStartSaved
+      onStartSaved={canStartSaved && review === undefined
         ? () => onStartSavedBrief(changeID, currentCommit, resolvedSavedService, resolvedSavedStrategy)
         : undefined}
       onCorrect={onCorrect}

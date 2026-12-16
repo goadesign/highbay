@@ -218,6 +218,19 @@ var reply string
 		require.Error(t, err)
 		assert.Equal(t, "conflict", goaErrorName(err))
 		assert.ErrorContains(t, err, "Studio package boundaries")
+
+		// The gate's import check leaves out only an exactly approved issue.
+		_, inv, err := readStudioImportInventory(t.Context(), repo, "", saved.CurrentBaseCommit())
+		require.NoError(t, err)
+		leak := importguard.SourceIssue{
+			Rule: importguard.RuleOtherService, Service: "alpha", File: "services/alpha/leak.go",
+			Imported: "example.com/studiobuild/services/beta",
+		}
+		require.NoError(t, cp.checkStudioCandidateImports(t.Context(), repo, "", cand, inv, nil, []importguard.SourceIssue{leak}))
+		other := leak
+		other.Imported = "example.com/studiobuild/services/gamma"
+		err = cp.checkStudioCandidateImports(t.Context(), repo, "", cand, inv, nil, []importguard.SourceIssue{other})
+		assert.ErrorContains(t, err, "Studio package boundaries")
 	})
 
 	// 4. StartLiveTarget runs the same Studio candidate gate via livePlan and

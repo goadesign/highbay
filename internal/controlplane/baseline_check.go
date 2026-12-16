@@ -5,6 +5,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,6 +21,16 @@ import (
 type baselineOutcome struct {
 	State   string `json:"state"`
 	Message string `json:"message"`
+}
+
+// exportedModuleSnapshot is the immutable grant tested by one helper. A
+// paired repair borrows the proof operation's grant while it checks the
+// candidate, then lends the resolved image to the original-tests operation.
+type exportedModuleSnapshot struct {
+	root         string
+	repairModule string
+	toolsImage   string
+	toolSetup    map[string]checkToolSource
 }
 
 // RunBaselineCheck accepts testing of the currently selected Go module and
@@ -63,6 +74,12 @@ func (c *ControlPlane) runBaselineCheck(
 	}
 	state := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
 	if saved.BaselineTarget == target && state.Baseline != nil {
+		if saved.needsImportScan() {
+			if err := c.saveCheckedAdoption(saved); err != nil {
+				return nil, err
+			}
+			c.work.start(checkWork, func() { c.notifyQueuedBriefs(c.serverCtx, commit) })
+		}
 		switch state.Baseline.State {
 		case "running", "passed", "tests_failed":
 			return state.Baseline, nil
@@ -80,8 +97,7 @@ func (c *ControlPlane) runBaselineCheck(
 	result := genhighbay.BaselineCheck{
 		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "running",
 	}
-	saved.Baseline, saved.BaselineTarget = &result, target
-	if err := c.cards.saveAdoption(saved); err != nil {
+	if err := c.cards.saveAdoption(savedAdoption{Baseline: &result, BaselineTarget: target}); err != nil {
 		return nil, err
 	}
 	c.activeAdoptionBaseline = result.OpID
@@ -132,24 +148,45 @@ func (c *ControlPlane) saveBaselineOutcome(accepted genhighbay.BaselineCheck, ou
 	}
 	accepted.State, accepted.Message = outcome.State, &outcome.Message
 	saved.Baseline = &accepted
-	return c.cards.saveAdoption(saved)
+	return c.saveCheckedAdoption(saved)
 }
 
 // runBaselineHelper opens a detached snapshot rooted at the selected module.
-// The helper owns all container and operation cleanup after it starts.
+// The helper owns all container and operation cleanup after it starts. The
+// service import scan reads the sealed snapshot first, so its findings precede
+// the Go logs. A file it cannot parse leaves Go's verdict in place, and a
+// passing verdict without complete import evidence is not a pass.
 func (c *ControlPlane) runBaselineHelper(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
 ) (*baselineOutcome, error) {
-	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot string) error {
-		return exportBaselineModule(ctx, repo, prefix, string(accepted.Commit), snapshot)
+	var unparsable error
+	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot string) (map[string]checkToolSource, error) {
+		commit := string(accepted.Commit)
+		if err := exportBaselineModule(ctx, repo, prefix, commit, snapshot); err != nil {
+			return nil, err
+		}
+		var err error
+		if unparsable, err = captureServiceImports(ctx, snapshot, filepath.Dir(snapshot)); err != nil {
+			return nil, err
+		}
+		return committedCheckToolSetup(ctx, repo, prefix, commit)
 	})
+	if err == nil && unparsable != nil && result.Baseline != nil && result.Baseline.State == "passed" {
+		return nil, incompleteImportReview(unparsable)
+	}
 	return result.Baseline, err
+}
+
+// incompleteImportReview refuses to count tests that passed while a Go file
+// the service import scan could not parse kept its imports unchecked.
+func incompleteImportReview(unparsable error) error {
+	return fmt.Errorf("the tests passed, but Highbay could not check this commit's service imports: %w", unparsable)
 }
 
 // runExportedModuleCheck lends one private immutable check snapshot to the
 // supervised helper without exposing the live or worker checkout.
 func (c *ControlPlane) runExportedModuleCheck(
-	ctx context.Context, operationID, tool string, export func(string) error,
+	ctx context.Context, operationID, tool string, export func(string) (map[string]checkToolSource, error),
 ) (_ checkHelperResult, retErr error) {
 	op := &checkOperation{id: operationID, grantFD: -1, workspaceFD: -1}
 	op.dir = filepath.Join(c.checkWorkDir, op.id)
@@ -161,10 +198,19 @@ func (c *ControlPlane) runExportedModuleCheck(
 	if err := os.Mkdir(snapshot, 0o700); err != nil {
 		return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
 	}
-	if err := export(snapshot); err != nil {
+	toolSetup, err := export(snapshot)
+	if err != nil {
 		return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
 	}
-	if err := op.openExportedSliceTree(snapshot, ""); err != nil {
+	return c.runBoundModuleCheck(ctx, op, tool, lock, exportedModuleSnapshot{root: snapshot, toolSetup: toolSetup})
+}
+
+// runBoundModuleCheck lends the helper a sealed grant while the running
+// operation owns only its own output, container names and scratch.
+func (c *ControlPlane) runBoundModuleCheck(
+	ctx context.Context, op *checkOperation, tool string, lock *os.File, snapshot exportedModuleSnapshot,
+) (_ checkHelperResult, retErr error) {
+	if err := op.openExportedSliceTree(snapshot.root, ""); err != nil {
 		return checkHelperResult{}, errors.Join(err, op.closeLive(), lock.Close(), removeOperationScratch(op.dir))
 	}
 	defer func() { retErr = errors.Join(retErr, op.closeLive()) }()
@@ -174,6 +220,7 @@ func (c *ControlPlane) runExportedModuleCheck(
 		WorkspaceDev: op.workspaceID.dev, WorkspaceIno: op.workspaceID.ino,
 		GoProxyEnv: c.goProxyEnv, ModuleCacheDir: c.checkModuleCacheDir, BuildCacheDir: c.checkBuildCacheDir,
 		CheckTimeout: c.checkTimeout, TraceContext: map[string]string{},
+		RepairModule: snapshot.repairModule, ToolsImage: snapshot.toolsImage, ToolSetup: snapshot.toolSetup,
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	return c.startCheckHelper(ctx, spec, lock, op)
@@ -188,12 +235,23 @@ func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, 
 	if !slices.Contains(op.copy.modules, ".") {
 		return nil, op.finish(errors.New("the selected committed snapshot has no root Go module"))
 	}
+	if err := op.reportServiceImports(); err != nil {
+		return nil, op.finish(err)
+	}
 	setup, ok, err := op.downloadModuleManifest(ctx, ".")
 	if err != nil {
 		return nil, op.finish(err)
 	}
 	if !ok {
 		return op.baselineResult("setup_failed", &setup)
+	}
+	needs, err := op.checkModuleToolRequirements(ctx, ".")
+	if err != nil {
+		return nil, op.finish(err)
+	}
+	op.toolsImage, err = op.prepareCheckTools(ctx, needs)
+	if err != nil {
+		return nil, op.finish(err)
 	}
 	failure, ok, err := op.runGo(ctx, ".", "test", "none", false, []string{"GOPROXY=off"},
 		"test", "-count=1", "./...")

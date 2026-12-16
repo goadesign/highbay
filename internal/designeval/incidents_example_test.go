@@ -34,7 +34,7 @@ func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
 	require.NoError(t, err)
 	inv, err := importguard.ParseInventory(invBytes)
 	require.NoError(t, err)
-	guardFindings, err := importguard.Check(t.Context(), sysDir, inv, nil)
+	guardFindings, err := importguard.Check(t.Context(), sysDir, inv, nil, nil)
 	require.NoError(t, err)
 	assert.Empty(t, guardFindings)
 

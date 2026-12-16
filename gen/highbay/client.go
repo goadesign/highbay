@@ -1107,7 +1107,7 @@ func (c *Client) SubmitBrief(ctx context.Context, p *SubmitBriefPayload) (res *S
 // "highbay" service.
 // StartRepositoryBrief may return the following errors:
 //   - "conflict" (type *goa.ServiceError): The observed commit has changed or the submission key already saved different input.
-//   - "unprocessable" (type *goa.ServiceError): The repository or a supplied agent choice is not ready to begin design.
+//   - "unprocessable" (type *goa.ServiceError): The repository or a supplied agent choice is not ready to begin design, or migrate_first was chosen while Go files that no service owns prevent a migration.
 //   - "team_unavailable" (type *goa.ServiceError): Highbay could not check a selected design client's launch options or save its preference before accepting the brief.
 //   - "not_implemented" (type *goa.ServiceError): The project server has no configured check runner.
 //   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
@@ -1127,7 +1127,7 @@ func (c *Client) StartRepositoryBrief(ctx context.Context, p *StartRepositoryBri
 // StartSavedRepositoryBrief may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The owner has no saved brief with this identifier.
 //   - "conflict" (type *goa.ServiceError): The commit changed, a different scope is already in use on this commit, a notification is underway, or the request already has a proposal.
-//   - "unprocessable" (type *goa.ServiceError): The repository or its service selection cannot be used for this request.
+//   - "unprocessable" (type *goa.ServiceError): The repository or its service selection cannot be used for this request, or migrate_first was chosen while Go files that no service owns prevent a migration.
 //   - "not_implemented" (type *goa.ServiceError): The project server has no configured check runner.
 //   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

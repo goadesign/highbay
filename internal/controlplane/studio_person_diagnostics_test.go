@@ -167,7 +167,7 @@ func TestAffectedServiceKeys(t *testing.T) {
 		"an evaluated baseline affects exactly the compared changes")
 	assert.Equal(t, map[string]bool{"intake": true},
 		affectedServiceKeys(studioBaseline{state: baselineAuthored}, proposal,
-			[]designeval.ServiceChange{{ServiceKey: "intake", SpecificationOnly: true}}),
+			[]designeval.ServiceChange{{ServiceKey: "intake", CanReuseFlow: true}}),
 		"an authored baseline affects exactly the services whose files changed")
 	unchanged := affectedServiceKeys(evaluatedBaseline, proposal, nil)
 	assert.NotNil(t, unchanged)

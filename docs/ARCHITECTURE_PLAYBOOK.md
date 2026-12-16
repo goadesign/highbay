@@ -474,12 +474,30 @@ place:
   or launch takes to save the new program, so a call already in flight from
   the replaced session is refused too. The `program_id` only narrows what a
   credential can do; it never grants anything. A managed launch that Herdr
-  Core refuses starts no program, so Highbay gives the role back the session
-  the launch replaced and that session's report, keeping any report that
-  arrived meanwhile. A session attaches once: after the project server
-  restarts, `highbay stdio` reconnects it under the same `program_id`
-  without attaching, so it keeps its report.
+  Core refuses with an error it returns only before creating a terminal,
+  such as a name another live terminal holds, starts no program, so Highbay
+  gives the role back the session the launch replaced and that session's
+  report, keeping any report that arrived meanwhile. Any other failure may
+  have started the program, so the replaced session stays refused: Core
+  also answers `unavailable` after a start whose terminals it could not
+  save. A session attaches once: after the project server restarts,
+  `highbay stdio` reconnects it under the same `program_id` without
+  attaching, so it keeps its report. The reconnect reopens the project under
+  its start lock and refuses, before it creates or starts anything, a state
+  folder that was removed or now holds another project.
 - The role's build assignment changes.
+
+An `attach_guide` is committed when it saves the new program. Every refusal
+comes before that save, or from a save that left the file as it was, so a
+refused session attached nothing and its next call attaches. A save that
+replaced the file but could not sync its folder has attached the program,
+since every reader already sees it: `attach_guide` answers with success and
+records the sync failure on its span. That attach may not survive a power
+loss or an operating-system crash before the folder reaches the disk; the
+previous program is then the attached one, and the session's reports are
+refused until the user restarts it. Each write to the project's saved state
+keeps its change in memory once the file was replaced, so memory never
+disagrees with the files.
 
 A later turn of the program that made the report does not end it: Herdr
 Core orders a terminal's turns but not a report against them, so the report
@@ -646,7 +664,7 @@ for each of these:
 | Runtime code imports an authored design package (`design/`, `diagram/` or a `services/*/design` package) | `imports authored design package <pkg>. Runtime code uses the generated contract` |
 | Code imports a package of the system from a `testdata`, `vendor`, hidden or `_`-prefixed directory | `imports <pkg> from a directory intended for fixtures or ignored source` |
 | Code imports a generated package outside its own service's package and the shared packages the inventory lists, except in its generated command and internal client packages | `imports generated package <pkg> outside this service's contract. Use a declared client` |
-| Code imports any other package of the system's module outside its own service directory and generated contract, such as a root `internal/` package | `imports module package <pkg> outside this service's directory and generated contract` |
+| Code imports another module-local package outside its service directory and generated contract, unless it qualifies for [shared constants](REFERENCE.md#shared-constants) | `imports module package <pkg> outside this service's directory and generated contract` |
 | Code outside generated wiring imports `goa.design/pulse` | `imports <pkg> directly. Use the service's generated Pulse client` |
 | A client's public declarations expose a generated type | `exposes generated type <type>. Define the client-facing type in this package` |
 | An external client's mock no longer matches its `client.go` | `external client mock is outdated. Run generate_code before checking again` |
@@ -657,6 +675,19 @@ The verification gate runs the whole guard on the candidate against the base
 commit's inventory. A symbolic link that leaves the module or links a Go
 input stops the slice check with an error before the guard runs, rather than
 producing a finding.
+
+When the owner checks an existing module, the control plane scans the
+committed service sources against the inventory in that same commit. The
+baseline or test repair check stores the exact findings with its output.
+Discover groups them by policy and waits for the owner's choice. A migration
+opens a separate Change Card and keeps the feature queued. If the owner
+leaves the findings in place, the saved request identifies the passing check.
+
+The project server reads that decision and the check's evidence for each
+build. It supplies the [reviewed occurrences](REFERENCE.md#existing-service-import-exceptions)
+still present in the starting commit to slice checks, rechecks of carried work,
+and the checks for Verify and Live. The candidate cannot grant itself an
+exception. A project without a reviewed check gets the full set of rules.
 
 ### Change Cards and builds
 
@@ -1137,6 +1168,36 @@ caches and need no `BuildCacheDir`. Go's recorded download checks do not rehash
 extracted cached source, and Go's build cache trusts its compiled objects on
 disk. The read-only module mount preserves the dependency write boundary;
 neither cache confines other same-user host processes.
+
+The check helper uses Go's selected test files to identify required
+executables. An explicit lookup can declare a command. A required subprocess
+or local shell script can also identify a command when the copied setup,
+Make recipe, or workflow declares its package. For a nested committed
+module, the server reads additional regular setup files from the same Git
+commit and gives the helper the declarations. When the helper has the
+required command names, it passes them to the Docker runner. The preparation
+containers receive a private scratch directory and the pinned Go image. They use its
+Debian keyring and configured archives, verify the native package versions
+and hashes, and install only additional packages offline. The resulting
+image stays in the local Docker image store under an identity derived from
+the base image and requested commands. The test container uses the prepared
+image by digest with the same offline, read-only filesystem policy. For Test
+Repair the server stages the candidate and both original-test trees together
+and passes the candidate's image to the second check through the helper's
+private protocol. Tests in a prepared image keep their compiled Go files in
+operation scratch because the added system libraries are outside Go's cache
+key. See [Commands required by Go tests](REFERENCE.md#test-commands).
+
+```mermaid
+flowchart LR
+    Tests[Go-selected tests] --> Check[Check helper]
+    Setup[Repository setup declarations] --> Check
+    Check -->|Required command names| Prepare[Source-free package preparation]
+    Archive[Signed Debian archives] --> Prepare
+    Prepare -->|Verified added packages| Image[Prepared Go image]
+    Image -->|Exact image ID| Candidate[Offline Go tests]
+    Image -->|Same image ID| Original[Offline original-test proof]
+```
 
 The project server reads Go proxy and checksum settings outside the checkout.
 It sends the original checkout and storage paths to the helper through

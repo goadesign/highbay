@@ -85,7 +85,8 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	}
 	migrationPending := briefNeedsMigration(brief)
 	restart := migrationPending && (brief.Delivery.Migration.Cleanup == nil || !brief.Delivery.Migration.Cleanup.settled())
-	if restart {
+	leaving := restart && delivery.Strategy != nil && *delivery.Strategy == "leave_as_is"
+	if restart && !leaving {
 		if delivery.Strategy != nil {
 			return briefRecord{}, false, genhighbay.MakeUnprocessable(errors.New("this request already has a migration strategy; omit strategy when restarting it"))
 		}
@@ -102,6 +103,10 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has a Change Card; open it in the workspace"))
 	}
 	switch {
+	case leaving:
+		if err := c.leaveHeldMigration(ctx, brief, delivery); err != nil {
+			return briefRecord{}, false, err
+		}
 	case restart:
 		if err := c.prepareMigrationRestart(ctx, brief, delivery); err != nil {
 			return briefRecord{}, false, err
@@ -156,15 +161,15 @@ func (c *ControlPlane) repositoryBriefAdoption(
 	if err := validateRepositoryService(insp, scope.Service); err != nil {
 		return nil, err
 	}
-	if err := c.admitRepositoryStrategy(ctx, insp, target, delivery); err != nil {
-		return nil, err
-	}
-	saved, err := c.cards.loadAdoption()
+	saved, err := c.reviewedAdoption()
 	if err != nil {
 		return nil, err
 	}
 	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, c.activeAdoptionBaseline)
 	if err != nil {
+		return nil, err
+	}
+	if err := c.admitRepositoryStrategy(ctx, insp, target, adoption, delivery); err != nil {
 		return nil, err
 	}
 	if adoption.NextAction == "run_baseline" {
@@ -191,7 +196,7 @@ func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAd
 	case "run_baseline":
 		return c.checker != nil && c.checkWorkDir != "" &&
 			(adoption.Baseline == nil || adoption.Baseline.State != "running")
-	case "wait_for_baseline", "send_request", "fix_tests":
+	case "wait_for_baseline", "send_request", "fix_tests", "review_service_imports":
 		return true
 	default:
 		return false
@@ -209,7 +214,7 @@ func (c *ControlPlane) briefNextAction(
 			switch migration.State {
 			case "retry_architect":
 				return "retry"
-			case "ready", "restart":
+			case "ready", "restart", "unowned_files":
 				return "start"
 			}
 		}
@@ -224,7 +229,7 @@ func (c *ControlPlane) briefNextAction(
 	if !c.adoptionAllowsBriefStart(adoption) {
 		return "none"
 	}
-	if delivery == nil {
+	if delivery == nil || (adoption.NextAction == "review_service_imports" && delivery.State != "sending") {
 		return "start"
 	}
 	if adoption.Repository.Commit != nil && delivery.Commit != *adoption.Repository.Commit {
@@ -431,7 +436,7 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 		return false
 	}
 	c.mu.RLock()
-	saved, err := c.cards.loadAdoption()
+	saved, err := c.reviewedAdoption()
 	active := c.activeAdoptionBaseline
 	c.mu.RUnlock()
 	if err != nil {
@@ -567,5 +572,6 @@ func (delivery *briefDelivery) result() *genhighbay.BriefDelivery {
 	scope := delivery.briefRepositoryScope.result()
 	return &genhighbay.BriefDelivery{
 		Commit: scope.Commit, Service: scope.Service, Strategy: scope.Strategy, State: delivery.State,
+		KeptServiceImports: delivery.KeptServiceImports,
 	}
 }

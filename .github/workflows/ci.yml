@@ -187,6 +187,7 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          reuse-compatible: 'true'
       - name: Build products and vet every added profile
         # Preserve product linking and test-file vet for every profile.
         # docker alone adds no files: the real container profile needs both tags.

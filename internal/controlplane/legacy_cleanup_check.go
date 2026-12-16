@@ -19,11 +19,14 @@ func (c *ControlPlane) checkLegacyCandidate(ctx context.Context, feature briefRe
 	cleanup := *migration.Cleanup
 	commit := string(cleanup.Candidate.Commit)
 	opID := cleanup.Candidate.ModuleCheck.OpID
-	report := c.runRepairModuleCheck(ctx, opID, checkToolRepair, func(work context.Context, dir string) error {
+	report := c.runRepairModuleCheck(ctx, opID, checkToolRepair, func(work context.Context, dir string) (map[string]checkToolSource, error) {
 		if err := captureRepositoryDiff(work, migration.Repo, string(cleanup.Base), commit, filepath.Dir(dir)); err != nil {
-			return err
+			return nil, err
 		}
-		return exportBaselineModule(work, migration.Repo, migration.Prefix, commit, dir)
+		if err := exportBaselineModule(work, migration.Repo, migration.Prefix, commit, dir); err != nil {
+			return nil, err
+		}
+		return committedCheckToolSetup(work, migration.Repo, migration.Prefix, commit)
 	})
 	stopping := ctx.Err() != nil || c.serverCtx.Err() != nil
 	if stopping && report.State != "interrupted" {

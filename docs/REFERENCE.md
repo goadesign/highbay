@@ -1297,7 +1297,21 @@ committed `commit` returned by [`get_workspace`](#get_workspace). Starts or
 rejoins a server-owned baseline check (`GOWORK=off go test ./...`) on an
 immutable snapshot of the selected Go module at that commit and returns
 `BaselineCheck` (`op_id`, `commit`, `module_path`, `state`, and optional
-`message`). Calling `run_baseline_check` alone never wakes the Architect. Use
+`message`). Before running Go tests, if the snapshot contains a regular
+committed `gen/highbay_imports.json`, Highbay scans service sources against that
+inventory (applying [shared constants](#shared-constants) eligibility), saves
+any service-source findings with the check, and writes every finding
+(`Service import "<file>": <message>`) at the start of the captured output ahead
+of Go test logs, failing the check if truncation would drop any finding; a
+snapshot without `gen/highbay_imports.json` records no exceptions. A Go file
+whose package clause or imports do not parse, such as a broken service test
+file, leaves Go's result in place (usually `tests_failed`), but a check whose
+tests pass without readable service imports ends `setup_failed` naming that
+file and records no exceptions. When tests
+pass with recorded findings and no pending brief for that commit has recorded a
+boundary strategy, `adoption.next_action` becomes `review_service_imports` and
+queued briefs wait for the owner's choice instead of waking the Architect.
+Calling `run_baseline_check` alone never wakes the Architect. Use
 [`read_check_output`](#read_check_output) with `op_id` to page through the
 recorded output. Returns `conflict` (`409`) if `HEAD` moved or another baseline
 check is already running, `unprocessable` (`422`) when repository blockers must
@@ -1336,9 +1350,11 @@ branch is still clean at `base_commit`. A dependency update also needs a
 passing design and generation check. Dependency versions must still meet the
 current minimum for a dependency update. Approval stops the repair worker,
 fast-forwards the original branch (`--ff-only`) to `candidate_commit`, and
-records the passing baseline for `candidate_commit`. The server removes the
-isolated worktree and repair branch when the operation completes. Returns
-`TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
+records the passing baseline for `candidate_commit` (including any
+service-import summary captured during `candidate_check`, which sets
+`adoption.next_action` to `review_service_imports` until reviewed). The server
+removes the isolated worktree and repair branch when the operation completes.
+Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
 `unprocessable` (`422`), or `unavailable` (`503`).
 
 #### `discard_test_repair`
@@ -1382,48 +1398,80 @@ commit may import it but not change it, and it may not add or edit a nested
 `go.mod` or any `go.work`. A case-insensitive disk such as APFS treats
 `Go.Mod`, or an `é` written as `e` plus a combining accent, as the same name,
 so these file names and the directories leading to them match in any letter
-case and either Unicode spelling. For a dependency update, the server first
-evaluates the committed design and checks its generated contracts in the
-exported copy. The server runs candidate tests (`go test -count=1 -json
-./...`), and when they pass runs the starting commit's unmodified `*_test.go`
-and `testdata/**` files against the candidate production code. Returns
-`TestRepairProgress` (`202 Accepted`), or `not_found` (`404`), `conflict`
-(`409`), or `unprocessable` (`422`).
+case and either Unicode spelling. When `candidate_commit` contains a regular
+`gen/highbay_imports.json`, the server scans service sources on the exported
+candidate snapshot (never on the hybrid original-test proof tree) and writes any
+`Service import "<file>": <message>` lines at the start of `candidate_check`'s
+output. For a dependency update, the server first evaluates the committed design
+and checks its generated contracts in the exported copy. The server runs
+candidate tests (`go test -count=1 -json ./...`), and when they pass runs the
+starting commit's unmodified `*_test.go` and `testdata/**` files against the
+candidate production code. Returns `TestRepairProgress` (`202 Accepted`), or
+`not_found` (`404`), `conflict` (`409`), or `unprocessable` (`422`).
 
 #### `start_repository_brief`
 
 `POST /workspace/adoption/briefs`, the browser user. Accepts the same brief
-fields as [`submit_brief`](#submit_brief) plus `commit`, required `strategy`
-(`adopt_with_request` or `migrate_first`) for an existing Go module outside the
-Golden Path (omitted for Golden Path repositories), and, when the repository
-inspection reports `no_serving_entrypoint`, `service` (`existing` with a
-discovered `package_dir`, or `new_service`). Saves the request and scope
-atomically, starts or joins the baseline check for that exact commit, and
-notifies the Architect automatically once that commit's baseline passes. When
-`strategy` is `migrate_first`, the passing baseline delivers a migration-only
-notice so the Architect opens a separate migration change while the feature
-request stays held. Returns `SubmittedBrief` (`202 Accepted`) including
-`delivery` (`commit`, optional `strategy`, optional `service`, and `state`:
-`queued`, `sending`, `sent`, or `retry`) and `action`. Replaying the same
-`submission_key` with the same words, files, `commit`, `strategy`, and
-`service` returns the saved brief.
+fields as [`submit_brief`](#submit_brief) plus `commit`, `strategy`
+(`RepositoryStrategy`: `adopt_with_request`, `migrate_first`, or `leave_as_is`),
+and, when the repository inspection reports `no_serving_entrypoint`, `service`
+(`existing` with a discovered `package_dir`, or `new_service`). When
+`adoption.next_action` is `review_service_imports`, `strategy` is required and
+must be `migrate_first` or `leave_as_is`. `migrate_first` requires
+`service_imports.migration` to be `available`. When it is `unowned_files`,
+some findings are in Go files that no service in the design owns, so a
+migration cannot assign them; the request returns `unprocessable` (`422`) and
+saves nothing. `unowned_files` gives the number of such files and the first
+one; move each into a declared service or delete it, commit, and run the
+baseline check again, or choose `leave_as_is`. Once the owner has reviewed the
+current commit (`service_imports` is present and `next_action` is
+`send_request`), omit `strategy`. A second choice returns `conflict` (409).
+For modules without a review, omit `strategy` on Golden Path repositories and
+choose `adopt_with_request` or `migrate_first` on other Go modules.
+Highbay saves the request and scope atomically, starts or
+joins the baseline check for that exact commit, and notifies the Architect
+automatically once that commit's baseline passes and needs no boundary review.
+Choosing `leave_as_is` binds the saved request to that commit's passing baseline
+check `op_id` (see [existing service-import exceptions](#existing-service-import-exceptions))
+and wakes the Architect. When `strategy` is `migrate_first`, the passing
+baseline delivers a migration-only notice so the Architect opens a separate
+migration change while the feature request stays held. Returns `SubmittedBrief`
+(`202 Accepted`) including `delivery` (`commit`, optional `strategy`, optional
+`service`, and `state`: `queued`, `sending`, `sent`, or `retry`) and `action`.
+Replaying the same `submission_key` with the same words, files, `commit`,
+`strategy`, and `service` returns the saved brief.
 
 #### `start_saved_repository_brief`
 
 `POST /workspace/adoption/briefs/{change_id}/start`, the browser user. Input is
-`change_id`, current `commit`, optional `strategy`, and optional `service`.
-Attaches or updates the repository scope on an existing unproposed brief (such
-as a request saved through `begin_change` in an attached coding session, a
-previously started request after `HEAD` moved to a newer commit, a held
-`migrate_first` request whose baseline repair landed a newer passing commit
-before a separate migration card opened—where `strategy` is omitted and the
-server keeps `migrate_first` while delivering only the migration notice—or a
-held feature request after a `migrate_first` migration and cleanup settle,
-where both `strategy` and `service` are omitted), clears any prior
-`architect_read_at` for the superseded commit, starts or joins the baseline
-check for `commit`, and notifies the Architect once it passes. Returns
-`SubmittedBrief` (`202 Accepted`), or `not_found` (`404`), `conflict` (`409`),
-`unprocessable` (`422`), `not_implemented` (`501`), or `unavailable` (`503`).
+`change_id`, current `commit`, optional `strategy` (`adopt_with_request`,
+`migrate_first`, or `leave_as_is`), and optional `service`. Attaches or updates
+the repository scope on an existing unproposed brief (such as a request saved
+through `begin_change` in an attached coding session, a queued request whose
+commit passed baseline checks with `adoption.next_action` set to
+`review_service_imports`—where `SubmittedBrief.action` is `start` until the
+owner chooses `migrate_first` or `leave_as_is`—a previously started request
+after `HEAD` moved to a newer commit, a held `migrate_first` request whose
+baseline repair landed a newer passing commit before a separate migration card
+opened—where `strategy` is omitted and the server keeps `migrate_first` while
+delivering only the migration notice—or a held feature request after a
+`migrate_first` migration and cleanup settle, where both `strategy` and
+`service` are omitted), clears any prior `architect_read_at` for the superseded
+commit, starts or joins the baseline check for `commit`, and notifies the
+Architect once it passes and needs no boundary review.
+
+A held `migrate_first` request starts its migration only while the current
+checkout is the migration's branch and commit, its baseline passed, and its
+`service_imports.migration`, if any, is `available`. While that review reports
+`unowned_files`, `migration.state` is `unowned_files`, `SubmittedBrief.action`
+is `start`, and a restart on that commit returns `unprocessable` (`422`)
+without saving anything. Sending `strategy: "leave_as_is"` with the reviewed
+`commit` then turns the held request into an ordinary request that keeps
+those exceptions, with the same words, files, and `change_id`. That choice
+returns `conflict` (`409`) once the separate migration has opened, while its
+notice is being sent, or for any other commit. Returns `SubmittedBrief`
+(`202 Accepted`), or `not_found` (`404`), `conflict` (`409`), `unprocessable`
+(`422`), `not_implemented` (`501`), or `unavailable` (`503`).
 
 #### `begin_migration_change`
 
@@ -1432,8 +1480,12 @@ only `brief` describing the existing behavior to preserve. Resolves the
 project's saved `migrate_first` feature on the server, opens one separate
 migration change bound to the selected repository commit and branch, and
 replays idempotently to the same migration `change_id` even after the held
-feature later starts. Returns `BegunChange` (`201 Created`), or `not_found`
-(`404`), `conflict` (`409`), or `unprocessable` (`422`).
+feature later starts. Before it opens, the same conditions as a restart apply:
+`conflict` (`409`) when the checkout left the migration's branch or commit, and
+`unprocessable` (`422`) when the baseline has not passed or its
+`service_imports.migration` is `unowned_files`. Returns `BegunChange`
+(`201 Created`), or `not_found` (`404`), `conflict` (`409`), or
+`unprocessable` (`422`).
 
 #### `start_legacy_cleanup`
 
@@ -1526,10 +1578,10 @@ the cause.
 
 `POST /changes/begin` or MCP tool `begin_change`, the Architect. Save the
 user's words when they request a new change in a coding session. Returns a
-server-issued `change_id` and, during first-use repository setup, `adoption`
-and `next_action`: who acts next for this change's setup and the exact step
-(for example, initialize the project, restart for the current commit, or
-choose a service), derived by the server from the adoption.
+server-issued `change_id` and, during first-use repository setup, `adoption` and `next_action`: who acts next for this change's setup and the
+exact step (for example, initialize the project, restart for the current commit,
+choose a service, or have the person resolve a workspace step such as
+`review_service_imports`), derived by the server from the adoption.
 The same words in the same authenticated session reuse that ID while the brief
 has no proposal.
 
@@ -1677,10 +1729,20 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   Saved briefs carry `delivery` (during repository setup) and server-computed
   `action`.
 - Before the project has a published starter or a saved evaluated design,
-  `adoption` reports the observed repository classification (`new`, `not_go`,
-  `scan_incomplete`, `go`, `goa_off_path`, or `goa_golden_path`), readiness
-  findings, latest baseline check, and the next available setup step
-  (`next_action`).
+  `adoption` (`WorkspaceAdoption`) reports the observed `repository`
+  classification (`new`, `not_go`, `scan_incomplete`, `go`, `goa_off_path`, or
+  `goa_golden_path`) and readiness findings, optional latest `baseline` check,
+  optional `service_imports` (`ServiceImportReview`), and the single workspace
+  step `next_action` (`write_request`, `resolve_findings`, `run_baseline`,
+  `wait_for_baseline`, `fix_tests`, `prepare_dependency_update`,
+  `review_service_imports`, or `send_request`). When `baseline` passed on the
+  current `repository.commit` with service-source findings from a committed
+  `gen/highbay_imports.json`, `service_imports` gives `total` and `groups` (each
+  `ServiceImportGroup` carrying `policy`, `count`, `file`, and `detail` for the
+  first affected file in source order), and `next_action` is
+  `review_service_imports` until a pending brief for that commit records
+  `migrate_first` or `leave_as_is` (after which `next_action` becomes
+  `send_request` while `service_imports` remains readable).
 - When the owner has a saved baseline repair record, `test_repair` reports its
   `TestRepair` state, server-computed `worker_action` (`none`, `resume`, or
   `retry`), candidate evidence (`changed_files`, `candidate_check`, and
@@ -1692,8 +1754,16 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   `migration_change_id`, `starting_commit`, `target_branch`, optional
   `migration_commit` and `feature_commit`, optional `cleanup`, and `state`:
   `waiting_for_baseline`, `waiting_for_architect`, `retry_architect`,
-  `restart`, `designing`, `cleanup`, `checkout_changed`, or `ready`) even after
-  `adoption` clears when the migration opens its design.
+  `restart`, `unowned_files`, `designing`, `cleanup`, `checkout_changed`, or
+  `ready`) even after `adoption` clears when the migration opens its design.
+  `unowned_files` means the passing baseline of the current checkout found Go
+  files that no service in the design owns, so the migration cannot start;
+  `adoption.service_imports` names them. `ready` without `migration_commit`
+  means a newer passing Golden Path commit on the migration's branch has no
+  service import findings, so no migration is needed: `feature_commit` names
+  that commit, and `start_saved_repository_brief` with it and no `strategy`
+  sends the same request to the Architect as an ordinary request. Its first
+  submission keeps the original `migrate_first` choice.
 - When a build is open, `open_build` identifies its exact revision, start time,
   optional checked and total service slice counts (`checked_slices`,
   `total_slices`), and `target_progress` (`BuildTargetProgress`).
@@ -1839,7 +1909,7 @@ sends `analysis`:
 | Field | Content |
 | --- | --- |
 | `summary` | What changes for the user in one or two short sentences, up to 280 characters. |
-| `ambiguities` | Card-level questions, each with a one-sentence `question`, at least two distinct one-line `options`, an optional `explanation` of up to 600 characters, and an optional `draft_option` naming the exact option the draft implements. For a system design, the Architect declares [Decisions](#studio-decisions) on the affected flows or steps and sends `[]`. |
+| `ambiguities` | Card-level questions, each with a one-sentence `question`, at least two distinct one-line `options`, an optional `explanation` of up to 600 characters, and an optional `draft_option` naming the exact option the draft implements. For a system design, the Architect declares [Decisions](../story/README.md#causal-story-discovery-storydsl) on the affected flows or steps (answered with [`answer_decisions`](#answer_decisions)) and sends `[]`. |
 | `examples` | Concrete card-level examples (`scenario`, `input_summary`, `expected_outcome`, and `verification_kind`: `deterministic` or `model_judged`). A card whose evaluated design is a system's (see [Design evaluation](#design-evaluation)) may pass `[]` when its examples live on Story flows (`required_tests[].example_ids`); any other card needs at least one (`examples: at least one example is required`). `verification_kind` is a saved label for people and the Tester. Verification runs the scenarios of the selected suite, the tests Highbay accepted for the build or, with stored [verification settings](#highbay-verification-and-highbay-promotion), the operator's evaluator; the label does not select how or whether one runs. |
 | `preserved_behaviors` | The behaviors the change must keep, possibly none. |
 
@@ -2740,12 +2810,12 @@ error means nothing was written; a warning means the mocks were written.
 Builds and tests the Builder's slice in Linux containers, without changing
 its files, as described [below](#check_project-on-a-slice). The server copies
 the files (leaving out `.git` and `.highbay*`, never following a link) into a
-private folder, then runs the module in two Linux containers from
-`golang:1.27.3`: first preparing dependencies with your `GOPROXY`,
-`GOSUMDB`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB` and `GOINSECURE` and no
-credentials, then testing with no network. You can supply private dependencies
-through a [local Go module proxy](#local-go-proxy). Dependency preparation omits package
-names so they cannot displace Go's errors from the failure message. A helper
+private folder and uses the pinned `golang:1.27.3` image. Highbay prepares Go
+dependencies with your `GOPROXY`, `GOSUMDB`, `GOPRIVATE`, `GONOPROXY`,
+`GONOSUMDB` and `GOINSECURE` settings without forwarding credentials. You can
+supply private dependencies through a [local Go module proxy](#local-go-proxy).
+It then [prepares required test commands](#test-commands) and runs the tests
+with no network. A helper
 process, `highbay check-run`, owns the containers on the server's lifetime and
 finishes removing them even when the caller disconnects or the server stops.
 `check_project` waits up to 40 seconds for the check to finish; if the check is
@@ -2839,6 +2909,40 @@ retained cache directory. Projects keep separate caches.
 | `unprocessable` (`422`) | The Builder's working folder has no Go module. |
 | `unavailable` (`503`) | A [local Go module proxy](#local-go-proxy) cannot be mounted safely, or Docker is missing, unreachable, remote or unable to pull the image. Correct the proxy directory or start Docker and call again. The server looks Docker up on every call. An engine other than the default needs `DOCKER_HOST` or the Docker context in the server's environment. |
 | An error naming a path or a container | The files changed while they were copied, or a container's removal could not be confirmed (`docker rm -f <name>`). The server checks again at every stop and start. |
+
+<a id="test-commands"></a>
+
+#### Commands required by Go tests
+
+When a selected Go test requires `jq`, Highbay checks for it in the Linux
+test image. If it is missing, Highbay prepares it and its libraries from the
+image's signed Debian archives before running the tests offline.
+
+Highbay recognizes `exec.LookPath("jq")` when the test immediately fails on
+its error with `t.Fatal`, `t.Fatalf`, or `require.NoError`. It also recognizes
+a selected test or a helper in the same package's test files that requires
+a literal command to succeed. That command may use `sh` or `bash` to start
+a local `.sh` script. A command name or script path can be a string literal
+passed to the helper. For example, a setup script can declare
+`apt-get install -y jq` while a Go test runs a script ending in `exec jq`.
+A literal declaration in a Make recipe or GitHub Actions step provides the
+same evidence. The package name must match the executable name. Highbay
+reads these files as source. Tests that skip when a tool is missing keep
+their skip behavior.
+
+Use the explicit Go lookup for computed commands, cross-package helpers,
+scripts with conditional command selection, or executables whose names
+differ from their package names. For a nested module, Highbay also reads
+tracked setup from the repository's root Makefiles, workflow files,
+`setup.sh`, `setup-test.sh`, and the `scripts/`, `ci/`, and `hack/` directories.
+
+This applies to baseline checks, Test Repair, Legacy cleanup, and Builder
+checks. A repair candidate and its original tests use the same prepared
+image. The check output records the source that required the command, any
+matching setup declaration, and the verified package versions and hashes.
+If the archive has no unique match or the command needs to replace a package
+in the original image, preparation stops and names the command. The check
+output identifies the test that required it.
 
 <a id="local-go-proxy"></a>
 
@@ -2948,6 +3052,44 @@ the package. If a directory in the package path or a build input is a symbolic
 link, or if a Go file fails to parse, Highbay stops inspection and names the
 path to fix.
 
+##### Existing service-import exceptions
+
+New projects and commits without a regular committed `gen/highbay_imports.json`
+enforce every rule in the table above with no exceptions.
+
+When a passing baseline check ([`run_baseline_check`](#run_baseline_check)) or
+merged test repair ([`approve_test_repair`](#approve_test_repair)) records
+service-source findings from `gen/highbay_imports.json` and the project owner
+chooses `strategy: "leave_as_is"` on [`start_repository_brief`](#start_repository_brief)
+or [`start_saved_repository_brief`](#start_saved_repository_brief), Highbay binds
+that decision to the saved check `op_id`, the physical module directory (path,
+device, and inode), and the reviewed commit.
+
+On builds starting from that reviewed commit or a descendant commit in the same
+checkout and Git history, Highbay exempts only the reviewed service-source
+occurrences that still exist in the build's starting project commit:
+
+- Each reviewed occurrence matches exact rule, owning service, module-relative
+  file path, and either the imported package path (for import rules) or the
+  file's SHA-256 byte digest (for whole-file location rules: undeclared service
+  packages under `services/`, loose files in `clients/`, undeclared client
+  folders, extra subpackages under `clients/<pkg>/`, extra files in `mocks/`,
+  and hand-written files in internal client packages), up to the number of times
+  it occurred in the reviewed file.
+- If a build starts from a commit that deleted a reviewed file, removed an import
+  occurrence, or edited a file covered by a whole-file location rule, the build
+  cannot use that exception.
+- New imports, imports moved to another file or service, extra copies of a
+  reviewed import in the same file, and any edit (including adding an import) to
+  a file covered by a whole-file location rule are refused.
+- Non-source checks—changed packages in local `replace` modules importing
+  `services/`, `gen/`, `design/`, or `diagram/`; client exported signatures
+  exposing `gen/` types; missing or outdated external client mocks; missing
+  declared client packages; symbolic-link violations; and Go or `go.mod`
+  parse or package-load errors—are never exempted.
+- Another checkout, an unrelated Git history, or missing saved check evidence
+  receives the strict check with zero exceptions.
+
 #### `update_dependencies`
 
 `POST /workspace/dependencies`. **Input:** none. **Output:**
@@ -2995,7 +3137,10 @@ one). **Output:** `CheckOutputPage` (`text`, `next_cursor`, `captured_bytes`,
 
 Returns one page, at most 16 KiB of valid UTF-8, of the output a check
 operation captured (`check_project`, `update_dependencies`, baseline checks,
-test-repair checks, or legacy-cleanup checks). Pass only `op_id` for the first
+test-repair checks, or legacy-cleanup checks; for baseline and candidate
+test-repair checks on commits with committed `gen/highbay_imports.json`
+findings, every `Service import "<file>": <message>` line appears at the start
+of the output ahead of Go test logs). Pass only `op_id` for the first
 page, and pass only `cursor` (using the previous page's `next_cursor`) for any
 later page; `next_cursor` is absent at the end. Each operation keeps at most
 64 MiB; `dropped_bytes` counts the rest.
@@ -3305,7 +3450,7 @@ design changed outside Highbay is refused as `conflict`):
 | Design history | At the candidate's merge base with the project's commit, a design file is not a version the revision was made from: it was changed outside Highbay (`design_changed_outside`). |
 | Base commit | Its `design/`, `diagram/`, `gen/`, `services/<svc>/design/` or `docs/design/` differ byte for byte from the current base commit's, or a symbolic link stands at one of those roots (`candidate commit <commit> differs from the build base in immutable design or contract files (…). Restore those files from <base>, then check the corrected slices and use the assembled commit`). |
 | Design dependencies | Evaluated with its own `go.mod` and `go.sum` under `GOWORK=off`, the design no longer compiles or resolves other design module versions (`Studio builds allow adding runtime libraries only while preserving design module versions`). |
-| Import check | The [import check](#import-check) of all services finds a violation (`… violates Studio package boundaries (…): fix the forbidden imports or external client mocks and verify again`). |
+| Import check | The [import check](#import-check) of all services finds a violation unmatched by any [reviewed existing exceptions](#existing-service-import-exceptions) (`… violates Studio package boundaries (…): fix the forbidden imports or external client mocks and verify again`). |
 
 Tests a separate agent wrote run, like the application, as ordinary processes
 with your file and network access. Their program starts with
@@ -4535,7 +4680,9 @@ client provides them from a direct Herdr Core session. Every call also sends
 chooses once per process. A session attaches once and keeps the Architect's
 last report: after the project server restarts, `highbay stdio` reconnects it
 under the same `program_id` without attaching. It sends `attach_guide` again
-only after the server refused it. When the answer is lost after the request
+only after the server refused it: a refusal attached nothing, so once the
+step its error names is repaired, the session's next call attaches. When the
+answer is lost after the request
 was sent, the server may have saved the attach, so `highbay stdio` connects
 the session as the project's Architect under its `program_id` without
 attaching; its reports count only if that attach was saved and no session
@@ -4675,15 +4822,24 @@ established project and [`start_repository_brief`](#start_repository_brief) in
 an existing Go or Goa repository; saved requests needing a service scope or a
 newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief).
 **Check baseline tests** uses [`run_baseline_check`](#run_baseline_check),
-**View test output** / **View candidate test output** / **View original test
-output** read pages via [`read_check_output`](#read_check_output), **Have
-Highbay fix tests first** starts an isolated repair via
-[`start_test_repair`](#start_test_repair), **View diff** reads commit-bound diff
-pages via [`get_test_repair_diff`](#get_test_repair_diff), and **Approve and
-merge fix** / **Discard repair** use [`approve_test_repair`](#approve_test_repair)
-and [`discard_test_repair`](#discard_test_repair). When adopting an off-path Go
-module with **Migrate first**, **Start migration** saves the request with
-`strategy: "migrate_first"`, **Clean up legacy code** / **Keep legacy code**
+**View check output** / **View test output** / **View candidate test output** /
+**View original test output** read pages via
+[`read_check_output`](#read_check_output), **Have Highbay fix tests first**
+starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
+diff** reads commit-bound diff pages via
+[`get_test_repair_diff`](#get_test_repair_diff), and **Approve and merge fix** /
+**Discard repair** use [`approve_test_repair`](#approve_test_repair) and
+[`discard_test_repair`](#discard_test_repair). When `adoption.next_action` is
+`review_service_imports`, **Service boundary exceptions** opens the recorded
+list and logs with **View 1 exception** / **View all _N_ exceptions** via
+[`read_check_output`](#read_check_output) and submits the owner's explicit
+choice with **Migrate boundaries first** (`strategy: "migrate_first"`) or
+**Leave existing as is and start design** (`strategy: "leave_as_is"`) via
+[`start_repository_brief`](#start_repository_brief) or
+[`start_saved_repository_brief`](#start_saved_repository_brief). When adopting
+an off-path Go module with **Migrate first**, **Start migration** saves the
+request with `strategy: "migrate_first"`, **Clean up legacy code** / **Keep
+legacy code**
 call [`start_legacy_cleanup`](#start_legacy_cleanup) /
 [`skip_legacy_cleanup`](#skip_legacy_cleanup), **View diff** reads
 [`get_legacy_cleanup_diff`](#get_legacy_cleanup_diff), **View Story verification

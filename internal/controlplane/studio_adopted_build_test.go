@@ -271,7 +271,7 @@ func main() { var _ ledger.Service = impl.Service{} }
 			moved = commitStudioDeletion(t, repo, moved, removed.branch, removed.file)
 		}
 		_, _, err = cp.synthesizeBuildTargetBase(t.Context(), revision, testSourceStarterLayout,
-			repo, "", moved, 1, 1, buildFile{})
+			repo, "", buildTarget{ProjectCommit: moved}, 1, 1, buildFile{})
 		require.ErrorContains(t, err, "missing agreed code")
 		assert.ErrorContains(t, err, "ledger")
 		assert.ErrorContains(t, err, "reports")
@@ -637,7 +637,7 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 		require.NoError(t, err)
 		require.True(t, found)
 		commit, _, err := cp.synthesizeBuildTargetBase(t.Context(), revision, testSourceStoredEvaluator,
-			repo, "", moved, 1, 0, buildFile{})
+			repo, "", buildTarget{ProjectCommit: moved}, 1, 0, buildFile{})
 		assert.Empty(t, commit)
 		assert.ErrorContains(t, err, "service locations changed")
 		assert.ErrorContains(t, err, "update the draft, refresh the design and propose a revision")

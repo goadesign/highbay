@@ -73,7 +73,10 @@ func TestProjectStartSerializesAndRecovers(t *testing.T) {
 	require.NoError(t, err)
 	var group sync.WaitGroup
 	for _, state := range []*project.State{first, second} {
-		group.Go(func() { _, _, err := attachOrStartProject(ctx, state, launch, nil); assert.NoError(t, err) })
+		group.Go(func() {
+			_, _, err := attachOrStartProject(ctx, state, createOrLoadProject, launch, nil)
+			assert.NoError(t, err)
+		})
 	}
 	group.Wait()
 	require.EqualValues(t, 1, starts.Load())
@@ -83,7 +86,7 @@ func TestProjectStartSerializesAndRecovers(t *testing.T) {
 	// An abrupt exit leaves running.json; the free store lock is the recovery authority.
 	recovered, err := project.Discover(root, dir)
 	require.NoError(t, err)
-	_, _, err = attachOrStartProject(ctx, recovered, launch, nil)
+	_, _, err = attachOrStartProject(ctx, recovered, createOrLoadProject, launch, nil)
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, starts.Load())
 	assert.Equal(t, oldPort, active.Record.Port)
@@ -115,7 +118,7 @@ func TestProjectStartRefusesTakenPortAndHeldUnansweringStore(t *testing.T) {
 			called := false
 			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 			defer cancel()
-			_, _, err = attachOrStartProject(ctx, state, func(context.Context, *project.State) (string, error) { called = true; return "stand-in", nil }, nil)
+			_, _, err = attachOrStartProject(ctx, state, createOrLoadProject, func(context.Context, *project.State) (string, error) { called = true; return "stand-in", nil }, nil)
 			assert.Error(t, err)
 			assert.False(t, called)
 		})
@@ -130,12 +133,56 @@ func TestTakenPortNamesHolderAndStep(t *testing.T) {
 	defer func() { assert.NoError(t, ln.Close()) }()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
-	_, _, err = attachOrStartProject(ctx, state, func(context.Context, *project.State) (string, error) {
+	_, _, err = attachOrStartProject(ctx, state, createOrLoadProject, func(context.Context, *project.State) (string, error) {
 		t.Error("no server starts on a taken port")
 		return "", nil
 	}, nil)
 	require.ErrorContains(t, err, fmt.Sprintf("another program is listening on 127.0.0.1:%d", state.Record.Port))
 	assert.Contains(t, err.Error(), "stop that program, then run highbay")
+}
+
+// TestReopenRefusesAProjectReplacedAfterTheSessionReadIt proves that a
+// reconnecting session checks its project's identity under the start lock.
+// The session read project A; a removal, or a new project for the same
+// folder, finished afterwards. Reopening refuses before it creates any state
+// or starts a server.
+func TestReopenRefusesAProjectReplacedAfterTheSessionReadIt(t *testing.T) {
+	for _, change := range []string{"another project", "removed"} {
+		t.Run(change, func(t *testing.T) {
+			root, dir := t.TempDir(), t.TempDir()
+			original := initializedProject(t, root, dir)
+			// The session reads its project before the change.
+			read, err := project.Discover(root, dir)
+			require.NoError(t, err)
+			require.Equal(t, original.Record.ID, read.Record.ID)
+			require.NoError(t, os.RemoveAll(original.Dir))
+			recordFile := filepath.Join(original.Dir, "project.json")
+			var replacement []byte
+			if change == "another project" {
+				other := initializedProject(t, root, dir)
+				require.Equal(t, original.Dir, other.Dir)
+				require.NotEqual(t, original.Record.ID, other.Record.ID)
+				replacement, err = os.ReadFile(recordFile)
+				require.NoError(t, err)
+			}
+			launch := func(context.Context, *project.State) (string, error) {
+				return "", errors.New("a reconnecting session starts no server for a replaced project")
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			_, created, err := attachOrStartProject(ctx, read, reopenProject(original.Record.ID), launch, nil)
+			require.ErrorIs(t, err, project.ErrProjectReplaced)
+			assert.False(t, created)
+			assert.Equal(t, original.Record.ID, read.Record.ID, "the session's state keeps its own project")
+			if change == "removed" {
+				assert.NoDirExists(t, original.Dir, "reopening creates no state folder")
+				return
+			}
+			unchanged, err := os.ReadFile(recordFile)
+			require.NoError(t, err)
+			assert.Equal(t, replacement, unchanged, "reopening leaves the other project's record as it was")
+		})
+	}
 }
 
 // initializedProject creates the project for directory under root as highbay does.

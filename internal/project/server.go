@@ -562,7 +562,9 @@ func (s *Server) registerSlotAgent(handle string, matchSingleRole bool, agent ag
 			}
 			s.state.Record.Agents[existing] = agent
 			if err := s.state.save(); err != nil {
-				s.state.Record.Agents[existing] = registered
+				if !fileReplaced(err) {
+					s.state.Record.Agents[existing] = registered
+				}
 				return "", s.recordWriteFailure(err)
 			}
 			return existing, nil
@@ -580,7 +582,9 @@ func (s *Server) registerSlotAgent(handle string, matchSingleRole bool, agent ag
 		}
 		s.state.Record.Agents[handle] = agent
 		if err := s.state.save(); err != nil {
-			s.state.Record.Agents[handle] = registered
+			if !fileReplaced(err) {
+				s.state.Record.Agents[handle] = registered
+			}
 			return "", s.recordWriteFailure(err)
 		}
 		return handle, nil
@@ -614,6 +618,10 @@ func (s *Server) registerSlotAgent(handle string, matchSingleRole bool, agent ag
 	}
 	s.state.Record.Agents[handle] = agent
 	if err := s.state.save(); err != nil {
+		if fileReplaced(err) {
+			// The saved record names the agent, so its credential stays.
+			return "", s.recordWriteFailure(err)
+		}
 		delete(s.state.Record.Agents, handle)
 		s.state.Record.RetiredAgentRoles = retired
 		return "", errors.Join(s.recordWriteFailure(err), os.Remove(s.state.AgentFile(handle)))
@@ -640,8 +648,10 @@ func (s *Server) retireAgentLocked(handle string) error {
 	s.state.Record.RetiredAgentRoles = after
 	delete(s.state.Record.Agents, handle)
 	if err := s.state.save(); err != nil {
-		s.state.Record.Agents[handle] = agent
-		s.state.Record.RetiredAgentRoles = before
+		if !fileReplaced(err) {
+			s.state.Record.Agents[handle] = agent
+			s.state.Record.RetiredAgentRoles = before
+		}
 		return s.recordWriteFailure(err)
 	}
 	return s.state.saveManagedSessionLocked(handle, managedAgentSession{})
