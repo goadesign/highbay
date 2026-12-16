@@ -307,7 +307,7 @@ jobs:
         check:
           - name: dependency repair
             packages: ./cmd/highbay ./internal/controlplane
-            tests: '^Test(CheckProjectRepairsDependenciesOnOneServer|CheckWithLocalModuleProxy)$'
+            tests: '^Test(CheckProjectRepairsDependenciesOnOneServer|CheckWithLocalModuleProxy|RepairChecksSharePreparedTools)$'
             test-timeout: 40m
             job-timeout: 50
           - name: three-service Studio
