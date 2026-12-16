@@ -5,10 +5,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
+	"io"
+	"io/fs"
+	"maps"
+	"path"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
@@ -132,26 +138,51 @@ func (c *ControlPlane) approvedServiceImports(
 	if reviewed == projectCommit {
 		return issues, nil
 	}
-	_, inventory, err := readStudioImportInventory(ctx, repo, prefix, projectCommit)
+	// Only files changed since the review can lose occurrences. Read their
+	// committed blobs directly so a check never needs a second project copy.
+	diff, err := runGitRead(ctx, repo, "diff-tree", "-r", "-z", "--name-only",
+		"--no-renames", "--ignore-submodules=none", reviewed, projectCommit, "--", cleanPrefixDir(prefix))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("compare reviewed service files: %w", err)
 	}
-	dir, err := os.MkdirTemp(c.checkWorkDir, "reviewed-imports-")
-	if err != nil {
-		return nil, err
+	changed := make(map[string][]importguard.SourceIssue)
+	for name := range strings.SplitSeq(string(diff), "\x00") {
+		if name != "" {
+			changed[name] = nil
+		}
 	}
-	defer func() { retErr = errors.Join(retErr, os.RemoveAll(dir)) }()
-	if err := exportBaselineModule(ctx, repo, prefix, projectCommit, dir); err != nil {
-		return nil, err
+	kept := issues[:0]
+	for _, issue := range issues {
+		name := path.Join(prefix, issue.File)
+		if group, ok := changed[name]; ok {
+			changed[name] = append(group, issue)
+		} else {
+			kept = append(kept, issue)
+		}
 	}
-	current, err := importguard.ScanServiceSources(ctx, dir, inventory)
-	if err != nil {
-		return nil, err
+	src := gitread.NewModuleSource(ctx, repo, prefix, projectCommit)
+	defer func() { retErr = errors.Join(retErr, src.Close()) }()
+	for _, name := range slices.Sorted(maps.Keys(changed)) {
+		group := changed[name]
+		if len(group) == 0 {
+			continue
+		}
+		file, err := src.OpenFile(group[0].File)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		data, err := io.ReadAll(file)
+		if err := errors.Join(err, file.Close()); err != nil {
+			return nil, err
+		}
+		remaining, err := importguard.RemainingSourceIssues(group, data)
+		if err != nil {
+			return nil, err
+		}
+		kept = append(kept, remaining...)
 	}
-	matched, _ := importguard.PartitionSourceFindings(current, issues)
-	issues = issues[:0]
-	for _, f := range matched {
-		issues = append(issues, f.SourceIssue)
-	}
-	return issues, nil
+	return kept, nil
 }

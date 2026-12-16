@@ -9,8 +9,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"go/parser"
+	"go/token"
 	"os"
 	"path"
+	"strconv"
 )
 
 type (
@@ -117,6 +120,39 @@ func PartitionSourceFindings(findings []SourceFinding, known []SourceIssue) (mat
 		unmatched = append(unmatched, finding)
 	}
 	return matched, unmatched
+}
+
+// RemainingSourceIssues intersects one changed file's reviewed occurrences
+// with its committed contents at the start of a later build. The caller groups
+// the evidence by file and supplies a nonempty group. The candidate check
+// still evaluates every rule.
+func RemainingSourceIssues(known []SourceIssue, data []byte) ([]SourceIssue, error) {
+	if known[0].Content != "" {
+		if known[0].Content == contentDigest(data) {
+			return known, nil
+		}
+		return nil, nil
+	}
+	file, err := parser.ParseFile(token.NewFileSet(), known[0].File, data, parser.ImportsOnly|parser.SkipObjectResolution)
+	if err != nil {
+		return nil, fmt.Errorf("read reviewed service imports: %w", err)
+	}
+	counts := make(map[string]int, len(file.Imports))
+	for _, spec := range file.Imports {
+		imported, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			return nil, fmt.Errorf("read import in %s: %w", known[0].File, err)
+		}
+		counts[imported]++
+	}
+	var kept []SourceIssue
+	for _, issue := range known {
+		if counts[issue.Imported] > 0 {
+			kept = append(kept, issue)
+			counts[issue.Imported]--
+		}
+	}
+	return kept, nil
 }
 
 // finding presents a source finding in the form Check and CheckService

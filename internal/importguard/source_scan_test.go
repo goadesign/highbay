@@ -115,6 +115,21 @@ func TestPartitionSourceFindings(t *testing.T) {
 	require.Len(t, unmatched, 1, "one record admits one of the two identical imports")
 	assert.Equal(t, "example.org/shop/shared/enums", unmatched[0].Imported)
 
+	// An edited file can retain an import while losing another occurrence.
+	// The removed copy must not become permission for a future addition.
+	orderIssues := slices.DeleteFunc(slices.Clone(known), func(issue SourceIssue) bool {
+		return issue.File != "services/orders/orders.go"
+	})
+	kept, err := RemainingSourceIssues(orderIssues, []byte(ordersSource("example.org/shop/shared/flags")))
+	require.NoError(t, err)
+	assert.Len(t, kept, len(orderIssues)-1)
+	assert.Contains(t, kept, once[len(once)-1])
+	ghost := slices.IndexFunc(known, func(issue SourceIssue) bool { return issue.Rule == RuleUnknownService })
+	require.NotEqual(t, -1, ghost)
+	kept, err = RemainingSourceIssues(known[ghost:ghost+1], []byte("package ghost\n// Changed\n"))
+	require.NoError(t, err)
+	assert.Empty(t, kept)
+
 	// Check leaves out exactly the recorded source findings.
 	plain := writeScanFixtureWithoutClients(t)
 	inventory := scanInventoryWithoutClients()
