@@ -82,7 +82,9 @@ observed repository class, module path, commit, and any readiness findings:
   on the same branch. Review the diff, design check, and test results before
   choosing **Approve and merge**.
 - **Baseline tests** run `GOWORK=off go test ./...` against an immutable copy of
-  the observed commit inside the project server. You can select **Check baseline
+  the observed commit inside the project server. The check can
+  [prepare commands that the tests require](REFERENCE.md#test-commands) before
+  it runs them offline. You can select **Check baseline
   tests** before writing a request (which wakes nothing), or write your request
   and select **Start designing** to save it, run or join that commit's baseline
   check, and have the server notify the Architect automatically once tests pass.

@@ -22,6 +22,15 @@ type baselineOutcome struct {
 	Message string `json:"message"`
 }
 
+// exportedModuleSnapshot is the immutable grant tested by one helper. A
+// paired repair borrows the proof operation's grant while it checks the
+// candidate, then lends the resolved image to the original-tests operation.
+type exportedModuleSnapshot struct {
+	root         string
+	repairModule string
+	toolsImage   string
+}
+
 // RunBaselineCheck accepts testing of the currently selected Go module and
 // commit. The server owns completion, including saving the final outcome.
 func (c *ControlPlane) RunBaselineCheck(
@@ -164,7 +173,15 @@ func (c *ControlPlane) runExportedModuleCheck(
 	if err := export(snapshot); err != nil {
 		return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
 	}
-	if err := op.openExportedSliceTree(snapshot, ""); err != nil {
+	return c.runBoundModuleCheck(ctx, op, tool, lock, exportedModuleSnapshot{root: snapshot})
+}
+
+// runBoundModuleCheck lends the helper a sealed grant while the running
+// operation owns only its own output, container names and scratch.
+func (c *ControlPlane) runBoundModuleCheck(
+	ctx context.Context, op *checkOperation, tool string, lock *os.File, snapshot exportedModuleSnapshot,
+) (_ checkHelperResult, retErr error) {
+	if err := op.openExportedSliceTree(snapshot.root, ""); err != nil {
 		return checkHelperResult{}, errors.Join(err, op.closeLive(), lock.Close(), removeOperationScratch(op.dir))
 	}
 	defer func() { retErr = errors.Join(retErr, op.closeLive()) }()
@@ -174,6 +191,7 @@ func (c *ControlPlane) runExportedModuleCheck(
 		WorkspaceDev: op.workspaceID.dev, WorkspaceIno: op.workspaceID.ino,
 		GoProxyEnv: c.goProxyEnv, ModuleCacheDir: c.checkModuleCacheDir, BuildCacheDir: c.checkBuildCacheDir,
 		CheckTimeout: c.checkTimeout, TraceContext: map[string]string{},
+		RepairModule: snapshot.repairModule, ToolsImage: snapshot.toolsImage,
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	return c.startCheckHelper(ctx, spec, lock, op)
@@ -194,6 +212,14 @@ func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, 
 	}
 	if !ok {
 		return op.baselineResult("setup_failed", &setup)
+	}
+	needs, err := op.checkModuleToolRequirements(ctx, ".")
+	if err != nil {
+		return nil, op.finish(err)
+	}
+	op.toolsImage, err = op.prepareCheckTools(ctx, needs)
+	if err != nil {
+		return nil, op.finish(err)
 	}
 	failure, ok, err := op.runGo(ctx, ".", "test", "none", false, []string{"GOPROXY=off"},
 		"test", "-count=1", "./...")
