@@ -356,6 +356,7 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		{name: "stale sending", state: "sending", next: "send_request", commit: previous, action: "none", refusal: "commit changed"},
 		{name: "stale sent", state: "sent", next: "send_request", commit: previous, action: "start", refusal: "commit changed"},
 		{name: "stale read", state: "sent", next: "send_request", commit: previous, read: true, action: "start", refusal: "commit changed"},
+		{name: "review queued imports", state: "queued", next: "review_service_imports", commit: current, action: "start", refusal: "Discover"},
 		{name: "current queued", state: "queued", next: "send_request", commit: current, action: "none"},
 		{name: "current sending", state: "sending", next: "send_request", commit: current, action: "none"},
 		{name: "current sent", state: "sent", next: "send_request", commit: current, action: "none"},

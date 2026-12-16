@@ -141,7 +141,7 @@ func (c *ControlPlane) architectTaskAdoption(
 	if err != nil || inspection.Class == "" {
 		return nil, err
 	}
-	saved, err := c.cards.loadAdoption()
+	saved, err := c.reviewedAdoption()
 	if err != nil {
 		return nil, err
 	}

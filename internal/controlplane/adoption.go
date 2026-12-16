@@ -48,6 +48,10 @@ type (
 	savedAdoption struct {
 		Baseline       *genhighbay.BaselineCheck `json:"baseline,omitempty"`
 		BaselineTarget adoptionTarget            `json:"baseline_target"`
+		// ServiceImports summarizes the check output for Discover.
+		ServiceImports *genhighbay.ServiceImportReview `json:"service_imports,omitempty"`
+		// ImportDecision comes from the accepted request, never a second saved copy.
+		ImportDecision genhighbay.RepositoryStrategy `json:"-"`
 	}
 )
 
@@ -183,7 +187,7 @@ func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.W
 		return nil, nil
 	}
 	c.mu.RLock()
-	saved, err := c.cards.loadAdoption()
+	saved, err := c.reviewedAdoption()
 	active := c.activeAdoptionBaseline
 	c.mu.RUnlock()
 	if err != nil {
@@ -236,7 +240,7 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 		c.mu.RUnlock()
 		return "", false, err
 	}
-	saved, err := c.cards.loadAdoption()
+	saved, err := c.reviewedAdoption()
 	active := c.activeAdoptionBaseline
 	c.mu.RUnlock()
 	if err != nil {
@@ -263,8 +267,9 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 		Prefix, Commit string
 		Status         []byte
 		Saved          savedAdoption
+		Decision       genhighbay.RepositoryStrategy
 		Active         string
-	}{prefix, commit, status, saved, active})
+	}{prefix, commit, status, saved, saved.ImportDecision, active})
 	if err != nil {
 		return "", false, err
 	}
@@ -347,9 +352,16 @@ func workspaceAdoption(
 			Code: string(f.Code), Severity: string(f.Severity), Title: f.Title, Detail: f.Detail,
 		})
 	}
-	return &genhighbay.WorkspaceAdoption{
+	state := &genhighbay.WorkspaceAdoption{
 		Repository: repo, Baseline: baseline, NextAction: genhighbay.WorkspaceNextAction(readiness),
 	}
+	if readiness == "send_request" && saved.ServiceImports != nil {
+		state.ServiceImports = saved.ServiceImports
+		if saved.ImportDecision == "" {
+			state.NextAction = "review_service_imports"
+		}
+	}
+	return state
 }
 
 // requireAdoptionReady holds design work until the currently bound repository

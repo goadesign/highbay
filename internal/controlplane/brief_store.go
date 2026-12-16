@@ -55,6 +55,8 @@ type (
 		briefRepositoryScope
 		State     string               `json:"state"`
 		Migration *repositoryMigration `json:"migration,omitempty"`
+		// ImportCheck identifies the reviewed evidence the owner explicitly left in place.
+		ImportCheck string `json:"import_check,omitempty"`
 	}
 
 	// briefAttachment binds a submitted file's metadata and content without storing its path.

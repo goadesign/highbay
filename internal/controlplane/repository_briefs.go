@@ -156,15 +156,15 @@ func (c *ControlPlane) repositoryBriefAdoption(
 	if err := validateRepositoryService(insp, scope.Service); err != nil {
 		return nil, err
 	}
-	if err := c.admitRepositoryStrategy(ctx, insp, target, delivery); err != nil {
-		return nil, err
-	}
-	saved, err := c.cards.loadAdoption()
+	saved, err := c.reviewedAdoption()
 	if err != nil {
 		return nil, err
 	}
 	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, c.activeAdoptionBaseline)
 	if err != nil {
+		return nil, err
+	}
+	if err := c.admitRepositoryStrategy(ctx, insp, target, adoption, delivery); err != nil {
 		return nil, err
 	}
 	if adoption.NextAction == "run_baseline" {
@@ -191,7 +191,7 @@ func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAd
 	case "run_baseline":
 		return c.checker != nil && c.checkWorkDir != "" &&
 			(adoption.Baseline == nil || adoption.Baseline.State != "running")
-	case "wait_for_baseline", "send_request", "fix_tests":
+	case "wait_for_baseline", "send_request", "fix_tests", "review_service_imports":
 		return true
 	default:
 		return false
@@ -224,7 +224,7 @@ func (c *ControlPlane) briefNextAction(
 	if !c.adoptionAllowsBriefStart(adoption) {
 		return "none"
 	}
-	if delivery == nil {
+	if delivery == nil || (adoption.NextAction == "review_service_imports" && delivery.State == "queued") {
 		return "start"
 	}
 	if adoption.Repository.Commit != nil && delivery.Commit != *adoption.Repository.Commit {
@@ -431,7 +431,7 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 		return false
 	}
 	c.mu.RLock()
-	saved, err := c.cards.loadAdoption()
+	saved, err := c.reviewedAdoption()
 	active := c.activeAdoptionBaseline
 	c.mu.RUnlock()
 	if err != nil {

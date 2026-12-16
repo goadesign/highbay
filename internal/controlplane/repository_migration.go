@@ -79,10 +79,21 @@ func (c *ControlPlane) BeginMigrationChange(
 // commit, then binds migrate-first to one pending feature on the original ref.
 // The caller holds the card lock through the feature's manifest write.
 func (c *ControlPlane) admitRepositoryStrategy(
-	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, delivery *briefDelivery,
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget,
+	adoption *genhighbay.WorkspaceAdoption, delivery *briefDelivery,
 ) error {
 	legacy := insp.Class == repoclass.ClassGo || insp.Class == repoclass.ClassGoaOffPath
-	if legacy != (delivery.Strategy != nil) {
+	switch {
+	case adoption.NextAction == "review_service_imports":
+		if delivery.Strategy == nil || (*delivery.Strategy != "leave_as_is" && *delivery.Strategy != "migrate_first") {
+			return genhighbay.MakeUnprocessable(errors.New("review the existing service imports in Discover and choose whether to migrate first or leave them in place"))
+		}
+		if *delivery.Strategy == "leave_as_is" {
+			delivery.ImportCheck = adoption.Baseline.OpID
+		}
+	case delivery.Strategy != nil && *delivery.Strategy == "leave_as_is":
+		return genhighbay.MakeUnprocessable(errors.New("only a tested commit with service imports awaiting review can be left as is"))
+	case legacy != (delivery.Strategy != nil):
 		return genhighbay.MakeUnprocessable(errors.New("choose an adoption strategy for a Go module outside Golden Path; omit it for Golden Path"))
 	}
 	if delivery.Strategy == nil || *delivery.Strategy != "migrate_first" {
@@ -141,7 +152,7 @@ func (c *ControlPlane) migrationStartingPoint(
 	if err != nil || ref != migration.Ref {
 		return nil, migrationStartingPointChanged()
 	}
-	saved, err := c.cards.loadAdoption()
+	saved, err := c.reviewedAdoption()
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +175,7 @@ func (c *ControlPlane) prepareMigrationRestart(ctx context.Context, feature brie
 	} else if found || migration.Cleanup != nil {
 		return genhighbay.MakeConflict(errors.New("the separate migration has already started on its saved commit"))
 	}
-	saved, err := c.cards.loadAdoption()
+	saved, err := c.reviewedAdoption()
 	if err != nil {
 		return err
 	}
@@ -203,14 +214,14 @@ func (c *ControlPlane) migrationRestartPoint(
 	}
 	if observed != target || insp.GitRoot != migration.Repo || insp.ModulePrefix != migration.Prefix ||
 		target.Module != migration.Target.Module ||
-		(target.Class != repoclass.ClassGo && target.Class != repoclass.ClassGoaOffPath) {
+		(!target.Class.IsGo() || (target.Class == repoclass.ClassGoaGoldenPath && saved.ServiceImports == nil)) {
 		return repoclass.Inspection{}, migrationHoldsFeature()
 	}
 	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, c.activeAdoptionBaseline)
 	if err != nil {
 		return repoclass.Inspection{}, err
 	}
-	if adoption.NextAction != "send_request" {
+	if adoption.NextAction != "send_request" && adoption.NextAction != "review_service_imports" {
 		return repoclass.Inspection{}, migrationHoldsFeature()
 	}
 	if err := c.requireMigrationCheckout(ctx, migration, target.Commit); err != nil {
@@ -309,7 +320,7 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 		}
 		return result, nil
 	}
-	saved, err := c.cards.loadAdoption()
+	saved, err := c.reviewedAdoption()
 	if err != nil {
 		return nil, err
 	}
@@ -380,7 +391,7 @@ func validateSavedRepositoryMigration(brief briefRecord) error {
 	if !filepath.IsAbs(migration.Repo) || !filepath.IsAbs(migration.Target.Directory) ||
 		(migration.Prefix != "" && !fs.ValidPath(migration.Prefix)) ||
 		filepath.Join(migration.Repo, filepath.FromSlash(migration.Prefix)) != migration.Target.Directory ||
-		(migration.Target.Class != repoclass.ClassGo && migration.Target.Class != repoclass.ClassGoaOffPath) ||
+		!migration.Target.Class.IsGo() ||
 		!commitIDPattern.MatchString(string(migration.Target.Commit)) ||
 		!strings.HasPrefix(migration.Ref, "refs/heads/") || migration.Ref == "refs/heads/" ||
 		!slices.Contains([]string{"queued", "sending", "sent", "retry"}, migration.Notice) {

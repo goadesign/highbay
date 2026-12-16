@@ -80,8 +80,7 @@ func (c *ControlPlane) runBaselineCheck(
 	result := genhighbay.BaselineCheck{
 		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "running",
 	}
-	saved.Baseline, saved.BaselineTarget = &result, target
-	if err := c.cards.saveAdoption(saved); err != nil {
+	if err := c.cards.saveAdoption(savedAdoption{Baseline: &result, BaselineTarget: target}); err != nil {
 		return nil, err
 	}
 	c.activeAdoptionBaseline = result.OpID
@@ -132,7 +131,7 @@ func (c *ControlPlane) saveBaselineOutcome(accepted genhighbay.BaselineCheck, ou
 	}
 	accepted.State, accepted.Message = outcome.State, &outcome.Message
 	saved.Baseline = &accepted
-	return c.cards.saveAdoption(saved)
+	return c.saveCheckedAdoption(saved)
 }
 
 // runBaselineHelper opens a detached snapshot rooted at the selected module.

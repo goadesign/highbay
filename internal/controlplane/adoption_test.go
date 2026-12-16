@@ -35,8 +35,15 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(node, "main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
 	require.NoError(t, os.Mkdir(filepath.Join(repo, "sibling"), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "sibling", "go.mod"), []byte("module example.com/sibling\n"), 0o600))
+	const shopFile = "services/shop/shop.go"
+	writeWorkspaceFiles(t, node, map[string]string{
+		"gen/highbay_imports.json": shopInventoryFixture,
+		shopFile:                   "package shop\nimport _ \"example.com/backend/shared\"\n",
+		"shared/state.go":          "package shared\nvar Enabled bool\n",
+	})
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
-	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/main.go", "sibling/go.mod")
+	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/main.go", "sibling/go.mod",
+		"backend/gen/highbay_imports.json", "backend/"+shopFile, "backend/shared/state.go")
 	adoptionTestGit(t, repo, "commit", "-m", "Existing modules")
 
 	team := testTeamBinding()
@@ -136,6 +143,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.Equal(t, "passed", after.Adoption.Baseline.State)
 	assert.Equal(t, base, after.Adoption.Baseline.Commit)
 	assert.NotEqual(t, base, *after.Adoption.Repository.Commit)
+	assert.Nil(t, after.Adoption.ServiceImports, "the previous commit cannot grant permission")
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), after.Adoption.NextAction, "the previous commit's pass does not count")
 	require.ErrorContains(t, cp.SendBriefToArchitect(user, input), "finish repository setup")
 	current := *after.Adoption.Repository.Commit
@@ -185,12 +193,23 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	})
 	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "finish repository setup")
 	require.NoError(t, os.Remove(draftInput))
-	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "choose the service")
-	accepted, err := reopened.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+	review, err := reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), review.Adoption.NextAction)
+	require.NotNil(t, review.Adoption.ServiceImports)
+	require.Len(t, review.Adoption.ServiceImports.Groups, 1)
+	assert.Equal(t, shopFile, review.Adoption.ServiceImports.Groups[0].File)
+	assert.Contains(t, review.Adoption.ServiceImports.Groups[0].Detail, "example.com/backend/shared")
+	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "finish repository setup")
+	choice := &genhighbay.StartSavedRepositoryBriefPayload{
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		ChangeID: brief.ChangeID, Commit: current,
 		Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
-	})
+	}
+	_, err = reopened.StartSavedRepositoryBrief(user, choice)
+	require.ErrorContains(t, err, "review the existing service imports")
+	choice.Strategy = new(genhighbay.RepositoryStrategy("leave_as_is"))
+	accepted, err := reopened.StartSavedRepositoryBrief(user, choice)
 	require.NoError(t, err)
 	assert.Equal(t, brief.Attachments, accepted.Attachments)
 	reopened.work.wait(checkWork)
@@ -199,6 +218,22 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	wakes := slicesCount(fixture.calls, "wake:"+brief.ChangeID)
 	fixture.mu.Unlock()
 	assert.Equal(t, 1, wakes)
+
+	require.NoError(t, reopened.Close())
+	resumedPlane := newControlPlane(t, opts)
+	known, err := resumedPlane.approvedServiceImports(user, repo, "backend", string(current))
+	require.NoError(t, err)
+	require.Len(t, known, 1)
+	assert.Equal(t, "example.com/backend/shared", known[0].Imported)
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", string(base))
+	require.NoError(t, err)
+	assert.Empty(t, known, "an older branch cannot inherit a later decision")
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: "package shop\n"})
+	adoptionTestGit(t, repo, "commit", "-m", "Remove the direct import", "--", "backend/"+shopFile)
+	clean := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", clean)
+	require.NoError(t, err)
+	assert.Empty(t, known, "a removed import must stay removed")
 }
 
 // TestIntentAndDamagedCardsLeaveRepositorySetupAvailable checks that an old
