@@ -3,12 +3,12 @@ import React from "react";
 import { draftKey } from "./browser-storage";
 import { type BriefDraft, briefSubmission, clearBriefDraft, newBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
-import { ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
+import { ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { Button, LaunchChoicesBox } from "./ui";
 import {
-  adoptionBlocksStart, canStartRepositoryBrief, needsAdoptionStrategy,
+  adoptionBlocksStart, canStartRepositoryBrief, currentServiceImports, needsAdoptionStrategy,
   needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
-  shortCommit, type AdoptionService, type AdoptionStrategy,
+  shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
 } from "./domain/adoption";
 import { agentIsRunning, choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
@@ -27,6 +27,7 @@ export interface BriefControllerHost {
   onBriefUpdated: (brief: SubmittedBrief) => void;
   getTeam: () => TeamSnapshot | undefined;
   getAdoption: () => WorkspaceAdoption | undefined;
+  openOutput: (opID: string, title: string) => void;
   agents: AgentsController;
 }
 
@@ -135,10 +136,15 @@ export function createBriefController(host: BriefControllerHost) {
     }
   }
 
-  async function submitDraft() {
+  async function submitDraft(decision?: { commit: string; strategy: BoundaryChoice }) {
     if (action !== null || !host.canAct()) return;
     const adoption = host.getAdoption();
     if (!state.draft.attempted && adoptionBlocksStart(adoption)) return;
+    // A shortcut or a click rendered for an earlier commit cannot answer
+    // this review. Checking a previous submission never makes a new choice.
+    if (!state.draft.attempted && (adoption?.next_action === "review_service_imports"
+      ? decision === undefined || decision.commit !== adoption.repository.commit
+      : decision !== undefined)) return;
     action = state.draft.attempted ? "check" : "submit";
     state.draftMessage = null;
     host.render();
@@ -167,9 +173,9 @@ export function createBriefController(host: BriefControllerHost) {
       const service = useAdoptionStart && adoption !== undefined && needsServiceChoice(adoption)
         ? resolveServiceSelection(adoption.repository.main_packages, state.draft.service)
         : undefined;
-      const strategy = useAdoptionStart && needsAdoptionStrategy(adoption)
+      const strategy = decision?.strategy ?? (useAdoptionStart && needsAdoptionStrategy(adoption)
         ? resolveStrategySelection(state.draft.strategy)
-        : undefined;
+        : undefined);
       const attempt = markAttempted(true);
       const result = useAdoptionStart
         ? await host.request("start_repository_brief", { ...payload, commit: repoCommit, service, strategy })
@@ -215,7 +221,9 @@ export function createBriefController(host: BriefControllerHost) {
       return;
     }
     const short = shortCommit(commit) ?? commit;
-    host.announceStatus(`Started design for commit ${short}.`);
+    host.announceStatus(strategy === "migrate_first"
+      ? `Started migration for commit ${short}. Your request stays queued.`
+      : `Started design for commit ${short}.`);
     host.onBriefUpdated(result.result);
     void host.refresh();
   }
@@ -233,13 +241,15 @@ export function createBriefController(host: BriefControllerHost) {
     void host.refresh();
   }
 
-  function renderComposer(disabled: boolean): React.ReactElement {
+  function renderComposer(disabled: boolean, openOutputID: string | null): React.ReactElement {
     const saving = action !== null;
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
     const agentsState = host.agents.state;
     const adoption = host.getAdoption();
     const blocked = adoptionBlocksStart(adoption);
+    const review = !state.draft.attempted && adoption?.next_action === "review_service_imports"
+      ? currentServiceImports(adoption) : undefined;
     const showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption);
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
     const selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : undefined;
@@ -271,6 +281,11 @@ export function createBriefController(host: BriefControllerHost) {
         architect={architect}
         submitLabel={selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
         submitHint={submitHint}
+        reviewActions={review === undefined ? undefined : (inactive) => (
+          <ServiceBoundaryReview review={review} disabled={inactive} outputOpen={openOutputID === review.baseline.op_id}
+            onOpenOutput={host.openOutput}
+            onChoose={(strategy) => void submitDraft({ commit: review.baseline.commit, strategy })} />
+        )}
         strategySelector={showStrategyChoice ? (
           <StrategyChoiceSection
             value={state.draft.strategy}

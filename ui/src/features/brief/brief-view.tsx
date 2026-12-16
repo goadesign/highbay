@@ -25,6 +25,7 @@ interface BriefViewProps {
   testRepair?: TestRepair;
   migration?: RepositoryMigration;
   adoptionPanel?: React.ReactNode;
+  importReview?: React.ReactNode;
   savedStrategySelector?: React.ReactNode;
   savedServiceSelector?: React.ReactNode;
   team: TeamSnapshot | null;
@@ -55,6 +56,7 @@ export function BriefView({
   testRepair,
   migration,
   adoptionPanel,
+  importReview,
   savedStrategySelector,
   savedServiceSelector,
   team,
@@ -83,7 +85,8 @@ export function BriefView({
   const currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit;
   const currentCommitShort = shortCommit(currentCommit);
   const staleDelivery = !postMigrationReady && delivery !== undefined && currentCommit !== undefined && delivery.commit !== currentCommit;
-  const canStartSaved = brief.action === "start" && currentCommit !== undefined && onStartSaved !== undefined;
+  const canStartSaved = brief.action === "start" && currentCommit !== undefined &&
+    (onStartSaved !== undefined || importReview !== undefined);
   const waitingOnAdoption = (adoptionPending || heldByMigration) && (
     canStartSaved ||
     heldByMigration ||
@@ -106,9 +109,11 @@ export function BriefView({
   const showManualRetry = !architectStopped && brief.action === "retry" &&
     (waitingOnAdoption || !running);
   const requestLeads = direction === undefined && !hasDesign;
-  const requestStatus = architectWork ?? (
+  const original = <OriginalBrief brief={brief} stale={staleDelivery} />;
+  const requestStatus = architectWork ?? (heldByMigration ? null :
     <p className="stage-subtitle">{read ? "The Architect read this request."
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
+        : importReview !== undefined ? "Your request is saved. Choose how to handle the existing service boundaries."
         : canStartSaved ? "Saved. Choose Start designing to send it to the Architect."
           : waitingOnAdoption ? "Saved. Waiting for the repository checks."
             : architectStopped || showManualRetry || architect?.first_turn_without_tools === true
@@ -119,7 +124,8 @@ export function BriefView({
   const heading = heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
     ? migrationHeadingForBrief(migration, brief.action, adoption?.next_action === "fix_tests")
     : canStartSaved
-      ? read && !staleDelivery ? "Your request"
+      ? importReview !== undefined ? "Review existing service boundaries"
+        : read && !staleDelivery ? "Your request"
         : staleDelivery
         ? "Repository moved to a newer commit"
         : needsServiceChoice(adoption)
@@ -174,7 +180,7 @@ export function BriefView({
     <WorkspaceStage layout={requestLeads ? "solo" : "split"} view="brief">
       <StageLead>
         <h1>{heading}</h1>
-        {requestLeads ? <><OriginalBrief brief={brief} />{requestStatus}</> : null}
+        {requestLeads ? <>{original}{requestStatus}</> : null}
         {requestLeads && adoption?.repository.class === "new" ? (
           <p className="stage-subtitle">The Architect adds the starter files after opening your request.</p>
         ) : null}
@@ -191,26 +197,24 @@ export function BriefView({
               <p>
                 Baseline tests now pass on commit <code>{currentCommitShort}</code>. Your original words and files stay saved while Highbay migrates the existing behavior first.
               </p>
-            ) : savedServiceSelector === undefined && savedStrategySelector === undefined ? (
+            ) : postMigrationReady ? (
               <p>
-                {postMigrationReady
-                  ? <>Migration and cleanup settled on commit <code>{currentCommitShort}</code>. Start designing your saved request now.</>
-                  : staleDelivery
-                    ? <>Start designing on commit <code>{currentCommitShort}</code> to check its baseline and notify the Architect.</>
-                    : read
-                      ? <>Start designing to confirm commit <code>{currentCommitShort}</code> for this request.</>
-                      : <>Start designing on commit <code>{currentCommitShort}</code> to run baseline checks and notify the Architect.</>}
+                {migration.migration_commit === undefined
+                  ? <>Tests passed on commit <code>{currentCommitShort}</code> with no service boundary exceptions left. Start designing your saved request now.</>
+                  : <>Migration and cleanup settled on commit <code>{currentCommitShort}</code>. Start designing your saved request now.</>}
+              </p>
+            ) : adoption?.next_action === "run_baseline" && savedServiceSelector === undefined && savedStrategySelector === undefined ? (
+              <p>
+                Start designing on commit <code>{currentCommitShort}</code> to run baseline checks and notify the Architect.
               </p>
             ) : null}
             {savedStrategySelector}
             {savedServiceSelector}
-            <Button
-              variant="primary"
-              disabled={disabled || startingSaved}
-              onClick={onStartSaved}
-            >
-              {startingSaved ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
-            </Button>
+            {importReview ?? (
+              <Button variant="primary" disabled={disabled || startingSaved} onClick={onStartSaved}>
+                {startingSaved ? (migrationRestart ? "Restarting…" : "Starting…") : startSavedLabel}
+              </Button>
+            )}
             {startSavedMessage !== null ? <p className="workspace-error" role="alert">{startSavedMessage}</p> : null}
           </div>
         ) : null}
@@ -279,7 +283,7 @@ export function BriefView({
       </StageLead>
       {requestLeads ? null : (
         <StageRail title="Your request" label="Submitted request">
-          <OriginalBrief brief={brief} />
+          {original}
           {requestStatus}
         </StageRail>
       )}
@@ -288,8 +292,9 @@ export function BriefView({
 }
 
 // OriginalBrief keeps the submitted words and files available while the design changes around them.
-export function OriginalBrief({ brief }: { brief: SubmittedBrief }) {
+export function OriginalBrief({ brief, stale }: { brief: SubmittedBrief; stale?: boolean }) {
   const delivery = brief.delivery;
+  const kept = stale ? undefined : delivery?.kept_service_imports;
   return (
     <section className="brief-original" aria-label="Submitted request">
       <p>{brief.brief}</p>
@@ -306,6 +311,7 @@ export function OriginalBrief({ brief }: { brief: SubmittedBrief }) {
         <div className="brief-scope">
           <span>Commit <code>{shortCommit(delivery.commit)}</code></span>
           {delivery.strategy === "migrate_first" ? <span>Migrate first</span> : null}
+          {kept === undefined ? null : <span>{kept} boundary {kept === 1 ? "exception" : "exceptions"} kept at start</span>}
           {delivery.service?.type === "existing" ? (
             <span>Adopting <code>{delivery.service.value.package_dir}</code></span>
           ) : delivery.service?.type === "new_service" ? (

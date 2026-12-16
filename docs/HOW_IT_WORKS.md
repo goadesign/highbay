@@ -102,7 +102,14 @@ observed repository class, module path, commit, and any readiness findings:
   separate migration preserving existing behavior on the Golden Path
   (if a baseline test repair lands a newer passing commit on that branch before
   the migration opens, Discover offers **Restart migration** on the new commit
-  while keeping your request queued).
+  while keeping your request queued). If the baseline finds Go files that no
+  service in your design owns, the migration waits: your request stays saved,
+  and Discover shows those files with **Leave existing as is and start
+  design**. Giving each file a service and committing makes the migration
+  possible again. On a Golden Path project, a newer passing commit with no
+  service boundary exceptions left needs no migration: Discover shows **Ready
+  for feature**, and **Start designing** sends the same saved request to the
+  Architect on that commit.
   Once that migration merges onto your branch, Discover lets you either **Clean
   up legacy code** in an isolated worktree (retiring only pre-migration files
   outside protected Golden Path paths, root `.gitignore`, and `LICENSE*`,
@@ -135,11 +142,35 @@ observed repository class, module path, commit, and any readiness findings:
   If a repair check stops during testing, Discover shows the package failures
   Go confirmed and keeps the saved output. Approval stays unavailable until
   both checks finish.
+- **Service boundary exceptions:** When baseline tests or an approved test
+  repair pass on a commit whose committed `gen/highbay_imports.json` reports
+  existing service-source violations, Discover pauses before waking the
+  Architect and shows **Service boundary exceptions** (**Review boundaries** on
+  a draft, or **Review existing service boundaries** on an already saved
+  request). Each policy group shows how many findings matched alongside the
+  first affected file and detail. Select **View all _N_ exceptions** (**View 1
+  exception** for a single finding, or **View check output**) to read every
+  `Service import` line recorded ahead of the Go test logs, or **See which
+  policies Highbay enforces** to open
+  [Policies Highbay enforces](POLICIES.md#service-imports-and-clients). Choose
+  **Migrate boundaries first** to keep your feature request queued while the
+  Architect opens a separate migration change for your review. Discover offers
+  it only when every finding is in a file a designed service owns; otherwise it
+  says how many files no service owns and how to make a migration possible. Or
+  choose **Leave existing as is and start design** to keep only those exact reviewed
+  service-source occurrences (`N boundary exceptions kept` on **Your request**)
+  while Highbay blocks new or moved imports, edits to files refused as a whole
+  by location, and client signature, external mock, missing-client, or local
+  `replace` violations. A build cannot bring back an import missing from its
+  starting commit. Fresh projects and repositories without a
+  committed `gen/highbay_imports.json` always run strict checks with no
+  exceptions. If the repository moves to a new commit before the first
+  proposal, reopen the request in Discover to check and confirm the new commit.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
 saves your request and returns the current setup state. Finish any baseline
-check or service selection in Discover before the Architect saves its first
-proposal.
+check, boundary review, or service selection in Discover before the Architect
+saves its first proposal.
 
 Before starting, **Design agents** shows the coding client, model, and effort for
 the Architect and Skeptic. The Architect starts when needed after the request

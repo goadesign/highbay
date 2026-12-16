@@ -35,8 +35,15 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(node, "main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
 	require.NoError(t, os.Mkdir(filepath.Join(repo, "sibling"), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "sibling", "go.mod"), []byte("module example.com/sibling\n"), 0o600))
+	const shopFile = "services/shop/shop.go"
+	writeWorkspaceFiles(t, node, map[string]string{
+		"gen/highbay_imports.json": shopInventoryFixture,
+		shopFile:                   "package shop\nimport _ \"example.com/backend/shared\"\n",
+		"shared/state.go":          "package shared\nvar Enabled bool\n",
+	})
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
-	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/main.go", "sibling/go.mod")
+	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/main.go", "sibling/go.mod",
+		"backend/gen/highbay_imports.json", "backend/"+shopFile, "backend/shared/state.go")
 	adoptionTestGit(t, repo, "commit", "-m", "Existing modules")
 
 	team := testTeamBinding()
@@ -136,6 +143,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.Equal(t, "passed", after.Adoption.Baseline.State)
 	assert.Equal(t, base, after.Adoption.Baseline.Commit)
 	assert.NotEqual(t, base, *after.Adoption.Repository.Commit)
+	assert.Nil(t, after.Adoption.ServiceImports, "the previous commit cannot grant permission")
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), after.Adoption.NextAction, "the previous commit's pass does not count")
 	require.ErrorContains(t, cp.SendBriefToArchitect(user, input), "finish repository setup")
 	current := *after.Adoption.Repository.Commit
@@ -202,20 +210,130 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	})
 	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "finish repository setup")
 	require.NoError(t, os.Remove(draftInput))
-	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "choose the service")
-	accepted, err := reopened.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+	review, err := reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), review.Adoption.NextAction)
+	require.NotNil(t, review.Adoption.ServiceImports)
+	require.Len(t, review.Adoption.ServiceImports.Groups, 1)
+	assert.Equal(t, shopFile, review.Adoption.ServiceImports.Groups[0].File)
+	assert.Contains(t, review.Adoption.ServiceImports.Groups[0].Detail, "example.com/backend/shared")
+	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "finish repository setup")
+	choice := &genhighbay.StartSavedRepositoryBriefPayload{
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		ChangeID: brief.ChangeID, Commit: current,
 		Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
-	})
+	}
+	_, err = reopened.StartSavedRepositoryBrief(user, choice)
+	require.ErrorContains(t, err, "review the existing service imports")
+	choice.Strategy = new(genhighbay.RepositoryStrategy("leave_as_is"))
+	accepted, err := reopened.StartSavedRepositoryBrief(user, choice)
 	require.NoError(t, err)
 	assert.Equal(t, brief.Attachments, accepted.Attachments)
+	require.NotNil(t, accepted.Delivery)
+	assert.Equal(t, new(review.Adoption.ServiceImports.Total), accepted.Delivery.KeptServiceImports)
 	reopened.work.wait(checkWork)
 	fixture := team.Service.(*teamServiceFixture)
 	fixture.mu.Lock()
 	wakes := slicesCount(fixture.calls, "wake:"+brief.ChangeID)
 	fixture.mu.Unlock()
 	assert.Equal(t, 1, wakes)
+
+	// Another tab must not replace the decision for this same checked commit.
+	another := &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "ae122284-039d-4a4e-ab01-8a30d386c318", Commit: current,
+		Brief: "Add an inventory report.", Service: choice.Service,
+		Strategy: new(genhighbay.RepositoryStrategy("migrate_first")),
+	}
+	_, err = reopened.StartRepositoryBrief(user, another)
+	require.ErrorContains(t, err, "already reviewed")
+	another.Strategy = nil
+	followup, err := reopened.StartRepositoryBrief(user, another)
+	require.NoError(t, err)
+	require.NotNil(t, followup.Delivery)
+	assert.Nil(t, followup.Delivery.KeptServiceImports)
+	reopened.work.wait(checkWork)
+	require.NoError(t, reopened.Close())
+	resumedPlane := newControlPlane(t, opts)
+	original, err := resumedPlane.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, original.Delivery)
+	assert.Equal(t, current, original.Delivery.Commit)
+	assert.Equal(t, new(1), original.Delivery.KeptServiceImports)
+	known, err := resumedPlane.approvedServiceImports(user, repo, "backend", string(current))
+	require.NoError(t, err)
+	require.Len(t, known, 1)
+	assert.Equal(t, "example.com/backend/shared", known[0].Imported)
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", string(base))
+	require.NoError(t, err)
+	assert.Empty(t, known, "an older branch cannot inherit a later decision")
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: "package shop\n"})
+	adoptionTestGit(t, repo, "commit", "-m", "Remove the direct import", "--", "backend/"+shopFile)
+	clean := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", clean)
+	require.NoError(t, err)
+	assert.Empty(t, known, "a removed import must stay removed")
+
+	// Restoring the reviewed bytes does not bring the approval back.
+	const reviewedShop = "package shop\nimport _ \"example.com/backend/shared\"\n"
+	reviewedBlob := adoptionTestGit(t, repo, "rev-parse", string(current)+":backend/"+shopFile)
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: reviewedShop})
+	adoptionTestGit(t, repo, "commit", "-m", "Restore the direct import", "--", "backend/"+shopFile)
+	restored := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	require.Equal(t, reviewedBlob, adoptionTestGit(t, repo, "rev-parse", restored+":backend/"+shopFile))
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", restored)
+	require.NoError(t, err)
+	assert.Empty(t, known, "a restored import is new even with the reviewed bytes")
+
+	// A side branch that removed and restored the import ends the approval
+	// once merged, even though the merge leaves the reviewed bytes in place.
+	unrelated := func(branch, name string) {
+		adoptionTestGit(t, repo, "switch", "-c", branch, string(current))
+		writeWorkspaceFiles(t, node, map[string]string{name: "notes\n"})
+		adoptionTestGit(t, repo, "add", "backend/"+name)
+		adoptionTestGit(t, repo, "commit", "-m", "Add "+name)
+	}
+	adoptionTestGit(t, repo, "switch", "-c", "side", string(current))
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: "package shop\n"})
+	adoptionTestGit(t, repo, "commit", "-m", "Remove on a side branch", "--", "backend/"+shopFile)
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: reviewedShop})
+	adoptionTestGit(t, repo, "commit", "-m", "Restore on a side branch", "--", "backend/"+shopFile)
+	unrelated("mainline", "docs/mainline.md")
+	adoptionTestGit(t, repo, "merge", "--no-ff", "-m", "Merge the side branch", "side")
+	merged := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	require.Equal(t, reviewedBlob, adoptionTestGit(t, repo, "rev-parse", merged+":backend/"+shopFile))
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", merged)
+	require.NoError(t, err)
+	assert.Empty(t, known, "a removal on a merged side branch ends the approval")
+
+	// A merge with no removal on either line keeps the reviewed occurrence.
+	unrelated("quiet-side", "docs/side.md")
+	unrelated("quiet-main", "docs/main.md")
+	adoptionTestGit(t, repo, "merge", "--no-ff", "-m", "Merge the quiet side", "quiet-side")
+	quiet := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", quiet)
+	require.NoError(t, err)
+	require.Len(t, known, 1)
+	assert.Equal(t, "example.com/backend/shared", known[0].Imported)
+
+	// A version whose header does not parse cannot prove the import survived
+	// it. The valid file after it gets the strict check, not an error.
+	adoptionTestGit(t, repo, "switch", "-c", "broken-header", string(current))
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: "package shop\nimport _ \"example.com/backend/shared\"\nimport (\n"})
+	adoptionTestGit(t, repo, "commit", "-m", "Break the import header", "--", "backend/"+shopFile)
+	writeWorkspaceFiles(t, node, map[string]string{shopFile: reviewedShop})
+	adoptionTestGit(t, repo, "commit", "-m", "Repair the import header", "--", "backend/"+shopFile)
+	repaired := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", repaired)
+	require.NoError(t, err)
+	assert.Empty(t, known, "an occurrence a broken version cannot show is not kept")
+
+	// Missing evidence grants no exceptions instead of failing every check.
+	reviewedAdoption, err := resumedPlane.cards.loadAdoption()
+	require.NoError(t, err)
+	require.NoError(t, os.Remove(filepath.Join(resumedPlane.checkWorkDir, reviewedAdoption.Baseline.OpID, serviceImportsFile)))
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", string(current))
+	require.NoError(t, err)
+	assert.Empty(t, known)
 }
 
 // TestIntentAndDamagedCardsLeaveRepositorySetupAvailable checks that an old

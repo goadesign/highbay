@@ -296,7 +296,7 @@ func (c *ControlPlane) applyTestRepair(
 		return testRepairRecord{}, err
 	}
 	c.mu.Lock()
-	err = c.cards.saveAdoption(savedAdoption{
+	err = c.saveCheckedAdoption(savedAdoption{
 		BaselineTarget: target,
 		Baseline: &genhighbay.BaselineCheck{
 			OpID: repair.Candidate.CandidateCheck.OpID, Commit: commit, ModulePath: target.Module, State: "passed",

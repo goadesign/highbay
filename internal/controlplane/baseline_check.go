@@ -5,6 +5,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -73,6 +74,12 @@ func (c *ControlPlane) runBaselineCheck(
 	}
 	state := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
 	if saved.BaselineTarget == target && state.Baseline != nil {
+		if saved.needsImportScan() {
+			if err := c.saveCheckedAdoption(saved); err != nil {
+				return nil, err
+			}
+			c.work.start(checkWork, func() { c.notifyQueuedBriefs(c.serverCtx, commit) })
+		}
 		switch state.Baseline.State {
 		case "running", "passed", "tests_failed":
 			return state.Baseline, nil
@@ -90,8 +97,7 @@ func (c *ControlPlane) runBaselineCheck(
 	result := genhighbay.BaselineCheck{
 		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "running",
 	}
-	saved.Baseline, saved.BaselineTarget = &result, target
-	if err := c.cards.saveAdoption(saved); err != nil {
+	if err := c.cards.saveAdoption(savedAdoption{Baseline: &result, BaselineTarget: target}); err != nil {
 		return nil, err
 	}
 	c.activeAdoptionBaseline = result.OpID
@@ -142,22 +148,39 @@ func (c *ControlPlane) saveBaselineOutcome(accepted genhighbay.BaselineCheck, ou
 	}
 	accepted.State, accepted.Message = outcome.State, &outcome.Message
 	saved.Baseline = &accepted
-	return c.cards.saveAdoption(saved)
+	return c.saveCheckedAdoption(saved)
 }
 
 // runBaselineHelper opens a detached snapshot rooted at the selected module.
-// The helper owns all container and operation cleanup after it starts.
+// The helper owns all container and operation cleanup after it starts. The
+// service import scan reads the sealed snapshot first, so its findings precede
+// the Go logs. A file it cannot parse leaves Go's verdict in place, and a
+// passing verdict without complete import evidence is not a pass.
 func (c *ControlPlane) runBaselineHelper(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
 ) (*baselineOutcome, error) {
+	var unparsable error
 	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot string) (map[string]checkToolSource, error) {
 		commit := string(accepted.Commit)
 		if err := exportBaselineModule(ctx, repo, prefix, commit, snapshot); err != nil {
 			return nil, err
 		}
+		var err error
+		if unparsable, err = captureServiceImports(ctx, snapshot, filepath.Dir(snapshot)); err != nil {
+			return nil, err
+		}
 		return committedCheckToolSetup(ctx, repo, prefix, commit)
 	})
+	if err == nil && unparsable != nil && result.Baseline != nil && result.Baseline.State == "passed" {
+		return nil, incompleteImportReview(unparsable)
+	}
 	return result.Baseline, err
+}
+
+// incompleteImportReview refuses to count tests that passed while a Go file
+// the service import scan could not parse kept its imports unchecked.
+func incompleteImportReview(unparsable error) error {
+	return fmt.Errorf("the tests passed, but Highbay could not check this commit's service imports: %w", unparsable)
 }
 
 // runExportedModuleCheck lends one private immutable check snapshot to the
@@ -211,6 +234,9 @@ func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, 
 	}
 	if !slices.Contains(op.copy.modules, ".") {
 		return nil, op.finish(errors.New("the selected committed snapshot has no root Go module"))
+	}
+	if err := op.reportServiceImports(); err != nil {
+		return nil, op.finish(err)
 	}
 	setup, ok, err := op.downloadModuleManifest(ctx, ".")
 	if err != nil {

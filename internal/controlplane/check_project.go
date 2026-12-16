@@ -104,6 +104,9 @@ type (
 		studioBaseModules []string
 		// studioReplacementPackages names the changed packages tested from root.
 		studioReplacementPackages []importguard.ReplacementPackage
+		// studioKnownImports are the approved service-source issues serve read
+		// for the build's starting project commit; nil reports every finding.
+		studioKnownImports []importguard.SourceIssue
 		// studioPathRefusal names an edit the slice cannot make.
 		studioPathRefusal string
 		// engine is the operation's resolved local Docker engine.
@@ -724,7 +727,7 @@ func removeOperationScratch(dir string) error {
 	}
 	var errs []error
 	for _, e := range entries {
-		if slices.Contains([]string{outputFile, outputMetaFile, ownerFile, testRepairDiffFile}, e.Name()) {
+		if slices.Contains([]string{outputFile, outputMetaFile, ownerFile, testRepairDiffFile, serviceImportsFile, importReportFile}, e.Name()) {
 			continue
 		}
 		p := filepath.Join(dir, e.Name())

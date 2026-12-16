@@ -142,6 +142,12 @@ export function migrationStatusSummary(
         badgeLabel: "Needs retry",
         detail: `Highbay could not confirm that the Architect received the migration notice for commit ${startShort}. Retry notifying the Architect to continue.`,
       };
+    case "unowned_files":
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Files need a service",
+        detail: "Tests passed, but some Go files are outside every service in your design, so the migration can't start. Your request stays saved. Give each file a service or delete it, then commit, or leave the existing exceptions as is.",
+      };
     case "restart":
       return {
         badgeVariant: "accent",
@@ -171,6 +177,13 @@ export function migrationStatusSummary(
           : "Your repository checkout moved away from the commit recorded for this migration.",
       };
     case "ready":
+      if (migration.migration_commit === undefined) {
+        return {
+          badgeVariant: "success",
+          badgeLabel: "Ready for feature",
+          detail: `Tests passed on commit ${featureShort ?? migration.target_branch} with no service boundary exceptions left, so no migration is needed. Start designing your saved feature request now.`,
+        };
+      }
       return {
         badgeVariant: "success",
         badgeLabel: "Ready for feature",
@@ -318,7 +331,9 @@ export function migrationHeadingForBrief(
   baselineFailed = false,
 ): string {
   if (action === "start" && migration.state === "ready") {
-    return "Migration finished — ready to start your request";
+    return migration.migration_commit === undefined
+      ? "No migration needed — ready to start your request"
+      : "Migration finished — ready to start your request";
   }
   if (action === "start" && migration.state === "restart") {
     return "Restart migration on the passing commit";
@@ -334,6 +349,8 @@ export function migrationHeadingForBrief(
       return "Could not confirm migration delivery to the Architect";
     case "restart":
       return "Restart migration on the passing commit";
+    case "unowned_files":
+      return "Give every Go file a service before migrating";
     case "designing":
       return "Migrating existing system to Golden Path first";
     case "checkout_changed":
@@ -355,7 +372,9 @@ export function migrationHeadingForBrief(
       return "Migration landed — review legacy cleanup before starting";
     }
     case "ready":
-      return "Migration finished — ready to start your request";
+      return migration.migration_commit === undefined
+        ? "No migration needed — ready to start your request"
+        : "Migration finished — ready to start your request";
   }
 }
 
@@ -377,6 +396,8 @@ export function migrationRowLabel(
       return "Starting migration";
     case "restart":
       return "Restart migration";
+    case "unowned_files":
+      return "Files need a service";
     case "designing":
       return "Migrating first";
     case "checkout_changed":

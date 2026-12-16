@@ -116,6 +116,10 @@ type (
 		StudioBaseModules []string `json:"studio_base_modules,omitempty"`
 		// StudioReplacementPackages names changed packages tested from the root.
 		StudioReplacementPackages []importguard.ReplacementPackage `json:"studio_replacement_packages,omitempty"`
+		// StudioKnownImports lists the service-source issues the owner approved
+		// for the build's starting project commit. serve reads them; the
+		// checked tree never supplies them. Empty keeps every finding.
+		StudioKnownImports []importguard.SourceIssue `json:"studio_known_imports,omitempty"`
 		// StudioPathRefusal names an edit the slice cannot make.
 		StudioPathRefusal string `json:"studio_path_refusal,omitempty"`
 		// TraceContext carries the W3C trace context of serve's request span,
@@ -375,6 +379,7 @@ func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerR
 		studioBaseGoMod:           spec.StudioBaseGoMod,
 		studioBaseModules:         spec.StudioBaseModules,
 		studioReplacementPackages: spec.StudioReplacementPackages,
+		studioKnownImports:        spec.StudioKnownImports,
 		studioPathRefusal:         spec.StudioPathRefusal,
 	}
 	return op, os.NewFile(checkHelperDirFD, spec.Dir), nil
@@ -562,6 +567,7 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	}
 	var sliceSnap *studioSliceCheckSnapshot
 	var inventoryBytes []byte
+	var knownImports []importguard.SourceIssue
 	if tool == checkToolProject && ready.sliceServiceKey != "" {
 		sliceSnap, err = c.prepareStudioSliceCheckSnapshot(ctx, ready)
 		if err != nil {
@@ -575,6 +581,14 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 			}()
 		}
 		inventoryBytes = sliceSnap.importInventory
+		// Only the saved target can identify approved imports or another
+		// Builder's migration work. The checked copy never supplies either.
+		knownImports, err = c.sliceServiceImports(
+			ctx, ready.repo, sliceSnap.prefix, ready.build.file.sliceCheckTarget(), ready.sliceServiceKey,
+		)
+		if err != nil {
+			return checkHelperResult{}, err
+		}
 	} else if ready.sliceServiceKey != "" {
 		_, prefix, err := resolveStarterRepo(ctx, wsDir)
 		if err != nil {
@@ -624,6 +638,7 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 		StoredEvaluator:       c.storedEvaluator(),
 		SliceServiceKey:       ready.sliceServiceKey,
 		StudioImportInventory: inventoryBytes,
+		StudioKnownImports:    knownImports,
 		TraceContext:          map[string]string{},
 	}
 	if sliceSnap != nil {
@@ -792,6 +807,8 @@ func (s checkHelperSpec) validate() error {
 		return fmt.Errorf("check helper timeout %s must be positive", s.CheckTimeout)
 	case s.SliceServiceKey != "" && len(s.StudioImportInventory) == 0:
 		return errors.New("Studio slice check helper requires the base import inventory")
+	case s.SliceServiceKey == "" && len(s.StudioKnownImports) > 0:
+		return errors.New("approved service imports apply only to a Studio slice check")
 	case s.Tool == checkToolProject && s.SliceServiceKey != "" && len(s.StudioBaseGoMod) == 0:
 		return errors.New("Studio slice check helper requires the base go.mod")
 	case s.RepairModule != "" && (s.Tool != checkToolRepair || s.RepairModule != repairCandidateModule):

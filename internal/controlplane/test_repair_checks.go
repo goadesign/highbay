@@ -58,6 +58,9 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 			}
 		}
 	}()
+	// The candidate's import evidence belongs to its own operation. As for a
+	// baseline, a file the scan cannot parse fails only a passing verdict.
+	var unparsable error
 	check, image := c.runRepairVerdict(ctx, checkID, func(work context.Context) (checkHelperResult, error) {
 		var err error
 		proofLock, err = lockNewOperationDir(proofOp.dir)
@@ -78,6 +81,9 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 		if err := captureRepositoryDiff(work, repair.Repo, string(repair.Target.Commit), string(repair.Candidate.Commit), op.dir); err != nil {
 			return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
 		}
+		if unparsable, err = captureServiceImports(work, filepath.Join(root, repairCandidateModule), op.dir); err != nil {
+			return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
+		}
 		if verifyDesign != nil {
 			if err := verifyDesign(work, filepath.Join(root, repairCandidateModule)); err != nil {
 				return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
@@ -91,6 +97,9 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 		return c.runBoundModuleCheck(work, op, checkToolRepair, lock,
 			exportedModuleSnapshot{root: root, repairModule: repairCandidateModule, toolSetup: toolSetup})
 	})
+	if unparsable != nil && check.State == "passed" {
+		check = repairSetupFailure(checkID, validText([]byte(clipText(incompleteImportReview(unparsable).Error(), 1500))))
+	}
 	candidate.CandidateCheck = check
 	if check.State != "passed" {
 		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
@@ -384,6 +393,8 @@ func (op *checkOperation) checkRepair(
 		if err != nil {
 			return repairSetupFailure(op.id, "Highbay could not identify the starting commit's original test packages."), op.finish(err)
 		}
+	} else if err := op.reportServiceImports(); err != nil {
+		return nil, op.finish(err)
 	}
 	if !slices.Contains(op.copy.modules, module) {
 		return nil, op.finish(errors.New("the repair snapshot has no selected Go module"))

@@ -485,13 +485,18 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	// Resolve and test each transplant before taking the state lock for Git
 	// publication. The user can drop the build during these checks.
 	transplanted := make(map[string]transplantedSliceOutcome)
+	next := current.sliceCheckTarget()
+	next.BaseCommit = nextBaseCommit
+	if pending.Target != nil {
+		next.buildTarget = *pending.Target
+	}
 	for _, sl := range current.Slices {
 		if err := ctx.Err(); err != nil {
 			return "", false, err
 		}
 		if sl.State == "checked" {
 			transplanted[sl.ServiceKey] = c.transplantAndRecheckSlice(
-				ctx, repo, prefix, nextGen, prevBaseCommit, nextBaseCommit, sl, current.DesignDeps,
+				ctx, repo, prefix, next, nextGen, prevBaseCommit, sl, current.DesignDeps,
 			)
 		}
 	}
@@ -603,17 +608,20 @@ func (c *ControlPlane) stopDependencyTarget(id, step string, failure error) erro
 }
 
 // verifyExportedSliceTest exports sliceCommit into a scratch tree and runs the
-// containerized check helper scoped to serviceKey (with baseCommit's immutable
-// import inventory and go.mod) so transplanted checked slices pass both
-// importguard and containerized tests under the new base generation.
+// containerized check helper scoped to serviceKey with the new target's import
+// inventory, go.mod and assignments. A previous check cannot waive a new issue.
 func (c *ControlPlane) verifyExportedSliceTest(
-	ctx context.Context, repo, prefix, baseCommit, sliceCommit, serviceKey string,
+	ctx context.Context, repo, prefix string, next buildTargetTransition, sliceCommit, serviceKey string,
 	changed []string,
 ) (retErr error) {
 	if c.checker == nil || c.checkWorkDir == "" {
 		return errors.New("check_project is not configured on this server")
 	}
-	invBytes, goModBytes, baseModules, _, err := readStudioBaseCheckInputs(ctx, repo, prefix, baseCommit, serviceKey)
+	invBytes, goModBytes, baseModules, _, err := readStudioBaseCheckInputs(ctx, repo, prefix, next.BaseCommit, serviceKey)
+	if err != nil {
+		return err
+	}
+	knownImports, err := c.sliceServiceImports(ctx, repo, prefix, next, serviceKey)
 	if err != nil {
 		return err
 	}
@@ -670,6 +678,7 @@ func (c *ControlPlane) verifyExportedSliceTest(
 		StudioBaseGoMod:           goModBytes,
 		StudioBaseModules:         baseModules,
 		StudioReplacementPackages: replacementPackages,
+		StudioKnownImports:        knownImports,
 		TraceContext:              map[string]string{},
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))

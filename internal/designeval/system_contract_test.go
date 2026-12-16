@@ -264,6 +264,6 @@ func TestAuthoredServiceChanges(t *testing.T) {
 	}, changes,
 		"a service design change wins over its specification-only change; shared and unknown paths attribute nowhere")
 	assert.Equal(t, []ServiceChange{
-		{ServiceKey: "correlator", SpecificationOnly: true},
+		{ServiceKey: "correlator", CanReuseFlow: true},
 	}, AuthoredServiceChanges([]string{"correlator"}, []string{"docs/design/correlator.md"}))
 }

@@ -127,9 +127,10 @@ export interface BriefAttachmentInfo {
 
 export interface BriefDelivery {
   commit: string;
+  kept_service_imports?: number;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   state: "queued" | "sending" | "sent" | "retry";
-  strategy?: "adopt_with_request" | "migrate_first";
+  strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
 }
 
 export interface BriefDesignDirection {
@@ -650,6 +651,8 @@ export interface MergedChange {
   target_id: string;
 }
 
+export type MigrationAvailable = Record<string, never>;
+
 export interface ModelConfig {
   gateway_addr?: string;
   model_name?: string;
@@ -865,7 +868,7 @@ export interface RepositoryMigration {
   migration_change_id?: string;
   migration_commit?: string;
   starting_commit: string;
-  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "restart" | "designing" | "cleanup" | "checkout_changed" | "ready";
+  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "restart" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "ready";
   target_branch: string;
 }
 
@@ -952,6 +955,24 @@ export interface ServerError {
   timeout: boolean;
 }
 
+export interface ServiceFilesWithoutOwner {
+  count: number;
+  file: string;
+}
+
+export interface ServiceImportGroup {
+  count: number;
+  detail: string;
+  file: string;
+  policy: string;
+}
+
+export interface ServiceImportReview {
+  groups: ServiceImportGroup[];
+  migration: ({ "type": "available"; "value": MigrationAvailable } | { "type": "unowned_files"; "value": ServiceFilesWithoutOwner });
+  total: number;
+}
+
 export interface ServiceLaunch {
   args: StartupValue[];
   env: Record<string, StartupValue>;
@@ -1030,14 +1051,14 @@ export interface StartRepositoryBriefRequestBody {
   commit: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   skeptic_choice?: RoleAgentChoice;
-  strategy?: "adopt_with_request" | "migrate_first";
+  strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
   submission_key: string;
 }
 
 export interface StartSavedRepositoryBriefRequestBody {
   commit: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
-  strategy?: "adopt_with_request" | "migrate_first";
+  strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
 }
 
 export interface StartTeamRoleRequestBody {
@@ -1914,8 +1935,9 @@ export interface WorkspaceActivityWork {
 
 export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
-  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "send_request";
+  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "review_service_imports" | "send_request";
   repository: RepositoryInspection;
+  service_imports?: ServiceImportReview;
 }
 
 export interface WorkspaceAgentActivity {
@@ -3723,6 +3745,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "commit": {
         "type": "string"
       },
+      "kept_service_imports": {
+        "type": "integer",
+        "minimum": 1
+      },
       "service": {
         "type": "object",
         "anyOf": [
@@ -3779,7 +3805,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "adopt_with_request",
-          "migrate_first"
+          "migrate_first",
+          "leave_as_is"
         ]
       }
     },
@@ -7395,6 +7422,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "MigrationAvailable": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "ModelConfig": {
     "type": "object",
     "properties": {
@@ -8430,6 +8461,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "waiting_for_architect",
           "retry_architect",
           "restart",
+          "unowned_files",
           "designing",
           "cleanup",
           "checkout_changed",
@@ -8845,6 +8877,112 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "timeout": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceFilesWithoutOwner": {
+    "type": "object",
+    "required": [
+      "count",
+      "file"
+    ],
+    "properties": {
+      "count": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "file": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceImportGroup": {
+    "type": "object",
+    "required": [
+      "policy",
+      "count",
+      "file",
+      "detail"
+    ],
+    "properties": {
+      "count": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "detail": {
+        "type": "string"
+      },
+      "file": {
+        "type": "string"
+      },
+      "policy": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceImportReview": {
+    "type": "object",
+    "required": [
+      "total",
+      "groups",
+      "migration"
+    ],
+    "properties": {
+      "groups": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ServiceImportGroup"
+        }
+      },
+      "migration": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "available"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/MigrationAvailable"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unowned_files"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ServiceFilesWithoutOwner"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 1
       }
     },
     "additionalProperties": false
@@ -9337,7 +9475,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "adopt_with_request",
-          "migrate_first"
+          "migrate_first",
+          "leave_as_is"
         ]
       },
       "submission_key": {
@@ -9403,7 +9542,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "adopt_with_request",
-          "migrate_first"
+          "migrate_first",
+          "leave_as_is"
         ]
       }
     },
@@ -14388,11 +14528,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "wait_for_baseline",
           "fix_tests",
           "prepare_dependency_update",
+          "review_service_imports",
           "send_request"
         ]
       },
       "repository": {
         "$ref": "#/$defs/RepositoryInspection"
+      },
+      "service_imports": {
+        "$ref": "#/$defs/ServiceImportReview"
       }
     },
     "additionalProperties": false
