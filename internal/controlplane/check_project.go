@@ -691,7 +691,7 @@ func removeOperationScratch(dir string) error {
 	}
 	var errs []error
 	for _, e := range entries {
-		if slices.Contains([]string{outputFile, outputMetaFile, ownerFile, testRepairDiffFile}, e.Name()) {
+		if slices.Contains([]string{outputFile, outputMetaFile, ownerFile, testRepairDiffFile, serviceImportsFile}, e.Name()) {
 			continue
 		}
 		p := filepath.Join(dir, e.Name())

@@ -89,6 +89,9 @@ func (c *ControlPlane) runRepairCheck(
 		if err := exportBaselineModule(work, repair.Repo, repair.Prefix, string(repair.Candidate.Commit), destination); err != nil {
 			return err
 		}
+		if err := captureServiceImports(work, destination); err != nil {
+			return err
+		}
 		if verify != nil {
 			return verify(work, destination)
 		}
@@ -309,6 +312,8 @@ func (op *checkOperation) checkRepair(ctx context.Context, original bool) (*genh
 		if err != nil {
 			return repairSetupFailure(op.id, "Highbay could not identify the starting commit's original test packages."), op.finish(err)
 		}
+	} else if err := op.reportServiceImports(); err != nil {
+		return nil, op.finish(err)
 	}
 	if !slices.Contains(op.copy.modules, module) {
 		return nil, op.finish(errors.New("the repair snapshot has no selected Go module"))

@@ -140,7 +140,10 @@ func (c *ControlPlane) runBaselineHelper(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
 ) (*baselineOutcome, error) {
 	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot string) error {
-		return exportBaselineModule(ctx, repo, prefix, string(accepted.Commit), snapshot)
+		if err := exportBaselineModule(ctx, repo, prefix, string(accepted.Commit), snapshot); err != nil {
+			return err
+		}
+		return captureServiceImports(ctx, snapshot)
 	})
 	return result.Baseline, err
 }
@@ -186,6 +189,9 @@ func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, 
 	}
 	if !slices.Contains(op.copy.modules, ".") {
 		return nil, op.finish(errors.New("the selected committed snapshot has no root Go module"))
+	}
+	if err := op.reportServiceImports(); err != nil {
+		return nil, op.finish(err)
 	}
 	setup, ok, err := op.downloadModuleManifest(ctx, ".")
 	if err != nil {
