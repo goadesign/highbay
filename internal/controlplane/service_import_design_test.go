@@ -41,9 +41,13 @@ func init() {
 `, first, sensitive, completed)
 	const source = "services/legacy/handler_test.go"
 	files[source] = "package legacy\n"
+	// A design directory remains design source even when no service implements
+	// its runtime in that folder. Only the unowned runtime file needs review.
+	files["services/legacy/design/notes.go"] = "package design\n"
 	writeWorkspaceFiles(t, repo, files)
 	require.NoError(t, initCommittedFixtureGit(repo))
 	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	assert.Empty(t, adoptionTestGit(t, repo, "log", "--all", "--format=%H", "--", importguard.InventoryPath))
 	team := testTeamBinding()
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
@@ -185,4 +189,9 @@ func init() {
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
 	assert.Equal(t, 1, slicesCount(teamCalls.calls, "wake:"+brief.ChangeID))
+	approved, err := cp.approvedServiceImports(user, repo, "", string(commit))
+	require.NoError(t, err, "review evidence carries into Build without a committed inventory")
+	require.Len(t, approved, 1)
+	assert.Equal(t, source, approved[0].File)
+	assert.Equal(t, importguard.RuleUnknownService, approved[0].Rule)
 }

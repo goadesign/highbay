@@ -277,7 +277,10 @@ func messageText(
 	if err := validateMessageTarget(p, roles); err != nil {
 		return "", nil, err
 	}
-	body, mentions := resolveRoleMentions(p.Text, guide, skeptic, roles)
+	body, mentions, err := resolveRoleMentions(p.Text, guide, skeptic, roles)
+	if err != nil {
+		return "", nil, genhighbay.MakeUnprocessable(err)
+	}
 	var target string
 	switch p.To {
 	case "team":
@@ -321,113 +324,6 @@ func messageText(
 		return "", nil, genhighbay.MakeUnprocessable(errors.New("the message with its context is too long; shorten it and send it again"))
 	}
 	return message, mentions, nil
-}
-
-// resolveRoleMentions rewrites friendly role names in the user's text to the
-// exact handles Chorus wakes and returns the resolved recipients. Role names
-// use the active service bindings, while an explicit handle keeps its spelling.
-func resolveRoleMentions(text string, guide, skeptic teamRole, roles []teamRole) (string, []string) {
-	var rewritten strings.Builder
-	var mentions []string
-	last := 0
-	for at, end := range chorusMentionSpans(text) {
-		name := text[at+1 : end]
-		handle, extra := resolveRoleMention(name, text[end:], guide, skeptic, roles)
-		if handle == "" {
-			continue
-		}
-		rewrite := extra != 0 || !strings.EqualFold(name, handle)
-		if rewrite && at > 0 {
-			previous, _ := utf8.DecodeLastRuneInString(text[:at])
-			if unicode.IsLetter(previous) || unicode.IsNumber(previous) || unicode.IsMark(previous) {
-				continue
-			}
-		}
-		if !slices.Contains(mentions, handle) {
-			mentions = append(mentions, handle)
-		}
-		if !rewrite {
-			continue
-		}
-		rewritten.WriteString(text[last : at+1])
-		rewritten.WriteString(handle)
-		last = end + extra
-	}
-	if last == 0 {
-		return text, mentions
-	}
-	rewritten.WriteString(text[last:])
-	return rewritten.String(), mentions
-}
-
-// resolveRoleMention checks an exact handle before interpreting a role alias.
-// It returns how much of the suffix belongs to a service-scoped Builder name.
-func resolveRoleMention(name, suffix string, guide, skeptic teamRole, roles []teamRole) (string, int) {
-	alias := strings.ToLower(name)
-	for _, role := range roles {
-		if strings.EqualFold(role.Handle, name) {
-			return role.Handle, 0
-		}
-	}
-	switch alias {
-	case "all":
-		return "all", 0
-	case "architect", "guide":
-		return guide.Handle, 0
-	case "skeptic":
-		return skeptic.Handle, 0
-	case "tester", "test_writer":
-		for _, role := range roles {
-			if role.Role == "test_writer" {
-				return role.Handle, 0
-			}
-		}
-	}
-	if strings.EqualFold(guide.Handle, name) {
-		return guide.Handle, 0
-	}
-	if strings.EqualFold(skeptic.Handle, name) {
-		return skeptic.Handle, 0
-	}
-	if alias == "builder" || strings.HasPrefix(alias, "builder-") {
-		return resolveBuilderMention(alias, suffix, roles)
-	}
-	return "", 0
-}
-
-// resolveBuilderMention accepts a service key after a hyphen, in parentheses,
-// or after the middle dot used to display a Builder's slice. A bare name needs
-// one registered Builder. An unknown slice leaves the user's text unchanged.
-func resolveBuilderMention(alias, suffix string, roles []teamRole) (string, int) {
-	service, scoped := strings.CutPrefix(alias, "builder-")
-	extra := 0
-	if !scoped {
-		if trailing, ok := strings.CutPrefix(suffix, "("); ok {
-			key, _, closed := strings.Cut(trailing, ")")
-			if !closed {
-				return "", 0
-			}
-			service, scoped, extra = key, true, len(key)+2
-		} else if trailing, ok := strings.CutPrefix(suffix, " · "); ok {
-			end := 0
-			for end < len(trailing) && isChorusHandleChar(trailing[end]) {
-				end++
-			}
-			service, scoped, extra = trailing[:end], true, len(" · ")+end
-		}
-	}
-	if scoped && service == "" || !scoped && countRole(roles, "builder") != 1 {
-		return "", 0
-	}
-	if extra != 0 && extra < len(suffix) && isChorusHandleChar(suffix[extra]) {
-		return "", 0
-	}
-	for _, role := range roles {
-		if role.Role == "builder" && (!scoped || strings.EqualFold(role.ServiceKey, service)) {
-			return role.Handle, extra
-		}
-	}
-	return "", 0
 }
 
 // messageContext says, in Markdown the recipient can act on, what on the page

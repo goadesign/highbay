@@ -10229,25 +10229,20 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-shrink: 0;
     white-space: nowrap;
   }
-  .channel-compose-wrap {
-    position: relative;
-  }
   .channel-mention-menu {
-    position: absolute;
-    inset-block-end: calc(100% + 6px);
-    inset-inline-start: 0;
     z-index: 30;
     list-style: none;
     margin: 0;
     padding: 4px;
-    inline-size: min(340px, 100%);
-    max-block-size: 240px;
+    inline-size: min(340px, var(--radix-popover-trigger-width), var(--radix-popover-content-available-width));
+    max-block-size: min(240px, var(--radix-popover-content-available-height));
     overflow-y: auto;
+    overscroll-behavior-y: contain;
     border: 1px solid var(--border);
     border-radius: var(--r-md);
     background: var(--surface);
     box-shadow: var(--shadow-lg);
-    transform-origin: bottom left;
+    transform-origin: var(--radix-popover-content-transform-origin);
     animation: highbay-menu-in var(--dur-short) var(--ease-decel) both;
   }
   .channel-mention-option {
@@ -44570,6 +44565,31 @@ children
 ) })
 ] });
 }
+function EditorSuggestions({ open: open2, editor, onDismiss, list: list2, children }) {
+let portalContainer = useDialogPortalContainer() ?? editor.current?.ownerDocument.body;
+return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(dist_exports6.Root, { open: open2, onOpenChange: (next) => {
+next || onDismiss();
+}, children: [
+/* @__PURE__ */ (0, import_jsx_runtime26.jsx)(dist_exports6.Anchor, { asChild: !0, children }),
+open2 ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(dist_exports6.Portal, { container: portalContainer, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+dist_exports6.Content,
+{
+asChild: !0,
+side: "top",
+align: "start",
+sideOffset: 6,
+collisionPadding: 12,
+hideWhenDetached: !0,
+onOpenAutoFocus: (event) => event.preventDefault(),
+onCloseAutoFocus: (event) => event.preventDefault(),
+onInteractOutside: (event) => {
+event.target === editor.current && event.preventDefault();
+},
+children: list2
+}
+) }) : null
+] });
+}
 
 var import_react10 = __toESM(require_react());
 
@@ -44691,6 +44711,11 @@ return "".concat(ref.channel, ":").concat(ref.seq, ":").concat(ref.sent_at_ms);
 }
 function teamMessageRefMatches(message, ref) {
 return message.target === ref.channel && message.seq === ref.seq && message.sent_at_ms === ref.sent_at_ms;
+}
+function channelReplyName(messages, channel, seq, questions) {
+if (seq === void 0) return;
+let reply = messages.find((message) => message.target === channel && message.seq === seq);
+return reply === void 0 ? "an earlier message" : questions?.get(teamMessageRefKey(teamMessageToRef(reply)))?.askerName ?? formatMessageSender(reply);
 }
 function teamMessageToRef(message) {
 return { channel: message.target, seq: message.seq, sent_at_ms: message.sent_at_ms };
@@ -116448,14 +116473,6 @@ focusChannelMessage(targetID);
 function focusChannelMessage(messageID, mode = "read") {
 state.focusMessageID = messageID, state.focusMessageMode = mode, state.focusMessageSeq++, state.quickMessageOpen = !1, state.quickMessageOpener = null, cancelQuickMessageRestore(), reveal("channel");
 }
-function mentionAgentInChannel(role, serviceTitles, singleServiceKey) {
-let name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), token = "@".concat(name), existing = state.channelDraft.words, prefix = existing.trim() === "" ? "" : existing.endsWith(" ") ? existing : "".concat(existing, " "), nextRecipient = role.role === "builder" ? { to: "builder", serviceKey: role.service_key } : role.role === "skeptic" || role.role === "test_writer" || role.role === "guide" ? { to: role.role } : { to: "team" };
-updateChannelDraft({
-...state.channelDraft,
-words: "".concat(prefix).concat(token, " "),
-recipient: existing.trim() === "" ? nextRecipient : state.channelDraft.recipient
-}), state.focusComposerSeq++, reveal("channel");
-}
 function replyToPersonQuestion(request) {
 state.needsYouOpen = !1, state.arrivalToastKey = null, state.dismissQuestionError = null;
 let ref = request.message;
@@ -116550,7 +116567,12 @@ function setChannelFiles(files) {
 state.channelFiles = files, host.render();
 }
 function setChannelReply(seq) {
-updateChannelDraft({ ...state.channelDraft, replyTo: seq, recipient: emptyChannelDraft.recipient }), host.render();
+let draft = state.channelDraft;
+updateChannelDraft({
+...draft,
+replyTo: seq,
+recipient: seq === void 0 ? draft.recipient : emptyChannelDraft.recipient
+}), host.render();
 }
 function setChannelRecipient(recipient) {
 updateChannelDraft({ ...state.channelDraft, recipient }), host.render();
@@ -116726,7 +116748,6 @@ closeQuickMessage,
 toggleQuickMessage,
 focusAgentInChannel,
 focusChannelMessage,
-mentionAgentInChannel,
 replyToPersonQuestion,
 openActivity,
 openChannel,
@@ -119785,6 +119806,15 @@ compact && onOpenChannel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.j
 }
 );
 }
+function ChannelReplyDraft({ name, disabled, onCancel }) {
+return /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "channel-reply-draft", children: [
+/* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("span", { children: [
+"Replying to ",
+name
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "ghost", onClick: onCancel, disabled, children: "Cancel reply" })
+] });
+}
 function QuickMessagePopover({
 open: open2,
 stage,
@@ -119792,6 +119822,7 @@ roles,
 working,
 words,
 recipient,
+reply,
 busy,
 disabled,
 error: error62,
@@ -119823,6 +119854,7 @@ let finishedSend = wasBusyRef.current && !busy;
 wasBusyRef.current = busy, open2 && finishedSend && window.requestAnimationFrame(() => inputRef.current?.focus());
 }, [busy, open2]), !open2) return null;
 let recipientOptions = [
+{ value: "team", label: "Project channel", detail: reply === void 0 ? "Notify the Architect unless you mention another agent" : "Post this reply in Project channel" },
 { value: "guide", label: "Architect", detail: "Always notify the Architect" },
 { value: "skeptic", label: "Skeptic", detail: "Independent design review" },
 ...builders.map((builder) => {
@@ -119831,7 +119863,7 @@ return { value: builders.length === 1 && builder.service_key === void 0 || build
 }),
 ...tester === void 0 ? [] : [{ value: "test_writer", label: "Tester", detail: "Writes verification tests" }],
 { value: "all", label: "Everyone", detail: "Notify every active agent" }
-], activeRecipientValue = encodeRecipient(recipient.to === "team" && !recipient.broadcast ? { to: "guide" } : recipient), targetRole = roles.find((role) => recipient.to === "guide" ? role.role === "guide" : recipient.to === "skeptic" ? role.role === "skeptic" : recipient.to === "test_writer" ? role.role === "test_writer" : recipient.to === "builder" ? role.role === "builder" && (recipient.serviceKey === void 0 || role.service_key === recipient.serviceKey) : role.role === "guide");
+], targetRole = recipient.to === "team" ? void 0 : roles.find((role) => role.role === recipient.to && (recipient.to !== "builder" || recipient.serviceKey === void 0 || role.service_key === recipient.serviceKey));
 return /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(
 "aside",
 {
@@ -119841,13 +119873,13 @@ role: "dialog",
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "quick-message-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "quick-message-title", id: titleID, children: [
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)(RoleAvatar, { role: targetRole?.role ?? "guide" }),
+recipient.to === "team" ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(RoleAvatar, { role: "service", initial: recipient.broadcast ? "@" : "#" }) : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(RoleAvatar, { role: recipient.to }),
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
 Select2,
 {
 size: "sm",
 "aria-label": "Message recipient",
-value: activeRecipientValue,
+value: encodeRecipient(recipient),
 options: recipientOptions,
 disabled: busy || disabled,
 onValueChange: (next) => {
@@ -119863,7 +119895,7 @@ parsed !== void 0 && onRecipient(parsed);
 ] })
 ] }),
 targetRole !== void 0 && working.has(targetRole.handle) ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "quick-message-busy", children: "Busy right now \xB7 you can still leave a message" }) : null,
-words.trim() === "" && suggestions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "quick-message-chips", "aria-label": "Suggested prompts", children: suggestions.map((chip) => /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
+reply === void 0 && words.trim() === "" && suggestions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "quick-message-chips", "aria-label": "Suggested prompts", children: suggestions.map((chip) => /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
 Button,
 {
 variant: "ghost",
@@ -119886,6 +119918,9 @@ onSubmit: (event) => {
 event.preventDefault(), canSend && onSend();
 },
 children: [
+reply === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(ChannelReplyDraft, { name: reply.name, disabled: busy || disabled, onCancel: () => {
+reply.cancel(), inputRef.current?.focus({ preventScroll: !0 });
+} }),
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
 Textarea,
 {
@@ -119964,7 +119999,6 @@ onReplyMessage,
 onRecipient,
 onRefresh,
 onTerminal,
-onMentionRole,
 onStartRole,
 onWords,
 onFiles,
@@ -119972,7 +120006,7 @@ onSend
 }) {
 let mentionListID = (0, import_react37.useId)(), roles = team?.roles ?? [], allMessages = conversation?.messages.filter((item) => item.sender_role !== "service" || personQuestionMessageKeys?.has(teamMessageRefKey(teamMessageToRef(item))) === !0) ?? [], showAudience = conversation !== null && allMessages.length === 0 && readError === null, [firstVisibleID, setFirstVisibleID] = (0, import_react37.useState)(readingPosition.firstVisibleID), [seenID, setSeenID] = (0, import_react37.useState)(readingPosition.seenID), [following, setFollowing] = (0, import_react37.useState)(readingPosition.following), [hasOffscreenLatest, setHasOffscreenLatest] = (0, import_react37.useState)(
 readingPosition.hasOffscreenLatest ?? !readingPosition.following
-), [fileError, setFileError] = (0, import_react37.useState)(null), [caret, setCaret] = (0, import_react37.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react37.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react37.useState)(), [highlightedID, setHighlightedID] = (0, import_react37.useState)(null), picker = (0, import_react37.useRef)(null), composer = (0, import_react37.useRef)(null), focusedSeq = (0, import_react37.useRef)(0), focusedMsgSeq = (0, import_react37.useRef)(0), sendSeq = (0, import_react37.useRef)(0), followSeqRef = (0, import_react37.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react37.useRef)(null), remembered = (0, import_react37.useRef)(readingPosition), earlierHeight = (0, import_react37.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, seenIndex = seenID === void 0 ? -1 : allMessages.findIndex((item) => item.id === seenID), unseen = seenIndex === -1 ? 0 : allMessages.length - seenIndex - 1, reply = allMessages.find((item) => item.target === conversation?.channel && item.seq === replyTo), replyAskerName = (message2) => personQuestionByRefKey?.get(teamMessageRefKey(teamMessageToRef(message2)))?.askerName ?? formatMessageSender(message2), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
+), [fileError, setFileError] = (0, import_react37.useState)(null), [caret, setCaret] = (0, import_react37.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react37.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react37.useState)(), [highlightedID, setHighlightedID] = (0, import_react37.useState)(null), picker = (0, import_react37.useRef)(null), composer = (0, import_react37.useRef)(null), mentionList = (0, import_react37.useRef)(null), focusedSeq = (0, import_react37.useRef)(0), focusedMsgSeq = (0, import_react37.useRef)(0), sendSeq = (0, import_react37.useRef)(0), followSeqRef = (0, import_react37.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react37.useRef)(null), remembered = (0, import_react37.useRef)(readingPosition), earlierHeight = (0, import_react37.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, seenIndex = seenID === void 0 ? -1 : allMessages.findIndex((item) => item.id === seenID), unseen = seenIndex === -1 ? 0 : allMessages.length - seenIndex - 1, replyName = channelReplyName(allMessages, conversation?.channel, replyTo, personQuestionByRefKey), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
 (0, import_react37.useEffect)(() => {
 active && focusSeq > focusedSeq.current && (composer.current?.focus({ preventScroll: !0 }), focusedSeq.current = focusSeq);
 }, [focusSeq, active]), (0, import_react37.useLayoutEffect)(() => {
@@ -120053,24 +120087,24 @@ remembered.current.hasOffscreenLatest = offscreen, setHasOffscreenLatest(offscre
 return observer.observe(pane), () => observer.disconnect();
 }, [active]);
 let recipientOptions = [
-{ value: "team", label: "To: Architect \xB7 Project channel", detail: "Notify the Architect unless you mention another agent" },
+{ value: "team", label: "To: Project channel", detail: "Notify the Architect unless you mention or reply to another agent" },
 { value: "guide", label: "To: Architect", detail: "Always notify the Architect" },
 { value: "skeptic", label: "To: Skeptic", detail: "Independent design review" },
-...builders.map((builder) => {
+...addressableBuilders.map((builder) => {
 let display = formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey);
-return { value: builders.length === 1 && builder.service_key === void 0 || builder.service_key === void 0 ? "builder" : "builder:".concat(builder.service_key), label: "To: ".concat(display), detail: "Implements the service" };
+return { value: builder.service_key === void 0 ? "builder" : "builder:".concat(builder.service_key), label: "To: ".concat(display), detail: "Implements the service" };
 }),
 ...tester === void 0 ? [] : [{ value: "test_writer", label: "To: Tester", detail: "Writes verification tests" }],
 { value: "all", label: "To: Everyone", detail: "Notify every active agent" }
 ], allCandidates = [
 { key: "guide", role: "guide", recipient: { to: "guide" }, label: "@Architect", insert: "@Architect", detail: "Designs flows and architecture" },
 { key: "skeptic", role: "skeptic", recipient: { to: "skeptic" }, label: "@Skeptic", insert: "@Skeptic", detail: "Independent design review" },
-...builders.map((builder) => {
-let display = formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey), insert = builders.length > 1 && builder.service_key !== void 0 ? "@Builder \xB7 ".concat(builder.service_key) : "@Builder", target = builders.length === 1 && builder.service_key === void 0 ? { to: "builder" } : { to: "builder", serviceKey: builder.service_key };
+...addressableBuilders.map((builder) => {
+let display = formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey), insert = builder.service_key === void 0 ? "@Builder" : "@Builder \xB7 ".concat(builder.service_key);
 return {
 key: builder.handle,
 role: "builder",
-recipient: target,
+recipient: { to: "builder", serviceKey: builder.service_key },
 label: "@".concat(display),
 insert,
 detail: builder.service_key !== void 0 && builders.length > 1 ? builder.service_key : "Implements service"
@@ -120084,16 +120118,37 @@ label: "@Tester",
 insert: "@Tester",
 detail: "Writes verification tests"
 }],
+...["test_repair", "legacy_cleanup"].flatMap((kind) => {
+let workers = roles.filter((role) => role.role === kind);
+if (workers.length !== 1) return [];
+let mention = "@".concat(ROLE_TITLES[kind]);
+return [{
+key: workers[0].handle,
+role: kind,
+recipient: { to: "team" },
+label: mention,
+insert: mention,
+detail: kind === "test_repair" ? "Repairs failing tests" : "Removes legacy code"
+}];
+}),
 { key: "all", role: "service", recipient: { to: "team", broadcast: !0 }, label: "@all", insert: "@all", detail: "Notify every active agent" }
 ], textBeforeCaret = words.slice(0, Math.min(caret, words.length)), mentionMatch = /(?:^|[\s([{"'])@([a-zA-Z0-9_·.-]*)$/.exec(textBeforeCaret), mentionAt = mentionMatch === null ? void 0 : textBeforeCaret.length - mentionMatch[1].length - 1, mentionQuery = mentionMatch?.[1].toLowerCase().trim(), matchingMentions = busy || disabled || mentionQuery === void 0 || dismissedMentionAt === mentionAt ? [] : allCandidates.filter((candidate) => candidate.label.toLowerCase().includes(mentionQuery) || candidate.insert.toLowerCase().includes(mentionQuery) || candidate.detail.toLowerCase().includes(mentionQuery)), mentionsOpen = active && matchingMentions.length > 0, firstMentionKey = matchingMentions[0]?.key, selectedMentionIndex = matchingMentions.findIndex((candidate) => candidate.key === activeMentionKey), selectedMention = matchingMentions[selectedMentionIndex];
 (0, import_react37.useLayoutEffect)(() => {
 active && activeMentionKey === null && firstMentionKey !== void 0 && setActiveMentionKey(firstMentionKey);
 }, [active, activeMentionKey, firstMentionKey]);
-function insertMention(candidate) {
-if (mentionAt === void 0) return;
-let before = words.slice(0, mentionAt), after = words.slice(Math.min(caret, words.length)), spacer = after.startsWith(" ") ? "" : " ", nextWords = "".concat(before).concat(candidate.insert).concat(spacer).concat(after), nextCaret = before.length + candidate.insert.length + spacer.length;
-onWords(nextWords, mentionAt === 0 && replyTo === void 0 ? candidate.recipient : void 0), setCaret(nextCaret), setActiveMentionKey(null), setDismissedMentionAt(mentionAt), window.requestAnimationFrame(() => {
-composer.current?.focus(), composer.current?.setSelectionRange(nextCaret, nextCaret);
+function selectMention(index2) {
+let key = matchingMentions[index2].key;
+setActiveMentionKey(key);
+let list2 = mentionList.current, option = list2?.children.item(index2);
+if (!list2 || !option) return;
+let bounds = list2.getBoundingClientRect(), row = option.getBoundingClientRect();
+list2.scrollTop += Math.min(0, row.top - bounds.top) + Math.max(0, row.bottom - bounds.bottom);
+}
+function insertMention(candidate, start2 = mentionAt, end = caret) {
+if (start2 === void 0) return;
+let before = words.slice(0, start2), after = words.slice(end), separator = start2 === words.length && before !== "" && !/\s$/.test(before) ? " " : "", spacer = /^\s/.test(after) ? "" : " ", inserted = "".concat(before).concat(separator).concat(candidate.insert).concat(spacer), nextCaret = inserted.length, chooseRecipient = start2 === 0 && replyTo === void 0 && recipient.to === "team" && !recipient.broadcast;
+onWords(inserted + after, chooseRecipient ? candidate.recipient : void 0), setCaret(nextCaret), setActiveMentionKey(null), setDismissedMentionAt(start2), window.requestAnimationFrame(() => {
+composer.current?.focus({ preventScroll: !0 }), composer.current?.setSelectionRange(nextCaret, nextCaret);
 });
 }
 function jumpToLatest(focusLatest) {
@@ -120156,7 +120211,7 @@ children: [
 showAudience ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "channel-audience", children: "You and the agents can read these messages." }) : null,
 start > 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "channel-earlier", children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Button, { variant: "ghost", onClick: showEarlier, children: "Load earlier messages" }) }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("ol", { className: "workspace-messages", children: allMessages.slice(start).map((entry) => {
-let agent = entry.sender_role === "peer" ? void 0 : roleBySender.get(entry.sender), sender = formatMessageSender(entry), parent = messagesByID.get(entry.target + ":" + entry.reply_to), content = channelMessageContent(entry.text), prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey), canChannelReply = entry.target === conversation?.channel, canDirectReply = !canChannelReply && onReplyMessage !== void 0 && replyRecipientForMessage(entry, roles) !== void 0, entryRef = teamMessageToRef(entry), entryRefKey = teamMessageRefKey(entryRef), entryQuestionID = personQuestionByRefKey?.get(entryRefKey)?.questionID, needsYouDismiss = onDismissQuestion !== void 0 && entryQuestionID !== void 0 && waitingMessageKeys?.has(entryRefKey) === !0, dismissingEntry = entryQuestionID !== void 0 && dismissingQuestionIDs?.has(entryQuestionID) === !0, parentPreview = parent === void 0 ? "" : rewriteTeamMentions(
+let agent = entry.sender_role === "peer" ? void 0 : roleBySender.get(entry.sender), mention = agent === void 0 ? void 0 : allCandidates.find((candidate) => candidate.role === agent.role && (candidate.key === agent.handle || candidate.key === agent.role)), sender = formatMessageSender(entry), parent = messagesByID.get(entry.target + ":" + entry.reply_to), content = channelMessageContent(entry.text), prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey), canChannelReply = entry.target === conversation?.channel, canDirectReply = !canChannelReply && onReplyMessage !== void 0 && replyRecipientForMessage(entry, roles) !== void 0, entryRef = teamMessageToRef(entry), entryRefKey = teamMessageRefKey(entryRef), entryQuestionID = personQuestionByRefKey?.get(entryRefKey)?.questionID, needsYouDismiss = onDismissQuestion !== void 0 && entryQuestionID !== void 0 && waitingMessageKeys?.has(entryRefKey) === !0, dismissingEntry = entryQuestionID !== void 0 && dismissingQuestionIDs?.has(entryQuestionID) === !0, parentPreview = parent === void 0 ? "" : rewriteTeamMentions(
 channelMessageContent(parent.text).prose,
 parent.mentions,
 serviceTitles,
@@ -120175,7 +120230,7 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(RoleAvatar, { role: entry.sender_role, initial: messageSenderInitial(entry) }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "channel-message", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "channel-message-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "channel-from", children: agent !== void 0 && (onMentionRole !== void 0 || agent.has_terminal) ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "channel-from", children: agent !== void 0 && (mention !== void 0 || agent.has_terminal) ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(
 DropdownMenu2,
 {
 label: "".concat(sender, " actions"),
@@ -120185,8 +120240,8 @@ let selected = pendingMenuAction.current;
 pendingMenuAction.current = void 0, selected?.();
 },
 children: [
-onMentionRole === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(DropdownItem, { onSelect: () => {
-pendingMenuAction.current = () => onMentionRole(agent);
+mention === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(DropdownItem, { onSelect: () => {
+pendingMenuAction.current = () => insertMention(mention, words.trim() === "" ? 0 : words.length, words.length);
 }, children: [
 "Mention ",
 sender,
@@ -120260,17 +120315,19 @@ inChannel: !0
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("form", { className: "workspace-channel-compose", onSubmit: (event) => {
 event.preventDefault(), submitMessage();
 }, children: [
-replyTo === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "channel-reply-draft", children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("span", { children: [
-"Replying to ",
-reply === void 0 ? "an earlier message" : replyAskerName(reply)
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Button, { variant: "ghost", onClick: () => onReply(void 0), disabled: busy, children: "Cancel reply" })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "channel-compose-wrap", children: [
-mentionsOpen ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+replyName === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ChannelReplyDraft, { name: replyName, disabled: busy, onCancel: () => {
+onReply(void 0), composer.current?.focus({ preventScroll: !0 });
+} }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+EditorSuggestions,
+{
+open: mentionsOpen,
+editor: composer,
+onDismiss: () => setDismissedMentionAt(mentionAt),
+list: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 "ul",
 {
+ref: mentionList,
 id: mentionListID,
 className: "channel-mention-menu",
 role: "listbox",
@@ -120294,8 +120351,8 @@ children: [
 candidate.key
 ))
 }
-) : null,
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "channel-compose-bar", children: [
+),
+children: /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "channel-compose-bar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Textarea,
 {
@@ -120325,7 +120382,7 @@ if (mentionsOpen)
 if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 event.preventDefault();
 let down = event.key === "ArrowDown", nextIndex = selectedMentionIndex === -1 ? down ? 0 : matchingMentions.length - 1 : (selectedMentionIndex + (down ? 1 : matchingMentions.length - 1)) % matchingMentions.length;
-setActiveMentionKey(matchingMentions[nextIndex].key);
+selectMention(nextIndex);
 } else selectedMention !== void 0 && (event.key === "Enter" || event.key === "Tab") ? (event.preventDefault(), insertMention(selectedMention)) : event.key === "Escape" && (event.preventDefault(), event.stopPropagation(), setDismissedMentionAt(mentionAt));
 }
 }
@@ -120377,7 +120434,8 @@ busy ? "Sending\u2026" : "Send",
 ] })
 ] })
 ] })
-] }),
+}
+),
 files.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("ul", { className: "brief-files", "aria-label": "Attached files", children: files.map((file2, index2) => /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { children: file2.name }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
@@ -123207,7 +123265,7 @@ onRender
 let { team } = workspace, roleAttention = serverRoleAttentionByHandle(workspace.waiting, settledWorkerHandles), agentsState = agents.state, companionState = companion.state, designNote = companionState.designNote, changeUpdates = card?.design_updates, latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision, addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document" ? address.proposal : void 0, addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : void 0, openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id ? companionState.openDesignUpdates : null, selectedUpdate = addressedUpdate ?? openedUpdates?.updateID, deliveryTracker = agents.deliveryTracker(team, roleAttention), quickStage = stageKeyFor(stage), backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : void 0, channelVisible = agentsState.open && agentsState.tab === "channel", waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [teamMessageRefKey(request.value.message)] : [])), personQuestionByRefKey = new Map(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [[teamMessageRefKey(request.value.message), {
 questionID: request.value.question_id,
 askerName: formatSenderName(request.value.role, request.value.service_key, serviceTitles, singleServiceKey)
-}]] : [])), arrivalMatch = !channelVisible && !agentsState.needsYouOpen && agentsState.arrivalToastKey !== null ? workspace.waiting.find(
+}]] : [])), quickReply = agentsState.quickMessageOpen ? channelReplyName(agents.mergedMessages(team), team.channel, agentsState.channelDraft.replyTo, personQuestionByRefKey) : void 0, arrivalMatch = !channelVisible && !agentsState.needsYouOpen && agentsState.arrivalToastKey !== null ? workspace.waiting.find(
 ({ request }) => request.type === "person_question" && request.value.message !== void 0 && teamMessageRefKey(request.value.message) === agentsState.arrivalToastKey
 ) : void 0, arrivalRequest = arrivalMatch?.request.type === "person_question" ? arrivalMatch.request.value : null, arrivalMessage = arrivalRequest?.message === void 0 ? void 0 : agents.mergedMessages(team).find((item) => teamMessageRefMatches(item, arrivalRequest.message)), arrivalExtraCount = Math.max(0, workspace.waiting.length - 1), startRoleFromTracker = (role) => {
 isConfigurableAgentRole(role.role) && agents.startModelRole(role.role, role.service_key);
@@ -123453,6 +123511,7 @@ roles: team.roles,
 working,
 words: agentsState.channelDraft.words,
 recipient: agentsState.channelDraft.recipient,
+reply: quickReply === void 0 ? void 0 : { name: quickReply, cancel: () => agents.setChannelReply(void 0) },
 busy: agentsState.sendingMessage,
 disabled,
 error: agentsState.channelError,
@@ -123494,7 +123553,6 @@ team,
 serviceTitles,
 singleServiceKey,
 onTerminal: agents.openTerminal,
-onMentionRole: (role) => agents.mentionAgentInChannel(role, serviceTitles, singleServiceKey),
 onStartRole: startRoleFromTracker,
 words: agentsState.channelDraft.words,
 files: agentsState.channelFiles,

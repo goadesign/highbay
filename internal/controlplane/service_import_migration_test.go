@@ -36,13 +36,20 @@ func TestServiceImportSummaryOffersMigrationOnlyForOwnedFiles(t *testing.T) {
 	_, available := review.Migration.AsAvailable()
 	assert.True(t, available)
 
+	// A design no service owns counts once however many imports it has refused.
+	design := func(imported string) importguard.SourceFinding {
+		return importguard.SourceFinding{SourceIssue: importguard.SourceIssue{
+			Rule: importguard.RuleOtherService, File: "services/stray/design/design.go", Imported: imported,
+		}, Message: "imports another service"}
+	}
 	review = serviceImportSummary([]importguard.SourceFinding{
-		owned, stray("services/stray/helper.go"), stray("services/stray/util.go"),
+		owned, stray("services/stray/helper.go"), design("example.com/shop/apps/a"),
+		stray("services/stray/util.go"), design("example.com/shop/apps/b"),
 	})
 	unowned, blocked := review.Migration.AsUnownedFiles()
 	require.True(t, blocked)
-	assert.Equal(t, &genhighbay.ServiceFilesWithoutOwner{Count: 2, File: "services/stray/helper.go"}, unowned)
-	assert.Equal(t, 3, review.Total)
+	assert.Equal(t, &genhighbay.ServiceFilesWithoutOwner{Count: 3, File: "services/stray/helper.go"}, unowned)
+	assert.Equal(t, 5, review.Total)
 
 	// A review saved before it recorded migration is checked again.
 	stale := savedAdoption{

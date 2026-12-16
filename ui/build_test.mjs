@@ -5346,13 +5346,14 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // 7. QuickMessagePopover uses plain labels (matching Project channel), truthful observed copy,
   // readOnly while busy so focus stays off BODY, and DeliveryStatusLine without duplicate terminal buttons.
-  const popHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, {
+  const quickMessage = {
     open: true, stage: "build", roles: [baseRole, blockedBuilder],
     working: new Set([baseRole.handle]),
     words: "", recipient: { to: "guide" }, busy: true, disabled: false, error: null,
     tracker: unread, onClose: () => {}, onWords: () => {}, onRecipient: () => {},
     onSend: () => {}, onOpenChannel: () => {},
-  }));
+  };
+  const popHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, quickMessage));
   assert.ok(popHtml.includes("Suggested prompts"));
   assert.ok(popHtml.includes("2 messages sent · Waiting to be read"));
   assert.ok(popHtml.includes("Busy right now · you can still leave a message"));
@@ -5362,6 +5363,13 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal(popHtml.includes("@Architect"), false, "Rule 9/10: quick message must use plain role labels matching Project channel");
   assert.ok(popHtml.includes('readOnly=""') && !/<textarea[^>]*\bdisabled\b/.test(popHtml),
     "QuickMessagePopover textarea must use readOnly while sending so focus does not drop to BODY");
+  const channelPopHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, {
+    ...quickMessage, words: "@Builder · catalog Please check this", recipient: { to: "team" }, busy: false, tracker: undefined,
+  }));
+  assert.match(channelPopHtml, /role="combobox"[^>]*>[^]*?<span[^>]*>Project channel<\/span>/,
+    "the shared channel draft keeps the Project channel recipient in Quick message");
+  assert.doesNotMatch(channelPopHtml, /data-role="guide"|quick-message-busy/,
+    "the channel route does not show an individual recipient or that agent's availability");
 
   const workingReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: working }));
   assert.match(workingReceipt, /Read by Architect · Working…/);
@@ -5559,7 +5567,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       mergedMessages: () => [],
       openChannel: () => {}, openTerminal: () => {}, close: () => {}, selectTab: () => {},
       closeQuickMessage: () => {}, setChannelWords: () => {}, setChannelRecipient: () => {},
-      sendChannelMessage: async () => {}, mentionAgentInChannel: () => {}, startModelRole: async () => {},
+      sendChannelMessage: async () => {}, startModelRole: async () => {},
       rememberChannelReading: () => {}, forceChannelRefresh: () => {}, setChannelReply: () => {},
       setChannelFiles: () => {}, consumeTerminalAutoFocus: () => {}, createTerminalTicket: async () => ({ ok: false, message: "" }),
       restartTerminal: async () => {}, refreshOptions: async () => {}, setModelDraftChoice: () => {},
@@ -10730,6 +10738,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const prevGlobals = {
     window: globalThis.window,
     document: globalThis.document,
+    CustomEvent: globalThis.CustomEvent,
     HTMLElement: globalThis.HTMLElement,
     HTMLFormElement: globalThis.HTMLFormElement,
     HTMLTextAreaElement: globalThis.HTMLTextAreaElement,
@@ -10750,6 +10759,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const domGlobals = {
     window: dom.window,
     document: dom.window.document,
+    CustomEvent: dom.window.CustomEvent,
     HTMLElement: dom.window.HTMLElement,
     HTMLFormElement: dom.window.HTMLFormElement,
     HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
@@ -10942,8 +10952,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
       "focusing a message when all messages fit on screen must not show Jump to latest");
     assert.equal(host.querySelector('button[aria-label="Agent terminals"]') === null, true,
       "ProjectChannel omits duplicate Agent terminals dropdown");
-    assert.ok(host.querySelector(".channel-recipient-select")?.textContent?.includes("To: Architect · Project channel"),
-      "recipient picker labels default channel routing as To: Architect · Project channel");
+    assert.equal(host.querySelector('.channel-recipient-select [role="combobox"]')?.textContent, "To: Project channel",
+      "the picker names the channel before the sender selects or mentions a recipient");
 
     // Long feed: scrolling up reveals Jump to latest; sending a reply re-anchors auto-follow & scrolls to bottom.
     currentMessages = longMessages;

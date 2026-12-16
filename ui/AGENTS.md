@@ -218,6 +218,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `DropdownMenu`, `DropdownItem` | Open a set of actions with keyboard navigation and focus return. |
 | `Dock`, `DockTabActive` | Open the resizable Agents panel below the stage, with accessible tabs and portaled menus that close when their anchor becomes inactive. |
 | `Popover` | Open a small set of choices beside their action. |
+| `EditorSuggestions` | Position suggestions beside an editor outside scrollable panes and keep focus in the editor. |
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
 | `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Refresh installed. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |

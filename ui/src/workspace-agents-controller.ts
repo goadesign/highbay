@@ -10,7 +10,7 @@ import {
 import type { AgentChoices } from "./domain/launch-choices";
 import { restoreAgentMessage, type AgentMessageDraft } from "./features/agents/message-draft";
 import {
-  formatSenderName, isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
+  isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "./domain/roles";
 import type {
@@ -418,29 +418,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel");
   }
 
-  function mentionAgentInChannel(
-    role: TeamRoleState,
-    serviceTitles?: ReadonlyMap<string, string>,
-    singleServiceKey?: string,
-  ) {
-    const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-    const token = `@${name}`;
-    const existing = state.channelDraft.words;
-    const prefix = existing.trim() === "" ? "" : existing.endsWith(" ") ? existing : `${existing} `;
-    const nextRecipient: ChannelRecipientTarget = role.role === "builder"
-      ? { to: "builder", serviceKey: role.service_key }
-      : role.role === "skeptic" || role.role === "test_writer" || role.role === "guide"
-        ? { to: role.role }
-        : { to: "team" };
-    updateChannelDraft({
-      ...state.channelDraft,
-      words: `${prefix}${token} `,
-      recipient: existing.trim() === "" ? nextRecipient : state.channelDraft.recipient,
-    });
-    state.focusComposerSeq++;
-    reveal("channel");
-  }
-
   function replyToPersonQuestion(request: PersonQuestionRequest) {
     state.needsYouOpen = false;
     state.arrivalToastKey = null;
@@ -634,7 +611,10 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function setChannelReply(seq: number | undefined) {
-    updateChannelDraft({ ...state.channelDraft, replyTo: seq, recipient: emptyChannelDraft.recipient });
+    const draft = state.channelDraft;
+    updateChannelDraft({
+      ...draft, replyTo: seq, recipient: seq === undefined ? draft.recipient : emptyChannelDraft.recipient,
+    });
     host.render();
   }
 
@@ -952,7 +932,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     toggleQuickMessage,
     focusAgentInChannel,
     focusChannelMessage,
-    mentionAgentInChannel,
     replyToPersonQuestion,
     openActivity,
     openChannel,

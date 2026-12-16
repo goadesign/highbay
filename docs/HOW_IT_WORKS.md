@@ -198,7 +198,8 @@ or send a note with `Command+Enter` (`Ctrl+Enter`). From any workspace screen,
 press `Command+J` (`Ctrl+J`) to open quick messaging without opening the full
 dock. The Architect receives a plain note. Use `@Skeptic` or `@Tester` to
 address that agent, `@Builder(billing-v2)` to address the Builder for that
-service, or `@all` to address the whole channel. Clicking an agent's name
+service, `@Test repair` or `@Legacy cleanup` to address a repository worker,
+or `@all` to address the whole channel. Clicking an agent's name
 focuses its latest message in **Project channel**. To see the live session,
 open **Activity** in **Agents** and choose **Open terminal** on the agent's
 card. When you reply to an
