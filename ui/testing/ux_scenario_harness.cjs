@@ -5416,7 +5416,15 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
       await prepare(entry.reader, brief(url));
     }
     await prepare(tab, brief(origin + "/views"));
-    await advanceStep(origin, "answer-receipt/skeptic-starting");
+    const started = await evaluate(tab, `(() => {
+      const start = Array.from(document.querySelectorAll("main .brief-delivery button"))
+        .find(button => button.textContent.trim() === "Start designing" && !button.disabled);
+      if (!start) return false;
+      start.click();
+      return true;
+    })()`);
+    if (!started) throw new Error("answer-receipt: the saved request did not offer to start design");
+    await advanceStep(origin, "answer-receipt/skeptic-starting", 45000);
     await checkQuestionArrival(tab, "live publication on desktop", true);
     let desktopFailure;
     try {
