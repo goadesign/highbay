@@ -1085,9 +1085,14 @@ extracted cached source, and Go's build cache trusts its compiled objects on
 disk. The read-only module mount preserves the dependency write boundary;
 neither cache confines other same-user host processes.
 
-When Go selects a test declaring a required executable, the check helper
-passes its name to the Docker runner. The runner's preparation containers
-receive a private scratch directory and the pinned Go image. They use its
+The check helper uses Go's selected test files to identify required
+executables. An explicit lookup can declare a command. A required subprocess
+or local shell script can also identify a command when the copied setup,
+Make recipe, or workflow declares its package. For a nested committed
+module, the server reads additional regular setup files from the same Git
+commit and gives the helper the declarations. When the helper has the
+required command names, it passes them to the Docker runner. The preparation
+containers receive a private scratch directory and the pinned Go image. They use its
 Debian keyring and configured archives, verify the native package versions
 and hashes, and install only additional packages offline. The resulting
 image stays in the local Docker image store under an identity derived from
@@ -1102,6 +1107,7 @@ key. See [Commands required by Go tests](REFERENCE.md#test-commands).
 ```mermaid
 flowchart LR
     Tests[Go-selected tests] --> Check[Check helper]
+    Setup[Repository setup declarations] --> Check
     Check -->|Required command names| Prepare[Source-free package preparation]
     Archive[Signed Debian archives] --> Prepare
     Prepare -->|Verified added packages| Image[Prepared Go image]

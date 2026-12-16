@@ -29,6 +29,7 @@ type exportedModuleSnapshot struct {
 	root         string
 	repairModule string
 	toolsImage   string
+	toolSetup    map[string]checkToolSource
 }
 
 // RunBaselineCheck accepts testing of the currently selected Go module and
@@ -149,8 +150,12 @@ func (c *ControlPlane) saveBaselineOutcome(accepted genhighbay.BaselineCheck, ou
 func (c *ControlPlane) runBaselineHelper(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
 ) (*baselineOutcome, error) {
-	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot string) error {
-		return exportBaselineModule(ctx, repo, prefix, string(accepted.Commit), snapshot)
+	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot string) (map[string]checkToolSource, error) {
+		commit := string(accepted.Commit)
+		if err := exportBaselineModule(ctx, repo, prefix, commit, snapshot); err != nil {
+			return nil, err
+		}
+		return committedCheckToolSetup(ctx, repo, prefix, commit)
 	})
 	return result.Baseline, err
 }
@@ -158,7 +163,7 @@ func (c *ControlPlane) runBaselineHelper(
 // runExportedModuleCheck lends one private immutable check snapshot to the
 // supervised helper without exposing the live or worker checkout.
 func (c *ControlPlane) runExportedModuleCheck(
-	ctx context.Context, operationID, tool string, export func(string) error,
+	ctx context.Context, operationID, tool string, export func(string) (map[string]checkToolSource, error),
 ) (_ checkHelperResult, retErr error) {
 	op := &checkOperation{id: operationID, grantFD: -1, workspaceFD: -1}
 	op.dir = filepath.Join(c.checkWorkDir, op.id)
@@ -170,10 +175,11 @@ func (c *ControlPlane) runExportedModuleCheck(
 	if err := os.Mkdir(snapshot, 0o700); err != nil {
 		return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
 	}
-	if err := export(snapshot); err != nil {
+	toolSetup, err := export(snapshot)
+	if err != nil {
 		return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
 	}
-	return c.runBoundModuleCheck(ctx, op, tool, lock, exportedModuleSnapshot{root: snapshot})
+	return c.runBoundModuleCheck(ctx, op, tool, lock, exportedModuleSnapshot{root: snapshot, toolSetup: toolSetup})
 }
 
 // runBoundModuleCheck lends the helper a sealed grant while the running
@@ -191,7 +197,7 @@ func (c *ControlPlane) runBoundModuleCheck(
 		WorkspaceDev: op.workspaceID.dev, WorkspaceIno: op.workspaceID.ino,
 		GoProxyEnv: c.goProxyEnv, ModuleCacheDir: c.checkModuleCacheDir, BuildCacheDir: c.checkBuildCacheDir,
 		CheckTimeout: c.checkTimeout, TraceContext: map[string]string{},
-		RepairModule: snapshot.repairModule, ToolsImage: snapshot.toolsImage,
+		RepairModule: snapshot.repairModule, ToolsImage: snapshot.toolsImage, ToolSetup: snapshot.toolSetup,
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	return c.startCheckHelper(ctx, spec, lock, op)

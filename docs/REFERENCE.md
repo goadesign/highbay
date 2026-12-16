@@ -2827,20 +2827,35 @@ retained cache directory. Projects keep separate caches.
 
 #### Commands required by Go tests
 
-If a selected Go test calls `exec.LookPath("jq")` and immediately fails on
-that lookup's error with `t.Fatal`, `t.Fatalf`, or `require.NoError`, Highbay
-checks for `jq` in the Linux test image. When it is missing, Highbay uses the
-image's signed Debian archives to prepare it and its libraries before running
-tests. A test that skips when its tool is absent keeps that behavior. A
-command used only in a script needs an explicit check in the Go test for
-Highbay to discover it automatically.
+When a selected Go test requires `jq`, Highbay checks for it in the Linux
+test image. If it is missing, Highbay prepares it and its libraries from the
+image's signed Debian archives before running the tests offline.
+
+Highbay recognizes `exec.LookPath("jq")` when the test immediately fails on
+its error with `t.Fatal`, `t.Fatalf`, or `require.NoError`. It also recognizes
+a selected test or a helper in the same package's test files that requires
+a literal command to succeed. That command may use `sh` or `bash` to start
+a local `.sh` script. A command name or script path can be a string literal
+passed to the helper. For example, a setup script can declare
+`apt-get install -y jq` while a Go test runs a script ending in `exec jq`.
+A literal declaration in a Make recipe or GitHub Actions step provides the
+same evidence. The package name must match the executable name. Highbay
+reads these files as source. Tests that skip when a tool is missing keep
+their skip behavior.
+
+Use the explicit Go lookup for computed commands, cross-package helpers,
+scripts with conditional command selection, or executables whose names
+differ from their package names. For a nested module, Highbay also reads
+tracked setup from the repository's root Makefiles, workflow files,
+`setup.sh`, `setup-test.sh`, and the `scripts/`, `ci/`, and `hack/` directories.
 
 This applies to baseline checks, Test Repair, Legacy cleanup, and Builder
 checks. A repair candidate and its original tests use the same prepared
-image. The check output records the originating test and verified package
-versions and hashes. If the archive has no unique match or the command needs
-to replace a package in the original image, preparation stops with the
-command name and the check output identifies the test that required it.
+image. The check output records the source that required the command, any
+matching setup declaration, and the verified package versions and hashes.
+If the archive has no unique match or the command needs to replace a package
+in the original image, preparation stops and names the command. The check
+output identifies the test that required it.
 
 <a id="local-go-proxy"></a>
 
