@@ -77,6 +77,8 @@ Open **Agents** to see **Activity**, read **Project channel**, or open an agent'
 
 ## Build checks
 
+See [Policies Highbay enforces](docs/POLICIES.md) for the checks from design to merge, examples of rejected changes, and how to fix them.
+
 - **Check the assignment.** A Builder assigned to `commander` works on its hand-written Go code. If the commit also edits an agreed contract, a generated internal client, another service, or the test suite, the assignment check names the disallowed paths and refuses to assemble it.
 - **Compile the dependencies.** Each relationship in the C4 model declares the operations one service calls on another. `highbay gen` generates a typed client for those operations from the service contract. Highbay checks service imports and compiles the changed service before assembly.
 - **Verify the assembled services.** Highbay checks the candidate against accepted tests in a separate Go module. **Validate** shows the results for the exact candidate and test inputs. Details are in [the verification flow](docs/HOW_IT_WORKS.md#what-a-build-adds) and [the candidate checks](docs/REFERENCE.md#studio-candidate-checks).

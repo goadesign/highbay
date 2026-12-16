@@ -1,6 +1,6 @@
 # How Highbay works
 
-[README](../README.md) · [Architecture](ARCHITECTURE_PLAYBOOK.md) · [Reference](REFERENCE.md)
+[README](../README.md) · [Policies Highbay enforces](POLICIES.md) · [Architecture](ARCHITECTURE_PLAYBOOK.md) · [Reference](REFERENCE.md)
 
 Start with what the software should do. Highbay saves that request in your
 project and gives the Architect the words and files you submitted. The
