@@ -162,6 +162,7 @@ function openWorkspace(
     },
     getTeam: () => workspace?.team,
     getAdoption: () => workspace?.adoption,
+    openOutput: adoption.openOutput,
     agents,
   });
   const companion = createCompanionController({
@@ -689,7 +690,7 @@ function openWorkspace(
     );
     const verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null;
     const hasCurrentDesign = workspace.has_current_design;
-    const composer = brief.renderComposer(disabled);
+    const composer = brief.renderComposer(disabled, adoption.state.output.opID);
     const missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles);
     const {
       agreementRow, included, waitingAgreements, preparingAgreements, setAsideAgreements,

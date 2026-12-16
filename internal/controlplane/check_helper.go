@@ -90,6 +90,15 @@ type (
 		BuildCacheDir string `json:"build_cache_dir,omitempty"`
 		// CheckTimeout is the configured check timeout, named in messages.
 		CheckTimeout time.Duration `json:"check_timeout"`
+		// RepairModule locates the candidate in a grant containing both test
+		// proofs. A single exported module still runs at the grant root.
+		RepairModule string `json:"repair_module,omitempty"`
+		// ToolsImage is the exact image received from the candidate check for
+		// the same repair. An empty identity means it used the pinned base.
+		ToolsImage string `json:"tools_image,omitempty"`
+		// ToolSetup holds package declarations read from the same committed
+		// repository outside a nested exported module.
+		ToolSetup map[string]checkToolSource `json:"tool_setup,omitempty"`
 		// StoredEvaluator is true when the project verifies with stored
 		// verification settings, so check_project and update_dependencies
 		// include eval/.
@@ -107,6 +116,10 @@ type (
 		StudioBaseModules []string `json:"studio_base_modules,omitempty"`
 		// StudioReplacementPackages names changed packages tested from the root.
 		StudioReplacementPackages []importguard.ReplacementPackage `json:"studio_replacement_packages,omitempty"`
+		// StudioKnownImports lists the service-source issues the owner approved
+		// for the build's starting project commit. serve reads them; the
+		// checked tree never supplies them. Empty keeps every finding.
+		StudioKnownImports []importguard.SourceIssue `json:"studio_known_imports,omitempty"`
 		// StudioPathRefusal names an edit the slice cannot make.
 		StudioPathRefusal string `json:"studio_path_refusal,omitempty"`
 		// TraceContext carries the W3C trace context of serve's request span,
@@ -123,6 +136,9 @@ type (
 		Baseline *baselineOutcome `json:"baseline,omitempty"`
 		// Repair is a complete result or a setup failure for one repair check.
 		Repair *genhighbay.RepairCheck `json:"repair,omitempty"`
+		// ToolsImage accompanies a successful candidate repair check so the
+		// original-tests check uses the identical prepared image.
+		ToolsImage string `json:"tools_image,omitempty"`
 		// Update is update_dependencies' result.
 		Update *genhighbay.UpdateDependenciesResult `json:"update,omitempty"`
 		// StudioManifests holds a changed root manifest pair from private scratch.
@@ -250,7 +266,10 @@ func RunCheckHelper(
 	case checkToolBaseline:
 		result.Baseline, err = op.checkBaseline(ctx)
 	case checkToolRepair, checkToolOriginalTests:
-		result.Repair, err = op.checkRepair(ctx, spec.Tool == checkToolOriginalTests)
+		result.Repair, err = op.checkRepair(ctx, spec.Tool == checkToolOriginalTests, spec.RepairModule, spec.ToolsImage)
+		if spec.RepairModule != "" && result.Repair != nil && result.Repair.State == "passed" {
+			result.ToolsImage = op.toolsImage
+		}
 	}
 	// A stopped test provides partial evidence as well as a private error.
 	// The helper traces the error while the result carries the observed failures.
@@ -353,12 +372,14 @@ func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerR
 		goProxyEnv:                spec.GoProxyEnv,
 		moduleCacheDir:            spec.ModuleCacheDir,
 		buildCacheDir:             spec.BuildCacheDir,
+		toolSetup:                 spec.ToolSetup,
 		storedEvaluator:           spec.StoredEvaluator,
 		sliceServiceKey:           spec.SliceServiceKey,
 		studioImportInventory:     inventory,
 		studioBaseGoMod:           spec.StudioBaseGoMod,
 		studioBaseModules:         spec.StudioBaseModules,
 		studioReplacementPackages: spec.StudioReplacementPackages,
+		studioKnownImports:        spec.StudioKnownImports,
 		studioPathRefusal:         spec.StudioPathRefusal,
 	}
 	return op, os.NewFile(checkHelperDirFD, spec.Dir), nil
@@ -546,6 +567,7 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	}
 	var sliceSnap *studioSliceCheckSnapshot
 	var inventoryBytes []byte
+	var knownImports []importguard.SourceIssue
 	if tool == checkToolProject && ready.sliceServiceKey != "" {
 		sliceSnap, err = c.prepareStudioSliceCheckSnapshot(ctx, ready)
 		if err != nil {
@@ -559,6 +581,14 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 			}()
 		}
 		inventoryBytes = sliceSnap.importInventory
+		// Only the saved target can identify approved imports or another
+		// Builder's migration work. The checked copy never supplies either.
+		knownImports, err = c.sliceServiceImports(
+			ctx, ready.repo, sliceSnap.prefix, ready.build.file.sliceCheckTarget(), ready.sliceServiceKey,
+		)
+		if err != nil {
+			return checkHelperResult{}, err
+		}
 	} else if ready.sliceServiceKey != "" {
 		_, prefix, err := resolveStarterRepo(ctx, wsDir)
 		if err != nil {
@@ -608,6 +638,7 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 		StoredEvaluator:       c.storedEvaluator(),
 		SliceServiceKey:       ready.sliceServiceKey,
 		StudioImportInventory: inventoryBytes,
+		StudioKnownImports:    knownImports,
 		TraceContext:          map[string]string{},
 	}
 	if sliceSnap != nil {
@@ -776,8 +807,14 @@ func (s checkHelperSpec) validate() error {
 		return fmt.Errorf("check helper timeout %s must be positive", s.CheckTimeout)
 	case s.SliceServiceKey != "" && len(s.StudioImportInventory) == 0:
 		return errors.New("Studio slice check helper requires the base import inventory")
+	case s.SliceServiceKey == "" && len(s.StudioKnownImports) > 0:
+		return errors.New("approved service imports apply only to a Studio slice check")
 	case s.Tool == checkToolProject && s.SliceServiceKey != "" && len(s.StudioBaseGoMod) == 0:
 		return errors.New("Studio slice check helper requires the base go.mod")
+	case s.RepairModule != "" && (s.Tool != checkToolRepair || s.RepairModule != repairCandidateModule):
+		return errors.New("check helper candidate module is only valid for a paired repair check")
+	case s.ToolsImage != "" && s.Tool != checkToolOriginalTests:
+		return errors.New("the candidate's prepared tools are only valid for its original-tests check")
 	}
 	if s.ModuleCacheDir != "" {
 		if err := validateCheckModuleCacheDir(s.ModuleCacheDir, s.GrantRoot, filepath.Dir(s.Dir), s.BuildCacheDir); err != nil {
@@ -806,13 +843,19 @@ func (e *checkHelperError) err() error {
 // prepareContainerWork reserves the next container name and creates its
 // writable work and temporary directories.
 func (op *checkOperation) prepareContainerWork() (string, string, error) {
-	name := fmt.Sprintf("highbay-check-%s-%d", op.id, op.containers)
 	work := op.path(fmt.Sprintf("work-%d", op.containers))
-	op.containers++
+	name := op.nextContainerName()
 	if err := os.MkdirAll(filepath.Join(work, "tmp"), 0o700); err != nil {
 		return "", "", fmt.Errorf("create container work directory: %w", err)
 	}
 	return name, work, nil
+}
+
+// nextContainerName reserves an operation-scoped name for durable recovery.
+func (op *checkOperation) nextContainerName() string {
+	name := fmt.Sprintf("highbay-check-%s-%d", op.id, op.containers)
+	op.containers++
+	return name
 }
 
 // downloadModuleManifest populates the shared module cache by running
@@ -901,6 +944,9 @@ func (op *checkOperation) runGoContainer(
 		Mounts:    mounts,
 		Env:       env,
 		Args:      args,
+	}
+	if step == "test" {
+		spec.ToolsImage = op.toolsImage
 	}
 	fmt.Fprintf(op.out, "==> %s %s: go %s\n", step, mod, strings.Join(args, " "))
 	start := op.out.size()

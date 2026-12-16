@@ -340,14 +340,24 @@ func (c *ControlPlane) startStudioBuild(
 	if !local {
 		projectBranch = ""
 	}
-	unchanged, err := c.agreedDesignMatchesCommit(work, record.revisionInForce(), repo, prefix, base)
+	target := buildTarget{
+		ProjectCommit: base, ProjectBranch: projectBranch, Agreements: agreements, Cause: buildTargetAgreement,
+	}
+	revision := record.revisionInForce()
+	unchanged, err := c.agreedDesignMatchesCommit(work, revision, repo, prefix, base)
 	if err != nil {
 		return nil, recordBuildError(span, buildStartError(work, workspace, err), "compare agreed design with base commit")
 	}
 	if unchanged {
-		return nil, genhighbay.MakeUnprocessable(errors.New(
-			"No service contracts, specifications, flows, or examples changed from the base commit; revise the Change Card before starting a build.",
-		))
+		issues, err := c.migrationSourceIssues(repo, prefix, target)
+		if err != nil {
+			return nil, recordBuildError(span, err, "read the migration's service imports")
+		}
+		if len(migrationServices(issues, revision.systemEval)) == 0 {
+			return nil, genhighbay.MakeUnprocessable(errors.New(
+				"No service contracts, specifications, flows, or examples changed from the base commit; revise the Change Card before starting a build.",
+			))
+		}
 	}
 	observed, err := team.ReadTeam(work)
 	if err != nil {
@@ -416,20 +426,14 @@ func (c *ControlPlane) startStudioBuild(
 		c.mu.Unlock()
 		return nil, genhighbay.MakeConflict(errors.New("The open build changed while this start was being prepared. Read get_build and decide again."))
 	}
+	target.ID, target.DesignCommit = attemptID, rechecked.designCommit
 	saved := buildFile{
-		ChangeID:        lastAgreement.ChangeID,
-		RequestRevision: lastAgreement.RequestRevision,
-		StartedAt:       time.Now().UTC(),
-		Number:          number,
-		Roles:           buildRolesBuilderAndTestWriter,
-		PendingTargets: []buildTargetTransition{{
-			buildTarget: buildTarget{
-				ID: attemptID, DesignCommit: rechecked.designCommit, ProjectCommit: base,
-				ProjectBranch: projectBranch, Cause: buildTargetAgreement,
-				Agreements: agreements,
-			},
-			PredecessorID: "",
-		}},
+		ChangeID:           lastAgreement.ChangeID,
+		RequestRevision:    lastAgreement.RequestRevision,
+		StartedAt:          time.Now().UTC(),
+		Number:             number,
+		Roles:              buildRolesBuilderAndTestWriter,
+		PendingTargets:     []buildTargetTransition{{buildTarget: target}},
 		TargetSetup:        buildTargetSetup{State: "preparing", Step: "prepare_base"},
 		Base:               base,
 		MadeFrom:           *rechecked.madeFrom,
@@ -568,9 +572,10 @@ func (c *ControlPlane) studioBuildRoles(
 // and returns its commit object and the services requiring work.
 func (c *ControlPlane) synthesizeBuildTargetBase(
 	ctx context.Context, revision storedRevision, source testSource,
-	repo, prefix, projectCommit string, number, generation int,
+	repo, prefix string, target buildTarget, number, generation int,
 	previousBuild buildFile,
 ) (_ string, _ []string, resultErr error) {
+	projectCommit := target.ProjectCommit
 	agreedFiles, err := c.cards.readDesignCommit(ctx, revision.designCommit)
 	if err != nil {
 		return "", nil, fmt.Errorf("read the agreed design: %w", err)
@@ -633,6 +638,15 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		}
 	}
 	affected := designeval.AffectedServices(previousEval, revision.systemEval, previous, authored, assetChanges)
+	issues, err := c.migrationSourceIssues(repo, prefix, target)
+	if err != nil {
+		return "", nil, err
+	}
+	if services := migrationServices(issues, revision.systemEval); len(services) > 0 {
+		affected = append(affected, services...)
+		slices.Sort(affected)
+		affected = slices.Compact(affected)
+	}
 	if generation == 0 && len(affected) == 0 && !studioFlowsOrExamplesChanged(previousEval, revision.systemEval) {
 		return "", nil, genhighbay.MakeUnprocessable(errors.New(
 			"No service contracts, specifications, flows, or examples changed from the base commit; revise the Change Card before starting a build.",

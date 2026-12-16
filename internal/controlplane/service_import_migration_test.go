@@ -1,0 +1,452 @@
+// These tests cover when a boundary migration can be offered for the service
+// imports a passing baseline found, and the refusal when it cannot.
+package controlplane
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/verify/candidate"
+)
+
+// TestServiceImportSummaryOffersMigrationOnlyForOwnedFiles derives migration
+// from the exact findings: one in a file no service owns makes it unavailable.
+func TestServiceImportSummaryOffersMigrationOnlyForOwnedFiles(t *testing.T) {
+	t.Parallel()
+	owned := importguard.SourceFinding{SourceIssue: importguard.SourceIssue{
+		Rule: importguard.RuleOtherService, Service: "orders", File: "services/orders/order.go",
+		Imported: "example.com/shop/services/billing",
+	}, Message: "imports another service"}
+	stray := func(file string) importguard.SourceFinding {
+		return importguard.SourceFinding{SourceIssue: importguard.SourceIssue{
+			Rule: importguard.RuleUnknownService, File: file, Content: "digest",
+		}, Message: "package belongs to a service absent from the system design"}
+	}
+
+	review := serviceImportSummary([]importguard.SourceFinding{owned, owned})
+	_, available := review.Migration.AsAvailable()
+	assert.True(t, available)
+
+	review = serviceImportSummary([]importguard.SourceFinding{
+		owned, stray("services/stray/helper.go"), stray("services/stray/util.go"),
+	})
+	unowned, blocked := review.Migration.AsUnownedFiles()
+	require.True(t, blocked)
+	assert.Equal(t, &genhighbay.ServiceFilesWithoutOwner{Count: 2, File: "services/stray/helper.go"}, unowned)
+	assert.Equal(t, 3, review.Total)
+
+	// A review saved before it recorded migration is checked again.
+	stale := savedAdoption{
+		Baseline: &genhighbay.BaselineCheck{State: "passed"}, ImportScan: importsChecked,
+		ServiceImports: &genhighbay.ServiceImportReview{Total: 1, Groups: review.Groups},
+	}
+	assert.True(t, stale.needsImportScan())
+	stale.ServiceImports.Migration = review.Migration
+	assert.False(t, stale.needsImportScan())
+}
+
+// TestMigrateFirstRefusedForFilesWithoutOwner starts a request on a tested
+// commit whose only service file belongs to no designed service. Migrate first
+// is refused before anything is saved, and Leave as is still starts design.
+func TestMigrateFirstRefusedForFilesWithoutOwner(t *testing.T) {
+	t.Parallel()
+	repo := realTempDir(t)
+	const stray = "services/orders/order.go"
+	writeTree(t, repo, map[string]string{
+		"go.mod":                  "module example.com/shop\n\ngo 1.27\n",
+		stray:                     "package orders\n",
+		importguard.InventoryPath: "{}",
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "go.mod", stray, importguard.InventoryPath)
+	adoptionTestGit(t, repo, "commit", "-m", "Existing service")
+	team := testTeamBinding()
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	}
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	cp := newControlPlane(t, opts)
+	_, target, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	baseline := genhighbay.BaselineCheck{
+		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "passed",
+	}
+	require.NoError(t, os.Mkdir(filepath.Join(cp.checkWorkDir, baseline.OpID), 0o700))
+	require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: &baseline, BaselineTarget: target}))
+	require.NoError(t, cp.Close())
+
+	reopened := newControlPlane(t, opts)
+	reopened.work.wait(checkWork)
+	view, err := reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption)
+	require.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), view.Adoption.NextAction)
+	require.NotNil(t, view.Adoption.ServiceImports)
+	unowned, blocked := view.Adoption.ServiceImports.Migration.AsUnownedFiles()
+	require.True(t, blocked)
+	assert.Equal(t, &genhighbay.ServiceFilesWithoutOwner{Count: 1, File: stray}, unowned)
+
+	request := &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "5b0f3c8e-2d1a-4c6b-9e7f-1a2b3c4d5e6f", Commit: target.Commit,
+		Brief: "Add an order report.", Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
+		Strategy: new(genhighbay.RepositoryStrategy("migrate_first")),
+	}
+	_, err = reopened.StartRepositoryBrief(user, request)
+	require.Error(t, err)
+	assert.Equal(t, "unprocessable", goaErrorName(err))
+	assert.ErrorContains(t, err, "1 Go file belongs to no service in the design")
+	_, migrating, err := reopened.savedRepositoryMigration()
+	require.NoError(t, err)
+	assert.False(t, migrating, "a refused migration saves no hold")
+	again, err := reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, again.Designing, "a refused request saves nothing")
+
+	request.Strategy = new(genhighbay.RepositoryStrategy("leave_as_is"))
+	_, err = reopened.StartRepositoryBrief(user, request)
+	require.NoError(t, err)
+}
+
+// TestHeldMigrationWaitsForEveryFileToHaveAService saves migrate first before
+// the baseline of a commit with a file that no service owns. The finished
+// baseline holds the migration: no wake, Architect task or migration card,
+// and the saved request offers Leave as is for the commit it reviewed.
+func TestHeldMigrationWaitsForEveryFileToHaveAService(t *testing.T) {
+	cp, repo, fixture := newHeldMigrationProject(t)
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	user := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerGuide, CallerID: "architect"})
+	request := heldMigrationRequest(commit)
+	feature, err := cp.StartRepositoryBrief(user, request)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+
+	assert.NotContains(t, fixture.calls, "wake-migration", "a migration that cannot assign every file is not started")
+	assertHeldByUnownedFiles(t, cp, user, guide, feature.ChangeID, 1, "unprocessable")
+	// A notice an earlier server marked as sent is not advertised either.
+	setMigrationNotice(t, cp, feature.ChangeID, "sent")
+	assertHeldByUnownedFiles(t, cp, user, guide, feature.ChangeID, 1, "unprocessable")
+
+	leave := &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: commit, Service: request.Service,
+		Strategy: new(genhighbay.RepositoryStrategy("leave_as_is")),
+	}
+	// A notice being sent right now keeps the migration.
+	setMigrationNotice(t, cp, feature.ChangeID, "sending")
+	_, err = cp.StartSavedRepositoryBrief(user, leave)
+	assert.Equal(t, "conflict", goaErrorName(err))
+	setMigrationNotice(t, cp, feature.ChangeID, "sent")
+
+	_, err = cp.StartSavedRepositoryBrief(user, leave)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	assert.Contains(t, fixture.calls, "wake:"+feature.ChangeID)
+	_, migrating, err := cp.savedRepositoryMigration()
+	require.NoError(t, err)
+	assert.False(t, migrating, "leaving the exceptions as is removes the migration hold")
+	saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: feature.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, feature.Brief, saved.Brief)
+	assert.Equal(t, feature.Attachments, saved.Attachments)
+	require.NotNil(t, saved.Delivery)
+	assert.Equal(t, new(genhighbay.RepositoryStrategy("leave_as_is")), saved.Delivery.Strategy)
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Nil(t, workspace.Migration)
+}
+
+// TestMigrationRestartWaitsForEveryFileToHaveAService moves a held migration's
+// checkout to a newer commit with a file no service owns. Restart is neither
+// offered nor accepted there, a tab still showing the older commit cannot
+// leave exceptions in place, and a commit that gives the file an owner
+// restarts the migration. An opened migration card keeps its replay and its hold.
+func TestMigrationRestartWaitsForEveryFileToHaveAService(t *testing.T) {
+	cp, repo, fixture := newHeldMigrationProject(t)
+	adoptionTestGit(t, repo, "rm", "-q", heldMigrationStray)
+	adoptionTestGit(t, repo, "commit", "-q", "-m", "Only designed services")
+	owned := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	user := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerGuide, CallerID: "architect"})
+	request := heldMigrationRequest(owned)
+	feature, err := cp.StartRepositoryBrief(user, request)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	require.Contains(t, fixture.calls, "wake-migration")
+
+	blocked := commitHeldMigrationStray(t, repo)
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: blocked})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	assertHeldByUnownedFiles(t, cp, user, guide, feature.ChangeID, 1, "conflict")
+	restart := &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: blocked, Service: request.Service,
+	}
+	_, err = cp.StartSavedRepositoryBrief(user, restart)
+	assert.Equal(t, "unprocessable", goaErrorName(err))
+	assert.ErrorContains(t, err, "1 Go file belongs to no service in the design")
+	// The tab that still shows the first commit cannot leave exceptions there.
+	stale := &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: owned, Service: request.Service,
+		Strategy: new(genhighbay.RepositoryStrategy("leave_as_is")),
+	}
+	_, err = cp.StartSavedRepositoryBrief(user, stale)
+	assert.Equal(t, "conflict", goaErrorName(err))
+	saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: feature.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, owned, saved.Delivery.Commit, "a refused restart or choice saves nothing")
+	assert.Equal(t, new(genhighbay.RepositoryStrategy("migrate_first")), saved.Delivery.Strategy)
+
+	adoptionTestGit(t, repo, "rm", "-q", heldMigrationStray)
+	adoptionTestGit(t, repo, "commit", "-q", "-m", "Give every file a service")
+	fixed := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: fixed})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	assert.Equal(t, "restart", workspace.Migration.State)
+	restart.Commit = fixed
+	_, err = cp.StartSavedRepositoryBrief(user, restart)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	begin := &genhighbay.BeginMigrationChangePayload{Brief: "Move existing behavior onto designed services."}
+	opened, err := cp.BeginMigrationChange(guide, begin)
+	require.NoError(t, err)
+
+	// Once the migration card exists, a newer blocked commit neither drops
+	// the hold nor changes the card the Architect replays.
+	blocked = commitHeldMigrationStray(t, repo)
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: blocked})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	stale.Commit = blocked
+	_, err = cp.StartSavedRepositoryBrief(user, stale)
+	assert.Equal(t, "conflict", goaErrorName(err))
+	replay, err := cp.BeginMigrationChange(guide, begin)
+	require.NoError(t, err)
+	assert.Equal(t, opened.ChangeID, replay.ChangeID)
+}
+
+// heldMigrationStray is a Go file in a service folder that the inventory does not declare.
+const heldMigrationStray = "services/stray/helper.go"
+
+// newHeldMigrationProject links a committed Go module whose service imports
+// a shared package, so its findings have an owner, plus heldMigrationStray,
+// whose finding has none. Baselines pass through a fake container engine.
+func newHeldMigrationProject(t *testing.T) (*ControlPlane, string, *teamServiceFixture) {
+	t.Helper()
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	daemon.setOnStart(func(*recordedContainer) (string, string, int) { return "ok", "", 0 })
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod":                   "module example.com/migration\n\ngo 1.27\n",
+		"main.go":                  "package main\nfunc main() {}\n",
+		"gen/highbay_imports.json": shopInventoryFixture,
+		"services/shop/shop.go":    "package shop\nimport _ \"example.com/migration/shared\"\n",
+		"shared/state.go":          "package shared\nvar Enabled bool\n",
+		heldMigrationStray:         "package stray\n",
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", ".")
+	adoptionTestGit(t, repo, "commit", "-q", "-m", "Existing Go service")
+	fixture := &teamServiceFixture{}
+	cp := newControlPlane(t, Options{
+		WorkspaceDir: repo, Team: &TeamBinding{Owner: "owner", Service: fixture}, ObserveWorkspace: ObserveLocalWorkspace,
+		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	})
+	return cp, repo, fixture
+}
+
+// commitHeldMigrationStray adds heldMigrationStray back and returns the new commit.
+func commitHeldMigrationStray(t *testing.T, repo string) genhighbay.RepositoryCommit {
+	t.Helper()
+	writeWorkspaceFiles(t, repo, map[string]string{heldMigrationStray: "package stray\n"})
+	adoptionTestGit(t, repo, "add", heldMigrationStray)
+	adoptionTestGit(t, repo, "commit", "-q", "-m", "Add a file outside every service")
+	return genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+}
+
+// heldMigrationRequest chooses migrate first for the module's root package.
+func heldMigrationRequest(commit genhighbay.RepositoryCommit) *genhighbay.StartRepositoryBriefPayload {
+	return &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "3f1c2b8a-6d4e-4f7a-9b1c-2d3e4f5a6b7c", Commit: commit,
+		Brief:    "Add a report after migration.",
+		Service:  genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
+		Strategy: new(genhighbay.RepositoryStrategy("migrate_first")),
+		Attachments: []*genhighbay.TeamMessageAttachment{{
+			Name: "notes.txt", MediaType: "text/plain", Data: []byte("The original feature constraints."),
+		}},
+	}
+}
+
+// assertHeldByUnownedFiles checks every reader of a held migration while the
+// current review has count files without an owner: Discover and the saved
+// request show the review, and the Architect has no migration to open.
+// BeginMigrationChange refuses with beginRefusal: unprocessable on the
+// migration's commit, conflict once the checkout moved.
+func assertHeldByUnownedFiles(
+	t *testing.T, cp *ControlPlane, user, guide context.Context, featureID string, count int, beginRefusal string,
+) {
+	t.Helper()
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Adoption)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), workspace.Adoption.NextAction)
+	require.NotNil(t, workspace.Adoption.ServiceImports)
+	unowned, blocked := workspace.Adoption.ServiceImports.Migration.AsUnownedFiles()
+	require.True(t, blocked)
+	assert.Equal(t, &genhighbay.ServiceFilesWithoutOwner{Count: count, File: heldMigrationStray}, unowned)
+	require.NotNil(t, workspace.Migration)
+	assert.Equal(t, "unowned_files", workspace.Migration.State)
+	assertMigrationBriefAction(t, cp, user, featureID, "start")
+	work, err := cp.NextArchitectTask(guide)
+	require.NoError(t, err)
+	assert.Equal(t, ArchitectTask{}, work)
+	_, err = cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{Brief: "Migrate."})
+	assert.Equal(t, beginRefusal, goaErrorName(err))
+}
+
+// setMigrationNotice rewrites the held feature's saved notice state, as an
+// earlier server or a concurrent sender would have left it.
+func setMigrationNotice(t *testing.T, cp *ControlPlane, featureID, notice string) {
+	t.Helper()
+	cp.mu.Lock()
+	defer cp.mu.Unlock()
+	feature, found, err := cp.cards.loadBrief(featureID)
+	require.NoError(t, err)
+	require.True(t, found)
+	feature.Delivery.Migration.Notice = notice
+	require.NoError(t, cp.cards.replaceBriefManifest(feature))
+}
+
+// TestCleanCommitReleasesHeldMigration holds a migrate-first request on a
+// Golden Path commit with an import finding. A commit that only drops the
+// service inventory keeps the hold: no completed scan shows the finding gone.
+// Then the owner commits the fix. Before the
+// new commit is checked, the migration waits for its baseline instead of
+// claiming the Architect is opening it. Once it passes with no findings,
+// nothing is left to migrate: the same request starts on that commit.
+func TestCleanCommitReleasesHeldMigration(t *testing.T) {
+	startFakeGoTests(t, "", 0)
+	repo := realTempDir(t)
+	project := studioTwoServiceFiles()
+	project["go.mod"], project["go.sum"] = studioManifests(t)
+	inventory := importguard.Inventory{}
+	for _, key := range []string{"alpha", "beta"} {
+		inventory[key] = importguard.Service{
+			ServiceLocation: importguard.HighbayServiceLocation(key), ServicePackage: "gen/" + key,
+			Generated: []string{}, Clients: []string{},
+		}
+	}
+	raw, err := json.Marshal(inventory)
+	require.NoError(t, err)
+	project[importguard.InventoryPath] = string(raw)
+	project["services/alpha/handler.go"] = "package alpha\nimport _ \"example.com/studiobuild/shared\"\n"
+	project["shared/state.go"] = "package shared\nvar Enabled bool\n"
+	writeTree(t, repo, project)
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", ".")
+	adoptionTestGit(t, repo, "commit", "-q", "-m", "Golden Path services with a shared import")
+	held := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	fixture := &teamServiceFixture{}
+	cp := newControlPlane(t, Options{
+		WorkspaceDir: repo, Team: &TeamBinding{Owner: "owner", Service: fixture}, ObserveWorkspace: ObserveLocalWorkspace,
+		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	})
+	user := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerGuide, CallerID: "architect"})
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: held})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	request := &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "9d2b6c1e-4f3a-4b8e-a1c2-7e6f5d4c3b2a", Commit: held,
+		Brief: "Add a report after migration.", Strategy: new(genhighbay.RepositoryStrategy("migrate_first")),
+		Attachments: []*genhighbay.TeamMessageAttachment{{
+			Name: "notes.txt", MediaType: "text/plain", Data: []byte("The original feature constraints."),
+		}},
+	}
+	feature, err := cp.StartRepositoryBrief(user, request)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	require.Contains(t, fixture.calls, "wake-migration")
+
+	// Removing the inventory proves nothing: the import is still there, so
+	// the request stays held and cannot start on that commit.
+	adoptionTestGit(t, repo, "rm", "-q", importguard.InventoryPath)
+	adoptionTestGit(t, repo, "commit", "-q", "-m", "Drop the service inventory")
+	bare := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: bare})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	assert.Equal(t, "waiting_for_baseline", workspace.Migration.State)
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: bare,
+	})
+	assert.Equal(t, "unprocessable", goaErrorName(err))
+	_, migrating, err := cp.savedRepositoryMigration()
+	require.NoError(t, err)
+	assert.True(t, migrating, "missing evidence keeps the migrate-first hold")
+
+	// The fix restores the inventory and removes the import, not yet checked.
+	writeTree(t, repo, map[string]string{
+		"services/alpha/handler.go": "package alpha\n", importguard.InventoryPath: string(raw),
+	})
+	adoptionTestGit(t, repo, "add", "services/alpha/handler.go", importguard.InventoryPath)
+	adoptionTestGit(t, repo, "commit", "-q", "-m", "Stop importing shared state")
+	clean := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	assert.Equal(t, "waiting_for_baseline", workspace.Migration.State)
+
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: clean})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	assert.Equal(t, "ready", workspace.Migration.State)
+	assert.Equal(t, &clean, workspace.Migration.FeatureCommit)
+	assert.Nil(t, workspace.Migration.MigrationCommit, "no migration ran")
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
+
+	fixture.calls = nil
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: clean,
+	})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	assert.Contains(t, fixture.calls, "wake:"+feature.ChangeID)
+	assert.NotContains(t, fixture.calls, "wake-migration")
+	_, migrating, err = cp.savedRepositoryMigration()
+	require.NoError(t, err)
+	assert.False(t, migrating)
+	_, err = cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{Brief: "Migrate."})
+	assert.Equal(t, "not_found", goaErrorName(err))
+	saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: feature.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, feature.Brief, saved.Brief)
+	assert.Equal(t, feature.Attachments, saved.Attachments)
+	require.NotNil(t, saved.Delivery)
+	assert.Equal(t, clean, saved.Delivery.Commit)
+	assert.Nil(t, saved.Delivery.Strategy)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Nil(t, workspace.Migration)
+}

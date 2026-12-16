@@ -84,15 +84,19 @@ func Snapshot(t testing.TB, goaVersion, design string) map[string]string {
 	return Module(t, "example.com/design", goaVersion, map[string]string{"design/design.go": design})
 }
 
-// Module returns the files of a tidy module at modulePath holding files. It
-// requires goa.design/goa/v3 at goaVersion (Highbay's own version when empty)
-// and goa.design/goa-ai, at Highbay's version when files import it and
-// otherwise at MinimumGoaAIVersion, the release the evaluator adds to build
-// such a design. Tidying with that release selects the indirect versions the
-// evaluator's build selects without raising goaVersion. It requires
-// goa.design/model at Highbay's version only when files import it, so model's
-// newer requirements never raise a historical snapshot that does not use it.
+// Module returns a fixture whose dependencies are resolved for the supplied
+// files. Callers that add imports or requirements before resolving the
+// fixture use ModuleSeed and call Tidy once the inputs are complete.
 func Module(t testing.TB, modulePath, goaVersion string, files map[string]string) map[string]string {
+	t.Helper()
+	return Tidy(t, ModuleSeed(t, modulePath, goaVersion, files))
+}
+
+// ModuleSeed copies the fixture files and adds its initial go.mod. The
+// manifest uses goaVersion (or Highbay's version when empty), the evaluator's
+// minimum Goa-AI release for designs without Goa-AI imports, and Highbay's
+// Goa-AI and model versions when the files import those modules.
+func ModuleSeed(t testing.TB, modulePath, goaVersion string, files map[string]string) map[string]string {
 	t.Helper()
 	if goaVersion == "" {
 		goaVersion = HighbayVersion(t, "goa.design/goa/v3")
@@ -105,7 +109,7 @@ func Module(t testing.TB, modulePath, goaVersion string, files map[string]string
 		HighbayVersion(t, "goa.design/model"),
 		files,
 	)
-	return Tidy(t, out)
+	return out
 }
 
 // Tidy writes files, which must include go.mod, to a new module directory,

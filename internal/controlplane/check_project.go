@@ -104,6 +104,9 @@ type (
 		studioBaseModules []string
 		// studioReplacementPackages names the changed packages tested from root.
 		studioReplacementPackages []importguard.ReplacementPackage
+		// studioKnownImports are the approved service-source issues serve read
+		// for the build's starting project commit; nil reports every finding.
+		studioKnownImports []importguard.SourceIssue
 		// studioPathRefusal names an edit the slice cannot make.
 		studioPathRefusal string
 		// engine is the operation's resolved local Docker engine.
@@ -112,6 +115,11 @@ type (
 		out *capWriter
 		// inspectOutput observes the active test command before the raw log cap.
 		inspectOutput io.Writer
+		// toolsImage is the exact prepared image used by this offline check.
+		toolsImage string
+		// toolSetup holds literal package declarations in the accepted source.
+		// The helper adds in-grant evidence once, when a test might use it.
+		toolSetup map[string]checkToolSource
 		// owner is the recovery record kept in dir/owner.json.
 		owner checkOwner
 		// containers counts containers created so far, for unique names.
@@ -394,10 +402,11 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.Project
 					targets = append(targets, pkg.ImportPath)
 				}
 			}
-			// Preparation needs no package listing: it can bury Go's earlier
-			// diagnostics outside the bounded failure message.
-			listArgs := append([]string{"list", "-deps", "-test", `-f={{""}}`}, targets...)
-			if f, ok, err := op.runGo(ctx, mod, "download", "bridge", true, downloadEnv, listArgs...); err != nil {
+			// Reuse dependency preparation's Go selection to confirm any tool
+			// declarations. Without declarations, keep package output quiet.
+			listArgs := []string{"list", "-deps", "-test"}
+			needs, f, ok, err := op.selectCheckToolRequirements(ctx, mod, "download", "bridge", downloadEnv, listArgs, targets)
+			if err != nil {
 				return nil, op.finish(err)
 			} else if !ok {
 				failures = append(failures, f)
@@ -412,6 +421,10 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.Project
 					failures = append(failures, f)
 					continue
 				}
+			}
+			op.toolsImage, err = op.prepareCheckTools(ctx, needs)
+			if err != nil {
+				return nil, op.finish(err)
 			}
 			testArgs := append([]string{"test"}, targets...)
 			if f, ok, err := op.runGo(ctx, mod, "test", "none", false, testEnv, testArgs...); err != nil {
@@ -505,7 +518,9 @@ func (op *checkOperation) runGo(ctx context.Context, mod, step, network string, 
 		{Source: op.moduleCacheDir, Target: containerModCache, ReadOnly: step == "test" || step == "inventory"},
 		{Source: work, Target: containerWork},
 	}
-	if op.buildCacheDir != "" {
+	// A prepared image can add system libraries the Go build cache key
+	// does not describe. Keep those compile outputs in this operation.
+	if op.buildCacheDir != "" && (step != "test" || op.toolsImage == "") {
 		mounts = append(mounts, candidate.Mount{Source: op.buildCacheDir, Target: containerBuildCache, ReadOnly: false})
 	}
 	workDir := op.containerModuleDir(mod)
@@ -519,13 +534,23 @@ func (op *checkOperation) runGo(ctx context.Context, mod, step, network string, 
 // never sent for a container whose record could still say it never ran. An
 // error leaves the entry as last recorded.
 func (op *checkOperation) runContainer(ctx context.Context, spec candidate.ContainerSpec) (int, error) {
+	return op.runOwnedContainer(ctx, spec.Name, func(ctx context.Context) error {
+		return op.engine.Create(ctx, spec)
+	})
+}
+
+// runOwnedContainer starts one already recorded operation container only
+// after its own create call was answered by the engine.
+func (op *checkOperation) runOwnedContainer(
+	ctx context.Context, name string, create func(context.Context) error,
+) (int, error) {
 	createCtx, span := checkTracer(ctx).Start(ctx, "highbay.check.container.create")
-	err := op.engine.Create(createCtx, spec)
+	err := create(createCtx)
 	endCheckSpan(span, err)
 	if err != nil {
 		return -1, err
 	}
-	op.owner.Containers[op.entry(spec.Name)].State = stateCreationAnswered
+	op.owner.Containers[op.entry(name)].State = stateCreationAnswered
 	if err := op.writeOwner(); err != nil {
 		return -1, err
 	}
@@ -534,7 +559,7 @@ func (op *checkOperation) runContainer(ctx context.Context, spec candidate.Conta
 	if op.inspectOutput != nil {
 		output = io.MultiWriter(output, op.inspectOutput)
 	}
-	code, err := op.engine.Start(runCtx, spec.Name, output)
+	code, err := op.engine.Start(runCtx, name, output)
 	span.SetAttributes(attribute.Int("highbay.check.exit_code", code))
 	endCheckSpan(span, err)
 	return code, err
@@ -702,7 +727,7 @@ func removeOperationScratch(dir string) error {
 	}
 	var errs []error
 	for _, e := range entries {
-		if slices.Contains([]string{outputFile, outputMetaFile, ownerFile, testRepairDiffFile}, e.Name()) {
+		if slices.Contains([]string{outputFile, outputMetaFile, ownerFile, testRepairDiffFile, serviceImportsFile, importReportFile}, e.Name()) {
 			continue
 		}
 		p := filepath.Join(dir, e.Name())

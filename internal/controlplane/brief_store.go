@@ -55,6 +55,10 @@ type (
 		briefRepositoryScope
 		State     string               `json:"state"`
 		Migration *repositoryMigration `json:"migration,omitempty"`
+		// ImportCheck identifies the reviewed evidence the owner explicitly left in place.
+		ImportCheck string `json:"import_check,omitempty"`
+		// KeptServiceImports preserves the count shown when the owner accepted that check.
+		KeptServiceImports *int `json:"kept_service_imports,omitempty"`
 	}
 
 	// briefAttachment binds a submitted file's metadata and content without storing its path.
@@ -144,9 +148,13 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 			return briefRecord{}, false, fmt.Errorf("decode brief outcomes: %w", err)
 		}
 	}
-	if brief.Delivery != nil {
-		if err := genhighbay.ValidateBriefDeliveryValue(brief.Delivery.result()); err != nil {
+	if delivery := brief.Delivery; delivery != nil {
+		if err := genhighbay.ValidateBriefDeliveryValue(delivery.result()); err != nil {
 			return briefRecord{}, false, fmt.Errorf("decode brief notification: %w", err)
+		}
+		kept := delivery.Strategy != nil && *delivery.Strategy == "leave_as_is"
+		if kept != (delivery.KeptServiceImports != nil) || kept != (delivery.ImportCheck != "") {
+			return briefRecord{}, false, errors.New("saved service import decision does not match the repository strategy")
 		}
 		if err := validateSavedRepositoryMigration(brief); err != nil {
 			return briefRecord{}, false, err

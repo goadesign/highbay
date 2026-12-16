@@ -31,6 +31,13 @@ type (
 		// manifests maps each copied go.mod and go.sum to the bytes read
 		// from its grant-relative path in the live tree.
 		manifests map[string][]byte
+		// toolRequirements records declarations in copied Go tests. The Go
+		// package inventory decides which of these tests the check will run.
+		toolRequirements map[string][]checkToolRequirement
+		// toolInvocationFiles marks tests with possible subprocess calls.
+		toolInvocationFiles map[string]bool
+		// toolSetupFiles lists only copied regular files that can declare packages.
+		toolSetupFiles []string
 		// skipped lists grant-relative paths of entries that are neither
 		// regular files, directories nor symlinks (sockets, devices), which a
 		// copy cannot reproduce.
@@ -100,7 +107,11 @@ func copyGrant(ctx context.Context, rootFD int, workspaceRel string, workspaceID
 		ctx:          ctx,
 		workspaceRel: workspaceRel,
 		workspaceID:  workspaceID,
-		out:          grantCopy{manifests: map[string][]byte{}},
+		out: grantCopy{
+			manifests:           map[string][]byte{},
+			toolRequirements:    map[string][]checkToolRequirement{},
+			toolInvocationFiles: map[string]bool{},
+		},
 	}
 	if c.workspaceRel == "." {
 		if err := c.requireWorkspace(rootFD, "."); err != nil {
@@ -218,11 +229,15 @@ func (c *grantCopier) copyFile(f *os.File, rel, target string, perm fs.FileMode)
 		return fmt.Errorf("create %s: %w", target, err)
 	}
 	var w io.Writer = out
-	var manifest *strings.Builder
-	switch path.Base(rel) {
-	case "go.mod", "go.sum":
-		manifest = &strings.Builder{}
-		w = io.MultiWriter(out, manifest)
+	var source *strings.Builder
+	var hint checkToolHint
+	manifest := path.Base(rel) == "go.mod" || path.Base(rel) == "go.sum"
+	testFile, setupFile := strings.HasSuffix(rel, "_test.go"), checkSetupFile(rel)
+	if manifest {
+		source = &strings.Builder{}
+		w = io.MultiWriter(out, source)
+	} else if testFile || setupFile {
+		w = io.MultiWriter(out, &hint)
 	}
 	if _, err := io.Copy(w, ctxReader{ctx: c.ctx, r: f}); err != nil {
 		return errors.Join(fmt.Errorf("copy %s: %w", rel, err), out.Close())
@@ -230,8 +245,22 @@ func (c *grantCopier) copyFile(f *os.File, rel, target string, perm fs.FileMode)
 	if err := out.Close(); err != nil {
 		return fmt.Errorf("close %s: %w", target, err)
 	}
-	if manifest != nil {
-		c.out.manifests[rel] = []byte(manifest.String())
+	if manifest {
+		c.out.manifests[rel] = []byte(source.String())
+	} else if testFile && hint.found {
+		selected, err := os.ReadFile(target)
+		if err != nil {
+			return fmt.Errorf("read copied test tool declaration %s: %w", rel, err)
+		}
+		if tools := checkToolRequirements(rel, selected); len(tools) != 0 {
+			c.out.toolRequirements[rel] = tools
+		}
+	}
+	if testFile && hint.command {
+		c.out.toolInvocationFiles[rel] = true
+	}
+	if setupFile && hint.setup {
+		c.out.toolSetupFiles = append(c.out.toolSetupFiles, rel)
 	}
 	return nil
 }

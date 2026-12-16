@@ -11,6 +11,9 @@ import (
 // resumeFirstUseWork recovers the accepted operations that can run before a
 // workspace has its first design. It runs after check and team configuration.
 func (c *ControlPlane) resumeFirstUseWork() {
+	if err := c.resumeAdoptionImports(); err != nil && !expectedRequestRefusal(err) {
+		otel.Handle(err)
+	}
 	c.resumeRepositoryBriefs()
 	c.resumeTestRepair()
 	c.resumeLegacyCleanup()

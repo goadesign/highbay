@@ -110,7 +110,8 @@ export function RepositoryMigrationPanel({
   const showTopDiscard = !canApproveCleanup && showCleanupDiscard;
   const showMigrationLink = migration.migration_change_id !== undefined &&
     (migration.state === "designing" || migration.state === "waiting_for_architect");
-  const showFeatureLink = !inFeatureBrief && (migration.state === "ready" || migration.state === "restart");
+  const showFeatureLink = !inFeatureBrief &&
+    (migration.state === "ready" || migration.state === "restart" || migration.state === "unowned_files");
   const showRetryButton = !inFeatureBrief && migration.state === "retry_architect" && onRetryArchitect !== undefined;
   const showTopActions = showCleanupChoice || showTopResume || canOpenCleanupDiff ||
     showTopDiscard || showMigrationLink || showFeatureLink || showRetryButton;

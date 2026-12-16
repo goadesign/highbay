@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"go.opentelemetry.io/otel/attribute"
+	"golang.org/x/sys/unix"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
@@ -84,6 +85,23 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 	if err != nil {
 		return nil, fmt.Errorf("decode the output accounting of op_id %q: %w", opID, err)
 	}
+	// An upgraded check has a report after its original last byte. Old
+	// cursors retain their offsets even when the old log reached its cap.
+	logEnd := meta.Captured
+	report, err := os.OpenFile(filepath.Join(dir, importReportFile), os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if err == nil {
+		defer report.Close()
+		info, err := report.Stat()
+		if err != nil {
+			return nil, err
+		}
+		if !info.Mode().IsRegular() || info.Size() > maxCheckLogBytes {
+			return nil, errors.New("invalid service import report")
+		}
+		meta.Captured += info.Size()
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
 	if offset > meta.Captured {
 		return nil, genhighbay.MakeUnprocessable(errors.New("cursor is past the end of the output"))
 	}
@@ -93,9 +111,14 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 	}
 	defer f.Close()
 	buf := make([]byte, min(int64(maxCheckMessageBytes), meta.Captured-offset))
-	n, err := f.ReadAt(buf, offset)
-	if n < len(buf) {
-		return nil, fmt.Errorf("the output of op_id %q ends before byte %d that its accounting records; its operation directory was changed: %w", opID, offset+int64(len(buf)), err)
+	logBytes := min(int64(len(buf)), max(0, logEnd-offset))
+	if n, err := f.ReadAt(buf[:logBytes], offset); int64(n) < logBytes {
+		return nil, fmt.Errorf("the output of op_id %q ends before byte %d that its accounting records; its operation directory was changed: %w", opID, offset+logBytes, err)
+	}
+	if int64(len(buf)) > logBytes {
+		if _, err := report.ReadAt(buf[logBytes:], max(0, offset-logEnd)); err != nil {
+			return nil, fmt.Errorf("read service import report of op_id %q: %w", opID, err)
+		}
 	}
 	text, consumed := outputText(buf, offset+int64(len(buf)) == meta.Captured)
 	page := &genhighbay.CheckOutputPage{Text: text, CapturedBytes: meta.Captured, DroppedBytes: meta.Dropped}

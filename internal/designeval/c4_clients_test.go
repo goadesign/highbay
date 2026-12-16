@@ -175,7 +175,7 @@ type Client interface { Recent(redis.Options) (Statement, error) }
 	compile.Env = append(GoEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
 	build, err := compile.CombinedOutput()
 	require.NoError(t, err, "%s", build)
-	findings, err := importguard.Check(t.Context(), dir, inventory, nil)
+	findings, err := importguard.Check(t.Context(), dir, inventory, nil, nil)
 	require.NoError(t, err)
 	assert.Empty(t, findings)
 

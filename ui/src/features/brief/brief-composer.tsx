@@ -15,6 +15,7 @@ interface BriefComposerProps {
   serviceSelector?: React.ReactNode;
   submitLabel?: string;
   submitHint?: string;
+  reviewActions?: (disabled: boolean) => React.ReactNode;
   launchOptions: React.ReactNode;
   onWords: (words: string) => void;
   onFiles: (files: File[], missingNames: string[]) => void;
@@ -23,7 +24,8 @@ interface BriefComposerProps {
 
 // BriefComposer uses the same form for the first request and a later addition or change.
 export function BriefComposer({
-  draft, files, saving, disabled, message, architect, strategySelector, serviceSelector, submitLabel = "Start designing", submitHint, launchOptions, onWords, onFiles, onSubmit,
+  draft, files, saving, disabled, message, architect, strategySelector, serviceSelector, reviewActions,
+  submitLabel = "Start designing", submitHint, launchOptions, onWords, onFiles, onSubmit,
 }: BriefComposerProps) {
   const field = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -32,6 +34,7 @@ export function BriefComposer({
   const disallowEditing = saving || pending;
   const missingNames = namesNotAttached(draft.fileNames, files);
   const canSubmit = !disabled && !saving && (pending || draft.words.trim() !== "" && missingNames.length === 0);
+  const canSubmitDirectly = canSubmit && reviewActions === undefined;
 
   function addFiles(picked: File[]) {
     if (disallowEditing) return;
@@ -43,7 +46,7 @@ export function BriefComposer({
   return (
     <form data-brief-form="" onSubmit={(event) => {
       event.preventDefault();
-      if (canSubmit) onSubmit();
+      if (canSubmitDirectly) onSubmit();
     }}>
       <h1><label htmlFor={field}>What do you want to build?</label></h1>
       <div className="brief-field" onDragOver={(event) => event.preventDefault()}
@@ -62,7 +65,7 @@ export function BriefComposer({
             if (event.nativeEvent.isComposing) return;
             if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
               event.preventDefault();
-              if (canSubmit) onSubmit();
+              if (canSubmitDirectly) onSubmit();
             }
           }}
         />
@@ -99,10 +102,13 @@ export function BriefComposer({
         <Button variant="ghost" type="button" disabled={disallowEditing} onClick={() => input.current?.click()}>
           <Icon name="paperclip" /> Attach files
         </Button>
-        <Button type="submit" variant="primary" disabled={!canSubmit}>
-          {saving ? "Starting…" : pending ? "Check saved request" : submitLabel}
-        </Button>
+        {reviewActions === undefined ? (
+          <Button type="submit" variant="primary" disabled={!canSubmit}>
+            {saving ? "Starting…" : pending ? "Check saved request" : submitLabel}
+          </Button>
+        ) : null}
       </div>
+      {reviewActions?.(!canSubmit)}
       {submitHint !== undefined || architect !== undefined ? (
         <p className="brief-submit-note">
           {[submitHint, architect].filter((part): part is string => part !== undefined).join(" · ")}

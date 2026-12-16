@@ -1,0 +1,178 @@
+// This file names the static service-source rules and identifies each finding
+// by fields a review can record, so a recorded issue matches only that exact
+// import or file and never a new dependency with the same wording.
+package importguard
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"go/parser"
+	"go/token"
+	"os"
+	"path"
+	"strconv"
+)
+
+type (
+	// SourceRule names one static service-source rule. Message carries the
+	// rule's explanation; SourceRule is the stable value a review records.
+	SourceRule string
+
+	// SourceIssue identifies one service-source finding. Every field is
+	// compared exactly: a changed rule, service, file, imported package or
+	// file content is a different issue.
+	SourceIssue struct {
+		// Rule is the rule the file breaks.
+		Rule SourceRule `json:"rule"`
+		// Service is the inventory key that owns File. It is empty only for
+		// RuleUnknownService, where no designed service owns the file.
+		Service string `json:"service"`
+		// File is the module-relative, slash-separated source file.
+		File string `json:"file"`
+		// Imported is the import path an import rule refuses. It is empty for
+		// whole-file rules.
+		Imported string `json:"imported,omitempty"`
+		// Content is the hex SHA-256 of File's bytes for a whole-file rule,
+		// whose early refusal leaves the file's imports unjudged. Any edit,
+		// including an added import, changes the issue. It is empty for import
+		// rules.
+		Content string `json:"content,omitempty"`
+	}
+
+	// SourceFinding is one service-source issue with its explanation.
+	SourceFinding struct {
+		SourceIssue
+		// Message explains the rule and names the package involved. It is
+		// for display only and never part of the issue's identity.
+		Message string
+	}
+)
+
+// Whole-file rules refuse a file's location before its imports are judged.
+const (
+	// RuleUnknownService refuses a file in a package no designed service owns.
+	RuleUnknownService SourceRule = "unknown_service"
+	// RuleLooseClientSource refuses a file directly in a service's clients folder.
+	RuleLooseClientSource SourceRule = "loose_client_source"
+	// RuleUndeclaredClient refuses a client folder with no declared C4 relationship.
+	RuleUndeclaredClient SourceRule = "undeclared_client"
+	// RuleClientLayout refuses a client subpackage other than the client and its mocks.
+	RuleClientLayout SourceRule = "client_layout"
+	// RuleMockLayout refuses a file other than mock_gen.go in a client's mocks package.
+	RuleMockLayout SourceRule = "mock_layout"
+	// RuleInternalClientSource refuses a hand-written file in an internal client package.
+	RuleInternalClientSource SourceRule = "internal_client_source"
+)
+
+// Import rules refuse one import of an otherwise admitted file.
+const (
+	// RuleOtherService refuses an import of another service's package.
+	RuleOtherService SourceRule = "other_service"
+	// RuleAuthoredDesign refuses a runtime import of an authored design package.
+	RuleAuthoredDesign SourceRule = "authored_design"
+	// RuleIgnoredSource refuses an import from a fixture or ignored folder.
+	RuleIgnoredSource SourceRule = "ignored_source"
+	// RuleForeignGenerated refuses a generated package outside the service's contract.
+	RuleForeignGenerated SourceRule = "foreign_generated"
+	// RuleModulePackage refuses a module package outside the service and its contract.
+	RuleModulePackage SourceRule = "module_package"
+	// RuleDirectPulse refuses a direct Pulse import in business code.
+	RuleDirectPulse SourceRule = "direct_pulse"
+)
+
+// ScanServiceSources reads every Go file in the service source trees under
+// dir, including tests and files for other platforms. It uses only the
+// supplied inventory and the module path and in-module replacements in dir's
+// go.mod; it never runs the go command or reads the network. Nested modules
+// are not scanned. A symbolic link, read, parse, go.mod or cancellation
+// problem is an error, never a finding.
+func ScanServiceSources(ctx context.Context, dir string, inventory Inventory) (_ []SourceFinding, retErr error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("open checked module: %w", err)
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+	modules, err := readModuleImports(root, inventory)
+	if err != nil {
+		return nil, err
+	}
+	return checkServiceSources(ctx, root, newSymlinkChecker(ctx, root), inventory, modules)
+}
+
+// PartitionSourceFindings splits findings into those matched by a known issue
+// and the rest, keeping their order. Each issue in known admits as many
+// findings as it occurs there, so a repeated import or another file with the
+// same whole-file refusal is unmatched. Message plays no part in matching.
+func PartitionSourceFindings(findings []SourceFinding, known []SourceIssue) (matched, unmatched []SourceFinding) {
+	remaining := make(map[SourceIssue]int, len(known))
+	for _, issue := range known {
+		remaining[issue]++
+	}
+	for _, finding := range findings {
+		if remaining[finding.SourceIssue] > 0 {
+			remaining[finding.SourceIssue]--
+			matched = append(matched, finding)
+			continue
+		}
+		unmatched = append(unmatched, finding)
+	}
+	return matched, unmatched
+}
+
+// RemainingSourceIssues intersects one changed file's reviewed occurrences
+// with its committed contents at the start of a later build. The caller groups
+// the evidence by file and supplies a nonempty group. The candidate check
+// still evaluates every rule. A version that does not parse cannot show that
+// the reviewed imports survived it, so the file keeps none of them.
+func RemainingSourceIssues(known []SourceIssue, data []byte) []SourceIssue {
+	if known[0].Content != "" {
+		if known[0].Content == contentDigest(data) {
+			return known
+		}
+		return nil
+	}
+	file, err := parser.ParseFile(token.NewFileSet(), known[0].File, data, parser.ImportsOnly|parser.SkipObjectResolution)
+	if err != nil {
+		return nil
+	}
+	counts := make(map[string]int, len(file.Imports))
+	for _, spec := range file.Imports {
+		imported, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			return nil
+		}
+		counts[imported]++
+	}
+	var kept []SourceIssue
+	for _, issue := range known {
+		if counts[issue.Imported] > 0 {
+			kept = append(kept, issue)
+			counts[issue.Imported]--
+		}
+	}
+	return kept
+}
+
+// finding presents a source finding in the form Check and CheckService
+// return, naming the file's package.
+func (f SourceFinding) finding() Finding {
+	return Finding{Package: path.Dir(f.File), File: f.File, Message: f.Message}
+}
+
+// sourceFindings presents source findings in the form Check returns.
+func sourceFindings(findings []SourceFinding) []Finding {
+	out := make([]Finding, 0, len(findings))
+	for _, f := range findings {
+		out = append(out, f.finding())
+	}
+	return out
+}
+
+// contentDigest returns the hex SHA-256 of a source file's bytes.
+func contentDigest(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
