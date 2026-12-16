@@ -178,9 +178,10 @@ flowchart LR
 The team of coding agents that builds it runs on two more:
 
 - **[Chorus](https://github.com/goadesign/chorus)** carries project messages
-  between the browser and agents. For clients that report completed turns, Chorus
-  wakes the terminal when an addressed message arrives. Other clients read
-  messages through a Chorus watch.
+  between the browser and agents. An agent receives waiting messages when it
+  calls Chorus `read`, `send` or `join`. A running `chorus watch` exits with a
+  one-line notice as soon as a message addressed to it arrives; whether that
+  starts the agent's next turn depends on its coding client.
 - **[Herdr Core](https://herdr.dev/core/)** owns interactive terminals. The
   server asks its `hc` API to start an agent, and the browser connects through
   Highbay to see and interact with its terminal.
@@ -233,7 +234,7 @@ evaluated design and its agreement inputs.
 | Verification runs | `internal/verifyrun`, `internal/verify`, `verify/suite` | One folder per verification run (its run directory), the processes that build, run and report it, and the Redis and Temporal servers a run shares among its scenarios |
 | The browser workspace | `ui/src/` | Session recovery, draft inputs, project navigation, brief presentation, Project channel, and terminal access. |
 | Herdr Core | outside Highbay | Terminal process lifetime, input, and output |
-| Chorus | outside Highbay | Project messages, agent presence, and guarded wakes for registered terminals |
+| Chorus | outside Highbay | Project messages, agent presence, and the watch notice that a message arrived |
 
 These files own the design and build steps in the control plane and evaluator.
 
@@ -544,8 +545,7 @@ when the same worker takes another assignment.
 
 An external coding session registers through
 `attach_guide` in `highbay stdio`. When terminal identity matches the session,
-the server labels it for observation, browser attachment, and guarded
-Chorus wakes.
+the server labels it for observation and browser attachment.
 
 When `propose_change` or `revise_change` saves a revision whose complete draft
 awaits review, the control plane asks the project server to ensure the

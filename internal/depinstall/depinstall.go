@@ -80,10 +80,9 @@ const (
 	// The minima describe the published versions whose CLI and API Highbay uses.
 	herdrMinimum = "v0.1.22"
 	goMinimum    = "go1.27.3"
-	// ChorusMinimum is the first release that ends a stopped watch promptly
-	// so the server can remind the agent about unread work. It also preserves
-	// unread messages across partial read failures and retries releasing
-	// reminder reservations after a storage failure.
+	// ChorusMinimum is the oldest Chorus daemon Highbay supports: the first
+	// release that ends a stopped watch promptly and preserves unread messages
+	// across partial read failures.
 	ChorusMinimum = "v1.11.3"
 
 	// The published manifests and archives are small enough to check locally.
