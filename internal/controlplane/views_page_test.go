@@ -1315,8 +1315,8 @@ const projectChannel = await until(() => page.$('#highbay-agents [role=tab][aria
 projectChannel.focus();
 const composer = await until(() => page.$(".workspace-channel textarea"),
   "Project channel did not open the composer");
-expect(page.text(".channel-recipient-select").includes("To: Architect · Project channel"),
-  "fresh Project channel composer did not start on To: Architect · Project channel");
+expect(page.text('.channel-recipient-select [role="combobox"]') === "To: Project channel",
+  "fresh composer did not name Project channel as the route");
 page.type(composer, "@Skeptic double-check the error rate");
 composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 const freshReq = await until(() => page.sent("POST", "/team/messages")[1], "fresh composer manual @Skeptic message did not send");
@@ -1332,8 +1332,8 @@ const departedReply = await until(() => page.$('[id="channel-message-' + input.c
 departedReply.click();
 await until(() => page.text(".channel-reply-draft").includes("Replying to Builder"),
   "clicking Reply on departed Builder did not show reply banner");
-expect(page.text(".channel-recipient-select").includes("To: Architect · Project channel"),
-  "channel reply to departed Builder must keep To: Architect · Project channel rather than an invalid builder target");
+expect(page.text('.channel-recipient-select [role="combobox"]') === "To: Project channel",
+  "reply to a departed Builder did not keep the Project channel route");
 page.type(composer, "Following up @ar");
 composer.selectionStart = composer.value.length;
 composer.selectionEnd = composer.value.length;
