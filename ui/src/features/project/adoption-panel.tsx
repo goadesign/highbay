@@ -315,7 +315,7 @@ export function ServiceBoundaryReview({
         summary={groups} selected={openFile} disabled={disabled} request={request}
         onOpen={(path) => onOpenFile(baseline.op_id, path)} onClose={onCloseFile} />
       <div className="adoption-actions">
-        <Button variant="ghost" aria-pressed={outputOpen || undefined}
+        <Button variant="secondary" aria-pressed={outputOpen || undefined}
           onClick={() => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output")}>
           {total === 1 ? "View 1 exception" : `View all ${total} exceptions`}
         </Button>
