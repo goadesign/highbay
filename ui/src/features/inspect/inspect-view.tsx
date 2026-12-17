@@ -120,8 +120,8 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
   // opening that place in this design when it holds the document. The
   // diagnostic's own message is the Architect's text and never prints.
   const checkRow = (row: DesignCheckRow) => <>{row.fact}{row.source === null ? null : (
-    <DesignCheckLocation file={row.source.file} line={row.source.line} snapshot={snapshot} address={address}
-      onNavigate={onNavigate} />
+    <DesignCheckLocation file={row.source.file} line={row.source.line} snapshot={snapshot}
+      edits={documentEditing} address={address} onNavigate={onNavigate} />
   )}</>;
 
   return (

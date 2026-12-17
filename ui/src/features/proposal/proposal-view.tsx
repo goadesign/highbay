@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import {
   Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
+  type DocumentEdits,
 } from "../../ui";
 import { saveStoredValue } from "../../browser-storage";
 import { designChangePosition, designCheckLines, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
@@ -37,6 +38,9 @@ interface ProposalViewProps {
   changeID: string;
   revision: ChangeCard | ProposedRevision;
   snapshot: StudioSnapshot;
+  // documentEdits reads the edits the design document view shows in place of
+  // this snapshot's text, so a check location never names a moved section.
+  documentEdits: DocumentEdits | undefined;
   decisionKey: string | undefined;
   receipt: AnswerReceiptAddress | undefined;
   receiptUpdate: DesignUpdate | undefined;
@@ -185,7 +189,7 @@ export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
-  draftScope, changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
+  draftScope, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate, onOpenChannel, onOpenUpdate,
@@ -596,7 +600,7 @@ export function ProposalView({
                 <article className="dp-entry" key={`${index}-${row.fact}`}>
                   <p>{row.fact}{row.source === null ? null : (
                     <DesignCheckLocation file={row.source.file} line={row.source.line} snapshot={snapshot}
-                      address={designAddress} onNavigate={onNavigate} />
+                      edits={documentEdits} address={designAddress} onNavigate={onNavigate} />
                   )}</p>
                 </article>
               ))}

@@ -14961,4 +14961,57 @@ test("a design check location opens its document at the section the view shows f
   assert.match(linked, /section=refunds-1/, "the link lands on the section that holds the line, in the same revision");
   assert.equal(render("docs/design/missing.md", 3), " (docs/design/missing.md, line 3)",
     "a file this design does not hold stays plain text");
+
+  // The document view shows the person's unsent or sent edit in place of the
+  // checked text. An added heading renumbers the repeated sections, so the
+  // link then opens the document at its top instead of another section.
+  const file = "docs/design/orders.md";
+  const edited = "## Refunds\n\nNew first\n\n" + markdown;
+  const showing = (shown) => ({
+    read: (_file, checked) => ({ markdown: shown ?? checked, write: () => {}, finish: () => {} }),
+    actions: () => null, feedback: () => null, pending: () => false, disabled: false,
+  });
+  const renderShowing = (edits) => renderToStaticMarkup(React.createElement(DesignCheckLocation,
+    { file, line: 13, snapshot, edits, address, onNavigate: () => {} }));
+  assert.match(renderShowing(showing(undefined)), /section=refunds-1/, "a shown text equal to the checked text keeps the section");
+  const movedLink = renderShowing(showing(edited));
+  assert.match(movedLink, /<a [^>]*>docs\/design\/orders\.md<\/a>, line 13\)/, movedLink);
+  assert.doesNotMatch(movedLink, /section=/, "an edit shown in place of the checked text opens the document at its top");
+
+  // The destination itself: the document view puts the linked id on the
+  // heading whose section holds line 13 of the checked text, and the same id
+  // names another section once the edit is shown.
+  const documentBuild = buildSync({
+    entryPoints: [path.join(dirname, "src/features/inspect/design-document.tsx")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+  });
+  const documentModule = { exports: {} };
+  vm.runInNewContext(documentBuild.outputFiles[0].text, {
+    module: documentModule, exports: documentModule.exports, URL, URLSearchParams, Intl, TextEncoder,
+    navigator: { platform: "MacIntel" },
+    require: (name) => name === "@goadesign/model-viewer" ? { ModelViewer: () => null } : uiRequire(name),
+  });
+  const { DesignDocument } = documentModule.exports;
+  const documentSnapshot = {
+    subject_kind: "proposal", flows: [], system_context_views: [], diagnostics: [],
+    service_contracts: [], pulse_streams: [], pulse_pools: [],
+    design_docs: {
+      files: [file], has_modular_index: false, markdown_files: { [file]: markdown },
+      decision_docs: {}, service_docs: {}, source_files: {}, refs: [],
+    },
+  };
+  const sectionShown = (editing, section) => {
+    const html = renderToStaticMarkup(React.createElement(DesignDocument, {
+      snapshot: documentSnapshot, position: { kind: "document", file, section }, address, onNavigate: () => {},
+      editing, request: async () => ({ ok: false, status: 500, message: "" }), onRefresh: () => {},
+    }));
+    const start = html.indexOf(`id="design-section-${section}"`);
+    assert.notEqual(start, -1, html);
+    const next = html.indexOf('id="design-section-', start + 1);
+    return html.slice(start, next === -1 ? undefined : next);
+  };
+  assert.match(sectionShown(undefined, "refunds-1"), /Again/, "the linked section holds the checked line");
+  assert.doesNotMatch(sectionShown(showing(edited), "refunds-1"), /Again/,
+    "in the edited text the same id names another section, which is why the link drops it");
 });

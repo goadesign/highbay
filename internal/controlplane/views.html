@@ -46383,10 +46383,10 @@ children
 }
 
 var import_jsx_runtime31 = __toESM(require_jsx_runtime());
-function DesignCheckLocation({ file: file2, line, snapshot, address, onNavigate }) {
+function DesignCheckLocation({ file: file2, line, snapshot, edits, address, onNavigate }) {
 let markdown = snapshot.design_docs.markdown_files[file2], lineText = line === void 0 ? "" : ", line ".concat(line);
 if (markdown === void 0) return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(import_jsx_runtime31.Fragment, { children: " (".concat(file2).concat(lineText, ")") });
-let section = line === void 0 ? void 0 : sectionAtLine(markdown, line);
+let shown = edits?.read(file2, markdown)?.markdown ?? markdown, section = line === void 0 || shown !== markdown ? void 0 : sectionAtLine(markdown, line);
 return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(import_jsx_runtime31.Fragment, { children: [
 " (",
 /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(WorkspaceLink, { address: address({ kind: "document", file: file2, section }), onNavigate, children: file2 }),
@@ -123075,6 +123075,7 @@ draftScope,
 changeID,
 revision,
 snapshot,
+documentEdits,
 decisionKey,
 receipt,
 receiptUpdate,
@@ -123410,6 +123411,7 @@ DesignCheckLocation,
 file: row.source.file,
 line: row.source.line,
 snapshot,
+edits: documentEdits,
 address: designAddress,
 onNavigate
 }
@@ -127340,6 +127342,7 @@ DesignCheckLocation,
 file: row.source.file,
 line: row.source.line,
 snapshot,
+edits: documentEditing,
 address,
 onNavigate
 }
@@ -129854,6 +129857,7 @@ draftScope,
 changeID,
 revision: design.revision,
 snapshot: design.snapshot,
+documentEdits: documentEditing,
 architectSummary: guideWork === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(ArchitectWorkSummary, { work: guideWork }),
 architectWork: guideWork === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
 ArchitectWork,

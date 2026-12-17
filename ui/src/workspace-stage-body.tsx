@@ -847,6 +847,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         changeID={changeID}
         revision={design.revision}
         snapshot={design.snapshot}
+        documentEdits={documentEditing}
         architectSummary={guideWork === undefined ? undefined : <ArchitectWorkSummary work={guideWork} />}
         architectWork={guideWork === undefined ? undefined : (
           <ArchitectWork work={guideWork} showChecklist
