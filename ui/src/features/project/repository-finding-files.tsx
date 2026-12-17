@@ -59,7 +59,12 @@ export function RepositoryFindingFiles({ files, selected, request, disabled, onO
                 onClick={() => onOpen({ selection, path })}>
                 <code>{path}</code>
               </LinkButton>
-            ) : <code>{path}</code>}
+            ) : (
+              <div className="adoption-path-only">
+                <code>{path}</code>
+                <span className="adoption-baseline-copy">Non-regular file</span>
+              </div>
+            )}
           </li>
         ))}
       </ul>

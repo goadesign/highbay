@@ -559,8 +559,11 @@
   color: inherit;
 }
 
-.adoption-file-list li > code {
-  display: block;
+.adoption-path-only {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s2);
   padding-block: var(--s2);
   overflow-wrap: anywhere;
 }

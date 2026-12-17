@@ -344,7 +344,7 @@ var _ = API("broken", func(
 		assert.Equal(t, SeverityBlocker, f.Severity)
 		assert.Equal(t, []FindingPath{{Path: "design/design.go", Regular: true}}, f.Paths)
 		assert.Contains(t, f.Detail, "expected ')'")
-		assert.NotContains(t, f.Detail, "design/design.go")
+		assert.Contains(t, f.Detail, "For design/design.go, Highbay first reported")
 		require.ErrorIs(t, insp.UnsupportedError(), ErrUnsupportedRepository)
 		assert.Contains(t, insp.UnsupportedError().Error(), "design/design.go")
 	})
@@ -372,6 +372,7 @@ var _ = API("broken", func(
 		assert.Equal(t, []FindingPath{
 			{Path: "a.go", Regular: true}, {Path: "linked.go", Regular: false},
 		}, f.Paths)
+		assert.Contains(t, f.Detail, "For a.go, Highbay first reported")
 		assert.NotContains(t, f.Detail, "linked.go")
 		require.ErrorIs(t, insp.UnsupportedError(), ErrUnsupportedRepository)
 	})

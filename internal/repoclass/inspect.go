@@ -627,11 +627,12 @@ func analyzeRootGoSources(
 		if insp.IncompleteAt == "" {
 			insp.IncompleteAt = entry.RelPath
 		}
+		name := findingPath(insp, entry.RelPath)
 		if res.unreadableExample == "" {
-			res.unreadableExample = findingFileError(err)
+			res.unreadableExample = fmt.Sprintf("For %s, Highbay first reported %s.", name, findingFileError(err))
 		}
 		res.unreadablePaths = append(res.unreadablePaths, FindingPath{
-			Path: findingPath(insp, entry.RelPath), Regular: entry.Regular,
+			Path: name, Regular: entry.Regular,
 		})
 	}
 
@@ -796,7 +797,7 @@ func populateFindings(insp *Inspection, idx workspaceIndex, analysis goAnalysisR
 		}
 		addFindingWithPaths(insp, FindingUnreadableGoFile, SeverityBlocker,
 			"Go source files could not be read or parsed",
-			fmt.Sprintf("%s Highbay first reported %s.", remedy, analysis.unreadableExample),
+			remedy+" "+analysis.unreadableExample,
 			analysis.unreadablePaths)
 	}
 	if !insp.ScanComplete && (analysis.limitHit || analysis.unreadableExample == "") {

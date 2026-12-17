@@ -11669,8 +11669,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     background: transparent;
     color: inherit;
   }
-  .adoption-file-list li > code {
-    display: block;
+  .adoption-path-only {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s1) var(--s2);
     padding-block: var(--s2);
     overflow-wrap: anywhere;
   }
@@ -121844,7 +121847,10 @@ disabled: disabled || failed?.stale === !0,
 onClick: () => onOpen({ selection, path }),
 children: /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("code", { children: path })
 }
-) : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("code", { children: path }) }, path)) }),
+) : /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-path-only", children: [
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("code", { children: path }),
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("span", { className: "adoption-baseline-copy", children: "Non-regular file" })
+] }) }, path)) }),
 failed === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "workspace-error", role: "alert", children: failed.stale ? "The repository changed since these files were listed." : failed.message }),
 hasMore ? /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("span", { className: "adoption-baseline-copy", children: [

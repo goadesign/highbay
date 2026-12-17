@@ -3047,7 +3047,8 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   const firstRows = await evaluate(tab, `(() => {
     const list = document.querySelector('.adoption-blockers .adoption-file-list');
     return list?.children.length === 5 && list.querySelectorAll('button').length === 1 &&
-      Array.from(list.querySelectorAll('code')).some((path) => path.textContent === 'link-1/go.work');
+      list.querySelector('.adoption-path-only code')?.textContent === 'link-1/go.work' &&
+      list.querySelector('.adoption-path-only span')?.textContent === 'Non-regular file';
   })()`);
   if (!firstRows) throw new Error("the mixed workspace finding did not list its links as plain paths alongside the regular file");
   await captureBriefScreens(tab, input.capture_directory, "adoption-workspace-file-blocker");
@@ -3098,9 +3099,11 @@ async function checkRepositoryFindingInDiscover(tab, input) {
     const section = document.querySelector('.adoption-blockers');
     const paths = section?.querySelector('.adoption-file-list');
     return section?.textContent.includes('Fix the Go files Highbay could not read') &&
+      section.textContent.includes('For a-broken.go, Highbay first reported') &&
       !section.textContent.includes('Commit the fix, then check again.') && paths?.children.length === 2 &&
       paths.querySelectorAll('button').length === 1 && paths.querySelector('button').textContent === 'a-broken.go' &&
-      paths.querySelector('li > code')?.textContent === 'z-linked.go';
+      paths.querySelector('.adoption-path-only code')?.textContent === 'z-linked.go' &&
+      paths.querySelector('.adoption-path-only span')?.textContent === 'Non-regular file';
   })()`);
   if (sourceFinding.timed_out) throw new Error("the unreadable-source blocker did not expose its regular file and symlink");
   await captureBriefScreens(tab, input.capture_directory, "adoption-unreadable-source-paths");
