@@ -5220,7 +5220,7 @@ check or proves five-minute feedback.
 To run one full-root group locally:
 
 ```sh
-CI=true bash .github/scripts/test-root.sh cli-first </dev/null
+CI=true bash .github/scripts/test-root.sh cli </dev/null
 ```
 
 The [Docker checks](../.github/workflows/integration.yml) run three independent
