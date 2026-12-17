@@ -300,6 +300,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       state.diff = {
         ...state.diff,
         loading: false,
+        text: stale ? "" : state.diff.text,
         nextCursor: stale ? undefined : state.diff.nextCursor,
         staleCandidate: stale,
         error: result.message,

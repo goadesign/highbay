@@ -235,6 +235,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"check_legacy_cleanup":          {CallerLegacyCleanup},
 		"start_test_repair":             {CallerUser}, "approve_test_repair": {CallerUser},
 		"discard_test_repair": {CallerUser}, "get_test_repair_diff": {CallerUser},
+		"get_test_repair_file":       {CallerUser},
 		"get_test_repair_assignment": {CallerTestRepair}, "check_test_repair": {CallerTestRepair},
 		"get_team": {CallerUser}, "start_team_agents": {CallerUser},
 		// The conversation and each role's terminal belong to the user's session

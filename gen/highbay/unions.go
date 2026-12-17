@@ -8085,6 +8085,158 @@ func (u *RepairApproval) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RepairFileContent holds exactly one of its branch values.
+type RepairFileContent struct {
+	kind    RepairFileContentKind
+	patch   RepairFileContentBranchPatch
+	omitted RepairDiffOmission
+}
+
+// RepairFileContentKind records which RepairFileContent branch is selected.
+type RepairFileContentKind string
+
+const (
+	// RepairFileContentKindPatch identifies the patch branch.
+	RepairFileContentKindPatch RepairFileContentKind = "patch"
+	// RepairFileContentKindOmitted identifies the omitted branch.
+	RepairFileContentKindOmitted RepairFileContentKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u RepairFileContent) Kind() RepairFileContentKind {
+	return u.kind
+}
+
+// NewRepairFileContentPatch constructs RepairFileContent with the patch branch set.
+func NewRepairFileContentPatch(v RepairFileContentBranchPatch) RepairFileContent {
+	return RepairFileContent{
+		kind:  RepairFileContentKindPatch,
+		patch: v,
+	}
+}
+
+// AsPatch returns the value when the patch branch is selected.
+func (u RepairFileContent) AsPatch() (_ RepairFileContentBranchPatch, ok bool) {
+	if u.kind != RepairFileContentKindPatch {
+		return
+	}
+	return u.patch, true
+}
+
+// SetPatch selects the patch branch and stores v.
+func (u *RepairFileContent) SetPatch(v RepairFileContentBranchPatch) {
+	*u = RepairFileContent{
+		kind:  RepairFileContentKindPatch,
+		patch: v,
+	}
+}
+
+// NewRepairFileContentOmitted constructs RepairFileContent with the omitted branch set.
+func NewRepairFileContentOmitted(v RepairDiffOmission) RepairFileContent {
+	return RepairFileContent{
+		kind:    RepairFileContentKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u RepairFileContent) AsOmitted() (_ RepairDiffOmission, ok bool) {
+	if u.kind != RepairFileContentKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *RepairFileContent) SetOmitted(v RepairDiffOmission) {
+	*u = RepairFileContent{
+		kind:    RepairFileContentKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepairFileContent) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepairFileContent) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepairFileContentKindPatch),
+			string(RepairFileContentKindOmitted),
+		})
+	case RepairFileContentKindPatch:
+		return u.patch, nil
+	case RepairFileContentKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepairFileContentKindPatch),
+			string(RepairFileContentKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepairFileContent) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepairFileContent) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepairFileContent")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepairFileContentKindPatch):
+		var v RepairFileContentBranchPatch
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPatch(v)
+	case string(RepairFileContentKindOmitted):
+		var v RepairDiffOmission
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepairFileContent")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepairFileContentKindPatch),
+			string(RepairFileContentKindOmitted),
+		})
+	}
+	return nil
+}
+
 // RepairReason holds exactly one of its branch values.
 type RepairReason struct {
 	kind            RepairReasonKind

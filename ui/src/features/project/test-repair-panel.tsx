@@ -387,8 +387,8 @@ export interface RepairDiffDialogProps {
   onReload: () => void;
 }
 
-// RepairDiffDialog displays bounded pages of one candidate commit's saved diff,
-// guarding against cross-candidate pagination when a newer candidate arrives.
+// RepairDiffDialog displays pages from one saved check and asks the owner to
+// reload when that comparison becomes stale.
 export function RepairDiffDialog({
   diff,
   latestCandidateCommit,
@@ -413,7 +413,7 @@ export function RepairDiffDialog({
       variant="sheet"
       onClose={onClose}
     >
-      {commitShort === undefined ? null : (
+      {stale || commitShort === undefined ? null : (
         <p className="adoption-output-meta">
           Candidate commit <code>{commitShort}</code>
         </p>
@@ -421,7 +421,7 @@ export function RepairDiffDialog({
       {stale ? (
         <Alert variant="warning">
           <div className="repair-alert-row">
-            <span>A newer candidate commit was checked. Reload to inspect the current diff.</span>
+            <span>This saved diff is out of date. Reload to review the current diff.</span>
             <Button variant="secondary" disabled={disabled || diff.loading} onClick={onReload}>
               Reload current diff
             </Button>
@@ -431,7 +431,7 @@ export function RepairDiffDialog({
       {diff.error !== null && !stale ? (
         <p className="workspace-error" role="alert">{diff.error}</p>
       ) : null}
-      {diff.loading && diff.text === "" ? (
+      {stale ? null : diff.loading && diff.text === "" ? (
         <p role="status">Loading repair diff…</p>
       ) : diff.text !== "" ? (
         <pre className="adoption-output-pre">{diff.text}</pre>
