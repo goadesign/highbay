@@ -146,10 +146,12 @@ function ServiceImportFileDetail({ open, onRetry }: { open: OpenFile; onRetry: (
 
 // shownGroups lists the families read from the check. Until the first page
 // arrives, the saved summary shows each family's first file, which already
-// opens, so the review never starts empty.
+// opens, so the review never starts empty. Both key a family by its wording,
+// which one function derives for both, so a row the owner opened from the
+// summary stays the same element when the list arrives and keeps its focus.
 function shownGroups(read: readonly ServiceImportFileGroup[], summary: readonly ServiceImportGroup[]) {
   return read.length > 0
-    ? read.map((group) => ({ key: group.category, policy: group.policy, files: group.files }))
+    ? read.map((group) => ({ key: group.policy, policy: group.policy, files: group.files }))
     : summary.map((group) => ({ key: group.policy, policy: group.policy, files: [group.file] }));
 }
 

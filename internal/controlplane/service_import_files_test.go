@@ -59,7 +59,8 @@ func TestServiceImportFilesReadTheCheckedCommit(t *testing.T) {
 	}
 	cp := newControlPlane(t, Options{})
 	cp.checkWorkDir = t.TempDir()
-	opID := saveServiceImportCheck(t, cp, module, commit, []importguard.SourceFinding{
+	checked := adoptionTarget{Directory: module, Commit: commit, Module: "example.com/shop"}
+	opID := saveServiceImportCheck(t, cp, checked, []importguard.SourceFinding{
 		imports("services/shipping/refunds.go"), stray("services/stray/helper.go"),
 		imports("services/shipping/quote.go"), importsFrom("services/shipping/refunds.go", money),
 		imports("services/shipping/large.go"), stray("services/stray/latin.go"),
@@ -183,7 +184,7 @@ func TestServiceImportFilesReadTheCheckedCommit(t *testing.T) {
 		many[i] = imports(fmt.Sprintf("services/shipping/file%03d.go", i))
 	}
 	replaced := opID
-	opID = saveServiceImportCheck(t, cp, module, commit, many)
+	opID = saveServiceImportCheck(t, cp, checked, many)
 	_, err = cp.ListServiceImportFiles(owner, &genhighbay.ListServiceImportFilesPayload{OpID: replaced, Commit: commit})
 	assert.Equal(t, "conflict", goaErrorName(err))
 	_, err = cp.GetServiceImportFile(owner, &genhighbay.GetServiceImportFilePayload{
@@ -216,10 +217,9 @@ func TestServiceImportFilesReadTheCheckedCommit(t *testing.T) {
 }
 
 // saveServiceImportCheck records findings as a new passing baseline check of
-// module at commit, the way a completed check leaves them, and returns its ID.
+// target, the way a completed check leaves them, and returns its ID.
 func saveServiceImportCheck(
-	t *testing.T, cp *ControlPlane, module string, commit genhighbay.RepositoryCommit,
-	findings []importguard.SourceFinding,
+	t *testing.T, cp *ControlPlane, target adoptionTarget, findings []importguard.SourceFinding,
 ) string {
 	t.Helper()
 	opID := newOperationID()
@@ -232,9 +232,9 @@ func saveServiceImportCheck(
 	require.NoError(t, err)
 	require.NoError(t, cp.cards.saveAdoption(savedAdoption{
 		Baseline: &genhighbay.BaselineCheck{
-			OpID: opID, Commit: commit, ModulePath: "example.com/shop", State: "passed",
+			OpID: opID, Commit: target.Commit, ModulePath: target.Module, State: "passed",
 		},
-		BaselineTarget: adoptionTarget{Directory: module, Commit: commit, Module: "example.com/shop"},
+		BaselineTarget: target,
 		ImportScan:     importsChecked,
 		ServiceImports: summary,
 	}))

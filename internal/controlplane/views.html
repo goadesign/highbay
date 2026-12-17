@@ -117602,7 +117602,7 @@ file2.content.type === "source" ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
 ] });
 }
 function shownGroups(read, summary) {
-return read.length > 0 ? read.map((group) => ({ key: group.category, policy: group.policy, files: group.files })) : summary.map((group) => ({ key: group.policy, policy: group.policy, files: [group.file] }));
+return read.length > 0 ? read.map((group) => ({ key: group.policy, policy: group.policy, files: group.files })) : summary.map((group) => ({ key: group.policy, policy: group.policy, files: [group.file] }));
 }
 function appendPage(groups, page) {
 let merged = [...groups];
