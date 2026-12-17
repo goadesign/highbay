@@ -227,6 +227,9 @@ To review the real UI interactively without LLMs or Docker, run:
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
 | `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Refresh installed. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
+| `headingIDs` | Give a design document's headings their section ids in document order, the ids every link into the document uses. |
+| `DesignCheckLocation` | Show where a design check found its problem, opening the design's document at the section around the line when the design in view holds it and no edit of that document is shown in its place. |
+| `DocumentEdits` | Read the person's unsent or sent edit of a design document, which the document view shows in place of the checked text. |
 | `DesignMarkdown`, `createDesignMarkdownResolvers` | Render read-only design Markdown with `@symbol` chips, relative design/source links, generated provenance bands, and embedded evaluated diagrams, or reuse the same resolvers in `DesignDocument`. |
 | `SplitPane` | Render a resizable desktop two-pane layout with pointer drag, keyboard resizing, double-click reset, persistence, and mobile single-column collapse. |
 | `Icon` | Add a decorative shape to an already named control. |

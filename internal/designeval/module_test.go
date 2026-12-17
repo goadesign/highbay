@@ -1,6 +1,7 @@
 package designeval
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -220,11 +221,7 @@ func TestALoadFailureNamesTheStoryRequirementStepOnlyWhenItIsMissing(t *testing.
 // and resolveToolchainEnv agree on the module cache when GOPATH is set and
 // GOMODCACHE is not, as in the official golang container image (GOPATH=/go).
 func TestGoEnvForwardsGOPATHWhenGOMODCACHEIsUnset(t *testing.T) {
-	tc, err := resolveToolchainEnv(t.Context())
-	require.NoError(t, err)
-
 	gopath := t.TempDir()
-	t.Setenv("HOME", t.TempDir())
 	t.Setenv("GOPATH", gopath)
 	t.Setenv("GOMODCACHE", "")
 	require.NoError(t, os.Unsetenv("GOMODCACHE"))
@@ -233,15 +230,18 @@ func TestGoEnvForwardsGOPATHWhenGOMODCACHEIsUnset(t *testing.T) {
 
 	resolved, err := resolveToolchainEnv(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, filepath.Join(gopath, "pkg", "mod"), resolved.modCache)
 
 	outPath := filepath.Join(t.TempDir(), "modcache.txt")
 	logPath := filepath.Join(t.TempDir(), "modcache.log")
-	gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go")}
-	require.NoError(t, gocmd.runTo(t.Context(), gopath, logPath, outPath, "env", "GOMODCACHE"))
+	gocmd := goCommand{bin: filepath.Join(resolved.goroot, "bin", "go")}
+	require.NoError(t, gocmd.runTo(t.Context(), gopath, logPath, outPath,
+		"env", "-json", "GOPATH", "GOMODCACHE"))
 	got, err := os.ReadFile(outPath)
 	require.NoError(t, err)
-	assert.Equal(t, filepath.Join(gopath, "pkg", "mod"), strings.TrimSpace(string(got)))
+	var settings map[string]string
+	require.NoError(t, json.Unmarshal(got, &settings))
+	assert.Equal(t, gopath, settings["GOPATH"])
+	assert.Equal(t, settings["GOMODCACHE"], resolved.modCache)
 }
 
 // TestGoEnvSharesCandidateCacheEntries proves the environment designeval

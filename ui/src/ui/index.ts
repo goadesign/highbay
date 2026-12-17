@@ -7,6 +7,8 @@ export { Dock, DockTabActive } from "./dock";
 export { EditorSuggestions, Popover } from "./popover";
 export { AgentChoiceFields, LaunchChoicesBox, LaunchOptionsNotice } from "./launch-choices";
 export { renderMessageMarkdown } from "./message-markdown";
+export { headingIDs } from "./document-sections";
+export { DesignCheckLocation, type DocumentEdits } from "./design-check-location";
 export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown";
 export { SplitPane } from "./split-pane";
 export { Ledger, LedgerRow, QuestionCard, RowRequest, Stage, type QuestionDraft } from "./design-review";

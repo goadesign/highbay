@@ -286,6 +286,24 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.match(composer().startNotice, /Starting migration may also run committed design code/);
   assert.equal(composer().submitHint, undefined);
 
+  // Saving on a failed commit keeps the chosen strategy. The service check
+  // notice belongs to starting on a later commit, where checks can run.
+  host.getAdoption = () => ({
+    ...adoption,
+    next_action: "fix_tests",
+    baseline: { ...adoption.baseline, state: "tests_failed" },
+  });
+  assert.equal(composer().submitLabel, "Save request");
+  assert.match(composer().submitHint, /After you commit a fix/);
+  assert.equal(composer().startNotice, undefined);
+  const repairComposer = controller.renderComposer(false, true).props;
+  assert.equal(repairComposer.submitLabel, "Save request");
+  assert.equal(repairComposer.submittingLabel, "Saving…");
+  assert.match(repairComposer.submitHint, /After you merge the fix/);
+  await submit();
+  assert.equal(calls.at(-1).operation, "start_repository_brief");
+  assert.equal(calls.at(-1).payload.strategy, "migrate_first", "the saved request carries the choice the owner saw");
+
   const [draftKey] = stored.keys();
   stored.set(draftKey, JSON.stringify({ ...controller.state.draft, skipPermissions: false }));
   host.getAdoption = () => undefined;
@@ -1459,6 +1477,32 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.ok(staleHtml.includes("Start designing"), "start action on newer commit must show Start designing");
   assert.equal(staleHtml.includes("Send to Architect"), false);
 
+  const failedCommit = {
+    ...passingAdoption,
+    repository: { ...passingAdoption.repository, commit: commitB },
+    baseline: { ...passingAdoption.baseline, commit: commitB, state: "tests_failed" },
+    next_action: "fix_tests",
+  };
+  const olderRequest = {
+    ...baseBriefProps,
+    adoption: failedCommit,
+    brief: { ...sentBrief, architect_read_at: "2026-12-08T12:01:00Z" },
+    adoptionPanel: React.createElement("p", null, "Current test output"),
+  };
+  const failedHtml = renderToStaticMarkup(React.createElement(BriefView, olderRequest));
+  assert.match(failedHtml, /Fix failing baseline tests before starting/);
+  assert.match(failedHtml, /Add refund webhooks\.[\s\S]*Current test output/);
+  assert.doesNotMatch(failedHtml, /Start designing|Send to Architect/);
+  const fixingCurrent = renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    testRepair: {
+      repair_id: "current-repair", base_commit: commitB, state: "working", worker_action: "none",
+      reason: { type: "failed_baseline", value: failedCommit.baseline },
+    },
+  }));
+  assert.match(fixingCurrent, /Highbay is fixing the failing tests/);
+  assert.match(fixingCurrent, /Add refund webhooks\.[\s\S]*Current test output/);
+
   // Pure library with zero main packages shows direct new-service copy and zero dropdown.
   const libHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
     mainPackages: [],
@@ -1801,9 +1845,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     return module.exports;
   };
   const {
-    canStartTestRepair, isActiveTestRepair, partitionRepairFiles,
+    baselineRepairUnderway, canStartTestRepair, isActiveTestRepair, partitionRepairFiles,
     repairConfirmationKey, repairHeadingForBrief, repairRowLabel,
-    requiresDeliberateRepairConfirmation,
+    requiresDeliberateRepairConfirmation, settledRepairForRequest,
   } = bundleModule("src/domain/test-repair.ts");
   const { deliveryRowLabel } = bundleModule("src/domain/adoption.ts");
   const { createAdoptionController } = bundleModule("src/workspace-adoption-controller.ts");
@@ -1872,6 +1916,17 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(canStartTestRepair(failedAdoption, undefined), true);
   assert.equal(canStartTestRepair(failedAdoption, readyRepair), false);
   assert.equal(canStartTestRepair(failedAdoption, { ...readyRepair, state: "discarded" }), true);
+
+  const workingRepair = { ...readyRepair, state: "working" };
+  assert.equal(baselineRepairUnderway(workingRepair, failedAdoption), workingRepair);
+  assert.equal(baselineRepairUnderway(readyRepair, failedAdoption), undefined, "review keeps its own actions");
+  assert.equal(baselineRepairUnderway({ ...workingRepair, worker_action: "resume" }, failedAdoption), undefined);
+  const mergedRepair = { ...readyRepair, state: "merged", candidate: pureProdCandidate };
+  const discardedRepair = { ...readyRepair, state: "discarded" };
+  assert.equal(settledRepairForRequest(mergedRepair, candCommitA, baseCommit), mergedRepair);
+  assert.equal(settledRepairForRequest(mergedRepair, candCommitB, baseCommit), undefined, "a later checkout has its own result");
+  assert.equal(settledRepairForRequest(mergedRepair, candCommitA, candCommitB), undefined, "another request keeps its own status");
+  assert.equal(settledRepairForRequest(discardedRepair, baseCommit, baseCommit), discardedRepair);
 
   const grouped = partitionRepairFiles(editedTestsCandidate.changed_files);
   assert.equal(grouped.production.length, 1);
@@ -1944,10 +1999,10 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       candidate_check: { ...pureProdCandidate.candidate_check, state: "running" },
     },
   };
-  assert.match(renderRepair(checkingRepair), /Candidate tests are running/);
+  assert.match(renderRepair(checkingRepair), /Tests on commit \w+ are running/);
   const checkingUpdate = { ...checkingRepair, reason: { type: "dependency_floor", value: { modules: [] } } };
   const updateHtml = renderRepair(checkingUpdate);
-  assert.doesNotMatch(updateHtml, /Candidate tests|View candidate test output/);
+  assert.doesNotMatch(updateHtml, /Tests in the update|View update test output/);
   assert.match(updateHtml, /checks the design and generated files before running the tests/);
   assert.match(updateHtml, /go\.mod/);
 
@@ -1962,28 +2017,28 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     },
   });
   assert.match(proofHtml, /Design check passed/);
-  assert.match(proofHtml, /Candidate tests passed/);
-  assert.match(proofHtml, /View candidate test output/);
-  assert.match(proofHtml, /Unmodified tests and fixtures from commit \w+ are running/);
+  assert.match(proofHtml, /Tests in the fix passed/);
+  assert.match(proofHtml, /View update test output/);
+  assert.match(proofHtml, /The original tests from commit \w+ are running/);
 
   // TestRepairPanel keeps Original tests, Changed tests and fixtures, and
   // Module dependencies changed distinct, labels build failures clearly, and
   // gates Approve on explicit confirmation bound to the exact candidate commit.
   const unconfirmedHtml = renderRepair(readyRepair);
-  assert.ok(unconfirmedHtml.includes("Candidate tests"));
-  assert.ok(unconfirmedHtml.includes("Original tests"));
+  assert.ok(unconfirmedHtml.includes("Tests in the fix"));
+  assert.ok(unconfirmedHtml.includes("Original tests against the fix"));
   assert.ok(unconfirmedHtml.includes("Changed tests and fixtures"));
   assert.ok(unconfirmedHtml.includes("Module dependencies changed"));
   assert.ok(unconfirmedHtml.includes("Changed production files"));
-  assert.ok(unconfirmedHtml.includes("does not build against the fix"));
+  assert.ok(unconfirmedHtml.includes("could not build against the fix"));
   assert.ok(unconfirmedHtml.includes("TestDiscount"));
-  assert.ok(unconfirmedHtml.includes("View candidate test output"));
+  assert.ok(unconfirmedHtml.includes("View fix test output"));
   assert.ok(unconfirmedHtml.includes("View original test output"));
   assert.ok(unconfirmedHtml.includes("View diff"));
   assertAppearsBefore(
     unconfirmedHtml,
     "View diff",
-    "Candidate tests",
+    "Tests in the fix",
     "View diff must appear immediately after the review status, before the evidence blocks",
   );
   assertAppearsBefore(
@@ -2144,19 +2199,19 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assertAppearsBefore(
     unavailableHtml,
     unavailableReason,
-    "Candidate tests",
+    "Tests in the fix",
     "the specific unavailable-approval reason must appear with the status before the evidence blocks",
   );
   assertAppearsBefore(
     unavailableHtml,
     "View diff",
-    "Candidate tests",
+    "Tests in the fix",
     "View diff must appear before retained evidence when approval is unavailable",
   );
   assertAppearsBefore(
     unavailableHtml,
     "Discard repair",
-    "Candidate tests",
+    "Tests in the fix",
     "Discard repair must appear alongside View diff before retained evidence when Approve is unavailable",
   );
 
@@ -2185,19 +2240,19 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assertAppearsBefore(
     interruptedWithCandidateHtml,
     "Resume repair",
-    "Candidate tests",
+    "Tests in the fix",
     "Resume repair must appear alongside the interrupted status before retained evidence",
   );
   assertAppearsBefore(
     interruptedWithCandidateHtml,
     "View diff",
-    "Candidate tests",
+    "Tests in the fix",
     "View diff must appear alongside Resume repair before retained evidence",
   );
   assertAppearsBefore(
     interruptedWithCandidateHtml,
     "Discard repair",
-    "Candidate tests",
+    "Tests in the fix",
     "Discard repair must appear alongside Resume repair before retained evidence",
   );
 
@@ -3069,7 +3124,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.match(markup, />Check again</);
     assert.doesNotMatch(markup, /Check service boundaries|Retry boundary check|your file and network access/);
   }
-  assert.doesNotMatch(wrongBranchBrief, /This request was started on commit/);
+  assert.doesNotMatch(wrongBranchBrief, /This request was saved for commit/);
   assert.equal(deliveryRowLabel(
     { ...blockedBrief, state: "brief_saved" }, checkedCommit.workspaceAdoption, undefined, wrongBranch,
   ), "Branch moved");
@@ -4580,6 +4635,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     walkFlows: [],
     onWalk: () => {},
     designAddress: addr,
+    overviewAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } },
     onNavigate: () => {},
     onDecision: () => {},
     reviewOpen: false,
@@ -6426,6 +6482,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     walkFlows: [],
     onWalk: () => {},
     designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    overviewAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } },
     onNavigate: () => {},
     onDecision: () => {},
     onAnswer: () => {},
@@ -6921,7 +6978,7 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
   assert.ok(boundaryOnlyHtml.includes('data-single="true"'));
 
   // Sibling Proposal Overview boundary card also resolves @service and relative links via DesignMarkdown.
-  const stageHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+  const proposalStageProps = {
     projectName: "orders",
     address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
     workspace: {
@@ -7026,11 +7083,27 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
     onRefresh: noop,
     onRender: noop,
     onUpdateBuild: noop,
-  }));
+  };
+  const stageHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, proposalStageProps));
   assert.ok(stageHtml.includes('class="doc-chip"'), "Proposal Overview boundary resolves @service chip");
   assert.ok(stageHtml.includes("file=docs%2Fdesign%2Findex.md"), "Proposal Overview boundary resolves relative ../index.md link");
   assert.equal(stageHtml.includes("@service:orders"), false, "Proposal Overview boundary leaves no raw @service token");
   assert.equal(stageHtml.includes("](../index.md)"), false, "Proposal Overview boundary leaves no raw relative link");
+
+  // Every link from a saved proposal opens the same saved revision. Without the
+  // flag a link opens the live revision instead, which can show an unsent edit
+  // or follow a newer proposal, so a check's section would no longer match.
+  const changeLinks = (html) => [...html.matchAll(/href="(\/views\?change=chg-orders[^"]*)"/g)].map((match) => match[1]);
+  const liveLinks = changeLinks(stageHtml);
+  assert.ok(liveLinks.some((href) => href.includes("view=document&amp;file=")), "the boundary card links a document");
+  assert.ok(liveLinks.some((href) => href.endsWith("view=architecture")), "the proposal links its design tabs");
+  assert.deepEqual(liveLinks.filter((href) => href.includes("version=saved")), [], "the live proposal links the live revision");
+  const savedLinks = changeLinks(renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...proposalStageProps, address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1", saved: true } },
+  })));
+  assert.deepEqual(savedLinks.filter((href) => !href.includes("&amp;version=saved")), [],
+    "every link from a saved proposal keeps its saved revision");
+  assert.ok(savedLinks.length >= liveLinks.length, savedLinks.join("\n"));
 
   // SplitPane restores and clamps persisted localStorage ratios cleanly.
   storage.set("highbay:test-split", "0.62");
@@ -8881,6 +8954,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     walkFlows: [],
     onWalk: () => {},
     designAddress: (design) => ({ kind: "project-design", design }),
+    overviewAddress: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
     onNavigate: () => {},
     onDecision: () => {},
     reviewOpen: false,
@@ -9414,6 +9488,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     },
     walkFlows: baseSnapshot.flows,
     designAddress: addr,
+    overviewAddress: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
     onNavigate: noop,
     onWalk: noop,
     onDecision: noop,
@@ -12637,6 +12712,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         composer: React.createElement(BriefComposer, {
           draft: { words, attempted: false, fileNames: [] },
           files: [], saving: false, disabled: false, message: null,
+          submitLabel: "Start designing", submittingLabel: "Starting…",
           launchOptions: null, onWords: () => {}, onFiles: () => {}, onSubmit: () => {},
         }),
       })));
@@ -14161,7 +14237,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       assert.ok(tabHtml.includes("Design checks") && tabHtml.includes("This design could not be evaluated."),
         `InspectView failed-eval renders Design checks consistently on ${tab.kind}`);
       const tabPlain = tabHtml.replaceAll("&#x27;", "'");
-      assert.ok(tabPlain.includes("The design's Goa source doesn't compile.") && tabPlain.includes("(design/orders.go:12)"),
+      assert.ok(tabPlain.includes("The design's Goa source doesn't compile.") && tabPlain.includes("(design/orders.go, line 12)"),
         `InspectView failed-eval shows one compile fact row with its source on ${tab.kind}`);
       assert.equal(tabPlain.includes("The Architect fixes these in your next change."), false,
         `InspectView failed-eval stands alone with no lead line on ${tab.kind}`);
@@ -14866,14 +14942,15 @@ test("card and pane build the same fact rows from one diagnostic list", () => {
     "The specification documents for Orders and Refunds are missing.",
   ]);
   assert.equal(rows[0].source, null, "a grouped row carries no single source");
-  assert.equal(rows[1].source, "docs/design/index.md:3", "a single-diagnostic row keeps its source");
+  assert.deepEqual({ ...rows[1].source }, { file: "docs/design/index.md", line: 3 }, "a single-diagnostic row keeps its location");
   assert.equal(rows[2].source, null, "a grouped row carries no single source");
   const blockers = snapshot.diagnostics.map((diagnostic) => ({
     kind: diagnostic.code === "missing_service_doc" ? "missing_specification" : "diagnostic",
     target_key: diagnostic.target_key, message: diagnostic.message,
   }));
-  assert.deepEqual([...designCheckLines(blockers, snapshot).lines], [...rows.map((row) => row.fact)],
-    "the pane shows the same rows as the card for the same diagnostics");
+  const plain = (row) => ({ fact: row.fact, source: row.source === null ? null : { ...row.source } });
+  assert.deepEqual([...designCheckLines(blockers, snapshot).lines.map(plain)], [...rows.map(plain)],
+    "the pane shows the same rows, with the same locations, as the card for the same diagnostics");
 });
 
 test("design checks card shows above every tab, not only All flows", async () => {
@@ -15037,7 +15114,7 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
   ];
   const checks = designCheckLines(blockers, snapshot);
   assert.equal(checks.lead, "The Architect fixes these before you can agree.");
-  assert.deepEqual([...checks.lines], [
+  assert.deepEqual([...checks.lines.map((row) => row.fact)], [
     "The client package for Payments isn't named yet.",
     "The specification documents for Orders and Refunds are missing.",
     "A design document links to a section of Orders that doesn't exist yet.",
@@ -15046,17 +15123,96 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
     "The Architect must repair it.",
     "This design has a check that needs attention.",
   ]);
-  for (const line of checks.lines) {
+  for (const { fact: line } of checks.lines) {
     assert.doesNotMatch(line, /RAW|system design|Studio Flow|base design|@|evaluated|is fixing|fixes it in your next change/,
       "no pane line carries server text or an actor claim");
   }
   const failed = designCheckLines([{ kind: "evaluation_failed", message: "system design evaluation failed: compile output" }], snapshot);
   assert.equal(failed.lead, null);
-  assert.deepEqual([...failed.lines], ["Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it."]);
+  assert.deepEqual([...failed.lines.map((row) => row.fact)], ["Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it."]);
   const notRun = designCheckLines([{ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }], snapshot);
   assert.equal(notRun.lead, null);
-  assert.deepEqual([...notRun.lines], ["Highbay hasn't checked the design yet."]);
+  assert.deepEqual([...notRun.lines.map((row) => row.fact)], ["Highbay hasn't checked the design yet."]);
   const running = designCheckLines([{ kind: "evaluation_running", message: "system design evaluation is currently running" }], snapshot);
   assert.equal(running.lead, null);
-  assert.deepEqual([...running.lines], ["Highbay is checking the design…"]);
+  assert.deepEqual([...running.lines.map((row) => row.fact)], ["Highbay is checking the design…"]);
+});
+
+test("a design check location opens its document at the section the view shows for that line", () => {
+  const { sectionAtLine } = bundleForTest("src/ui/document-sections.ts");
+  const markdown = "Intro line\n\n# Orders\n\nText\n\n## Refunds\n\nMore\n\n## Refunds\n\nAgain\n";
+  assert.equal(sectionAtLine(markdown, 1), undefined, "a line before the first heading opens the document itself");
+  assert.equal(sectionAtLine(markdown, 5), "orders");
+  assert.equal(sectionAtLine(markdown, 9), "refunds");
+  assert.equal(sectionAtLine(markdown, 13), "refunds-1", "a repeated heading takes the view's numeric suffix");
+  assert.equal(sectionAtLine(markdown, 99), undefined, "a line past the end names no section");
+  const generated = "# Orders\n\n<!-- highbay:generated -->\n## Flows\n<!-- /highbay:generated -->\n\nText\n";
+  assert.equal(sectionAtLine(generated, 7), undefined, "generated blocks can render other headings, so no section is named");
+
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { DesignCheckLocation } = bundleForTest("src/ui/design-check-location.tsx");
+  const snapshot = { design_docs: { markdown_files: { "docs/design/orders.md": markdown } } };
+  const address = (position) => ({ kind: "change", id: "c1", proposal: { revision: "r1", design: position } });
+  const render = (file, line) => renderToStaticMarkup(React.createElement(DesignCheckLocation,
+    { file, line, snapshot, address, onNavigate: () => {} }));
+  const linked = render("docs/design/orders.md", 13);
+  assert.match(linked, /<a [^>]*>docs\/design\/orders\.md<\/a>, line 13\)/, linked);
+  assert.match(linked, /section=refunds-1/, "the link lands on the section that holds the line, in the same revision");
+  assert.equal(render("docs/design/missing.md", 3), " (docs/design/missing.md, line 3)",
+    "a file this design does not hold stays plain text");
+
+  // The document view shows the person's unsent or sent edit in place of the
+  // checked text. An added heading renumbers the repeated sections, so the
+  // link then opens the document at its top instead of another section.
+  const file = "docs/design/orders.md";
+  const edited = "## Refunds\n\nNew first\n\n" + markdown;
+  const showing = (shown) => ({
+    read: (_file, checked) => ({ markdown: shown ?? checked, write: () => {}, finish: () => {} }),
+    actions: () => null, feedback: () => null, pending: () => false, disabled: false,
+  });
+  const renderShowing = (edits) => renderToStaticMarkup(React.createElement(DesignCheckLocation,
+    { file, line: 13, snapshot, edits, address, onNavigate: () => {} }));
+  assert.match(renderShowing(showing(undefined)), /section=refunds-1/, "a shown text equal to the checked text keeps the section");
+  const movedLink = renderShowing(showing(edited));
+  assert.match(movedLink, /<a [^>]*>docs\/design\/orders\.md<\/a>, line 13\)/, movedLink);
+  assert.doesNotMatch(movedLink, /section=/, "an edit shown in place of the checked text opens the document at its top");
+
+  // The destination itself: the document view puts the linked id on the
+  // heading whose section holds line 13 of the checked text, and the same id
+  // names another section once the edit is shown.
+  const documentBuild = buildSync({
+    entryPoints: [path.join(dirname, "src/features/inspect/design-document.tsx")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+  });
+  const documentModule = { exports: {} };
+  vm.runInNewContext(documentBuild.outputFiles[0].text, {
+    module: documentModule, exports: documentModule.exports, URL, URLSearchParams, Intl, TextEncoder,
+    navigator: { platform: "MacIntel" },
+    require: (name) => name === "@goadesign/model-viewer" ? { ModelViewer: () => null } : uiRequire(name),
+  });
+  const { DesignDocument } = documentModule.exports;
+  const documentSnapshot = {
+    subject_kind: "proposal", flows: [], system_context_views: [], diagnostics: [],
+    service_contracts: [], pulse_streams: [], pulse_pools: [],
+    design_docs: {
+      files: [file], has_modular_index: false, markdown_files: { [file]: markdown },
+      decision_docs: {}, service_docs: {}, source_files: {}, refs: [],
+    },
+  };
+  const sectionShown = (editing, section) => {
+    const html = renderToStaticMarkup(React.createElement(DesignDocument, {
+      snapshot: documentSnapshot, position: { kind: "document", file, section }, address, onNavigate: () => {},
+      editing, request: async () => ({ ok: false, status: 500, message: "" }), onRefresh: () => {},
+    }));
+    const start = html.indexOf(`id="design-section-${section}"`);
+    assert.notEqual(start, -1, html);
+    const next = html.indexOf('id="design-section-', start + 1);
+    return html.slice(start, next === -1 ? undefined : next);
+  };
+  assert.match(sectionShown(undefined, "refunds-1"), /Again/, "the linked section holds the checked line");
+  assert.doesNotMatch(sectionShown(showing(edited), "refunds-1"), /Again/,
+    "in the edited text the same id names another section, which is why the link drops it");
 });

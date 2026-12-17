@@ -275,8 +275,8 @@ export function AdoptionPanel({
               </Button>
             ) : null}
             {next === "fix_tests" || next === "resolve_findings" ? (
-              <Button variant="ghost" disabled={disabled} onClick={onRefresh}>
-                Check again
+              <Button variant="secondary" disabled={disabled} onClick={onRefresh}>
+                {next === "fix_tests" ? "Refresh repository" : "Check again"}
               </Button>
             ) : null}
           </div>

@@ -148,18 +148,25 @@ observed repository class, module path, commit, and any readiness findings:
   Highbay fix tests first** to start a dedicated repair worker in an isolated
   branch and worktree without touching your checkout. Discover opens **Agents**
   on desktop when it sees the repair worker. Closing the panel saves your
-  preference. On a phone, select **Agents** to see the worker. The repair may change
-  only the selected module. It can use a nested module with its own `go.mod`,
+  preference. On a phone, select **Agents** to see the worker. Select **Save
+  request** while the tests are failing or the repair is running to keep your
+  words, files, and design or migration choice. If tests also fail on a newer
+  commit, the saved request shows those results and waits for another fix.
+  The repair may change only the selected module. It can use a nested module
+  with its own `go.mod`,
   such as a local `replace` target, but not change it, because the selected
   module's tests never run that module's tests. When the repair worker
   checks a candidate commit, Highbay runs the candidate's own tests and then
   runs the starting commit's unmodified tests and fixtures against the candidate
   production code. Discover shows both test results and lists changed files
   by category. Select a file path to compare that file with the starting commit
-  beside the review, or select **View diff** to read the full saved patch. You
-  can approve a fast-forward merge onto your local branch (requiring explicit
-  confirmation whenever tests or fixtures changed or original tests did not
-  pass) or discard the repair without changing your branch.
+  beside the review, or select **View diff** to read the full saved patch.
+  Approve the fix to fast-forward your local branch. Confirm that you reviewed
+  the changes whenever tests or fixtures changed or original tests did not pass.
+  Discover returns to your saved request and keeps the original test output
+  available if those tests did not pass against the fix. Start the saved design
+  or migration from there. Discarding the repair removes its separate working
+  copy and keeps the request saved on your current branch.
   If a repair check stops during testing, Discover shows the package failures
   Go confirmed and keeps the saved output. Approval stays unavailable until
   both checks finish.

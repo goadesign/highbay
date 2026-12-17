@@ -4,7 +4,7 @@ import React from "react";
 import { BriefView } from "./features/brief/brief-view";
 import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
-import { TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
+import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
   adoptionReadinessBadge, currentServiceImports, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
   needsAdoptionStrategy, needsServiceChoice,
@@ -16,7 +16,7 @@ import type { Transport } from "./transport";
 import {
   describeRoleAttention, roleAttentionKind, type RoleAttentionMap,
 } from "./domain/roles";
-import { canStartTestRepair, isActiveTestRepair } from "./domain/test-repair";
+import { baselineRepairUnderway, canStartTestRepair, isActiveTestRepair, originalProofDiverged } from "./domain/test-repair";
 import type {
   RepositoryMigration, SubmittedBrief, TeamRoleState,
   TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceChange,
@@ -97,8 +97,9 @@ export function WorkspaceAdoptionCards({
   onRefresh,
 }: WorkspaceAdoptionCardsProps): React.ReactElement | null {
   const activeRepair = isActiveTestRepair(testRepair) ? testRepair : undefined;
+  const underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== undefined;
   const migrationCheckAction = migration === undefined ? undefined : serviceCheckStep(workspaceAdoption, migration);
-  const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption) &&
+  const showAdoptionPanel = !underway && workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption) &&
     !(migration !== undefined && migrationCheckAction === undefined && hasServiceCheck(workspaceAdoption)) &&
     !(activeRepair !== undefined && activeRepair.reason.type !== "failed_baseline" &&
       workspaceAdoption.next_action === "prepare_dependency_update");
@@ -148,6 +149,7 @@ export function WorkspaceAdoptionCards({
       {activeRepair === undefined ? null : (
         <TestRepairPanel
           repair={activeRepair}
+          underway={underway}
           disabled={disabled}
           pending={adoption.state.repair.pending}
           error={adoption.state.repair.error}
@@ -302,6 +304,7 @@ export function WorkspaceBriefStage({
     ? currentServiceImports(workspaceAdoption) : undefined;
   const staleSavedBrief = !postMigrationReady && brief.delivery !== undefined && currentCommit !== undefined &&
     brief.delivery.commit !== currentCommit;
+  const originalProof = testRepair?.candidate?.original_test_proof;
   const activeRepair = isActiveTestRepair(testRepair) ? testRepair : undefined;
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
   const adoptionPanel = !showAdoptionPanel && activeRepair === undefined && migrationForBrief === undefined
@@ -342,6 +345,11 @@ export function WorkspaceBriefStage({
       testRepair={testRepair}
       migration={migrationForBrief}
       adoptionPanel={adoptionPanel}
+      originalRepairEvidence={testRepair !== undefined && originalProof !== undefined && originalProofDiverged(originalProof) ? (
+        <RepairCheckCard heading="Original tests against the fix" kind="original" check={originalProof} commit={testRepair.base_commit}
+          outputButtonLabel="View original test output" outputTitle="Original test output"
+          disabled={disabled || disconnected} onOpenOutput={adoption.openOutput} />
+      ) : undefined}
       importReview={review === undefined ? undefined : (
         <ServiceBoundaryReview review={review} disabled={disabled || disconnected || startingSavedBrief}
           outputOpen={adoption.isOutputOpen(review.baseline.op_id)} request={request}

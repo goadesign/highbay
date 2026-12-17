@@ -5149,11 +5149,11 @@ operating system version.
 
 | Linux PR owner | Work |
 | --- | --- |
-| Root test groups | Control-plane page, lifecycle, build and review groups, selected compiler and generated service tests, the Story-table generator CLI test and the complementary package groups. For each package split across groups, one runner also checks Go's test list to ensure every test, example and fuzz target has exactly one owner. |
+| Root test groups | Control-plane page, lifecycle, build and review groups, compiler and generated service tests, the full CLI test package, and the complementary package groups. For each package split across groups, one runner checks Go's test list to ensure every test, example and fuzz target has exactly one owner. The plain root group also checks formatting and structural ownership. |
 | Story and Incidents | Separate steps run all ordinary tests in `story`, `examples/incidents/eval` and `examples/incidents` with each module's own Go toolchain. |
 | Build profiles | Ordinary product linking, then build and full vet for `e2e`, `scaffold`, `herdr`, `browser` and `e2e,docker`. The combined Docker profile includes its container tests; `docker` alone adds none. |
-| Generated contracts | Formatting, concurrency-owner checks, TypeScript, root and target-prompt Goa regeneration, `highbay gen` of both Incidents modules and page consistency. |
-| Node tests in `root-cli-first` | Tests the page against the committed API and checks the Highbay npm launcher. |
+| Generated contracts | Regenerates the root and target-prompt Goa contracts and both Incidents modules, then checks for differences. |
+| Generated page and npm launcher | Checks TypeScript and page freshness, tests the page against the committed API, and exercises the npm launcher. This job runs independently of Go setup and compiler archives. |
 
 [The root selector](../.github/scripts/test-root.sh) owns the complete Linux
 partitions and the full macOS nightly and manual native partitions. New roots,
@@ -5268,7 +5268,7 @@ check or proves five-minute feedback.
 To run one full-root group locally:
 
 ```sh
-CI=true bash .github/scripts/test-root.sh cli-first </dev/null
+CI=true bash .github/scripts/test-root.sh cli </dev/null
 ```
 
 The [Docker checks](../.github/workflows/integration.yml) run three independent

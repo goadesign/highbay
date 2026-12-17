@@ -18,6 +18,7 @@ export interface RepairAttentionTerminal {
 
 export interface TestRepairPanelProps {
   repair: TestRepair;
+  underway?: boolean;
   disabled: boolean;
   pending: "start" | "approve" | "discard" | null;
   error: string | null;
@@ -87,7 +88,7 @@ export function RepairCheckCard({
   heading,
   kind,
   check,
-  baseCommit,
+  commit,
   outputButtonLabel,
   outputTitle,
   disabled,
@@ -96,16 +97,16 @@ export function RepairCheckCard({
   heading: string;
   kind: "candidate" | "original";
   check: RepairCheck;
-  baseCommit: string;
+  commit: string;
   outputButtonLabel: string;
   outputTitle: string;
   disabled: boolean;
   onOpenOutput: (opID: string, title: string) => void;
 }) {
-  const summary = repairCheckSummary(check, kind, baseCommit);
+  const summary = repairCheckSummary(check, kind, commit);
   const canViewOutput = check.state !== "running" && check.op_id !== "";
   const buildFailedLabel = kind === "original"
-    ? "does not build against the fix"
+    ? "could not build against the fix"
     : "did not build";
   return (
     <div className="repair-check" data-kind={kind} data-state={check.state}>
@@ -154,6 +155,7 @@ export function RepairCheckCard({
 // verdicts, and server-gated owner approval controls for one baseline repair.
 export function TestRepairPanel({
   repair,
+  underway = false,
   disabled,
   pending,
   error,
@@ -175,6 +177,7 @@ export function TestRepairPanel({
   const status = repairStatusSummary(repair);
   const dependencyUpdate = repair.reason.type === "dependency_floor";
   const startingCheck = repair.reason.type === "failed_baseline" ? repair.reason.value : undefined;
+  const underwayCheck = underway ? startingCheck : undefined;
   const baseShort = shortCommit(repair.base_commit);
   const candidate = repair.candidate;
   const candidateShort = shortCommit(candidate?.commit);
@@ -199,7 +202,7 @@ export function TestRepairPanel({
     candidate.design_check?.state !== "failed";
   const showTopResume = !canApproveNow && showResume;
   const showTopDiscard = !canApproveNow && showDiscard;
-  const showTopActions = showTopResume || canOpenDiff || showTopDiscard || startingCheck !== undefined;
+  const showTopActions = startingCheck !== undefined || showTopResume || canOpenDiff || showTopDiscard;
   const totalChangedFiles = candidate?.changed_files.length ?? 0;
   const openFile = (path: string) => {
     if (candidate !== undefined) {
@@ -214,22 +217,29 @@ export function TestRepairPanel({
       data-state={repair.state}
       aria-labelledby={headingID}
     >
-      <header className="adoption-head">
-        <div className="adoption-title">
-          <h2 id={headingID}>{dependencyUpdate ? "Dependency update" : "Baseline test repair"}</h2>
-          <div className="adoption-meta">
-            <span>Branch <code>{repair.target_branch}</code></span>
-            {baseShort === undefined ? null : <span>Base <code>{baseShort}</code></span>}
-            {candidateShort === undefined ? null : <span>Candidate <code>{candidateShort}</code></span>}
-            {totalChangedFiles > 0 ? (
-              <span>{totalChangedFiles === 1 ? "1 changed file" : `${totalChangedFiles} changed files`}</span>
-            ) : null}
+      {underwayCheck === undefined ? (
+        <header className="adoption-head">
+          <div className="adoption-title">
+            <h2 id={headingID}>{dependencyUpdate ? "Dependency update" : "Baseline test repair"}</h2>
+            <div className="adoption-meta">
+              <span>Branch <code>{repair.target_branch}</code></span>
+              {baseShort === undefined ? null : <span>Base <code>{baseShort}</code></span>}
+              {candidateShort === undefined ? null : <span>Candidate <code>{candidateShort}</code></span>}
+              {totalChangedFiles > 0 ? (
+                <span>{totalChangedFiles === 1 ? "1 changed file" : `${totalChangedFiles} changed files`}</span>
+              ) : null}
+            </div>
           </div>
-        </div>
-        <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>
-      </header>
+          <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>
+        </header>
+      ) : (
+        <h2 id={headingID}>{underwayCheck.module_path === "." ? "Failing baseline tests"
+          : <>Failing tests in <code>{underwayCheck.module_path}</code></>}</h2>
+      )}
 
-      <p className="repair-copy">{status.detail}</p>
+      {underwayCheck === undefined ? <p className="repair-copy">{status.detail}</p> : (
+        <p className="repair-copy">Highbay works in a separate copy. Changes reach <code>{repair.target_branch}</code> only if you approve the fix.</p>
+      )}
 
       {showUnavailableReason && repair.approval.type === "unavailable" ? (
         <Alert variant="warning">
@@ -255,6 +265,12 @@ export function TestRepairPanel({
 
       {showTopActions ? (
         <div className="adoption-actions">
+          {startingCheck === undefined ? null : (
+            <Button variant="secondary" disabled={disabled}
+              onClick={() => onOpenBaselineOutput(startingCheck.op_id, underway ? "Baseline test output" : "Starting test output")}>
+              {underway ? "View test output" : "View starting test output"}
+            </Button>
+          )}
           {showTopResume ? (
             <Button
               variant="secondary"
@@ -277,15 +293,9 @@ export function TestRepairPanel({
               View diff
             </Button>
           ) : null}
-          {startingCheck === undefined ? null : (
-            <Button variant="secondary" disabled={disabled}
-              onClick={() => onOpenBaselineOutput(startingCheck.op_id, "Starting test output")}>
-              View starting test output
-            </Button>
-          )}
           {showTopDiscard ? (
             <Button
-              variant="ghost"
+              variant="secondary"
               disabled={busy}
               onClick={() => onDiscard(repair.repair_id)}
             >
@@ -320,21 +330,21 @@ export function TestRepairPanel({
                 </section>
               )}
               {candidate.design_check?.state === "failed" ? null : <RepairCheckCard
-                heading="Candidate tests"
+                heading={dependencyUpdate ? "Tests in the update" : "Tests in the fix"}
                 kind="candidate"
                 check={candidate.candidate_check}
-                baseCommit={repair.base_commit}
-                outputButtonLabel="View candidate test output"
-                outputTitle="Candidate test output"
+                commit={candidate.commit}
+                outputButtonLabel={dependencyUpdate ? "View update test output" : "View fix test output"}
+                outputTitle={dependencyUpdate ? "Test output for the update" : "Test output for the fix"}
                 disabled={disabled}
                 onOpenOutput={onOpenOutput}
               />}
               {candidate.original_test_proof === undefined ? null : (
                 <RepairCheckCard
-                  heading="Original tests"
+                  heading="Original tests against the fix"
                   kind="original"
                   check={candidate.original_test_proof}
-                  baseCommit={repair.base_commit}
+                  commit={repair.base_commit}
                   outputButtonLabel="View original test output"
                   outputTitle="Original test output"
                   disabled={disabled}
@@ -405,7 +415,7 @@ export function TestRepairPanel({
           </Button>
           {showDiscard ? (
             <Button
-              variant="ghost"
+              variant="secondary"
               disabled={busy}
               onClick={() => onDiscard(repair.repair_id)}
             >
