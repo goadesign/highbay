@@ -10,6 +10,8 @@ import {
   repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
   type AdoptionService, type AdoptionStrategy, type BaselineOutputState, type BoundaryChoice, type BoundaryReview,
 } from "../../domain/adoption";
+import type { Transport } from "../../transport";
+import { ServiceImportFiles } from "./service-import-files";
 
 export interface ServiceCheckActionState {
   brief?: Pick<WorkspaceChange, "change_id" | "summary" | "action">;
@@ -284,11 +286,12 @@ export function AdoptionPanel({
 // ServiceBoundaryReview keeps the evidence and both explicit choices together
 // for a new request and for a saved request waiting on its baseline.
 export function ServiceBoundaryReview({
-  review, disabled, outputOpen, onChoose, onOpenOutput,
+  review, disabled, outputOpen, request, onChoose, onOpenOutput,
 }: {
   review: BoundaryReview;
   disabled: boolean;
   outputOpen: boolean;
+  request: Transport;
   onChoose: (choice: BoundaryChoice) => void;
   onOpenOutput: (opID: string, title: string) => void;
 }) {
@@ -305,14 +308,8 @@ export function ServiceBoundaryReview({
       <p className="adoption-baseline-copy">
         Tests passed. Only these existing exceptions can be left as is. Highbay always blocks new violations.
       </p>
-      <ul className="adoption-findings">
-        {groups.map((group) => (
-          <li key={group.policy}>
-            <div className="adoption-finding-head"><strong>{group.policy} ({group.count})</strong></div>
-            <p className="adoption-finding-detail"><code>{group.file}</code> {group.detail}</p>
-          </li>
-        ))}
-      </ul>
+      <ServiceImportFiles key={`${baseline.op_id}:${baseline.commit}`} opID={baseline.op_id} commit={baseline.commit}
+        summary={groups} disabled={disabled} request={request} />
       <div className="adoption-actions">
         <Button variant="ghost" aria-pressed={outputOpen || undefined}
           onClick={() => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output")}>

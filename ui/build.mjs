@@ -32,6 +32,8 @@ const PAGE_OPERATIONS = [
   "project#apply_update",
   "highbay#get_workspace",
   "highbay#run_baseline_check",
+  "highbay#list_service_import_files",
+  "highbay#get_service_import_file",
   "highbay#start_repository_brief",
   "highbay#start_saved_repository_brief",
   "highbay#skip_legacy_cleanup",

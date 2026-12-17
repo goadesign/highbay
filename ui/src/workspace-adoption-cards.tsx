@@ -12,6 +12,7 @@ import {
   type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
 import type { WorkspaceAddress } from "./domain/journey";
+import type { Transport } from "./transport";
 import {
   describeRoleAttention, roleAttentionKind, type RoleAttentionMap,
 } from "./domain/roles";
@@ -259,6 +260,7 @@ export interface WorkspaceBriefStageProps {
   onOpenTerminal: (role: TeamRoleState) => void;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
+  request: Transport;
 }
 
 // WorkspaceBriefStage renders a saved request with its repository readiness,
@@ -270,7 +272,7 @@ export function WorkspaceBriefStage({
   onChangeSavedService, onChangeSavedStrategy,
   onStartSavedBrief, onSendBrief,
   onCorrect, onDraftNote, onCancelNote,
-  onSendNote, onOpenTerminal, onNavigate, onRefresh,
+  onSendNote, onOpenTerminal, onNavigate, onRefresh, request,
 }: WorkspaceBriefStageProps): React.ReactElement {
   const changeID = brief.change_id;
   const migrationForBrief = migration?.feature_change_id === changeID ? migration : undefined;
@@ -339,7 +341,7 @@ export function WorkspaceBriefStage({
       adoptionPanel={adoptionPanel}
       importReview={review === undefined ? undefined : (
         <ServiceBoundaryReview review={review} disabled={disabled || disconnected || startingSavedBrief}
-          outputOpen={adoption.state.output.opID === review.baseline.op_id}
+          outputOpen={adoption.state.output.opID === review.baseline.op_id} request={request}
           onOpenOutput={adoption.openOutput}
           onChoose={(strategy) => onStartSavedBrief(changeID, review.baseline.commit, resolvedSavedService, strategy)} />
       )}

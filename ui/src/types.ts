@@ -322,6 +322,11 @@ export interface CheckOutputPage {
   text: string;
 }
 
+export interface CheckedSource {
+  refused_lines: number[];
+  text: string;
+}
+
 export interface ClientPackageNaming {
   attempted_package?: string;
   calling_services: string[];
@@ -792,6 +797,12 @@ export interface RecordedQuestionAnswer {
   summary: string;
 }
 
+export type RefusedFile = Record<string, never>;
+
+export interface RefusedImport {
+  imported: string;
+}
+
 export type RepairApprovalAvailable = Record<string, never>;
 
 export interface RepairApprovalUnavailable {
@@ -981,6 +992,35 @@ export interface ServiceFilesWithoutOwner {
 
 export interface ServiceImportCheckFailure {
   message: string;
+}
+
+export interface ServiceImportFile {
+  commit: string;
+  content: ({ "type": "source"; "value": CheckedSource } | { "type": "omitted"; "value": "non_text" | "too_large" });
+  findings: ServiceImportFinding[];
+  op_id: string;
+  path: string;
+}
+
+export interface ServiceImportFileGroup {
+  category: "other_service" | "shared_package" | "direct_pulse" | "outside_service" | "ignored_source" | "client_files";
+  files: string[];
+  policy: string;
+  total: number;
+}
+
+export interface ServiceImportFilePage {
+  commit: string;
+  groups: ServiceImportFileGroup[];
+  next_cursor?: string;
+  op_id: string;
+}
+
+export interface ServiceImportFinding {
+  category: "other_service" | "shared_package" | "direct_pulse" | "outside_service" | "ignored_source" | "client_files";
+  message: string;
+  policy: string;
+  refusal: ({ "type": "import"; "value": RefusedImport } | { "type": "whole_file"; "value": RefusedFile });
 }
 
 export interface ServiceImportGroup {
@@ -2091,6 +2131,18 @@ export type GetWorkspaceRequest = Record<string, never>;
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
+export interface ListServiceImportFilesRequest {
+  "op_id": string;
+  "commit": string;
+  "cursor"?: string;
+}
+
+export interface GetServiceImportFileRequest {
+  "op_id": string;
+  "commit": string;
+  "path": string;
+}
+
 export type StartRepositoryBriefRequest = StartRepositoryBriefRequestBody;
 
 export type StartSavedRepositoryBriefRequest = StartSavedRepositoryBriefRequestBody & { "change_id": string };
@@ -2323,6 +2375,8 @@ export interface Operations {
   apply_update: { request: ApplyUpdateRequest; result: ApplyUpdateResult; failure: ServerError };
   get_workspace: { request: GetWorkspaceRequest; result: WorkspaceOverview; failure: ServerError };
   run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
+  list_service_import_files: { request: ListServiceImportFilesRequest; result: ServiceImportFilePage; failure: ServerError };
+  get_service_import_file: { request: GetServiceImportFileRequest; result: ServiceImportFile; failure: ServerError };
   start_repository_brief: { request: StartRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   start_saved_repository_brief: { request: StartSavedRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   skip_legacy_cleanup: { request: SkipLegacyCleanupRequest; result: RepositoryMigration; failure: ServerError };
@@ -2465,6 +2519,26 @@ function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
   return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
+}
+
+function encodeListServiceImportFiles(request: ListServiceImportFilesRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("op_id", String(request.op_id));
+  query.set("commit", String(request.commit));
+  if (request.cursor !== undefined) {
+    query.set("cursor", String(request.cursor));
+  }
+  const search = query.toString();
+  return { path: "/workspace/adoption/service-imports/files" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetServiceImportFile(request: GetServiceImportFileRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("op_id", String(request.op_id));
+  query.set("commit", String(request.commit));
+  query.set("path", String(request.path));
+  const search = query.toString();
+  return { path: "/workspace/adoption/service-imports/file" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeStartRepositoryBrief(request: StartRepositoryBriefRequest): EncodedRequest {
@@ -2862,6 +2936,14 @@ function decodeRunBaselineCheckFailure(_status: number, value: unknown): value i
   return isServerError(value);
 }
 
+function decodeListServiceImportFilesFailure(_status: number, value: unknown): value is Operations["list_service_import_files"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetServiceImportFileFailure(_status: number, value: unknown): value is Operations["get_service_import_file"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeStartRepositoryBriefFailure(_status: number, value: unknown): value is Operations["start_repository_brief"]["failure"] {
   return isServerError(value);
 }
@@ -3168,6 +3250,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode: isApplyUpdateResult, decodeFailure: decodeApplyUpdateFailure },
   get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
   run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
+  list_service_import_files: { method: "GET", success: 200, encode: encodeListServiceImportFiles, decode: isServiceImportFilePage, decodeFailure: decodeListServiceImportFilesFailure },
+  get_service_import_file: { method: "GET", success: 200, encode: encodeGetServiceImportFile, decode: isServiceImportFile, decodeFailure: decodeGetServiceImportFileFailure },
   start_repository_brief: { method: "POST", success: 202, encode: encodeStartRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartRepositoryBriefFailure },
   start_saved_repository_brief: { method: "POST", success: 202, encode: encodeStartSavedRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartSavedRepositoryBriefFailure },
   skip_legacy_cleanup: { method: "POST", success: 200, encode: encodeSkipLegacyCleanup, decode: isRepositoryMigration, decodeFailure: decodeSkipLegacyCleanupFailure },
@@ -5148,6 +5232,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "next_cursor": {
         "type": "string"
+      },
+      "text": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "CheckedSource": {
+    "type": "object",
+    "required": [
+      "text",
+      "refused_lines"
+    ],
+    "properties": {
+      "refused_lines": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 1
+        }
       },
       "text": {
         "type": "string"
@@ -8164,6 +8268,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RefusedFile": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "RefusedImport": {
+    "type": "object",
+    "required": [
+      "imported"
+    ],
+    "properties": {
+      "imported": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "RepairApprovalAvailable": {
     "type": "object",
     "additionalProperties": false
@@ -9092,6 +9212,215 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "message": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceImportFile": {
+    "type": "object",
+    "required": [
+      "op_id",
+      "commit",
+      "path",
+      "findings",
+      "content"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "content": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "source"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/CheckedSource"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omitted"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "non_text",
+                  "too_large"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "findings": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ServiceImportFinding"
+        }
+      },
+      "op_id": {
+        "type": "string"
+      },
+      "path": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceImportFileGroup": {
+    "type": "object",
+    "required": [
+      "category",
+      "policy",
+      "total",
+      "files"
+    ],
+    "properties": {
+      "category": {
+        "type": "string",
+        "enum": [
+          "other_service",
+          "shared_package",
+          "direct_pulse",
+          "outside_service",
+          "ignored_source",
+          "client_files"
+        ]
+      },
+      "files": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "policy": {
+        "type": "string"
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceImportFilePage": {
+    "type": "object",
+    "required": [
+      "op_id",
+      "commit",
+      "groups"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "groups": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ServiceImportFileGroup"
+        }
+      },
+      "next_cursor": {
+        "type": "string"
+      },
+      "op_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceImportFinding": {
+    "type": "object",
+    "required": [
+      "category",
+      "policy",
+      "message",
+      "refusal"
+    ],
+    "properties": {
+      "category": {
+        "type": "string",
+        "enum": [
+          "other_service",
+          "shared_package",
+          "direct_pulse",
+          "outside_service",
+          "ignored_source",
+          "client_files"
+        ]
+      },
+      "message": {
+        "type": "string"
+      },
+      "policy": {
+        "type": "string"
+      },
+      "refusal": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "import"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RefusedImport"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "whole_file"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RefusedFile"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -15715,6 +16044,16 @@ export function isSaveDiagramLayoutResult(value: unknown): value is SaveDiagramL
 // isServerError validates a parsed answer against the generated ServerError schema.
 export function isServerError(value: unknown): value is ServerError {
   return matchesSchema(value, { $ref: "#/$defs/ServerError" });
+}
+
+// isServiceImportFile validates a parsed answer against the generated ServiceImportFile schema.
+export function isServiceImportFile(value: unknown): value is ServiceImportFile {
+  return matchesSchema(value, { $ref: "#/$defs/ServiceImportFile" });
+}
+
+// isServiceImportFilePage validates a parsed answer against the generated ServiceImportFilePage schema.
+export function isServiceImportFilePage(value: unknown): value is ServiceImportFilePage {
+  return matchesSchema(value, { $ref: "#/$defs/ServiceImportFilePage" });
 }
 
 // isServiceStartupReview validates a parsed answer against the generated ServiceStartupReview schema.

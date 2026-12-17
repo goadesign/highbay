@@ -5,8 +5,7 @@ import { tabHasContent } from "../../domain/design-path";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type { Transport } from "../../transport";
 import type { GoSourceLocation, StudioSnapshot, StudioSourceIndex, StudioSourceSelection } from "../../types";
-import { Button, ModalDialog, Select, SplitPane, TextInput, WorkspaceLink } from "../../ui";
-import { tokenizeSource } from "./source-text";
+import { Button, ModalDialog, Select, SplitPane, TextInput, WorkspaceLink, tokenizeSource } from "../../ui";
 
 type Position = Extract<DesignPosition, { kind: "source" }>;
 type Target = StudioSourceSelection["target"];

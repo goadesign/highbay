@@ -1325,6 +1325,42 @@ or `unavailable` (`503`) during shutdown.
 If setup fails because Docker cannot fetch a private module, see
 [Using a local Go module proxy](#local-go-proxy).
 
+#### `list_service_import_files`
+
+`GET /workspace/adoption/service-imports/files?op_id=...&commit=...`, the
+project owner. When a passing baseline check found existing service boundary
+exceptions, pass that check's `op_id` and full `commit` from the workspace
+baseline. Returns `ServiceImportFilePage` (`200 OK`): the files the check's
+findings name, grouped by rule family (for example `other_service` for imports
+of another service's packages), in the order the check found them. Each group
+gives its family's wording and how many files it holds in total. A long list
+continues: pass the page's `next_cursor` as `cursor` for the next page of the
+same check.
+
+A workspace with no such check returns `not_found` (`404`). A check that a newer
+baseline check replaced returns `conflict` (`409`); open the current review
+again. A cursor from another check, or past the end, returns `unprocessable`
+(`422`). If the check's saved findings cannot be read, it returns `unavailable`
+(`503`).
+
+#### `get_service_import_file`
+
+`GET /workspace/adoption/service-imports/file?op_id=...&commit=...&path=...`,
+the project owner. Pass the same check and an exact path from
+[`list_service_import_files`](#list_service_import_files). Highbay reads the file
+from the commit the check tested, not from the working tree, and returns
+`ServiceImportFile` (`200 OK`): every finding the check recorded for the file and
+the file's text with `refused_lines`, the lines that hold a refused import. For
+example, a shipping file that imports billing's rates package on line 6 returns
+`refused_lines: [6]`. A rule that refuses the whole file, such as a Go file
+outside every service, marks no line. A file over 1 MiB, or one that is not
+UTF-8 text, returns its findings with an omission reason instead of text.
+
+An invalid path returns `unprocessable` (`422`). A path none of the check's
+findings names returns `not_found` (`404`), as does a workspace with no such
+check. A replaced check returns `conflict` (`409`). If the file cannot be read
+from the checked commit, it returns `unavailable` (`503`).
+
 #### `start_test_repair`
 
 `POST /workspace/adoption/repairs`, the browser user. Input is the current

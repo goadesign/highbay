@@ -292,7 +292,7 @@ export function createBriefController(host: BriefControllerHost) {
         submitHint={submitHint}
         reviewActions={review === undefined ? undefined : (inactive) => (
           <ServiceBoundaryReview review={review} disabled={inactive} outputOpen={openOutputID === review.baseline.op_id}
-            onOpenOutput={host.openOutput}
+            request={host.request} onOpenOutput={host.openOutput}
             onChoose={(strategy) => void submitDraft(adoption, strategy)} />
         )}
         strategySelector={showStrategyChoice ? (

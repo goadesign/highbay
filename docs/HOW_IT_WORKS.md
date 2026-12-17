@@ -157,8 +157,10 @@ observed repository class, module path, commit, and any readiness findings:
   boundary policy, Discover pauses before waking the
   Architect and shows **Service boundary exceptions** (**Review boundaries** on
   a draft, or **Review existing service boundaries** on an already saved
-  request). Each policy group shows how many findings matched alongside the
-  first affected file and detail. Select **View all _N_ exceptions** (**View 1
+  request). Each policy group lists the files its findings name. Select a file
+  to open it beside the decision: Highbay shows why each finding refuses it and
+  the file as the check read it at that commit, with the line of each refused
+  import highlighted. Select **View all _N_ exceptions** (**View 1
   exception** for a single finding, or **View check output**) to read every
   `Service import` line in the check output, or **See which
   policies Highbay enforces** to open
