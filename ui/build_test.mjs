@@ -4532,6 +4532,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     walkFlows: [],
     onWalk: () => {},
     designAddress: addr,
+    overviewAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } },
     onNavigate: () => {},
     onDecision: () => {},
     reviewOpen: false,
@@ -6378,6 +6379,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     walkFlows: [],
     onWalk: () => {},
     designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    overviewAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } },
     onNavigate: () => {},
     onDecision: () => {},
     onAnswer: () => {},
@@ -6873,7 +6875,7 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
   assert.ok(boundaryOnlyHtml.includes('data-single="true"'));
 
   // Sibling Proposal Overview boundary card also resolves @service and relative links via DesignMarkdown.
-  const stageHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+  const proposalStageProps = {
     projectName: "orders",
     address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
     workspace: {
@@ -6978,11 +6980,27 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
     onRefresh: noop,
     onRender: noop,
     onUpdateBuild: noop,
-  }));
+  };
+  const stageHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, proposalStageProps));
   assert.ok(stageHtml.includes('class="doc-chip"'), "Proposal Overview boundary resolves @service chip");
   assert.ok(stageHtml.includes("file=docs%2Fdesign%2Findex.md"), "Proposal Overview boundary resolves relative ../index.md link");
   assert.equal(stageHtml.includes("@service:orders"), false, "Proposal Overview boundary leaves no raw @service token");
   assert.equal(stageHtml.includes("](../index.md)"), false, "Proposal Overview boundary leaves no raw relative link");
+
+  // Every link from a saved proposal opens the same saved revision. Without the
+  // flag a link opens the live revision instead, which can show an unsent edit
+  // or follow a newer proposal, so a check's section would no longer match.
+  const changeLinks = (html) => [...html.matchAll(/href="(\/views\?change=chg-orders[^"]*)"/g)].map((match) => match[1]);
+  const liveLinks = changeLinks(stageHtml);
+  assert.ok(liveLinks.some((href) => href.includes("view=document&amp;file=")), "the boundary card links a document");
+  assert.ok(liveLinks.some((href) => href.endsWith("view=architecture")), "the proposal links its design tabs");
+  assert.deepEqual(liveLinks.filter((href) => href.includes("version=saved")), [], "the live proposal links the live revision");
+  const savedLinks = changeLinks(renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...proposalStageProps, address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1", saved: true } },
+  })));
+  assert.deepEqual(savedLinks.filter((href) => !href.includes("&amp;version=saved")), [],
+    "every link from a saved proposal keeps its saved revision");
+  assert.ok(savedLinks.length >= liveLinks.length, savedLinks.join("\n"));
 
   // SplitPane restores and clamps persisted localStorage ratios cleanly.
   storage.set("highbay:test-split", "0.62");
@@ -8833,6 +8851,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     walkFlows: [],
     onWalk: () => {},
     designAddress: (design) => ({ kind: "project-design", design }),
+    overviewAddress: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
     onNavigate: () => {},
     onDecision: () => {},
     reviewOpen: false,
@@ -9366,6 +9385,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     },
     walkFlows: baseSnapshot.flows,
     designAddress: addr,
+    overviewAddress: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
     onNavigate: noop,
     onWalk: noop,
     onDecision: noop,
@@ -14101,7 +14121,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       assert.ok(tabHtml.includes("Design checks") && tabHtml.includes("This design could not be evaluated."),
         `InspectView failed-eval renders Design checks consistently on ${tab.kind}`);
       const tabPlain = tabHtml.replaceAll("&#x27;", "'");
-      assert.ok(tabPlain.includes("The design's Goa source doesn't compile.") && tabPlain.includes("(design/orders.go:12)"),
+      assert.ok(tabPlain.includes("The design's Goa source doesn't compile.") && tabPlain.includes("(design/orders.go, line 12)"),
         `InspectView failed-eval shows one compile fact row with its source on ${tab.kind}`);
       assert.equal(tabPlain.includes("The Architect fixes these in your next change."), false,
         `InspectView failed-eval stands alone with no lead line on ${tab.kind}`);
@@ -14806,14 +14826,15 @@ test("card and pane build the same fact rows from one diagnostic list", () => {
     "The specification documents for Orders and Refunds are missing.",
   ]);
   assert.equal(rows[0].source, null, "a grouped row carries no single source");
-  assert.equal(rows[1].source, "docs/design/index.md:3", "a single-diagnostic row keeps its source");
+  assert.deepEqual({ ...rows[1].source }, { file: "docs/design/index.md", line: 3 }, "a single-diagnostic row keeps its location");
   assert.equal(rows[2].source, null, "a grouped row carries no single source");
   const blockers = snapshot.diagnostics.map((diagnostic) => ({
     kind: diagnostic.code === "missing_service_doc" ? "missing_specification" : "diagnostic",
     target_key: diagnostic.target_key, message: diagnostic.message,
   }));
-  assert.deepEqual([...designCheckLines(blockers, snapshot).lines], [...rows.map((row) => row.fact)],
-    "the pane shows the same rows as the card for the same diagnostics");
+  const plain = (row) => ({ fact: row.fact, source: row.source === null ? null : { ...row.source } });
+  assert.deepEqual([...designCheckLines(blockers, snapshot).lines.map(plain)], [...rows.map(plain)],
+    "the pane shows the same rows, with the same locations, as the card for the same diagnostics");
 });
 
 test("design checks card shows above every tab, not only All flows", async () => {
@@ -14977,7 +14998,7 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
   ];
   const checks = designCheckLines(blockers, snapshot);
   assert.equal(checks.lead, "The Architect fixes these before you can agree.");
-  assert.deepEqual([...checks.lines], [
+  assert.deepEqual([...checks.lines.map((row) => row.fact)], [
     "The client package for Payments isn't named yet.",
     "The specification documents for Orders and Refunds are missing.",
     "A design document links to a section of Orders that doesn't exist yet.",
@@ -14986,17 +15007,96 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
     "The Architect must repair it.",
     "This design has a check that needs attention.",
   ]);
-  for (const line of checks.lines) {
+  for (const { fact: line } of checks.lines) {
     assert.doesNotMatch(line, /RAW|system design|Studio Flow|base design|@|evaluated|is fixing|fixes it in your next change/,
       "no pane line carries server text or an actor claim");
   }
   const failed = designCheckLines([{ kind: "evaluation_failed", message: "system design evaluation failed: compile output" }], snapshot);
   assert.equal(failed.lead, null);
-  assert.deepEqual([...failed.lines], ["Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it."]);
+  assert.deepEqual([...failed.lines.map((row) => row.fact)], ["Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it."]);
   const notRun = designCheckLines([{ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }], snapshot);
   assert.equal(notRun.lead, null);
-  assert.deepEqual([...notRun.lines], ["Highbay hasn't checked the design yet."]);
+  assert.deepEqual([...notRun.lines.map((row) => row.fact)], ["Highbay hasn't checked the design yet."]);
   const running = designCheckLines([{ kind: "evaluation_running", message: "system design evaluation is currently running" }], snapshot);
   assert.equal(running.lead, null);
-  assert.deepEqual([...running.lines], ["Highbay is checking the design…"]);
+  assert.deepEqual([...running.lines.map((row) => row.fact)], ["Highbay is checking the design…"]);
+});
+
+test("a design check location opens its document at the section the view shows for that line", () => {
+  const { sectionAtLine } = bundleForTest("src/ui/document-sections.ts");
+  const markdown = "Intro line\n\n# Orders\n\nText\n\n## Refunds\n\nMore\n\n## Refunds\n\nAgain\n";
+  assert.equal(sectionAtLine(markdown, 1), undefined, "a line before the first heading opens the document itself");
+  assert.equal(sectionAtLine(markdown, 5), "orders");
+  assert.equal(sectionAtLine(markdown, 9), "refunds");
+  assert.equal(sectionAtLine(markdown, 13), "refunds-1", "a repeated heading takes the view's numeric suffix");
+  assert.equal(sectionAtLine(markdown, 99), undefined, "a line past the end names no section");
+  const generated = "# Orders\n\n<!-- highbay:generated -->\n## Flows\n<!-- /highbay:generated -->\n\nText\n";
+  assert.equal(sectionAtLine(generated, 7), undefined, "generated blocks can render other headings, so no section is named");
+
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { DesignCheckLocation } = bundleForTest("src/ui/design-check-location.tsx");
+  const snapshot = { design_docs: { markdown_files: { "docs/design/orders.md": markdown } } };
+  const address = (position) => ({ kind: "change", id: "c1", proposal: { revision: "r1", design: position } });
+  const render = (file, line) => renderToStaticMarkup(React.createElement(DesignCheckLocation,
+    { file, line, snapshot, address, onNavigate: () => {} }));
+  const linked = render("docs/design/orders.md", 13);
+  assert.match(linked, /<a [^>]*>docs\/design\/orders\.md<\/a>, line 13\)/, linked);
+  assert.match(linked, /section=refunds-1/, "the link lands on the section that holds the line, in the same revision");
+  assert.equal(render("docs/design/missing.md", 3), " (docs/design/missing.md, line 3)",
+    "a file this design does not hold stays plain text");
+
+  // The document view shows the person's unsent or sent edit in place of the
+  // checked text. An added heading renumbers the repeated sections, so the
+  // link then opens the document at its top instead of another section.
+  const file = "docs/design/orders.md";
+  const edited = "## Refunds\n\nNew first\n\n" + markdown;
+  const showing = (shown) => ({
+    read: (_file, checked) => ({ markdown: shown ?? checked, write: () => {}, finish: () => {} }),
+    actions: () => null, feedback: () => null, pending: () => false, disabled: false,
+  });
+  const renderShowing = (edits) => renderToStaticMarkup(React.createElement(DesignCheckLocation,
+    { file, line: 13, snapshot, edits, address, onNavigate: () => {} }));
+  assert.match(renderShowing(showing(undefined)), /section=refunds-1/, "a shown text equal to the checked text keeps the section");
+  const movedLink = renderShowing(showing(edited));
+  assert.match(movedLink, /<a [^>]*>docs\/design\/orders\.md<\/a>, line 13\)/, movedLink);
+  assert.doesNotMatch(movedLink, /section=/, "an edit shown in place of the checked text opens the document at its top");
+
+  // The destination itself: the document view puts the linked id on the
+  // heading whose section holds line 13 of the checked text, and the same id
+  // names another section once the edit is shown.
+  const documentBuild = buildSync({
+    entryPoints: [path.join(dirname, "src/features/inspect/design-document.tsx")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+  });
+  const documentModule = { exports: {} };
+  vm.runInNewContext(documentBuild.outputFiles[0].text, {
+    module: documentModule, exports: documentModule.exports, URL, URLSearchParams, Intl, TextEncoder,
+    navigator: { platform: "MacIntel" },
+    require: (name) => name === "@goadesign/model-viewer" ? { ModelViewer: () => null } : uiRequire(name),
+  });
+  const { DesignDocument } = documentModule.exports;
+  const documentSnapshot = {
+    subject_kind: "proposal", flows: [], system_context_views: [], diagnostics: [],
+    service_contracts: [], pulse_streams: [], pulse_pools: [],
+    design_docs: {
+      files: [file], has_modular_index: false, markdown_files: { [file]: markdown },
+      decision_docs: {}, service_docs: {}, source_files: {}, refs: [],
+    },
+  };
+  const sectionShown = (editing, section) => {
+    const html = renderToStaticMarkup(React.createElement(DesignDocument, {
+      snapshot: documentSnapshot, position: { kind: "document", file, section }, address, onNavigate: () => {},
+      editing, request: async () => ({ ok: false, status: 500, message: "" }), onRefresh: () => {},
+    }));
+    const start = html.indexOf(`id="design-section-${section}"`);
+    assert.notEqual(start, -1, html);
+    const next = html.indexOf('id="design-section-', start + 1);
+    return html.slice(start, next === -1 ? undefined : next);
+  };
+  assert.match(sectionShown(undefined, "refunds-1"), /Again/, "the linked section holds the checked line");
+  assert.doesNotMatch(sectionShown(showing(edited), "refunds-1"), /Again/,
+    "in the edited text the same id names another section, which is why the link drops it");
 });
