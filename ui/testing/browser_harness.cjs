@@ -2952,7 +2952,9 @@ async function runTestRepairScenario(dt, input, facts) {
       text.includes('Module dependencies changed') &&
       text.includes('Changed production files') &&
       card.querySelector('.repair-file-directory')?.textContent === 'internal/calc/' &&
-      /The original tests from commit [a-f0-9]+ could not build against the fix[.]/.test(text) &&
+      /Used the original tests from commit [a-f0-9]+[.]/.test(text) &&
+      card.querySelector('[aria-label="Packages that could not build"] li') !== null &&
+      card.querySelector('[aria-label="Packages with failing tests"] li') !== null &&
       !text.includes('test package(s)') &&
       text.includes('TestOriginalContract');
   })()`);
@@ -3116,8 +3118,8 @@ async function runTestRepairScenario(dt, input, facts) {
   }
   await reload(tab);
   const merged = `location.href === ${JSON.stringify(savedAddress)} && (${savedWords}) &&
-    document.querySelector('main h1')?.textContent === ${JSON.stringify(`Fix merged into ${targetBranch}`)} &&
-    !document.querySelector('main h1 code') &&
+    document.querySelector('main h1')?.textContent === 'Fix merged' &&
+    document.querySelector('main .stage-subtitle code')?.textContent === ${JSON.stringify(targetBranch)} &&
     Boolean(document.querySelector('main [data-kind=original][data-state=build_failed]')) &&
     Array.from(document.querySelectorAll('main button')).some((button) => button.textContent.trim() === 'Start designing')`;
   if ((await until(tab, merged)).timed_out) {
@@ -3126,7 +3128,7 @@ async function runTestRepairScenario(dt, input, facts) {
   }
   await setViewport(tab, 320, 844, true);
   if (!(await evaluate(tab, "document.documentElement.scrollWidth <= document.documentElement.clientWidth"))) {
-    throw new Error("The merge heading overflows a small phone with a long branch name");
+    throw new Error("The merged repair outcome overflows a small phone with a long branch name");
   }
   await captureBriefScreens(tab, input.capture_directory, "repair-merged-with-divergence");
   await setViewport(tab, 1440, 900);
