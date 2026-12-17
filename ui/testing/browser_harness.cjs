@@ -2855,6 +2855,9 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("Repair did not reach Ready to review with separate proof sections: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
+  const repairFinished = await until(tab,
+    `!document.querySelector('#highbay-activity-toggle')?.textContent.includes('Starting')`);
+  if (repairFinished.timed_out) throw new Error("The repair terminal still shows Starting after submitting its checked result.");
 
   // Inspect candidate test output sheet.
   await evaluate(tab,
@@ -2885,7 +2888,7 @@ async function runTestRepairScenario(dt, input, facts) {
       code?.querySelector('[data-mark="removed"]')?.textContent.includes('-func Total(a, b int) int { return a - b }') &&
       code?.querySelector('[data-mark="added"]')?.textContent.includes('+func Total(a, b int) int { return a + b }') &&
       !code?.textContent.includes('calc_test.go') &&
-      !code?.textContent.includes('const Unit');
+      !code?.textContent.includes('snapshot.bin');
   })()`);
   if (fileOpened.timed_out) {
     throw new Error("Repair detail did not replace output with the selected patch: " +
@@ -2907,6 +2910,22 @@ async function runTestRepairScenario(dt, input, facts) {
   const phoneRowFocused = await until(tab, closeFile);
   if (phoneRowFocused.timed_out) throw new Error("Back did not return focus to the selected file on a phone.");
   await setViewport(tab, 1440, 900);
+
+  // A file without text keeps its path visible and opens the same saved diff.
+  await evaluate(tab, `document.querySelector('.repair-file-row button[aria-label="Open internal/calc/snapshot.bin"]').click()`);
+  const omittedFile = await until(tab,
+    `document.querySelector('.dp h2')?.textContent === 'internal/calc/snapshot.bin' &&
+      document.querySelector('.dp')?.textContent.includes('no text that Highbay can show here')`);
+  if (omittedFile.timed_out) throw new Error("The binary repair file did not explain why its text was unavailable.");
+  await captureBriefScreens(tab, input.capture_directory, "repair-file-without-text");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  await evaluate(tab, `Array.from(document.querySelectorAll('.dp button')).find((button) => button.textContent === 'Open saved diff').click()`);
+  const fileFallback = await until(tab, `!document.querySelector('.dp') &&
+    document.querySelector('#workspace-repair-diff[open]')?.textContent.includes('internal/calc/snapshot.bin')`);
+  if (fileFallback.timed_out) throw new Error("Opening the saved diff from the binary file did not open the same repair patch.");
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await until(tab, `!document.querySelector('#workspace-repair-diff[open]')`);
 
   // Inspect original test output sheet.
   await evaluate(tab,

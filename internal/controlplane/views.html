@@ -2254,17 +2254,20 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     background: var(--warning-soft);
     box-shadow: inset 3px 0 0 var(--warning);
   }
+  .source-code:where(:has(> code > [data-mark=hunk])) .source-code-line {
+    border-inline-start: 3px solid transparent;
+  }
   .source-code-line[data-mark=added] {
     background: var(--success-soft);
-    box-shadow: inset 3px 0 0 var(--success);
+    border-inline-start-color: var(--success);
   }
   .source-code-line[data-mark=removed] {
     background: var(--danger-soft);
-    box-shadow: inset 3px 0 0 var(--danger);
+    border-inline-start-color: var(--danger);
   }
   .source-code-line[data-mark=hunk] {
     background: var(--accent-soft);
-    box-shadow: inset 3px 0 0 var(--accent);
+    border-inline-start-color: var(--accent);
   }
   .source-code [data-token=comment] {
     color: var(--source-gutter);
