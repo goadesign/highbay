@@ -135,25 +135,7 @@ test("indentation strip proof rejects a multi-line template literal", async () =
     "stripping indentation between statements changes nothing");
 });
 
-test("launch choices retain saved permissions while the selected executable is unchecked", () => {
-  const bundle = buildSync({
-    entryPoints: [path.join(dirname, "src/domain/launch-choices.ts")],
-    bundle: true, platform: "node", format: "cjs", write: false,
-  });
-  const module = { exports: {} };
-  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
-  const { choicesForLaunch } = module.exports;
-  const choice = { client: "codex", program: "/bin/codex", yolo: true };
-  const unknown = { ...choice, launch_options_status: "unavailable", yolo_supported: false };
-  const confirmed = { ...unknown, launch_options_status: "reported" };
-  const launch = (agent, skip, saved = choice) => choicesForLaunch(["guide"], { guide: saved }, [agent], skip).guide;
-  assert.equal(launch(unknown, true).yolo, true, "a failed probe must not erase a saved choice");
-  assert.equal(launch(unknown, false).yolo, false, "the user can enable permission prompts");
-  assert.equal(launch(unknown, true, { ...choice, yolo: false }).yolo, false, "an unknown client gains no permission");
-  assert.equal(launch(confirmed, true).yolo, false, "an unsupported switch is not applied");
-});
-
-test("the Work brief shows and submits saved Models choices until the person overrides them", async () => {
+test("the Work brief shows saved Models choices and submits only draft overrides", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const built = buildSync({
     entryPoints: [path.join(dirname, "src/workspace-brief-controller.tsx")],
@@ -171,7 +153,7 @@ test("the Work brief shows and submits saved Models choices until the person ove
     require: (name) => name.startsWith("@xterm/") || name.includes("model-viewer") ? {} : uiRequire(name),
   });
   const codex = { client: "codex", program: "/agents/codex", yolo: true };
-  const cursor = { client: "cursor", program: "/agents/cursor", model: "default", yolo: true };
+  const cursor = { client: "cursor", program: "/agents/cursor", model: "default", yolo: false };
   const claude = { client: "claude", program: "/agents/claude", yolo: true };
   const installed = [codex, cursor, claude].map(({ client, program }) => ({
     client, program, yolo_supported: true, launch_options_status: client === "cursor" ? "unavailable" : "reported",
@@ -194,7 +176,7 @@ test("the Work brief shows and submits saved Models choices until the person ove
   };
   let controller = module.exports.createBriefController(host);
   const composer = () => controller.renderComposer(false).props;
-  const picker = () => composer().launchOptions.props;
+  const picker = () => composer().launchOptions.props.children[1].props;
   const submit = async () => {
     composer().onSubmit();
     await new Promise(setImmediate);
@@ -204,25 +186,27 @@ test("the Work brief shows and submits saved Models choices until the person ove
   const other = module.exports.createBriefController({ ...host, draftScope: "other" });
   assert.equal(other.state.draft.words, "");
   assert.equal(picker().choices.guide, codex);
-  const sibling = module.exports.createBriefController(host);
-  picker().onPermissions(false);
-  assert.notEqual(sibling.state.draft.key, controller.state.draft.key, "a permission edit forked from another tab must have its own submission");
   team.saved_choices = { guide: cursor, skeptic: codex };
-  assert.equal(picker().choices.guide, cursor, "saving Models changes the existing draft's Architect");
-  assert.equal(picker().choices.skeptic, codex, "the existing draft follows the saved Skeptic too");
+  assert.deepEqual({ ...picker().choices.guide }, cursor, "saving Models changes the existing draft's Architect");
+  assert.deepEqual({ ...picker().choices.skeptic }, codex, "the existing draft follows the saved Skeptic too");
   await submit();
   assert.equal(calls[0].operation, "submit_brief");
-  assert.deepEqual({ ...calls[0].payload.architect_choice }, { ...cursor, yolo: false });
-  assert.deepEqual({ ...calls[0].payload.skeptic_choice }, { ...codex, yolo: false });
+  assert.equal(calls[0].payload.architect_choice, undefined, "submitting words must leave the server's Architect preference alone");
+  assert.equal(calls[0].payload.skeptic_choice, undefined, "submitting words must leave the server's Skeptic preference alone");
 
+  const sibling = module.exports.createBriefController(host);
   picker().onChoice("guide", claude);
   picker().onChoice("skeptic", cursor);
+  assert.notEqual(sibling.state.draft.key, controller.state.draft.key, "a choice edited in one tab needs its own submission");
+  team.saved_choices = { ...team.saved_choices, guide: { ...claude, yolo: false } };
   controller = module.exports.createBriefController(host);
   assert.equal(picker().choices.guide.client, "claude", "reopening retains an explicit Architect");
   assert.equal(picker().choices.skeptic.client, "cursor", "reopening retains an explicit Skeptic");
   await submit();
-  assert.deepEqual({ ...calls[1].payload.architect_choice }, { ...claude, yolo: false });
-  assert.deepEqual({ ...calls[1].payload.skeptic_choice }, { ...cursor, yolo: false });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1].payload.architect_choice)), { client: claude.client, program: claude.program },
+    "submitting a draft model change cannot write permissions from a cached tab");
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1].payload.skeptic_choice)),
+    { client: cursor.client, program: cursor.program, model: cursor.model });
 
   assert.notEqual(calls[0].payload.submission_key, calls[1].payload.submission_key, "a changed agent choice starts a new submission");
   await submit();
@@ -235,6 +219,7 @@ test("the Work brief shows and submits saved Models choices until the person ove
   await submit();
   assert.equal(calls.length, 3, "a missing explicit choice cannot silently disappear from the request");
   stored.clear();
+  team.saved_choices = { guide: cursor, skeptic: codex };
   controller = module.exports.createBriefController(host);
   assert.equal(picker().choices.guide, codex, "a missing inherited choice uses the server suggestion");
 
@@ -300,6 +285,22 @@ test("the Work brief shows and submits saved Models choices until the person ove
   assert.equal(composer().submitLabel, "Start migration");
   assert.match(composer().startNotice, /Starting migration may also run committed design code/);
   assert.equal(composer().submitHint, undefined);
+
+  const [draftKey] = stored.keys();
+  stored.set(draftKey, JSON.stringify({ ...controller.state.draft, skipPermissions: false }));
+  host.getAdoption = () => undefined;
+  controller = module.exports.createBriefController(host);
+  const count = calls.length;
+  assert.equal(composer().disabled, true, "an older draft pauses for an explicit review of permissions");
+  await submit();
+  assert.equal(calls.length, count);
+  const permissionReview = composer().launchOptions.props.children[0];
+  assert.equal(permissionReview.props.children[1].props.children, "Open Models");
+  permissionReview.props.children[2].props.onClick();
+  await submit();
+  assert.equal(calls.length, count + 1, "the owner can continue with current permissions after the review");
+  assert.equal(calls.at(-1).payload.architect_choice?.yolo, undefined);
+  assert.equal(calls.at(-1).payload.skeptic_choice?.yolo, undefined);
 });
 
 // importReviewFixture describes a tested service with two uses of the same
@@ -2453,7 +2454,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(strategyHtml.includes("Migrate first"));
 
   const migrateComposerHtml = renderToStaticMarkup(React.createElement(BriefComposer, {
-    draft: { key: "k", words: "Add refund alerts", fileNames: [], attempted: false, skipPermissions: true, strategy: "migrate_first" },
+    draft: { key: "k", words: "Add refund alerts", fileNames: [], attempted: false, strategy: "migrate_first" },
     files: [],
     saving: false,
     disabled: false,

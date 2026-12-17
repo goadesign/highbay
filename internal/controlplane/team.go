@@ -100,10 +100,12 @@ type (
 		StartLegacyCleanupWorker(ctx context.Context, handle, folder string) error
 		// StopLegacyCleanupWorker stops one cleanup worker and revokes its credential.
 		StopLegacyCleanupWorker(ctx context.Context, handle string) error
-		// PrepareAgentChoices validates preferences against installed clients.
+		// PrepareAgentModels validates model preferences against installed clients.
 		// The returned write saves them without probing processes or reading
 		// assignments, so the caller can commit them under the change lock.
-		PrepareAgentChoices(context.Context, map[string]*genhighbay.RoleAgentChoice) (func() error, error)
+		PrepareAgentModels(context.Context, map[string]*genhighbay.RoleAgentModel) (func() error, error)
+		// SetAgentPermissions saves an explicit permission edit for the selected executable.
+		SetAgentPermissions(context.Context, string, *genhighbay.RoleAgentModel, bool) error
 		// StartRole starts only the selected eligible role. A stale call
 		// cannot replace a running or attached terminal.
 		StartRole(context.Context, *genhighbay.StartTeamRolePayload) error
@@ -484,7 +486,10 @@ func (c *ControlPlane) SetTeamAgentChoice(
 	if err != nil {
 		return err
 	}
-	save, err := team.PrepareAgentChoices(ctx, map[string]*genhighbay.RoleAgentChoice{p.Role: p.Choice})
+	if p.Unattended != nil {
+		return team.SetAgentPermissions(ctx, p.Role, p.Choice, *p.Unattended)
+	}
+	save, err := team.PrepareAgentModels(ctx, map[string]*genhighbay.RoleAgentModel{p.Role: p.Choice})
 	if err != nil {
 		return err
 	}
@@ -632,10 +637,10 @@ func (c *ControlPlane) ownedTeam(ctx context.Context) (Team, error) {
 	return c.team.Service, nil
 }
 
-// prepareAgentChoices checks installed clients before the change lock is held.
+// prepareAgentModels checks installed clients before the change lock is held.
 // The caller applies the write or returns its refusal only if a new request wins.
-func (c *ControlPlane) prepareAgentChoices(
-	ctx context.Context, choices map[string]*genhighbay.RoleAgentChoice,
+func (c *ControlPlane) prepareAgentModels(
+	ctx context.Context, choices map[string]*genhighbay.RoleAgentModel,
 ) func() error {
 	if len(choices) == 0 {
 		return nil
@@ -644,7 +649,7 @@ func (c *ControlPlane) prepareAgentChoices(
 	if err != nil {
 		return func() error { return err }
 	}
-	save, err := team.PrepareAgentChoices(ctx, choices)
+	save, err := team.PrepareAgentModels(ctx, choices)
 	if err != nil {
 		return func() error { return err }
 	}

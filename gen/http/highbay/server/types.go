@@ -284,8 +284,12 @@ type SetParallelBuilderLimitRequestBody struct {
 // SetTeamAgentChoiceRequestBody is the type of the "highbay" service
 // "set_team_agent_choice" endpoint HTTP request body.
 type SetTeamAgentChoiceRequestBody struct {
-	// New launch preference for the selected role.
-	Choice *RoleAgentChoiceRequestBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// New model preference, or the executable selected when the permission control
+	// was edited.
+	Choice *RoleAgentModelRequestBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// Explicit permission edit in Models. Omit when changing the executable,
+	// model, or effort only.
+	Unattended *bool `form:"unattended,omitempty" json:"unattended,omitempty" xml:"unattended,omitempty"`
 }
 
 // RestartTeamRoleRequestBody is the type of the "highbay" service
@@ -411,12 +415,12 @@ type SubmitBriefRequestBody struct {
 	Brief *string `form:"brief,omitempty" json:"brief,omitempty" xml:"brief,omitempty"`
 	// Files supplied with the brief, or an empty list.
 	Attachments []*TeamMessageAttachmentRequestBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
-	// Launch settings for a missing managed Architect. Omit to use the project's
-	// current choice.
-	ArchitectChoice *RoleAgentChoiceRequestBody `form:"architect_choice,omitempty" json:"architect_choice,omitempty" xml:"architect_choice,omitempty"`
-	// Settings for the Skeptic's next launch. Omit to keep the project's current
-	// choice.
-	SkepticChoice *RoleAgentChoiceRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
+	// Executable, model, and effort for a missing managed Architect. Omit to use
+	// the project's current choice.
+	ArchitectChoice *RoleAgentModelRequestBody `form:"architect_choice,omitempty" json:"architect_choice,omitempty" xml:"architect_choice,omitempty"`
+	// Executable, model, and effort for the Skeptic's next launch. Omit to keep
+	// the project's current choice.
+	SkepticChoice *RoleAgentModelRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
 }
 
 // StartRepositoryBriefRequestBody is the type of the "highbay" service
@@ -428,12 +432,12 @@ type StartRepositoryBriefRequestBody struct {
 	Brief *string `form:"brief,omitempty" json:"brief,omitempty" xml:"brief,omitempty"`
 	// Files supplied with the brief, or an empty list.
 	Attachments []*TeamMessageAttachmentRequestBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
-	// Launch settings for a missing managed Architect. Omit to use the project's
-	// current choice.
-	ArchitectChoice *RoleAgentChoiceRequestBody `form:"architect_choice,omitempty" json:"architect_choice,omitempty" xml:"architect_choice,omitempty"`
-	// Settings for the Skeptic's next launch. Omit to keep the project's current
-	// choice.
-	SkepticChoice *RoleAgentChoiceRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
+	// Executable, model, and effort for a missing managed Architect. Omit to use
+	// the project's current choice.
+	ArchitectChoice *RoleAgentModelRequestBody `form:"architect_choice,omitempty" json:"architect_choice,omitempty" xml:"architect_choice,omitempty"`
+	// Executable, model, and effort for the Skeptic's next launch. Omit to keep
+	// the project's current choice.
+	SkepticChoice *RoleAgentModelRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -1788,7 +1792,7 @@ type GetTeamResponseBody struct {
 	// conversation read.
 	ConversationVersion *string `form:"conversation_version,omitempty" json:"conversation_version,omitempty" xml:"conversation_version,omitempty"`
 	// Saved client choices by role.
-	SavedChoices map[string]*RoleAgentChoiceResponseBody `form:"saved_choices" json:"saved_choices" xml:"saved_choices"`
+	SavedChoices map[string]*SavedAgentChoiceResponseBody `form:"saved_choices" json:"saved_choices" xml:"saved_choices"`
 	// Maximum number of Builder terminals a new build may use.
 	MaxParallelBuilders int `form:"max_parallel_builders" json:"max_parallel_builders" xml:"max_parallel_builders"`
 	// Dismissed project notices.
@@ -6339,6 +6343,24 @@ type SetParallelBuilderLimitTeamUnavailableResponseBody struct {
 // service "set_parallel_builder_limit" endpoint HTTP response body for the
 // "forbidden" error.
 type SetParallelBuilderLimitForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SetTeamAgentChoiceConflictResponseBody is the type of the "highbay" service
+// "set_team_agent_choice" endpoint HTTP response body for the "conflict" error.
+type SetTeamAgentChoiceConflictResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -13681,6 +13703,8 @@ type TeamRoleStateResponseBody struct {
 
 // RoleAgentChoiceResponseBody is used to define fields on response body types.
 type RoleAgentChoiceResponseBody struct {
+	// Whether to enable this client's advertised unattended permission mode.
+	Yolo bool `form:"yolo" json:"yolo" xml:"yolo"`
 	// Installed coding-agent client family.
 	Client string `form:"client" json:"client" xml:"client"`
 	// Installed executable selected from list_team_agent_options.
@@ -13689,8 +13713,6 @@ type RoleAgentChoiceResponseBody struct {
 	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
 	// Optional client-supported reasoning effort.
 	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
-	// Whether to enable this client's advertised unattended permission mode.
-	Yolo bool `form:"yolo" json:"yolo" xml:"yolo"`
 }
 
 // ManagedAgentLaunchResponseBody is used to define fields on response body
@@ -13804,6 +13826,21 @@ type SeveralRecipientsResponseBody struct {
 
 // NoRecipientResponseBody is used to define fields on response body types.
 type NoRecipientResponseBody struct {
+}
+
+// SavedAgentChoiceResponseBody is used to define fields on response body types.
+type SavedAgentChoiceResponseBody struct {
+	// Explicit permission choice for this executable. When absent, Highbay
+	// resolves the project's managed launch default.
+	Yolo *bool `form:"yolo,omitempty" json:"yolo,omitempty" xml:"yolo,omitempty"`
+	// Installed coding-agent client family.
+	Client string `form:"client" json:"client" xml:"client"`
+	// Installed executable selected from list_team_agent_options.
+	Program string `form:"program" json:"program" xml:"program"`
+	// Optional client-supported model.
+	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
+	// Optional client-supported reasoning effort.
+	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
 }
 
 // ProjectTeamRoleResponseBody is used to define fields on response body types.
@@ -13995,7 +14032,7 @@ type TeamSnapshotResponseBody struct {
 	// conversation read.
 	ConversationVersion *string `form:"conversation_version,omitempty" json:"conversation_version,omitempty" xml:"conversation_version,omitempty"`
 	// Saved client choices by role.
-	SavedChoices map[string]*RoleAgentChoiceResponseBody `form:"saved_choices" json:"saved_choices" xml:"saved_choices"`
+	SavedChoices map[string]*SavedAgentChoiceResponseBody `form:"saved_choices" json:"saved_choices" xml:"saved_choices"`
 	// Maximum number of Builder terminals a new build may use.
 	MaxParallelBuilders int `form:"max_parallel_builders" json:"max_parallel_builders" xml:"max_parallel_builders"`
 	// Dismissed project notices.
@@ -17111,6 +17148,8 @@ type DesignSnapshotRequestBody struct {
 
 // RoleAgentChoiceRequestBody is used to define fields on request body types.
 type RoleAgentChoiceRequestBody struct {
+	// Whether to enable this client's advertised unattended permission mode.
+	Yolo *bool `form:"yolo,omitempty" json:"yolo,omitempty" xml:"yolo,omitempty"`
 	// Installed coding-agent client family.
 	Client *string `form:"client,omitempty" json:"client,omitempty" xml:"client,omitempty"`
 	// Installed executable selected from list_team_agent_options.
@@ -17119,8 +17158,6 @@ type RoleAgentChoiceRequestBody struct {
 	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
 	// Optional client-supported reasoning effort.
 	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
-	// Whether to enable this client's advertised unattended permission mode.
-	Yolo *bool `form:"yolo,omitempty" json:"yolo,omitempty" xml:"yolo,omitempty"`
 }
 
 // TeamMessageAttachmentRequestBody is used to define fields on request body
@@ -17187,6 +17224,18 @@ type LiveTargetTrialRefRequestBody struct {
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
 	// Service the owner chose when asking about one service.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+}
+
+// RoleAgentModelRequestBody is used to define fields on request body types.
+type RoleAgentModelRequestBody struct {
+	// Installed coding-agent client family.
+	Client *string `form:"client,omitempty" json:"client,omitempty" xml:"client,omitempty"`
+	// Installed executable selected from list_team_agent_options.
+	Program *string `form:"program,omitempty" json:"program,omitempty" xml:"program,omitempty"`
+	// Optional client-supported model.
+	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
+	// Optional client-supported reasoning effort.
+	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
 }
 
 // TerminalClientFrameStreamingBody is used to define fields on request body
@@ -17308,8 +17357,9 @@ type BuildAgreementRequestBody struct {
 // ActiveBuildStateNoOpenBuildRequestBody is used to define fields on request
 // body types.
 type ActiveBuildStateNoOpenBuildRequestBody struct {
-	// Worker choices for the new build. Omit to use saved preferences.
-	Choices map[string]*RoleAgentChoiceRequestBody `form:"choices,omitempty" json:"choices,omitempty" xml:"choices,omitempty"`
+	// Worker executable, model, and effort for the new build. Omit to use saved
+	// preferences.
+	Choices map[string]*RoleAgentModelRequestBody `form:"choices,omitempty" json:"choices,omitempty" xml:"choices,omitempty"`
 }
 
 // ActiveBuildStateCurrentTargetRequestBody is used to define fields on request
@@ -34385,14 +34435,14 @@ func NewGetTeamResponseBody(res *highbay.TeamSnapshot) *GetTeamResponseBody {
 		body.RecentMessages = []*TeamMessageResponseBody{}
 	}
 	if res.SavedChoices != nil {
-		body.SavedChoices = make(map[string]*RoleAgentChoiceResponseBody, len(res.SavedChoices))
+		body.SavedChoices = make(map[string]*SavedAgentChoiceResponseBody, len(res.SavedChoices))
 		for key, val := range res.SavedChoices {
 			tk := key
 			if val == nil {
 				body.SavedChoices[tk] = nil
 				continue
 			}
-			body.SavedChoices[tk] = marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(val)
+			body.SavedChoices[tk] = marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(val)
 		}
 	}
 	if res.DismissedNotices != nil {
@@ -41016,6 +41066,20 @@ func NewSetParallelBuilderLimitForbiddenResponseBody(res *goa.ServiceError) *Set
 	return body
 }
 
+// NewSetTeamAgentChoiceConflictResponseBody builds the HTTP response body from
+// the result of the "set_team_agent_choice" endpoint of the "highbay" service.
+func NewSetTeamAgentChoiceConflictResponseBody(res *goa.ServiceError) *SetTeamAgentChoiceConflictResponseBody {
+	body := &SetTeamAgentChoiceConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewSetTeamAgentChoiceUnprocessableResponseBody builds the HTTP response body
 // from the result of the "set_team_agent_choice" endpoint of the "highbay"
 // service.
@@ -46176,8 +46240,10 @@ func NewSetParallelBuilderLimitPayload(body *SetParallelBuilderLimitRequestBody)
 // NewSetTeamAgentChoicePayload builds a highbay service set_team_agent_choice
 // endpoint payload.
 func NewSetTeamAgentChoicePayload(body *SetTeamAgentChoiceRequestBody, role string) *highbay.SetTeamAgentChoicePayload {
-	v := &highbay.SetTeamAgentChoicePayload{}
-	v.Choice = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.Choice)
+	v := &highbay.SetTeamAgentChoicePayload{
+		Unattended: body.Unattended,
+	}
+	v.Choice = unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.Choice)
 	v.Role = role
 
 	return v
@@ -46413,10 +46479,10 @@ func NewSubmitBriefPayload(body *SubmitBriefRequestBody) *highbay.SubmitBriefPay
 		v.Attachments[i] = unmarshalTeamMessageAttachmentRequestBodyToHighbayTeamMessageAttachment(val)
 	}
 	if body.ArchitectChoice != nil {
-		v.ArchitectChoice = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.ArchitectChoice)
+		v.ArchitectChoice = unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.ArchitectChoice)
 	}
 	if body.SkepticChoice != nil {
-		v.SkepticChoice = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.SkepticChoice)
+		v.SkepticChoice = unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.SkepticChoice)
 	}
 
 	return v
@@ -46443,10 +46509,10 @@ func NewStartRepositoryBriefPayload(body *StartRepositoryBriefRequestBody) *high
 		v.Attachments[i] = unmarshalTeamMessageAttachmentRequestBodyToHighbayTeamMessageAttachment(val)
 	}
 	if body.ArchitectChoice != nil {
-		v.ArchitectChoice = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.ArchitectChoice)
+		v.ArchitectChoice = unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.ArchitectChoice)
 	}
 	if body.SkepticChoice != nil {
-		v.SkepticChoice = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.SkepticChoice)
+		v.SkepticChoice = unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.SkepticChoice)
 	}
 	if body.Service != nil {
 		switch string(body.Service.Kind()) {
@@ -47598,7 +47664,7 @@ func ValidateSetTeamAgentChoiceRequestBody(body *SetTeamAgentChoiceRequestBody) 
 		err = goa.MergeErrors(err, goa.MissingFieldError("choice", "body"))
 	}
 	if body.Choice != nil {
-		if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
+		if err2 := validateRoleAgentModelRequestBody(body.Choice, "body.choice"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -47929,12 +47995,12 @@ func ValidateSubmitBriefRequestBody(body *SubmitBriefRequestBody) (err error) {
 		}
 	}
 	if body.ArchitectChoice != nil {
-		if err2 := validateRoleAgentChoiceRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
+		if err2 := validateRoleAgentModelRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.SkepticChoice != nil {
-		if err2 := validateRoleAgentChoiceRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
+		if err2 := validateRoleAgentModelRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -47973,12 +48039,12 @@ func ValidateStartRepositoryBriefRequestBody(body *StartRepositoryBriefRequestBo
 		}
 	}
 	if body.ArchitectChoice != nil {
-		if err2 := validateRoleAgentChoiceRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
+		if err2 := validateRoleAgentModelRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.SkepticChoice != nil {
-		if err2 := validateRoleAgentChoiceRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
+		if err2 := validateRoleAgentModelRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -49441,14 +49507,14 @@ func validateDesignSnapshotRequestBody(body *DesignSnapshotRequestBody, path str
 // ValidateRoleAgentChoiceRequestBody runs the validations defined on
 // RoleAgentChoice
 func ValidateRoleAgentChoiceRequestBody(body *RoleAgentChoiceRequestBody) (err error) {
+	if body.Yolo == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
+	}
 	if body.Client == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
 	}
 	if body.Program == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
-	}
-	if body.Yolo == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
 	}
 	if body.Client != nil {
 		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
@@ -49466,14 +49532,14 @@ func ValidateRoleAgentChoiceRequestBody(body *RoleAgentChoiceRequestBody) (err e
 // validateRoleAgentChoiceRequestBody checks RoleAgentChoice and reports errors
 // using the path supplied by its caller
 func validateRoleAgentChoiceRequestBody(body *RoleAgentChoiceRequestBody, path string) (err error) {
+	if body.Yolo == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", path))
+	}
 	if body.Client == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("client", path))
 	}
 	if body.Program == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("program", path))
-	}
-	if body.Yolo == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", path))
 	}
 	if body.Client != nil {
 		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
@@ -49776,6 +49842,50 @@ func validateLiveTargetTrialRefRequestBody(body *LiveTargetTrialRefRequestBody, 
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateRoleAgentModelRequestBody runs the validations defined on
+// RoleAgentModel
+func ValidateRoleAgentModelRequestBody(body *RoleAgentModelRequestBody) (err error) {
+	if body.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if body.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
+	}
+	if body.Client != nil {
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if body.Program != nil {
+		if utf8.RuneCountInString(*body.Program) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.program", *body.Program, utf8.RuneCountInString(*body.Program), 1, true))
+		}
+	}
+	return
+}
+
+// validateRoleAgentModelRequestBody checks RoleAgentModel and reports errors
+// using the path supplied by its caller
+func validateRoleAgentModelRequestBody(body *RoleAgentModelRequestBody, path string) (err error) {
+	if body.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", path))
+	}
+	if body.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", path))
+	}
+	if body.Client != nil {
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if body.Program != nil {
+		if utf8.RuneCountInString(*body.Program) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".program", *body.Program, utf8.RuneCountInString(*body.Program), 1, true))
 		}
 	}
 	return
@@ -50442,7 +50552,7 @@ func ValidateActiveBuildStateNoOpenBuildRequestBody(body *ActiveBuildStateNoOpen
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.choices.key", k, []any{"builder", "test_writer"}))
 		}
 		if v != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(v, "body.choices[key]"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(v, "body.choices[key]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -50459,7 +50569,7 @@ func validateActiveBuildStateNoOpenBuildRequestBody(body *ActiveBuildStateNoOpen
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".choices.key", k, []any{"builder", "test_writer"}))
 		}
 		if v != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(v, path+".choices[key]"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(v, path+".choices[key]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}

@@ -536,7 +536,7 @@ func pageTeamSnapshot(state string) genhighbay.TeamSnapshot {
 		Channel:             "#refunds-team",
 		ChorusStatus:        "connected",
 		MaxParallelBuilders: 4,
-		SavedChoices:        map[string]*genhighbay.RoleAgentChoice{},
+		SavedChoices:        map[string]*genhighbay.SavedAgentChoice{},
 		DismissedNotices:    []string{},
 		Roles: []*genhighbay.TeamRoleState{
 			{Role: "guide", Handle: "guide-1", State: state, Attention: "none", Assignment: "no_work"},

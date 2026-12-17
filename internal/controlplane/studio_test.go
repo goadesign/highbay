@@ -687,7 +687,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 
 	team := &teamServiceFixture{
 		snapshot: genhighbay.TeamSnapshot{
-			SavedChoices: map[string]*genhighbay.RoleAgentChoice{
+			SavedChoices: map[string]*genhighbay.SavedAgentChoice{
 				"guide":   {Client: "claude", Program: "/bin/claude"},
 				"skeptic": {Client: "claude", Program: "/bin/claude"},
 			},
@@ -895,7 +895,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	// Also verify same_model_family status on exact revision review AND did_not_run when EnsureSkeptic fails.
 	team.mu.Lock()
 	savedGuide := &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"}
-	team.snapshot.SavedChoices["guide"] = savedGuide
+	team.snapshot.SavedChoices["guide"] = &genhighbay.SavedAgentChoice{Client: savedGuide.Client, Program: savedGuide.Program}
 	team.snapshot.Roles = []*genhighbay.TeamRoleState{
 		{Role: "guide", AttachedClient: new("claude"), Choice: savedGuide},
 	}
@@ -1366,7 +1366,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	var skepticEnsured bool
 	team := &teamServiceFixture{
 		snapshot: genhighbay.TeamSnapshot{
-			SavedChoices: map[string]*genhighbay.RoleAgentChoice{
+			SavedChoices: map[string]*genhighbay.SavedAgentChoice{
 				"guide":   {Client: "claude", Program: "/bin/claude"},
 				"skeptic": {Client: "codex", Program: "/bin/codex"},
 			},

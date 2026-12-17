@@ -1365,22 +1365,22 @@ paths:
                                           terminal_managed: false
                                     saved_choices:
                                         guide:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         skeptic:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         test_writer:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                     team: Omnis et sit autem et sunt laborum.
                                 test_repair:
@@ -2329,22 +2329,22 @@ paths:
                                           terminal_managed: false
                                     saved_choices:
                                         guide:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         skeptic:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         test_writer:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                     team: Omnis et sit autem et sunt laborum.
                                 test_repair:
@@ -8978,22 +8978,22 @@ paths:
                                           terminal_managed: false
                                     saved_choices:
                                         guide:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         skeptic:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         test_writer:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                     team: Omnis et sit autem et sunt laborum.
                                 test_repair:
@@ -12569,10 +12569,9 @@ paths:
                         example:
                             architect_choice:
                                 client: antigravity
-                                model: Et voluptates occaecati consequatur eos.
-                                program: f
-                                thinking: Sapiente vero ut impedit.
-                                yolo: true
+                                model: Fugiat occaecati repudiandae aut.
+                                program: nh3
+                                thinking: Consequatur rerum corporis excepturi vero placeat autem.
                             attachments:
                                 - data: djZ4
                                   media_type: xj9
@@ -12586,10 +12585,9 @@ paths:
                             brief: "\U000201A1"
                             skeptic_choice:
                                 client: antigravity
-                                model: Et voluptates occaecati consequatur eos.
-                                program: f
-                                thinking: Sapiente vero ut impedit.
-                                yolo: true
+                                model: Fugiat occaecati repudiandae aut.
+                                program: nh3
+                                thinking: Consequatur rerum corporis excepturi vero placeat autem.
                             submission_key: 067ac0bd-9e5d-4f72-9345-3f54531dfad9
             responses:
                 "201":
@@ -25016,16 +25014,16 @@ paths:
                                       terminal_managed: false
                                 saved_choices:
                                     skeptic:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
+                                        client: claude
+                                        model: Nobis ut et nisi.
+                                        program: a9
+                                        thinking: Beatae harum dolorem voluptatem quae omnis.
                                         yolo: true
                                     test_writer:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
+                                        client: claude
+                                        model: Nobis ut et nisi.
+                                        program: a9
+                                        thinking: Beatae harum dolorem voluptatem quae omnis.
                                         yolo: true
                                 team: Sed libero qui vel et aut in.
                 "403":
@@ -26052,7 +26050,7 @@ paths:
             tags:
                 - highbay
             summary: set_team_agent_choice highbay
-            description: Save the coding client, model, and effort for a role's next launch. A currently running role keeps its terminal and settings.
+            description: Save the role's client, model and effort, or explicitly edit permissions for its selected executable. A currently running role keeps its terminal and settings.
             operationId: highbay#set_team_agent_choice
             parameters:
                 - name: role
@@ -26079,10 +26077,10 @@ paths:
                         example:
                             choice:
                                 client: antigravity
-                                model: Et voluptates occaecati consequatur eos.
-                                program: f
-                                thinking: Sapiente vero ut impedit.
-                                yolo: true
+                                model: Fugiat occaecati repudiandae aut.
+                                program: nh3
+                                thinking: Consequatur rerum corporis excepturi vero placeat autem.
+                            unattended: true
             responses:
                 "204":
                     description: No Content response.
@@ -26097,6 +26095,19 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The role''s saved executable changed before the permission edit was applied.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
                                 temporary: false
                                 timeout: false
                 "422":
@@ -27065,10 +27076,9 @@ paths:
                         example:
                             architect_choice:
                                 client: antigravity
-                                model: Et voluptates occaecati consequatur eos.
-                                program: f
-                                thinking: Sapiente vero ut impedit.
-                                yolo: true
+                                model: Fugiat occaecati repudiandae aut.
+                                program: nh3
+                                thinking: Consequatur rerum corporis excepturi vero placeat autem.
                             attachments:
                                 - data: djZ4
                                   media_type: xj9
@@ -27087,10 +27097,9 @@ paths:
                                     package_dir: lp
                             skeptic_choice:
                                 client: antigravity
-                                model: Et voluptates occaecati consequatur eos.
-                                program: f
-                                thinking: Sapiente vero ut impedit.
-                                yolo: true
+                                model: Fugiat occaecati repudiandae aut.
+                                program: nh3
+                                thinking: Consequatur rerum corporis excepturi vero placeat autem.
                             strategy: leave_as_is
                             submission_key: 9d1554a7-9e90-4e08-a025-0b45b3ad8f4e
             responses:
@@ -30603,22 +30612,22 @@ paths:
                                           terminal_managed: false
                                     saved_choices:
                                         guide:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         skeptic:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         test_writer:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                     team: Omnis et sit autem et sunt laborum.
                                 test_repair:
@@ -31654,16 +31663,15 @@ components:
                           properties:
                             choices:
                                 type: object
-                                description: Worker choices for the new build. Omit to use saved preferences.
+                                description: Worker executable, model, and effort for the new build. Omit to use saved preferences.
                                 example:
                                     test_writer:
                                         client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
-                                        yolo: true
+                                        model: Fugiat occaecati repudiandae aut.
+                                        program: nh3
+                                        thinking: Consequatur rerum corporis excepturi vero placeat autem.
                                 additionalProperties:
-                                    $ref: '#/components/schemas/RoleAgentChoice'
+                                    $ref: '#/components/schemas/RoleAgentModel'
                             kind:
                                 type: string
                                 enum:
@@ -31673,10 +31681,9 @@ components:
                             choices:
                                 test_writer:
                                     client: antigravity
-                                    model: Et voluptates occaecati consequatur eos.
-                                    program: f
-                                    thinking: Sapiente vero ut impedit.
-                                    yolo: true
+                                    model: Fugiat occaecati repudiandae aut.
+                                    program: nh3
+                                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
                           required:
                             - kind
                         - type: object
@@ -49896,7 +49903,7 @@ components:
                     type: boolean
                     description: Whether to enable this client's advertised unattended permission mode.
                     example: true
-            description: Selected coding-agent CLI executable, optional model/reasoning settings, and unattended permission switch for one project role.
+            description: Selected coding-agent CLI executable, optional model and effort, and resolved unattended permission mode for one project role.
             example:
                 client: antigravity
                 model: Et voluptates occaecati consequatur eos.
@@ -49904,9 +49911,44 @@ components:
                 thinking: Sapiente vero ut impedit.
                 yolo: true
             required:
+                - yolo
                 - client
                 - program
-                - yolo
+        RoleAgentModel:
+            type: object
+            properties:
+                client:
+                    type: string
+                    description: Installed coding-agent client family.
+                    example: antigravity
+                    enum:
+                        - claude
+                        - codex
+                        - antigravity
+                        - cursor
+                        - opencode
+                model:
+                    type: string
+                    description: Optional client-supported model.
+                    example: Fugiat occaecati repudiandae aut.
+                program:
+                    type: string
+                    description: Installed executable selected from list_team_agent_options.
+                    example: nh3
+                    minLength: 1
+                thinking:
+                    type: string
+                    description: Optional client-supported reasoning effort.
+                    example: Consequatur rerum corporis excepturi vero placeat autem.
+            description: Installed coding-agent executable and optional model and reasoning effort. This choice leaves the role's permission preference to Models.
+            example:
+                client: antigravity
+                model: Fugiat occaecati repudiandae aut.
+                program: nh3
+                thinking: Consequatur rerum corporis excepturi vero placeat autem.
+            required:
+                - client
+                - program
         RoleAvailability:
             type: string
             description: Running means Highbay manages a live agent that can receive work or be restarted. Connected means an attached session receives work and the user controls it there. Stopped means the role can be started when eligible. Unknown means terminal evidence is unavailable and the user can check Herdr Core before trying again.
@@ -50181,6 +50223,46 @@ components:
             required:
                 - layout_json
                 - baseline_layout_dirty
+        SavedAgentChoice:
+            type: object
+            properties:
+                client:
+                    type: string
+                    description: Installed coding-agent client family.
+                    example: claude
+                    enum:
+                        - claude
+                        - codex
+                        - antigravity
+                        - cursor
+                        - opencode
+                model:
+                    type: string
+                    description: Optional client-supported model.
+                    example: Nobis ut et nisi.
+                program:
+                    type: string
+                    description: Installed executable selected from list_team_agent_options.
+                    example: a9
+                    minLength: 1
+                thinking:
+                    type: string
+                    description: Optional client-supported reasoning effort.
+                    example: Beatae harum dolorem voluptatem quae omnis.
+                yolo:
+                    type: boolean
+                    description: Explicit permission choice for this executable. When absent, Highbay resolves the project's managed launch default.
+                    example: true
+            description: Saved executable, optional model and effort, and any explicit permission choice for the saved executable.
+            example:
+                client: claude
+                model: Nobis ut et nisi.
+                program: a9
+                thinking: Beatae harum dolorem voluptatem quae omnis.
+                yolo: true
+            required:
+                - client
+                - program
         SavedBrief:
             type: object
             properties:
@@ -51866,15 +51948,19 @@ components:
             type: object
             properties:
                 choice:
-                    $ref: '#/components/schemas/RoleAgentChoice'
+                    $ref: '#/components/schemas/RoleAgentModel'
+                unattended:
+                    type: boolean
+                    description: Explicit permission edit in Models. Omit when changing the executable, model, or effort only.
+                    example: true
             description: Request body for set_team_agent_choice.
             example:
                 choice:
                     client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
+                    model: Fugiat occaecati repudiandae aut.
+                    program: nh3
+                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
+                unattended: true
             required:
                 - choice
         SeveralRecipients:
@@ -52278,7 +52364,7 @@ components:
             type: object
             properties:
                 architect_choice:
-                    $ref: '#/components/schemas/RoleAgentChoice'
+                    $ref: '#/components/schemas/RoleAgentModel'
                 attachments:
                     type: array
                     items:
@@ -52333,7 +52419,7 @@ components:
                             - type
                             - value
                 skeptic_choice:
-                    $ref: '#/components/schemas/RoleAgentChoice'
+                    $ref: '#/components/schemas/RoleAgentModel'
                 strategy:
                     $ref: '#/components/schemas/RepositoryStrategy'
                 submission_key:
@@ -52345,10 +52431,9 @@ components:
             example:
                 architect_choice:
                     client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
+                    model: Fugiat occaecati repudiandae aut.
+                    program: nh3
+                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
                 attachments:
                     - data: djZ4
                       media_type: xj9
@@ -52367,10 +52452,9 @@ components:
                         package_dir: lp
                 skeptic_choice:
                     client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
+                    model: Fugiat occaecati repudiandae aut.
+                    program: nh3
+                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
                 strategy: leave_as_is
                 submission_key: 9d1554a7-9e90-4e08-a025-0b45b3ad8f4e
             required:
@@ -66233,7 +66317,7 @@ components:
             type: object
             properties:
                 architect_choice:
-                    $ref: '#/components/schemas/RoleAgentChoice'
+                    $ref: '#/components/schemas/RoleAgentModel'
                 attachments:
                     type: array
                     items:
@@ -66256,7 +66340,7 @@ components:
                     example: "\U000201A1"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 skeptic_choice:
-                    $ref: '#/components/schemas/RoleAgentChoice'
+                    $ref: '#/components/schemas/RoleAgentModel'
                 submission_key:
                     type: string
                     description: Browser-generated UUID kept with the draft until the save is confirmed.
@@ -66266,10 +66350,9 @@ components:
             example:
                 architect_choice:
                     client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
+                    model: Fugiat occaecati repudiandae aut.
+                    program: nh3
+                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
                 attachments:
                     - data: djZ4
                       media_type: xj9
@@ -66283,10 +66366,9 @@ components:
                 brief: "\U000201A1"
                 skeptic_choice:
                     client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
+                    model: Fugiat occaecati repudiandae aut.
+                    program: nh3
+                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
                 submission_key: 067ac0bd-9e5d-4f72-9345-3f54531dfad9
             required:
                 - submission_key
@@ -67635,19 +67717,19 @@ components:
                     description: Saved client choices by role.
                     example:
                         skeptic:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
+                            client: claude
+                            model: Nobis ut et nisi.
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                             yolo: true
                         test_writer:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
+                            client: claude
+                            model: Nobis ut et nisi.
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                             yolo: true
                     additionalProperties:
-                        $ref: '#/components/schemas/RoleAgentChoice'
+                        $ref: '#/components/schemas/SavedAgentChoice'
                 team:
                     type: string
                     description: Stable Chorus swarm name for this project.
@@ -68020,16 +68102,16 @@ components:
                       terminal_managed: false
                 saved_choices:
                     skeptic:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
+                        client: claude
+                        model: Nobis ut et nisi.
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                         yolo: true
                     test_writer:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
+                        client: claude
+                        model: Nobis ut et nisi.
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                         yolo: true
                 team: Sed libero qui vel et aut in.
             required:
@@ -76750,22 +76832,22 @@ components:
                           terminal_managed: false
                     saved_choices:
                         guide:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
+                            client: claude
+                            model: Nobis ut et nisi.
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                             yolo: true
                         skeptic:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
+                            client: claude
+                            model: Nobis ut et nisi.
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                             yolo: true
                         test_writer:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
+                            client: claude
+                            model: Nobis ut et nisi.
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                             yolo: true
                     team: Omnis et sit autem et sunt laborum.
                 test_repair:

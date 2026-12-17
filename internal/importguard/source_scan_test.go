@@ -49,10 +49,23 @@ func TestScanServiceSourcesNamesEachRule(t *testing.T) {
 		{Rule: RuleModulePackage, Service: "orders", File: orders, Imported: "example.org/shop/shared/enums"},
 		{Rule: RuleDirectPulse, Service: "orders", File: orders, Imported: "goa.design/pulse"},
 	}
+	remedies := map[SourceRule]string{
+		RuleUnknownService:       "Declare its service and location in the design and regenerate the service inventory",
+		RuleLooseClientSource:    "Put external client code in its declared package",
+		RuleUndeclaredClient:     "Declare the call or how the service uses a stream or worker pool, then regenerate the service inventory",
+		RuleClientLayout:         "Move helper packages outside clients/ into this service",
+		RuleMockLayout:           "Move custom test code to the calling service outside clients/",
+		RuleInternalClientSource: "Move custom logic into the calling service and use its generated client",
+		RuleIgnoredSource:        "Read fixture data from files",
+		RuleModulePackage:        "Share constants through a package that meets the shared constants rules",
+	}
 	got := make([]SourceIssue, len(findings))
 	for i, f := range findings {
 		got[i] = f.SourceIssue
 		assert.NotEmpty(t, f.Message, "%+v", f.SourceIssue)
+		if remedy, ok := remedies[f.Rule]; ok {
+			assert.Contains(t, f.Message, remedy, "%+v", f.SourceIssue)
+		}
 	}
 	assert.Equal(t, want, got)
 
@@ -61,7 +74,8 @@ func TestScanServiceSourcesNamesEachRule(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []Finding{{
 		Package: "services/orders", File: orders,
-		Message: "imports module package example.org/shop/shared/enums outside this service's directory and generated contract",
+		Message: "imports module package example.org/shop/shared/enums outside this service's directory and generated contract. " +
+			"Keep service logic in the service that owns it. Share constants through a package that meets the shared constants rules.",
 	}}, checked)
 
 	bad := writeScanFixtureWithoutClients(t)

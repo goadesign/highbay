@@ -168,7 +168,7 @@ var TeamSnapshot = Type("TeamSnapshot", func() {
 	Attribute("roles", ArrayOf(TeamRoleState), "Registered roles in Architect, Skeptic, Builder, Tester, and Test repair order; empty before registration.")
 	Attribute("recent_messages", ArrayOf(TeamMessage), "Up to five newest messages in the project's primary Chorus channel, oldest first. Empty before any channel message.", func() { MaxLength(5) })
 	Attribute("conversation_version", String, "Opaque version of the observed Chorus view. A change can prompt a new full conversation read.", func() { MinLength(1) })
-	Attribute("saved_choices", MapOf(String, RoleAgentChoice, roleAgentChoices), "Saved client choices by role.")
+	Attribute("saved_choices", MapOf(String, SavedAgentChoice, roleAgentChoices), "Saved client choices by role.")
 	Attribute("max_parallel_builders", Int, "Maximum number of Builder terminals a new build may use.", func() {
 		Minimum(1)
 		Maximum(4)
@@ -629,17 +629,20 @@ func teamMethods() {
 		})
 	})
 	Method("set_team_agent_choice", func() {
-		Description("Save the coding client, model, and effort for a role's next launch. A currently running role keeps its terminal and settings.")
+		Description("Save the role's client, model and effort, or explicitly edit permissions for its selected executable. A currently running role keeps its terminal and settings.")
 		Payload(func() {
 			Attribute("role", String, "Project role to configure for its next launch.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
-			Attribute("choice", RoleAgentChoice, "New launch preference for the selected role.")
+			Attribute("choice", RoleAgentModel, "New model preference, or the executable selected when the permission control was edited.")
+			Attribute("unattended", Boolean, "Explicit permission edit in Models. Omit when changing the executable, model, or effort only.")
 			Required("role", "choice")
 		})
+		Error("conflict", ErrorResult, "The role's saved executable changed before the permission edit was applied.")
 		Error("unprocessable", ErrorResult, "The choice names an unavailable client or an unsupported option.")
 		Error("team_unavailable", ErrorResult, "Highbay could not check the chosen client's launch options or save the preference.")
 		HTTP(func() {
 			PUT("/team/roles/{role}/choice")
 			Response(StatusNoContent)
+			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("team_unavailable", StatusServiceUnavailable)
 		})

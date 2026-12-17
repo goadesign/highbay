@@ -5213,6 +5213,7 @@ func EncodeSetTeamAgentChoiceRequest(encoder func(*http.Request) goahttp.Encoder
 // the highbay set_team_agent_choice endpoint. restoreBody controls whether the
 // response body should be restored after having been read.
 // DecodeSetTeamAgentChoiceResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
@@ -5240,6 +5241,20 @@ func DecodeSetTeamAgentChoiceResponse(decoder func(*http.Response) goahttp.Decod
 		switch resp.StatusCode {
 		case http.StatusNoContent:
 			return nil, nil
+		case http.StatusConflict:
+			var (
+				body SetTeamAgentChoiceConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "set_team_agent_choice", err)
+			}
+			err = ValidateSetTeamAgentChoiceConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "set_team_agent_choice", err)
+			}
+			return nil, NewSetTeamAgentChoiceConflict(&body)
 		case http.StatusUnprocessableEntity:
 			var (
 				body SetTeamAgentChoiceUnprocessableResponseBody
@@ -19953,11 +19968,11 @@ func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateRe
 // *RoleAgentChoiceResponseBody.
 func unmarshalRoleAgentChoiceResponseBodyToHighbayRoleAgentChoice(v *RoleAgentChoiceResponseBody) *highbay.RoleAgentChoice {
 	res := &highbay.RoleAgentChoice{
+		Yolo:     *v.Yolo,
 		Client:   *v.Client,
 		Program:  *v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     *v.Yolo,
 	}
 
 	return res
@@ -20121,16 +20136,31 @@ func unmarshalNoRecipientResponseBodyToHighbayNoRecipient(v *NoRecipientResponse
 	return res
 }
 
+// unmarshalSavedAgentChoiceResponseBodyToHighbaySavedAgentChoice builds a
+// value of type *highbay.SavedAgentChoice from a value of type
+// *SavedAgentChoiceResponseBody.
+func unmarshalSavedAgentChoiceResponseBodyToHighbaySavedAgentChoice(v *SavedAgentChoiceResponseBody) *highbay.SavedAgentChoice {
+	res := &highbay.SavedAgentChoice{
+		Yolo:     v.Yolo,
+		Client:   *v.Client,
+		Program:  *v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
+	}
+
+	return res
+}
+
 // marshalHighbayRoleAgentChoiceToRoleAgentChoiceRequestBody builds a value of
 // type *RoleAgentChoiceRequestBody from a value of type
 // *highbay.RoleAgentChoice.
 func marshalHighbayRoleAgentChoiceToRoleAgentChoiceRequestBody(v *highbay.RoleAgentChoice) *RoleAgentChoiceRequestBody {
 	res := &RoleAgentChoiceRequestBody{
+		Yolo:     v.Yolo,
 		Client:   v.Client,
 		Program:  v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     v.Yolo,
 	}
 
 	return res
@@ -20227,11 +20257,11 @@ func marshalHighbayLiveTargetTrialRefToLiveTargetTrialRefRequestBody(v *highbay.
 // *RoleAgentChoiceRequestBody.
 func marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(v *RoleAgentChoiceRequestBody) *highbay.RoleAgentChoice {
 	res := &highbay.RoleAgentChoice{
+		Yolo:     v.Yolo,
 		Client:   v.Client,
 		Program:  v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     v.Yolo,
 	}
 
 	return res
@@ -20333,6 +20363,32 @@ func unmarshalProjectTeamRoleResponseBodyToHighbayProjectTeamRole(v *ProjectTeam
 		Handle:      *v.Handle,
 		HasTerminal: *v.HasTerminal,
 		Running:     *v.Running,
+	}
+
+	return res
+}
+
+// marshalHighbayRoleAgentModelToRoleAgentModelRequestBody builds a value of
+// type *RoleAgentModelRequestBody from a value of type *highbay.RoleAgentModel.
+func marshalHighbayRoleAgentModelToRoleAgentModelRequestBody(v *highbay.RoleAgentModel) *RoleAgentModelRequestBody {
+	res := &RoleAgentModelRequestBody{
+		Client:   v.Client,
+		Program:  v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
+	}
+
+	return res
+}
+
+// marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel builds a value of
+// type *highbay.RoleAgentModel from a value of type *RoleAgentModelRequestBody.
+func marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(v *RoleAgentModelRequestBody) *highbay.RoleAgentModel {
+	res := &highbay.RoleAgentModel{
+		Client:   v.Client,
+		Program:  v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
 	}
 
 	return res
@@ -20739,14 +20795,14 @@ func unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(v *TeamSnapshotRespo
 		}
 		res.RecentMessages[i] = unmarshalTeamMessageResponseBodyToHighbayTeamMessage(val)
 	}
-	res.SavedChoices = make(map[string]*highbay.RoleAgentChoice, len(v.SavedChoices))
+	res.SavedChoices = make(map[string]*highbay.SavedAgentChoice, len(v.SavedChoices))
 	for key, val := range v.SavedChoices {
 		tk := key
 		if val == nil {
 			res.SavedChoices[tk] = nil
 			continue
 		}
-		res.SavedChoices[tk] = unmarshalRoleAgentChoiceResponseBodyToHighbayRoleAgentChoice(val)
+		res.SavedChoices[tk] = unmarshalSavedAgentChoiceResponseBodyToHighbaySavedAgentChoice(val)
 	}
 	res.DismissedNotices = make([]string, len(v.DismissedNotices))
 	for i, val := range v.DismissedNotices {
@@ -24091,14 +24147,14 @@ func marshalHighbayBuildAgreementToBuildAgreementRequestBody(v *highbay.BuildAgr
 func marshalHighbayActiveBuildStateNoOpenBuildToActiveBuildStateNoOpenBuildRequestBody(v *highbay.ActiveBuildStateBranchNoOpenBuild) *ActiveBuildStateNoOpenBuildRequestBody {
 	res := &ActiveBuildStateNoOpenBuildRequestBody{}
 	if v.Choices != nil {
-		res.Choices = make(map[string]*RoleAgentChoiceRequestBody, len(v.Choices))
+		res.Choices = make(map[string]*RoleAgentModelRequestBody, len(v.Choices))
 		for key, val := range v.Choices {
 			tk := key
 			if val == nil {
 				res.Choices[tk] = nil
 				continue
 			}
-			res.Choices[tk] = marshalHighbayRoleAgentChoiceToRoleAgentChoiceRequestBody(val)
+			res.Choices[tk] = marshalHighbayRoleAgentModelToRoleAgentModelRequestBody(val)
 		}
 	}
 
@@ -24133,14 +24189,14 @@ func marshalBuildAgreementRequestBodyToHighbayBuildAgreement(v *BuildAgreementRe
 func marshalActiveBuildStateNoOpenBuildRequestBodyToHighbayActiveBuildStateNoOpenBuild(v *ActiveBuildStateNoOpenBuildRequestBody) *highbay.ActiveBuildStateBranchNoOpenBuild {
 	res := &highbay.ActiveBuildStateBranchNoOpenBuild{}
 	if v.Choices != nil {
-		res.Choices = make(map[string]*highbay.RoleAgentChoice, len(v.Choices))
+		res.Choices = make(map[string]*highbay.RoleAgentModel, len(v.Choices))
 		for key, val := range v.Choices {
 			tk := key
 			if val == nil {
 				res.Choices[tk] = nil
 				continue
 			}
-			res.Choices[tk] = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(val)
+			res.Choices[tk] = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(val)
 		}
 	}
 

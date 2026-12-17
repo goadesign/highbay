@@ -16,7 +16,7 @@ export interface AcceptanceExample {
 
 export interface AddToBuildRequestBody {
   agreements: BuildAgreement[];
-  base: ({ "choices"?: Record<string, RoleAgentChoice>; "kind": "no_open_build" } | { "kind": "current_target"; "target_id": string });
+  base: ({ "choices"?: Record<string, RoleAgentModel>; "kind": "no_open_build" } | { "kind": "current_target"; "target_id": string });
 }
 
 export interface AgentBuildReportSubject {
@@ -951,6 +951,13 @@ export interface RoleAgentChoice {
   yolo: boolean;
 }
 
+export interface RoleAgentModel {
+  client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
+  model?: string;
+  program: string;
+  thinking?: string;
+}
+
 export interface RunBaselineCheckRequestBody {
   commit: string;
 }
@@ -964,6 +971,14 @@ export interface SaveDiagramLayoutPayload {
 export interface SaveDiagramLayoutResult {
   baseline_layout_dirty: boolean;
   layout_json: string;
+}
+
+export interface SavedAgentChoice {
+  client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
+  model?: string;
+  program: string;
+  thinking?: string;
+  yolo?: boolean;
 }
 
 export interface SendTeamMessagePayload {
@@ -1080,7 +1095,8 @@ export interface SetParallelBuilderLimitRequestBody {
 }
 
 export interface SetTeamAgentChoiceRequestBody {
-  choice: RoleAgentChoice;
+  choice: RoleAgentModel;
+  unattended?: boolean;
 }
 
 export type SeveralRecipients = Record<string, never>;
@@ -1110,12 +1126,12 @@ export interface SkepticRecheck {
 }
 
 export interface StartRepositoryBriefRequestBody {
-  architect_choice?: RoleAgentChoice;
+  architect_choice?: RoleAgentModel;
   attachments: TeamMessageAttachment[];
   brief: string;
   commit: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
-  skeptic_choice?: RoleAgentChoice;
+  skeptic_choice?: RoleAgentModel;
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
   submission_key: string;
 }
@@ -1608,10 +1624,10 @@ export interface StudioWireResponse {
 }
 
 export interface SubmitBriefRequestBody {
-  architect_choice?: RoleAgentChoice;
+  architect_choice?: RoleAgentModel;
   attachments: TeamMessageAttachment[];
   brief: string;
-  skeptic_choice?: RoleAgentChoice;
+  skeptic_choice?: RoleAgentModel;
   submission_key: string;
 }
 
@@ -1715,7 +1731,7 @@ export interface TeamSnapshot {
   max_parallel_builders: number;
   recent_messages: TeamMessage[];
   roles: TeamRoleState[];
-  saved_choices: Record<string, RoleAgentChoice>;
+  saved_choices: Record<string, SavedAgentChoice>;
   team: string;
 }
 
@@ -3400,7 +3416,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "choices": {
                 "type": "object",
                 "additionalProperties": {
-                  "$ref": "#/$defs/RoleAgentChoice"
+                  "$ref": "#/$defs/RoleAgentModel"
                 }
               },
               "kind": {
@@ -8939,9 +8955,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "RoleAgentChoice": {
     "type": "object",
     "required": [
+      "yolo",
       "client",
-      "program",
-      "yolo"
+      "program"
     ],
     "properties": {
       "client": {
@@ -8965,6 +8981,35 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "yolo": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RoleAgentModel": {
+    "type": "object",
+    "required": [
+      "client",
+      "program"
+    ],
+    "properties": {
+      "client": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "cursor",
+          "opencode"
+        ]
+      },
+      "model": {
+        "type": "string"
+      },
+      "program": {
+        "type": "string"
+      },
+      "thinking": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -9012,6 +9057,38 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "layout_json": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "SavedAgentChoice": {
+    "type": "object",
+    "required": [
+      "client",
+      "program"
+    ],
+    "properties": {
+      "client": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "cursor",
+          "opencode"
+        ]
+      },
+      "model": {
+        "type": "string"
+      },
+      "program": {
+        "type": "string"
+      },
+      "thinking": {
+        "type": "string"
+      },
+      "yolo": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -9828,7 +9905,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
+      },
+      "unattended": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -9942,7 +10022,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "architect_choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
       },
       "attachments": {
         "type": "array",
@@ -10000,7 +10080,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         ]
       },
       "skeptic_choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
       },
       "strategy": {
         "type": "string",
@@ -12336,7 +12416,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "architect_choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
       },
       "attachments": {
         "type": "array",
@@ -12348,7 +12428,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "skeptic_choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
       },
       "submission_key": {
         "type": "string",
@@ -12892,7 +12972,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "saved_choices": {
         "type": "object",
         "additionalProperties": {
-          "$ref": "#/$defs/RoleAgentChoice"
+          "$ref": "#/$defs/SavedAgentChoice"
         }
       },
       "team": {

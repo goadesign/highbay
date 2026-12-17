@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -40,4 +42,26 @@ func TestTeamChoicesUseTheGeneratedContract(t *testing.T) {
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/build/target", strings.NewReader(`{"agreements":[{"change_id":"change","request_revision":"revision"}],"base":{"kind":"no_open_build","choices":{"guide":{"client":"codex","program":"/fixture/codex","yolo":false}}}}`)))
 	assert.Equal(t, http.StatusBadRequest, response.Code, response.Body.String())
 	assert.Contains(t, response.Body.String(), "guide")
+	response = httptest.NewRecorder()
+	legacyBrief := `{"submission_key":"4b06ff63-7dbd-4ca2-a75a-36378c167308","brief":"Track parcels.","attachments":[],"architect_choice":{"client":"codex","program":"/fixture/codex","yolo":true}}`
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/changes/briefs", strings.NewReader(legacyBrief)))
+	assert.Equal(t, http.StatusBadRequest, response.Code, response.Body.String())
+	assert.Contains(t, response.Body.String(), "yolo")
+
+	// The generated build union ignores an old extra property. Only the model
+	// fields can reach the choice owner, even if the submitter sent that property.
+	legacyBuild := `{"agreements":[{"change_id":"change","request_revision":"` + strings.Repeat("a", 64) +
+		`"}],"base":{"kind":"no_open_build","choices":{"builder":{"client":"codex","program":"/fixture/codex","yolo":true}}}}`
+	decode := genhighbayhttp.DecodeAddToBuildRequest(nil, StrictJSONRequestDecoder)
+	payload, err := decode(httptest.NewRequest(http.MethodPost, "/build/target", strings.NewReader(legacyBuild)))
+	require.NoError(t, err)
+	base, ok := payload.Base.AsNoOpenBuild()
+	require.True(t, ok)
+	assert.Equal(t, map[string]*genhighbay.RoleAgentModel{"builder": {Client: "codex", Program: "/fixture/codex"}}, base.Choices)
+
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPut, "/team/roles/guide/choice",
+		strings.NewReader(`{"choice":{"client":"codex","program":"/fixture/codex"},"unattended":false}`)))
+	assert.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
+	assert.Contains(t, f.calls, "permissions:guide:false")
 }
