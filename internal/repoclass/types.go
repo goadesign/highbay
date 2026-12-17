@@ -122,8 +122,9 @@ type (
 		DirectGoaV3Version string
 		// InvalidLocalReplacements names replacements the module snapshot cannot load.
 		InvalidLocalReplacements []string
-		// GoWorkPaths lists committed or local go.work / go.work.sum paths found
-		// in Directory or ancestor directories up to GitRoot.
+		// GoWorkPaths lists go.work and go.work.sum files relative to GitRoot
+		// for a committed scan, including ancestor files. With no commit, paths
+		// are relative to the scanned Directory.
 		GoWorkPaths []string
 	}
 
@@ -208,8 +209,11 @@ type (
 		Severity Severity
 		// Title is a short plain-English summary of the finding.
 		Title string
-		// Detail explains the observed paths and operational impact.
+		// Detail explains the evidence and its operational impact.
 		Detail string
+		// Files lists the sorted regular paths named by this finding. They are
+		// relative to GitRoot for a committed scan or Directory before HEAD.
+		Files []string
 	}
 )
 
@@ -363,6 +367,9 @@ func (insp Inspection) UnsupportedError() error {
 	case ClassScanIncomplete:
 		if f, ok := insp.FindingByCode(FindingUnreadableGoFile); ok {
 			fmt.Fprintf(&out, "could not finish inspecting %s: %s", insp.Directory, f.Detail)
+			if len(f.Files) > 0 {
+				fmt.Fprintf(&out, " Inspect %s.", formatBoundedList(f.Files, 5))
+			}
 		} else {
 			fmt.Fprintf(&out, "stopped inspecting %s before completing scan", insp.Directory)
 			if insp.IncompleteAt != "" {

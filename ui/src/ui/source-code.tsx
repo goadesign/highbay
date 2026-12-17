@@ -1,4 +1,4 @@
-// SourceCode shows committed source read-only in the one code treatment that
+// SourceCode shows source read-only in the one code treatment that
 // every file view shares: Go tokens in the theme's source colors, long lines
 // that wrap at spaces and after the slashes of quoted paths, a hanging indent
 // under each line's own indentation, and marked lines. Nothing scrolls

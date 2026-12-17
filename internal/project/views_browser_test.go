@@ -483,6 +483,42 @@ rl.once("line", async (line) => {
 	})
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/workspace-file" {
+			if err := os.WriteFile(filepath.Join(repo, "go.work"), []byte("go 1.27\n\nuse .\n"), 0o600); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			cmd := exec.CommandContext(r.Context(), "git", "-C", repo, "add", "go.work")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			cmd = exec.CommandContext(r.Context(), "git", "-C", repo, "commit", "-m", "Add Go workspace")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			if err := os.WriteFile(filepath.Join(repo, "go.work"), []byte("go 1.27\n\n// Local copy\nuse .\n"), 0o600); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/untrack-workspace-file" {
+			cmd := exec.CommandContext(r.Context(), "git", "-C", repo, "rm", "--cached", "go.work")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			cmd = exec.CommandContext(r.Context(), "git", "-C", repo, "commit", "-m", "Keep Go workspace local")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/finish-baseline" {
 			if err := os.WriteFile(modeFile, []byte("fail\n"), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)

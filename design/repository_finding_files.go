@@ -1,0 +1,118 @@
+// This file declares the files a repository finding gives its owner access to.
+package design
+
+import . "goa.design/goa/v3/dsl"
+
+// RepositoryFindingFileSelection identifies a finding's file set in one bound workspace.
+var RepositoryFindingFileSelection = Type("RepositoryFindingFileSelection", String, func() {
+	Description("The server-issued selection for one current repository finding's file set.")
+	Pattern("^[0-9a-f]{64}$")
+})
+
+// RepositoryFindingFilePath is the path a finding gives the project owner.
+var RepositoryFindingFilePath = Type("RepositoryFindingFilePath", String, func() {
+	Description("Exact path relative to the Git root for a committed finding, or the selected folder before its first commit.")
+	MinLength(1)
+	MaxLength(4096)
+})
+
+// RepositoryFindingFileSummary identifies and previews the existing files one finding names.
+var RepositoryFindingFileSummary = Type("RepositoryFindingFileSummary", func() {
+	Description("The existing regular files a finding names, with the first paths in ascending order.")
+	Attribute("selection", RepositoryFindingFileSelection, "Use this selection to list or open the finding's files.")
+	Attribute("total", Int, "Number of distinct regular files named by the finding.", func() { Minimum(1) })
+	Attribute("preview", ArrayOf(RepositoryFindingFilePath), "First paths in the same order as the full list.", func() {
+		MinLength(1)
+		MaxLength(5)
+	})
+	Required("selection", "total", "preview")
+})
+
+// NoRepositoryFindingFiles means the finding names no regular file to open.
+var NoRepositoryFindingFiles = Type("NoRepositoryFindingFiles", func() {
+	Description("The finding names no regular file that the project owner can open.")
+})
+
+// RepositoryFindingFilePage lists a bounded page of one finding's files.
+var RepositoryFindingFilePage = Type("RepositoryFindingFilePage", func() {
+	Description("A page of existing files the selected finding names, in ascending path order.")
+	Attribute("files", ArrayOf(RepositoryFindingFilePath), "Paths in this page, in the same order as the finding preview.", func() {
+		MinLength(1)
+		MaxLength(40)
+	})
+	Attribute("total", Int, "Number of distinct regular files in the selected finding across all pages.", func() { Minimum(1) })
+	Attribute("next_cursor", String, "Cursor for the next page of the same finding. Absent after the last page.")
+	Required("files", "total")
+})
+
+// CurrentLocalFile identifies content read from the selected folder before the first commit.
+var CurrentLocalFile = Type("CurrentLocalFile", func() {
+	Description("The server read the current file in the selected folder, which has no committed HEAD.")
+})
+
+// RepositoryFindingFile is one file that the current finding names.
+var RepositoryFindingFile = Type("RepositoryFindingFile", func() {
+	Description("One of the selected finding's files and the content Highbay could read.")
+	Attribute("path", RepositoryFindingFilePath, "The exact path the selected finding names.")
+	OneOf("version", "The source the server actually read.", func() {
+		TypeName("RepositoryFindingFileVersion")
+		Attribute("committed", RepositoryCommit, "Immutable commit containing the file.")
+		Attribute("local", CurrentLocalFile, "Current file under the selected folder before its first commit.")
+	})
+	OneOf("content", "The complete text or the reason the file is not shown inline.", func() {
+		TypeName("RepositoryFindingFileContent")
+		Attribute("text", String, "Complete UTF-8 text. An empty file returns empty text.")
+		Attribute("omitted", SourceTextOmission, "Why Highbay did not return the file's text.")
+	})
+	Required("path", "version", "content")
+})
+
+// repositoryFindingFileMethods lets the Discover owner list and open files from a finding.
+func repositoryFindingFileMethods() {
+	Method("list_repository_finding_files", func() {
+		Description("List one page of files the current repository finding names, in path order.")
+		Payload(func() {
+			Attribute("selection", RepositoryFindingFileSelection, "The selection in the repository finding's file summary.")
+			Attribute("cursor", String, "Cursor returned for the next page of these files. Omit for the first page.", func() {
+				MaxLength(512)
+			})
+			Required("selection")
+		})
+		Result(RepositoryFindingFilePage)
+		Error("conflict", ErrorResult, "The finding changed. Select Check again to read the current files.")
+		Error("unprocessable", ErrorResult, "The cursor is invalid or belongs to a different selection.")
+		Error("unavailable", ErrorResult, "Highbay could not check the current files.")
+		HTTP(func() {
+			GET("/workspace/adoption/repository-findings/files")
+			Param("selection")
+			Param("cursor")
+			Response(StatusOK)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("get_repository_finding_file", func() {
+		Description("Read an exact file named by the current repository finding. Return its text and source, or the reason its text cannot be shown.")
+		Payload(func() {
+			Attribute("selection", RepositoryFindingFileSelection, "The selection in the repository finding's file summary.")
+			Attribute("path", RepositoryFindingFilePath, "An exact path from the finding preview or file list.")
+			Required("selection", "path")
+		})
+		Result(RepositoryFindingFile)
+		Error("conflict", ErrorResult, "The finding changed. Select Check again to read the current files.")
+		Error("not_found", ErrorResult, "The finding does not name this file.")
+		Error("unprocessable", ErrorResult, "The path is invalid.")
+		Error("unavailable", ErrorResult, "Highbay could not read the selected file.")
+		HTTP(func() {
+			GET("/workspace/adoption/repository-findings/file")
+			Param("selection")
+			Param("path")
+			Response(StatusOK)
+			Response("conflict", StatusConflict)
+			Response("not_found", StatusNotFound)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+}

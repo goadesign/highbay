@@ -19,6 +19,7 @@ import buildHeadingCases from "./testing/build_heading_cases.cjs";
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
 const openDecisionAssessment = { standing: { kind: "open" } };
+const noFindingFiles = { type: "none", value: {} };
 const refusal = {
   name: "replay_conflict",
   message: "The submission key already saved different input.",
@@ -319,6 +320,19 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(calls.length, count + 1, "the owner can continue with current permissions after the review");
   assert.equal(calls.at(-1).payload.architect_choice?.yolo, undefined);
   assert.equal(calls.at(-1).payload.skeptic_choice?.yolo, undefined);
+
+  // While a blocker takes the place of the request form, the words typed
+  // before it survive a reload and fill the form that returns after the fix.
+  composer().onWords("Add an order search before the fix.");
+  const goRepository = { class: "go", source: "committed_tree", dirty: false, main_packages: ["cmd/orders"] };
+  host.getAdoption = () => ({
+    repository: { ...goRepository, commit: "c".repeat(40), findings: [{ code: "go_work_present", severity: "blocker", title: "t", detail: "d", files: noFindingFiles }] },
+    next_action: "resolve_findings",
+  });
+  controller = module.exports.createBriefController(host);
+  assert.equal(controller.state.draft.words, "Add an order search before the fix.", "a reload while blocked keeps the words");
+  host.getAdoption = () => ({ repository: { ...goRepository, commit: "d".repeat(40), findings: [] }, next_action: "run_baseline" });
+  assert.equal(composer().draft.words, "Add an order search before the fix.", "the returning form holds the same words");
 });
 
 // importReviewFixture describes a tested service with two uses of the same
@@ -1118,7 +1132,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
       source: "working_tree",
       dirty: false,
       main_packages: [],
-      findings: [{ code: "missing_go_mod", severity: "blocker", title: "No Go module", detail: "Not a Go repo." }],
+      findings: [{ code: "missing_go_mod", severity: "blocker", title: "No Go module", detail: "Not a Go repo.", files: noFindingFiles }],
     },
     next_action: "resolve_findings",
   };
@@ -1135,7 +1149,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
       dirty: false,
       module_path: "example.com/shop",
       main_packages: ["cmd/api", "cmd/worker"],
-      findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No server found", detail: "Choose a service." }],
+      findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No server found", detail: "Choose a service.", files: noFindingFiles }],
     },
     next_action: "run_baseline",
   };
@@ -1191,52 +1205,6 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   // only run_baseline may invite checking now, and a blocked state names its cause.
   assert.ok(baselineSummary(ambiguousGo).detail.includes("check them now"));
   assert.ok(staleSummary.detail.includes("check it now"));
-  const oneBlocker = {
-    code: "missing_go_mod",
-    severity: "blocker",
-    title: "No Go module",
-    detail: "Add a go.mod.",
-  };
-  const blockedNotChecked = baselineSummary({
-    ...ambiguousGo,
-    next_action: "resolve_findings",
-    repository: { ...ambiguousGo.repository, findings: [oneBlocker] },
-  });
-  assert.equal(blockedNotChecked.detail, "Resolve the blocker above, then check the baseline tests.");
-  assert.equal(
-    baselineSummary({
-      ...ambiguousGo,
-      next_action: "resolve_findings",
-      repository: { ...ambiguousGo.repository, findings: [oneBlocker, { ...oneBlocker, code: "other_blocker" }] },
-    }).detail,
-    "Resolve the blockers above, then check the baseline tests.",
-  );
-  const blockedStale = baselineSummary({
-    ...staleBaseline,
-    next_action: "resolve_findings",
-    repository: { ...staleBaseline.repository, findings: [oneBlocker] },
-  });
-  assert.ok(blockedStale.detail.includes("passed"));
-  assert.equal(blockedStale.detail, "Earlier commit 1111111 passed. Resolve the blocker above, then check the baseline tests.");
-  // An incomplete scan is returned as class scan_incomplete with its own
-  // blocker finding, so it takes the blocker sentence above.
-  assert.equal(
-    baselineSummary({
-      ...ambiguousGo,
-      next_action: "resolve_findings",
-      repository: {
-        ...ambiguousGo.repository,
-        class: "scan_incomplete",
-        findings: [{
-          code: "scan_incomplete",
-          severity: "blocker",
-          title: "Repository scan reached its bound",
-          detail: "Stopped scanning at api/ before establishing the full module layout.",
-        }],
-      },
-    }).detail,
-    "Resolve the blocker above, then check the baseline tests.",
-  );
   // The server does not return resolve_findings for a Go repository with no
   // blocker finding today; the closing sentence stays true for any cause.
   assert.equal(
@@ -1522,7 +1490,7 @@ test("Discover views derive manual actions strictly from server brief.action and
         source: "working_tree",
         dirty: false,
         main_packages: [],
-        findings: [{ code: "missing_go_mod", severity: "blocker", title: "No Go module", detail: "Highbay supports Go backends." }],
+        findings: [{ code: "missing_go_mod", severity: "blocker", title: "No Go module", detail: "Highbay supports Go backends.", files: noFindingFiles }],
       },
       next_action: "resolve_findings",
     },
@@ -1532,10 +1500,83 @@ test("Discover views derive manual actions strictly from server brief.action and
     onRunBaseline: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
+    renderFindingFiles: () => null,
   }));
-  assert.ok(nonGoHtml.includes("Unsupported folder"));
+  assert.match(nonGoHtml, /<h1[^>]*>No Go module<\/h1>/, "a blocker without a fixed next step keeps the scan's title");
   assert.ok(nonGoHtml.includes("Check again"));
   assert.equal(nonGoHtml.includes("Check baseline tests"), false);
+
+  // Blockers take the place of the repository card: what to change, the scan's
+  // exact evidence, one Check again, and no baseline card pointing above it.
+  const blockerPanel = (findings, extra = {}) => renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: {
+      repository: {
+        class: "go", source: "committed_tree", commit: "1".repeat(40), dirty: false,
+        module_path: "example.com/orders", main_packages: [], findings,
+      },
+      next_action: "resolve_findings",
+    },
+    disabled: false, startingBaseline: false, baselineError: null,
+    onRunBaseline: () => {}, onOpenOutput: () => {}, onRefresh: () => {}, renderFindingFiles: () => null, ...extra,
+  }));
+  const goWork = {
+    code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present",
+    detail: "Found ../go.work; Highbay Studio builds require module isolation without committed go.work files.",
+    files: { type: "listed", value: { selection: "go-work-selection", total: 1, preview: ["go.work"] } },
+  };
+  const goWorkHtml = blockerPanel([goWork, { code: "legacy_goa", severity: "warning", title: "Legacy Goa", detail: "Upgrade later.", files: noFindingFiles }]);
+  assert.match(goWorkHtml, /<h1[^>]*>Take Go workspace files out of the commit to continue<\/h1>/, goWorkHtml);
+  assert.match(goWorkHtml, /Highbay tests this module on its own\. Stop tracking these files in Git, then commit\. You can keep local copies\./);
+  assert.doesNotMatch(goWorkHtml, /Found \.\.\/go\.work|Commit the fix, then check again/);
+  assert.match(goWorkHtml, />Check again</);
+  assert.doesNotMatch(goWorkHtml, /Your draft will be here/);
+  assert.match(blockerPanel([goWork], { hasUnsavedRequest: true }), /Your draft will be here when you can continue/);
+  assert.ok(goWorkHtml.includes("example.com/orders") && goWorkHtml.includes("1111111"));
+  for (const gone of ["Baseline tests", "Not checked", "above", "Legacy Goa", "Existing Go repository", "Action needed"]) {
+    assert.equal(goWorkHtml.includes(gone), false, `the blocker screen leaves out ${gone}`);
+  }
+  const replace = {
+    code: "local_replace", severity: "blocker", title: "Local replacement cannot be read inside this module",
+    detail: "These go.mod replacements need a clean relative directory with its own go.mod inside the selected module: example.com/shared.",
+    files: noFindingFiles,
+  };
+  const twoHtml = blockerPanel([goWork, replace]);
+  assert.match(twoHtml, /<h1[^>]*>Fix these to continue<\/h1>/, twoHtml);
+  assert.match(twoHtml, /<h3>Take Go workspace files out of the commit<\/h3>/);
+  assert.match(twoHtml, /<h3>Fix the local replacements in go\.mod<\/h3>/);
+  assert.ok(twoHtml.includes(replace.detail), "the replacement instructions remain readable alongside the workspace issue");
+  assert.doesNotMatch(twoHtml, /Found \.\.\/go\.work|Commit the fixes, then check again/);
+  const enclosingHtml = blockerPanel([{
+    code: "missing_go_mod", severity: "blocker", title: "Folder is inside an enclosing Go module",
+    detail: "Found Go source files here without a local go.mod; open Highbay from the enclosing Go module root at /work/shop.",
+    files: noFindingFiles,
+  }]);
+  assert.match(enclosingHtml, /<h1[^>]*>Folder is inside an enclosing Go module<\/h1>/,
+    "a fix that depends on the case keeps the scan's title");
+  assert.equal(enclosingHtml.includes("Commit the fix"), false, "opening Highbay from another folder is not a commit");
+  assert.match(blockerPanel([goWork], { inFeatureBrief: true }), /<h2[^>]*>Take Go workspace files out of the commit to continue<\/h2>/,
+    "under a saved request's own heading the blocker is a section");
+  // Before a first commit the scan reads the folder, so a go.work found there
+  // has not been committed: the step is to leave it out of that commit.
+  const firstCommitHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: {
+      repository: {
+        class: "go", source: "working_tree", dirty: true, module_path: "example.com/orders", main_packages: [],
+        findings: [
+          { code: "no_git_head", severity: "blocker", title: "No commit", detail: "This folder has no commit yet.", files: noFindingFiles },
+          { ...goWork, detail: "Found go.work, go.work.sum; Highbay Studio builds require module isolation without committed go.work files." },
+        ],
+      },
+      next_action: "resolve_findings",
+    },
+    disabled: false, startingBaseline: false, baselineError: null,
+    onRunBaseline: () => {}, onOpenOutput: () => {}, onRefresh: () => Promise.resolve(true), renderFindingFiles: () => null,
+  }));
+  assert.match(firstCommitHtml, /<h3>Create a first commit<\/h3>/, firstCommitHtml);
+  assert.match(firstCommitHtml, /<h3>Leave Go workspace files out of the first commit<\/h3>/);
+  assert.doesNotMatch(firstCommitHtml, /Found go\.work, go\.work\.sum/);
+  assert.equal(firstCommitHtml.includes("out of the commit"), false, "nothing is committed yet");
+  assert.equal(firstCommitHtml.includes("Commit the fix"), false, "the first commit is itself the step");
 
   // The missing-assets finding reaches the Architect with its file paths, but
   // the person reads plain words this panel owns for that code.
@@ -1550,6 +1591,7 @@ test("Discover views derive manual actions strictly from server brief.action and
           code: "missing_golden_path_assets", severity: "info",
           title: "Missing Golden Path assets",
           detail: "Highbay can create or update diagram/design.json, eval/go.mod (or highbay verification set) as part of your request.",
+          files: noFindingFiles,
         }],
       },
       next_action: "resolve_findings",
@@ -1560,6 +1602,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     onRunBaseline: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
+    renderFindingFiles: () => null,
   }));
   assert.ok(missingAssetsHtml.includes("Missing starting files"), missingAssetsHtml);
   assert.ok(missingAssetsHtml.includes("Highbay adds the missing starting files after you choose Start designing."), missingAssetsHtml);
@@ -1579,8 +1622,8 @@ test("Discover views derive manual actions strictly from server brief.action and
         module_path: "example.com/orders",
         main_packages: ["cmd/orders"],
         findings: [
-          { code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one." },
-          { code: "repository_note", severity: "info", title: "Existing service", detail: "Highbay found a Go module." },
+          { code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one.", files: noFindingFiles },
+          { code: "repository_note", severity: "info", title: "Existing service", detail: "Highbay found a Go module.", files: noFindingFiles },
         ],
       },
       next_action: "run_baseline",
@@ -1621,7 +1664,7 @@ test("Discover views derive manual actions strictly from server brief.action and
         dirty: false,
         module_path: "example.com/orders",
         main_packages: ["cmd/orders"],
-        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one." }],
+        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one.", files: noFindingFiles }],
       },
       baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: commitA, module_path: "example.com/orders", state: "running" },
       next_action: "wait_for_baseline",
@@ -1652,7 +1695,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       dirty: false,
       module_path: "example.com/orders",
       main_packages: ["cmd/orders"],
-      findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick a package or add a service." }],
+      findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick a package or add a service.", files: noFindingFiles }],
     },
     baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: commitA, module_path: "example.com/orders", state: "running" },
     next_action: "wait_for_baseline",
@@ -3238,7 +3281,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         dirty: false,
         module_path: "example.com/orders",
         main_packages: ["cmd/legacy"],
-        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point", detail: "Pick one." }],
+        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point", detail: "Pick one.", files: noFindingFiles }],
       },
       next_action: "send_request",
     },
@@ -3447,7 +3490,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         dirty: false,
         module_path: "example.com/orders",
         main_packages: ["cmd/legacy"],
-        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point", detail: "Pick one." }],
+        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point", detail: "Pick one.", files: noFindingFiles }],
       },
       next_action: "send_request",
     },
@@ -3462,7 +3505,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
 
   // ProjectHome hides the new-request composer while a repository migration is active
   // so Start designing never competes with migration or legacy cleanup actions.
-  const projectMigrationHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+  const projectMigrationProps = {
     projectName: "Orders",
     address: { kind: "project" },
     workspace: {
@@ -3548,10 +3591,38 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onRefresh: () => {},
     onRender: () => {},
     onUpdateBuild: () => {},
-  }));
+  };
+  const projectMigrationHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, projectMigrationProps));
   assert.equal(projectMigrationHtml.includes("Start designing"), false,
     "ProjectHome must hide the composer while a repository migration is active");
   assert.ok(projectMigrationHtml.includes("Approve and apply cleanup"));
+
+  // A blocker takes the place of the request form, and the form returns once a
+  // new check finds none. The controller keeps the words meanwhile.
+  const blockedHomeAdoption = {
+    repository: {
+      class: "go", source: "committed_tree", commit: "c".repeat(40), dirty: false,
+      module_path: "example.com/orders", main_packages: ["cmd/orders"],
+      findings: [{
+        code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present",
+        detail: "Highbay tests this module on its own.",
+        files: { type: "listed", value: { selection: "selected-commit", preview: ["go.work"], total: 1 } },
+      }],
+    },
+    next_action: "resolve_findings",
+  };
+  const homeWith = (adoption, hasUnsavedRequest = false) => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...projectMigrationProps, hasUnsavedRequest, workspace: { ...projectMigrationProps.workspace, migration: undefined, adoption },
+  }));
+  const blockedHome = homeWith(blockedHomeAdoption);
+  assert.equal(blockedHome.includes("Start designing"), false, "a blocker takes the place of the request form");
+  assert.match(blockedHome, /<h1[^>]*>Take Go workspace files out of the commit to continue<\/h1>/, blockedHome);
+  assert.match(blockedHome, /<button[^>]*><code>go\.work<\/code><\/button>/);
+  assert.doesNotMatch(blockedHome, /Your draft will be here/);
+  assert.match(homeWith(blockedHomeAdoption, true), /Your draft will be here when you can continue/);
+  assert.ok(homeWith({
+    ...blockedHomeAdoption, repository: { ...blockedHomeAdoption.repository, findings: [] }, next_action: "run_baseline",
+  }).includes("Start designing"), "the request form returns once no blocker remains");
 
   // ProjectHome suppresses the no_serving_entrypoint prompt once the held migration
   // request already pins a service selection for the current commit.
@@ -3591,7 +3662,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
           dirty: false,
           module_path: "example.com/orders",
           main_packages: ["cmd/orders"],
-          findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "Choose existing process", detail: "Pick one." }],
+          findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "Choose existing process", detail: "Pick one.", files: noFindingFiles }],
         },
         next_action: "send_request",
       },
@@ -15260,4 +15331,157 @@ test("a design check location opens its document at the section the view shows f
   assert.match(sectionShown(undefined, "refunds-1"), /Again/, "the linked section holds the checked line");
   assert.doesNotMatch(sectionShown(showing(edited), "refunds-1"), /Again/,
     "in the edited text the same id names another section, which is why the link drops it");
+});
+
+test("Check again on a blocked commit says so once its own read still finds the blocker", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const ReactDOM = uiRequire("react-dom");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/features/project/adoption-panel.tsx")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
+  });
+  const panelModule = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: panelModule, exports: panelModule.exports, URL, URLSearchParams, Intl, TextEncoder,
+    navigator: { platform: "MacIntel" }, window: dom.window, document: dom.window.document,
+    require: (name) => uiRequire(name),
+  });
+  const globals = ["window", "document", "HTMLElement", "Element", "Node"];
+  const previous = Object.fromEntries(globals.map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, Object.fromEntries(globals.map((name) => [name, name === "window" ? dom.window : dom.window[name]])));
+  try {
+    const root = createRoot(dom.window.document.getElementById("root"));
+    // Each Check again read stays open until the test settles it.
+    const reads = [];
+    // Each workspace read returns a new adoption object, as a refresh does.
+    const read = (commit = "1".repeat(40)) => ({
+      repository: {
+        class: "go", source: "committed_tree", commit, dirty: false, module_path: "example.com/orders",
+        main_packages: [],
+        findings: [{ code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present", detail: "Found go.work.", files: noFindingFiles }],
+      },
+      next_action: "resolve_findings",
+    });
+    const show = (adoption) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
+      adoption, disabled: false, startingBaseline: false, baselineError: null,
+      onRunBaseline: () => {}, onOpenOutput: () => {},
+      renderFindingFiles: () => null,
+      onRefresh: () => new Promise((resolve) => { reads.push(resolve); }),
+    })));
+    // settle answers one read and waits for React to apply the panel's update.
+    const settle = async (index, shown) => {
+      reads[index](shown);
+      for (let tries = 0; tries < 50 && button().textContent === "Checking…"; tries++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    };
+    const button = () => Array.from(dom.window.document.querySelectorAll("button"))
+      .find((item) => item.textContent === "Check again" || item.textContent === "Checking…");
+    const status = () => dom.window.document.querySelector('[role="status"]')?.textContent;
+    const shown = read();
+    show(shown);
+    assert.equal(status(), "", "the status region is in place and silent before any check");
+    ReactDOM.flushSync(() => button().click());
+    assert.equal(reads.length, 1, "Check again reads the repository again");
+    assert.equal(button().textContent, "Checking…");
+    assert.equal(button().disabled, true, "one check at a time");
+    show(read());
+    assert.equal(status(), "", "a refresh that lands while the check runs does not answer it");
+    await settle(0, true);
+    assert.equal(button().textContent, "Check again");
+    assert.equal(status(), "Commit 1111111 still has this problem.");
+    show(read());
+    assert.equal(status(), "Commit 1111111 still has this problem.", "a later scan of the same blocked commit keeps the answer");
+    show(read("2".repeat(40)));
+    assert.equal(status(), "", "the answer was about commit 1111111, not a newer commit a later scan found");
+    show(read());
+
+    // A read that was replaced or failed answers nothing.
+    ReactDOM.flushSync(() => button().click());
+    await settle(1, false);
+    show(read());
+    assert.equal(button().textContent, "Check again");
+    assert.equal(status(), "", "a check whose read was not shown says nothing");
+    ReactDOM.flushSync(() => root.unmount());
+  } finally {
+    Object.assign(globalThis, previous);
+  }
+});
+
+test("repository finding paths page from the selected finding and offer a recheck when it changes", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/features/project/repository-finding-files.tsx")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
+  });
+  const view = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: view, exports: view.exports, AbortController, URL, URLSearchParams, Intl, TextEncoder,
+    window: dom.window, document: dom.window.document, require: uiRequire,
+  });
+  const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(globals).map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, globals);
+  const root = createRoot(dom.window.document.getElementById("root"));
+  try {
+    const paths = Array.from({ length: 82 }, (_, index) => `gen/orders/hand-${String(index).padStart(2, "0")}.go`);
+    const requests = [];
+    const opened = [];
+    let rechecked = false;
+    const props = {
+      files: { selection: "warn-gen", preview: paths.slice(0, 5), total: paths.length },
+      selected: paths[0],
+      disabled: false,
+      request: async (operation, payload) => {
+        requests.push({ operation, ...payload });
+        if (payload.cursor === undefined) {
+          return { ok: true, result: { files: paths.slice(0, 40), total: paths.length, next_cursor: "page-two" } };
+        }
+        if (payload.cursor === "page-two") {
+          return { ok: true, result: { files: paths.slice(40, 80), total: paths.length, next_cursor: "page-three" } };
+        }
+        return { ok: false, status: 409, message: "stale selection" };
+      },
+      onOpen: (selection) => opened.push(selection),
+      onRecheck: () => { rechecked = true; },
+    };
+    await React.act(async () => root.render(React.createElement(view.exports.RepositoryFindingFiles, props)));
+    const fileRows = () => Array.from(dom.window.document.querySelectorAll(".adoption-file-list button"));
+    const more = () => dom.window.document.querySelector(".adoption-actions button");
+    const first = fileRows()[0];
+    assert.deepEqual(fileRows().map((row) => row.textContent), paths.slice(0, 5));
+    assert.equal(requests.length, 0, "Discover only loads the file preview until the owner asks for more");
+    first.click();
+    assert.deepEqual(opened.map(({ selection, path }) => ({ selection, path })), [{ selection: "warn-gen", path: paths[0] }]);
+    await React.act(async () => more().click());
+    assert.deepEqual(fileRows().map((row) => row.textContent), paths.slice(0, 40));
+    assert.equal(fileRows()[0], first, "the same file row survives when the first page replaces the preview");
+    await React.act(async () => more().click());
+    assert.deepEqual(fileRows().map((row) => row.textContent), paths.slice(0, 80));
+    await React.act(async () => more().click());
+    assert.deepEqual(requests, [
+      { operation: "list_repository_finding_files", selection: "warn-gen", cursor: undefined },
+      { operation: "list_repository_finding_files", selection: "warn-gen", cursor: "page-two" },
+      { operation: "list_repository_finding_files", selection: "warn-gen", cursor: "page-three" },
+    ]);
+    assert.match(dom.window.document.querySelector('[role="alert"]').textContent, /The repository changed/);
+    assert.ok(fileRows().every((row) => row.disabled));
+    assert.equal(more().textContent, "Check again");
+    more().click();
+    assert.equal(rechecked, true);
+  } finally {
+    await React.act(async () => root.unmount());
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
 });

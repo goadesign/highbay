@@ -66,6 +66,8 @@ type Endpoints struct {
 	RunBaselineCheck            goa.Endpoint
 	GetBaselineTestFailures     goa.Endpoint
 	GetBaselineTestSource       goa.Endpoint
+	ListRepositoryFindingFiles  goa.Endpoint
+	GetRepositoryFindingFile    goa.Endpoint
 	ListServiceImportFiles      goa.Endpoint
 	GetServiceImportFile        goa.Endpoint
 	GetWorkspace                goa.Endpoint
@@ -204,6 +206,8 @@ func NewEndpoints(s Service) *Endpoints {
 		RunBaselineCheck:            NewRunBaselineCheckEndpoint(s),
 		GetBaselineTestFailures:     NewGetBaselineTestFailuresEndpoint(s),
 		GetBaselineTestSource:       NewGetBaselineTestSourceEndpoint(s),
+		ListRepositoryFindingFiles:  NewListRepositoryFindingFilesEndpoint(s),
+		GetRepositoryFindingFile:    NewGetRepositoryFindingFileEndpoint(s),
 		ListServiceImportFiles:      NewListServiceImportFilesEndpoint(s),
 		GetServiceImportFile:        NewGetServiceImportFileEndpoint(s),
 		GetWorkspace:                NewGetWorkspaceEndpoint(s),
@@ -332,6 +336,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.RunBaselineCheck = m(e.RunBaselineCheck)
 	e.GetBaselineTestFailures = m(e.GetBaselineTestFailures)
 	e.GetBaselineTestSource = m(e.GetBaselineTestSource)
+	e.ListRepositoryFindingFiles = m(e.ListRepositoryFindingFiles)
+	e.GetRepositoryFindingFile = m(e.GetRepositoryFindingFile)
 	e.ListServiceImportFiles = m(e.ListServiceImportFiles)
 	e.GetServiceImportFile = m(e.GetServiceImportFile)
 	e.GetWorkspace = m(e.GetWorkspace)
@@ -849,6 +855,24 @@ func NewGetBaselineTestSourceEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*GetBaselineTestSourcePayload)
 		return s.GetBaselineTestSource(ctx, p)
+	}
+}
+
+// NewListRepositoryFindingFilesEndpoint returns an endpoint function that
+// calls the method "list_repository_finding_files" of service "highbay".
+func NewListRepositoryFindingFilesEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListRepositoryFindingFilesPayload)
+		return s.ListRepositoryFindingFiles(ctx, p)
+	}
+}
+
+// NewGetRepositoryFindingFileEndpoint returns an endpoint function that calls
+// the method "get_repository_finding_file" of service "highbay".
+func NewGetRepositoryFindingFileEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetRepositoryFindingFilePayload)
+		return s.GetRepositoryFindingFile(ctx, p)
 	}
 }
 

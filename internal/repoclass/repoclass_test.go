@@ -317,7 +317,9 @@ func TestInspectScanBoundsAndSymlinkSafety(t *testing.T) {
 		insp, err := Inspect(t.Context(), dir)
 		require.NoError(t, err)
 		assert.Equal(t, ClassNotGo, insp.Class)
-		assert.True(t, insp.HasFinding(FindingUnreadableGoMod))
+		f, found := insp.FindingByCode(FindingUnreadableGoMod)
+		require.True(t, found)
+		assert.Empty(t, f.Files)
 		assert.Nil(t, insp.Module)
 	})
 
@@ -340,8 +342,9 @@ var _ = API("broken", func(
 		f, ok := insp.FindingByCode(FindingUnreadableGoFile)
 		require.True(t, ok)
 		assert.Equal(t, SeverityBlocker, f.Severity)
-		assert.Contains(t, f.Detail, "design/design.go")
-		assert.Contains(t, f.Detail, "committed tree")
+		assert.Equal(t, []string{"design/design.go"}, f.Files)
+		assert.Contains(t, f.Detail, "expected ')'")
+		assert.NotContains(t, f.Detail, "design/design.go")
 		require.ErrorIs(t, insp.UnsupportedError(), ErrUnsupportedRepository)
 		assert.Contains(t, insp.UnsupportedError().Error(), "design/design.go")
 	})
@@ -457,6 +460,7 @@ func TestInspectGoWithoutGoa(t *testing.T) {
 		f, ok := insp.FindingByCode(FindingLegacyGoa)
 		require.True(t, ok)
 		assert.Equal(t, SeverityInfo, f.Severity)
+		assert.Equal(t, []string{"design/design.go"}, f.Files)
 		assert.NotContains(t, f.Detail, "will read them as specification input and migrate")
 		assert.Equal(t, []string{"design"}, insp.Goa.LegacyV1V2Packages)
 	})
@@ -489,15 +493,22 @@ var _ = Service("orders", func() {})
 		assert.Equal(t, ClassGoaOffPath, insp.Class)
 		assert.True(t, insp.Goa.RootDeclaresAPI)
 		assert.Equal(t, []string{"design"}, insp.Goa.OutsideServiceDesignPackages)
-		assert.True(t, insp.HasFinding(FindingCustomProtocCmd))
-		assert.True(t, insp.HasFinding(FindingThirdPartyGoaPlugin))
-		assert.True(t, insp.HasFinding(FindingUnmarkedGenFiles))
+		for code, paths := range map[FindingCode][]string{
+			FindingCustomProtocCmd:     {"design/design.go"},
+			FindingThirdPartyGoaPlugin: {"design/design.go"},
+			FindingUnmarkedGenFiles:    {"gen/orders/hand.go"},
+		} {
+			finding, found := insp.FindingByCode(code)
+			require.True(t, found, "%s", code)
+			assert.Equal(t, paths, finding.Files, "%s", code)
+		}
 		assert.Equal(t, []string{"gen/orders/hand.go"}, insp.Goa.UnmarkedGenFiles)
 		assert.True(t, insp.HasFinding(FindingNonHighbayEvalDir))
 		localRep, ok := insp.FindingByCode(FindingLocalReplace)
 		require.True(t, ok)
 		assert.Equal(t, SeverityBlocker, localRep.Severity)
 		assert.Contains(t, localRep.Detail, "example.com/shared => ../shared")
+		assert.Equal(t, []string{"go.mod"}, localRep.Files)
 	})
 
 	t.Run("in-module replacement and independent modules leave the root eligible", func(t *testing.T) {
@@ -524,22 +535,43 @@ var _ = Service("orders", func() {})
 		assert.False(t, insp.HasFinding(FindingCode("nested_go_modules")))
 	})
 
-	t.Run("ancestor committed go.work flagged when inspecting nested module", func(t *testing.T) {
+	t.Run("workspace files share the path origin of the scanned tree", func(t *testing.T) {
 		root := t.TempDir()
 		writeFiles(t, root, map[string]string{
 			"go.work":                  "go 1.24\n\nuse ./backend\n",
+			"go.work.sum":              "",
+			"backend/go.work":          "go 1.24\n\nuse .\n",
+			"backend/go.work.sum":      "",
 			"backend/go.mod":           "module example.com/backend\n\ngo 1.24\n",
 			"backend/design/design.go": "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = API(\"backend\", func() {})\nvar _ = Service(\"api\", func() {})\n",
 		})
-		initGitCommit(t, root)
+		module := filepath.Join(root, "backend")
+		init := exec.CommandContext(t.Context(), "git", "-C", root, "init", "-b", "main")
+		out, err := init.CombinedOutput()
+		require.NoError(t, err, "%s", out)
 
-		insp, err := Inspect(t.Context(), filepath.Join(root, "backend"))
+		working, err := Inspect(t.Context(), module)
+		require.NoError(t, err)
+		assert.Equal(t, SourceWorkingTree, working.Source)
+		assert.Equal(t, "backend", working.ModulePrefix)
+		assert.True(t, working.HasFinding(FindingNoGitHead))
+		require.NotNil(t, working.Module)
+		assert.Equal(t, []string{"go.work", "go.work.sum"}, working.Module.GoWorkPaths)
+
+		initGitCommit(t, root)
+		writeFiles(t, root, map[string]string{"backend/local/go.work": "go 1.24\n"})
+		insp, err := Inspect(t.Context(), module)
 		require.NoError(t, err)
 		assert.Equal(t, ClassGoaOffPath, insp.Class)
 		assert.Equal(t, "backend", insp.ModulePrefix)
-		assert.True(t, insp.HasFinding(FindingGoWorkPresent))
+		assert.Equal(t, SourceCommittedTree, insp.Source)
 		require.NotNil(t, insp.Module)
-		assert.Contains(t, insp.Module.GoWorkPaths, "go.work")
+		paths := []string{"backend/go.work", "backend/go.work.sum", "go.work", "go.work.sum"}
+		assert.Equal(t, paths, insp.Module.GoWorkPaths)
+		finding, ok := insp.FindingByCode(FindingGoWorkPresent)
+		require.True(t, ok)
+		assert.Equal(t, paths, finding.Files)
+		assert.NotContains(t, finding.Detail, "backend/go.work")
 	})
 
 	t.Run("mixed root service and services/<svc>/design stays off_path", func(t *testing.T) {

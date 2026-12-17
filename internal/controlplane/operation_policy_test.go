@@ -229,6 +229,8 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"run_baseline_check": {CallerUser}, "start_repository_brief": {CallerUser},
 		"get_baseline_test_failures":    {CallerUser},
 		"get_baseline_test_source":      {CallerUser},
+		"list_repository_finding_files": {CallerUser},
+		"get_repository_finding_file":   {CallerUser},
 		"list_service_import_files":     {CallerUser},
 		"get_service_import_file":       {CallerUser},
 		"start_saved_repository_brief":  {CallerUser},

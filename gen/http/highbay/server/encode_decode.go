@@ -5438,6 +5438,248 @@ func EncodeGetBaselineTestSourceError(encoder func(context.Context, http.Respons
 	}
 }
 
+// EncodeListRepositoryFindingFilesResponse returns an encoder for responses
+// returned by the highbay list_repository_finding_files endpoint.
+func EncodeListRepositoryFindingFilesResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.RepositoryFindingFilePage)
+		enc := encoder(ctx, w)
+		body := NewListRepositoryFindingFilesResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeListRepositoryFindingFilesRequest returns a decoder for requests sent
+// to the highbay list_repository_finding_files endpoint.
+func DecodeListRepositoryFindingFilesRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ListRepositoryFindingFilesPayload, error) {
+	return func(r *http.Request) (*highbay.ListRepositoryFindingFilesPayload, error) {
+		var payload *highbay.ListRepositoryFindingFilesPayload
+		var (
+			selection string
+			cursor    *string
+			err       error
+		)
+		qp := r.URL.Query()
+		selection = qp.Get("selection")
+		if selection == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("selection", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("selection", selection, "^[0-9a-f]{64}$"))
+		cursorRaw := qp.Get("cursor")
+		if cursorRaw != "" {
+			cursor = &cursorRaw
+		}
+		if cursor != nil {
+			if utf8.RuneCountInString(*cursor) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *cursor, utf8.RuneCountInString(*cursor), 512, false))
+			}
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewListRepositoryFindingFilesPayload(selection, cursor)
+
+		return payload, nil
+	}
+}
+
+// EncodeListRepositoryFindingFilesError returns an encoder for errors returned
+// by the list_repository_finding_files highbay endpoint.
+func EncodeListRepositoryFindingFilesError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListRepositoryFindingFilesConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListRepositoryFindingFilesUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListRepositoryFindingFilesUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListRepositoryFindingFilesForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetRepositoryFindingFileResponse returns an encoder for responses
+// returned by the highbay get_repository_finding_file endpoint.
+func EncodeGetRepositoryFindingFileResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.RepositoryFindingFile)
+		enc := encoder(ctx, w)
+		body := NewGetRepositoryFindingFileResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetRepositoryFindingFileRequest returns a decoder for requests sent to
+// the highbay get_repository_finding_file endpoint.
+func DecodeGetRepositoryFindingFileRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetRepositoryFindingFilePayload, error) {
+	return func(r *http.Request) (*highbay.GetRepositoryFindingFilePayload, error) {
+		var payload *highbay.GetRepositoryFindingFilePayload
+		var (
+			selection string
+			path      string
+			err       error
+		)
+		qp := r.URL.Query()
+		selection = qp.Get("selection")
+		if selection == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("selection", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("selection", selection, "^[0-9a-f]{64}$"))
+		path = qp.Get("path")
+		if path == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("path", "query string"))
+		}
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetRepositoryFindingFilePayload(selection, path)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetRepositoryFindingFileError returns an encoder for errors returned
+// by the get_repository_finding_file highbay endpoint.
+func EncodeGetRepositoryFindingFileError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetRepositoryFindingFileConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetRepositoryFindingFileNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetRepositoryFindingFileUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetRepositoryFindingFileUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetRepositoryFindingFileForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeListServiceImportFilesResponse returns an encoder for responses
 // returned by the highbay list_service_import_files endpoint.
 func EncodeListServiceImportFilesResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -16151,6 +16393,15 @@ func marshalHighbayBaselineSourceLocationToBaselineSourceLocationResponseBody(v 
 	return res
 }
 
+// marshalHighbayCurrentLocalFileToCurrentLocalFileResponseBody builds a value
+// of type *CurrentLocalFileResponseBody from a value of type
+// *highbay.CurrentLocalFile.
+func marshalHighbayCurrentLocalFileToCurrentLocalFileResponseBody(v *highbay.CurrentLocalFile) *CurrentLocalFileResponseBody {
+	res := &CurrentLocalFileResponseBody{}
+
+	return res
+}
+
 // marshalHighbayServiceImportFileGroupToServiceImportFileGroupResponseBody
 // builds a value of type *ServiceImportFileGroupResponseBody from a value of
 // type *highbay.ServiceImportFileGroup.
@@ -17890,6 +18141,57 @@ func marshalHighbayRepositoryFindingToRepositoryFindingResponseBody(v *highbay.R
 		Severity: v.Severity,
 		Title:    v.Title,
 		Detail:   v.Detail,
+	}
+	if v.Files.Kind() != "" {
+		switch string(v.Files.Kind()) {
+		case "none":
+			actual, _ := v.Files.AsNone()
+			var obj *NoRepositoryFindingFilesResponseBody
+			if actual != nil {
+				obj = marshalHighbayNoRepositoryFindingFilesToNoRepositoryFindingFilesResponseBody(actual)
+			}
+			u := res.Files
+			u.SetNone((*NoRepositoryFindingFilesResponseBody)(obj))
+			res.Files = u
+		case "listed":
+			actual, _ := v.Files.AsListed()
+			var obj *RepositoryFindingFileSummaryResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepositoryFindingFileSummaryToRepositoryFindingFileSummaryResponseBody(actual)
+			}
+			u := res.Files
+			u.SetListed((*RepositoryFindingFileSummaryResponseBody)(obj))
+			res.Files = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayNoRepositoryFindingFilesToNoRepositoryFindingFilesResponseBody
+// builds a value of type *NoRepositoryFindingFilesResponseBody from a value of
+// type *highbay.NoRepositoryFindingFiles.
+func marshalHighbayNoRepositoryFindingFilesToNoRepositoryFindingFilesResponseBody(v *highbay.NoRepositoryFindingFiles) *NoRepositoryFindingFilesResponseBody {
+	res := &NoRepositoryFindingFilesResponseBody{}
+
+	return res
+}
+
+// marshalHighbayRepositoryFindingFileSummaryToRepositoryFindingFileSummaryResponseBody
+// builds a value of type *RepositoryFindingFileSummaryResponseBody from a
+// value of type *highbay.RepositoryFindingFileSummary.
+func marshalHighbayRepositoryFindingFileSummaryToRepositoryFindingFileSummaryResponseBody(v *highbay.RepositoryFindingFileSummary) *RepositoryFindingFileSummaryResponseBody {
+	res := &RepositoryFindingFileSummaryResponseBody{
+		Selection: string(v.Selection),
+		Total:     v.Total,
+	}
+	if v.Preview != nil {
+		res.Preview = make([]string, len(v.Preview))
+		for i, val := range v.Preview {
+			res.Preview[i] = string(val)
+		}
+	} else {
+		res.Preview = []string{}
 	}
 
 	return res

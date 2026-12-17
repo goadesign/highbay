@@ -2766,6 +2766,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     throw new Error("Discover did not show existing Go repository card: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
 
+  await checkRepositoryFindingInDiscover(tab, input);
+
   // Select cmd/worker through the themed Radix Select popup via real keyboard navigation.
   await evaluate(tab, `document.querySelector('[aria-label="Main package to adopt"]').focus(), true`);
   await tab.dt.send("Input.dispatchKeyEvent", {
@@ -3023,6 +3025,49 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// checkRepositoryFindingInDiscover opens the committed file from a blocker
+// and verifies that fixing the commit brings the unsent request back.
+async function checkRepositoryFindingInDiscover(tab, input) {
+  const pendingWords = "Keep this unsent request while I fix the repository.";
+  const setWords = (words) => evaluate(tab, `(() => {
+    const field = document.querySelector('textarea[name=brief]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, ${JSON.stringify(words)});
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await setWords(pendingWords);
+  const blocked = await fetch(input.origin + "/__test/workspace-file", { method: "POST" });
+  if (!blocked.ok) throw new Error("could not commit the Go workspace fixture: " + await blocked.text());
+  await reload(tab);
+  const blocker = await until(tab, `document.querySelector('.adoption-blockers')?.textContent.includes('Your draft will be here') &&
+    !document.querySelector('textarea[name=brief]')`);
+  if (blocker.timed_out) throw new Error("Discover did not keep the unsent request while the repository was blocked");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-workspace-file-blocker");
+  const fileButton = "document.querySelector('.adoption-blockers .adoption-file-list button')";
+  await evaluate(tab, `${fileButton}.focus(), ${fileButton}.click(), true`);
+  const opened = await until(tab, `(() => {
+    const code = document.querySelector('.source-code[aria-label="go.work"]');
+    const commit = document.querySelector('.adoption-blockers .adoption-meta span code')?.textContent;
+    return code?.textContent === 'go 1.27\\n\\nuse .\\n' &&
+      commit !== undefined && document.querySelector('.dp-sub')?.textContent === 'Commit ' + commit;
+  })()`);
+  if (opened.timed_out) throw new Error("the finding did not open exact committed go.work beside the blocked request");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-committed-workspace-file");
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", code: "Escape", key: "Escape", windowsVirtualKeyCode: 27,
+  }, tab.sessionId);
+  const closed = await until(tab, `document.activeElement === ${fileButton} && !document.querySelector('.source-code')`);
+  if (closed.timed_out) throw new Error("closing the finding file did not return focus to its row");
+  const fixed = await fetch(input.origin + "/__test/untrack-workspace-file", { method: "POST" });
+  if (!fixed.ok) throw new Error("could not untrack the Go workspace fixture: " + await fixed.text());
+  await evaluate(tab, "document.querySelector('.adoption-blockers .adoption-actions button')?.click(), true");
+  const recovered = await until(tab, `document.querySelector('textarea[name=brief]')?.value === ${JSON.stringify(pendingWords)}`);
+  if (recovered.timed_out) throw new Error("the fixed repository did not bring back the same unsent request");
+  await setWords("");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
 }
 
 // runTestRepairScenario drives Discover from a failed baseline through starting

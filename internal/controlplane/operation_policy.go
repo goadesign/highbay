@@ -103,6 +103,8 @@ var operationRoles = map[string][]CallerKind{
 	"run_baseline_check":            {CallerUser},
 	"get_baseline_test_failures":    {CallerUser},
 	"get_baseline_test_source":      {CallerUser},
+	"list_repository_finding_files": {CallerUser},
+	"get_repository_finding_file":   {CallerUser},
 	"list_service_import_files":     {CallerUser},
 	"get_service_import_file":       {CallerUser},
 	"start_repository_brief":        {CallerUser},
@@ -268,6 +270,8 @@ func applyOperationPolicy(
 	e.RunBaselineCheck = wrap("run_baseline_check", e.RunBaselineCheck)
 	e.GetBaselineTestFailures = wrap("get_baseline_test_failures", e.GetBaselineTestFailures)
 	e.GetBaselineTestSource = wrap("get_baseline_test_source", e.GetBaselineTestSource)
+	e.ListRepositoryFindingFiles = wrap("list_repository_finding_files", e.ListRepositoryFindingFiles)
+	e.GetRepositoryFindingFile = wrap("get_repository_finding_file", e.GetRepositoryFindingFile)
 	e.ListServiceImportFiles = wrap("list_service_import_files", e.ListServiceImportFiles)
 	e.GetServiceImportFile = wrap("get_service_import_file", e.GetServiceImportFile)
 	e.StartRepositoryBrief = wrap("start_repository_brief", e.StartRepositoryBrief)

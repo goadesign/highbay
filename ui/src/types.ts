@@ -391,6 +391,8 @@ export interface CurrentAgentActivity {
   steps: ProgressStep[];
 }
 
+export type CurrentLocalFile = Record<string, never>;
+
 export interface DecisionAnswerReceipt {
   decision_key: string;
   destination: ({ "answer": string; "commitment"?: string; "decision_key": string; "kind": "recorded"; "seen_revision": string; "status": "confirmed" | "draft" | "pending_architect" | "options_updated" | "superseded"; "superseded_by"?: string; "verified_at_revision"?: string } | { "kind": "queued"; "update_id": string });
@@ -710,6 +712,8 @@ export type NewService = Record<string, never>;
 
 export type NoRecipient = Record<string, never>;
 
+export type NoRepositoryFindingFiles = Record<string, never>;
+
 export interface OpenDesignDocumentRequestBody {
   path: string;
   request_revision: string;
@@ -912,8 +916,27 @@ export interface RepositoryDocumentCatalog {
 export interface RepositoryFinding {
   code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "no_serving_entrypoint" | "legacy_goa" | "custom_protoc_cmd" | "third_party_goa_plugin" | "unmarked_gen_files" | "non_highbay_eval_dir" | "unadopted_go_services" | "missing_golden_path_assets" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete" | "dependency_resolution";
   detail: string;
+  files: ({ "type": "none"; "value": NoRepositoryFindingFiles } | { "type": "listed"; "value": RepositoryFindingFileSummary });
   severity: "blocker" | "warning" | "info";
   title: string;
+}
+
+export interface RepositoryFindingFile {
+  content: ({ "type": "text"; "value": string } | { "type": "omitted"; "value": "non_text" | "too_large" });
+  path: string;
+  version: ({ "type": "committed"; "value": string } | { "type": "local"; "value": CurrentLocalFile });
+}
+
+export interface RepositoryFindingFilePage {
+  files: string[];
+  next_cursor?: string;
+  total: number;
+}
+
+export interface RepositoryFindingFileSummary {
+  preview: string[];
+  selection: string;
+  total: number;
 }
 
 export interface RepositoryInspection {
@@ -2230,6 +2253,16 @@ export interface GetBaselineTestSourceRequest {
   "op_id": string;
 }
 
+export interface ListRepositoryFindingFilesRequest {
+  "selection": string;
+  "cursor"?: string;
+}
+
+export interface GetRepositoryFindingFileRequest {
+  "selection": string;
+  "path": string;
+}
+
 export interface ListServiceImportFilesRequest {
   "op_id": string;
   "commit": string;
@@ -2490,6 +2523,8 @@ export interface Operations {
   run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
   get_baseline_test_failures: { request: GetBaselineTestFailuresRequest; result: BaselineTestFailurePage; failure: ServerError };
   get_baseline_test_source: { request: GetBaselineTestSourceRequest; result: BaselineTestSource; failure: ServerError };
+  list_repository_finding_files: { request: ListRepositoryFindingFilesRequest; result: RepositoryFindingFilePage; failure: ServerError };
+  get_repository_finding_file: { request: GetRepositoryFindingFileRequest; result: RepositoryFindingFile; failure: ServerError };
   list_service_import_files: { request: ListServiceImportFilesRequest; result: ServiceImportFilePage; failure: ServerError };
   get_service_import_file: { request: GetServiceImportFileRequest; result: ServiceImportFile; failure: ServerError };
   start_repository_brief: { request: StartRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
@@ -2653,6 +2688,24 @@ function encodeGetBaselineTestSource(request: GetBaselineTestSourceRequest): Enc
   query.set("test", String(request.test));
   const search = query.toString();
   return { path: "/workspace/adoption/baseline/" + encodeURIComponent(String(request.op_id)) + "/test-source" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeListRepositoryFindingFiles(request: ListRepositoryFindingFilesRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("selection", String(request.selection));
+  if (request.cursor !== undefined) {
+    query.set("cursor", String(request.cursor));
+  }
+  const search = query.toString();
+  return { path: "/workspace/adoption/repository-findings/files" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetRepositoryFindingFile(request: GetRepositoryFindingFileRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("selection", String(request.selection));
+  query.set("path", String(request.path));
+  const search = query.toString();
+  return { path: "/workspace/adoption/repository-findings/file" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeListServiceImportFiles(request: ListServiceImportFilesRequest): EncodedRequest {
@@ -3098,6 +3151,14 @@ function decodeGetBaselineTestSourceFailure(_status: number, value: unknown): va
   return isServerError(value);
 }
 
+function decodeListRepositoryFindingFilesFailure(_status: number, value: unknown): value is Operations["list_repository_finding_files"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetRepositoryFindingFileFailure(_status: number, value: unknown): value is Operations["get_repository_finding_file"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeListServiceImportFilesFailure(_status: number, value: unknown): value is Operations["list_service_import_files"]["failure"] {
   return isServerError(value);
 }
@@ -3424,6 +3485,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
   get_baseline_test_failures: { method: "GET", success: 200, encode: encodeGetBaselineTestFailures, decode: isBaselineTestFailurePage, decodeFailure: decodeGetBaselineTestFailuresFailure },
   get_baseline_test_source: { method: "GET", success: 200, encode: encodeGetBaselineTestSource, decode: isBaselineTestSource, decodeFailure: decodeGetBaselineTestSourceFailure },
+  list_repository_finding_files: { method: "GET", success: 200, encode: encodeListRepositoryFindingFiles, decode: isRepositoryFindingFilePage, decodeFailure: decodeListRepositoryFindingFilesFailure },
+  get_repository_finding_file: { method: "GET", success: 200, encode: encodeGetRepositoryFindingFile, decode: isRepositoryFindingFile, decodeFailure: decodeGetRepositoryFindingFileFailure },
   list_service_import_files: { method: "GET", success: 200, encode: encodeListServiceImportFiles, decode: isServiceImportFilePage, decodeFailure: decodeListServiceImportFilesFailure },
   get_service_import_file: { method: "GET", success: 200, encode: encodeGetServiceImportFile, decode: isServiceImportFile, decodeFailure: decodeGetServiceImportFileFailure },
   start_repository_brief: { method: "POST", success: 202, encode: encodeStartRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartRepositoryBriefFailure },
@@ -5687,6 +5750,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       }
     },
+    "additionalProperties": false
+  },
+  "CurrentLocalFile": {
+    "type": "object",
     "additionalProperties": false
   },
   "DecisionAnswerReceipt": {
@@ -8002,6 +8069,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "NoRepositoryFindingFiles": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "OpenDesignDocumentRequestBody": {
     "type": "object",
     "required": [
@@ -8945,7 +9016,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "code",
       "severity",
       "title",
-      "detail"
+      "detail",
+      "files"
     ],
     "properties": {
       "code": {
@@ -8975,6 +9047,49 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "detail": {
         "type": "string"
       },
+      "files": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/NoRepositoryFindingFiles"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "listed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RepositoryFindingFileSummary"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
       "severity": {
         "type": "string",
         "enum": [
@@ -8985,6 +9100,157 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "title": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepositoryFindingFile": {
+    "type": "object",
+    "required": [
+      "path",
+      "version",
+      "content"
+    ],
+    "properties": {
+      "content": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omitted"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "non_text",
+                  "too_large"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "path": {
+        "type": "string"
+      },
+      "version": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "committed"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "local"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/CurrentLocalFile"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepositoryFindingFilePage": {
+    "type": "object",
+    "required": [
+      "files",
+      "total"
+    ],
+    "properties": {
+      "files": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "next_cursor": {
+        "type": "string"
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepositoryFindingFileSummary": {
+    "type": "object",
+    "required": [
+      "selection",
+      "total",
+      "preview"
+    ],
+    "properties": {
+      "preview": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "selection": {
+        "type": "string"
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 1
       }
     },
     "additionalProperties": false
@@ -16684,6 +16950,16 @@ export function isRepairDiffPage(value: unknown): value is RepairDiffPage {
 // isRepairFileComparison validates a parsed answer against the generated RepairFileComparison schema.
 export function isRepairFileComparison(value: unknown): value is RepairFileComparison {
   return matchesSchema(value, { $ref: "#/$defs/RepairFileComparison" });
+}
+
+// isRepositoryFindingFile validates a parsed answer against the generated RepositoryFindingFile schema.
+export function isRepositoryFindingFile(value: unknown): value is RepositoryFindingFile {
+  return matchesSchema(value, { $ref: "#/$defs/RepositoryFindingFile" });
+}
+
+// isRepositoryFindingFilePage validates a parsed answer against the generated RepositoryFindingFilePage schema.
+export function isRepositoryFindingFilePage(value: unknown): value is RepositoryFindingFilePage {
+  return matchesSchema(value, { $ref: "#/$defs/RepositoryFindingFilePage" });
 }
 
 // isRepositoryMigration validates a parsed answer against the generated RepositoryMigration schema.

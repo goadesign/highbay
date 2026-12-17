@@ -3108,6 +3108,9 @@ type (
 	// NewService is a nested type used by the generated JSON contract.
 	NewService = struct {
 	}
+	// NoRepositoryFindingFiles is a nested type used by the generated JSON contract.
+	NoRepositoryFindingFiles = struct {
+	}
 	// NoSavedBrief is a nested type used by the generated JSON contract.
 	NoSavedBrief = struct {
 		// Change Card identifier whose recorded request to read.
@@ -3540,6 +3543,21 @@ type (
 		Title string
 		// Observed evidence and what the owner can do.
 		Detail string
+		// The existing regular files this finding names.
+		Files RepositoryFindingFiles
+	}
+	// RepositoryFindingFilePath is a nested type used by the generated JSON contract.
+	RepositoryFindingFilePath = string
+	// RepositoryFindingFileSelection is a nested type used by the generated JSON contract.
+	RepositoryFindingFileSelection = string
+	// RepositoryFindingFileSummary is a nested type used by the generated JSON contract.
+	RepositoryFindingFileSummary = struct {
+		// Use this selection to list or open the finding's files.
+		Selection RepositoryFindingFileSelection
+		// Number of distinct regular files named by the finding.
+		Total int
+		// First paths in the same order as the full list.
+		Preview []RepositoryFindingFilePath
 	}
 	// RepositoryInspection is a nested type used by the generated JSON contract.
 	RepositoryInspection = struct {

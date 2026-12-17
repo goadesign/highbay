@@ -2036,6 +2036,28 @@ type GetBaselineTestSourceResponseBody struct {
 	Files []*BaselineTestSourceFileResponseBody `form:"files" json:"files" xml:"files"`
 }
 
+// ListRepositoryFindingFilesResponseBody is the type of the "highbay" service
+// "list_repository_finding_files" endpoint HTTP response body.
+type ListRepositoryFindingFilesResponseBody struct {
+	// Paths in this page, in the same order as the finding preview.
+	Files []string `form:"files" json:"files" xml:"files"`
+	// Number of distinct regular files in the selected finding across all pages.
+	Total int `form:"total" json:"total" xml:"total"`
+	// Cursor for the next page of the same finding. Absent after the last page.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
+// GetRepositoryFindingFileResponseBody is the type of the "highbay" service
+// "get_repository_finding_file" endpoint HTTP response body.
+type GetRepositoryFindingFileResponseBody struct {
+	// The exact path the selected finding names.
+	Path string `form:"path" json:"path" xml:"path"`
+	// The source the server actually read.
+	Version RepositoryFindingFileVersionResponseBody `form:"version" json:"version" xml:"version"`
+	// The complete text or the reason the file is not shown inline.
+	Content RepositoryFindingFileContentResponseBody `form:"content" json:"content" xml:"content"`
+}
+
 // ListServiceImportFilesResponseBody is the type of the "highbay" service
 // "list_service_import_files" endpoint HTTP response body.
 type ListServiceImportFilesResponseBody struct {
@@ -7586,6 +7608,177 @@ type GetBaselineTestSourceNotFoundResponseBody struct {
 // service "get_baseline_test_source" endpoint HTTP response body for the
 // "unavailable" error.
 type GetBaselineTestSourceUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListRepositoryFindingFilesConflictResponseBody is the type of the "highbay"
+// service "list_repository_finding_files" endpoint HTTP response body for the
+// "conflict" error.
+type ListRepositoryFindingFilesConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListRepositoryFindingFilesUnprocessableResponseBody is the type of the
+// "highbay" service "list_repository_finding_files" endpoint HTTP response
+// body for the "unprocessable" error.
+type ListRepositoryFindingFilesUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListRepositoryFindingFilesUnavailableResponseBody is the type of the
+// "highbay" service "list_repository_finding_files" endpoint HTTP response
+// body for the "unavailable" error.
+type ListRepositoryFindingFilesUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListRepositoryFindingFilesForbiddenResponseBody is the type of the "highbay"
+// service "list_repository_finding_files" endpoint HTTP response body for the
+// "forbidden" error.
+type ListRepositoryFindingFilesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRepositoryFindingFileConflictResponseBody is the type of the "highbay"
+// service "get_repository_finding_file" endpoint HTTP response body for the
+// "conflict" error.
+type GetRepositoryFindingFileConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRepositoryFindingFileNotFoundResponseBody is the type of the "highbay"
+// service "get_repository_finding_file" endpoint HTTP response body for the
+// "not_found" error.
+type GetRepositoryFindingFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRepositoryFindingFileUnprocessableResponseBody is the type of the
+// "highbay" service "get_repository_finding_file" endpoint HTTP response body
+// for the "unprocessable" error.
+type GetRepositoryFindingFileUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRepositoryFindingFileUnavailableResponseBody is the type of the "highbay"
+// service "get_repository_finding_file" endpoint HTTP response body for the
+// "unavailable" error.
+type GetRepositoryFindingFileUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRepositoryFindingFileForbiddenResponseBody is the type of the "highbay"
+// service "get_repository_finding_file" endpoint HTTP response body for the
+// "forbidden" error.
+type GetRepositoryFindingFileForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -14390,6 +14583,10 @@ type BaselineSourceLocationResponseBody struct {
 	Kind string `form:"kind" json:"kind" xml:"kind"`
 }
 
+// CurrentLocalFileResponseBody is used to define fields on response body types.
+type CurrentLocalFileResponseBody struct {
+}
+
 // ServiceImportFileGroupResponseBody is used to define fields on response body
 // types.
 type ServiceImportFileGroupResponseBody struct {
@@ -15208,6 +15405,24 @@ type RepositoryFindingResponseBody struct {
 	Title string `form:"title" json:"title" xml:"title"`
 	// Observed evidence and what the owner can do.
 	Detail string `form:"detail" json:"detail" xml:"detail"`
+	// The existing regular files this finding names.
+	Files RepositoryFindingFilesResponseBody `form:"files" json:"files" xml:"files"`
+}
+
+// NoRepositoryFindingFilesResponseBody is used to define fields on response
+// body types.
+type NoRepositoryFindingFilesResponseBody struct {
+}
+
+// RepositoryFindingFileSummaryResponseBody is used to define fields on
+// response body types.
+type RepositoryFindingFileSummaryResponseBody struct {
+	// Use this selection to list or open the finding's files.
+	Selection string `form:"selection" json:"selection" xml:"selection"`
+	// Number of distinct regular files named by the finding.
+	Total int `form:"total" json:"total" xml:"total"`
+	// First paths in the same order as the full list.
+	Preview []string `form:"preview" json:"preview" xml:"preview"`
 }
 
 // OutsideServiceDesignPackagesResponseBody is used to define fields on
@@ -27257,6 +27472,471 @@ func (u *ReportedDesignUpdateObstacleRequestBody) UnmarshalJSON(data []byte) err
 	return nil
 }
 
+// RepositoryFindingFileContentResponseBody holds exactly one of its branch values.
+type RepositoryFindingFileContentResponseBody struct {
+	kind    RepositoryFindingFileContentResponseBodyKind
+	text    string
+	omitted string
+}
+
+// RepositoryFindingFileContentResponseBodyKind records which RepositoryFindingFileContentResponseBody branch is selected.
+type RepositoryFindingFileContentResponseBodyKind string
+
+const (
+	// RepositoryFindingFileContentResponseBodyKindText identifies the text branch.
+	RepositoryFindingFileContentResponseBodyKindText RepositoryFindingFileContentResponseBodyKind = "text"
+	// RepositoryFindingFileContentResponseBodyKindOmitted identifies the omitted branch.
+	RepositoryFindingFileContentResponseBodyKindOmitted RepositoryFindingFileContentResponseBodyKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryFindingFileContentResponseBody) Kind() RepositoryFindingFileContentResponseBodyKind {
+	return u.kind
+}
+
+// NewRepositoryFindingFileContentResponseBodyText constructs RepositoryFindingFileContentResponseBody with the text branch set.
+func NewRepositoryFindingFileContentResponseBodyText(v string) RepositoryFindingFileContentResponseBody {
+	return RepositoryFindingFileContentResponseBody{
+		kind: RepositoryFindingFileContentResponseBodyKindText,
+		text: v,
+	}
+}
+
+// AsText returns the value when the text branch is selected.
+func (u RepositoryFindingFileContentResponseBody) AsText() (_ string, ok bool) {
+	if u.kind != RepositoryFindingFileContentResponseBodyKindText {
+		return
+	}
+	return u.text, true
+}
+
+// SetText selects the text branch and stores v.
+func (u *RepositoryFindingFileContentResponseBody) SetText(v string) {
+	*u = RepositoryFindingFileContentResponseBody{
+		kind: RepositoryFindingFileContentResponseBodyKindText,
+		text: v,
+	}
+}
+
+// NewRepositoryFindingFileContentResponseBodyOmitted constructs RepositoryFindingFileContentResponseBody with the omitted branch set.
+func NewRepositoryFindingFileContentResponseBodyOmitted(v string) RepositoryFindingFileContentResponseBody {
+	return RepositoryFindingFileContentResponseBody{
+		kind:    RepositoryFindingFileContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u RepositoryFindingFileContentResponseBody) AsOmitted() (_ string, ok bool) {
+	if u.kind != RepositoryFindingFileContentResponseBodyKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *RepositoryFindingFileContentResponseBody) SetOmitted(v string) {
+	*u = RepositoryFindingFileContentResponseBody{
+		kind:    RepositoryFindingFileContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryFindingFileContentResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryFindingFileContentResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryFindingFileContentResponseBodyKindText),
+			string(RepositoryFindingFileContentResponseBodyKindOmitted),
+		})
+	case RepositoryFindingFileContentResponseBodyKindText:
+		return u.text, nil
+	case RepositoryFindingFileContentResponseBodyKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryFindingFileContentResponseBodyKindText),
+			string(RepositoryFindingFileContentResponseBodyKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryFindingFileContentResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryFindingFileContentResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryFindingFileContentResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryFindingFileContentResponseBodyKindText):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetText(v)
+	case string(RepositoryFindingFileContentResponseBodyKindOmitted):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryFindingFileContentResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryFindingFileContentResponseBodyKindText),
+			string(RepositoryFindingFileContentResponseBodyKindOmitted),
+		})
+	}
+	return nil
+}
+
+// RepositoryFindingFileVersionResponseBody holds exactly one of its branch values.
+type RepositoryFindingFileVersionResponseBody struct {
+	kind      RepositoryFindingFileVersionResponseBodyKind
+	committed string
+	local     *CurrentLocalFileResponseBody
+}
+
+// RepositoryFindingFileVersionResponseBodyKind records which RepositoryFindingFileVersionResponseBody branch is selected.
+type RepositoryFindingFileVersionResponseBodyKind string
+
+const (
+	// RepositoryFindingFileVersionResponseBodyKindCommitted identifies the committed branch.
+	RepositoryFindingFileVersionResponseBodyKindCommitted RepositoryFindingFileVersionResponseBodyKind = "committed"
+	// RepositoryFindingFileVersionResponseBodyKindLocal identifies the local branch.
+	RepositoryFindingFileVersionResponseBodyKindLocal RepositoryFindingFileVersionResponseBodyKind = "local"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryFindingFileVersionResponseBody) Kind() RepositoryFindingFileVersionResponseBodyKind {
+	return u.kind
+}
+
+// NewRepositoryFindingFileVersionResponseBodyCommitted constructs RepositoryFindingFileVersionResponseBody with the committed branch set.
+func NewRepositoryFindingFileVersionResponseBodyCommitted(v string) RepositoryFindingFileVersionResponseBody {
+	return RepositoryFindingFileVersionResponseBody{
+		kind:      RepositoryFindingFileVersionResponseBodyKindCommitted,
+		committed: v,
+	}
+}
+
+// AsCommitted returns the value when the committed branch is selected.
+func (u RepositoryFindingFileVersionResponseBody) AsCommitted() (_ string, ok bool) {
+	if u.kind != RepositoryFindingFileVersionResponseBodyKindCommitted {
+		return
+	}
+	return u.committed, true
+}
+
+// SetCommitted selects the committed branch and stores v.
+func (u *RepositoryFindingFileVersionResponseBody) SetCommitted(v string) {
+	*u = RepositoryFindingFileVersionResponseBody{
+		kind:      RepositoryFindingFileVersionResponseBodyKindCommitted,
+		committed: v,
+	}
+}
+
+// NewRepositoryFindingFileVersionResponseBodyLocal constructs RepositoryFindingFileVersionResponseBody with the local branch set.
+func NewRepositoryFindingFileVersionResponseBodyLocal(v *CurrentLocalFileResponseBody) RepositoryFindingFileVersionResponseBody {
+	return RepositoryFindingFileVersionResponseBody{
+		kind:  RepositoryFindingFileVersionResponseBodyKindLocal,
+		local: v,
+	}
+}
+
+// AsLocal returns the value when the local branch is selected.
+func (u RepositoryFindingFileVersionResponseBody) AsLocal() (_ *CurrentLocalFileResponseBody, ok bool) {
+	if u.kind != RepositoryFindingFileVersionResponseBodyKindLocal {
+		return
+	}
+	return u.local, true
+}
+
+// SetLocal selects the local branch and stores v.
+func (u *RepositoryFindingFileVersionResponseBody) SetLocal(v *CurrentLocalFileResponseBody) {
+	*u = RepositoryFindingFileVersionResponseBody{
+		kind:  RepositoryFindingFileVersionResponseBodyKindLocal,
+		local: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryFindingFileVersionResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryFindingFileVersionResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryFindingFileVersionResponseBodyKindCommitted),
+			string(RepositoryFindingFileVersionResponseBodyKindLocal),
+		})
+	case RepositoryFindingFileVersionResponseBodyKindCommitted:
+		return u.committed, nil
+	case RepositoryFindingFileVersionResponseBodyKindLocal:
+		if u.local == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryFindingFileVersionResponseBody")
+		}
+		return u.local, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryFindingFileVersionResponseBodyKindCommitted),
+			string(RepositoryFindingFileVersionResponseBodyKindLocal),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryFindingFileVersionResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryFindingFileVersionResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryFindingFileVersionResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryFindingFileVersionResponseBodyKindCommitted):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCommitted(v)
+	case string(RepositoryFindingFileVersionResponseBodyKindLocal):
+		var v *CurrentLocalFileResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetLocal(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryFindingFileVersionResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryFindingFileVersionResponseBodyKindCommitted),
+			string(RepositoryFindingFileVersionResponseBodyKindLocal),
+		})
+	}
+	return nil
+}
+
+// RepositoryFindingFilesResponseBody holds exactly one of its branch values.
+type RepositoryFindingFilesResponseBody struct {
+	kind   RepositoryFindingFilesResponseBodyKind
+	none   *NoRepositoryFindingFilesResponseBody
+	listed *RepositoryFindingFileSummaryResponseBody
+}
+
+// RepositoryFindingFilesResponseBodyKind records which RepositoryFindingFilesResponseBody branch is selected.
+type RepositoryFindingFilesResponseBodyKind string
+
+const (
+	// RepositoryFindingFilesResponseBodyKindNone identifies the none branch.
+	RepositoryFindingFilesResponseBodyKindNone RepositoryFindingFilesResponseBodyKind = "none"
+	// RepositoryFindingFilesResponseBodyKindListed identifies the listed branch.
+	RepositoryFindingFilesResponseBodyKindListed RepositoryFindingFilesResponseBodyKind = "listed"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryFindingFilesResponseBody) Kind() RepositoryFindingFilesResponseBodyKind {
+	return u.kind
+}
+
+// NewRepositoryFindingFilesResponseBodyNone constructs RepositoryFindingFilesResponseBody with the none branch set.
+func NewRepositoryFindingFilesResponseBodyNone(v *NoRepositoryFindingFilesResponseBody) RepositoryFindingFilesResponseBody {
+	return RepositoryFindingFilesResponseBody{
+		kind: RepositoryFindingFilesResponseBodyKindNone,
+		none: v,
+	}
+}
+
+// AsNone returns the value when the none branch is selected.
+func (u RepositoryFindingFilesResponseBody) AsNone() (_ *NoRepositoryFindingFilesResponseBody, ok bool) {
+	if u.kind != RepositoryFindingFilesResponseBodyKindNone {
+		return
+	}
+	return u.none, true
+}
+
+// SetNone selects the none branch and stores v.
+func (u *RepositoryFindingFilesResponseBody) SetNone(v *NoRepositoryFindingFilesResponseBody) {
+	*u = RepositoryFindingFilesResponseBody{
+		kind: RepositoryFindingFilesResponseBodyKindNone,
+		none: v,
+	}
+}
+
+// NewRepositoryFindingFilesResponseBodyListed constructs RepositoryFindingFilesResponseBody with the listed branch set.
+func NewRepositoryFindingFilesResponseBodyListed(v *RepositoryFindingFileSummaryResponseBody) RepositoryFindingFilesResponseBody {
+	return RepositoryFindingFilesResponseBody{
+		kind:   RepositoryFindingFilesResponseBodyKindListed,
+		listed: v,
+	}
+}
+
+// AsListed returns the value when the listed branch is selected.
+func (u RepositoryFindingFilesResponseBody) AsListed() (_ *RepositoryFindingFileSummaryResponseBody, ok bool) {
+	if u.kind != RepositoryFindingFilesResponseBodyKindListed {
+		return
+	}
+	return u.listed, true
+}
+
+// SetListed selects the listed branch and stores v.
+func (u *RepositoryFindingFilesResponseBody) SetListed(v *RepositoryFindingFileSummaryResponseBody) {
+	*u = RepositoryFindingFilesResponseBody{
+		kind:   RepositoryFindingFilesResponseBodyKindListed,
+		listed: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryFindingFilesResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryFindingFilesResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryFindingFilesResponseBodyKindNone),
+			string(RepositoryFindingFilesResponseBodyKindListed),
+		})
+	case RepositoryFindingFilesResponseBodyKindNone:
+		if u.none == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryFindingFilesResponseBody")
+		}
+		return u.none, nil
+	case RepositoryFindingFilesResponseBodyKindListed:
+		if u.listed == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryFindingFilesResponseBody")
+		}
+		return u.listed, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryFindingFilesResponseBodyKindNone),
+			string(RepositoryFindingFilesResponseBodyKindListed),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryFindingFilesResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryFindingFilesResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryFindingFilesResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryFindingFilesResponseBodyKindNone):
+		var v *NoRepositoryFindingFilesResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNone(v)
+	case string(RepositoryFindingFilesResponseBodyKindListed):
+		var v *RepositoryFindingFileSummaryResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetListed(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryFindingFilesResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryFindingFilesResponseBodyKindNone),
+			string(RepositoryFindingFilesResponseBodyKindListed),
+		})
+	}
+	return nil
+}
+
 // RunApprovalObservationResponseBody holds exactly one of its branch values.
 type RunApprovalObservationResponseBody struct {
 	kind       RunApprovalObservationResponseBodyKind
@@ -35708,6 +36388,73 @@ func NewGetBaselineTestSourceResponseBody(res *highbay.BaselineTestSource) *GetB
 	return body
 }
 
+// NewListRepositoryFindingFilesResponseBody builds the HTTP response body from
+// the result of the "list_repository_finding_files" endpoint of the "highbay"
+// service.
+func NewListRepositoryFindingFilesResponseBody(res *highbay.RepositoryFindingFilePage) *ListRepositoryFindingFilesResponseBody {
+	body := &ListRepositoryFindingFilesResponseBody{
+		Total:      res.Total,
+		NextCursor: res.NextCursor,
+	}
+	if res.Files != nil {
+		body.Files = make([]string, len(res.Files))
+		for i, val := range res.Files {
+			body.Files[i] = string(val)
+		}
+	} else {
+		body.Files = []string{}
+	}
+	return body
+}
+
+// NewGetRepositoryFindingFileResponseBody builds the HTTP response body from
+// the result of the "get_repository_finding_file" endpoint of the "highbay"
+// service.
+func NewGetRepositoryFindingFileResponseBody(res *highbay.RepositoryFindingFile) *GetRepositoryFindingFileResponseBody {
+	body := &GetRepositoryFindingFileResponseBody{
+		Path: string(res.Path),
+	}
+	if res.Version.Kind() != "" {
+		switch string(res.Version.Kind()) {
+		case "committed":
+			actual, _ := res.Version.AsCommitted()
+			obj := string(actual)
+
+			u := body.Version
+			u.SetCommitted((string)(obj))
+			body.Version = u
+		case "local":
+			actual, _ := res.Version.AsLocal()
+			var obj *CurrentLocalFileResponseBody
+			if actual != nil {
+				obj = marshalHighbayCurrentLocalFileToCurrentLocalFileResponseBody(actual)
+			}
+			u := body.Version
+			u.SetLocal((*CurrentLocalFileResponseBody)(obj))
+			body.Version = u
+		}
+	}
+	if res.Content.Kind() != "" {
+		switch string(res.Content.Kind()) {
+		case "text":
+			actual, _ := res.Content.AsText()
+			obj := string(actual)
+
+			u := body.Content
+			u.SetText((string)(obj))
+			body.Content = u
+		case "omitted":
+			actual, _ := res.Content.AsOmitted()
+			obj := string(actual)
+
+			u := body.Content
+			u.SetOmitted((string)(obj))
+			body.Content = u
+		}
+	}
+	return body
+}
+
 // NewListServiceImportFilesResponseBody builds the HTTP response body from the
 // result of the "list_service_import_files" endpoint of the "highbay" service.
 func NewListServiceImportFilesResponseBody(res *highbay.ServiceImportFilePage) *ListServiceImportFilesResponseBody {
@@ -42968,6 +43715,141 @@ func NewGetBaselineTestSourceUnavailableResponseBody(res *goa.ServiceError) *Get
 	return body
 }
 
+// NewListRepositoryFindingFilesConflictResponseBody builds the HTTP response
+// body from the result of the "list_repository_finding_files" endpoint of the
+// "highbay" service.
+func NewListRepositoryFindingFilesConflictResponseBody(res *goa.ServiceError) *ListRepositoryFindingFilesConflictResponseBody {
+	body := &ListRepositoryFindingFilesConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListRepositoryFindingFilesUnprocessableResponseBody builds the HTTP
+// response body from the result of the "list_repository_finding_files"
+// endpoint of the "highbay" service.
+func NewListRepositoryFindingFilesUnprocessableResponseBody(res *goa.ServiceError) *ListRepositoryFindingFilesUnprocessableResponseBody {
+	body := &ListRepositoryFindingFilesUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListRepositoryFindingFilesUnavailableResponseBody builds the HTTP
+// response body from the result of the "list_repository_finding_files"
+// endpoint of the "highbay" service.
+func NewListRepositoryFindingFilesUnavailableResponseBody(res *goa.ServiceError) *ListRepositoryFindingFilesUnavailableResponseBody {
+	body := &ListRepositoryFindingFilesUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListRepositoryFindingFilesForbiddenResponseBody builds the HTTP response
+// body from the result of the "list_repository_finding_files" endpoint of the
+// "highbay" service.
+func NewListRepositoryFindingFilesForbiddenResponseBody(res *goa.ServiceError) *ListRepositoryFindingFilesForbiddenResponseBody {
+	body := &ListRepositoryFindingFilesForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRepositoryFindingFileConflictResponseBody builds the HTTP response
+// body from the result of the "get_repository_finding_file" endpoint of the
+// "highbay" service.
+func NewGetRepositoryFindingFileConflictResponseBody(res *goa.ServiceError) *GetRepositoryFindingFileConflictResponseBody {
+	body := &GetRepositoryFindingFileConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRepositoryFindingFileNotFoundResponseBody builds the HTTP response
+// body from the result of the "get_repository_finding_file" endpoint of the
+// "highbay" service.
+func NewGetRepositoryFindingFileNotFoundResponseBody(res *goa.ServiceError) *GetRepositoryFindingFileNotFoundResponseBody {
+	body := &GetRepositoryFindingFileNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRepositoryFindingFileUnprocessableResponseBody builds the HTTP
+// response body from the result of the "get_repository_finding_file" endpoint
+// of the "highbay" service.
+func NewGetRepositoryFindingFileUnprocessableResponseBody(res *goa.ServiceError) *GetRepositoryFindingFileUnprocessableResponseBody {
+	body := &GetRepositoryFindingFileUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRepositoryFindingFileUnavailableResponseBody builds the HTTP response
+// body from the result of the "get_repository_finding_file" endpoint of the
+// "highbay" service.
+func NewGetRepositoryFindingFileUnavailableResponseBody(res *goa.ServiceError) *GetRepositoryFindingFileUnavailableResponseBody {
+	body := &GetRepositoryFindingFileUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRepositoryFindingFileForbiddenResponseBody builds the HTTP response
+// body from the result of the "get_repository_finding_file" endpoint of the
+// "highbay" service.
+func NewGetRepositoryFindingFileForbiddenResponseBody(res *goa.ServiceError) *GetRepositoryFindingFileForbiddenResponseBody {
+	body := &GetRepositoryFindingFileForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewListServiceImportFilesNotFoundResponseBody builds the HTTP response body
 // from the result of the "list_service_import_files" endpoint of the "highbay"
 // service.
@@ -47703,6 +48585,26 @@ func NewGetBaselineTestSourcePayload(opID string, package_ string, test string) 
 	v.OpID = opID
 	v.Package = package_
 	v.Test = test
+
+	return v
+}
+
+// NewListRepositoryFindingFilesPayload builds a highbay service
+// list_repository_finding_files endpoint payload.
+func NewListRepositoryFindingFilesPayload(selection string, cursor *string) *highbay.ListRepositoryFindingFilesPayload {
+	v := &highbay.ListRepositoryFindingFilesPayload{}
+	v.Selection = highbay.RepositoryFindingFileSelection(selection)
+	v.Cursor = cursor
+
+	return v
+}
+
+// NewGetRepositoryFindingFilePayload builds a highbay service
+// get_repository_finding_file endpoint payload.
+func NewGetRepositoryFindingFilePayload(selection string, path string) *highbay.GetRepositoryFindingFilePayload {
+	v := &highbay.GetRepositoryFindingFilePayload{}
+	v.Selection = highbay.RepositoryFindingFileSelection(selection)
+	v.Path = highbay.RepositoryFindingFilePath(path)
 
 	return v
 }

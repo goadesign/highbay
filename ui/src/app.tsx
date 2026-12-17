@@ -333,10 +333,7 @@ function openWorkspace(
     }
     if (controller.signal.aborted) return false;
     workspace = latest;
-    const repairReason = latest.test_repair?.reason;
-    adoption.followStartingChecks(latest.adoption?.baseline?.op_id,
-      repairReason?.type === "failed_baseline" ? repairReason.value.op_id : undefined);
-    adoption.reconcileRepairReview(latest.test_repair);
+    adoption.reconcileWorkspace(latest.adoption, latest.test_repair);
     agents.reconcileRoles(latest.team.roles, latest.waiting);
     reconnecting = false;
     readError = null;
@@ -779,7 +776,7 @@ function openWorkspace(
               singleServiceKey={singleServiceKey}
               agents={agents}
               onNavigate={navigate}
-              onRefresh={() => void refresh()}
+              onRefresh={() => refresh()}
             />
           }
           showAgents={showAgents}
@@ -906,13 +903,14 @@ function openWorkspace(
           onStartSavedBrief={(changeID, commit, service, strategy) => void brief.startSavedBrief(changeID, commit, service, strategy)}
           onSendBrief={(changeID) => void brief.sendBrief(changeID)}
           composer={composer}
+          hasUnsavedRequest={brief.hasUnsavedDraft()}
           adoption={adoption}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
           agents={agents}
           companion={companion}
           onNavigate={navigate}
-          onRefresh={() => void refresh()}
+          onRefresh={() => refresh()}
           onRender={render}
           onUpdateBuild={(action, before) => void updateBuild(action, before)}
         />

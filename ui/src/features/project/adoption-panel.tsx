@@ -5,17 +5,21 @@ import { Badge, Button, DetailPane, PillSwitch, Select, WorkspaceLink } from "..
 import { formatBytes } from "../../domain/attachments";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type {
-  BaselineTestFailure, DependencyFloorBlock, OutsideServiceDesignPackages, WorkspaceAdoption, WorkspaceChange,
+  BaselineTestFailure, DependencyFloorBlock, OutsideServiceDesignPackages, RepositoryFinding,
+  RepositoryFindingFileSummary, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
   adoptionReadinessBadge, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
-  repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
+  repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
   type AdoptionService, type AdoptionStrategy, type BaselineOutputState, type BoundaryChoice, type BoundaryReview,
 } from "../../domain/adoption";
 import type { Transport } from "../../transport";
 import { BaselineTestFailures } from "./baseline-test-failures";
 import { BaselineTestSourceView } from "./baseline-test-source";
 import { ServiceImportFiles } from "./service-import-files";
+
+// FindingFilesRenderer receives the bounded list of files the scan can supply.
+type FindingFilesRenderer = (files: RepositoryFindingFileSummary) => React.ReactNode;
 
 export interface ServiceCheckActionState {
   brief?: Pick<WorkspaceChange, "change_id" | "summary" | "action">;
@@ -36,14 +40,21 @@ interface AdoptionPanelProps {
   primaryBaselineAction?: boolean;
   hideServiceNotice?: boolean;
   requestSaved?: boolean;
+  hasUnsavedRequest?: boolean;
   serviceCheckAction?: ServiceCheckActionState;
   outputOpen?: boolean;
   placement?: "above" | "below";
+  // inFeatureBrief places the panel under a saved request's own page heading.
+  inFeatureBrief?: boolean;
   onRunBaseline: (commit: string) => void;
   onStartRepair?: (commit: string) => void;
   onOpenOutput: (opID: string, title?: string) => void;
   onOpenBaselineOutput: (opID: string, title: string) => void;
-  onRefresh: () => void;
+  // onRefresh reads the workspace again, which scans the repository again. It
+  // resolves true once that read, or a later read of the same page that
+  // replaced it, is shown.
+  onRefresh: () => Promise<boolean>;
+  renderFindingFiles: FindingFilesRenderer;
 }
 
 // DependencyUpdate shows the dependency versions that block design evaluation.
@@ -95,14 +106,17 @@ export function AdoptionPanel({
   primaryBaselineAction = false,
   hideServiceNotice = false,
   requestSaved = false,
+  hasUnsavedRequest = false,
   serviceCheckAction,
   outputOpen = false,
   placement = "above",
+  inFeatureBrief = false,
   onRunBaseline,
   onStartRepair,
   onOpenOutput,
   onOpenBaselineOutput,
   onRefresh,
+  renderFindingFiles,
 }: AdoptionPanelProps) {
   const serviceNoticeID = useId();
   const { repository, baseline, next_action: next } = adoption;
@@ -113,6 +127,14 @@ export function AdoptionPanel({
     return (
       <DependencyUpdate block={repository.dependency_floor_block} disabled={disabled}
         starting={startingRepair} error={repairError} onPrepare={prepare} />
+    );
+  }
+  const blockers = repositoryBlockers(adoption);
+  if (blockers.length > 0) {
+    return (
+      <RepositoryBlockers adoption={adoption} blockers={blockers} disabled={disabled}
+        inFeatureBrief={inFeatureBrief} hasUnsavedRequest={hasUnsavedRequest} onRefresh={onRefresh}
+        renderFindingFiles={renderFindingFiles} />
     );
   }
   const headBadge = adoptionReadinessBadge(adoption);
@@ -186,6 +208,7 @@ export function AdoptionPanel({
                   <strong>{title}</strong>
                 </div>
                 <p className="adoption-finding-detail">{detail}</p>
+                {finding.files.type === "listed" ? renderFindingFiles(finding.files.value) : null}
               </li>
             );
           })}
@@ -289,6 +312,142 @@ export function AdoptionPanel({
         </div>
       ) : null}
     </section>
+  );
+}
+
+// BlockerFix is the person's next step for a blocker. note explains a step
+// whose words alone could mislead. committed says the fix is a change to
+// commit: with a first commit the scan reads only committed files, so an
+// uncommitted fix leaves the blocker in place.
+interface BlockerFix {
+  action: string;
+  note?: string;
+  committed: boolean;
+}
+
+// blockerFix names the next step for a blocker. source is where the scan read
+// the files: the committed tree, or the folder before its first commit. A code
+// whose fix depends on the case, such as where the enclosing module is, has
+// none and keeps the scan's title.
+function blockerFix(code: RepositoryFinding["code"], source: WorkspaceAdoption["repository"]["source"]): BlockerFix | undefined {
+  switch (code) {
+    case "go_work_present":
+      return source === "committed_tree"
+        ? { action: "Take Go workspace files out of the commit", committed: true,
+          note: "Highbay tests this module on its own. Stop tracking these files in Git, then commit. You can keep local copies." }
+        : { action: "Leave Go workspace files out of the first commit", committed: false,
+          note: "Highbay tests this module on its own. You can keep local copies." };
+    case "local_replace": return { action: "Fix the local replacements in go.mod", committed: true };
+    case "custom_protoc_cmd": return { action: "Remove the custom protoc command", committed: true };
+    case "unreadable_go_mod": return { action: "Fix go.mod so Go can read it", committed: true };
+    case "unreadable_go_file": return { action: "Fix the Go files Highbay could not read", committed: true };
+    case "no_git_head": return { action: "Create a first commit", committed: false };
+    default: return undefined;
+  }
+}
+
+// RepositoryBlockers takes the place of the request form while the scan finds
+// blockers. It leads with what to change, keeps the scan's exact evidence (such
+// as the path of an enclosing go.work) under each item, and confirms when a
+// new check of the commit still finds them.
+function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, hasUnsavedRequest, onRefresh, renderFindingFiles }: {
+  adoption: WorkspaceAdoption;
+  blockers: RepositoryFinding[];
+  disabled: boolean;
+  inFeatureBrief: boolean;
+  hasUnsavedRequest: boolean;
+  onRefresh: () => Promise<boolean>;
+  renderFindingFiles: FindingFilesRenderer;
+}) {
+  const headingID = useId();
+  // check follows one Check again: the state it was selected on, and whether
+  // the read it started has been shown. Only a state shown after that read
+  // answers it, so a refresh that lands while it runs says nothing. A read
+  // that replaced the clicked one started later and scanned again, so its
+  // result answers the check too. The answer covers only the checked commit:
+  // a later scan of another commit is not what the person asked about.
+  const [check, setCheck] = useState<{ from: WorkspaceAdoption; read: boolean }>();
+  const { repository } = adoption;
+  const commitShort = shortCommit(repository.commit);
+  const fixes = blockers.map((finding) => blockerFix(finding.code, repository.source));
+  const single = blockers.length === 1;
+  const singleFix = fixes[0];
+  const heading = !single ? "Fix these to continue"
+    : singleFix === undefined ? blockers[0].title : `${singleFix.action} to continue`;
+  const Heading = inFeatureBrief ? "h2" : "h1";
+  const commitFixes = fixes.every((fix) => fix?.committed === true);
+  const hasGoWork = blockers.some(({ code }) => code === "go_work_present");
+  const relatedFindings = repository.findings.filter(({ severity, files }) => severity === "warning" && files.type === "listed");
+  const checking = check?.read === false;
+  const stillBlocked = check?.read === true && check.from !== adoption &&
+    check.from.repository.commit === repository.commit;
+  return (
+    <section className="adoption-blockers" aria-labelledby={headingID}>
+      {repository.module_path === undefined && commitShort === undefined ? null : (
+        <div className="adoption-meta">
+          {repository.module_path === undefined ? null : <code>{repository.module_path}</code>}
+          {commitShort === undefined ? null : <span>Commit <code>{commitShort}</code></span>}
+        </div>
+      )}
+      <Heading id={headingID}>{heading}</Heading>
+      {single ? (
+        <BlockerEvidence finding={blockers[0]} note={singleFix?.note} renderFindingFiles={renderFindingFiles} />
+      ) : (
+        <ul className="adoption-blocker-list">
+          {blockers.map((finding, index) => (
+            <li key={finding.code}>
+              <h3>{fixes[index]?.action ?? finding.title}</h3>
+              <BlockerEvidence finding={finding} note={fixes[index]?.note} renderFindingFiles={renderFindingFiles} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {commitFixes && !hasGoWork ? <p>{single ? "Commit the fix, then check again." : "Commit the fixes, then check again."}</p> : null}
+      {hasUnsavedRequest ? <p>Your draft will be here when you can continue.</p> : null}
+      <div className="adoption-actions">
+        <Button variant="primary" disabled={disabled || checking} onClick={() => {
+          const from = adoption;
+          setCheck({ from, read: false });
+          void onRefresh().then((shown) => setCheck((current) =>
+            current?.from !== from ? current : shown ? { from, read: true } : undefined));
+        }}>
+          {checking ? "Checking…" : "Check again"}
+        </Button>
+        <p className="adoption-blocker-status" role="status">
+          {!stillBlocked ? null : commitShort === undefined ? "The repository still has no commit."
+            : `Commit ${commitShort} still has ${single ? "this problem" : "these problems"}.`}
+        </p>
+      </div>
+      {relatedFindings.length === 0 ? null : (
+        <ul className="adoption-findings" aria-label="Other repository findings">
+          {relatedFindings.map((finding) => (
+            <li className="adoption-finding" data-severity="warning" key={finding.code}>
+              <strong>{finding.title}</strong>
+              <p className="adoption-finding-detail">{finding.detail}</p>
+              {finding.files.type === "listed" ? renderFindingFiles(finding.files.value) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// BlockerEvidence explains the fix, then shows the files readers can open.
+// The Go workspace instruction already explains the scan's isolation rule.
+function BlockerEvidence({ finding, note, renderFindingFiles }: {
+  finding: RepositoryFinding;
+  note?: string;
+  renderFindingFiles: FindingFilesRenderer;
+}) {
+  return (
+    <>
+      {note === undefined || finding.files.type === "none" ? (
+        <p className="adoption-blocker-evidence">{finding.detail}</p>
+      ) : null}
+      {note === undefined ? null : <p>{note}</p>}
+      {finding.files.type === "listed" ? renderFindingFiles(finding.files.value) : null}
+    </>
   );
 }
 

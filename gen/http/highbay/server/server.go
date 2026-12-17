@@ -70,6 +70,8 @@ type Server struct {
 	RunBaselineCheck            http.Handler
 	GetBaselineTestFailures     http.Handler
 	GetBaselineTestSource       http.Handler
+	ListRepositoryFindingFiles  http.Handler
+	GetRepositoryFindingFile    http.Handler
 	ListServiceImportFiles      http.Handler
 	GetServiceImportFile        http.Handler
 	GetWorkspace                http.Handler
@@ -227,6 +229,8 @@ func New(
 			{"RunBaselineCheck", "POST", "/workspace/adoption/baseline"},
 			{"GetBaselineTestFailures", "GET", "/workspace/adoption/baseline/{op_id}/failures"},
 			{"GetBaselineTestSource", "GET", "/workspace/adoption/baseline/{op_id}/test-source"},
+			{"ListRepositoryFindingFiles", "GET", "/workspace/adoption/repository-findings/files"},
+			{"GetRepositoryFindingFile", "GET", "/workspace/adoption/repository-findings/file"},
 			{"ListServiceImportFiles", "GET", "/workspace/adoption/service-imports/files"},
 			{"GetServiceImportFile", "GET", "/workspace/adoption/service-imports/file"},
 			{"GetWorkspace", "GET", "/workspace/overview"},
@@ -351,6 +355,8 @@ func New(
 		RunBaselineCheck:            NewRunBaselineCheckHandler(e.RunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
 		GetBaselineTestFailures:     NewGetBaselineTestFailuresHandler(e.GetBaselineTestFailures, mux, decoder, encoder, errhandler, formatter),
 		GetBaselineTestSource:       NewGetBaselineTestSourceHandler(e.GetBaselineTestSource, mux, decoder, encoder, errhandler, formatter),
+		ListRepositoryFindingFiles:  NewListRepositoryFindingFilesHandler(e.ListRepositoryFindingFiles, mux, decoder, encoder, errhandler, formatter),
+		GetRepositoryFindingFile:    NewGetRepositoryFindingFileHandler(e.GetRepositoryFindingFile, mux, decoder, encoder, errhandler, formatter),
 		ListServiceImportFiles:      NewListServiceImportFilesHandler(e.ListServiceImportFiles, mux, decoder, encoder, errhandler, formatter),
 		GetServiceImportFile:        NewGetServiceImportFileHandler(e.GetServiceImportFile, mux, decoder, encoder, errhandler, formatter),
 		GetWorkspace:                NewGetWorkspaceHandler(e.GetWorkspace, mux, decoder, encoder, errhandler, formatter),
@@ -482,6 +488,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.RunBaselineCheck = m(s.RunBaselineCheck)
 	s.GetBaselineTestFailures = m(s.GetBaselineTestFailures)
 	s.GetBaselineTestSource = m(s.GetBaselineTestSource)
+	s.ListRepositoryFindingFiles = m(s.ListRepositoryFindingFiles)
+	s.GetRepositoryFindingFile = m(s.GetRepositoryFindingFile)
 	s.ListServiceImportFiles = m(s.ListServiceImportFiles)
 	s.GetServiceImportFile = m(s.GetServiceImportFile)
 	s.GetWorkspace = m(s.GetWorkspace)
@@ -612,6 +620,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountRunBaselineCheckHandler(mux, h.RunBaselineCheck)
 	MountGetBaselineTestFailuresHandler(mux, h.GetBaselineTestFailures)
 	MountGetBaselineTestSourceHandler(mux, h.GetBaselineTestSource)
+	MountListRepositoryFindingFilesHandler(mux, h.ListRepositoryFindingFiles)
+	MountGetRepositoryFindingFileHandler(mux, h.GetRepositoryFindingFile)
 	MountListServiceImportFilesHandler(mux, h.ListServiceImportFiles)
 	MountGetServiceImportFileHandler(mux, h.GetServiceImportFile)
 	MountGetWorkspaceHandler(mux, h.GetWorkspace)
@@ -3303,6 +3313,114 @@ func NewGetBaselineTestSourceHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get_baseline_test_source")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListRepositoryFindingFilesHandler configures the mux to serve the
+// "highbay" service "list_repository_finding_files" endpoint.
+func MountListRepositoryFindingFilesHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/adoption/repository-findings/files", f)
+}
+
+// NewListRepositoryFindingFilesHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "list_repository_finding_files"
+// endpoint.
+func NewListRepositoryFindingFilesHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListRepositoryFindingFilesRequest(mux, decoder)
+		encodeResponse = EncodeListRepositoryFindingFilesResponse(encoder)
+		encodeError    = EncodeListRepositoryFindingFilesError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list_repository_finding_files")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetRepositoryFindingFileHandler configures the mux to serve the
+// "highbay" service "get_repository_finding_file" endpoint.
+func MountGetRepositoryFindingFileHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/adoption/repository-findings/file", f)
+}
+
+// NewGetRepositoryFindingFileHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "get_repository_finding_file"
+// endpoint.
+func NewGetRepositoryFindingFileHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetRepositoryFindingFileRequest(mux, decoder)
+		encodeResponse = EncodeGetRepositoryFindingFileResponse(encoder)
+		encodeError    = EncodeGetRepositoryFindingFileError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_repository_finding_file")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {
