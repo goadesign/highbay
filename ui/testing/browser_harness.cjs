@@ -2969,6 +2969,7 @@ async function runMigrationScenario(dt, input, facts) {
     throw new Error("Discover did not show the observed design folder and both choices: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
+  await checkMigrationChoiceMarker(tab, "Design my change", input.capture_directory, "design");
   await captureBriefScreens(tab, input.capture_directory, "discover-repository-layout");
   await setViewport(tab, 1440, 900, false);
 
@@ -2988,6 +2989,9 @@ async function runMigrationScenario(dt, input, facts) {
     throw new Error("Planning a separate migration did not change the submit label to Start migration: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
+  await checkMigrationChoiceMarker(tab, "Plan a separate migration first", input.capture_directory, "migration");
+  await captureBriefScreens(tab, input.capture_directory, "discover-repository-migrate-first");
+  await setViewport(tab, 1440, 900, false);
 
   // Type and submit the feature request under migrate_first.
   await evaluate(tab, `(() => {
@@ -3074,6 +3078,39 @@ async function runMigrationScenario(dt, input, facts) {
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// Check that the selected choice stays recognizable when the browser replaces its colors.
+async function checkMigrationChoiceMarker(tab, label, captureDirectory, captureName) {
+  const setColors = (features) => tab.dt.send("Emulation.setEmulatedMedia", { features }, tab.sessionId);
+  await setColors([{ name: "forced-colors", value: "active" }]);
+  try {
+    if (!await evaluate(tab, "matchMedia('(forced-colors: active)').matches")) {
+      throw new Error("Chromium did not enable forced colors for the Discover choices");
+    }
+    const markers = await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-strategy-options button'), (button) => {
+      const title = button.querySelector('strong');
+      const marker = getComputedStyle(title, '::before');
+      return {
+        label: title.textContent,
+        pressed: button.getAttribute('aria-pressed') === 'true',
+        ring: marker.content !== 'none' && marker.borderInlineStartStyle === 'solid',
+        stroke: parseFloat(marker.borderInlineStartWidth)
+      };
+    })`);
+    const selected = markers.find((marker) => marker.pressed);
+    const unselected = markers.find((marker) => !marker.pressed);
+    if (markers.length !== 2 || selected?.label !== label || !selected.ring || !unselected?.ring ||
+        selected.stroke < 2 * unselected.stroke) {
+      throw new Error(`Discover does not distinguish the selected approach in forced colors: ${JSON.stringify(markers)}`);
+    }
+    if (captureDirectory) {
+      fs.mkdirSync(captureDirectory, { recursive: true });
+      await captureScreenshot(tab, path.join(captureDirectory, `discover-repository-${captureName}-forced-colors.png`));
+    }
+  } finally {
+    await setColors([]);
+  }
 }
 
 // Measure the same stage anchor at desktop and phone size before each transition.
