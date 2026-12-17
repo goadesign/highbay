@@ -101,5 +101,24 @@ expect(panes().length === 1, "two evidence panes are open");
 page.doc.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 await until(() => panes().length === 0, "Escape did not close the file");
 expect(page.doc.activeElement === row(input.quotePath), "Escape did not return focus to the file's row");
+
+// Reference shares the same side place.
+open(row(input.refundsPath));
+await until(() => page.$(".source-code"), "the file did not reopen");
+page.$('button[title="Reference"]').click();
+await until(() => panes().length === 1 && !page.$(".source-code"), "Reference did not replace the file");
+open(row(input.quotePath));
+await until(() => page.$(".source-code") && panes().length === 1, "opening a file did not replace Reference");
+
+// A file belongs to the page it was opened on: leaving and coming back
+// shows the review without reopening it.
+page.win.history.pushState(null, "", "/views?view=build");
+page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
+await until(() => panes().length === 0, "leaving the review left the file open");
+page.win.history.pushState(null, "", "/views");
+page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
+await until(() => row(input.refundsPath), "the review did not return");
+await new Promise((resolve) => setTimeout(resolve, 200));
+expect(panes().length === 0, "returning to the review reopened the file");
 `)
 }

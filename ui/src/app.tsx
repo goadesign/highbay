@@ -137,6 +137,7 @@ function openWorkspace(
     render,
     canAct,
     announceStatus: (text) => { status.textContent = text; },
+    closeReference: () => { companion.state.referenceOpen = false; },
   });
   const agents = createAgentsController({
     draftScope,
@@ -195,7 +196,13 @@ function openWorkspace(
 
   const { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
     getAddress: () => address,
-    setAddress: (next) => { address = next; review.syncAddress(next); },
+    setAddress: (next) => {
+      // A file opened beside the import review belongs to the page it was
+      // opened on, so another address closes it.
+      if (workspaceURL(next) !== workspaceURL(address)) adoption.state.importFile = null;
+      address = next;
+      review.syncAddress(next);
+    },
     getSelected: () => selected,
     setSelected: (content) => { selected = content; },
     getMergedDesign: () => mergedDesign,
@@ -798,7 +805,7 @@ function openWorkspace(
             });
           }}
           onSupport={companion.openSupport}
-          onReference={() => { companion.state.referenceOpen = true; render(); }}
+          onReference={() => { adoption.closeEvidence(); companion.state.referenceOpen = true; render(); }}
           onAgents={agents.toggle}
         />
         {!showChangeHeader || stage === undefined ? null : (

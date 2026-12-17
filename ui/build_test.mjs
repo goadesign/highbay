@@ -2273,6 +2273,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     { ok: false, status: 422, kind: "server", message: "open the current candidate's diff again" },
   ];
   const controller = createAdoptionController({
+    closeReference: () => {},
     request: async (op, payload) => {
       calls.push({ op, payload });
       return responses.shift();
@@ -2839,6 +2840,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     team: { team: "orders", channel: "#orders", roles: [], recent_messages: [], conversation_version: "1", saved_choices: {}, dismissed_notices: [], chorus_status: "connected", parallel_builder_limit: 1 },
     messages: [],
     adoption: createAdoptionController({
+      closeReference: () => {},
       request: async () => ({ ok: true, result: {} }),
       refresh: async () => true,
       render: () => {},
@@ -3567,6 +3569,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     },
   ];
   const ctrl = createAdoptionController({
+    closeReference: () => {},
     request: async (op, payload) => {
       ctrlCalls.push({ op, payload });
       return ctrlResponses.shift();
@@ -4042,6 +4045,7 @@ test("repository writes stay pending until the workspace read settles", async ()
       const read = Promise.withResolvers();
       const reading = Promise.withResolvers();
       const controller = createAdoptionController({
+        closeReference: () => {},
         request: async () => { writes++; return result; },
         refresh: () => { reading.resolve("reading"); return read.promise; },
         canAct: () => true,
@@ -4070,6 +4074,7 @@ test("repository writes stay pending until the workspace read settles", async ()
     let reads = 0;
     const announcements = [];
     const controller = createAdoptionController({
+      closeReference: () => {},
       request: () => { assert.ok(outcomes.length, "an old completion must not reenable the new action"); return outcomes.shift(); },
       refresh: () => { reads++; reading.resolve(); return oldRead.promise; },
       canAct: () => true,
@@ -4128,6 +4133,7 @@ test("check-output paging sends only op_id on first page, only cursor on continu
     }),
   ];
   const ctrl = createAdoptionController({
+    closeReference: () => {},
     request: (op, payload) => {
       calls.push({ op, payload: { ...payload }, keys: Object.keys(payload).sort() });
       return responses.shift()();
@@ -4851,6 +4857,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onSendBrief: noop,
     composer: null,
     adoption: createAdoptionController({
+      closeReference: () => {},
       request: async () => ({ ok: true, result: {} }),
       refresh: async () => true,
       render: noop,

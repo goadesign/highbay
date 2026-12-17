@@ -12,6 +12,9 @@ export interface AdoptionControllerHost {
   render: () => void;
   canAct: () => boolean;
   announceStatus: (text: string) => void;
+  // closeReference closes the Reference pane, which shares the side place
+  // with check output and import files; only one of them is open at a time.
+  closeReference: () => void;
 }
 
 const defaultOutputTitle = "Baseline check output";
@@ -180,6 +183,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   function openOutput(opID: string, title = defaultOutputTitle) {
     if (!host.canAct()) return;
     state.importFile = null;
+    host.closeReference();
     void readOutputPage(opID, title, undefined, false);
   }
 
@@ -189,12 +193,20 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     outputSeq += 1;
     state.output = emptyOutput();
     state.importFile = { opID, path };
+    host.closeReference();
     host.render();
   }
 
   function closeImportFile() {
     state.importFile = null;
     host.render();
+  }
+
+  // closeEvidence empties the side place before another pane takes it.
+  function closeEvidence() {
+    outputSeq += 1;
+    state.output = emptyOutput();
+    state.importFile = null;
   }
 
   function loadMoreOutput() {
@@ -367,6 +379,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     closeOutput,
     openImportFile,
     closeImportFile,
+    closeEvidence,
     runBaseline,
     openOutput,
     loadMoreOutput,
