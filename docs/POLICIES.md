@@ -72,8 +72,9 @@ open the module root and commit the code you want to check.
   **Migrate boundaries first** keeps your request queued
   and opens a separate migration change for your review. Discover offers this
   when each affected file has a service owner. Otherwise it shows the first
-  unowned file in the findings. Move each unowned file into a service or
-  delete it, commit the changes, and choose **Check commit** in Discover.
+  unowned file in the findings. Declare its service and location in the
+  design, or move unrelated code out of `services/`. Commit the changes and
+  choose **Check commit** in Discover.
   **Leave existing as is
   and start design** admits only those exact reviewed service-source findings
   that are still present at the start of the build in the same checkout.

@@ -321,24 +321,30 @@ func checkServiceSource(modules moduleImports, name string, data []byte, invento
 		if design, ok := serviceDesignFolder(rel); ok {
 			return modules.checkServiceImports(name, data, "", design, Service{}, false)
 		}
-		return whole("", RuleUnknownService, "package belongs to a service absent from the system design"), nil
+		return whole("", RuleUnknownService, "no declared service owns this package. "+
+			"Declare its service and location in the design, or move unrelated code out of services/."), nil
 	}
 	if local == "clients" {
-		return whole(key, RuleLooseClientSource, "client source must belong to a declared client package"), nil
+		return whole(key, RuleLooseClientSource, "this Go file sits directly in clients/ without a client package. "+
+			"Use the generated package for an internal call. Put external client code in its declared package."), nil
 	}
 	wiring := false
 	if client, isClient := clientName(local); isClient {
 		clientRoot := "clients/" + client
 		switch {
 		case !slices.Contains(service.Clients, client):
-			return whole(key, RuleUndeclaredClient, fmt.Sprintf("client package %q has no declared C4 relationship", client)), nil
+			return whole(key, RuleUndeclaredClient, fmt.Sprintf("client package %q has no call in the architecture model. "+
+				"Declare the call and its transport there.", client)), nil
 		case local != clientRoot && local != clientRoot+"/mocks":
-			return whole(key, RuleClientLayout, "client packages may contain only the client and its generated mocks"), nil
+			return whole(key, RuleClientLayout, fmt.Sprintf("%s allows only the client and its mocks subpackage. "+
+				"Move helper packages outside clients/ into this service.", clientRoot)), nil
 		case local == clientRoot+"/mocks" && path.Base(name) != "mock_gen.go":
-			return whole(key, RuleMockLayout, "the mocks package contains only its generated mock"), nil
+			return whole(key, RuleMockLayout, "mocks/ allows only mock_gen.go. "+
+				"Move custom test code to the calling service outside clients/."), nil
 		case !slices.Contains(service.ExternalClients, client):
 			if !strings.HasSuffix(name, "_gen.go") {
-				return whole(key, RuleInternalClientSource, "internal client packages contain only generated source"), nil
+				return whole(key, RuleInternalClientSource, "internal client packages contain only generated Go files. "+
+					"Move custom logic into the calling service and regenerate the client."), nil
 			}
 			wiring = local == clientRoot
 		}
@@ -413,7 +419,8 @@ func (modules moduleImports) checkImport(
 			return RuleAuthoredDesign, fmt.Sprintf("imports authored design package %s. Runtime code uses the generated contract", imported), nil
 		case (isService || authored || dependency == "gen" || strings.HasPrefix(dependency, "gen/")) &&
 			slices.ContainsFunc(strings.Split(dependency, "/"), isSkippedPackageName):
-			return RuleIgnoredSource, fmt.Sprintf("imports %s from a directory intended for fixtures or ignored source", imported), nil
+			return RuleIgnoredSource, fmt.Sprintf("imports %s from a fixture or ignored directory. "+
+				"Read fixture data from files. Put Go helpers in an ordinary source package in the service that owns them.", imported), nil
 		case isService || authored:
 			return "", "", nil
 		case dependency == "gen" || strings.HasPrefix(dependency, "gen/"):
@@ -429,7 +436,8 @@ func (modules moduleImports) checkImport(
 			if shared, err := modules.sharedContract(dependency); err != nil || shared {
 				return "", "", err
 			}
-			return RuleModulePackage, fmt.Sprintf("imports module package %s outside this service's directory and generated contract", imported), nil
+			return RuleModulePackage, fmt.Sprintf("imports module package %s outside this service's directory and generated contract. "+
+				"Keep service logic in the service that owns it. Share constants through a package that meets the shared constants rules.", imported), nil
 		}
 	}
 	if scope == businessScope && (imported == "goa.design/pulse" || strings.HasPrefix(imported, "goa.design/pulse/")) {
