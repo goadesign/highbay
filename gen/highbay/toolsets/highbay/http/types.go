@@ -3786,6 +3786,12 @@ type (
 	// the public tool type.
 	NewServiceTransport struct {
 	}
+	// NoRepositoryFindingFilesTransport is the internal JSON transport type for NoRepositoryFindingFilesTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	NoRepositoryFindingFilesTransport struct {
+	}
 	// NoSavedBriefTransport is the internal JSON transport type for NoSavedBriefTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4322,6 +4328,38 @@ type (
 		// Number of additional folders omitted from the folder counts.
 		RemainingFolders *int `json:"remaining_folders"`
 	}
+	// RepositoryFindingFilePathTransport is the internal JSON transport type for RepositoryFindingFilePathTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryFindingFilePathTransport string
+	// RepositoryFindingFileSelectionTransport is the internal JSON transport type for RepositoryFindingFileSelectionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryFindingFileSelectionTransport string
+	// RepositoryFindingFileSummaryTransport is the internal JSON transport type for RepositoryFindingFileSummaryTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryFindingFileSummaryTransport struct {
+		// Use this selection to list or open the finding's files.
+		Selection *RepositoryFindingFileSelectionTransport `json:"selection"`
+		// Number of distinct paths named by the finding.
+		Total *int `json:"total"`
+		// First paths in the same order as the full list.
+		Preview []*RepositoryFindingPathTransport `json:"preview"`
+	}
+	// RepositoryFindingPathTransport is the internal JSON transport type for RepositoryFindingPathTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryFindingPathTransport struct {
+		// The exact path named by the finding.
+		Path *RepositoryFindingFilePathTransport `json:"path"`
+		// Whether the scanner found a regular file whose text the owner can request.
+		Regular *bool `json:"regular"`
+	}
 	// RepositoryFindingTransport is the internal JSON transport type for RepositoryFindingTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4335,6 +4373,9 @@ type (
 		Title *string `json:"title"`
 		// Observed evidence and what the owner can do.
 		Detail *string `json:"detail"`
+		// The paths this finding names, including paths that have no regular file to
+		// open.
+		Files *RepositoryFindingFiles `json:"files"`
 	}
 	// RepositoryInspectionTransport is the internal JSON transport type for RepositoryInspectionTransport.
 	// It lives in the toolset-local http package and is used only for JSON

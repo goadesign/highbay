@@ -3260,6 +3260,19 @@ func ValidateBeginChangeResultModuleFloorBlockTransport(value *BeginChangeResult
 	return err
 }
 
+// BeginChangeResultNoRepositoryFindingFilesTransport stores JSON fields until they have been validated.
+type BeginChangeResultNoRepositoryFindingFilesTransport struct {
+}
+
+// ValidateBeginChangeResultNoRepositoryFindingFilesTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultNoRepositoryFindingFilesTransport(value *BeginChangeResultNoRepositoryFindingFilesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // BeginChangeResultOutsideServiceDesignPackagesTransport stores JSON fields until they have been validated.
 type BeginChangeResultOutsideServiceDesignPackagesTransport struct {
 	// Number of package directories the inspection found.
@@ -3302,6 +3315,107 @@ func ValidateBeginChangeResultRepositoryCommitTransport(value BeginChangeResultR
 	return err
 }
 
+// BeginChangeResultRepositoryFindingFilePathTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryFindingFilePathTransport string
+
+// ValidateBeginChangeResultRepositoryFindingFilePathTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryFindingFilePathTransport(value BeginChangeResultRepositoryFindingFilePathTransport) (err error) {
+	if utf8.RuneCountInString(string(value)) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 1, true))
+	}
+	if utf8.RuneCountInString(string(value)) > 4096 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 4096, false))
+	}
+	return err
+}
+
+// BeginChangeResultRepositoryFindingFileSelectionTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryFindingFileSelectionTransport string
+
+// ValidateBeginChangeResultRepositoryFindingFileSelectionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryFindingFileSelectionTransport(value BeginChangeResultRepositoryFindingFileSelectionTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{64}$"))
+	return err
+}
+
+// BeginChangeResultRepositoryFindingFileSummaryTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryFindingFileSummaryTransport struct {
+	// Use this selection to list or open the finding's files.
+	Selection *BeginChangeResultRepositoryFindingFileSelectionTransport `json:"selection"`
+	// Number of distinct paths named by the finding.
+	Total *int `json:"total"`
+	// First paths in the same order as the full list.
+	Preview []*BeginChangeResultRepositoryFindingPathTransport `json:"preview"`
+}
+
+// ValidateBeginChangeResultRepositoryFindingFileSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryFindingFileSummaryTransport(value *BeginChangeResultRepositoryFindingFileSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if value.Preview == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preview", "body"))
+	}
+	if value.Selection != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.selection", string(*value.Selection), "^[0-9a-f]{64}$"))
+	}
+	if value.Total != nil {
+		if *value.Total < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *value.Total, 1, true))
+		}
+	}
+	if len(value.Preview) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview", value.Preview, len(value.Preview), 1, true))
+	}
+	if len(value.Preview) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview", value.Preview, len(value.Preview), 5, false))
+	}
+	for _, e := range value.Preview {
+		if e != nil {
+			if err2 := ValidateBeginChangeResultRepositoryFindingPathTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// BeginChangeResultRepositoryFindingPathTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryFindingPathTransport struct {
+	// The exact path named by the finding.
+	Path *BeginChangeResultRepositoryFindingFilePathTransport `json:"path"`
+	// Whether the scanner found a regular file whose text the owner can request.
+	Regular *bool `json:"regular"`
+}
+
+// ValidateBeginChangeResultRepositoryFindingPathTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryFindingPathTransport(value *BeginChangeResultRepositoryFindingPathTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Regular == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("regular", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(string(*value.Path)) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*value.Path), utf8.RuneCountInString(string(*value.Path)), 1, true))
+		}
+		if utf8.RuneCountInString(string(*value.Path)) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*value.Path), utf8.RuneCountInString(string(*value.Path)), 4096, false))
+		}
+	}
+	return err
+}
+
 // BeginChangeResultRepositoryFindingTransport stores JSON fields until they have been validated.
 type BeginChangeResultRepositoryFindingTransport struct {
 	// Stable name of the observed condition.
@@ -3312,6 +3426,9 @@ type BeginChangeResultRepositoryFindingTransport struct {
 	Title *string `json:"title"`
 	// Observed evidence and what the owner can do.
 	Detail *string `json:"detail"`
+	// The paths this finding names, including paths that have no regular file to
+	// open.
+	Files *BeginChangeResultRepositoryFindingFilesTransport `json:"files"`
 }
 
 // ValidateBeginChangeResultRepositoryFindingTransport checks decoded JSON before it becomes a service value.
@@ -3331,6 +3448,9 @@ func ValidateBeginChangeResultRepositoryFindingTransport(value *BeginChangeResul
 	if value.Detail == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
 	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
 	if value.Code != nil {
 		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
@@ -3340,6 +3460,23 @@ func ValidateBeginChangeResultRepositoryFindingTransport(value *BeginChangeResul
 		if !(*value.Severity == "blocker" || *value.Severity == "warning" || *value.Severity == "info") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.severity", *value.Severity, []any{"blocker", "warning", "info"}))
 		}
+	}
+	if value.Files != nil {
+
+		if err2 := value.Files.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Files.Kind()) {
+			case "listed":
+				actual, _ := value.Files.AsListed()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultRepositoryFindingFileSummaryTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -3985,6 +4122,19 @@ func ValidateBeginMigrationChangeResultModuleFloorBlockTransport(value *BeginMig
 	return err
 }
 
+// BeginMigrationChangeResultNoRepositoryFindingFilesTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultNoRepositoryFindingFilesTransport struct {
+}
+
+// ValidateBeginMigrationChangeResultNoRepositoryFindingFilesTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultNoRepositoryFindingFilesTransport(value *BeginMigrationChangeResultNoRepositoryFindingFilesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // BeginMigrationChangeResultOutsideServiceDesignPackagesTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultOutsideServiceDesignPackagesTransport struct {
 	// Number of package directories the inspection found.
@@ -4027,6 +4177,107 @@ func ValidateBeginMigrationChangeResultRepositoryCommitTransport(value BeginMigr
 	return err
 }
 
+// BeginMigrationChangeResultRepositoryFindingFilePathTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryFindingFilePathTransport string
+
+// ValidateBeginMigrationChangeResultRepositoryFindingFilePathTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryFindingFilePathTransport(value BeginMigrationChangeResultRepositoryFindingFilePathTransport) (err error) {
+	if utf8.RuneCountInString(string(value)) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 1, true))
+	}
+	if utf8.RuneCountInString(string(value)) > 4096 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 4096, false))
+	}
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryFindingFileSelectionTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryFindingFileSelectionTransport string
+
+// ValidateBeginMigrationChangeResultRepositoryFindingFileSelectionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryFindingFileSelectionTransport(value BeginMigrationChangeResultRepositoryFindingFileSelectionTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{64}$"))
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryFindingFileSummaryTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryFindingFileSummaryTransport struct {
+	// Use this selection to list or open the finding's files.
+	Selection *BeginMigrationChangeResultRepositoryFindingFileSelectionTransport `json:"selection"`
+	// Number of distinct paths named by the finding.
+	Total *int `json:"total"`
+	// First paths in the same order as the full list.
+	Preview []*BeginMigrationChangeResultRepositoryFindingPathTransport `json:"preview"`
+}
+
+// ValidateBeginMigrationChangeResultRepositoryFindingFileSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryFindingFileSummaryTransport(value *BeginMigrationChangeResultRepositoryFindingFileSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if value.Preview == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preview", "body"))
+	}
+	if value.Selection != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.selection", string(*value.Selection), "^[0-9a-f]{64}$"))
+	}
+	if value.Total != nil {
+		if *value.Total < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *value.Total, 1, true))
+		}
+	}
+	if len(value.Preview) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview", value.Preview, len(value.Preview), 1, true))
+	}
+	if len(value.Preview) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview", value.Preview, len(value.Preview), 5, false))
+	}
+	for _, e := range value.Preview {
+		if e != nil {
+			if err2 := ValidateBeginMigrationChangeResultRepositoryFindingPathTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryFindingPathTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryFindingPathTransport struct {
+	// The exact path named by the finding.
+	Path *BeginMigrationChangeResultRepositoryFindingFilePathTransport `json:"path"`
+	// Whether the scanner found a regular file whose text the owner can request.
+	Regular *bool `json:"regular"`
+}
+
+// ValidateBeginMigrationChangeResultRepositoryFindingPathTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryFindingPathTransport(value *BeginMigrationChangeResultRepositoryFindingPathTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Regular == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("regular", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(string(*value.Path)) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*value.Path), utf8.RuneCountInString(string(*value.Path)), 1, true))
+		}
+		if utf8.RuneCountInString(string(*value.Path)) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*value.Path), utf8.RuneCountInString(string(*value.Path)), 4096, false))
+		}
+	}
+	return err
+}
+
 // BeginMigrationChangeResultRepositoryFindingTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultRepositoryFindingTransport struct {
 	// Stable name of the observed condition.
@@ -4037,6 +4288,9 @@ type BeginMigrationChangeResultRepositoryFindingTransport struct {
 	Title *string `json:"title"`
 	// Observed evidence and what the owner can do.
 	Detail *string `json:"detail"`
+	// The paths this finding names, including paths that have no regular file to
+	// open.
+	Files *BeginMigrationChangeResultRepositoryFindingFilesTransport `json:"files"`
 }
 
 // ValidateBeginMigrationChangeResultRepositoryFindingTransport checks decoded JSON before it becomes a service value.
@@ -4056,6 +4310,9 @@ func ValidateBeginMigrationChangeResultRepositoryFindingTransport(value *BeginMi
 	if value.Detail == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
 	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
 	if value.Code != nil {
 		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
@@ -4065,6 +4322,23 @@ func ValidateBeginMigrationChangeResultRepositoryFindingTransport(value *BeginMi
 		if !(*value.Severity == "blocker" || *value.Severity == "warning" || *value.Severity == "info") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.severity", *value.Severity, []any{"blocker", "warning", "info"}))
 		}
+	}
+	if value.Files != nil {
+
+		if err2 := value.Files.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Files.Kind()) {
+			case "listed":
+				actual, _ := value.Files.AsListed()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultRepositoryFindingFileSummaryTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -10903,6 +11177,19 @@ func ValidateGetBriefResultNewServiceTransport(value *GetBriefResultNewServiceTr
 	return err
 }
 
+// GetBriefResultNoRepositoryFindingFilesTransport stores JSON fields until they have been validated.
+type GetBriefResultNoRepositoryFindingFilesTransport struct {
+}
+
+// ValidateGetBriefResultNoRepositoryFindingFilesTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultNoRepositoryFindingFilesTransport(value *GetBriefResultNoRepositoryFindingFilesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // GetBriefResultOutsideServiceDesignPackagesTransport stores JSON fields until they have been validated.
 type GetBriefResultOutsideServiceDesignPackagesTransport struct {
 	// Number of package directories the inspection found.
@@ -11060,6 +11347,107 @@ func ValidateGetBriefResultRepositoryDocumentWindowTransport(value *GetBriefResu
 	return err
 }
 
+// GetBriefResultRepositoryFindingFilePathTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryFindingFilePathTransport string
+
+// ValidateGetBriefResultRepositoryFindingFilePathTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryFindingFilePathTransport(value GetBriefResultRepositoryFindingFilePathTransport) (err error) {
+	if utf8.RuneCountInString(string(value)) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 1, true))
+	}
+	if utf8.RuneCountInString(string(value)) > 4096 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 4096, false))
+	}
+	return err
+}
+
+// GetBriefResultRepositoryFindingFileSelectionTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryFindingFileSelectionTransport string
+
+// ValidateGetBriefResultRepositoryFindingFileSelectionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryFindingFileSelectionTransport(value GetBriefResultRepositoryFindingFileSelectionTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{64}$"))
+	return err
+}
+
+// GetBriefResultRepositoryFindingFileSummaryTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryFindingFileSummaryTransport struct {
+	// Use this selection to list or open the finding's files.
+	Selection *GetBriefResultRepositoryFindingFileSelectionTransport `json:"selection"`
+	// Number of distinct paths named by the finding.
+	Total *int `json:"total"`
+	// First paths in the same order as the full list.
+	Preview []*GetBriefResultRepositoryFindingPathTransport `json:"preview"`
+}
+
+// ValidateGetBriefResultRepositoryFindingFileSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryFindingFileSummaryTransport(value *GetBriefResultRepositoryFindingFileSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if value.Preview == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preview", "body"))
+	}
+	if value.Selection != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.selection", string(*value.Selection), "^[0-9a-f]{64}$"))
+	}
+	if value.Total != nil {
+		if *value.Total < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *value.Total, 1, true))
+		}
+	}
+	if len(value.Preview) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview", value.Preview, len(value.Preview), 1, true))
+	}
+	if len(value.Preview) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview", value.Preview, len(value.Preview), 5, false))
+	}
+	for _, e := range value.Preview {
+		if e != nil {
+			if err2 := ValidateGetBriefResultRepositoryFindingPathTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// GetBriefResultRepositoryFindingPathTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryFindingPathTransport struct {
+	// The exact path named by the finding.
+	Path *GetBriefResultRepositoryFindingFilePathTransport `json:"path"`
+	// Whether the scanner found a regular file whose text the owner can request.
+	Regular *bool `json:"regular"`
+}
+
+// ValidateGetBriefResultRepositoryFindingPathTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryFindingPathTransport(value *GetBriefResultRepositoryFindingPathTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Regular == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("regular", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(string(*value.Path)) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*value.Path), utf8.RuneCountInString(string(*value.Path)), 1, true))
+		}
+		if utf8.RuneCountInString(string(*value.Path)) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*value.Path), utf8.RuneCountInString(string(*value.Path)), 4096, false))
+		}
+	}
+	return err
+}
+
 // GetBriefResultRepositoryFindingTransport stores JSON fields until they have been validated.
 type GetBriefResultRepositoryFindingTransport struct {
 	// Stable name of the observed condition.
@@ -11070,6 +11458,9 @@ type GetBriefResultRepositoryFindingTransport struct {
 	Title *string `json:"title"`
 	// Observed evidence and what the owner can do.
 	Detail *string `json:"detail"`
+	// The paths this finding names, including paths that have no regular file to
+	// open.
+	Files *GetBriefResultRepositoryFindingFilesTransport `json:"files"`
 }
 
 // ValidateGetBriefResultRepositoryFindingTransport checks decoded JSON before it becomes a service value.
@@ -11089,6 +11480,9 @@ func ValidateGetBriefResultRepositoryFindingTransport(value *GetBriefResultRepos
 	if value.Detail == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
 	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
 	if value.Code != nil {
 		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
@@ -11098,6 +11492,23 @@ func ValidateGetBriefResultRepositoryFindingTransport(value *GetBriefResultRepos
 		if !(*value.Severity == "blocker" || *value.Severity == "warning" || *value.Severity == "info") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.severity", *value.Severity, []any{"blocker", "warning", "info"}))
 		}
+	}
+	if value.Files != nil {
+
+		if err2 := value.Files.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Files.Kind()) {
+			case "listed":
+				actual, _ := value.Files.AsListed()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultRepositoryFindingFileSummaryTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -42038,6 +42449,104 @@ func (u BeginChangeResultBriefNextActionTransport) MarshalJSON() ([]byte, error)
 	}{Type: string(u.kind), Value: value})
 }
 
+// BeginChangeResultRepositoryFindingFilesTransport stores exactly one selected Goa OneOf branch.
+type BeginChangeResultRepositoryFindingFilesTransport struct {
+	kind   BeginChangeResultRepositoryFindingFilesTransportKind
+	None   *BeginChangeResultNoRepositoryFindingFilesTransport
+	Listed *BeginChangeResultRepositoryFindingFileSummaryTransport
+}
+
+// BeginChangeResultRepositoryFindingFilesTransportKind identifies the selected branch of BeginChangeResultRepositoryFindingFilesTransport.
+type BeginChangeResultRepositoryFindingFilesTransportKind string
+
+const (
+	BeginChangeResultRepositoryFindingFilesTransportKindNone   BeginChangeResultRepositoryFindingFilesTransportKind = "none"
+	BeginChangeResultRepositoryFindingFilesTransportKindListed BeginChangeResultRepositoryFindingFilesTransportKind = "listed"
+)
+
+// Kind returns the selected branch.
+func (u BeginChangeResultRepositoryFindingFilesTransport) Kind() BeginChangeResultRepositoryFindingFilesTransportKind {
+	return u.kind
+}
+
+// NewBeginChangeResultRepositoryFindingFilesTransportNone creates BeginChangeResultRepositoryFindingFilesTransport with its none branch selected.
+func NewBeginChangeResultRepositoryFindingFilesTransportNone(value *BeginChangeResultNoRepositoryFindingFilesTransport) BeginChangeResultRepositoryFindingFilesTransport {
+	return BeginChangeResultRepositoryFindingFilesTransport{kind: BeginChangeResultRepositoryFindingFilesTransportKindNone, None: value}
+}
+
+// AsNone returns the none branch when it is selected.
+func (u BeginChangeResultRepositoryFindingFilesTransport) AsNone() (_ *BeginChangeResultNoRepositoryFindingFilesTransport, ok bool) {
+	if u.kind != BeginChangeResultRepositoryFindingFilesTransportKindNone {
+		return
+	}
+	return u.None, true
+}
+
+// SetNone selects the none branch.
+func (u *BeginChangeResultRepositoryFindingFilesTransport) SetNone(value *BeginChangeResultNoRepositoryFindingFilesTransport) {
+	u.kind = BeginChangeResultRepositoryFindingFilesTransportKindNone
+	u.None = value
+}
+
+// NewBeginChangeResultRepositoryFindingFilesTransportListed creates BeginChangeResultRepositoryFindingFilesTransport with its listed branch selected.
+func NewBeginChangeResultRepositoryFindingFilesTransportListed(value *BeginChangeResultRepositoryFindingFileSummaryTransport) BeginChangeResultRepositoryFindingFilesTransport {
+	return BeginChangeResultRepositoryFindingFilesTransport{kind: BeginChangeResultRepositoryFindingFilesTransportKindListed, Listed: value}
+}
+
+// AsListed returns the listed branch when it is selected.
+func (u BeginChangeResultRepositoryFindingFilesTransport) AsListed() (_ *BeginChangeResultRepositoryFindingFileSummaryTransport, ok bool) {
+	if u.kind != BeginChangeResultRepositoryFindingFilesTransportKindListed {
+		return
+	}
+	return u.Listed, true
+}
+
+// SetListed selects the listed branch.
+func (u *BeginChangeResultRepositoryFindingFilesTransport) SetListed(value *BeginChangeResultRepositoryFindingFileSummaryTransport) {
+	u.kind = BeginChangeResultRepositoryFindingFilesTransportKindListed
+	u.Listed = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginChangeResultRepositoryFindingFilesTransport) Validate() error {
+	switch u.kind {
+	case BeginChangeResultRepositoryFindingFilesTransportKindNone:
+		if u.None == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultRepositoryFindingFilesTransport")
+		}
+		return nil
+	case BeginChangeResultRepositoryFindingFilesTransportKindListed:
+		if u.Listed == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultRepositoryFindingFilesTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginChangeResultRepositoryFindingFilesTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultRepositoryFindingFilesTransportKindNone), string(BeginChangeResultRepositoryFindingFilesTransportKindListed)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginChangeResultRepositoryFindingFilesTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginChangeResultRepositoryFindingFilesTransportKindNone:
+		value = u.None
+	case BeginChangeResultRepositoryFindingFilesTransportKindListed:
+		value = u.Listed
+	default:
+		return nil, fmt.Errorf("unexpected BeginChangeResultRepositoryFindingFilesTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // BeginMigrationChangeResultBoundaryMigrationTransport stores exactly one selected Goa OneOf branch.
 type BeginMigrationChangeResultBoundaryMigrationTransport struct {
 	kind         BeginMigrationChangeResultBoundaryMigrationTransportKind
@@ -42311,6 +42820,104 @@ func (u BeginMigrationChangeResultBriefNextActionTransport) MarshalJSON() ([]byt
 		value = u.Workspace
 	default:
 		return nil, fmt.Errorf("unexpected BeginMigrationChangeResultBriefNextActionTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// BeginMigrationChangeResultRepositoryFindingFilesTransport stores exactly one selected Goa OneOf branch.
+type BeginMigrationChangeResultRepositoryFindingFilesTransport struct {
+	kind   BeginMigrationChangeResultRepositoryFindingFilesTransportKind
+	None   *BeginMigrationChangeResultNoRepositoryFindingFilesTransport
+	Listed *BeginMigrationChangeResultRepositoryFindingFileSummaryTransport
+}
+
+// BeginMigrationChangeResultRepositoryFindingFilesTransportKind identifies the selected branch of BeginMigrationChangeResultRepositoryFindingFilesTransport.
+type BeginMigrationChangeResultRepositoryFindingFilesTransportKind string
+
+const (
+	BeginMigrationChangeResultRepositoryFindingFilesTransportKindNone   BeginMigrationChangeResultRepositoryFindingFilesTransportKind = "none"
+	BeginMigrationChangeResultRepositoryFindingFilesTransportKindListed BeginMigrationChangeResultRepositoryFindingFilesTransportKind = "listed"
+)
+
+// Kind returns the selected branch.
+func (u BeginMigrationChangeResultRepositoryFindingFilesTransport) Kind() BeginMigrationChangeResultRepositoryFindingFilesTransportKind {
+	return u.kind
+}
+
+// NewBeginMigrationChangeResultRepositoryFindingFilesTransportNone creates BeginMigrationChangeResultRepositoryFindingFilesTransport with its none branch selected.
+func NewBeginMigrationChangeResultRepositoryFindingFilesTransportNone(value *BeginMigrationChangeResultNoRepositoryFindingFilesTransport) BeginMigrationChangeResultRepositoryFindingFilesTransport {
+	return BeginMigrationChangeResultRepositoryFindingFilesTransport{kind: BeginMigrationChangeResultRepositoryFindingFilesTransportKindNone, None: value}
+}
+
+// AsNone returns the none branch when it is selected.
+func (u BeginMigrationChangeResultRepositoryFindingFilesTransport) AsNone() (_ *BeginMigrationChangeResultNoRepositoryFindingFilesTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultRepositoryFindingFilesTransportKindNone {
+		return
+	}
+	return u.None, true
+}
+
+// SetNone selects the none branch.
+func (u *BeginMigrationChangeResultRepositoryFindingFilesTransport) SetNone(value *BeginMigrationChangeResultNoRepositoryFindingFilesTransport) {
+	u.kind = BeginMigrationChangeResultRepositoryFindingFilesTransportKindNone
+	u.None = value
+}
+
+// NewBeginMigrationChangeResultRepositoryFindingFilesTransportListed creates BeginMigrationChangeResultRepositoryFindingFilesTransport with its listed branch selected.
+func NewBeginMigrationChangeResultRepositoryFindingFilesTransportListed(value *BeginMigrationChangeResultRepositoryFindingFileSummaryTransport) BeginMigrationChangeResultRepositoryFindingFilesTransport {
+	return BeginMigrationChangeResultRepositoryFindingFilesTransport{kind: BeginMigrationChangeResultRepositoryFindingFilesTransportKindListed, Listed: value}
+}
+
+// AsListed returns the listed branch when it is selected.
+func (u BeginMigrationChangeResultRepositoryFindingFilesTransport) AsListed() (_ *BeginMigrationChangeResultRepositoryFindingFileSummaryTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultRepositoryFindingFilesTransportKindListed {
+		return
+	}
+	return u.Listed, true
+}
+
+// SetListed selects the listed branch.
+func (u *BeginMigrationChangeResultRepositoryFindingFilesTransport) SetListed(value *BeginMigrationChangeResultRepositoryFindingFileSummaryTransport) {
+	u.kind = BeginMigrationChangeResultRepositoryFindingFilesTransportKindListed
+	u.Listed = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginMigrationChangeResultRepositoryFindingFilesTransport) Validate() error {
+	switch u.kind {
+	case BeginMigrationChangeResultRepositoryFindingFilesTransportKindNone:
+		if u.None == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryFindingFilesTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultRepositoryFindingFilesTransportKindListed:
+		if u.Listed == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultRepositoryFindingFilesTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginMigrationChangeResultRepositoryFindingFilesTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultRepositoryFindingFilesTransportKindNone), string(BeginMigrationChangeResultRepositoryFindingFilesTransportKindListed)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginMigrationChangeResultRepositoryFindingFilesTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginMigrationChangeResultRepositoryFindingFilesTransportKindNone:
+		value = u.None
+	case BeginMigrationChangeResultRepositoryFindingFilesTransportKindListed:
+		value = u.Listed
+	default:
+		return nil, fmt.Errorf("unexpected BeginMigrationChangeResultRepositoryFindingFilesTransport branch %q", u.kind)
 	}
 	return json.Marshal(struct {
 		Type  string `json:"type"`
@@ -45299,6 +45906,104 @@ func (u GetBriefResultBriefNextActionTransport) MarshalJSON() ([]byte, error) {
 		value = u.Workspace
 	default:
 		return nil, fmt.Errorf("unexpected GetBriefResultBriefNextActionTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// GetBriefResultRepositoryFindingFilesTransport stores exactly one selected Goa OneOf branch.
+type GetBriefResultRepositoryFindingFilesTransport struct {
+	kind   GetBriefResultRepositoryFindingFilesTransportKind
+	None   *GetBriefResultNoRepositoryFindingFilesTransport
+	Listed *GetBriefResultRepositoryFindingFileSummaryTransport
+}
+
+// GetBriefResultRepositoryFindingFilesTransportKind identifies the selected branch of GetBriefResultRepositoryFindingFilesTransport.
+type GetBriefResultRepositoryFindingFilesTransportKind string
+
+const (
+	GetBriefResultRepositoryFindingFilesTransportKindNone   GetBriefResultRepositoryFindingFilesTransportKind = "none"
+	GetBriefResultRepositoryFindingFilesTransportKindListed GetBriefResultRepositoryFindingFilesTransportKind = "listed"
+)
+
+// Kind returns the selected branch.
+func (u GetBriefResultRepositoryFindingFilesTransport) Kind() GetBriefResultRepositoryFindingFilesTransportKind {
+	return u.kind
+}
+
+// NewGetBriefResultRepositoryFindingFilesTransportNone creates GetBriefResultRepositoryFindingFilesTransport with its none branch selected.
+func NewGetBriefResultRepositoryFindingFilesTransportNone(value *GetBriefResultNoRepositoryFindingFilesTransport) GetBriefResultRepositoryFindingFilesTransport {
+	return GetBriefResultRepositoryFindingFilesTransport{kind: GetBriefResultRepositoryFindingFilesTransportKindNone, None: value}
+}
+
+// AsNone returns the none branch when it is selected.
+func (u GetBriefResultRepositoryFindingFilesTransport) AsNone() (_ *GetBriefResultNoRepositoryFindingFilesTransport, ok bool) {
+	if u.kind != GetBriefResultRepositoryFindingFilesTransportKindNone {
+		return
+	}
+	return u.None, true
+}
+
+// SetNone selects the none branch.
+func (u *GetBriefResultRepositoryFindingFilesTransport) SetNone(value *GetBriefResultNoRepositoryFindingFilesTransport) {
+	u.kind = GetBriefResultRepositoryFindingFilesTransportKindNone
+	u.None = value
+}
+
+// NewGetBriefResultRepositoryFindingFilesTransportListed creates GetBriefResultRepositoryFindingFilesTransport with its listed branch selected.
+func NewGetBriefResultRepositoryFindingFilesTransportListed(value *GetBriefResultRepositoryFindingFileSummaryTransport) GetBriefResultRepositoryFindingFilesTransport {
+	return GetBriefResultRepositoryFindingFilesTransport{kind: GetBriefResultRepositoryFindingFilesTransportKindListed, Listed: value}
+}
+
+// AsListed returns the listed branch when it is selected.
+func (u GetBriefResultRepositoryFindingFilesTransport) AsListed() (_ *GetBriefResultRepositoryFindingFileSummaryTransport, ok bool) {
+	if u.kind != GetBriefResultRepositoryFindingFilesTransportKindListed {
+		return
+	}
+	return u.Listed, true
+}
+
+// SetListed selects the listed branch.
+func (u *GetBriefResultRepositoryFindingFilesTransport) SetListed(value *GetBriefResultRepositoryFindingFileSummaryTransport) {
+	u.kind = GetBriefResultRepositoryFindingFilesTransportKindListed
+	u.Listed = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBriefResultRepositoryFindingFilesTransport) Validate() error {
+	switch u.kind {
+	case GetBriefResultRepositoryFindingFilesTransportKindNone:
+		if u.None == nil {
+			return goa.MissingFieldError("value", "GetBriefResultRepositoryFindingFilesTransport")
+		}
+		return nil
+	case GetBriefResultRepositoryFindingFilesTransportKindListed:
+		if u.Listed == nil {
+			return goa.MissingFieldError("value", "GetBriefResultRepositoryFindingFilesTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "GetBriefResultRepositoryFindingFilesTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultRepositoryFindingFilesTransportKindNone), string(GetBriefResultRepositoryFindingFilesTransportKindListed)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBriefResultRepositoryFindingFilesTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBriefResultRepositoryFindingFilesTransportKindNone:
+		value = u.None
+	case GetBriefResultRepositoryFindingFilesTransportKindListed:
+		value = u.Listed
+	default:
+		return nil, fmt.Errorf("unexpected GetBriefResultRepositoryFindingFilesTransport branch %q", u.kind)
 	}
 	return json.Marshal(struct {
 		Type  string `json:"type"`
@@ -69866,6 +70571,24 @@ func encodeNewServiceToListChangesResultNewServiceTransport(v *highbay.NewServic
 	return res
 }
 
+func encodeNoRepositoryFindingFilesToBeginChangeResultNoRepositoryFindingFilesTransport(v *highbay.NoRepositoryFindingFiles) *BeginChangeResultNoRepositoryFindingFilesTransport {
+	res := &BeginChangeResultNoRepositoryFindingFilesTransport{}
+
+	return res
+}
+
+func encodeNoRepositoryFindingFilesToBeginMigrationChangeResultNoRepositoryFindingFilesTransport(v *highbay.NoRepositoryFindingFiles) *BeginMigrationChangeResultNoRepositoryFindingFilesTransport {
+	res := &BeginMigrationChangeResultNoRepositoryFindingFilesTransport{}
+
+	return res
+}
+
+func encodeNoRepositoryFindingFilesToGetBriefResultNoRepositoryFindingFilesTransport(v *highbay.NoRepositoryFindingFiles) *GetBriefResultNoRepositoryFindingFilesTransport {
+	res := &GetBriefResultNoRepositoryFindingFilesTransport{}
+
+	return res
+}
+
 func encodeNoSavedBriefToGetSkepticAssignmentResultNoSavedBriefTransport(v *highbay.NoSavedBrief) *GetSkepticAssignmentResultNoSavedBriefTransport {
 	res := &GetSkepticAssignmentResultNoSavedBriefTransport{
 		ChangeID: &v.ChangeID,
@@ -73768,6 +74491,90 @@ func encodeRepositoryDocumentWindowToGetBriefResultRepositoryDocumentWindowTrans
 	return res
 }
 
+func encodeRepositoryFindingFileSummaryToBeginChangeResultRepositoryFindingFileSummaryTransport(v *highbay.RepositoryFindingFileSummary) *BeginChangeResultRepositoryFindingFileSummaryTransport {
+	res := &BeginChangeResultRepositoryFindingFileSummaryTransport{
+		Total: &v.Total,
+	}
+	selection := BeginChangeResultRepositoryFindingFileSelectionTransport(v.Selection)
+	res.Selection = &selection
+	res.Preview = make([]*BeginChangeResultRepositoryFindingPathTransport, len(v.Preview))
+	for i, val := range v.Preview {
+		if val == nil {
+			res.Preview[i] = nil
+			continue
+		}
+		res.Preview[i] = encodeRepositoryFindingPathToBeginChangeResultRepositoryFindingPathTransport(val)
+	}
+
+	return res
+}
+
+func encodeRepositoryFindingFileSummaryToBeginMigrationChangeResultRepositoryFindingFileSummaryTransport(v *highbay.RepositoryFindingFileSummary) *BeginMigrationChangeResultRepositoryFindingFileSummaryTransport {
+	res := &BeginMigrationChangeResultRepositoryFindingFileSummaryTransport{
+		Total: &v.Total,
+	}
+	selection := BeginMigrationChangeResultRepositoryFindingFileSelectionTransport(v.Selection)
+	res.Selection = &selection
+	res.Preview = make([]*BeginMigrationChangeResultRepositoryFindingPathTransport, len(v.Preview))
+	for i, val := range v.Preview {
+		if val == nil {
+			res.Preview[i] = nil
+			continue
+		}
+		res.Preview[i] = encodeRepositoryFindingPathToBeginMigrationChangeResultRepositoryFindingPathTransport(val)
+	}
+
+	return res
+}
+
+func encodeRepositoryFindingFileSummaryToGetBriefResultRepositoryFindingFileSummaryTransport(v *highbay.RepositoryFindingFileSummary) *GetBriefResultRepositoryFindingFileSummaryTransport {
+	res := &GetBriefResultRepositoryFindingFileSummaryTransport{
+		Total: &v.Total,
+	}
+	selection := GetBriefResultRepositoryFindingFileSelectionTransport(v.Selection)
+	res.Selection = &selection
+	res.Preview = make([]*GetBriefResultRepositoryFindingPathTransport, len(v.Preview))
+	for i, val := range v.Preview {
+		if val == nil {
+			res.Preview[i] = nil
+			continue
+		}
+		res.Preview[i] = encodeRepositoryFindingPathToGetBriefResultRepositoryFindingPathTransport(val)
+	}
+
+	return res
+}
+
+func encodeRepositoryFindingPathToBeginChangeResultRepositoryFindingPathTransport(v *highbay.RepositoryFindingPath) *BeginChangeResultRepositoryFindingPathTransport {
+	res := &BeginChangeResultRepositoryFindingPathTransport{
+		Regular: &v.Regular,
+	}
+	path := BeginChangeResultRepositoryFindingFilePathTransport(v.Path)
+	res.Path = &path
+
+	return res
+}
+
+func encodeRepositoryFindingPathToBeginMigrationChangeResultRepositoryFindingPathTransport(v *highbay.RepositoryFindingPath) *BeginMigrationChangeResultRepositoryFindingPathTransport {
+	res := &BeginMigrationChangeResultRepositoryFindingPathTransport{
+		Regular: &v.Regular,
+	}
+	path := BeginMigrationChangeResultRepositoryFindingFilePathTransport(v.Path)
+	res.Path = &path
+
+	return res
+}
+
+func encodeRepositoryFindingPathToGetBriefResultRepositoryFindingPathTransport(v *highbay.RepositoryFindingPath) *GetBriefResultRepositoryFindingPathTransport {
+	res := &GetBriefResultRepositoryFindingPathTransport{
+		Regular: &v.Regular,
+	}
+	path := GetBriefResultRepositoryFindingFilePathTransport(v.Path)
+	res.Path = &path
+
+	return res
+}
+
 func encodeRepositoryFindingToBeginChangeResultRepositoryFindingTransport(v *highbay.RepositoryFinding) *BeginChangeResultRepositoryFindingTransport {
 	res := &BeginChangeResultRepositoryFindingTransport{
 		Code:     &v.Code,
@@ -73775,6 +74582,28 @@ func encodeRepositoryFindingToBeginChangeResultRepositoryFindingTransport(v *hig
 		Title:    &v.Title,
 		Detail:   &v.Detail,
 	}
+	var filesValue BeginChangeResultRepositoryFindingFilesTransport
+	switch string(v.Files.Kind()) {
+	case "none":
+		actual, _ := v.Files.AsNone()
+		var obj *BeginChangeResultNoRepositoryFindingFilesTransport
+		if actual != nil {
+			obj = encodeNoRepositoryFindingFilesToBeginChangeResultNoRepositoryFindingFilesTransport(actual)
+		}
+		u := filesValue
+		u.SetNone((*BeginChangeResultNoRepositoryFindingFilesTransport)(obj))
+		filesValue = u
+	case "listed":
+		actual, _ := v.Files.AsListed()
+		var obj *BeginChangeResultRepositoryFindingFileSummaryTransport
+		if actual != nil {
+			obj = encodeRepositoryFindingFileSummaryToBeginChangeResultRepositoryFindingFileSummaryTransport(actual)
+		}
+		u := filesValue
+		u.SetListed((*BeginChangeResultRepositoryFindingFileSummaryTransport)(obj))
+		filesValue = u
+	}
+	res.Files = &filesValue
 
 	return res
 }
@@ -73786,6 +74615,28 @@ func encodeRepositoryFindingToBeginMigrationChangeResultRepositoryFindingTranspo
 		Title:    &v.Title,
 		Detail:   &v.Detail,
 	}
+	var filesValue BeginMigrationChangeResultRepositoryFindingFilesTransport
+	switch string(v.Files.Kind()) {
+	case "none":
+		actual, _ := v.Files.AsNone()
+		var obj *BeginMigrationChangeResultNoRepositoryFindingFilesTransport
+		if actual != nil {
+			obj = encodeNoRepositoryFindingFilesToBeginMigrationChangeResultNoRepositoryFindingFilesTransport(actual)
+		}
+		u := filesValue
+		u.SetNone((*BeginMigrationChangeResultNoRepositoryFindingFilesTransport)(obj))
+		filesValue = u
+	case "listed":
+		actual, _ := v.Files.AsListed()
+		var obj *BeginMigrationChangeResultRepositoryFindingFileSummaryTransport
+		if actual != nil {
+			obj = encodeRepositoryFindingFileSummaryToBeginMigrationChangeResultRepositoryFindingFileSummaryTransport(actual)
+		}
+		u := filesValue
+		u.SetListed((*BeginMigrationChangeResultRepositoryFindingFileSummaryTransport)(obj))
+		filesValue = u
+	}
+	res.Files = &filesValue
 
 	return res
 }
@@ -73797,6 +74648,28 @@ func encodeRepositoryFindingToGetBriefResultRepositoryFindingTransport(v *highba
 		Title:    &v.Title,
 		Detail:   &v.Detail,
 	}
+	var filesValue GetBriefResultRepositoryFindingFilesTransport
+	switch string(v.Files.Kind()) {
+	case "none":
+		actual, _ := v.Files.AsNone()
+		var obj *GetBriefResultNoRepositoryFindingFilesTransport
+		if actual != nil {
+			obj = encodeNoRepositoryFindingFilesToGetBriefResultNoRepositoryFindingFilesTransport(actual)
+		}
+		u := filesValue
+		u.SetNone((*GetBriefResultNoRepositoryFindingFilesTransport)(obj))
+		filesValue = u
+	case "listed":
+		actual, _ := v.Files.AsListed()
+		var obj *GetBriefResultRepositoryFindingFileSummaryTransport
+		if actual != nil {
+			obj = encodeRepositoryFindingFileSummaryToGetBriefResultRepositoryFindingFileSummaryTransport(actual)
+		}
+		u := filesValue
+		u.SetListed((*GetBriefResultRepositoryFindingFileSummaryTransport)(obj))
+		filesValue = u
+	}
+	res.Files = &filesValue
 
 	return res
 }

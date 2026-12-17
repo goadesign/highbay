@@ -483,6 +483,90 @@ rl.once("line", async (line) => {
 	})
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/workspace-file" {
+			if err := os.WriteFile(filepath.Join(repo, "go.work"), []byte("go 1.27\n\nuse .\n"), 0o600); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			links := []string{"add", "--", "go.work"}
+			for i := 1; i <= 6; i++ {
+				dir := fmt.Sprintf("link-%d", i)
+				if err := os.Mkdir(filepath.Join(repo, dir), 0o700); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+				name := filepath.Join(dir, "go.work")
+				if err := os.Symlink("../go.mod", filepath.Join(repo, name)); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+				links = append(links, name)
+			}
+			cmd := exec.CommandContext(r.Context(), "git", append([]string{"-C", repo}, links...)...)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			cmd = exec.CommandContext(r.Context(), "git", "-C", repo, "commit", "-m", "Add Go workspace")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			if err := os.WriteFile(filepath.Join(repo, "go.work"), []byte("go 1.27\n\n// Local copy\nuse .\n"), 0o600); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/untrack-workspace-file" {
+			paths := []string{"-C", repo, "rm", "--cached", "--", "go.work"}
+			if r.URL.Query().Get("only") == "links" {
+				paths = []string{"-C", repo, "rm", "--cached", "--"}
+				for i := 1; i <= 6; i++ {
+					paths = append(paths, fmt.Sprintf("link-%d/go.work", i))
+				}
+			}
+			cmd := exec.CommandContext(r.Context(), "git", paths...)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			cmd = exec.CommandContext(r.Context(), "git", "-C", repo, "commit", "-m", "Keep Go workspace local")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/unreadable-source" {
+			args := []string{"-C", repo, "add", "--", "a-broken.go", "z-linked.go"}
+			if r.URL.Query().Get("fixed") == "true" {
+				args[2] = "rm"
+			} else {
+				if err := os.WriteFile(filepath.Join(repo, "a-broken.go"), []byte("broken package declaration\n"), 0o600); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+				if err := os.Symlink("go.mod", filepath.Join(repo, "z-linked.go")); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+			}
+			cmd := exec.CommandContext(r.Context(), "git", args...)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			cmd = exec.CommandContext(r.Context(), "git", "-C", repo, "commit", "-m", "Change unreadable sources")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/finish-baseline" {
 			if err := os.WriteFile(modeFile, []byte("fail\n"), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)

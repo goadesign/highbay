@@ -53,7 +53,7 @@ func TestViewsPageOpensServiceImportFile(t *testing.T) {
 		"refundsPath": refundsPath, "quotePath": quotePath, "refunds": refunds, "quote": quote, "rates": rates,
 	}, `
 const page = await openPage(origin, { link: input.link });
-const row = (path) => page.$$(".service-import-file-list .ui-link-button")
+const row = (path) => page.$$(".adoption-service button")
   .find((button) => button.textContent.trim() === path);
 // A browser focuses a button when it is clicked; jsdom's click does not.
 const open = (element) => { element.focus(); element.click(); };

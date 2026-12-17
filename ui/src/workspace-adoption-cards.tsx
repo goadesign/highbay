@@ -3,6 +3,7 @@
 import React from "react";
 import { BriefView } from "./features/brief/brief-view";
 import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
+import { RepositoryFindingFiles } from "./features/project/repository-finding-files";
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
@@ -27,6 +28,7 @@ import type { DesignNoteDraft } from "./workspace-route";
 export interface AdoptionCardsOptions {
   hideServiceNotice?: boolean;
   requestSaved?: boolean;
+  hasUnsavedRequest?: boolean;
   inFeatureBrief?: boolean;
   placement?: "above" | "below";
 }
@@ -39,6 +41,7 @@ export interface WorkspaceAdoptionCardsProps {
   roles: readonly TeamRoleState[];
   roleAttention: RoleAttentionMap;
   adoption: AdoptionController;
+  request: Transport;
   disabled: boolean;
   primaryBaselineAction: boolean;
   options?: AdoptionCardsOptions;
@@ -53,7 +56,7 @@ export interface WorkspaceAdoptionCardsProps {
   onRetryArchitect?: (featureChangeID: string) => void;
   onOpenTerminal: (role: TeamRoleState) => void;
   onNavigate: (address: WorkspaceAddress) => void;
-  onRefresh: () => void;
+  onRefresh: () => Promise<boolean>;
 }
 
 function workerAttentionTerminal(
@@ -85,6 +88,7 @@ export function WorkspaceAdoptionCards({
   roles,
   roleAttention,
   adoption,
+  request,
   disabled,
   primaryBaselineAction,
   options,
@@ -111,6 +115,8 @@ export function WorkspaceAdoptionCards({
       migrationReviewInBrief || (migration.state === "ready" && migration.migration_commit === undefined)));
   if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel) return null;
   const repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal);
+  const evidence = adoption.state.evidence;
+  const selectedFindingFile = evidence?.kind === "repository_file" ? evidence.read.selected : undefined;
   const cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal);
   const serviceCheckCommit = workspaceAdoption?.repository.commit;
   const serviceCheckBrief = workspaceAdoption !== undefined && hasServiceCheck(workspaceAdoption) &&
@@ -215,14 +221,27 @@ export function WorkspaceAdoptionCards({
           primaryBaselineAction={primaryBaselineAction}
           hideServiceNotice={options?.hideServiceNotice}
           requestSaved={options?.requestSaved}
+          hasUnsavedRequest={options?.hasUnsavedRequest}
           serviceCheckAction={homeServiceAction}
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
           placement={options?.placement}
+          inFeatureBrief={options?.inFeatureBrief}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onStartRepair={(commit) => void adoption.startTestRepair(commit)}
           onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
           onOpenBaselineOutput={adoption.openBaselineOutput}
-          onRefresh={onRefresh}
+          onRefresh={adoption.recheckRepositoryFindings}
+          renderFindingFiles={(files) => (
+            <RepositoryFindingFiles
+              key={`${adoption.state.findingRecheck}:${files.selection}`}
+              files={files}
+              selected={selectedFindingFile?.selection === files.selection ? selectedFindingFile.path : undefined}
+              request={request}
+              disabled={disabled}
+              onOpen={(selected) => void adoption.openRepositoryFindingFile(selected)}
+              onRecheck={() => void adoption.recheckRepositoryFindings()}
+            />
+          )}
         />
       ) : null}
     </>
@@ -264,7 +283,7 @@ export interface WorkspaceBriefStageProps {
   onSendNote: () => void;
   onOpenTerminal: (role: TeamRoleState) => void;
   onNavigate: (address: WorkspaceAddress) => void;
-  onRefresh: () => void;
+  onRefresh: () => Promise<boolean>;
   request: Transport;
 }
 
@@ -317,6 +336,7 @@ export function WorkspaceBriefStage({
         roles={team.roles}
         roleAttention={roleAttention}
         adoption={adoption}
+        request={request}
         disabled={disabled}
         primaryBaselineAction={!canStartSaved}
         options={{

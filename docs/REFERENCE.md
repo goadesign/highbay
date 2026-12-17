@@ -1090,6 +1090,8 @@ all act for that owner.
 | [`run_baseline_check`](#run_baseline_check) | ✓ |  | | | | | HTTP |
 | [`get_baseline_test_failures`](#get_baseline_test_failures) | ✓ |  | | | | | HTTP |
 | [`get_baseline_test_source`](#get_baseline_test_source) | ✓ |  | | | | | HTTP |
+| [`list_repository_finding_files`](#list_repository_finding_files) | ✓ |  | | | | | HTTP |
+| [`get_repository_finding_file`](#get_repository_finding_file) | ✓ |  | | | | | HTTP |
 | [`list_service_import_files`](#list_service_import_files) | ✓ |  | | | | | HTTP |
 | [`get_service_import_file`](#get_service_import_file) | ✓ |  | | | | | HTTP |
 | [`start_test_repair`](#start_test_repair) | ✓ |  | | | | | HTTP |
@@ -1372,6 +1374,38 @@ ambiguous, or outside the checked source, it has no mark. A historical check
 that has no saved module location returns an empty file list. Its saved
 output remains available. An unknown check or failure returns `not_found`
 (`404`). An unreadable checked commit returns `unavailable` (`503`).
+
+#### `list_repository_finding_files`
+
+The project owner passes a finding's `files.value.selection` from the workspace
+overview to `GET /workspace/adoption/repository-findings/files`. A finding with
+`files.type` equal to `listed` also includes the first five paths or fewer and the
+total. The response lists up to 40 paths in the same order as the preview. Each
+row contains `path` and `regular`. Discover shows non-regular paths as text and
+offers to open regular files. Pass `next_cursor` as `cursor` with the same
+selection to continue. Paths are relative
+to the Git root for a committed inspection or to the selected folder before its
+first commit.
+
+A changed finding or source returns `conflict` (`409`). Select **Check again**
+to get the current finding. An invalid cursor returns `unprocessable` (`422`).
+A scan Highbay could not complete because of an operational error returns
+`unavailable` (`503`).
+
+#### `get_repository_finding_file`
+
+The project owner sends the same selection and a path from its preview or list
+to `GET /workspace/adoption/repository-findings/file`. Highbay reads the exact
+commit named by a committed finding. For example, when `backend/` is the selected
+module, the root `go.work` and `backend/go.work` open as distinct files. Before
+the first commit, Highbay opens the current regular file under the selected
+folder. The result identifies the source and includes its full text, or the
+reason Highbay omitted it when it exceeds 1 MiB or is not UTF-8 text.
+
+A changed selection returns `conflict` (`409`). A non-regular path or a path
+outside the finding returns `not_found` (`404`). An invalid path returns
+`unprocessable` (`422`). A file Highbay cannot safely read returns `unavailable`
+(`503`).
 
 #### `list_service_import_files`
 

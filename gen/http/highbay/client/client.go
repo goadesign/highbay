@@ -220,6 +220,14 @@ type Client struct {
 	// get_baseline_test_source endpoint.
 	GetBaselineTestSourceDoer goahttp.Doer
 
+	// ListRepositoryFindingFiles Doer is the HTTP client used to make requests to
+	// the list_repository_finding_files endpoint.
+	ListRepositoryFindingFilesDoer goahttp.Doer
+
+	// GetRepositoryFindingFile Doer is the HTTP client used to make requests to
+	// the get_repository_finding_file endpoint.
+	GetRepositoryFindingFileDoer goahttp.Doer
+
 	// ListServiceImportFiles Doer is the HTTP client used to make requests to the
 	// list_service_import_files endpoint.
 	ListServiceImportFilesDoer goahttp.Doer
@@ -593,6 +601,8 @@ func NewClient(
 		RunBaselineCheckDoer:            doer,
 		GetBaselineTestFailuresDoer:     doer,
 		GetBaselineTestSourceDoer:       doer,
+		ListRepositoryFindingFilesDoer:  doer,
+		GetRepositoryFindingFileDoer:    doer,
 		ListServiceImportFilesDoer:      doer,
 		GetServiceImportFileDoer:        doer,
 		GetWorkspaceDoer:                doer,
@@ -1816,6 +1826,54 @@ func (c *Client) GetBaselineTestSource() goa.Endpoint {
 		resp, err := c.GetBaselineTestSourceDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "get_baseline_test_source", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListRepositoryFindingFiles returns an endpoint that makes HTTP requests to
+// the highbay service list_repository_finding_files server.
+func (c *Client) ListRepositoryFindingFiles() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListRepositoryFindingFilesRequest(c.encoder)
+		decodeResponse = DecodeListRepositoryFindingFilesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListRepositoryFindingFilesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListRepositoryFindingFilesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "list_repository_finding_files", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetRepositoryFindingFile returns an endpoint that makes HTTP requests to the
+// highbay service get_repository_finding_file server.
+func (c *Client) GetRepositoryFindingFile() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetRepositoryFindingFileRequest(c.encoder)
+		decodeResponse = DecodeGetRepositoryFindingFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetRepositoryFindingFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetRepositoryFindingFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_repository_finding_file", err)
 		}
 		return decodeResponse(resp)
 	}

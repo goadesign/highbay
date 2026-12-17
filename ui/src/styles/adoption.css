@@ -535,37 +535,46 @@
   }
 }
 
-/* Files a check's service boundary findings name, and one opened beside the decision. */
-.service-import-files {
+/* Files a repository or service boundary finding names. */
+.adoption-file-group {
   display: grid;
   gap: var(--s2);
   min-inline-size: 0;
 }
 
-.service-import-file-list {
+.adoption-file-list {
   display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.service-import-file-list li {
+.adoption-file-list li {
   border-block-start: 1px solid var(--border);
 }
 
-.service-import-file-list code {
+.adoption-file-list code {
   padding: 0;
   background: transparent;
   color: inherit;
 }
 
+.adoption-path-only {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s2);
+  padding-block: var(--s2);
+  overflow-wrap: anywhere;
+}
+
 /* The file open beside the review stays marked in the list. */
-.service-import-file-list .ui-link-button[aria-current] {
+.adoption-file-list .ui-link-button[aria-current] {
   padding-inline: var(--s2);
   background: var(--accent-soft);
 }
 
-.service-import-file-list .ui-link-button {
+.adoption-file-list .ui-link-button {
   min-inline-size: 0;
   max-inline-size: 100%;
   padding-block: var(--s2);
@@ -625,4 +634,37 @@
   margin: 0;
   color: var(--muted);
   font-size: 14px;
+}
+
+/* Repository blockers take the place of the request form: what to change, the
+   scan's exact evidence under it, and one Check again. */
+.adoption-blockers {
+  display: grid;
+  gap: var(--s3);
+  margin-block-end: var(--s5);
+}
+
+.adoption-blocker-list {
+  display: grid;
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adoption-blocker-list h3 {
+  margin: 0 0 var(--s1);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.adoption-blocker-evidence {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.adoption-blocker-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
 }

@@ -4,6 +4,7 @@ import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSele
 import { BaselineOutputPane } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
 import { RepairFilePane } from "./features/project/repair-file-pane";
+import { RepositoryFindingFilePane } from "./features/project/repository-finding-files";
 import { RepairDiffDialog } from "./features/project/test-repair-panel";
 import { WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice } from "./features/project/session-view";
@@ -264,6 +265,16 @@ export function WorkspaceOverlays({
           onClose={adoption.closeEvidence}
           onReopen={adoption.reopenRepairReview}
           onOpenSavedDiff={() => adoption.openRepairDiff(evidence.file.selected.repair_id)}
+        />
+      ) : null}
+      {evidence?.kind === "repository_file" ? (
+        <RepositoryFindingFilePane
+          key={JSON.stringify(evidence.read.selected)}
+          read={evidence.read}
+          disabled={disabled}
+          onClose={adoption.closeEvidence}
+          onRetry={() => void adoption.openRepositoryFindingFile(evidence.read.selected)}
+          onRecheck={() => void adoption.recheckRepositoryFindings()}
         />
       ) : null}
       <RepairDiffDialog

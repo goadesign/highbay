@@ -4,9 +4,11 @@ import type { BaselineOutputState } from "./domain/adoption";
 import type { CleanupStoryReportState } from "./domain/migration";
 import type { RepairDiffState, RepairFileState } from "./domain/test-repair";
 import type { Outcome } from "./transport";
-import type { GetTestRepairFileRequest, Operations, TestRepair } from "./types";
+import type {
+  BaselineTestFailure, GetRepositoryFindingFileRequest, GetTestRepairFileRequest, Operations,
+  RepositoryFindingFile, TestRepair, WorkspaceAdoption,
+} from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
-import type { BaselineTestFailure } from "./types";
 
 export interface AdoptionControllerHost {
   request: WorkspaceRequest;
@@ -31,10 +33,20 @@ function actionState<Step>(): ActionState<Step> {
 export type WorkingCopySelection =
   Pick<Operations["list_build_working_copy_files"]["request"], "target_id" | "review_id"> & { lastCheckPath?: string };
 
-// Evidence is the one item open beside the work: check output or files from
-// a service import finding, checked repair, or Builder working-copy review.
+// RepositoryFindingRead follows the selected path while the server checks
+// that the current finding still identifies that file and version.
+export type RepositoryFindingRead = { selected: GetRepositoryFindingFileRequest } & (
+  | { status: "loading" }
+  | { status: "ready"; file: RepositoryFindingFile }
+  | { status: "stale" }
+  | { status: "unavailable"; message: string }
+);
+
+// Evidence is the one item open beside the work: check output or a file from
+// a finding, checked repair, or Builder working-copy review.
 export type Evidence =
   | { kind: "output"; output: BaselineOutputState }
+  | { kind: "repository_file"; read: RepositoryFindingRead }
   | { kind: "import_file"; opID: string; path: string }
   | { kind: "repair_file"; file: RepairFileState }
   | { kind: "working_copy"; review: WorkingCopySelection };
@@ -90,6 +102,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     confirmedRepairKey: null as string | null,
     cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
     confirmedCleanupKey: null as string | null,
+    findingRecheck: 0,
     evidence: null as Evidence | null,
     diff: emptyDiff(),
     storyReport: emptyStoryReport(),
@@ -104,6 +117,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     state.confirmedRepairKey = null;
     state.cleanup = actionState();
     state.confirmedCleanupKey = null;
+    state.findingRecheck = 0;
     state.diff = emptyDiff();
     state.storyReport = emptyStoryReport();
   }
@@ -117,7 +131,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     host.render();
   }
 
-  // clearEvidence also cancels a source read inside the discarded output.
+  // clearEvidence cancels a source read in the discarded pane.
   function clearEvidence() {
     evidenceSeq += 1;
     sourceRead?.abort();
@@ -277,6 +291,45 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     if (host.canAct()) showEvidence({ kind: "working_copy", review });
   }
 
+  // openRepositoryFindingFile shows the file only from the version the server
+  // can still authorize. A newer selection discards the old reply.
+  async function openRepositoryFindingFile(selected: GetRepositoryFindingFileRequest) {
+    if (!host.canAct()) return;
+    showEvidence({ kind: "repository_file", read: { selected, status: "loading" } });
+    const seq = evidenceSeq;
+    const controller = new AbortController();
+    sourceRead = controller;
+    const result = await host.request("get_repository_finding_file", selected, controller.signal);
+    if (controller.signal.aborted || seq !== evidenceSeq) return;
+    sourceRead = undefined;
+    state.evidence = { kind: "repository_file", read: result.ok
+      ? { selected, status: "ready", file: result.result }
+      : result.status === 409 || result.status === 404
+        ? { selected, status: "stale" }
+        : { selected, status: "unavailable", message: result.message } };
+    host.render();
+  }
+
+  // reconcileRepositoryFindings clears the file when a newer scan replaces
+  // its finding. The workspace renders after accepting that scan.
+  function reconcileRepositoryFindings(adoption: WorkspaceAdoption | undefined) {
+    const evidence = state.evidence;
+    if (evidence?.kind !== "repository_file") return;
+    const { selection } = evidence.read.selected;
+    if (adoption?.repository.findings.some(({ files }) =>
+      files.type === "listed" && files.value.selection === selection)) return;
+    clearEvidence();
+  }
+
+  // recheckRepositoryFindings drops reads and pages from the prior check,
+  // including a local file whose path still appears after rescanning.
+  function recheckRepositoryFindings(): Promise<boolean> {
+    state.findingRecheck += 1;
+    if (state.evidence?.kind === "repository_file") closeEvidence();
+    else host.render();
+    return host.refresh();
+  }
+
   // openRepairFile requests the selected file against the exact checked commit.
   // A newer selection or workspace refresh can invalidate the request before it returns.
   async function openRepairFile(selected: GetTestRepairFileRequest) {
@@ -312,6 +365,15 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   async function reopenRepairReview() {
     const seq = evidenceSeq;
     if (await host.refresh() && seq === evidenceSeq) closeEvidence();
+  }
+
+  // reconcileWorkspace keeps the side pane on evidence the latest workspace
+  // still owns. The caller renders after accepting the workspace.
+  function reconcileWorkspace(adoption: WorkspaceAdoption | undefined, repair: TestRepair | undefined) {
+    const reason = repair?.reason;
+    followStartingChecks(adoption?.baseline?.op_id, reason?.type === "failed_baseline" ? reason.value.op_id : undefined);
+    reconcileRepositoryFindings(adoption);
+    reconcileRepairReview(repair);
   }
 
   // followAddress closes the side place when the workspace moves to another
@@ -532,6 +594,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     isOutputOpen,
     openImportFile,
     openImportPath,
+    openRepositoryFindingFile,
+    reconcileWorkspace,
+    recheckRepositoryFindings,
     openRepairFile,
     openWorkingCopyFiles,
     reconcileRepairReview,

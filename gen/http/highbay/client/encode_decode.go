@@ -7488,6 +7488,315 @@ func DecodeGetBaselineTestSourceResponse(decoder func(*http.Response) goahttp.De
 	}
 }
 
+// BuildListRepositoryFindingFilesRequest instantiates a HTTP request object
+// with method and path set to call the "highbay" service
+// "list_repository_finding_files" endpoint
+func (c *Client) BuildListRepositoryFindingFilesRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListRepositoryFindingFilesHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "list_repository_finding_files", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListRepositoryFindingFilesRequest returns an encoder for requests sent
+// to the highbay list_repository_finding_files server.
+func EncodeListRepositoryFindingFilesRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ListRepositoryFindingFilesPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "list_repository_finding_files", "*highbay.ListRepositoryFindingFilesPayload", v)
+		}
+		values := req.URL.Query()
+		values.Add("selection", string(p.Selection))
+		if p.Cursor != nil {
+			values.Add("cursor", *p.Cursor)
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeListRepositoryFindingFilesResponse returns a decoder for responses
+// returned by the highbay list_repository_finding_files endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeListRepositoryFindingFilesResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeListRepositoryFindingFilesResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_repository_finding_files", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "list_repository_finding_files", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListRepositoryFindingFilesResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_repository_finding_files", err)
+			}
+			err = ValidateListRepositoryFindingFilesResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_repository_finding_files", err)
+			}
+			res := NewListRepositoryFindingFilesRepositoryFindingFilePageOK(&body)
+			return res, nil
+		case http.StatusConflict:
+			var (
+				body ListRepositoryFindingFilesConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_repository_finding_files", err)
+			}
+			err = ValidateListRepositoryFindingFilesConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_repository_finding_files", err)
+			}
+			return nil, NewListRepositoryFindingFilesConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body ListRepositoryFindingFilesUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_repository_finding_files", err)
+			}
+			err = ValidateListRepositoryFindingFilesUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_repository_finding_files", err)
+			}
+			return nil, NewListRepositoryFindingFilesUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListRepositoryFindingFilesUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_repository_finding_files", err)
+			}
+			err = ValidateListRepositoryFindingFilesUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_repository_finding_files", err)
+			}
+			return nil, NewListRepositoryFindingFilesUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ListRepositoryFindingFilesForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_repository_finding_files", err)
+			}
+			err = ValidateListRepositoryFindingFilesForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_repository_finding_files", err)
+			}
+			return nil, NewListRepositoryFindingFilesForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_repository_finding_files", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "list_repository_finding_files", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetRepositoryFindingFileRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "get_repository_finding_file" endpoint
+func (c *Client) BuildGetRepositoryFindingFileRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetRepositoryFindingFileHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_repository_finding_file", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetRepositoryFindingFileRequest returns an encoder for requests sent
+// to the highbay get_repository_finding_file server.
+func EncodeGetRepositoryFindingFileRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetRepositoryFindingFilePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_repository_finding_file", "*highbay.GetRepositoryFindingFilePayload", v)
+		}
+		values := req.URL.Query()
+		values.Add("selection", string(p.Selection))
+		values.Add("path", string(p.Path))
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetRepositoryFindingFileResponse returns a decoder for responses
+// returned by the highbay get_repository_finding_file endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeGetRepositoryFindingFileResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetRepositoryFindingFileResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_finding_file", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_repository_finding_file", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetRepositoryFindingFileResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_finding_file", err)
+			}
+			err = ValidateGetRepositoryFindingFileResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_finding_file", err)
+			}
+			res := NewGetRepositoryFindingFileRepositoryFindingFileOK(&body)
+			return res, nil
+		case http.StatusConflict:
+			var (
+				body GetRepositoryFindingFileConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_finding_file", err)
+			}
+			err = ValidateGetRepositoryFindingFileConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_finding_file", err)
+			}
+			return nil, NewGetRepositoryFindingFileConflict(&body)
+		case http.StatusNotFound:
+			var (
+				body GetRepositoryFindingFileNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_finding_file", err)
+			}
+			err = ValidateGetRepositoryFindingFileNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_finding_file", err)
+			}
+			return nil, NewGetRepositoryFindingFileNotFound(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body GetRepositoryFindingFileUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_finding_file", err)
+			}
+			err = ValidateGetRepositoryFindingFileUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_finding_file", err)
+			}
+			return nil, NewGetRepositoryFindingFileUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetRepositoryFindingFileUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_finding_file", err)
+			}
+			err = ValidateGetRepositoryFindingFileUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_finding_file", err)
+			}
+			return nil, NewGetRepositoryFindingFileUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body GetRepositoryFindingFileForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_finding_file", err)
+			}
+			err = ValidateGetRepositoryFindingFileForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_finding_file", err)
+			}
+			return nil, NewGetRepositoryFindingFileForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_finding_file", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_repository_finding_file", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListServiceImportFilesRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service
 // "list_service_import_files" endpoint
@@ -21427,6 +21736,27 @@ func unmarshalBaselineSourceLocationResponseBodyToHighbayBaselineSourceLocation(
 	return res
 }
 
+// unmarshalRepositoryFindingPathResponseBodyToHighbayRepositoryFindingPath
+// builds a value of type *highbay.RepositoryFindingPath from a value of type
+// *RepositoryFindingPathResponseBody.
+func unmarshalRepositoryFindingPathResponseBodyToHighbayRepositoryFindingPath(v *RepositoryFindingPathResponseBody) *highbay.RepositoryFindingPath {
+	res := &highbay.RepositoryFindingPath{
+		Path:    highbay.RepositoryFindingFilePath(*v.Path),
+		Regular: *v.Regular,
+	}
+
+	return res
+}
+
+// unmarshalCurrentLocalFileResponseBodyToHighbayCurrentLocalFile builds a
+// value of type *highbay.CurrentLocalFile from a value of type
+// *CurrentLocalFileResponseBody.
+func unmarshalCurrentLocalFileResponseBodyToHighbayCurrentLocalFile(v *CurrentLocalFileResponseBody) *highbay.CurrentLocalFile {
+	res := &highbay.CurrentLocalFile{}
+
+	return res
+}
+
 // unmarshalServiceImportFileGroupResponseBodyToHighbayServiceImportFileGroup
 // builds a value of type *highbay.ServiceImportFileGroup from a value of type
 // *ServiceImportFileGroupResponseBody.
@@ -23008,6 +23338,55 @@ func unmarshalRepositoryFindingResponseBodyToHighbayRepositoryFinding(v *Reposit
 		Severity: *v.Severity,
 		Title:    *v.Title,
 		Detail:   *v.Detail,
+	}
+	switch string(v.Files.Kind()) {
+	case "none":
+		actual, _ := v.Files.AsNone()
+		var obj *highbay.NoRepositoryFindingFiles
+		if actual != nil {
+			obj = unmarshalNoRepositoryFindingFilesResponseBodyToHighbayNoRepositoryFindingFiles(actual)
+		}
+		u := res.Files
+		u.SetNone((*highbay.NoRepositoryFindingFiles)(obj))
+		res.Files = u
+	case "listed":
+		actual, _ := v.Files.AsListed()
+		var obj *highbay.RepositoryFindingFileSummary
+		if actual != nil {
+			obj = unmarshalRepositoryFindingFileSummaryResponseBodyToHighbayRepositoryFindingFileSummary(actual)
+		}
+		u := res.Files
+		u.SetListed((*highbay.RepositoryFindingFileSummary)(obj))
+		res.Files = u
+	}
+
+	return res
+}
+
+// unmarshalNoRepositoryFindingFilesResponseBodyToHighbayNoRepositoryFindingFiles
+// builds a value of type *highbay.NoRepositoryFindingFiles from a value of
+// type *NoRepositoryFindingFilesResponseBody.
+func unmarshalNoRepositoryFindingFilesResponseBodyToHighbayNoRepositoryFindingFiles(v *NoRepositoryFindingFilesResponseBody) *highbay.NoRepositoryFindingFiles {
+	res := &highbay.NoRepositoryFindingFiles{}
+
+	return res
+}
+
+// unmarshalRepositoryFindingFileSummaryResponseBodyToHighbayRepositoryFindingFileSummary
+// builds a value of type *highbay.RepositoryFindingFileSummary from a value of
+// type *RepositoryFindingFileSummaryResponseBody.
+func unmarshalRepositoryFindingFileSummaryResponseBodyToHighbayRepositoryFindingFileSummary(v *RepositoryFindingFileSummaryResponseBody) *highbay.RepositoryFindingFileSummary {
+	res := &highbay.RepositoryFindingFileSummary{
+		Selection: highbay.RepositoryFindingFileSelection(*v.Selection),
+		Total:     *v.Total,
+	}
+	res.Preview = make([]*highbay.RepositoryFindingPath, len(v.Preview))
+	for i, val := range v.Preview {
+		if val == nil {
+			res.Preview[i] = nil
+			continue
+		}
+		res.Preview[i] = unmarshalRepositoryFindingPathResponseBodyToHighbayRepositoryFindingPath(val)
 	}
 
 	return res

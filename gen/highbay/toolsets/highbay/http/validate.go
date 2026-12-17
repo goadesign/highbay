@@ -7592,6 +7592,77 @@ func ValidateRepositoryDocumentWindowTransport(body *RepositoryDocumentWindowTra
 	return
 }
 
+// ValidateRepositoryFindingFilePathTransport runs the validations defined on RepositoryFindingFilePathTransport.
+func ValidateRepositoryFindingFilePathTransport(body RepositoryFindingFilePathTransport) (err error) {
+	if utf8.RuneCountInString(string(body)) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(body), utf8.RuneCountInString(string(body)), 1, true))
+	}
+	if utf8.RuneCountInString(string(body)) > 4096 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(body), utf8.RuneCountInString(string(body)), 4096, false))
+	}
+	return
+}
+
+// ValidateRepositoryFindingFileSelectionTransport runs the validations defined on RepositoryFindingFileSelectionTransport.
+func ValidateRepositoryFindingFileSelectionTransport(body RepositoryFindingFileSelectionTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(body), "^[0-9a-f]{64}$"))
+	return
+}
+
+// ValidateRepositoryFindingFileSummaryTransport runs the validations defined on RepositoryFindingFileSummaryTransport.
+func ValidateRepositoryFindingFileSummaryTransport(body *RepositoryFindingFileSummaryTransport) (err error) {
+	if body.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if body.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if body.Preview == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preview", "body"))
+	}
+	if body.Selection != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.selection", string(*body.Selection), "^[0-9a-f]{64}$"))
+	}
+	if body.Total != nil {
+		if *body.Total < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *body.Total, 1, true))
+		}
+	}
+	if len(body.Preview) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview", body.Preview, len(body.Preview), 1, true))
+	}
+	if len(body.Preview) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview", body.Preview, len(body.Preview), 5, false))
+	}
+	for _, e := range body.Preview {
+		if e != nil {
+			if err2 := ValidateRepositoryFindingPathTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateRepositoryFindingPathTransport runs the validations defined on RepositoryFindingPathTransport.
+func ValidateRepositoryFindingPathTransport(body *RepositoryFindingPathTransport) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Regular == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("regular", "body"))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(string(*body.Path)) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*body.Path), utf8.RuneCountInString(string(*body.Path)), 1, true))
+		}
+		if utf8.RuneCountInString(string(*body.Path)) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*body.Path), utf8.RuneCountInString(string(*body.Path)), 4096, false))
+		}
+	}
+	return
+}
+
 // ValidateRepositoryFindingTransport runs the validations defined on RepositoryFindingTransport.
 func ValidateRepositoryFindingTransport(body *RepositoryFindingTransport) (err error) {
 	if body.Code == nil {
@@ -7606,6 +7677,9 @@ func ValidateRepositoryFindingTransport(body *RepositoryFindingTransport) (err e
 	if body.Detail == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
 	}
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
 	if body.Code != nil {
 		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete" || *body.Code == "dependency_resolution") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
@@ -7615,6 +7689,23 @@ func ValidateRepositoryFindingTransport(body *RepositoryFindingTransport) (err e
 		if !(*body.Severity == "blocker" || *body.Severity == "warning" || *body.Severity == "info") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.severity", *body.Severity, []any{"blocker", "warning", "info"}))
 		}
+	}
+	if body.Files != nil {
+
+		if err2 := body.Files.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Files.Kind()) {
+			case "listed":
+				actual, _ := body.Files.AsListed()
+				if actual != nil {
+					if err2 := ValidateRepositoryFindingFileSummaryTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }

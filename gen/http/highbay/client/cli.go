@@ -1607,6 +1607,78 @@ func BuildGetBaselineTestSourcePayload(highbayGetBaselineTestSourceOpID *string,
 	return v, nil
 }
 
+// BuildListRepositoryFindingFilesPayload builds the payload for the highbay
+// list_repository_finding_files endpoint from CLI flags.
+func BuildListRepositoryFindingFilesPayload(highbayListRepositoryFindingFilesSelection *string, highbayListRepositoryFindingFilesCursor *string) (*highbay.ListRepositoryFindingFilesPayload, error) {
+	var err error
+	var selection string
+	{
+		if highbayListRepositoryFindingFilesSelection == nil {
+			return nil, fmt.Errorf("missing required flag --selection")
+		}
+		selection = *highbayListRepositoryFindingFilesSelection
+		err = goa.MergeErrors(err, goa.ValidatePattern("selection", selection, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cursor *string
+	{
+		if highbayListRepositoryFindingFilesCursor != nil {
+			cursor = highbayListRepositoryFindingFilesCursor
+			if utf8.RuneCountInString(*highbayListRepositoryFindingFilesCursor) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *highbayListRepositoryFindingFilesCursor, utf8.RuneCountInString(*highbayListRepositoryFindingFilesCursor), 512, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &highbay.ListRepositoryFindingFilesPayload{}
+	v.Selection = highbay.RepositoryFindingFileSelection(selection)
+	v.Cursor = cursor
+
+	return v, nil
+}
+
+// BuildGetRepositoryFindingFilePayload builds the payload for the highbay
+// get_repository_finding_file endpoint from CLI flags.
+func BuildGetRepositoryFindingFilePayload(highbayGetRepositoryFindingFileSelection *string, highbayGetRepositoryFindingFilePath *string) (*highbay.GetRepositoryFindingFilePayload, error) {
+	var err error
+	var selection string
+	{
+		if highbayGetRepositoryFindingFileSelection == nil {
+			return nil, fmt.Errorf("missing required flag --selection")
+		}
+		selection = *highbayGetRepositoryFindingFileSelection
+		err = goa.MergeErrors(err, goa.ValidatePattern("selection", selection, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var path string
+	{
+		if highbayGetRepositoryFindingFilePath == nil {
+			return nil, fmt.Errorf("missing required flag --path")
+		}
+		path = *highbayGetRepositoryFindingFilePath
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetRepositoryFindingFilePayload{}
+	v.Selection = highbay.RepositoryFindingFileSelection(selection)
+	v.Path = highbay.RepositoryFindingFilePath(path)
+
+	return v, nil
+}
+
 // BuildListServiceImportFilesPayload builds the payload for the highbay
 // list_service_import_files endpoint from CLI flags.
 func BuildListServiceImportFilesPayload(highbayListServiceImportFilesOpID *string, highbayListServiceImportFilesCommit *string, highbayListServiceImportFilesCursor *string) (*highbay.ListServiceImportFilesPayload, error) {

@@ -881,6 +881,11 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 		case "get_build_working_copy_file":
 			query.Set("revision", strings.Repeat("a", 64))
 			query.Set("file", "Z28ubW9k")
+		case "list_repository_finding_files":
+			query.Set("selection", strings.Repeat("a", 64))
+		case "get_repository_finding_file":
+			query.Set("selection", strings.Repeat("a", 64))
+			query.Set("path", "go.mod")
 		case "list_service_import_files":
 			query.Set("op_id", strings.Repeat("a", 32))
 			query.Set("commit", strings.Repeat("a", 40))

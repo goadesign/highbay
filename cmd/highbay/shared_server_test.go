@@ -179,6 +179,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		"get_baseline_test_failures", "get_baseline_test_source",
 		"start_repository_brief", "start_saved_repository_brief", "drop_build", "get_model_connection",
 		"start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff",
+		"list_repository_finding_files", "get_repository_finding_file",
 		"get_test_repair_file", "list_service_import_files", "get_service_import_file",
 		"skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff",
 		"get_test_findings", "get_team", "start_team_agents", "hand_over_model_settings",

@@ -29,7 +29,7 @@ import {
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
-  adoptionLeadsProjectHome, canStartRepositoryBrief, isUnblockedNewWorkspace, isUnsupportedRepository,
+  adoptionLeadsProjectHome, canStartRepositoryBrief, isUnsupportedRepository, repositoryBlockers,
   needsServiceChoice, type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
@@ -143,6 +143,7 @@ export interface WorkspaceStageBodyProps {
   ) => void;
   onSendBrief: (changeID: string) => void;
   composer: React.ReactNode;
+  hasUnsavedRequest: boolean;
   adoption: AdoptionController;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey: string | undefined;
@@ -152,7 +153,7 @@ export interface WorkspaceStageBodyProps {
   // onReplaceNavigate navigates by replacing the current history entry; only
   // the Current design landing resolution uses it.
   onReplaceNavigate?: (next: WorkspaceAddress) => void;
-  onRefresh: () => void;
+  onRefresh: () => Promise<boolean>;
   onRender: () => void;
   onUpdateBuild: (action: BuildOperation, before?: WorkspaceAddress) => void;
 }
@@ -170,7 +171,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
-    onSendBrief, composer, adoption,
+    onSendBrief, composer, hasUnsavedRequest, adoption,
     reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
   } = props;
@@ -182,33 +183,28 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const workspaceAdoption = workspace.adoption;
   const workspaceMigration = workspace.migration;
   const activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : undefined;
-  const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
   const adoptionLeadsHome = adoptionLeadsProjectHome(workspaceAdoption, activeRepair !== undefined, workspaceMigration !== undefined);
-  const renderAdoptionPanel = (primaryBaselineAction: boolean, options?: AdoptionCardsOptions, showMigration = true) => {
-    const migrationForCard = showMigration ? workspaceMigration : undefined;
-    if (!showAdoptionPanel && activeRepair === undefined && migrationForCard === undefined) return undefined;
-    return (
-      <WorkspaceAdoptionCards
-        workspaceAdoption={workspaceAdoption}
-        testRepair={workspace.test_repair}
-        migration={migrationForCard}
-        designing={workspace.designing}
-        roles={team.roles}
-        roleAttention={roleAttention}
-        adoption={adoption}
-        disabled={disabled}
-        primaryBaselineAction={primaryBaselineAction}
-        options={options}
-        startingSavedBrief={startingSavedBrief}
-        startSavedBriefMessage={startSavedBriefMessage}
-        onStartSavedBrief={onStartSavedBrief}
-        onRetryArchitect={onSendBrief}
-        onOpenTerminal={agents.openTerminal}
-        onNavigate={onNavigate}
-        onRefresh={onRefresh}
-      />
-    );
-  };
+  const renderAdoptionPanel = (options?: AdoptionCardsOptions, showMigration = true) => (
+    <WorkspaceAdoptionCards
+      workspaceAdoption={workspaceAdoption}
+      testRepair={workspace.test_repair}
+      migration={showMigration ? workspaceMigration : undefined}
+      designing={workspace.designing}
+      roles={team.roles}
+      roleAttention={roleAttention}
+      adoption={adoption} request={request}
+      disabled={disabled}
+      primaryBaselineAction={false}
+      options={options}
+      startingSavedBrief={startingSavedBrief}
+      startSavedBriefMessage={startSavedBriefMessage}
+      onStartSavedBrief={onStartSavedBrief}
+      onRetryArchitect={onSendBrief}
+      onOpenTerminal={agents.openTerminal}
+      onNavigate={onNavigate}
+      onRefresh={onRefresh}
+    />
+  );
   const agentsState = agents.state;
   const companionState = companion.state;
   const openBuild = workspace.open_build;
@@ -271,12 +267,14 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         mergeNotice={mergeNotice}
         workspace={workspace}
         adoptionFirst={adoptionLeadsHome}
-        adoptionPanel={renderAdoptionPanel(false, {
+        adoptionPanel={renderAdoptionPanel({
           hideServiceNotice: homeShowsServiceChoice || heldHasCurrentService,
           requestSaved: workspaceMigration !== undefined,
+          hasUnsavedRequest,
           placement: adoptionLeadsHome ? "above" : "below",
         })}
-        composer={isUnsupportedRepository(workspaceAdoption) || workspaceMigration !== undefined ? null : composer}
+        composer={isUnsupportedRepository(workspaceAdoption) || repositoryBlockers(workspaceAdoption).length > 0 ||
+          workspaceMigration !== undefined ? null : composer}
         onNavigate={onNavigate}
         build={build}
         setAside={setAside}
@@ -346,7 +344,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const head = mergedDesign?.head_commit;
     const designNotice = activeRepair !== undefined && activeRepair.reason.type !== "failed_baseline" &&
         (head === activeRepair.base_commit || head === activeRepair.candidate?.commit)
-      ? renderAdoptionPanel(false, undefined, false)
+      ? renderAdoptionPanel(undefined, false)
       : mergedDesign?.dependency_floor_block === undefined
       ? undefined
       : <DependencyUpdate block={mergedDesign.dependency_floor_block} disabled={disabled || mergedDesign.stale}

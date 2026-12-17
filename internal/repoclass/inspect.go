@@ -36,7 +36,7 @@ type (
 		byPath map[string]fileEntry
 		// nestedModDirs maps each nested module directory to its go.mod entry.
 		nestedModDirs map[string]fileEntry
-		// goWorkSet holds committed or local go.work and go.work.sum paths.
+		// goWorkSet maps workspace paths to whether they are regular files.
 		goWorkSet map[string]bool
 		// nonGoEcoSet holds detected root or standalone non-Go ecosystems.
 		nonGoEcoSet map[string]bool
@@ -75,8 +75,16 @@ type (
 	goAnalysisResult struct {
 		// v3DesignPkgs maps package directories declaring Goa v3 API or Service.
 		v3DesignPkgs map[string]bool
-		// unreadableFiles lists "path: reason" failures encountered during parsing.
-		unreadableFiles []string
+		// unreadablePaths holds every source whose read or parse failed.
+		unreadablePaths []FindingPath
+		// unreadableExample preserves the first concrete failure.
+		unreadableExample string
+		// customProtocFiles names sources that set Meta("protoc:cmd").
+		customProtocFiles []string
+		// legacyGoaFiles names sources that import the older Goa DSL.
+		legacyGoaFiles []string
+		// pluginFiles names sources that import third-party Goa plugins.
+		pluginFiles []string
 		// limitHit is true when MaxGoParseFiles stopped Go or gen/ scanning early.
 		limitHit bool
 	}
@@ -125,7 +133,13 @@ func InspectWithLimits(
 	}
 
 	// Step 2: Partition entries by manifest, root/nested module, and service dir.
-	idx := indexWorkspaceEntries(entries, gitSnap.AncestorGoWorks)
+	// Ancestor workspace files are Git-root-relative. Give committed
+	// workspace files under the module the same origin for finding details.
+	var goWorkPrefix string
+	if insp.Source == SourceCommittedTree {
+		goWorkPrefix = gitSnap.Prefix
+	}
+	idx := indexWorkspaceEntries(entries, gitSnap.AncestorGoWorks, goWorkPrefix)
 	insp.Goa.HasGenDir = idx.hasGenDir
 	insp.GoldenPath.HasDesignDocs = idx.hasDocsDesignIndex
 	insp.GoldenPath.HasDiagramJSON = idx.hasDiagramJSON
@@ -143,7 +157,7 @@ func InspectWithLimits(
 	}()
 
 	// Step 4: Parse root go.mod and inspect nested modules.
-	rootModFile, rootModUnreadableErr := parseRootModule(physDir, idx, readFile, &insp)
+	rootModFile, rootModUnreadableErr := parseRootModule(idx, readFile, &insp)
 	rootIsValidGo := rootModFile != nil && len(idx.rootNonTestGo) > 0
 	inspectNestedModules(idx, rootModFile, rootIsValidGo, readFile, limits, &insp)
 
@@ -171,7 +185,7 @@ func InspectWithLimits(
 	}
 
 	// Step 8: Populate orthogonal readiness findings.
-	populateFindings(&insp, analysis)
+	populateFindings(&insp, idx, analysis)
 	return insp, nil
 }
 
@@ -188,7 +202,7 @@ func loadWorkspaceEntries(
 		for _, e := range gitSnap.Entries {
 			entries = append(entries, fileEntry{
 				RelPath:     e.RelPath,
-				Regular:     e.Mode == "100644" || e.Mode == "100755",
+				Regular:     e.regular(),
 				Symlink:     e.Mode == "120000",
 				GitObjectID: e.ObjectID,
 			})
@@ -207,8 +221,11 @@ func loadWorkspaceEntries(
 
 // indexWorkspaceEntries partitions discovered paths into manifests, root/nested
 // Go source files, service directories, and non-Go ecosystem signals without
-// reading any file contents.
-func indexWorkspaceEntries(entries []fileEntry, ancestorGoWorks []string) workspaceIndex {
+// reading any file contents. Only Go workspace finding paths use goWorkPrefix;
+// module lookups keep each entry's original path.
+func indexWorkspaceEntries(
+	entries []fileEntry, ancestorGoWorks []gitEntry, goWorkPrefix string,
+) workspaceIndex {
 	idx := workspaceIndex{
 		byPath:             make(map[string]fileEntry, len(entries)),
 		nestedModDirs:      make(map[string]fileEntry),
@@ -221,7 +238,7 @@ func indexWorkspaceEntries(entries []fileEntry, ancestorGoWorks []string) worksp
 		serviceDirs:        make(map[string]*serviceDirFacts),
 	}
 	for _, anc := range ancestorGoWorks {
-		idx.goWorkSet[anc] = true
+		idx.goWorkSet[anc.RelPath] = anc.regular()
 	}
 
 	for _, e := range entries {
@@ -233,7 +250,7 @@ func indexWorkspaceEntries(entries []fileEntry, ancestorGoWorks []string) worksp
 		}
 
 		if base == "go.work" || base == "go.work.sum" {
-			idx.goWorkSet[e.RelPath] = true
+			idx.goWorkSet[path.Join(goWorkPrefix, e.RelPath)] = e.Regular
 		}
 		if base == "go.mod" && dirRel != "" {
 			idx.nestedModDirs[dirRel] = e
@@ -407,7 +424,7 @@ func openEntryReader(
 // parseRootModule parses root go.mod (preserving replace directives), populates
 // insp.Module, and detects Hugo-only root go.mod files.
 func parseRootModule(
-	physDir string, idx workspaceIndex, readFile func(fileEntry) ([]byte, error), insp *Inspection,
+	idx workspaceIndex, readFile func(fileEntry) ([]byte, error), insp *Inspection,
 ) (*modfile.File, error) {
 	var rootModFile *modfile.File
 	var rootModUnreadableErr error
@@ -433,7 +450,8 @@ func parseRootModule(
 	if rootModUnreadableErr != nil {
 		addFinding(insp, FindingUnreadableGoMod, SeverityBlocker,
 			"Root go.mod cannot be read",
-			fmt.Sprintf("Highbay could not parse go.mod at %s: %v", physDir, rootModUnreadableErr))
+			fmt.Sprintf("Highbay could not read the module manifest: %v.", findingFileError(rootModUnreadableErr)),
+			findingEntryPath(insp, idx.rootGoModEntry))
 	}
 	if rootModFile != nil {
 		mf := &ModuleFacts{
@@ -541,7 +559,8 @@ func classifyNonGoOrNew(
 			insp.EnclosingModuleDir = gitSnap.AncestorGoModDir
 			addFinding(insp, FindingMissingGoMod, SeverityBlocker,
 				"Folder is inside an enclosing Go module",
-				fmt.Sprintf("Found Go source files here without a local go.mod; open Highbay from the enclosing Go module root at %s.", gitSnap.AncestorGoModDir))
+				fmt.Sprintf("This folder has Go source but no local go.mod. Open Highbay at the enclosing Go module root, %s.", gitSnap.AncestorGoModDir),
+				gitSnap.AncestorGoModFile)
 		} else {
 			addFinding(insp, FindingMissingGoMod, SeverityBlocker,
 				"Go source files found without go.mod",
@@ -600,12 +619,18 @@ func analyzeRootGoSources(
 		modulePath = insp.Module.Path
 	}
 
-	recordUnreadable := func(relPath string, err error) {
+	recordUnreadable := func(entry fileEntry, err error) {
 		insp.ScanComplete = false
 		if insp.IncompleteAt == "" {
-			insp.IncompleteAt = relPath
+			insp.IncompleteAt = entry.RelPath
 		}
-		res.unreadableFiles = append(res.unreadableFiles, fmt.Sprintf("%s (%v)", relPath, err))
+		name := findingPath(insp, entry.RelPath)
+		if res.unreadableExample == "" {
+			res.unreadableExample = fmt.Sprintf("For %s, Highbay first reported %s.", name, findingFileError(err))
+		}
+		res.unreadablePaths = append(res.unreadablePaths, FindingPath{
+			Path: name, Regular: entry.Regular,
+		})
 	}
 
 	fset := token.NewFileSet()
@@ -621,13 +646,13 @@ func analyzeRootGoSources(
 		}
 		src, rErr := readFile(entry)
 		if rErr != nil {
-			recordUnreadable(entry.RelPath, rErr)
+			recordUnreadable(entry, rErr)
 			continue
 		}
 		parsedCount++
 		impFile, pErr := parser.ParseFile(fset, entry.RelPath, src, parser.ImportsOnly)
 		if pErr != nil {
-			recordUnreadable(entry.RelPath, pErr)
+			recordUnreadable(entry, pErr)
 			continue
 		}
 		pkgDir := path.Dir(entry.RelPath)
@@ -650,8 +675,10 @@ func analyzeRootGoSources(
 				importsGoaV3 = true
 			case strings.HasPrefix(impPath, goaPluginV3Prefix):
 				thirdPartyPlugins[impPath] = true
+				res.pluginFiles = append(res.pluginFiles, findingEntryPath(insp, entry))
 			case isLegacyGoaDSLImport(impPath):
 				legacyGoaPkgs[pkgDir] = true
+				res.legacyGoaFiles = append(res.legacyGoaFiles, findingEntryPath(insp, entry))
 			case impPath == storyDSLImport && (pkgDir == "design/stories" || strings.HasPrefix(pkgDir, "design/stories/")):
 				insp.GoldenPath.HasStories = true
 			case impPath == modelDSLImport && (pkgDir == "diagram" || strings.HasPrefix(pkgDir, "diagram/")):
@@ -666,13 +693,14 @@ func analyzeRootGoSources(
 		if importsGoaV3 || importsHTTPOrNet {
 			fullFile, fullErr := parser.ParseFile(fset, entry.RelPath, src, 0)
 			if fullErr != nil {
-				recordUnreadable(entry.RelPath, fullErr)
+				recordUnreadable(entry, fullErr)
 				continue
 			}
 			if importsGoaV3 {
 				facts := inspectGoaDSLFile(fullFile, pkgDir, modulePath)
 				if facts.customProtoc {
 					insp.Goa.CustomProtocCmd = true
+					res.customProtocFiles = append(res.customProtocFiles, findingEntryPath(insp, entry))
 				}
 				if facts.declAPI || facts.declService {
 					res.v3DesignPkgs[pkgDir] = true
@@ -725,7 +753,7 @@ func analyzeRootGoSources(
 		}
 		src, rErr := readHeader(entry)
 		if rErr != nil {
-			recordUnreadable(entry.RelPath, rErr)
+			recordUnreadable(entry, rErr)
 			continue
 		}
 		genChecked++
@@ -734,7 +762,6 @@ func analyzeRootGoSources(
 		}
 	}
 	slices.Sort(insp.Goa.UnmarkedGenFiles)
-	slices.Sort(res.unreadableFiles)
 
 	insp.Goa.V3DesignPackages = sortedKeys(res.v3DesignPkgs)
 	insp.Goa.ServiceDesignKeys = sortedKeys(serviceDesignKeys)
@@ -759,19 +786,18 @@ func analyzeRootGoSources(
 }
 
 // populateFindings appends all orthogonal readiness findings for a Go module.
-func populateFindings(insp *Inspection, analysis goAnalysisResult) {
-	if len(analysis.unreadableFiles) > 0 {
-		where := ""
-		remedy := "fix or remove those files before Highbay can classify this module."
+func populateFindings(insp *Inspection, idx workspaceIndex, analysis goAnalysisResult) {
+	if analysis.unreadableExample != "" {
+		remedy := "Fix or remove the affected files before checking again."
 		if insp.Source == SourceCommittedTree {
-			where = " in the committed tree"
-			remedy = "fix or remove those files and commit before Highbay can classify this module."
+			remedy = "Fix or remove the affected files and commit before checking again."
 		}
-		addFinding(insp, FindingUnreadableGoFile, SeverityBlocker,
+		addFindingWithPaths(insp, FindingUnreadableGoFile, SeverityBlocker,
 			"Go source files could not be read or parsed",
-			fmt.Sprintf("Could not read or parse %s%s; %s", formatBoundedList(analysis.unreadableFiles, 5), where, remedy))
+			remedy+" "+analysis.unreadableExample,
+			analysis.unreadablePaths)
 	}
-	if !insp.ScanComplete && (analysis.limitHit || len(analysis.unreadableFiles) == 0) {
+	if !insp.ScanComplete && (analysis.limitHit || analysis.unreadableExample == "") {
 		addFinding(insp, FindingScanIncomplete, SeverityBlocker,
 			"Repository scan reached its bound",
 			fmt.Sprintf("Stopped scanning additional files at %s before establishing the full module layout.", insp.IncompleteAt))
@@ -793,14 +819,23 @@ func populateFindings(insp *Inspection, analysis goAnalysisResult) {
 		}
 	}
 	if insp.Module != nil && len(insp.Module.GoWorkPaths) > 0 {
-		addFinding(insp, FindingGoWorkPresent, SeverityBlocker,
-			"Committed Go workspace file present",
-			fmt.Sprintf("Found %s; Highbay Studio builds require module isolation without committed go.work files.", strings.Join(insp.Module.GoWorkPaths, ", ")))
+		paths := make([]FindingPath, 0, len(insp.Module.GoWorkPaths))
+		for _, name := range insp.Module.GoWorkPaths {
+			paths = append(paths, FindingPath{Path: name, Regular: idx.goWorkSet[name]})
+		}
+		title := "Go workspace file present"
+		detail := "Highbay tests this module on its own. Leave these paths out of the first commit. You can keep local copies."
+		if insp.Source == SourceCommittedTree {
+			title = "Committed Go workspace file present"
+			detail = "Highbay tests this module on its own. Stop tracking these files in Git, then commit. You can keep local copies."
+		}
+		addFindingWithPaths(insp, FindingGoWorkPresent, SeverityBlocker, title, detail, paths)
 	}
 	if insp.Module != nil && len(insp.Module.InvalidLocalReplacements) > 0 {
 		addFinding(insp, FindingLocalReplace, SeverityBlocker,
 			"Local replacement cannot be read inside this module",
-			fmt.Sprintf("These go.mod replacements need a clean relative directory with its own go.mod inside the selected module: %s.", strings.Join(insp.Module.InvalidLocalReplacements, ", ")))
+			fmt.Sprintf("These go.mod replacements need a clean relative directory with its own go.mod inside the selected module: %s.", formatBoundedList(insp.Module.InvalidLocalReplacements, 5)),
+			findingEntryPath(insp, idx.rootGoModEntry))
 	}
 	if insp.Class == ClassGo && len(insp.Backend.ServingPackages) == 0 {
 		addFinding(insp, FindingNoServingEntrypoint, SeverityWarning,
@@ -810,27 +845,35 @@ func populateFindings(insp *Inspection, analysis goAnalysisResult) {
 	if len(insp.Goa.LegacyV1V2Packages) > 0 {
 		addFinding(insp, FindingLegacyGoa, SeverityInfo,
 			"Legacy Goa v1/v2 design detected",
-			fmt.Sprintf("Found pre-v3 Goa DSL imports in %s. Highbay requires Goa v3 designs; use these packages as reference when planning how to adopt this repository.", strings.Join(insp.Goa.LegacyV1V2Packages, ", ")))
+			fmt.Sprintf("Found pre-v3 Goa DSL imports in %s. Highbay requires Goa v3 designs; use these packages as reference when planning how to adopt this repository.", formatBoundedList(insp.Goa.LegacyV1V2Packages, 5)),
+			analysis.legacyGoaFiles...)
 	}
 	if insp.Goa.CustomProtocCmd {
 		addFinding(insp, FindingCustomProtocCmd, SeverityBlocker,
 			"Design sets custom protoc:cmd",
-			`Highbay uses its own pinned protobuf toolchain and refuses Meta("protoc:cmd", ...); remove that Meta directive before generating.`)
+			`Highbay uses its own pinned protobuf toolchain. Remove Meta("protoc:cmd", ...) before generating.`,
+			analysis.customProtocFiles...)
 	}
 	if len(insp.Goa.ThirdPartyPlugins) > 0 {
 		addFinding(insp, FindingThirdPartyGoaPlugin, SeverityWarning,
 			"Third-party Goa DSL plugins imported",
-			fmt.Sprintf("Design imports %s; verify plugin compatibility with Highbay's generator before Build.", strings.Join(insp.Goa.ThirdPartyPlugins, ", ")))
+			fmt.Sprintf("Design imports %s; verify plugin compatibility with Highbay's generator before Build.", formatBoundedList(insp.Goa.ThirdPartyPlugins, 5)),
+			analysis.pluginFiles...)
 	}
 	if len(insp.Goa.UnmarkedGenFiles) > 0 {
+		files := make([]string, 0, len(insp.Goa.UnmarkedGenFiles))
+		for _, name := range insp.Goa.UnmarkedGenFiles {
+			files = append(files, findingEntryPath(insp, idx.byPath[name]))
+		}
 		addFinding(insp, FindingUnmarkedGenFiles, SeverityWarning,
 			"Unmarked Go files inside gen/",
-			fmt.Sprintf("Found Go files under gen/ without a generated header (%s); Highbay replaces gen/ during generation so review these files first.", formatBoundedList(insp.Goa.UnmarkedGenFiles, 5)))
+			"Highbay replaces gen/ during generation. Review these Go files, which lack a generated header.", files...)
 	}
 	if insp.GoldenPath.HasNonHighbayEvalDir {
 		addFinding(insp, FindingNonHighbayEvalDir, SeverityWarning,
 			"Existing eval/ directory is not a Highbay test module",
-			"Found files under eval/ without an eval/go.mod matching <module>/eval; configure highbay verification set or move the existing eval/ package before adopting Highbay's evaluator layout.")
+			"Found files under eval/ without an eval/go.mod matching <module>/eval. Configure highbay verification set or move the existing eval/ package before adopting Highbay's evaluator layout.",
+			findingEntryPath(insp, idx.nestedModDirs["eval"]))
 	}
 	if len(insp.Backend.UnadoptedGoServices) > 0 {
 		addFinding(insp, FindingUnadoptedGoServices, SeverityWarning,
@@ -862,16 +905,6 @@ func populateFindings(insp *Inspection, analysis goAnalysisResult) {
 				fmt.Sprintf("Highbay can create or update %s as part of your request.", strings.Join(missing, ", ")))
 		}
 	}
-}
-
-// addFinding appends a typed ReadinessFinding to insp.
-func addFinding(insp *Inspection, code FindingCode, severity Severity, title, detail string) {
-	insp.Findings = append(insp.Findings, ReadinessFinding{
-		Code:     code,
-		Severity: severity,
-		Title:    title,
-		Detail:   detail,
-	})
 }
 
 // normalizeLimits fills any zero or negative Limits fields with DefaultLimits.

@@ -2766,6 +2766,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     throw new Error("Discover did not show existing Go repository card: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
 
+  await checkRepositoryFindingInDiscover(tab, input);
+
   // Select cmd/worker through the themed Radix Select popup via real keyboard navigation.
   await evaluate(tab, `document.querySelector('[aria-label="Main package to adopt"]').focus(), true`);
   await tab.dt.send("Input.dispatchKeyEvent", {
@@ -3023,6 +3025,96 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// checkRepositoryFindingInDiscover opens the committed file from a blocker
+// and verifies that fixing the commit brings the unsent request back.
+async function checkRepositoryFindingInDiscover(tab, input) {
+  const pendingWords = "Keep this unsent request while I fix the repository.";
+  const setWords = (words) => evaluate(tab, `(() => {
+    const field = document.querySelector('textarea[name=brief]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, ${JSON.stringify(words)});
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await setWords(pendingWords);
+  const blocked = await fetch(input.origin + "/__test/workspace-file", { method: "POST" });
+  if (!blocked.ok) throw new Error("could not commit the Go workspace fixture: " + await blocked.text());
+  await reload(tab);
+  const blocker = await until(tab, `document.querySelector('.adoption-blockers')?.textContent.includes('Your draft will be here') &&
+    !document.querySelector('textarea[name=brief]')`);
+  if (blocker.timed_out) throw new Error("Discover did not keep the unsent request while the repository was blocked");
+  const firstRows = await evaluate(tab, `(() => {
+    const list = document.querySelector('.adoption-blockers .adoption-file-list');
+    return list?.children.length === 5 && list.querySelectorAll('button').length === 1 &&
+      list.querySelector('.adoption-path-only code')?.textContent === 'link-1/go.work' &&
+      list.querySelector('.adoption-path-only span')?.textContent === 'Non-regular file';
+  })()`);
+  if (!firstRows) throw new Error("the mixed workspace finding did not list its links as plain paths alongside the regular file");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-workspace-file-blocker");
+  await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-blockers button'))
+    .find((button) => button.textContent === 'Show more files')?.click(), true`);
+  const lastPath = await until(tab, `(() => {
+    const list = document.querySelector('.adoption-blockers .adoption-file-list');
+    return list?.children.length === 7 && list.querySelectorAll('button').length === 1 &&
+      Array.from(list.querySelectorAll('code')).some((path) => path.textContent === 'link-6/go.work');
+  })()`);
+  if (lastPath.timed_out) throw new Error("the workspace finding did not reveal the sixth non-regular path");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-workspace-file-expanded");
+  const fileButton = "document.querySelector('.adoption-blockers .adoption-file-list button')";
+  await evaluate(tab, `${fileButton}.focus(), ${fileButton}.click(), true`);
+  const opened = await until(tab, `(() => {
+    const code = document.querySelector('.source-code[aria-label="go.work"]');
+    const commit = document.querySelector('.adoption-blockers .adoption-meta span code')?.textContent;
+    return code?.textContent === 'go 1.27\\n\\nuse .\\n' &&
+      commit !== undefined && document.querySelector('.dp-sub')?.textContent === 'Commit ' + commit;
+  })()`);
+  if (opened.timed_out) throw new Error("the finding did not open exact committed go.work beside the blocked request");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-committed-workspace-file");
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", code: "Escape", key: "Escape", windowsVirtualKeyCode: 27,
+  }, tab.sessionId);
+  const closed = await until(tab, `document.activeElement === ${fileButton} && !document.querySelector('.source-code')`);
+  if (closed.timed_out) throw new Error("closing the finding file did not return focus to its row");
+  const fixed = await fetch(input.origin + "/__test/untrack-workspace-file", { method: "POST" });
+  if (!fixed.ok) throw new Error("could not untrack the regular Go workspace file: " + await fixed.text());
+  await evaluate(tab, "document.querySelector('.adoption-blockers .adoption-actions button')?.click(), true");
+  const onlyLinks = await until(tab, `(() => {
+    const list = document.querySelector('.adoption-blockers .adoption-file-list');
+    return list?.children.length === 5 && list.querySelectorAll('button').length === 0 &&
+      list.textContent.includes('link-1/go.work') && !document.querySelector('textarea[name=brief]');
+  })()`);
+  if (onlyLinks.timed_out) throw new Error("non-regular paths did not stay visible as text after the regular file was untracked");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-workspace-file-only-links");
+  const untracked = await fetch(input.origin + "/__test/untrack-workspace-file?only=links", { method: "POST" });
+  if (!untracked.ok) throw new Error("could not untrack the workspace links: " + await untracked.text());
+  await evaluate(tab, "document.querySelector('.adoption-blockers .adoption-actions button')?.click(), true");
+  const recovered = await until(tab, `document.querySelector('textarea[name=brief]')?.value === ${JSON.stringify(pendingWords)}`);
+  if (recovered.timed_out) throw new Error("the fixed repository did not bring back the same unsent request");
+
+  const unreadable = await fetch(input.origin + "/__test/unreadable-source", { method: "POST" });
+  if (!unreadable.ok) throw new Error("could not commit the unreadable Go sources: " + await unreadable.text());
+  await reload(tab);
+  const sourceFinding = await until(tab, `(() => {
+    const section = document.querySelector('.adoption-blockers');
+    const paths = section?.querySelector('.adoption-file-list');
+    return section?.textContent.includes('Fix the Go files Highbay could not read') &&
+      section.textContent.includes('For a-broken.go, Highbay first reported') &&
+      !section.textContent.includes('Commit the fix, then check again.') && paths?.children.length === 2 &&
+      paths.querySelectorAll('button').length === 1 && paths.querySelector('button').textContent === 'a-broken.go' &&
+      paths.querySelector('.adoption-path-only code')?.textContent === 'z-linked.go' &&
+      paths.querySelector('.adoption-path-only span')?.textContent === 'Non-regular file';
+  })()`);
+  if (sourceFinding.timed_out) throw new Error("the unreadable-source blocker did not expose its regular file and symlink");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-unreadable-source-paths");
+  const removed = await fetch(input.origin + "/__test/unreadable-source?fixed=true", { method: "POST" });
+  if (!removed.ok) throw new Error("could not remove the unreadable Go sources: " + await removed.text());
+  await evaluate(tab, "document.querySelector('.adoption-blockers .adoption-actions button')?.click(), true");
+  const sourceRecovered = await until(tab, `document.querySelector('textarea[name=brief]')?.value === ${JSON.stringify(pendingWords)}`);
+  if (sourceRecovered.timed_out) throw new Error("fixing the unreadable sources did not bring back the unsent request");
+  await setWords("");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
 }
 
 // runTestRepairScenario drives Discover from a failed baseline through starting

@@ -71,12 +71,12 @@ export function ServiceImportFiles({ opID, commit, summary, selected, disabled, 
   }, [request, opID, commit, selected, fileAttempt]);
 
   return (
-    <div className="service-import-files">
+    <div className="adoption-file-group">
       <ul className="adoption-findings">
         {shownGroups(list.groups, summary).map((group) => (
           <li key={group.key}>
             <div className="adoption-finding-head"><strong>{group.policy}</strong></div>
-            <ul className="service-import-file-list">
+            <ul className="adoption-file-list">
               {group.files.map((path) => (
                 <li key={path}>
                   <LinkButton variant="text" aria-current={selected === path || undefined}

@@ -1068,6 +1068,15 @@ meaning; see [the report contract](REFERENCE.md#report_tests_finished).
 
 One function, `testsChoice` in [`verification_plan.go`](../internal/controlplane/verification_plan.go), chooses which tests judge a change: the suite named in the stored verification settings, or the tests accepted for the change's build at its revision. Verification runs those tests, approval requires the approved report to have run them, and a saved approval is shown only while they stay the same; `verificationPlan` builds a run's configuration from that choice. On a Studio build the Builder names only the change, the revision and the assembled commit.
 
+In Discover, the project owner opens the files that the current repository
+inspection names. The [repository classifier](../internal/repoclass/inspect.go)
+records the named paths and whether each is a regular file. The
+[control plane](../internal/controlplane/repository_finding_files.go) uses that
+same list for previews, paging, and permission to open regular files. It
+rechecks the selection in the bound workspace, then reads the exact Git tree
+for a committed inspection or a regular file under the selected folder before
+its first commit. See [the file operations](REFERENCE.md#list_repository_finding_files).
+
 Before a Studio candidate is built for verification or for the live target,
 the candidate-versus-base gate in
 [`studio_verification_gate.go`](../internal/controlplane/studio_verification_gate.go)

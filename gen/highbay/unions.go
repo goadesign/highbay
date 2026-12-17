@@ -8732,6 +8732,471 @@ func (u *ReportedDesignUpdateObstacle) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RepositoryFindingFileContent holds exactly one of its branch values.
+type RepositoryFindingFileContent struct {
+	kind    RepositoryFindingFileContentKind
+	text    RepositoryFindingFileContentBranchText
+	omitted SourceTextOmission
+}
+
+// RepositoryFindingFileContentKind records which RepositoryFindingFileContent branch is selected.
+type RepositoryFindingFileContentKind string
+
+const (
+	// RepositoryFindingFileContentKindText identifies the text branch.
+	RepositoryFindingFileContentKindText RepositoryFindingFileContentKind = "text"
+	// RepositoryFindingFileContentKindOmitted identifies the omitted branch.
+	RepositoryFindingFileContentKindOmitted RepositoryFindingFileContentKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryFindingFileContent) Kind() RepositoryFindingFileContentKind {
+	return u.kind
+}
+
+// NewRepositoryFindingFileContentText constructs RepositoryFindingFileContent with the text branch set.
+func NewRepositoryFindingFileContentText(v RepositoryFindingFileContentBranchText) RepositoryFindingFileContent {
+	return RepositoryFindingFileContent{
+		kind: RepositoryFindingFileContentKindText,
+		text: v,
+	}
+}
+
+// AsText returns the value when the text branch is selected.
+func (u RepositoryFindingFileContent) AsText() (_ RepositoryFindingFileContentBranchText, ok bool) {
+	if u.kind != RepositoryFindingFileContentKindText {
+		return
+	}
+	return u.text, true
+}
+
+// SetText selects the text branch and stores v.
+func (u *RepositoryFindingFileContent) SetText(v RepositoryFindingFileContentBranchText) {
+	*u = RepositoryFindingFileContent{
+		kind: RepositoryFindingFileContentKindText,
+		text: v,
+	}
+}
+
+// NewRepositoryFindingFileContentOmitted constructs RepositoryFindingFileContent with the omitted branch set.
+func NewRepositoryFindingFileContentOmitted(v SourceTextOmission) RepositoryFindingFileContent {
+	return RepositoryFindingFileContent{
+		kind:    RepositoryFindingFileContentKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u RepositoryFindingFileContent) AsOmitted() (_ SourceTextOmission, ok bool) {
+	if u.kind != RepositoryFindingFileContentKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *RepositoryFindingFileContent) SetOmitted(v SourceTextOmission) {
+	*u = RepositoryFindingFileContent{
+		kind:    RepositoryFindingFileContentKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryFindingFileContent) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryFindingFileContent) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryFindingFileContentKindText),
+			string(RepositoryFindingFileContentKindOmitted),
+		})
+	case RepositoryFindingFileContentKindText:
+		return u.text, nil
+	case RepositoryFindingFileContentKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryFindingFileContentKindText),
+			string(RepositoryFindingFileContentKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryFindingFileContent) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryFindingFileContent) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryFindingFileContent")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryFindingFileContentKindText):
+		var v RepositoryFindingFileContentBranchText
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetText(v)
+	case string(RepositoryFindingFileContentKindOmitted):
+		var v SourceTextOmission
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryFindingFileContent")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryFindingFileContentKindText),
+			string(RepositoryFindingFileContentKindOmitted),
+		})
+	}
+	return nil
+}
+
+// RepositoryFindingFileVersion holds exactly one of its branch values.
+type RepositoryFindingFileVersion struct {
+	kind      RepositoryFindingFileVersionKind
+	committed RepositoryCommit
+	local     *CurrentLocalFile
+}
+
+// RepositoryFindingFileVersionKind records which RepositoryFindingFileVersion branch is selected.
+type RepositoryFindingFileVersionKind string
+
+const (
+	// RepositoryFindingFileVersionKindCommitted identifies the committed branch.
+	RepositoryFindingFileVersionKindCommitted RepositoryFindingFileVersionKind = "committed"
+	// RepositoryFindingFileVersionKindLocal identifies the local branch.
+	RepositoryFindingFileVersionKindLocal RepositoryFindingFileVersionKind = "local"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryFindingFileVersion) Kind() RepositoryFindingFileVersionKind {
+	return u.kind
+}
+
+// NewRepositoryFindingFileVersionCommitted constructs RepositoryFindingFileVersion with the committed branch set.
+func NewRepositoryFindingFileVersionCommitted(v RepositoryCommit) RepositoryFindingFileVersion {
+	return RepositoryFindingFileVersion{
+		kind:      RepositoryFindingFileVersionKindCommitted,
+		committed: v,
+	}
+}
+
+// AsCommitted returns the value when the committed branch is selected.
+func (u RepositoryFindingFileVersion) AsCommitted() (_ RepositoryCommit, ok bool) {
+	if u.kind != RepositoryFindingFileVersionKindCommitted {
+		return
+	}
+	return u.committed, true
+}
+
+// SetCommitted selects the committed branch and stores v.
+func (u *RepositoryFindingFileVersion) SetCommitted(v RepositoryCommit) {
+	*u = RepositoryFindingFileVersion{
+		kind:      RepositoryFindingFileVersionKindCommitted,
+		committed: v,
+	}
+}
+
+// NewRepositoryFindingFileVersionLocal constructs RepositoryFindingFileVersion with the local branch set.
+func NewRepositoryFindingFileVersionLocal(v *CurrentLocalFile) RepositoryFindingFileVersion {
+	return RepositoryFindingFileVersion{
+		kind:  RepositoryFindingFileVersionKindLocal,
+		local: v,
+	}
+}
+
+// AsLocal returns the value when the local branch is selected.
+func (u RepositoryFindingFileVersion) AsLocal() (_ *CurrentLocalFile, ok bool) {
+	if u.kind != RepositoryFindingFileVersionKindLocal {
+		return
+	}
+	return u.local, true
+}
+
+// SetLocal selects the local branch and stores v.
+func (u *RepositoryFindingFileVersion) SetLocal(v *CurrentLocalFile) {
+	*u = RepositoryFindingFileVersion{
+		kind:  RepositoryFindingFileVersionKindLocal,
+		local: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryFindingFileVersion) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryFindingFileVersion) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryFindingFileVersionKindCommitted),
+			string(RepositoryFindingFileVersionKindLocal),
+		})
+	case RepositoryFindingFileVersionKindCommitted:
+		return u.committed, nil
+	case RepositoryFindingFileVersionKindLocal:
+		if u.local == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryFindingFileVersion")
+		}
+		return u.local, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryFindingFileVersionKindCommitted),
+			string(RepositoryFindingFileVersionKindLocal),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryFindingFileVersion) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryFindingFileVersion) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryFindingFileVersion")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryFindingFileVersionKindCommitted):
+		var v RepositoryCommit
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCommitted(v)
+	case string(RepositoryFindingFileVersionKindLocal):
+		var v *CurrentLocalFile
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetLocal(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryFindingFileVersion")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryFindingFileVersionKindCommitted),
+			string(RepositoryFindingFileVersionKindLocal),
+		})
+	}
+	return nil
+}
+
+// RepositoryFindingFiles holds exactly one of its branch values.
+type RepositoryFindingFiles struct {
+	kind   RepositoryFindingFilesKind
+	none   *NoRepositoryFindingFiles
+	listed *RepositoryFindingFileSummary
+}
+
+// RepositoryFindingFilesKind records which RepositoryFindingFiles branch is selected.
+type RepositoryFindingFilesKind string
+
+const (
+	// RepositoryFindingFilesKindNone identifies the none branch.
+	RepositoryFindingFilesKindNone RepositoryFindingFilesKind = "none"
+	// RepositoryFindingFilesKindListed identifies the listed branch.
+	RepositoryFindingFilesKindListed RepositoryFindingFilesKind = "listed"
+)
+
+// Kind returns the selected branch.
+func (u RepositoryFindingFiles) Kind() RepositoryFindingFilesKind {
+	return u.kind
+}
+
+// NewRepositoryFindingFilesNone constructs RepositoryFindingFiles with the none branch set.
+func NewRepositoryFindingFilesNone(v *NoRepositoryFindingFiles) RepositoryFindingFiles {
+	return RepositoryFindingFiles{
+		kind: RepositoryFindingFilesKindNone,
+		none: v,
+	}
+}
+
+// AsNone returns the value when the none branch is selected.
+func (u RepositoryFindingFiles) AsNone() (_ *NoRepositoryFindingFiles, ok bool) {
+	if u.kind != RepositoryFindingFilesKindNone {
+		return
+	}
+	return u.none, true
+}
+
+// SetNone selects the none branch and stores v.
+func (u *RepositoryFindingFiles) SetNone(v *NoRepositoryFindingFiles) {
+	*u = RepositoryFindingFiles{
+		kind: RepositoryFindingFilesKindNone,
+		none: v,
+	}
+}
+
+// NewRepositoryFindingFilesListed constructs RepositoryFindingFiles with the listed branch set.
+func NewRepositoryFindingFilesListed(v *RepositoryFindingFileSummary) RepositoryFindingFiles {
+	return RepositoryFindingFiles{
+		kind:   RepositoryFindingFilesKindListed,
+		listed: v,
+	}
+}
+
+// AsListed returns the value when the listed branch is selected.
+func (u RepositoryFindingFiles) AsListed() (_ *RepositoryFindingFileSummary, ok bool) {
+	if u.kind != RepositoryFindingFilesKindListed {
+		return
+	}
+	return u.listed, true
+}
+
+// SetListed selects the listed branch and stores v.
+func (u *RepositoryFindingFiles) SetListed(v *RepositoryFindingFileSummary) {
+	*u = RepositoryFindingFiles{
+		kind:   RepositoryFindingFilesKindListed,
+		listed: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepositoryFindingFiles) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepositoryFindingFiles) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepositoryFindingFilesKindNone),
+			string(RepositoryFindingFilesKindListed),
+		})
+	case RepositoryFindingFilesKindNone:
+		if u.none == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryFindingFiles")
+		}
+		return u.none, nil
+	case RepositoryFindingFilesKindListed:
+		if u.listed == nil {
+			return nil, goa.MissingFieldError("value", "RepositoryFindingFiles")
+		}
+		return u.listed, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepositoryFindingFilesKindNone),
+			string(RepositoryFindingFilesKindListed),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepositoryFindingFiles) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepositoryFindingFiles) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepositoryFindingFiles")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepositoryFindingFilesKindNone):
+		var v *NoRepositoryFindingFiles
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNone(v)
+	case string(RepositoryFindingFilesKindListed):
+		var v *RepositoryFindingFileSummary
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetListed(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepositoryFindingFiles")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepositoryFindingFilesKindNone),
+			string(RepositoryFindingFilesKindListed),
+		})
+	}
+	return nil
+}
+
 // RunApprovalObservation holds exactly one of its branch values.
 type RunApprovalObservation struct {
 	kind       RunApprovalObservationKind
