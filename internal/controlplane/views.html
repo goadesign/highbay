@@ -123725,7 +123725,7 @@ return (unanswered[index2 + 1] ?? unanswered.find((item) => item.key !== current
 var import_react48 = __toESM(require_react());
 var import_jsx_runtime73 = __toESM(require_jsx_runtime()), openedResultKey = "highbay.activity-panel.opened-result", phoneQuery = "(max-width: 600px)";
 function WorkspaceActivity(props) {
-let restoreActivity = (0, import_react48.useRef)(storedValue(activityPreferenceKey) === "open"), keyboard = useStageKeyboard(), [openedResult, setOpenedResult] = (0, import_react48.useState)(() => storedValue(openedResultKey)), handoffDot = (0, import_react48.useRef)(null), [questionVisit, setQuestionVisit] = (0, import_react48.useState)({ address: "" });
+let restoreActivity = (0, import_react48.useRef)(storedValue(activityPreferenceKey) === "open"), offeredRepair = (0, import_react48.useRef)(void 0), keyboard = useStageKeyboard(), [openedResult, setOpenedResult] = (0, import_react48.useState)(() => storedValue(openedResultKey)), handoffDot = (0, import_react48.useRef)(null), [questionVisit, setQuestionVisit] = (0, import_react48.useState)({ address: "" });
 (0, import_react48.useEffect)(() => {
 function onStorage(event) {
 (event.key === openedResultKey || event.key === null) && setOpenedResult(storedValue(openedResultKey));
@@ -123856,6 +123856,11 @@ if (newVisit && setQuestionVisit({ address: url2, question }), newVisit && quest
 restoreActivity.current = !1, agents.collapse();
 return;
 }
+let repair = workspace.test_repair;
+if ((props.stage === "Discover" || address.kind === "project" && props.stage === void 0) && !props.disconnected && (repair?.state === "working" || repair?.state === "checking") && offeredRepair.current !== repair.repair_id && !window.matchMedia(phoneQuery).matches && workspace.team.roles.some((agent) => agent.role === "test_repair" && agent.availability === "running" && groups.some((group) => group.presented.some(({ role }) => role.handle === agent.handle && !role.settled))) && (offeredRepair.current = repair.repair_id, !expanded && storedValue(activityPreferenceKey) !== "closed")) {
+restoreActivity.current = !1, agents.openActivity();
+return;
+}
 !restoreActivity.current || row === void 0 || (restoreActivity.current = !1, !expanded && storedValue(activityPreferenceKey) === "open" && agents.openActivity());
 });
 function acknowledgeResult(runID) {
@@ -123961,12 +123966,12 @@ return { id: "verification:" + subject.value.run_id, title: "Verification" };
 }
 }
 function describeAgent(props, subject, role, work, latest) {
-let { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, stopped = state.type === "stopped", terminal = canInspectTerminal(role) && (!stopped || role.has_terminal) ? {
+let { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, stopped = state.type === "stopped", roleKind = role.role, terminal = (roleKind === "test_repair" ? role.has_terminal : canInspectTerminal(role) && (!stopped || role.has_terminal)) ? {
 id: "terminal",
 label: "Open terminal",
 disabled,
 onClick: (event) => agents.openTerminal(role, event.currentTarget)
-} : void 0, roleKind = role.role, start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
+} : void 0, start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
 id: "recovery",
 label: "Start",
 disabled: disabled || agents.state.teamActionPending,
@@ -124518,6 +124523,7 @@ onStartRole: startRoleFromTracker
 WorkspaceActivity,
 {
 address,
+stage,
 displayedChangeID,
 observed: backgroundWork,
 stageAgents,

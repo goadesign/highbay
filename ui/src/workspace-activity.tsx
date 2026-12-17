@@ -23,7 +23,7 @@ import {
 import { saveStoredValue, storedValue } from "./browser-storage";
 import type { AgentMessageDraft } from "./features/agents/message-draft";
 import type { AgentsController } from "./workspace-agents-controller";
-import { activityPreferenceKey, showsOpenBuild, type AgentsTab } from "./workspace-route";
+import { activityPreferenceKey, showsOpenBuild, type AgentsTab, type WorkspaceStageName } from "./workspace-route";
 
 const openedResultKey = "highbay.activity-panel.opened-result";
 const phoneQuery = "(max-width: 600px)";
@@ -33,6 +33,7 @@ interface WorkspaceActivityProps {
   observed: readonly ObservedActivity[];
   stageAgents: readonly TeamRoleState[];
   address: WorkspaceAddress;
+  stage?: WorkspaceStageName;
   displayedChangeID: string | null;
   delivery?: MessageDeliveryTracker;
   changes: readonly { change_id: string; summary: string }[];
@@ -62,6 +63,7 @@ interface ActivityPresentation {
 // WorkspaceActivity renders the collapsed row or the shared Agents panel for this stage.
 export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const restoreActivity = useRef(storedValue(activityPreferenceKey) === "open");
+  const offeredRepair = useRef<string | undefined>(undefined);
   const keyboard = useStageKeyboard();
   const [openedResult, setOpenedResult] = useState(() => storedValue(openedResultKey));
   const handoffDot = useRef<HTMLSpanElement>(null);
@@ -271,6 +273,24 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       agents.collapse();
       return;
     }
+    // Offer the existing dock when the repair agent first appears on desktop.
+    // The in-memory offer also respects a close if browser storage is unavailable.
+    const repair = workspace.test_repair;
+    const inDiscover = props.stage === "Discover" ||
+      (address.kind === "project" && props.stage === undefined);
+    const offerRepair = inDiscover && !props.disconnected &&
+      (repair?.state === "working" || repair?.state === "checking") &&
+      offeredRepair.current !== repair.repair_id && !window.matchMedia(phoneQuery).matches &&
+      workspace.team.roles.some((agent) => agent.role === "test_repair" && agent.availability === "running" &&
+        groups.some((group) => group.presented.some(({ role }) => role.handle === agent.handle && !role.settled)));
+    if (offerRepair) {
+      offeredRepair.current = repair.repair_id;
+      if (!expanded && storedValue(activityPreferenceKey) !== "closed") {
+        restoreActivity.current = false;
+        agents.openActivity();
+        return;
+      }
+    }
     if (!restoreActivity.current || row === undefined) return;
     restoreActivity.current = false;
     if (!expanded && storedValue(activityPreferenceKey) === "open") agents.openActivity();
@@ -375,12 +395,13 @@ function describeAgent(
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
   const { state } = work;
   const stopped = state.type === "stopped";
-  const canOpen = canInspectTerminal(role) && (!stopped || role.has_terminal);
+  const roleKind = role.role;
+  const canOpen = roleKind === "test_repair" ? role.has_terminal
+    : canInspectTerminal(role) && (!stopped || role.has_terminal);
   const terminal: ActivityPanelAction & { id: string } | undefined = canOpen ? {
     id: "terminal", label: "Open terminal", disabled,
     onClick: (event) => agents.openTerminal(role, event.currentTarget),
   } : undefined;
-  const roleKind = role.role;
   const start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
     id: "recovery", label: "Start", disabled: disabled || agents.state.teamActionPending,
     onClick: () => void agents.startModelRole(roleKind, role.service_key),

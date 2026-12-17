@@ -115,6 +115,14 @@ func checkTestRepairInBrowser(t *testing.T) {
 		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript) },
 		CheckTimeout:     time.Minute,
 	})
+	core, err := vp.server.Load().team.dependencies.DialTerminals(t.Context())
+	require.NoError(t, err)
+	terminalCore, ok := core.(*fakeCore)
+	require.True(t, ok, "the browser fixture must use a fake Herdr core")
+	terminalCore.mu.Lock()
+	// The project observes a fresh launch until the repair program reports its status.
+	terminalCore.now = time.Now
+	terminalCore.mu.Unlock()
 	installWorkerSubmitRepairRoute(t, vp, func(folder string) error {
 		// Edit production code, test, fixture, and manifest inside the isolated worktree.
 		edits := map[string]string{
