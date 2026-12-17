@@ -141,7 +141,9 @@ observed repository class, module path, commit, and any readiness findings:
   tests yourself, commit, and select **Start designing** on the open request for
   the new commit without re-entering your words or files, or select **Have
   Highbay fix tests first** to start a dedicated repair worker in an isolated
-  branch and worktree without touching your checkout. The repair may change
+  branch and worktree without touching your checkout. Discover opens **Agents**
+  on desktop when it sees the repair worker. Closing the panel saves your
+  preference. On a phone, select **Agents** to see the worker. The repair may change
   only the selected module. It can use a nested module with its own `go.mod`,
   such as a local `replace` target, but not change it, because the selected
   module's tests never run that module's tests. When the repair worker
