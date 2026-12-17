@@ -36,7 +36,7 @@ type (
 		byPath map[string]fileEntry
 		// nestedModDirs maps each nested module directory to its go.mod entry.
 		nestedModDirs map[string]fileEntry
-		// goWorkSet holds committed or local go.work and go.work.sum paths.
+		// goWorkSet holds workspace files relative to the Git root or scanned folder.
 		goWorkSet map[string]bool
 		// nonGoEcoSet holds detected root or standalone non-Go ecosystems.
 		nonGoEcoSet map[string]bool
@@ -125,7 +125,13 @@ func InspectWithLimits(
 	}
 
 	// Step 2: Partition entries by manifest, root/nested module, and service dir.
-	idx := indexWorkspaceEntries(entries, gitSnap.AncestorGoWorks)
+	// Ancestor workspace files are Git-root-relative. Give committed
+	// workspace files under the module the same origin for finding details.
+	var goWorkPrefix string
+	if insp.Source == SourceCommittedTree {
+		goWorkPrefix = gitSnap.Prefix
+	}
+	idx := indexWorkspaceEntries(entries, gitSnap.AncestorGoWorks, goWorkPrefix)
 	insp.Goa.HasGenDir = idx.hasGenDir
 	insp.GoldenPath.HasDesignDocs = idx.hasDocsDesignIndex
 	insp.GoldenPath.HasDiagramJSON = idx.hasDiagramJSON
@@ -207,8 +213,11 @@ func loadWorkspaceEntries(
 
 // indexWorkspaceEntries partitions discovered paths into manifests, root/nested
 // Go source files, service directories, and non-Go ecosystem signals without
-// reading any file contents.
-func indexWorkspaceEntries(entries []fileEntry, ancestorGoWorks []string) workspaceIndex {
+// reading any file contents. Only Go workspace finding paths use goWorkPrefix;
+// module lookups keep each entry's original path.
+func indexWorkspaceEntries(
+	entries []fileEntry, ancestorGoWorks []string, goWorkPrefix string,
+) workspaceIndex {
 	idx := workspaceIndex{
 		byPath:             make(map[string]fileEntry, len(entries)),
 		nestedModDirs:      make(map[string]fileEntry),
@@ -233,7 +242,7 @@ func indexWorkspaceEntries(entries []fileEntry, ancestorGoWorks []string) worksp
 		}
 
 		if base == "go.work" || base == "go.work.sum" {
-			idx.goWorkSet[e.RelPath] = true
+			idx.goWorkSet[path.Join(goWorkPrefix, e.RelPath)] = true
 		}
 		if base == "go.mod" && dirRel != "" {
 			idx.nestedModDirs[dirRel] = e

@@ -122,8 +122,9 @@ type (
 		DirectGoaV3Version string
 		// InvalidLocalReplacements names replacements the module snapshot cannot load.
 		InvalidLocalReplacements []string
-		// GoWorkPaths lists committed or local go.work / go.work.sum paths found
-		// in Directory or ancestor directories up to GitRoot.
+		// GoWorkPaths lists go.work and go.work.sum files relative to GitRoot
+		// for a committed scan, including ancestor files. With no commit, paths
+		// are relative to the scanned Directory.
 		GoWorkPaths []string
 	}
 

@@ -524,22 +524,42 @@ var _ = Service("orders", func() {})
 		assert.False(t, insp.HasFinding(FindingCode("nested_go_modules")))
 	})
 
-	t.Run("ancestor committed go.work flagged when inspecting nested module", func(t *testing.T) {
+	t.Run("workspace files share the path origin of the scanned tree", func(t *testing.T) {
 		root := t.TempDir()
 		writeFiles(t, root, map[string]string{
 			"go.work":                  "go 1.24\n\nuse ./backend\n",
+			"go.work.sum":              "",
+			"backend/go.work":          "go 1.24\n\nuse .\n",
+			"backend/go.work.sum":      "",
 			"backend/go.mod":           "module example.com/backend\n\ngo 1.24\n",
 			"backend/design/design.go": "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = API(\"backend\", func() {})\nvar _ = Service(\"api\", func() {})\n",
 		})
-		initGitCommit(t, root)
+		module := filepath.Join(root, "backend")
+		init := exec.CommandContext(t.Context(), "git", "-C", root, "init", "-b", "main")
+		out, err := init.CombinedOutput()
+		require.NoError(t, err, "%s", out)
 
-		insp, err := Inspect(t.Context(), filepath.Join(root, "backend"))
+		working, err := Inspect(t.Context(), module)
+		require.NoError(t, err)
+		assert.Equal(t, SourceWorkingTree, working.Source)
+		assert.Equal(t, "backend", working.ModulePrefix)
+		assert.True(t, working.HasFinding(FindingNoGitHead))
+		require.NotNil(t, working.Module)
+		assert.Equal(t, []string{"go.work", "go.work.sum"}, working.Module.GoWorkPaths)
+
+		initGitCommit(t, root)
+		writeFiles(t, root, map[string]string{"backend/local/go.work": "go 1.24\n"})
+		insp, err := Inspect(t.Context(), module)
 		require.NoError(t, err)
 		assert.Equal(t, ClassGoaOffPath, insp.Class)
 		assert.Equal(t, "backend", insp.ModulePrefix)
-		assert.True(t, insp.HasFinding(FindingGoWorkPresent))
+		assert.Equal(t, SourceCommittedTree, insp.Source)
 		require.NotNil(t, insp.Module)
-		assert.Contains(t, insp.Module.GoWorkPaths, "go.work")
+		paths := []string{"backend/go.work", "backend/go.work.sum", "go.work", "go.work.sum"}
+		assert.Equal(t, paths, insp.Module.GoWorkPaths)
+		finding, ok := insp.FindingByCode(FindingGoWorkPresent)
+		require.True(t, ok)
+		assert.Contains(t, finding.Detail, "Found "+strings.Join(paths, ", ")+";")
 	})
 
 	t.Run("mixed root service and services/<svc>/design stays off_path", func(t *testing.T) {
