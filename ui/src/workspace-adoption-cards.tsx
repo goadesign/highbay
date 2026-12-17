@@ -342,6 +342,8 @@ export function WorkspaceBriefStage({
       importReview={review === undefined ? undefined : (
         <ServiceBoundaryReview review={review} disabled={disabled || disconnected || startingSavedBrief}
           outputOpen={adoption.state.output.opID === review.baseline.op_id} request={request}
+          openFile={adoption.state.importFile?.opID === review.baseline.op_id ? adoption.state.importFile.path : undefined}
+          onOpenFile={adoption.openImportFile} onCloseFile={adoption.closeImportFile}
           onOpenOutput={adoption.openOutput}
           onChoose={(strategy) => onStartSavedBrief(changeID, review.baseline.commit, resolvedSavedService, strategy)} />
       )}

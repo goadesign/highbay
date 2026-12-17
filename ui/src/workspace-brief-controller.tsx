@@ -28,6 +28,8 @@ export interface BriefControllerHost {
   getTeam: () => TeamSnapshot | undefined;
   getAdoption: () => WorkspaceAdoption | undefined;
   openOutput: (opID: string, title: string) => void;
+  openImportFile: (opID: string, path: string) => void;
+  closeImportFile: () => void;
   agents: AgentsController;
 }
 
@@ -244,7 +246,9 @@ export function createBriefController(host: BriefControllerHost) {
     void host.refresh();
   }
 
-  function renderComposer(disabled: boolean, openOutputID: string | null): React.ReactElement {
+  function renderComposer(
+    disabled: boolean, openOutputID: string | null, openImportFile: { opID: string; path: string } | null,
+  ): React.ReactElement {
     const saving = action !== null;
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
@@ -293,6 +297,8 @@ export function createBriefController(host: BriefControllerHost) {
         reviewActions={review === undefined ? undefined : (inactive) => (
           <ServiceBoundaryReview review={review} disabled={inactive} outputOpen={openOutputID === review.baseline.op_id}
             request={host.request} onOpenOutput={host.openOutput}
+            openFile={openImportFile?.opID === review.baseline.op_id ? openImportFile.path : undefined}
+            onOpenFile={host.openImportFile} onCloseFile={host.closeImportFile}
             onChoose={(strategy) => void submitDraft(adoption, strategy)} />
         )}
         strategySelector={showStrategyChoice ? (

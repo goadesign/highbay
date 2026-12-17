@@ -120,18 +120,24 @@
    min(100%, cap); the max-inline-size cap keeps that percentage from
    overflowing under the pane. The baseline output pane joins on every
    stage except the project column, which slides by transform below
-   instead of reflowing. */
-#highbay-workspace-view:has(.dp[data-place="side"]:not([data-baseline-output] .dp)) > main,
-#highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]) > main:not(.workspace-main[data-layout="project"]) {
-  min-width: 0;
-  margin-right: calc(var(--dp-side-width) + 24px);
-  max-inline-size: calc(100% - var(--dp-side-width) - 24px);
-}
+   instead of reflowing. Build's wide view sizes itself beside its
+   startup review pane (frame.css), so it is left to that rule. On a
+   phone every pane is the sheet, which covers the stage, so the stage
+   keeps its width. */
+@media (min-width: 601px) {
+  #highbay-workspace-view:has(.dp[data-place="side"]:not([data-baseline-output] .dp)) >
+    main:not([data-view="build"]:has(.startup-review [data-detail-pane])),
+  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]) > main:not(.workspace-main[data-layout="project"]) {
+    min-width: 0;
+    margin-right: calc(var(--dp-side-width) + 24px);
+    max-inline-size: calc(100% - var(--dp-side-width) - 24px);
+  }
 
-/* The project column keeps its 760 px cap beside the pane only while
-   the stage is wider than the pane plus its gutter. */
-#highbay-workspace-view:has(.dp[data-place="side"]:not([data-baseline-output] .dp)) > main.workspace-main[data-layout="project"] {
-  width: min(760px, calc(100vw - var(--dp-side-width) - 24px));
+  /* The project column keeps its 760 px cap beside the pane only while
+     the stage is wider than the pane plus its gutter. */
+  #highbay-workspace-view:has(.dp[data-place="side"]:not([data-baseline-output] .dp)) > main.workspace-main[data-layout="project"] {
+    width: min(760px, calc(100vw - var(--dp-side-width) - 24px));
+  }
 }
 
 /* Baseline output docks beside the Work column (760 px, centred): the
@@ -476,11 +482,6 @@
 
   .dp[data-place="overlay"] {
     position: fixed;
-  }
-
-  #highbay-workspace-view:has(.dp[data-place="side"]) > main {
-    margin-right: 0;
-    max-inline-size: none;
   }
 
   .dp .dp-close {

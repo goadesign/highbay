@@ -286,14 +286,17 @@ export function AdoptionPanel({
 // ServiceBoundaryReview keeps the evidence and both explicit choices together
 // for a new request and for a saved request waiting on its baseline.
 export function ServiceBoundaryReview({
-  review, disabled, outputOpen, request, onChoose, onOpenOutput,
+  review, disabled, outputOpen, openFile, request, onChoose, onOpenOutput, onOpenFile, onCloseFile,
 }: {
   review: BoundaryReview;
   disabled: boolean;
   outputOpen: boolean;
+  openFile: string | undefined;
   request: Transport;
   onChoose: (choice: BoundaryChoice) => void;
   onOpenOutput: (opID: string, title: string) => void;
+  onOpenFile: (opID: string, path: string) => void;
+  onCloseFile: () => void;
 }) {
   const { baseline, findings: { total, groups, migration } } = review;
   // A migration assigns each repair to the service that owns its file, so a
@@ -309,7 +312,8 @@ export function ServiceBoundaryReview({
         Tests passed. Only these existing exceptions can be left as is. Highbay always blocks new violations.
       </p>
       <ServiceImportFiles key={`${baseline.op_id}:${baseline.commit}`} opID={baseline.op_id} commit={baseline.commit}
-        summary={groups} disabled={disabled} request={request} />
+        summary={groups} selected={openFile} disabled={disabled} request={request}
+        onOpen={(path) => onOpenFile(baseline.op_id, path)} onClose={onCloseFile} />
       <div className="adoption-actions">
         <Button variant="ghost" aria-pressed={outputOpen || undefined}
           onClick={() => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output")}>

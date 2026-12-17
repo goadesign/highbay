@@ -4,8 +4,9 @@
 // under each line's own indentation, and marked lines. Nothing scrolls
 // sideways, so a refused import path is readable where the reader lands.
 //
-// Each line keeps its exact text and ends in its newline, so selecting and
-// copying the block yields the file's bytes. Line numbers are drawn by CSS
+// Each line keeps its exact text and its newline, and the last line ends in
+// one only when the file's does, so selecting and copying the block yields
+// the file's bytes. Line numbers are drawn by CSS
 // and are never part of the copied text.
 
 import React, { Fragment, useMemo } from "react";
@@ -24,10 +25,12 @@ export interface SourceCodeLine {
 }
 
 // SourceCodeProps names the block for assistive technology (usually the file
-// path) and supplies its lines in order.
+// path), supplies its lines in order without their newlines, and says
+// whether the last line ends with one, so the block's text is the file's.
 export interface SourceCodeProps {
   label: string;
   lines: readonly SourceCodeLine[];
+  finalNewline: boolean;
 }
 
 // gutterWidth is the width of the drawn line number column, in ch.
@@ -35,7 +38,7 @@ const gutterWidth = 7;
 // hangingIndent is how far a wrapped line continues past its own indentation, in ch.
 const hangingIndent = 4;
 
-export function SourceCode({ label, lines }: SourceCodeProps) {
+export function SourceCode({ label, lines, finalNewline }: SourceCodeProps) {
   const rows = useMemo(() => tokenizeSource(lines.map((line) => line.text).join("\n")), [lines]);
   return (
     <pre className="source-code" aria-label={label} tabIndex={0}>
@@ -50,7 +53,7 @@ export function SourceCode({ label, lines }: SourceCodeProps) {
                   {token.kind === "string" ? breakAfterSlashes(token.text) : token.text}
                 </span>
               ))}
-              {"\n"}
+              {index < lines.length - 1 || finalNewline ? "\n" : null}
             </span>
           );
         })}

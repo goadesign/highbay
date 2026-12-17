@@ -14,26 +14,30 @@ interface FileList {
   error: string | null;
 }
 
-// OpenFile is the file the owner selected and its read.
-interface OpenFile {
+// FileRead is the read of the selected file.
+interface FileRead {
   path: string;
   file?: ServiceImportFile;
   error: string | null;
 }
 
 // ServiceImportFiles lists one check's affected files. Its host keys it by the
-// check, so a replaced check starts a new list and closes any open file.
-export function ServiceImportFiles({ opID, commit, summary, disabled, request }: {
+// check, so a replaced check starts a new list. Which file is open belongs to
+// the adoption controller, which shows one evidence pane at a time.
+export function ServiceImportFiles({ opID, commit, summary, selected, disabled, request, onOpen, onClose }: {
   opID: string;
   commit: string;
   summary: readonly ServiceImportGroup[];
+  selected: string | undefined;
   disabled: boolean;
   request: Transport;
+  onOpen: (path: string) => void;
+  onClose: () => void;
 }) {
   const [list, setList] = useState<FileList>({ groups: [], loading: true, error: null });
   const [cursor, setCursor] = useState<string>();
   const [attempt, setAttempt] = useState(0);
-  const [open, setOpen] = useState<OpenFile | null>(null);
+  const [read, setRead] = useState<FileRead | null>(null);
   const [fileAttempt, setFileAttempt] = useState(0);
 
   useEffect(() => {
@@ -55,15 +59,13 @@ export function ServiceImportFiles({ opID, commit, summary, disabled, request }:
     return () => controller.abort();
   }, [request, opID, commit, cursor, attempt]);
 
-  const selected = open?.path;
   useEffect(() => {
     if (selected === undefined) return;
     const controller = new AbortController();
-    void request("get_service_import_file", { op_id: opID, commit, path: selected }, controller.signal).then((read) => {
+    setRead({ path: selected, error: null });
+    void request("get_service_import_file", { op_id: opID, commit, path: selected }, controller.signal).then((result) => {
       if (controller.signal.aborted) return;
-      setOpen((current) => current?.path !== selected ? current
-        : read.ok ? { path: selected, file: read.result, error: null }
-        : { path: selected, error: read.message });
+      setRead(result.ok ? { path: selected, file: result.result, error: null } : { path: selected, error: result.message });
     });
     return () => controller.abort();
   }, [request, opID, commit, selected, fileAttempt]);
@@ -78,7 +80,7 @@ export function ServiceImportFiles({ opID, commit, summary, disabled, request }:
               {group.files.map((path) => (
                 <li key={path}>
                   <LinkButton variant="text" aria-current={selected === path || undefined}
-                    onClick={() => { if (selected !== path) setOpen({ path, error: null }); }}>
+                    onClick={() => { if (selected !== path) onOpen(path); }}>
                     <code>{path}</code>
                   </LinkButton>
                 </li>
@@ -96,12 +98,12 @@ export function ServiceImportFiles({ opID, commit, summary, disabled, request }:
           </Button>
         </div>
       )}
-      {open === null ? null : (
-        <DetailPane place="side" title={open.path} returnTo="the affected files" onClose={() => setOpen(null)}>
-          <ServiceImportFileDetail open={open} onRetry={() => {
-            setOpen({ path: open.path, error: null });
-            setFileAttempt((n) => n + 1);
-          }} />
+      {selected === undefined ? null : (
+        // A new key per file gives each pane its own opener, so closing
+        // returns focus to the row that opened the file now shown.
+        <DetailPane key={selected} place="side" title={selected} returnTo="the affected files" onClose={onClose}>
+          <ServiceImportFileDetail read={read?.path === selected ? read : { path: selected, error: null }}
+            onRetry={() => setFileAttempt((n) => n + 1)} />
         </DetailPane>
       )}
     </div>
@@ -110,17 +112,17 @@ export function ServiceImportFiles({ opID, commit, summary, disabled, request }:
 
 // ServiceImportFileDetail states why each finding refuses the file, then shows
 // the committed source with the refused import lines marked.
-function ServiceImportFileDetail({ open, onRetry }: { open: OpenFile; onRetry: () => void }) {
-  if (open.error !== null) {
+function ServiceImportFileDetail({ read, onRetry }: { read: FileRead; onRetry: () => void }) {
+  if (read.error !== null) {
     return (
       <div className="service-import-detail">
-        <p className="workspace-error" role="alert">{open.error}</p>
+        <p className="workspace-error" role="alert">{read.error}</p>
         <div className="adoption-actions"><Button variant="secondary" onClick={onRetry}>Try again</Button></div>
       </div>
     );
   }
-  if (open.file === undefined) return <p role="status">Loading the checked file…</p>;
-  const { file } = open;
+  if (read.file === undefined) return <p role="status">Loading the checked file…</p>;
+  const { file } = read;
   return (
     <div className="service-import-detail">
       <ul className="service-import-findings">
@@ -132,7 +134,8 @@ function ServiceImportFileDetail({ open, onRetry }: { open: OpenFile; onRetry: (
         ))}
       </ul>
       {file.content.type === "source" ? (
-        <SourceCode label={file.path} lines={sourceLines(file.content.value.text, file.content.value.refused_lines)} />
+        <SourceCode label={file.path} lines={sourceLines(file.content.value.text, file.content.value.refused_lines)}
+          finalNewline={file.content.value.text.endsWith("\n")} />
       ) : (
         <p className="adoption-baseline-copy">
           {file.content.value === "too_large"
@@ -144,15 +147,19 @@ function ServiceImportFileDetail({ open, onRetry }: { open: OpenFile; onRetry: (
   );
 }
 
-// shownGroups lists the families read from the check. Until the first page
-// arrives, the saved summary shows each family's first file, which already
-// opens, so the review never starts empty. Both key a family by its wording,
-// which one function derives for both, so a row the owner opened from the
-// summary stays the same element when the list arrives and keeps its focus.
+// shownGroups lists the families read from the check, then each family the
+// pages read so far have not reached yet with its first file from the saved
+// summary, so the review never starts empty and no file the owner can open
+// disappears while pages load. Both key a family by its wording, which one
+// function derives for both, so an opened row stays the same element when its
+// family's page arrives and keeps its focus.
 function shownGroups(read: readonly ServiceImportFileGroup[], summary: readonly ServiceImportGroup[]) {
-  return read.length > 0
-    ? read.map((group) => ({ key: group.policy, policy: group.policy, files: group.files }))
-    : summary.map((group) => ({ key: group.policy, policy: group.policy, files: [group.file] }));
+  const reached = new Set(read.map((group) => group.policy));
+  return [
+    ...read.map((group) => ({ key: group.policy, policy: group.policy, files: group.files })),
+    ...summary.filter((group) => !reached.has(group.policy))
+      .map((group) => ({ key: group.policy, policy: group.policy, files: [group.file] })),
+  ];
 }
 
 // appendPage continues a family that the previous page ended in and adds the

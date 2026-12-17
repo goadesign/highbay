@@ -71,6 +71,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
     confirmedCleanupKey: null as string | null,
     output: emptyOutput(),
+    // importFile is the service import file open beside the review. It and
+    // output share the one evidence place: opening either closes the other.
+    importFile: null as { opID: string; path: string } | null,
     diff: emptyDiff(),
     storyReport: emptyStoryReport(),
   };
@@ -85,6 +88,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     state.cleanup = actionState();
     state.confirmedCleanupKey = null;
     state.output = emptyOutput();
+    state.importFile = null;
     state.diff = emptyDiff();
     state.storyReport = emptyStoryReport();
   }
@@ -174,7 +178,23 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   }
 
   function openOutput(opID: string, title = defaultOutputTitle) {
+    if (!host.canAct()) return;
+    state.importFile = null;
     void readOutputPage(opID, title, undefined, false);
+  }
+
+  // openImportFile shows one file a check's service import findings name in
+  // the evidence place, replacing any open check output.
+  function openImportFile(opID: string, path: string) {
+    outputSeq += 1;
+    state.output = emptyOutput();
+    state.importFile = { opID, path };
+    host.render();
+  }
+
+  function closeImportFile() {
+    state.importFile = null;
+    host.render();
   }
 
   function loadMoreOutput() {
@@ -345,6 +365,8 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     state,
     resetSession,
     closeOutput,
+    openImportFile,
+    closeImportFile,
     runBaseline,
     openOutput,
     loadMoreOutput,
