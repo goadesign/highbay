@@ -1025,6 +1025,26 @@ func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	require.NotNil(t, got.Progress, "a report from the saved managed terminal is current")
 	assert.Equal(t, "Implementing orders handlers live", got.Progress.Headline)
 
+	for _, tc := range []struct {
+		name    string
+		program string
+		message string
+	}{
+		{"missing program", "", "Highbay did not receive this connection's program ID"},
+		{"different program", managedProgramPrefix + strings.Repeat("a", 64), "Another program now runs this role"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := server.RecordRoleProgress("builder", handle, tc.program, "t-b1", &genhighbay.TeamRoleProgress{
+				Stage: "building", Headline: "This report must be refused",
+			}, &work)
+			var refusal *goa.ServiceError
+			require.ErrorAs(t, err, &refusal)
+			assert.Equal(t, "architect_replaced", refusal.Name)
+			assert.Contains(t, refusal.Message, tc.message)
+			assert.Equal(t, got.Progress, roleOf(t, server, "builder").Progress)
+		})
+	}
+
 	// Highbay saved a replacement terminal that Herdr does not show yet; the
 	// program in t-b1 still runs and reports.
 	require.NoError(t, server.state.bindAgentSession(handle, "t-b2"))
