@@ -22,6 +22,8 @@ func TestBaselineTestEvidenceAnchorsTheOriginalLog(t *testing.T) {
 	capture := baselineTestCapture{output: output}
 	const stream = `{"Action":"start","Package":"example.com/a"}
 {"Action":"start","Package":"example.com/b"}
+{"Action":"output","Package":"example.com/a","Test":"TestPass","Output":"a passing test's diagnostic\n"}
+{"Action":"pass","Package":"example.com/a","Test":"TestPass"}
 {"Action":"output","Package":"example.com/a","Test":"TestRun/one","Output":"first package failure\n"}
 {"Action":"output","Package":"example.com/b","Test":"TestRun/one","Output":"second package failure\n"}
 {"Action":"output","Package":"example.com/a","Test":"TestRun/one","Output":"first package summary\n"}
@@ -44,15 +46,16 @@ plain fallback diagnostic
 	require.NoError(t, output.close())
 	log, err := os.ReadFile(filepath.Join(dir, outputFile))
 	require.NoError(t, err)
-	assert.Equal(t, "first package failure\nsecond package failure\nfirst package summary\n"+
+	const passingOutput = "a passing test's diagnostic\n"
+	assert.Equal(t, passingOutput+"first package failure\nsecond package failure\nfirst package summary\n"+
 		"cannot compile\nplain fallback diagnostic\n"+
 		`{"Action":"fail","Package":"example.com/a","Test":"TestIncomplete"`, string(log))
 	record, err := readBaselineTestFailures(dir)
 	require.NoError(t, err)
 	assert.False(t, record.Complete)
 	assert.Equal(t, []baselineTestFailure{
-		{Package: "example.com/b", Test: "TestRun/one", Offset: new(int64(len("first package failure\n")))},
-		{Package: "example.com/a", Test: "TestRun/one", Offset: new(int64(0))},
+		{Package: "example.com/b", Test: "TestRun/one", Offset: new(int64(len(passingOutput + "first package failure\n")))},
+		{Package: "example.com/a", Test: "TestRun/one", Offset: new(int64(len(passingOutput)))},
 	}, record.Failures)
 }
 

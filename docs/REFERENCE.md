@@ -1335,6 +1335,13 @@ retained, pass its `output_cursor` as `cursor` to
 [`read_check_output`](#read_check_output) to open that part of the original
 chronological log.
 
+Checks that record this evidence run Go with `-json` and save the text from
+its output events. The log includes passing tests' output as well as failures
+and package summaries. Earlier checks used Go's quieter default output.
+Discover and the repair worker both read the saved log with
+`read_check_output`. In Discover, select a failed test to skip to its saved
+output.
+
 `capture` reports whether the named evidence is complete, partial, or
 unavailable. A package may fail to build without any named test failures.
 An older check can still have readable output even when it saved no names.
