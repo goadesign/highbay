@@ -14,7 +14,6 @@ controlplane_review='^Test((Test)?Repair|CheckFailures|OwnWords|DesignUpdates|De
 selected_controlplane="$pages|$first_controlplane|$parallel_controlplane"
 first_compiler='^Test(CheckJudgesTheWorkingCopy|EvaluationAndGenerationUseTheExplicitParent)$'
 generated_services='^Test(GenerateC4HTTPClient|GeneratedC4Evaluator|IncidentsV2SeedEvaluatesEndToEnd)$'
-first_cli='^TestGenKeepsTheStoryTablesTests$'
 
 # Use the same selectors in execution and the shard ownership check.
 select_group() {
@@ -65,12 +64,7 @@ select_group() {
     skip="$first_compiler|$generated_services"
     packages=(./internal/designeval)
     ;;
-  cli-first)
-    run=$first_cli
-    packages=(./cmd/highbay)
-    ;;
-  cli-remaining)
-    skip=$first_cli
+  cli)
     packages=(./cmd/highbay)
     ;;
   other-plain|other-concurrency)
@@ -111,7 +105,7 @@ check_shards() {
     excludes=()
     for group in pages controlplane-first controlplane-parallel controlplane-build \
       controlplane-review controlplane-remaining compiler-first testwriter-remaining \
-      designeval-services designeval cli-first cli-remaining; do
+      designeval-services designeval; do
       select_group "$group"
       for candidate in "${packages[@]}"; do
         if [ "$candidate" = "$package" ]; then
@@ -160,7 +154,7 @@ if [ "$#" -ne 1 ]; then
   exit 1
 fi
 if [ "$1" = --check-shards ]; then
-  check_shards ./internal/controlplane ./internal/testwriter ./internal/designeval ./cmd/highbay
+  check_shards ./internal/controlplane ./internal/testwriter ./internal/designeval
   exit
 fi
 select_group "$1"

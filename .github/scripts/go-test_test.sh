@@ -82,12 +82,14 @@ cmp "$scratch/expected" "$WRAPPER_TEST_CALLS"
 printf 'PASS: plain, internal-test, external-test and first-test package selection\n'
 
 # Full-root cohorts share this metadata owner and fail closed on partial lists.
-mkdir -p "$fixture/.github/scripts" "$fixture/internal/testwriter" "$fixture/internal/designeval"
+mkdir -p "$fixture/.github/scripts" "$fixture/internal/testwriter" "$fixture/internal/designeval" "$fixture/cmd/highbay"
 printf 'package testwriter\n' > "$fixture/internal/testwriter/source.go"
 printf 'package testwriter\n' > "$fixture/internal/testwriter/source_test.go"
 printf 'package designeval\n' > "$fixture/internal/designeval/source.go"
 printf 'package designeval\n' > "$fixture/internal/designeval/source_test.go"
-printf '%s\n' github.com/goadesign/highbay/internal/designeval >> "$fixture/.github/race-packages.txt"
+printf 'package main\n' > "$fixture/cmd/highbay/source_test.go"
+printf '%s\n' github.com/goadesign/highbay/internal/designeval github.com/goadesign/highbay/cmd/highbay \
+  >> "$fixture/.github/race-packages.txt"
 cp "$repository/.github/scripts/go-test.sh" "$fixture/.github/scripts/"
 cp "$repository/.github/scripts/test-root.sh" "$fixture/.github/scripts/"
 : > "$WRAPPER_TEST_CALLS"
@@ -103,8 +105,8 @@ bash "$fixture/.github/scripts/test-root.sh" other-concurrency
 } > "$scratch/expected"
 cmp "$scratch/expected" "$WRAPPER_TEST_CALLS"
 
-# Dedicated compiler selections preserve each package's instrumentation and
-# keep the complementary roots out of the dynamic other-package batch.
+# Dedicated groups preserve package instrumentation and keep their tests out
+# of the dynamic other-package batch. The CLI group runs the whole package.
 compiler_tests='^Test(CheckJudgesTheWorkingCopy|EvaluationAndGenerationUseTheExplicitParent)$'
 generated_services='^Test(GenerateC4HTTPClient|GeneratedC4Evaluator|IncidentsV2SeedEvaluatesEndToEnd)$'
 : > "$WRAPPER_TEST_CALLS"
@@ -112,6 +114,7 @@ bash "$fixture/.github/scripts/test-root.sh" compiler-first
 bash "$fixture/.github/scripts/test-root.sh" testwriter-remaining
 bash "$fixture/.github/scripts/test-root.sh" designeval-services
 bash "$fixture/.github/scripts/test-root.sh" designeval
+bash "$fixture/.github/scripts/test-root.sh" cli
 {
   printf '%s\0' test -vet=all -count=1 -timeout 20m -json -run "$compiler_tests" -skip '' \
     github.com/goadesign/highbay/internal/testwriter
@@ -127,6 +130,9 @@ bash "$fixture/.github/scripts/test-root.sh" designeval
   printf '\n'
   printf '%s\0' test -race -vet=all -count=1 -timeout 20m -json -run . -skip "$compiler_tests|$generated_services" \
     github.com/goadesign/highbay/internal/designeval
+  printf '\n'
+  printf '%s\0' test -race -vet=all -count=1 -timeout 20m -json -run . -skip '' \
+    github.com/goadesign/highbay/cmd/highbay
   printf '\n'
 } > "$scratch/expected"
 cmp "$scratch/expected" "$WRAPPER_TEST_CALLS"
@@ -148,11 +154,9 @@ printf 'PASS: full-root cohorts, invalid groups and failed package enumeration\n
 
 # Exercise the actual Linux matrix. Its catalog jobs must list the same
 # packages, with the same instrumentation, as the standalone check.
-for package in internal/controlplane cmd/highbay; do
-  mkdir -p "$package"
-  printf 'package %s\n' "${package##*/}" > "$package/source_test.go"
-  printf 'github.com/goadesign/highbay/%s\n' "$package" >> .github/race-packages.txt
-done
+mkdir -p internal/controlplane
+printf 'package controlplane\n' > internal/controlplane/source_test.go
+printf '%s\n' github.com/goadesign/highbay/internal/controlplane >> .github/race-packages.txt
 catalog_groups=$(ruby -ryaml -e '
   workflow = YAML.safe_load(File.read(ARGV.fetch(0)))
   workflow.dig("jobs", "root", "strategy", "matrix", "include").each do |row|
