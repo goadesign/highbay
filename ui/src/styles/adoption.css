@@ -418,6 +418,12 @@
   color: inherit;
 }
 
+/* The file open beside the review stays marked in the list. */
+.service-import-file-list .ui-link-button[aria-current] {
+  padding-inline: var(--s2);
+  background: var(--accent-soft);
+}
+
 .service-import-file-list .ui-link-button {
   min-inline-size: 0;
   max-inline-size: 100%;
