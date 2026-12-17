@@ -2,7 +2,7 @@
 // approval gate, and paged candidate diff sheet for Discover.
 import React, { useId } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog } from "../../ui";
-import type { RepairCheck, RepairFileChange, TestRepair } from "../../types";
+import type { GetTestRepairFileRequest, RepairCheck, RepairFileChange, TestRepair } from "../../types";
 import { shortCommit, type AdoptionBadgeVariant } from "../../domain/adoption";
 import {
   canDiscardTestRepair, partitionRepairFiles,
@@ -29,6 +29,7 @@ export interface TestRepairPanelProps {
   onDiscard: (repairID: string) => void;
   onConfirmChange: (key: string, checked: boolean) => void;
   onOpenDiff: (repairID: string) => void;
+  onOpenFile: (selected: GetTestRepairFileRequest) => void;
   onOpenOutput: (opID: string, title: string) => void;
   onOpenBaselineOutput: (opID: string, title: string) => void;
   onRefresh: () => void;
@@ -45,15 +46,39 @@ function fileChangeBadgeVariant(change: RepairFileChange["change"]): AdoptionBad
   }
 }
 
-function RepairFileList({ files }: { files: readonly RepairFileChange[] }) {
+// RepairFileList shows a shared directory once while each button names its exact path.
+function RepairFileList({ files, disabled, onOpen }: {
+  files: readonly RepairFileChange[];
+  disabled: boolean;
+  onOpen: (path: string) => void;
+}) {
+  const byDirectory = new Map<string, RepairFileChange[]>();
+  for (const file of files) {
+    const directory = file.path.slice(0, file.path.lastIndexOf("/") + 1);
+    const siblings = byDirectory.get(directory);
+    if (siblings === undefined) byDirectory.set(directory, [file]);
+    else siblings.push(file);
+  }
   return (
     <ul className="repair-file-list">
-      {files.map((file) => (
-        <li key={`${file.change}:${file.path}`} className="repair-file-row">
-          <code>{file.path}</code>
-          <Badge variant={fileChangeBadgeVariant(file.change)}>{repairFileChangeLabel(file.change)}</Badge>
-        </li>
-      ))}
+      {Array.from(byDirectory).flatMap(([directory, siblings]) => {
+        const grouped = directory !== "" && siblings.length > 1;
+        return [
+          grouped ? (
+            <li key={`directory:${directory}`} className="repair-file-directory" aria-hidden="true">
+              <code>{directory}</code>
+            </li>
+          ) : null,
+          ...siblings.map((file) => (
+            <li key={`file:${file.path}`} className="repair-file-row">
+              <LinkButton variant="text" disabled={disabled} aria-label={`Open ${file.path}`} onClick={() => onOpen(file.path)}>
+                <code>{grouped ? file.path.slice(directory.length) : file.path}</code>
+              </LinkButton>
+              <Badge variant={fileChangeBadgeVariant(file.change)}>{repairFileChangeLabel(file.change)}</Badge>
+            </li>
+          )),
+        ];
+      })}
     </ul>
   );
 }
@@ -140,6 +165,7 @@ export function TestRepairPanel({
   onDiscard,
   onConfirmChange,
   onOpenDiff,
+  onOpenFile,
   onOpenOutput,
   onOpenBaselineOutput,
   onRefresh,
@@ -175,6 +201,11 @@ export function TestRepairPanel({
   const showTopDiscard = !canApproveNow && showDiscard;
   const showTopActions = showTopResume || canOpenDiff || showTopDiscard || startingCheck !== undefined;
   const totalChangedFiles = candidate?.changed_files.length ?? 0;
+  const openFile = (path: string) => {
+    if (candidate !== undefined) {
+      onOpenFile({ repair_id: repair.repair_id, candidate_commit: candidate.commit, path });
+    }
+  };
 
   return (
     <section
@@ -324,7 +355,7 @@ export function TestRepairPanel({
                   ? "This fix changed or removed existing tests or fixtures. Review the diff and original test results before approving."
                   : "This fix added new tests or fixtures without modifying existing ones."}
               </p>
-              <RepairFileList files={partitioned.tests} />
+              <RepairFileList files={partitioned.tests} disabled={busy} onOpen={openFile} />
             </div>
           ) : null}
 
@@ -334,14 +365,14 @@ export function TestRepairPanel({
               <p className="repair-copy">
                 This fix also changed the project's dependency list. Look at the change to make sure the new dependencies are expected.
               </p>
-              <RepairFileList files={partitioned.manifests} />
+              <RepairFileList files={partitioned.manifests} disabled={busy} onOpen={openFile} />
             </div>
           ) : null}
 
           {partitioned !== null && partitioned.production.length > 0 ? (
             <div className="repair-file-group">
               <h3>Changed production files</h3>
-              <RepairFileList files={partitioned.production} />
+              <RepairFileList files={partitioned.production} disabled={busy} onOpen={openFile} />
             </div>
           ) : null}
         </div>

@@ -2,8 +2,9 @@
 // test repair, and migrate-first legacy cleanup orchestration for Discover.
 import type { BaselineOutputState } from "./domain/adoption";
 import type { CleanupStoryReportState } from "./domain/migration";
-import type { RepairDiffState } from "./domain/test-repair";
+import type { RepairDiffState, RepairFileState } from "./domain/test-repair";
 import type { Outcome } from "./transport";
+import type { GetTestRepairFileRequest, TestRepair } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
 import type { BaselineTestFailure } from "./types";
 
@@ -14,7 +15,7 @@ export interface AdoptionControllerHost {
   canAct: () => boolean;
   announceStatus: (text: string) => void;
   // closeReference closes the Reference pane, which shares the side place
-  // with check output and import files; only one of them is open at a time.
+  // with check output and review files; only one of them is open at a time.
   closeReference: () => void;
 }
 
@@ -26,11 +27,12 @@ function actionState<Step>(): ActionState<Step> {
   return { pending: null, error: null };
 }
 
-// Evidence is the one item open in the side place beside the work: a check's
-// output or a file a service import finding names. Its type holds one.
+// Evidence is the one item open beside the work: a check's output, a file
+// named by a service import finding, or a change from a checked repair.
 export type Evidence =
   | { kind: "output"; output: BaselineOutputState }
-  | { kind: "import_file"; opID: string; path: string };
+  | { kind: "import_file"; opID: string; path: string }
+  | { kind: "repair_file"; file: RepairFileState };
 
 function newOutput(opID: string, title: string): BaselineOutputState {
   return {
@@ -265,6 +267,43 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     showEvidence({ kind: "import_file", opID, path });
   }
 
+  // openRepairFile requests the selected file against the exact checked commit.
+  // A newer selection or workspace refresh can invalidate the request before it returns.
+  async function openRepairFile(selected: GetTestRepairFileRequest) {
+    if (!host.canAct()) return;
+    showEvidence({ kind: "repair_file", file: { selected, status: "loading" } });
+    const seq = evidenceSeq;
+    const result = await host.request("get_test_repair_file", selected);
+    if (seq !== evidenceSeq) return;
+    const file: RepairFileState = result.ok
+      ? { selected, status: "ready", comparison: result.result }
+      : result.status === 404 || result.status === 409
+        ? { selected, status: "stale" }
+        : { selected, status: "unavailable", message: result.message };
+    state.evidence = { kind: "repair_file", file };
+    host.render();
+  }
+
+  // reconcileRepairReview clears a file's bytes when the saved review no longer owns them.
+  // The workspace renders after accepting the refreshed repair.
+  function reconcileRepairReview(repair: TestRepair | undefined) {
+    const evidence = state.evidence;
+    if (evidence?.kind !== "repair_file" || evidence.file.status === "stale") return;
+    const { selected } = evidence.file;
+    if (repair?.repair_id === selected.repair_id &&
+        repair.state !== "merged" && repair.state !== "discarding" && repair.state !== "discarded" &&
+        repair.candidate?.commit === selected.candidate_commit &&
+        repair.candidate.changed_files.some((file) => file.path === selected.path)) return;
+    evidenceSeq += 1;
+    state.evidence = { kind: "repair_file", file: { selected, status: "stale" } };
+  }
+
+  // reopenRepairReview refreshes the repair and closes the stale file if it is still open.
+  async function reopenRepairReview() {
+    const seq = evidenceSeq;
+    if (await host.refresh() && seq === evidenceSeq) closeEvidence();
+  }
+
   // followAddress closes the side place when the workspace moves to another
   // address: what it shows belongs to the page it was opened on.
   function followAddress(from: string, to: string) {
@@ -483,6 +522,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     isOutputOpen,
     openImportFile,
     openImportPath,
+    openRepairFile,
+    reconcileRepairReview,
+    reopenRepairReview,
     followAddress,
     followStartingChecks,
     runBaseline,

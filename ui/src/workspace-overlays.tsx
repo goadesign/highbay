@@ -3,6 +3,7 @@ import React, { useLayoutEffect, useRef } from "react";
 import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSelection } from "./features/build/build-view";
 import { BaselineOutputPane } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
+import { RepairFilePane } from "./features/project/repair-file-pane";
 import { RepairDiffDialog } from "./features/project/test-repair-panel";
 import { WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice } from "./features/project/session-view";
@@ -253,6 +254,16 @@ export function WorkspaceOverlays({
           onReadFullOutput={adoption.readFullOutput}
           onViewSource={(failure) => void adoption.viewBaselineSource(failure)}
           onReturnToOutput={adoption.returnToBaselineOutput}
+        />
+      ) : null}
+      {evidence?.kind === "repair_file" ? (
+        <RepairFilePane
+          key={JSON.stringify(evidence.file.selected)}
+          file={evidence.file}
+          disabled={disabled}
+          onClose={adoption.closeEvidence}
+          onReopen={adoption.reopenRepairReview}
+          onOpenSavedDiff={() => adoption.openRepairDiff(evidence.file.selected.repair_id)}
         />
       ) : null}
       <RepairDiffDialog

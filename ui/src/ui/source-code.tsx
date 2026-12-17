@@ -12,8 +12,10 @@
 import React, { Fragment, useMemo } from "react";
 import { tokenizeSource } from "./source-text";
 
-// SourceLineMark styles a refused import, a reported failure, or a test declaration.
-export type SourceLineMark = "finding" | "reported_failure" | "test_declaration" | "both";
+// SourceLineMark distinguishes review findings, test locations, and diff lines.
+export type SourceLineMark =
+  | "finding" | "reported_failure" | "test_declaration" | "both"
+  | "added" | "removed" | "hunk";
 
 // SourceCodeLine is one physical line with its 1-based number when it has
 // one, so a line that belongs to no single version can omit it.
