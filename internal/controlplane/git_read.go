@@ -366,7 +366,9 @@ func readCommittedLeaf(ctx context.Context, repo, commit, name string) (leaf com
 
 // readCommittedText returns a regular leaf's bytes when they are at most limit
 // bytes of UTF-8 text without NUL. Otherwise it names why there is no text,
-// checking the size before the blob is opened.
+// checking the size before the blob is opened. limit is at most
+// gitReadMaxOutput, the most one Git read returns; a leaf that is not a
+// regular file is an error, because its caller listed it as a file.
 func readCommittedText(ctx context.Context, repo string, leaf committedLeaf, limit int64) (
 	text []byte, omitted genhighbay.SourceTextOmission, err error,
 ) {
