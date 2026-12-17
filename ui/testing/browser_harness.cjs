@@ -3151,25 +3151,38 @@ async function checkAttachmentButtonAtRest(tab, composer) {
     await setViewport(tab, width, height, width <= 390);
     for (const theme of ["light", "dark"]) {
       await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
-      const visible = await evaluate(tab, `(() => {
-        const button = Array.from(document.querySelectorAll(${JSON.stringify(composer + ' button[type="button"]')}))
+      const problem = await evaluate(tab, `(async () => {
+        const area = document.querySelector(${JSON.stringify(composer)});
+        const panel = area?.closest(".ui-dock");
+        if (panel) {
+          // A fast runner can reach the assertion while the dock is still
+          // sliding into the viewport. Measure after that motion settles.
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          await Promise.allSettled(panel.getAnimations().map((animation) => animation.finished));
+        }
+        const button = Array.from(area?.querySelectorAll('button[type="button"]') ?? [])
           .find((item) => item.innerText.trim() === "Attach files");
-        if (!button || button.disabled || !button.getClientRects().length) return false;
+        if (!button || button.disabled || !button.getClientRects().length) return "Attach files is missing, disabled, or hidden";
         const style = getComputedStyle(button);
-        const outlined = style.borderTopStyle === "solid" && parseFloat(style.borderTopWidth) >= 1 &&
-          style.borderTopColor !== "rgba(0, 0, 0, 0)";
+        if (style.borderTopStyle !== "solid" || parseFloat(style.borderTopWidth) < 1 ||
+            style.borderTopColor === "rgba(0, 0, 0, 0)") return "Attach files has no visible outline";
         const dock = button.closest(".ui-dock-content");
-        if (!dock) return outlined;
+        if (!dock) return null;
         const bounds = dock.getBoundingClientRect();
-        const send = button.parentElement.querySelector('button[type="submit"]');
-        return outlined && [button, send].every((action) => {
-          if (!action) return false;
-          const rect = action.getBoundingClientRect();
-          return rect.left >= bounds.left && rect.right <= bounds.right && rect.top >= bounds.top &&
-            rect.bottom <= Math.min(bounds.bottom, window.innerHeight);
-        });
+        const send = area.querySelector('button[type="submit"]');
+        if (!send) return "Send is missing";
+        const actions = [button, send].map((action) => action.getBoundingClientRect());
+        const fits = actions.every((rect) =>
+          rect.left >= bounds.left && rect.right <= bounds.right && rect.top >= bounds.top &&
+            rect.bottom <= Math.min(bounds.bottom, window.innerHeight)
+        );
+        return fits ? null : {
+          bounds: bounds.toJSON(), actions: actions.map((rect) => rect.toJSON()), viewportHeight: window.innerHeight,
+        };
       })()`);
-      if (!visible) throw new Error(`Attachment controls need to fit and show an outlined label in ${composer}, ${viewport}, ${theme}`);
+      if (problem !== null) {
+        throw new Error(`Attachment controls in ${composer}, ${viewport}, ${theme}: ${JSON.stringify(problem)}`);
+      }
     }
   }
 }
