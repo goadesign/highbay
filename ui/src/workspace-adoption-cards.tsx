@@ -213,7 +213,7 @@ export function WorkspaceAdoptionCards({
           hideServiceNotice={options?.hideServiceNotice}
           requestSaved={options?.requestSaved}
           serviceCheckAction={homeServiceAction}
-          outputOpen={adoption.state.output.open && adoption.state.output.opID === workspaceAdoption.baseline?.op_id}
+          outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
           placement={options?.placement}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onStartRepair={(commit) => void adoption.startTestRepair(commit)}
@@ -343,9 +343,9 @@ export function WorkspaceBriefStage({
       adoptionPanel={adoptionPanel}
       importReview={review === undefined ? undefined : (
         <ServiceBoundaryReview review={review} disabled={disabled || disconnected || startingSavedBrief}
-          outputOpen={adoption.state.output.opID === review.baseline.op_id} request={request}
-          openFile={adoption.state.importFile?.opID === review.baseline.op_id ? adoption.state.importFile.path : undefined}
-          onOpenFile={adoption.openImportFile} onCloseFile={adoption.closeImportFile}
+          outputOpen={adoption.isOutputOpen(review.baseline.op_id)} request={request}
+          openFile={adoption.openImportPath(review.baseline.op_id)}
+          onOpenFile={adoption.openImportFile} onCloseFile={adoption.closeEvidence}
           onOpenOutput={adoption.openOutput}
           onChoose={(strategy) => onStartSavedBrief(changeID, review.baseline.commit, resolvedSavedService, strategy)} />
       )}

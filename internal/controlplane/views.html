@@ -11539,6 +11539,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     background: transparent;
     color: inherit;
   }
+  .service-import-file-list .ui-link-button[aria-current] {
+    padding-inline: var(--s2);
+    background: var(--accent-soft);
+  }
   .service-import-file-list .ui-link-button {
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -11564,6 +11568,25 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin: var(--s1) 0 0;
     color: var(--muted);
     overflow-wrap: anywhere;
+  }
+  .adoption-boundary-outcomes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: var(--s2);
+  }
+  .adoption-boundary-outcome {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--s2);
+    padding: var(--s3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+  }
+  .adoption-boundary-outcome p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
   }
 }
 
@@ -36926,8 +36949,8 @@ let newIn = run(def.in), newOut = run(def.out);
 return newIn === def.in && newOut === def.out ? s16 : clone(s16, { ...def, in: newIn, out: newOut });
 }
 case "function": {
-let newInput = run(def.input), newOutput = run(def.output);
-return newInput === def.input && newOutput === def.output ? s16 : clone(s16, { ...def, input: newInput, output: newOutput });
+let newInput = run(def.input), newOutput2 = run(def.output);
+return newInput === def.input && newOutput2 === def.output ? s16 : clone(s16, { ...def, input: newInput, output: newOutput2 });
 }
 case "lazy": {
 let original = def.getter, { _cachedInner, ...rest } = def;
@@ -116290,11 +116313,10 @@ var defaultOutputTitle = "Baseline check output";
 function actionState() {
 return { pending: null, error: null };
 }
-function emptyOutput() {
+function newOutput(opID, title) {
 return {
-open: !1,
-title: defaultOutputTitle,
-opID: null,
+title,
+opID,
 loading: !1,
 text: "",
 nextCursor: void 0,
@@ -116327,24 +116349,37 @@ error: null
 };
 }
 function createAdoptionController(host) {
-let diffSeq = 0, outputSeq = 0, reportSeq = 0, sourceRead, state = {
+let diffSeq = 0, evidenceSeq = 0, reportSeq = 0, sourceRead, state = {
 baseline: actionState(),
 repair: actionState(),
 confirmedRepairKey: null,
 cleanup: actionState(),
 confirmedCleanupKey: null,
-output: emptyOutput(),
-// importFile is the service import file open beside the review. It and
-// output share the one evidence place: opening either closes the other.
-importFile: null,
+evidence: null,
 diff: emptyDiff(),
 storyReport: emptyStoryReport()
 };
 function resetSession() {
-diffSeq += 1, outputSeq += 1, reportSeq += 1, sourceRead?.abort(), state.baseline = actionState(), state.repair = actionState(), state.confirmedRepairKey = null, state.cleanup = actionState(), state.confirmedCleanupKey = null, state.output = emptyOutput(), state.importFile = null, state.diff = emptyDiff(), state.storyReport = emptyStoryReport();
+diffSeq += 1, reportSeq += 1, clearEvidence(), state.baseline = actionState(), state.repair = actionState(), state.confirmedRepairKey = null, state.cleanup = actionState(), state.confirmedCleanupKey = null, state.diff = emptyDiff(), state.storyReport = emptyStoryReport();
 }
-function closeOutput() {
-outputSeq += 1, sourceRead?.abort(), state.output = emptyOutput(), host.render();
+function showEvidence(next) {
+clearEvidence(), state.evidence = next, host.closeReference(), host.render();
+}
+function clearEvidence() {
+evidenceSeq += 1, sourceRead?.abort(), sourceRead = void 0, state.evidence = null;
+}
+function closeEvidence() {
+clearEvidence(), host.render();
+}
+function shownOutput() {
+return state.evidence?.kind === "output" ? state.evidence.output : void 0;
+}
+function isOutputOpen(opID) {
+return shownOutput()?.opID === opID;
+}
+function openImportPath(opID) {
+let evidence = state.evidence;
+return evidence?.kind === "import_file" && evidence.opID === opID ? evidence.path : void 0;
 }
 function closeRepairDiff() {
 diffSeq += 1, state.diff = emptyDiff(), host.render();
@@ -116367,92 +116402,89 @@ return runAction(
 () => "Baseline check started."
 );
 }
-async function readOutputPage(opID, title, cursor, append) {
-if (!host.canAct()) return;
-let seq = ++outputSeq;
-state.output = {
-...state.output,
-open: !0,
-title,
-opID,
+async function readOutputPage(opID, cursor, append) {
+let current = shownOutput();
+if (!host.canAct() || current?.opID !== opID) return;
+let seq = ++evidenceSeq;
+state.evidence = { kind: "output", output: {
+...current,
 loading: !0,
 error: null,
-text: append ? state.output.text : "",
-nextCursor: append ? state.output.nextCursor : void 0,
-capturedBytes: append ? state.output.capturedBytes : 0,
-droppedBytes: append ? state.output.droppedBytes : 0,
-fromFailure: append ? state.output.fromFailure : cursor !== void 0
-}, host.render();
-let result = await host.request("read_check_output", cursor === void 0 ? { op_id: opID } : { cursor });
-if (!(seq !== outputSeq || state.output.opID !== opID || !state.output.open)) {
-if (!result.ok) {
-state.output = { ...state.output, loading: !1, error: result.message }, host.render();
-return;
-}
-state.output = {
-...state.output,
+text: append ? current.text : "",
+nextCursor: append ? current.nextCursor : void 0,
+capturedBytes: append ? current.capturedBytes : 0,
+droppedBytes: append ? current.droppedBytes : 0,
+fromFailure: append ? current.fromFailure : cursor !== void 0
+} }, host.render();
+let result = await host.request("read_check_output", cursor === void 0 ? { op_id: opID } : { cursor }), shown = shownOutput();
+seq !== evidenceSeq || shown?.opID !== opID || (state.evidence = { kind: "output", output: result.ok ? {
+...shown,
 loading: !1,
-text: append ? state.output.text + result.result.text : result.result.text,
+text: append ? shown.text + result.result.text : result.result.text,
 nextCursor: result.result.next_cursor,
 capturedBytes: result.result.captured_bytes,
 droppedBytes: result.result.dropped_bytes,
 error: null
-}, host.render();
-}
+} : { ...shown, loading: !1, error: result.message } }, host.render());
 }
 function openOutput(opID, title = defaultOutputTitle) {
-host.canAct() && (closeEvidence(), host.closeReference(), readOutputPage(opID, title, void 0, !1));
+host.canAct() && (showEvidence({ kind: "output", output: newOutput(opID, title) }), readOutputPage(opID, void 0, !1));
 }
 async function loadBaselineFailures() {
-let { opID, failures } = state.output;
-if (!host.canAct() || opID === null || failures === void 0 || failures.loading) return;
-let cursor = failures.page?.next_cursor;
+let output2 = shownOutput(), failures = output2?.failures;
+if (!host.canAct() || output2 === void 0 || failures === void 0 || failures.loading) return;
+let { opID } = output2, cursor = failures.page?.next_cursor;
 failures.loading = !0, failures.error = null, host.render();
 let result = await host.request("get_baseline_test_failures", cursor === void 0 ? { op_id: opID } : { op_id: opID, cursor });
-state.output.failures === failures && (failures.loading = !1, result.ok ? failures.page = {
+shownOutput()?.failures === failures && (failures.loading = !1, result.ok ? failures.page = {
 ...result.result,
 failures: [...failures.page?.failures ?? [], ...result.result.failures]
 } : failures.error = result.message, host.render());
 }
 function openBaselineOutput(opID, title) {
-host.canAct() && (closeEvidence(), state.output.failures = { page: null, loading: !1, error: null }, host.closeReference(), readOutputPage(opID, title, void 0, !1), loadBaselineFailures());
+if (!host.canAct()) return;
+let output2 = newOutput(opID, title);
+output2.failures = { page: null, loading: !1, error: null }, showEvidence({ kind: "output", output: output2 }), readOutputPage(opID, void 0, !1), loadBaselineFailures();
 }
 function readOutputFromFailure(cursor) {
-let { opID, title } = state.output;
-opID !== null && readOutputPage(opID, title, cursor, !1);
+let output2 = shownOutput();
+output2 !== void 0 && readOutputPage(output2.opID, cursor, !1);
 }
 function readFullOutput() {
-let { opID, title } = state.output;
-opID !== null && readOutputPage(opID, title, void 0, !1);
+let output2 = shownOutput();
+output2 !== void 0 && readOutputPage(output2.opID, void 0, !1);
 }
 function openImportFile(opID, path) {
-closeEvidence(), state.importFile = { opID, path }, host.closeReference(), host.render();
-}
-function closeImportFile() {
-state.importFile = null, host.render();
+showEvidence({ kind: "import_file", opID, path });
 }
 function followAddress(from, to) {
-from !== to && (state.importFile = null);
+from !== to && clearEvidence();
 }
-function closeEvidence() {
-outputSeq += 1, sourceRead?.abort(), state.output = emptyOutput(), state.importFile = null;
+function followStartingChecks(current, repair) {
+let output2 = shownOutput();
+output2?.failures !== void 0 && output2.opID !== current && output2.opID !== repair && clearEvidence();
 }
 async function viewBaselineSource(failure2) {
-let opID = state.output.opID;
-if (!host.canAct() || opID === null) return;
+let output2 = shownOutput();
+if (!host.canAct() || output2 === void 0) return;
+let { opID } = output2, seq = evidenceSeq;
 sourceRead?.abort();
 let controller = new AbortController();
 sourceRead = controller;
 let selected = { package: failure2.package, test: failure2.test };
-state.output.source = { ...selected, state: "loading" }, host.render();
+output2.source = { ...selected, state: "loading" }, host.render();
 let read = await host.request("get_baseline_test_source", { op_id: opID, ...selected }, controller.signal);
-controller.signal.aborted || (sourceRead = void 0, state.output.source = read.ok ? { ...selected, state: "ready", result: read.result } : { ...selected, state: "unavailable", message: read.message }, host.render());
+if (controller.signal.aborted || seq !== evidenceSeq) return;
+let shown = shownOutput();
+shown?.opID === opID && (sourceRead = void 0, shown.source = read.ok ? { ...selected, state: "ready", result: read.result } : { ...selected, state: "unavailable", message: read.message }, host.render());
 }
 function returnToBaselineOutput() {
-sourceRead?.abort(), sourceRead = void 0, delete state.output.source, host.render();
+let output2 = shownOutput();
+output2?.source !== void 0 && (sourceRead?.abort(), sourceRead = void 0, delete output2.source, host.render());
 }
 function loadMoreOutput() {
-state.output.loading || state.output.opID === null || state.output.nextCursor === void 0 || readOutputPage(state.output.opID, state.output.title, state.output.nextCursor, !0);
+let output2 = shownOutput();
+output2 === void 0 || output2.loading || output2.nextCursor === void 0 || readOutputPage(output2.opID, output2.nextCursor, !0);
 }
 function startTestRepair(commit) {
 return runAction(
@@ -116581,11 +116613,12 @@ state.diff.subjectID !== null && readCandidateDiffPage(state.diff.kind, state.di
 return {
 state,
 resetSession,
-closeOutput,
-openImportFile,
-closeImportFile,
 closeEvidence,
+isOutputOpen,
+openImportFile,
+openImportPath,
 followAddress,
+followStartingChecks,
 runBaseline,
 openOutput,
 openBaselineOutput,
@@ -118280,11 +118313,21 @@ children: "See which policies Highbay enforces"
 }
 )
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("div", { className: "adoption-actions", children: [
-unowned === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(Button, { variant: "primary", disabled, onClick: () => onChoose("migrate_first"), children: "Migrate boundaries first" }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime54.jsx)(Button, { variant: unowned === void 0 ? "secondary" : "primary", disabled, onClick: () => onChoose("leave_as_is"), children: "Leave existing as is and start design" })
+/* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("div", { className: "adoption-boundary-outcomes", children: [
+/* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("div", { className: "adoption-boundary-outcome", children: [
+/* @__PURE__ */ (0, import_jsx_runtime54.jsx)(Button, { variant: "primary", disabled, onClick: () => onChoose("leave_as_is"), children: "Keep and start design" }),
+/* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("p", { children: [
+"Design your request now. Only ",
+total === 1 ? "this existing exception" : "these ".concat(total, " existing exceptions"),
+" may stay."
+] })
 ] }),
-unowned === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("p", { className: "adoption-baseline-copy", children: "Migrating first keeps your request queued while Highbay opens a separate migration change for your review." }) : /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("p", { className: "adoption-baseline-copy", children: [
+unowned === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("div", { className: "adoption-boundary-outcome", children: [
+/* @__PURE__ */ (0, import_jsx_runtime54.jsx)(Button, { variant: "secondary", disabled, onClick: () => onChoose("migrate_first"), children: "Fix imports first" }),
+/* @__PURE__ */ (0, import_jsx_runtime54.jsx)("p", { children: "Highbay opens a separate migration change for your review. Your request waits until it merges." })
+] }) : null
+] }),
+unowned === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("p", { className: "adoption-baseline-copy", children: [
 unowned.count === 1 ? "One Go file is" : "".concat(unowned.count, " Go files are"),
 " outside every service in your design, so a migration can't fix ",
 unowned.count === 1 ? "it" : "them",
@@ -118409,9 +118452,7 @@ onViewSource,
 onReturnToOutput
 }) {
 let [expanded, setExpanded] = (0, import_react33.useState)(!1), log = (0, import_react33.useRef)(null), body = (0, import_react33.useRef)(null), back = (0, import_react33.useRef)(null), outputPosition = (0, import_react33.useRef)(null), showingSource = output2.source !== void 0;
-return (0, import_react33.useEffect)(() => {
-output2.open || (setExpanded(!1), outputPosition.current = null);
-}, [output2.open]), (0, import_react33.useLayoutEffect)(() => {
+return (0, import_react33.useLayoutEffect)(() => {
 if (body.current !== null) {
 if (showingSource)
 body.current.scrollTop = 0, back.current?.focus({ preventScroll: !0 });
@@ -118420,7 +118461,7 @@ let { scrollTop, opener } = outputPosition.current;
 body.current.scrollTop = scrollTop, opener.focus({ preventScroll: !0 }), outputPosition.current = null;
 }
 }
-}, [showingSource]), output2.open ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("div", { "data-baseline-output": !0, children: /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)(
+}, [showingSource]), /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("div", { "data-baseline-output": !0, children: /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)(
 DetailPane,
 {
 place: expanded ? "sheet" : "side",
@@ -118472,7 +118513,7 @@ output2.nextCursor !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("d
 ] })
 ]
 }
-) }) : null;
+) });
 }
 
 var import_jsx_runtime55 = __toESM(require_jsx_runtime());
@@ -118585,7 +118626,7 @@ let result = await host.request("send_brief_to_architect", { change_id: changeID
 state.waking = !1, result.ok ? host.announceStatus("The Architect was notified.") : state.wakeMessage = result.message, host.render(), host.refresh();
 }
 function renderComposer(disabled) {
-let { output: output2, importFile } = host.adoption.state, saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), reviewPermissions = !state.draft.attempted && state.draft.skipPermissions === !1, review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : void 0, repoCommitShort = shortCommit(adoption?.repository.commit), startNotice = state.draft.attempted ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? adoption?.next_action === "resolve_findings" ? "Resolve the repository blocker above, then select Check again to start." : void 0 : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== void 0 ? selectedStrategy === "migrate_first" ? adoption?.next_action === "fix_tests" ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it." : startNotice === void 0 ? "Saves your request, checks commit ".concat(repoCommitShort, ", and migrates existing behavior to the Golden Path first.") : void 0 : adoption?.next_action === "run_baseline" && startNotice === void 0 ? "Highbay runs your existing tests first." : adoption?.next_action === "fix_tests" ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit." : void 0 : void 0);
+let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), reviewPermissions = !state.draft.attempted && state.draft.skipPermissions === !1, review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : void 0, repoCommitShort = shortCommit(adoption?.repository.commit), startNotice = state.draft.attempted ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? adoption?.next_action === "resolve_findings" ? "Resolve the repository blocker above, then select Check again to start." : void 0 : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== void 0 ? selectedStrategy === "migrate_first" ? adoption?.next_action === "fix_tests" ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it." : startNotice === void 0 ? "Saves your request, checks commit ".concat(repoCommitShort, ", and migrates existing behavior to the Golden Path first.") : void 0 : adoption?.next_action === "run_baseline" && startNotice === void 0 ? "Highbay runs your existing tests first." : adoption?.next_action === "fix_tests" ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit." : void 0 : void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
 BriefComposer,
 {
@@ -118602,12 +118643,12 @@ ServiceBoundaryReview,
 {
 review,
 disabled: inactive,
-outputOpen: output2.opID === review.baseline.op_id,
+outputOpen: host.adoption.isOutputOpen(review.baseline.op_id),
 request: host.request,
 onOpenOutput: host.adoption.openOutput,
-openFile: importFile?.opID === review.baseline.op_id ? importFile.path : void 0,
+openFile: host.adoption.openImportPath(review.baseline.op_id),
 onOpenFile: host.adoption.openImportFile,
-onCloseFile: host.adoption.closeImportFile,
+onCloseFile: host.adoption.closeEvidence,
 onChoose: (strategy) => void submitDraft(adoption, strategy)
 }
 ),
@@ -124430,24 +124471,25 @@ askerName: formatSenderName(request.value.role, request.value.service_key, servi
 ({ request }) => request.type === "person_question" && request.value.message !== void 0 && teamMessageRefKey(request.value.message) === agentsState.arrivalToastKey
 ) : void 0, arrivalRequest = arrivalMatch?.request.type === "person_question" ? arrivalMatch.request.value : null, arrivalMessage = arrivalRequest?.message === void 0 ? void 0 : agents.mergedMessages(team).find((item) => teamMessageRefMatches(item, arrivalRequest.message)), arrivalExtraCount = Math.max(0, workspace.waiting.length - 1), startRoleFromTracker = (role) => {
 isConfigurableAgentRole(role.role) && agents.startModelRole(role.role, role.service_key);
-}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, canSendInspectionQuestion = !disabled && newerProposal === void 0 && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "";
+}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, canSendInspectionQuestion = !disabled && newerProposal === void 0 && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "", evidence = adoption.state.evidence;
 return /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)(import_jsx_runtime75.Fragment, { children: [
 proposalArrival === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(ProposalArrivalFocus, { proposalArrival, workspace }),
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(PauseBuildDialog, { build: buildToPause, busy: buildBusy, onClose: onClosePauseBuild }),
-/* @__PURE__ */ (0, import_jsx_runtime75.jsx)(
+evidence?.kind === "output" ? /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(
 BaselineOutputPane,
 {
-output: adoption.state.output,
+output: evidence.output,
 disabled,
-onClose: adoption.closeOutput,
+onClose: adoption.closeEvidence,
 onLoadMore: adoption.loadMoreOutput,
 onLoadFailures: () => void adoption.loadBaselineFailures(),
 onReadFailure: adoption.readOutputFromFailure,
 onReadFullOutput: adoption.readFullOutput,
 onViewSource: (failure2) => void adoption.viewBaselineSource(failure2),
 onReturnToOutput: adoption.returnToBaselineOutput
-}
-),
+},
+evidence.output.opID
+) : null,
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(
 RepairDiffDialog,
 {
@@ -128038,7 +128080,7 @@ primaryBaselineAction,
 hideServiceNotice: options?.hideServiceNotice,
 requestSaved: options?.requestSaved,
 serviceCheckAction: homeServiceAction,
-outputOpen: adoption.state.output.open && adoption.state.output.opID === workspaceAdoption.baseline?.op_id,
+outputOpen: workspaceAdoption.baseline !== void 0 && adoption.isOutputOpen(workspaceAdoption.baseline.op_id),
 placement: options?.placement,
 onRunBaseline: (commit) => void adoption.runBaseline(commit),
 onStartRepair: (commit) => void adoption.startTestRepair(commit),
@@ -128121,11 +128163,11 @@ ServiceBoundaryReview,
 {
 review,
 disabled: disabled || disconnected || startingSavedBrief,
-outputOpen: adoption.state.output.opID === review.baseline.op_id,
+outputOpen: adoption.isOutputOpen(review.baseline.op_id),
 request,
-openFile: adoption.state.importFile?.opID === review.baseline.op_id ? adoption.state.importFile.path : void 0,
+openFile: adoption.openImportPath(review.baseline.op_id),
 onOpenFile: adoption.openImportFile,
-onCloseFile: adoption.closeImportFile,
+onCloseFile: adoption.closeEvidence,
 onOpenOutput: adoption.openOutput,
 onChoose: (strategy) => onStartSavedBrief(changeID, review.baseline.commit, resolvedSavedService, strategy)
 }
@@ -130434,7 +130476,12 @@ read.selected !== void 0 && (selected = read.selected), answerDraft !== null && 
 }
 }
 if (controller.signal.aborted) return !1;
-workspace = latest, agents.reconcileRoles(latest.team.roles, latest.waiting), reconnecting = !1, readError = null, documentDrafts.resume(), render(preserveStage || address !== current);
+workspace = latest;
+let repairReason = latest.test_repair?.reason;
+adoption.followStartingChecks(
+latest.adoption?.baseline?.op_id,
+repairReason?.type === "failed_baseline" ? repairReason.value.op_id : void 0
+), agents.reconcileRoles(latest.team.roles, latest.waiting), reconnecting = !1, readError = null, documentDrafts.resume(), render(preserveStage || address !== current);
 let agreement = selected?.design?.snapshot.agreement?.state;
 return !agents.state.optionsChecked && (current.kind === "project" || agreement === "ready" || agreement === "skeptic_running") && agents.refreshOptions(), !0;
 }

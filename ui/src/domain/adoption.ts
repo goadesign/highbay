@@ -35,9 +35,8 @@ export interface BaselineSummary {
 }
 
 export interface BaselineOutputState {
-  open: boolean;
   title: string;
-  opID: string | null;
+  opID: string;
   loading: boolean;
   text: string;
   nextCursor: string | undefined;

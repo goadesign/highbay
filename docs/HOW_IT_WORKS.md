@@ -111,8 +111,7 @@ observed repository class, module path, commit, and any readiness findings:
   the migration opens, Discover offers **Restart migration** on the new commit
   while keeping your request queued). If the boundary check finds Go files that no
   service in your design owns, the migration waits. Your request stays saved,
-  and Discover shows an example file and offers **Leave existing as is and
-  start design**. To continue with migration, move each file into a service or
+  and Discover shows an example file and offers **Keep and start design**. To continue with migration, move each file into a service or
   delete it, commit, and select **Check commit**. If the passing commit needs
   a service inventory, check out the branch where you chose migration, then
   select **Check service boundaries** on the saved request. Highbay keeps
@@ -170,11 +169,11 @@ observed repository class, module path, commit, and any readiness findings:
   `Service import` line in the check output, or **See which
   policies Highbay enforces** to open
   [Policies Highbay enforces](POLICIES.md#service-imports-and-clients). Choose
-  **Migrate boundaries first** to keep your feature request queued while the
+  **Fix imports first** to keep your feature request queued while the
   Architect opens a separate migration change for your review. Discover offers
   it only when every finding is in a file a designed service owns; otherwise it
   says how many files no service owns and how to make a migration possible. Or
-  choose **Leave existing as is and start design** to keep only those exact reviewed
+  choose **Keep and start design** to keep only those exact reviewed
   service-source occurrences (`N boundary exceptions kept at start` on **Your request**)
   while Highbay blocks new or moved imports, edits to files refused as a whole
   by location, and client signature, external mock, missing-client, or local

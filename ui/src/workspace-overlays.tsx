@@ -235,22 +235,26 @@ export function WorkspaceOverlays({
   const newerProposal = selected?.newerProposal;
   const canSendInspectionQuestion = !disabled && newerProposal === undefined &&
     !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "";
+  const evidence = adoption.state.evidence;
 
   return (
     <>
       {proposalArrival === undefined ? null : <ProposalArrivalFocus proposalArrival={proposalArrival} workspace={workspace} />}
       <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />
-      <BaselineOutputPane
-        output={adoption.state.output}
-        disabled={disabled}
-        onClose={adoption.closeOutput}
-        onLoadMore={adoption.loadMoreOutput}
-        onLoadFailures={() => void adoption.loadBaselineFailures()}
-        onReadFailure={adoption.readOutputFromFailure}
-        onReadFullOutput={adoption.readFullOutput}
-        onViewSource={(failure) => void adoption.viewBaselineSource(failure)}
-        onReturnToOutput={adoption.returnToBaselineOutput}
-      />
+      {evidence?.kind === "output" ? (
+        <BaselineOutputPane
+          key={evidence.output.opID}
+          output={evidence.output}
+          disabled={disabled}
+          onClose={adoption.closeEvidence}
+          onLoadMore={adoption.loadMoreOutput}
+          onLoadFailures={() => void adoption.loadBaselineFailures()}
+          onReadFailure={adoption.readOutputFromFailure}
+          onReadFullOutput={adoption.readFullOutput}
+          onViewSource={(failure) => void adoption.viewBaselineSource(failure)}
+          onReturnToOutput={adoption.returnToBaselineOutput}
+        />
+      ) : null}
       <RepairDiffDialog
         diff={adoption.state.diff}
         latestCandidateCommit={

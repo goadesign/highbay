@@ -1,6 +1,6 @@
 // Discover summary, readiness findings, baseline test controls, per-request
 // service selector, and captured check-output pane for existing repositories.
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { Badge, Button, DetailPane, PillSwitch, Select, WorkspaceLink } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
 import type { WorkspaceAddress } from "../../domain/journey";
@@ -329,21 +329,26 @@ export function ServiceBoundaryReview({
         <a className="adoption-policies" href="https://github.com/goadesign/highbay/blob/main/docs/POLICIES.md#service-imports-and-clients"
           target="_blank" rel="noopener noreferrer">See which policies Highbay enforces</a>
       </div>
-      <div className="adoption-actions">
-        {unowned === undefined ? (
-          <Button variant="primary" disabled={disabled} onClick={() => onChoose("migrate_first")}>
-            Migrate boundaries first
+      <div className="adoption-boundary-outcomes">
+        <div className="adoption-boundary-outcome">
+          <Button variant="primary" disabled={disabled} onClick={() => onChoose("leave_as_is")}>
+            Keep and start design
           </Button>
+          <p>
+            Design your request now. Only {total === 1 ? "this existing exception" : `these ${total} existing exceptions`} may
+            stay.
+          </p>
+        </div>
+        {unowned === undefined ? (
+          <div className="adoption-boundary-outcome">
+            <Button variant="secondary" disabled={disabled} onClick={() => onChoose("migrate_first")}>
+              Fix imports first
+            </Button>
+            <p>Highbay opens a separate migration change for your review. Your request waits until it merges.</p>
+          </div>
         ) : null}
-        <Button variant={unowned === undefined ? "secondary" : "primary"} disabled={disabled} onClick={() => onChoose("leave_as_is")}>
-          Leave existing as is and start design
-        </Button>
       </div>
-      {unowned === undefined ? (
-        <p className="adoption-baseline-copy">
-          Migrating first keeps your request queued while Highbay opens a separate migration change for your review.
-        </p>
-      ) : (
+      {unowned === undefined ? null : (
         <p className="adoption-baseline-copy">
           {unowned.count === 1 ? "One Go file is" : `${unowned.count} Go files are`} outside every service in your
           design, so a migration can&apos;t fix {unowned.count === 1 ? "it" : "them"}. To migrate instead,
@@ -509,12 +514,6 @@ export function BaselineOutputPane({
   const back = useRef<HTMLButtonElement>(null);
   const outputPosition = useRef<{ scrollTop: number; opener: HTMLButtonElement }>(null);
   const showingSource = output.source !== undefined;
-  useEffect(() => {
-    if (!output.open) {
-      setExpanded(false);
-      outputPosition.current = null;
-    }
-  }, [output.open]);
   useLayoutEffect(() => {
     if (body.current === null) return;
     if (showingSource) {
@@ -527,7 +526,6 @@ export function BaselineOutputPane({
       outputPosition.current = null;
     }
   }, [showingSource]);
-  if (!output.open) return null;
   return (
     <div data-baseline-output>
       <DetailPane
@@ -548,49 +546,49 @@ export function BaselineOutputPane({
             onRetry={() => { if (output.source !== undefined) onViewSource(output.source); }} />
         )}
         <div hidden={showingSource}>
-        {output.failures === undefined ? null : (
-          <BaselineTestFailures
-            evidence={output.failures}
-            disabled={disabled}
-            onLoad={onLoadFailures}
-            onRead={(cursor) => {
-              onReadFailure(cursor);
-              log.current?.focus();
-            }}
-            onSource={(failure, opener) => {
-              outputPosition.current = { scrollTop: body.current?.scrollTop ?? 0, opener };
-              onViewSource(failure);
-            }}
-          />
-        )}
-        <div ref={log} role="region" aria-label="Check log" tabIndex={-1}>
-          {output.fromFailure ? (
-            <div className="adoption-actions">
-              <Button variant="secondary" disabled={disabled} onClick={onReadFullOutput}>Read output from start</Button>
-            </div>
-          ) : null}
-          {output.error !== null ? <p className="workspace-error" role="alert">{output.error}</p> : null}
-          {output.capturedBytes > 0 || output.droppedBytes > 0 ? (
-            <p className="adoption-output-meta">
-              Captured {formatBytes(output.capturedBytes)}
-              {output.droppedBytes > 0 ? ` (${formatBytes(output.droppedBytes)} truncated)` : ""}.
-            </p>
-          ) : null}
-          {output.loading && output.text === "" ? (
-            <p role="status">Loading check output…</p>
-          ) : output.text !== "" ? (
-            <pre className="adoption-output-pre" tabIndex={0}>{output.text}</pre>
-          ) : output.error === null ? (
-            <p className="adoption-baseline-copy">No output was captured for this check.</p>
-          ) : null}
-          {output.nextCursor !== undefined ? (
-            <div className="adoption-actions">
-              <Button variant="secondary" disabled={disabled || output.loading} onClick={onLoadMore}>
-                {output.loading ? "Loading…" : "Load more output"}
-              </Button>
-            </div>
-          ) : null}
-        </div>
+          {output.failures === undefined ? null : (
+            <BaselineTestFailures
+              evidence={output.failures}
+              disabled={disabled}
+              onLoad={onLoadFailures}
+              onRead={(cursor) => {
+                onReadFailure(cursor);
+                log.current?.focus();
+              }}
+              onSource={(failure, opener) => {
+                outputPosition.current = { scrollTop: body.current?.scrollTop ?? 0, opener };
+                onViewSource(failure);
+              }}
+            />
+          )}
+          <div ref={log} role="region" aria-label="Check log" tabIndex={-1}>
+            {output.fromFailure ? (
+              <div className="adoption-actions">
+                <Button variant="secondary" disabled={disabled} onClick={onReadFullOutput}>Read output from start</Button>
+              </div>
+            ) : null}
+            {output.error !== null ? <p className="workspace-error" role="alert">{output.error}</p> : null}
+            {output.capturedBytes > 0 || output.droppedBytes > 0 ? (
+              <p className="adoption-output-meta">
+                Captured {formatBytes(output.capturedBytes)}
+                {output.droppedBytes > 0 ? ` (${formatBytes(output.droppedBytes)} truncated)` : ""}.
+              </p>
+            ) : null}
+            {output.loading && output.text === "" ? (
+              <p role="status">Loading check output…</p>
+            ) : output.text !== "" ? (
+              <pre className="adoption-output-pre" tabIndex={0}>{output.text}</pre>
+            ) : output.error === null ? (
+              <p className="adoption-baseline-copy">No output was captured for this check.</p>
+            ) : null}
+            {output.nextCursor !== undefined ? (
+              <div className="adoption-actions">
+                <Button variant="secondary" disabled={disabled || output.loading} onClick={onLoadMore}>
+                  {output.loading ? "Loading…" : "Load more output"}
+                </Button>
+              </div>
+            ) : null}
+          </div>
         </div>
       </DetailPane>
     </div>
