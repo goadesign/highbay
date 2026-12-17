@@ -861,7 +861,7 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 				return "056b336d-1e0f-41ad-bb39-093d3cbe960d"
 			case "{target_id}":
 				return buildRecord.newestAcceptedTarget().ID
-			case "{repair_id}", "{cleanup_id}", "{op_id}":
+			case "{repair_id}", "{cleanup_id}", "{op_id}", "{review_id}":
 				return "0123456789abcdef0123456789abcdef"
 			default:
 				return card.ChangeID
@@ -878,6 +878,9 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 		case "get_test_repair_file":
 			query.Set("candidate_commit", strings.Repeat("a", 40))
 			query.Set("path", "go.mod")
+		case "get_build_working_copy_file":
+			query.Set("revision", strings.Repeat("a", 64))
+			query.Set("file", "Z28ubW9k")
 		case "list_service_import_files":
 			query.Set("op_id", strings.Repeat("a", 32))
 			query.Set("commit", strings.Repeat("a", 40))

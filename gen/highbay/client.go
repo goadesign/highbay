@@ -108,6 +108,8 @@ type Client struct {
 	FinishBuildSetupEndpoint            goa.Endpoint
 	StartBuildWorkersEndpoint           goa.Endpoint
 	CheckBuildWorkingCopyEndpoint       goa.Endpoint
+	ListBuildWorkingCopyFilesEndpoint   goa.Endpoint
+	GetBuildWorkingCopyFileEndpoint     goa.Endpoint
 	SetAsideChangeEndpoint              goa.Endpoint
 	RestoreSetAsideChangeEndpoint       goa.Endpoint
 	RebuildFromScratchEndpoint          goa.Endpoint
@@ -139,7 +141,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -234,6 +236,8 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		FinishBuildSetupEndpoint:            finishBuildSetup,
 		StartBuildWorkersEndpoint:           startBuildWorkers,
 		CheckBuildWorkingCopyEndpoint:       checkBuildWorkingCopy,
+		ListBuildWorkingCopyFilesEndpoint:   listBuildWorkingCopyFiles,
+		GetBuildWorkingCopyFileEndpoint:     getBuildWorkingCopyFile,
 		SetAsideChangeEndpoint:              setAsideChange,
 		RestoreSetAsideChangeEndpoint:       restoreSetAsideChange,
 		RebuildFromScratchEndpoint:          rebuildFromScratch,
@@ -1783,6 +1787,44 @@ func (c *Client) CheckBuildWorkingCopy(ctx context.Context, p *CheckBuildWorking
 		return
 	}
 	return ires.(*BuildTargetProgress), nil
+}
+
+// ListBuildWorkingCopyFiles calls the "list_build_working_copy_files" endpoint
+// of the "highbay" service.
+// ListBuildWorkingCopyFiles may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The build no longer has this unresolved working-copy review.
+//   - "target_changed" (type *BuildTargetChanged): The build changed while the owner opened the listing.
+//   - "conflict" (type *goa.ServiceError): The copy is busy or the listing changed. The owner can reopen the current list.
+//   - "unprocessable" (type *goa.ServiceError): The continuation does not apply to this search or review.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the working copy status.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ListBuildWorkingCopyFiles(ctx context.Context, p *ListBuildWorkingCopyFilesPayload) (res *WorkingCopyFiles, err error) {
+	var ires any
+	ires, err = c.ListBuildWorkingCopyFilesEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*WorkingCopyFiles), nil
+}
+
+// GetBuildWorkingCopyFile calls the "get_build_working_copy_file" endpoint of
+// the "highbay" service.
+// GetBuildWorkingCopyFile may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The review or the listed file is no longer available.
+//   - "target_changed" (type *BuildTargetChanged): The build changed while the owner opened the file.
+//   - "conflict" (type *goa.ServiceError): The copy is busy or the listing or selected file changed. The owner can reopen the current list.
+//   - "unprocessable" (type *goa.ServiceError): The supplied file identity does not address a working-copy file.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the current file or Git entries.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetBuildWorkingCopyFile(ctx context.Context, p *GetBuildWorkingCopyFilePayload) (res *WorkingCopyFileDetail, err error) {
+	var ires any
+	ires, err = c.GetBuildWorkingCopyFileEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*WorkingCopyFileDetail), nil
 }
 
 // SetAsideChange calls the "set_aside_change" endpoint of the "highbay"

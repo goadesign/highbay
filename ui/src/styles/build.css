@@ -376,6 +376,69 @@
   font-size: 13px;
 }
 
+.build-copy-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  margin-block-end: var(--s3);
+}
+
+.build-copy-search input {
+  min-inline-size: 0;
+}
+
+.build-copy-file-list {
+  list-style: none;
+  margin: 0 0 var(--s3);
+  padding: 0;
+}
+
+.build-copy-directory {
+  margin-block-start: var(--s3);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.build-copy-file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s1) var(--s3);
+  padding-block: var(--s2);
+  border-block-end: 1px solid var(--border);
+}
+
+.build-copy-file-row button {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.build-copy-file-row > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.build-copy-file-detail {
+  display: grid;
+  justify-items: start;
+  gap: var(--s3);
+}
+
+.build-copy-file-detail > * {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.build-copy-file-detail > section {
+  inline-size: 100%;
+  display: grid;
+  gap: var(--s2);
+}
+
 .build-agreement-card {
   display: grid;
   gap: var(--s3);

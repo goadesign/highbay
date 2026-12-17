@@ -84,6 +84,8 @@ var operationRoles = map[string][]CallerKind{
 	"verify_change":                 {CallerBuilder},
 	"verify_build_target":           {CallerUser},
 	"check_build_working_copy":      {CallerUser},
+	"list_build_working_copy_files": {CallerUser},
+	"get_build_working_copy_file":   {CallerUser},
 	"list_target_verifications":     {CallerUser},
 	"review_verification":           {CallerUser},
 	"get_change":                    {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
@@ -312,6 +314,8 @@ func applyOperationPolicy(
 	e.FinishBuildSetup = wrap("finish_build_setup", e.FinishBuildSetup)
 	e.StartBuildWorkers = wrap("start_build_workers", e.StartBuildWorkers)
 	e.CheckBuildWorkingCopy = wrap("check_build_working_copy", e.CheckBuildWorkingCopy)
+	e.ListBuildWorkingCopyFiles = wrap("list_build_working_copy_files", e.ListBuildWorkingCopyFiles)
+	e.GetBuildWorkingCopyFile = wrap("get_build_working_copy_file", e.GetBuildWorkingCopyFile)
 	e.SetAsideChange = wrap("set_aside_change", e.SetAsideChange)
 	e.RestoreSetAsideChange = wrap("restore_set_aside_change", e.RestoreSetAsideChange)
 	e.RebuildFromScratch = wrap("rebuild_from_scratch", e.RebuildFromScratch)

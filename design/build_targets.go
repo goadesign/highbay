@@ -446,6 +446,62 @@ func buildTargetMethods() {
 		})
 	})
 
+	Method("list_build_working_copy_files", func() {
+		Description("List the files currently affected in the Builder's working copy for the owner of an unresolved review. More files can be read from the same listing and search.")
+		Payload(func() {
+			Attribute("target_id", BuildTargetID, "Current build target containing the review.")
+			Attribute("review_id", WorkingCopyReviewID, "Unresolved review whose working copy the owner needs to inspect.")
+			Attribute("query", String, "Case-insensitive text to find in the displayed path.", func() { MaxLength(512) })
+			Attribute("cursor", String, "Continuation if the owner is reading more matches from this listing.", func() { MaxLength(256) })
+			Required("target_id", "review_id")
+		})
+		Result(WorkingCopyFiles)
+		Error("not_found", ErrorResult, "The build no longer has this unresolved working-copy review.")
+		Error("target_changed", BuildTargetChanged, "The build changed while the owner opened the listing.")
+		Error("conflict", ErrorResult, "The copy is busy or the listing changed. The owner can reopen the current list.")
+		Error("unprocessable", ErrorResult, "The continuation does not apply to this search or review.")
+		Error("unavailable", ErrorResult, "Highbay could not read the working copy status.")
+		HTTP(func() {
+			GET("/build/target/{target_id}/working-copy-reviews/{review_id}/files")
+			Param("query")
+			Param("cursor")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("target_changed", StatusConflict)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("get_build_working_copy_file", func() {
+		Description("Open one currently affected file for the owner of an unresolved working-copy review. Return its current text and the staged and unstaged comparisons, when available.")
+		Payload(func() {
+			Attribute("target_id", BuildTargetID, "Current build target containing the review.")
+			Attribute("review_id", WorkingCopyReviewID, "Unresolved review that authorized the listing.")
+			Attribute("revision", WorkingCopyListingRevision, "Current working-copy listing from which the owner selected the file.")
+			Attribute("file", WorkingCopyFileKey, "File identity from that listing.")
+			Required("target_id", "review_id", "revision", "file")
+		})
+		Result(WorkingCopyFileDetail)
+		Error("not_found", ErrorResult, "The review or the listed file is no longer available.")
+		Error("target_changed", BuildTargetChanged, "The build changed while the owner opened the file.")
+		Error("conflict", ErrorResult, "The copy is busy or the listing or selected file changed. The owner can reopen the current list.")
+		Error("unprocessable", ErrorResult, "The supplied file identity does not address a working-copy file.")
+		Error("unavailable", ErrorResult, "Highbay could not read the current file or Git entries.")
+		HTTP(func() {
+			GET("/build/target/{target_id}/working-copy-reviews/{review_id}/file")
+			Param("revision")
+			Param("file")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("target_changed", StatusConflict)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
 	Method("set_aside_change", func() {
 		Description("Keep the agreement and take it out of build work. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.")
 		Payload(func() {

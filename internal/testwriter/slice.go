@@ -620,13 +620,13 @@ func (w WorkingCopy) restorePreparedTests(ctx context.Context, branch, head stri
 	if err != nil {
 		return false, facts, err
 	}
-	paths, err := w.uncommittedPaths(ctx)
+	changes, err := w.ChangedPaths(ctx)
 	if err != nil {
 		return false, facts, err
 	}
-	for _, name := range paths {
-		local, inProject := stripRepoPrefix(name, cleanRepoPrefix(projectRel))
-		if !inProject || name != path.Join(filepath.ToSlash(projectRel), local) || !isTestOutput(local) {
+	for _, change := range changes {
+		local, inProject := stripRepoPrefix(change.Path, cleanRepoPrefix(projectRel))
+		if !inProject || change.Path != path.Join(filepath.ToSlash(projectRel), local) || !isTestOutput(local) {
 			return false, facts, nil
 		}
 	}

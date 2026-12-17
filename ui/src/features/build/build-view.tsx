@@ -109,6 +109,8 @@ interface BuildViewProps {
   onMessageTester?: () => void;
   copyReviews?: {
     requests: readonly { review: WorkingCopyReview; title: string; handle: string; serviceKey?: string; role?: TeamRoleState }[];
+    filePane: React.ReactNode;
+    openFiles: (reviewID: WorkingCopyReview["id"]) => void;
     recheck: (reviewID: WorkingCopyReview["id"]) => void;
   };
   verdict?: WorkspaceAddress;
@@ -740,9 +742,9 @@ export function BuildView({
             <Alert key={review.id} variant="warning" data-copy-review={review.id}>
               <strong>{title}</strong>
               {review.path_count === 1 ? (
-                <p>Highbay found 1 unexpected file and kept it.</p>
+                <p>The last check found 1 unexpected file. Highbay kept it.</p>
               ) : review.path_count > 1 ? (
-                <p>Highbay found {unexpectedCopyFiles(review.path_count)} and kept them.</p>
+                <p>The last check found {unexpectedCopyFiles(review.path_count)}. Highbay kept them.</p>
               ) : <p>The Builder’s copy still needs your attention.</p>}
               <p>
                 {review.path_count > 0 && role?.has_terminal && workerActions !== undefined
@@ -758,6 +760,9 @@ export function BuildView({
                 Check the copy again after you review the changes.
               </p>
               <div className="workspace-actions">
+                <Button variant="secondary" disabled={busy || offline} onClick={() => copyReviews.openFiles(review.id)}>
+                  Review current files
+                </Button>
                 <Button variant="primary" disabled={busy || offline} aria-busy={checkingCopy === review.id || undefined}
                   data-copy-review-check="" onClick={() => {
                     setCheckingCopy(review.id);
@@ -789,6 +794,7 @@ export function BuildView({
         </section>
       </div>
     </WorkspaceStage>
+    {copyReviews?.filePane}
     <ModalDialog id="rebuild-from-scratch" open={buildToRebuild !== undefined} title="Rebuild from scratch?"
       onClose={() => setBuildToRebuild(undefined)}
       footer={<div className="build-confirm-actions">

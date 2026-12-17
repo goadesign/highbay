@@ -1284,6 +1284,7 @@ async function main() {
     if (input.goa_source) await runGoaSourceScenario(dt, input, facts);
     else if (input.milestones) await runMilestonesScenario(dt, input, facts);
     else if (input.service_placement) await runServicePlacementScenario(dt, input);
+    else if (input.working_copy_review) await runWorkingCopyReviewScenario(dt, input);
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
@@ -1407,6 +1408,47 @@ async function assertDesignNoticeInset(tab, selector) {
     }
   }
   await setViewport(tab, 1440, 900);
+}
+
+// runWorkingCopyReviewScenario opens the current list from an unresolved Build review.
+async function runWorkingCopyReviewScenario(dt, input) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views?view=build#link=" + input.link);
+  const browse = `Array.from(document.querySelectorAll('[data-copy-review] button'))
+    .find(button => button.textContent.trim() === 'Review current files')`;
+  const wait = async (condition, message) => {
+    if ((await until(tab, condition)).timed_out) throw new Error(message + ": " + await evaluate(tab, "document.body.innerText"));
+  };
+  await wait(`Boolean(${browse})`, "Build did not offer the current files");
+  await evaluate(tab, `(${browse}).scrollIntoView({ block: 'center' })`);
+  await captureBriefScreens(tab, input.capture_directory, "build-working-copy-review");
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
+  const row = `Array.from(document.querySelectorAll('.dp li button')).find(button => button.textContent.trim() === 'rate.txt')`;
+  await wait(`document.querySelectorAll('.dp li button').length === 17 && Boolean(${row})`, "The live list did not show all affected paths");
+  await captureBriefScreens(tab, input.capture_directory, "build-working-copy-files");
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${row}).focus(), (${row}).click()`);
+  await wait(`Array.from(document.querySelectorAll('.dp pre code')).map(code => code.textContent).join('|') ===
+    '7\\n|@@ -1 +1 @@\\n-7\\n+8\\n|@@ -1 +1 @@\\n-8\\n+7\\n'`, "The file pane did not preserve all three versions");
+  await captureBriefScreens(tab, input.capture_directory, "build-working-copy-file-comparison");
+  await setViewport(tab, 390, 844, true);
+  const backToFiles = `document.querySelector('.dp-head button[aria-label="Back to files"]')`;
+  await wait(`document.activeElement === (${backToFiles}) &&
+    Array.from(document.querySelectorAll('.dp-head button')).filter(button => button.offsetWidth > 0).length === 1`,
+    "The phone did not focus its single Back to files action");
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r",
+  }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
+  await wait(`document.activeElement === (${row})`, "The phone did not restore focus to the file row");
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${row}).click()`);
+  await wait(`document.activeElement === (${backToFiles})`, "The reopened file did not focus Back to files");
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await wait(`!document.querySelector('.dp') && document.activeElement === (${browse})`, "Escape did not restore focus to the review");
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
 // runServicePlacementScenario reads saved placements and opens Design checks

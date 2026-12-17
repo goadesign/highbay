@@ -6,6 +6,8 @@
 
 import { z } from "zod";
 
+export type AbsentWorkingCopyFile = Record<string, never>;
+
 export interface AcceptanceExample {
   expected_outcome: string;
   id: string;
@@ -1884,6 +1886,8 @@ export interface TraceTick {
   tick_index: number;
 }
 
+export type UnchangedWorkingCopyFile = Record<string, never>;
+
 export interface UndoDesignUpdateRequestBody {
   idempotency_key: string;
 }
@@ -2040,6 +2044,32 @@ export interface VerifiedBuildTarget {
   report_digest: string;
   run_id: string;
   target: BuildTarget;
+}
+
+export interface WorkingCopyFile {
+  index_status: " " | "M" | "T" | "A" | "D" | "U" | "?";
+  key: string;
+  name: string;
+  worktree_status: " " | "M" | "T" | "A" | "D" | "U" | "?";
+}
+
+export interface WorkingCopyFileDetail {
+  current: ({ "type": "text"; "value": string } | { "type": "absent"; "value": AbsentWorkingCopyFile } | { "type": "omitted"; "value": "non_regular" | "non_text" | "too_large" | "conflict" | "metadata_only" });
+  file: WorkingCopyFile;
+  head: string;
+  staged: WorkingCopyPatch;
+  unstaged: WorkingCopyPatch;
+}
+
+export interface WorkingCopyFiles {
+  files: WorkingCopyFile[];
+  next_cursor?: string;
+  revision: string;
+  total: number;
+}
+
+export interface WorkingCopyPatch {
+  content: ({ "type": "patch"; "value": string } | { "type": "unchanged"; "value": UnchangedWorkingCopyFile } | { "type": "omitted"; "value": "non_regular" | "non_text" | "too_large" | "conflict" | "metadata_only" });
 }
 
 export interface WorkspaceActivity {
@@ -2305,6 +2335,20 @@ export interface CheckBuildWorkingCopyRequest {
   "review_id": string;
 }
 
+export interface ListBuildWorkingCopyFilesRequest {
+  "query"?: string;
+  "cursor"?: string;
+  "target_id": string;
+  "review_id": string;
+}
+
+export interface GetBuildWorkingCopyFileRequest {
+  "revision": string;
+  "file": string;
+  "target_id": string;
+  "review_id": string;
+}
+
 export type SetAsideChangeRequest = SetAsideChangeRequestBody;
 
 export type RestoreSetAsideChangeRequest = BuildAgreement;
@@ -2470,6 +2514,8 @@ export interface Operations {
   finish_build_setup: { request: FinishBuildSetupRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
   start_build_workers: { request: StartBuildWorkersRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
   check_build_working_copy: { request: CheckBuildWorkingCopyRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
+  list_build_working_copy_files: { request: ListBuildWorkingCopyFilesRequest; result: WorkingCopyFiles; failure: ServerError | BuildTargetChanged };
+  get_build_working_copy_file: { request: GetBuildWorkingCopyFileRequest; result: WorkingCopyFileDetail; failure: ServerError | BuildTargetChanged };
   set_aside_change: { request: SetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError | BuildTargetChanged };
   restore_set_aside_change: { request: RestoreSetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError };
   rebuild_from_scratch: { request: RebuildFromScratchRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
@@ -2753,6 +2799,26 @@ function encodeStartBuildWorkers(request: StartBuildWorkersRequest): EncodedRequ
 
 function encodeCheckBuildWorkingCopy(request: CheckBuildWorkingCopyRequest): EncodedRequest {
   return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/working-copy-reviews/" + encodeURIComponent(String(request.review_id)) + "/check", body: undefined };
+}
+
+function encodeListBuildWorkingCopyFiles(request: ListBuildWorkingCopyFilesRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  if (request.query !== undefined) {
+    query.set("query", String(request.query));
+  }
+  if (request.cursor !== undefined) {
+    query.set("cursor", String(request.cursor));
+  }
+  const search = query.toString();
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/working-copy-reviews/" + encodeURIComponent(String(request.review_id)) + "/files" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetBuildWorkingCopyFile(request: GetBuildWorkingCopyFileRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("revision", String(request.revision));
+  query.set("file", String(request.file));
+  const search = query.toString();
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/working-copy-reviews/" + encodeURIComponent(String(request.review_id)) + "/file" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeSetAsideChange(request: SetAsideChangeRequest): EncodedRequest {
@@ -3152,6 +3218,16 @@ function decodeCheckBuildWorkingCopyFailure(status: number, value: unknown): val
     (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
 }
 
+function decodeListBuildWorkingCopyFilesFailure(status: number, value: unknown): value is Operations["list_build_working_copy_files"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
+}
+
+function decodeGetBuildWorkingCopyFileFailure(status: number, value: unknown): value is Operations["get_build_working_copy_file"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
+}
+
 function decodeSetAsideChangeFailure(status: number, value: unknown): value is Operations["set_aside_change"]["failure"] {
   return isServerError(value) ||
     (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
@@ -3372,6 +3448,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   finish_build_setup: { method: "POST", success: 200, encode: encodeFinishBuildSetup, decode: isBuildTargetProgress, decodeFailure: decodeFinishBuildSetupFailure },
   start_build_workers: { method: "POST", success: 200, encode: encodeStartBuildWorkers, decode: isBuildTargetProgress, decodeFailure: decodeStartBuildWorkersFailure },
   check_build_working_copy: { method: "POST", success: 200, encode: encodeCheckBuildWorkingCopy, decode: isBuildTargetProgress, decodeFailure: decodeCheckBuildWorkingCopyFailure },
+  list_build_working_copy_files: { method: "GET", success: 200, encode: encodeListBuildWorkingCopyFiles, decode: isWorkingCopyFiles, decodeFailure: decodeListBuildWorkingCopyFilesFailure },
+  get_build_working_copy_file: { method: "GET", success: 200, encode: encodeGetBuildWorkingCopyFile, decode: isWorkingCopyFileDetail, decodeFailure: decodeGetBuildWorkingCopyFileFailure },
   set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeSetAsideChangeFailure },
   restore_set_aside_change: { method: "POST", success: 200, encode: encodeRestoreSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeRestoreSetAsideChangeFailure },
   rebuild_from_scratch: { method: "POST", success: 200, encode: encodeRebuildFromScratch, decode: isBuildTargetProgress, decodeFailure: decodeRebuildFromScratchFailure },
@@ -3435,6 +3513,10 @@ interface JSONSchemaNode {
 }
 
 const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
+  "AbsentWorkingCopyFile": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "AcceptanceExample": {
     "type": "object",
     "required": [
@@ -14013,6 +14095,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "UnchangedWorkingCopyFile": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "UndoDesignUpdateRequestBody": {
     "type": "object",
     "required": [
@@ -15217,6 +15303,247 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "target": {
         "$ref": "#/$defs/BuildTarget"
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkingCopyFile": {
+    "type": "object",
+    "required": [
+      "key",
+      "name",
+      "index_status",
+      "worktree_status"
+    ],
+    "properties": {
+      "index_status": {
+        "type": "string",
+        "enum": [
+          " ",
+          "M",
+          "T",
+          "A",
+          "D",
+          "U",
+          "?"
+        ]
+      },
+      "key": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "worktree_status": {
+        "type": "string",
+        "enum": [
+          " ",
+          "M",
+          "T",
+          "A",
+          "D",
+          "U",
+          "?"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkingCopyFileDetail": {
+    "type": "object",
+    "required": [
+      "file",
+      "head",
+      "current",
+      "staged",
+      "unstaged"
+    ],
+    "properties": {
+      "current": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "absent"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AbsentWorkingCopyFile"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omitted"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "non_regular",
+                  "non_text",
+                  "too_large",
+                  "conflict",
+                  "metadata_only"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "file": {
+        "$ref": "#/$defs/WorkingCopyFile"
+      },
+      "head": {
+        "type": "string"
+      },
+      "staged": {
+        "$ref": "#/$defs/WorkingCopyPatch"
+      },
+      "unstaged": {
+        "$ref": "#/$defs/WorkingCopyPatch"
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkingCopyFiles": {
+    "type": "object",
+    "required": [
+      "revision",
+      "files",
+      "total"
+    ],
+    "properties": {
+      "files": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/WorkingCopyFile"
+        }
+      },
+      "next_cursor": {
+        "type": "string"
+      },
+      "revision": {
+        "type": "string"
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkingCopyPatch": {
+    "type": "object",
+    "required": [
+      "content"
+    ],
+    "properties": {
+      "content": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "patch"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unchanged"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/UnchangedWorkingCopyFile"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omitted"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "non_regular",
+                  "non_text",
+                  "too_large",
+                  "conflict",
+                  "metadata_only"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -16438,6 +16765,16 @@ export function isVerificationReviewResult(value: unknown): value is Verificatio
 // isVerificationRun validates a parsed answer against the generated VerificationRun schema.
 export function isVerificationRun(value: unknown): value is VerificationRun {
   return matchesSchema(value, { $ref: "#/$defs/VerificationRun" });
+}
+
+// isWorkingCopyFileDetail validates a parsed answer against the generated WorkingCopyFileDetail schema.
+export function isWorkingCopyFileDetail(value: unknown): value is WorkingCopyFileDetail {
+  return matchesSchema(value, { $ref: "#/$defs/WorkingCopyFileDetail" });
+}
+
+// isWorkingCopyFiles validates a parsed answer against the generated WorkingCopyFiles schema.
+export function isWorkingCopyFiles(value: unknown): value is WorkingCopyFiles {
+  return matchesSchema(value, { $ref: "#/$defs/WorkingCopyFiles" });
 }
 
 // isWorkspaceOverview validates a parsed answer against the generated WorkspaceOverview schema.

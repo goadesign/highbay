@@ -9256,6 +9256,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WorkspaceBuildStage renders blocked service and Tester detail cards with attention (not Being built / Writing tests).
   const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
   const blockedBuildHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+    adoption: { state: { evidence: null } },
     heading: "Building the service",
     buildTitle: "Checkout order",
     buildAddress: { kind: "change", id: "chg-orders" },
@@ -9905,6 +9906,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
     },
     heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
+    adoption: { state: { evidence: null } },
     buildTitle: "Orders",
     buildAddress: { kind: "change", id: "chg-orders" },
     missingAgreementTitle: false,
@@ -10352,6 +10354,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
           waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
         },
         heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
+        adoption: { state: { evidence: null } },
         buildTitle: "Orders",
         buildAddress: { kind: "change", id: "chg-orders" },
         missingAgreementTitle: false,
@@ -13523,6 +13526,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const renderBuildStage = ({ buildDetails, workspace, ...props }) =>
     renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
       ...props,
+      adoption: { state: { evidence: null } },
       workspace,
       work: buildStageWork(workspace.open_build?.target_progress, buildDetails, workspace.team.roles, workspace.activity ?? []),
     }));

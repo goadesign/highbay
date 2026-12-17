@@ -13599,6 +13599,412 @@ func DecodeCheckBuildWorkingCopyResponse(decoder func(*http.Response) goahttp.De
 	}
 }
 
+// BuildListBuildWorkingCopyFilesRequest instantiates a HTTP request object
+// with method and path set to call the "highbay" service
+// "list_build_working_copy_files" endpoint
+func (c *Client) BuildListBuildWorkingCopyFilesRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		targetID string
+		reviewID string
+	)
+	{
+		p, ok := v.(*highbay.ListBuildWorkingCopyFilesPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "list_build_working_copy_files", "*highbay.ListBuildWorkingCopyFilesPayload", v)
+		}
+		targetID = string(p.TargetID)
+		reviewID = string(p.ReviewID)
+	}
+
+	rawPath := fmt.Sprintf("/build/target/%v/working-copy-reviews/%v/files", url.PathEscape(fmt.Sprint(targetID)), url.PathEscape(fmt.Sprint(reviewID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListBuildWorkingCopyFilesHighbayPath(targetID, reviewID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "list_build_working_copy_files", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListBuildWorkingCopyFilesRequest returns an encoder for requests sent
+// to the highbay list_build_working_copy_files server.
+func EncodeListBuildWorkingCopyFilesRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ListBuildWorkingCopyFilesPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "list_build_working_copy_files", "*highbay.ListBuildWorkingCopyFilesPayload", v)
+		}
+		values := req.URL.Query()
+		if p.Query != nil {
+			values.Add("query", *p.Query)
+		}
+		if p.Cursor != nil {
+			values.Add("cursor", *p.Cursor)
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeListBuildWorkingCopyFilesResponse returns a decoder for responses
+// returned by the highbay list_build_working_copy_files endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeListBuildWorkingCopyFilesResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "target_changed" (type *highbay.BuildTargetChanged): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeListBuildWorkingCopyFilesResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListBuildWorkingCopyFilesResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+			}
+			err = ValidateListBuildWorkingCopyFilesResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_build_working_copy_files", err)
+			}
+			res := NewListBuildWorkingCopyFilesWorkingCopyFilesOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body ListBuildWorkingCopyFilesNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+			}
+			err = ValidateListBuildWorkingCopyFilesNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_build_working_copy_files", err)
+			}
+			return nil, NewListBuildWorkingCopyFilesNotFound(&body)
+		case http.StatusConflict:
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "conflict":
+				var (
+					body ListBuildWorkingCopyFilesConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+				}
+				err = ValidateListBuildWorkingCopyFilesConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "list_build_working_copy_files", err)
+				}
+				return nil, NewListBuildWorkingCopyFilesConflict(&body)
+			case "target_changed":
+				var (
+					body ListBuildWorkingCopyFilesTargetChangedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+				}
+				err = ValidateListBuildWorkingCopyFilesTargetChangedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "list_build_working_copy_files", err)
+				}
+				return nil, NewListBuildWorkingCopyFilesTargetChanged(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "list_build_working_copy_files", resp.StatusCode, string(body))
+			}
+		case http.StatusUnprocessableEntity:
+			var (
+				body ListBuildWorkingCopyFilesUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+			}
+			err = ValidateListBuildWorkingCopyFilesUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_build_working_copy_files", err)
+			}
+			return nil, NewListBuildWorkingCopyFilesUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListBuildWorkingCopyFilesUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+			}
+			err = ValidateListBuildWorkingCopyFilesUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_build_working_copy_files", err)
+			}
+			return nil, NewListBuildWorkingCopyFilesUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ListBuildWorkingCopyFilesForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+			}
+			err = ValidateListBuildWorkingCopyFilesForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_build_working_copy_files", err)
+			}
+			return nil, NewListBuildWorkingCopyFilesForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "list_build_working_copy_files", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetBuildWorkingCopyFileRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "get_build_working_copy_file" endpoint
+func (c *Client) BuildGetBuildWorkingCopyFileRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		targetID string
+		reviewID string
+	)
+	{
+		p, ok := v.(*highbay.GetBuildWorkingCopyFilePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "get_build_working_copy_file", "*highbay.GetBuildWorkingCopyFilePayload", v)
+		}
+		targetID = string(p.TargetID)
+		reviewID = string(p.ReviewID)
+	}
+
+	rawPath := fmt.Sprintf("/build/target/%v/working-copy-reviews/%v/file", url.PathEscape(fmt.Sprint(targetID)), url.PathEscape(fmt.Sprint(reviewID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetBuildWorkingCopyFileHighbayPath(targetID, reviewID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_build_working_copy_file", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetBuildWorkingCopyFileRequest returns an encoder for requests sent to
+// the highbay get_build_working_copy_file server.
+func EncodeGetBuildWorkingCopyFileRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetBuildWorkingCopyFilePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_build_working_copy_file", "*highbay.GetBuildWorkingCopyFilePayload", v)
+		}
+		values := req.URL.Query()
+		values.Add("revision", string(p.Revision))
+		values.Add("file", string(p.File))
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetBuildWorkingCopyFileResponse returns a decoder for responses
+// returned by the highbay get_build_working_copy_file endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeGetBuildWorkingCopyFileResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "target_changed" (type *highbay.BuildTargetChanged): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetBuildWorkingCopyFileResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetBuildWorkingCopyFileResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+			}
+			err = ValidateGetBuildWorkingCopyFileResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
+			}
+			res := NewGetBuildWorkingCopyFileWorkingCopyFileDetailOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GetBuildWorkingCopyFileNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+			}
+			err = ValidateGetBuildWorkingCopyFileNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
+			}
+			return nil, NewGetBuildWorkingCopyFileNotFound(&body)
+		case http.StatusConflict:
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "conflict":
+				var (
+					body GetBuildWorkingCopyFileConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+				}
+				err = ValidateGetBuildWorkingCopyFileConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
+				}
+				return nil, NewGetBuildWorkingCopyFileConflict(&body)
+			case "target_changed":
+				var (
+					body GetBuildWorkingCopyFileTargetChangedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+				}
+				err = ValidateGetBuildWorkingCopyFileTargetChangedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
+				}
+				return nil, NewGetBuildWorkingCopyFileTargetChanged(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "get_build_working_copy_file", resp.StatusCode, string(body))
+			}
+		case http.StatusUnprocessableEntity:
+			var (
+				body GetBuildWorkingCopyFileUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+			}
+			err = ValidateGetBuildWorkingCopyFileUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
+			}
+			return nil, NewGetBuildWorkingCopyFileUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetBuildWorkingCopyFileUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+			}
+			err = ValidateGetBuildWorkingCopyFileUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
+			}
+			return nil, NewGetBuildWorkingCopyFileUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body GetBuildWorkingCopyFileForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+			}
+			err = ValidateGetBuildWorkingCopyFileForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
+			}
+			return nil, NewGetBuildWorkingCopyFileForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_build_working_copy_file", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildSetAsideChangeRequest instantiates a HTTP request object with method
 // and path set to call the "highbay" service "set_aside_change" endpoint
 func (c *Client) BuildSetAsideChangeRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -24559,6 +24965,72 @@ func marshalActiveBuildStateCurrentTargetRequestBodyToHighbayActiveBuildStateCur
 	res := &highbay.ActiveBuildStateBranchCurrentTarget{
 		TargetID: highbay.BuildTargetID(v.TargetID),
 	}
+
+	return res
+}
+
+// unmarshalWorkingCopyFileResponseBodyToHighbayWorkingCopyFile builds a value
+// of type *highbay.WorkingCopyFile from a value of type
+// *WorkingCopyFileResponseBody.
+func unmarshalWorkingCopyFileResponseBodyToHighbayWorkingCopyFile(v *WorkingCopyFileResponseBody) *highbay.WorkingCopyFile {
+	res := &highbay.WorkingCopyFile{
+		Key:            highbay.WorkingCopyFileKey(*v.Key),
+		Name:           *v.Name,
+		IndexStatus:    *v.IndexStatus,
+		WorktreeStatus: *v.WorktreeStatus,
+	}
+
+	return res
+}
+
+// unmarshalAbsentWorkingCopyFileResponseBodyToHighbayAbsentWorkingCopyFile
+// builds a value of type *highbay.AbsentWorkingCopyFile from a value of type
+// *AbsentWorkingCopyFileResponseBody.
+func unmarshalAbsentWorkingCopyFileResponseBodyToHighbayAbsentWorkingCopyFile(v *AbsentWorkingCopyFileResponseBody) *highbay.AbsentWorkingCopyFile {
+	res := &highbay.AbsentWorkingCopyFile{}
+
+	return res
+}
+
+// unmarshalWorkingCopyPatchResponseBodyToHighbayWorkingCopyPatch builds a
+// value of type *highbay.WorkingCopyPatch from a value of type
+// *WorkingCopyPatchResponseBody.
+func unmarshalWorkingCopyPatchResponseBodyToHighbayWorkingCopyPatch(v *WorkingCopyPatchResponseBody) *highbay.WorkingCopyPatch {
+	res := &highbay.WorkingCopyPatch{}
+	switch string(v.Content.Kind()) {
+	case "patch":
+		actual, _ := v.Content.AsPatch()
+		obj := highbay.WorkingCopyPatchContentBranchPatch(actual)
+
+		u := res.Content
+		u.SetPatch((highbay.WorkingCopyPatchContentBranchPatch)(obj))
+		res.Content = u
+	case "unchanged":
+		actual, _ := v.Content.AsUnchanged()
+		var obj *highbay.UnchangedWorkingCopyFile
+		if actual != nil {
+			obj = unmarshalUnchangedWorkingCopyFileResponseBodyToHighbayUnchangedWorkingCopyFile(actual)
+		}
+		u := res.Content
+		u.SetUnchanged((*highbay.UnchangedWorkingCopyFile)(obj))
+		res.Content = u
+	case "omitted":
+		actual, _ := v.Content.AsOmitted()
+		obj := highbay.WorkingCopyTextOmission(actual)
+
+		u := res.Content
+		u.SetOmitted((highbay.WorkingCopyTextOmission)(obj))
+		res.Content = u
+	}
+
+	return res
+}
+
+// unmarshalUnchangedWorkingCopyFileResponseBodyToHighbayUnchangedWorkingCopyFile
+// builds a value of type *highbay.UnchangedWorkingCopyFile from a value of
+// type *UnchangedWorkingCopyFileResponseBody.
+func unmarshalUnchangedWorkingCopyFileResponseBodyToHighbayUnchangedWorkingCopyFile(v *UnchangedWorkingCopyFileResponseBody) *highbay.UnchangedWorkingCopyFile {
+	res := &highbay.UnchangedWorkingCopyFile{}
 
 	return res
 }

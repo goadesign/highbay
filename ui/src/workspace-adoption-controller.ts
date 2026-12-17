@@ -4,7 +4,7 @@ import type { BaselineOutputState } from "./domain/adoption";
 import type { CleanupStoryReportState } from "./domain/migration";
 import type { RepairDiffState, RepairFileState } from "./domain/test-repair";
 import type { Outcome } from "./transport";
-import type { GetTestRepairFileRequest, TestRepair } from "./types";
+import type { GetTestRepairFileRequest, Operations, TestRepair } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
 import type { BaselineTestFailure } from "./types";
 
@@ -27,12 +27,16 @@ function actionState<Step>(): ActionState<Step> {
   return { pending: null, error: null };
 }
 
-// Evidence is the one item open beside the work: a check's output, a file
-// named by a service import finding, or a change from a checked repair.
+// WorkingCopySelection identifies the review and target that own the open pane.
+export type WorkingCopySelection = Pick<Operations["list_build_working_copy_files"]["request"], "target_id" | "review_id">;
+
+// Evidence is the one item open beside the work: check output or files from
+// a service import finding, checked repair, or Builder working-copy review.
 export type Evidence =
   | { kind: "output"; output: BaselineOutputState }
   | { kind: "import_file"; opID: string; path: string }
-  | { kind: "repair_file"; file: RepairFileState };
+  | { kind: "repair_file"; file: RepairFileState }
+  | { kind: "working_copy"; review: WorkingCopySelection };
 
 function newOutput(opID: string, title: string): BaselineOutputState {
   return {
@@ -265,6 +269,11 @@ export function createAdoptionController(host: AdoptionControllerHost) {
 
   function openImportFile(opID: string, path: string) {
     showEvidence({ kind: "import_file", opID, path });
+  }
+
+  // openWorkingCopyFiles shows the current files for one unresolved review.
+  function openWorkingCopyFiles(review: WorkingCopySelection) {
+    if (host.canAct()) showEvidence({ kind: "working_copy", review });
   }
 
   // openRepairFile requests the selected file against the exact checked commit.
@@ -523,6 +532,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     openImportFile,
     openImportPath,
     openRepairFile,
+    openWorkingCopyFiles,
     reconcileRepairReview,
     reopenRepairReview,
     followAddress,

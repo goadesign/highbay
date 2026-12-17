@@ -12809,6 +12809,392 @@ func (u *WorkingCopyCheckout) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// WorkingCopyFileText holds exactly one of its branch values.
+type WorkingCopyFileText struct {
+	kind    WorkingCopyFileTextKind
+	text    WorkingCopyFileTextBranchText
+	absent  *AbsentWorkingCopyFile
+	omitted WorkingCopyTextOmission
+}
+
+// WorkingCopyFileTextKind records which WorkingCopyFileText branch is selected.
+type WorkingCopyFileTextKind string
+
+const (
+	// WorkingCopyFileTextKindText identifies the text branch.
+	WorkingCopyFileTextKindText WorkingCopyFileTextKind = "text"
+	// WorkingCopyFileTextKindAbsent identifies the absent branch.
+	WorkingCopyFileTextKindAbsent WorkingCopyFileTextKind = "absent"
+	// WorkingCopyFileTextKindOmitted identifies the omitted branch.
+	WorkingCopyFileTextKindOmitted WorkingCopyFileTextKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u WorkingCopyFileText) Kind() WorkingCopyFileTextKind {
+	return u.kind
+}
+
+// NewWorkingCopyFileTextText constructs WorkingCopyFileText with the text branch set.
+func NewWorkingCopyFileTextText(v WorkingCopyFileTextBranchText) WorkingCopyFileText {
+	return WorkingCopyFileText{
+		kind: WorkingCopyFileTextKindText,
+		text: v,
+	}
+}
+
+// AsText returns the value when the text branch is selected.
+func (u WorkingCopyFileText) AsText() (_ WorkingCopyFileTextBranchText, ok bool) {
+	if u.kind != WorkingCopyFileTextKindText {
+		return
+	}
+	return u.text, true
+}
+
+// SetText selects the text branch and stores v.
+func (u *WorkingCopyFileText) SetText(v WorkingCopyFileTextBranchText) {
+	*u = WorkingCopyFileText{
+		kind: WorkingCopyFileTextKindText,
+		text: v,
+	}
+}
+
+// NewWorkingCopyFileTextAbsent constructs WorkingCopyFileText with the absent branch set.
+func NewWorkingCopyFileTextAbsent(v *AbsentWorkingCopyFile) WorkingCopyFileText {
+	return WorkingCopyFileText{
+		kind:   WorkingCopyFileTextKindAbsent,
+		absent: v,
+	}
+}
+
+// AsAbsent returns the value when the absent branch is selected.
+func (u WorkingCopyFileText) AsAbsent() (_ *AbsentWorkingCopyFile, ok bool) {
+	if u.kind != WorkingCopyFileTextKindAbsent {
+		return
+	}
+	return u.absent, true
+}
+
+// SetAbsent selects the absent branch and stores v.
+func (u *WorkingCopyFileText) SetAbsent(v *AbsentWorkingCopyFile) {
+	*u = WorkingCopyFileText{
+		kind:   WorkingCopyFileTextKindAbsent,
+		absent: v,
+	}
+}
+
+// NewWorkingCopyFileTextOmitted constructs WorkingCopyFileText with the omitted branch set.
+func NewWorkingCopyFileTextOmitted(v WorkingCopyTextOmission) WorkingCopyFileText {
+	return WorkingCopyFileText{
+		kind:    WorkingCopyFileTextKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u WorkingCopyFileText) AsOmitted() (_ WorkingCopyTextOmission, ok bool) {
+	if u.kind != WorkingCopyFileTextKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *WorkingCopyFileText) SetOmitted(v WorkingCopyTextOmission) {
+	*u = WorkingCopyFileText{
+		kind:    WorkingCopyFileTextKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkingCopyFileText) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkingCopyFileText) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(WorkingCopyFileTextKindText),
+			string(WorkingCopyFileTextKindAbsent),
+			string(WorkingCopyFileTextKindOmitted),
+		})
+	case WorkingCopyFileTextKindText:
+		return u.text, nil
+	case WorkingCopyFileTextKindAbsent:
+		if u.absent == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyFileText")
+		}
+		return u.absent, nil
+	case WorkingCopyFileTextKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(WorkingCopyFileTextKindText),
+			string(WorkingCopyFileTextKindAbsent),
+			string(WorkingCopyFileTextKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u WorkingCopyFileText) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *WorkingCopyFileText) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "WorkingCopyFileText")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(WorkingCopyFileTextKindText):
+		var v WorkingCopyFileTextBranchText
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetText(v)
+	case string(WorkingCopyFileTextKindAbsent):
+		var v *AbsentWorkingCopyFile
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAbsent(v)
+	case string(WorkingCopyFileTextKindOmitted):
+		var v WorkingCopyTextOmission
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "WorkingCopyFileText")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(WorkingCopyFileTextKindText),
+			string(WorkingCopyFileTextKindAbsent),
+			string(WorkingCopyFileTextKindOmitted),
+		})
+	}
+	return nil
+}
+
+// WorkingCopyPatchContent holds exactly one of its branch values.
+type WorkingCopyPatchContent struct {
+	kind      WorkingCopyPatchContentKind
+	patch     WorkingCopyPatchContentBranchPatch
+	unchanged *UnchangedWorkingCopyFile
+	omitted   WorkingCopyTextOmission
+}
+
+// WorkingCopyPatchContentKind records which WorkingCopyPatchContent branch is selected.
+type WorkingCopyPatchContentKind string
+
+const (
+	// WorkingCopyPatchContentKindPatch identifies the patch branch.
+	WorkingCopyPatchContentKindPatch WorkingCopyPatchContentKind = "patch"
+	// WorkingCopyPatchContentKindUnchanged identifies the unchanged branch.
+	WorkingCopyPatchContentKindUnchanged WorkingCopyPatchContentKind = "unchanged"
+	// WorkingCopyPatchContentKindOmitted identifies the omitted branch.
+	WorkingCopyPatchContentKindOmitted WorkingCopyPatchContentKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u WorkingCopyPatchContent) Kind() WorkingCopyPatchContentKind {
+	return u.kind
+}
+
+// NewWorkingCopyPatchContentPatch constructs WorkingCopyPatchContent with the patch branch set.
+func NewWorkingCopyPatchContentPatch(v WorkingCopyPatchContentBranchPatch) WorkingCopyPatchContent {
+	return WorkingCopyPatchContent{
+		kind:  WorkingCopyPatchContentKindPatch,
+		patch: v,
+	}
+}
+
+// AsPatch returns the value when the patch branch is selected.
+func (u WorkingCopyPatchContent) AsPatch() (_ WorkingCopyPatchContentBranchPatch, ok bool) {
+	if u.kind != WorkingCopyPatchContentKindPatch {
+		return
+	}
+	return u.patch, true
+}
+
+// SetPatch selects the patch branch and stores v.
+func (u *WorkingCopyPatchContent) SetPatch(v WorkingCopyPatchContentBranchPatch) {
+	*u = WorkingCopyPatchContent{
+		kind:  WorkingCopyPatchContentKindPatch,
+		patch: v,
+	}
+}
+
+// NewWorkingCopyPatchContentUnchanged constructs WorkingCopyPatchContent with the unchanged branch set.
+func NewWorkingCopyPatchContentUnchanged(v *UnchangedWorkingCopyFile) WorkingCopyPatchContent {
+	return WorkingCopyPatchContent{
+		kind:      WorkingCopyPatchContentKindUnchanged,
+		unchanged: v,
+	}
+}
+
+// AsUnchanged returns the value when the unchanged branch is selected.
+func (u WorkingCopyPatchContent) AsUnchanged() (_ *UnchangedWorkingCopyFile, ok bool) {
+	if u.kind != WorkingCopyPatchContentKindUnchanged {
+		return
+	}
+	return u.unchanged, true
+}
+
+// SetUnchanged selects the unchanged branch and stores v.
+func (u *WorkingCopyPatchContent) SetUnchanged(v *UnchangedWorkingCopyFile) {
+	*u = WorkingCopyPatchContent{
+		kind:      WorkingCopyPatchContentKindUnchanged,
+		unchanged: v,
+	}
+}
+
+// NewWorkingCopyPatchContentOmitted constructs WorkingCopyPatchContent with the omitted branch set.
+func NewWorkingCopyPatchContentOmitted(v WorkingCopyTextOmission) WorkingCopyPatchContent {
+	return WorkingCopyPatchContent{
+		kind:    WorkingCopyPatchContentKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u WorkingCopyPatchContent) AsOmitted() (_ WorkingCopyTextOmission, ok bool) {
+	if u.kind != WorkingCopyPatchContentKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *WorkingCopyPatchContent) SetOmitted(v WorkingCopyTextOmission) {
+	*u = WorkingCopyPatchContent{
+		kind:    WorkingCopyPatchContentKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkingCopyPatchContent) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkingCopyPatchContent) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(WorkingCopyPatchContentKindPatch),
+			string(WorkingCopyPatchContentKindUnchanged),
+			string(WorkingCopyPatchContentKindOmitted),
+		})
+	case WorkingCopyPatchContentKindPatch:
+		return u.patch, nil
+	case WorkingCopyPatchContentKindUnchanged:
+		if u.unchanged == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyPatchContent")
+		}
+		return u.unchanged, nil
+	case WorkingCopyPatchContentKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(WorkingCopyPatchContentKindPatch),
+			string(WorkingCopyPatchContentKindUnchanged),
+			string(WorkingCopyPatchContentKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u WorkingCopyPatchContent) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *WorkingCopyPatchContent) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "WorkingCopyPatchContent")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(WorkingCopyPatchContentKindPatch):
+		var v WorkingCopyPatchContentBranchPatch
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPatch(v)
+	case string(WorkingCopyPatchContentKindUnchanged):
+		var v *UnchangedWorkingCopyFile
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnchanged(v)
+	case string(WorkingCopyPatchContentKindOmitted):
+		var v WorkingCopyTextOmission
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "WorkingCopyPatchContent")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(WorkingCopyPatchContentKindPatch),
+			string(WorkingCopyPatchContentKindUnchanged),
+			string(WorkingCopyPatchContentKindOmitted),
+		})
+	}
+	return nil
+}
+
 // WorkspaceActivityActor holds exactly one of its branch values.
 type WorkspaceActivityActor struct {
 	kind         WorkspaceActivityActorKind

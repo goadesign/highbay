@@ -474,6 +474,16 @@ func CheckBuildWorkingCopyHighbayPath(targetID string, reviewID string) string {
 	return fmt.Sprintf("/build/target/%v/working-copy-reviews/%v/check", targetID, reviewID)
 }
 
+// ListBuildWorkingCopyFilesHighbayPath returns the URL path to the highbay service list_build_working_copy_files HTTP endpoint.
+func ListBuildWorkingCopyFilesHighbayPath(targetID string, reviewID string) string {
+	return fmt.Sprintf("/build/target/%v/working-copy-reviews/%v/files", targetID, reviewID)
+}
+
+// GetBuildWorkingCopyFileHighbayPath returns the URL path to the highbay service get_build_working_copy_file HTTP endpoint.
+func GetBuildWorkingCopyFileHighbayPath(targetID string, reviewID string) string {
+	return fmt.Sprintf("/build/target/%v/working-copy-reviews/%v/file", targetID, reviewID)
+}
+
 // SetAsideChangeHighbayPath returns the URL path to the highbay service set_aside_change HTTP endpoint.
 func SetAsideChangeHighbayPath() string {
 	return "/build/set-aside"

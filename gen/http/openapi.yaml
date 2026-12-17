@@ -1263,6 +1263,211 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /build/target/{target_id}/working-copy-reviews/{review_id}/file:
+        get:
+            tags:
+                - highbay
+            summary: get_build_working_copy_file highbay
+            description: Open one currently affected file for the owner of an unresolved working-copy review. Return its current text and the staged and unstaged comparisons, when available.
+            operationId: highbay#get_build_working_copy_file
+            parameters:
+                - name: revision
+                  in: query
+                  description: Identity of a registered working copy and its current Git status. A changed listing requires the owner to reopen it before selecting another file.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{64}$
+                - name: file
+                  in: query
+                  description: File identity returned by a current working-copy listing. The browser uses it to select the file without copying or normalizing the display name.
+                  required: true
+                  type: string
+                  maxLength: 8192
+                  pattern: ^[A-Za-z0-9_-]+$
+                - name: target_id
+                  in: path
+                  description: Identity Highbay assigns when it accepts a target. The identity stays fixed while work starts, carries forward, or finishes for that target.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: review_id
+                  in: path
+                  description: Identity of the same working copy review while Highbay rechecks it.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/WorkingCopyFileDetail'
+                        required:
+                            - file
+                            - head
+                            - current
+                            - staged
+                            - unstaged
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBuildWorkingCopyFileForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The review or the listed file is no longer available.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBuildWorkingCopyFileNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: |-
+                        target_changed: The build changed while the owner opened the file.
+
+                        conflict: The copy is busy or the listing or selected file changed. The owner can reopen the current list.
+                    schema:
+                        $ref: '#/definitions/BuildTargetChanged'
+                        required:
+                            - name
+                            - message
+                "422":
+                    description: 'unprocessable: The supplied file identity does not address a working-copy file.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBuildWorkingCopyFileUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the current file or Git entries.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBuildWorkingCopyFileUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /build/target/{target_id}/working-copy-reviews/{review_id}/files:
+        get:
+            tags:
+                - highbay
+            summary: list_build_working_copy_files highbay
+            description: List the files currently affected in the Builder's working copy for the owner of an unresolved review. More files can be read from the same listing and search.
+            operationId: highbay#list_build_working_copy_files
+            parameters:
+                - name: query
+                  in: query
+                  description: Case-insensitive text to find in the displayed path.
+                  required: false
+                  type: string
+                  maxLength: 512
+                - name: cursor
+                  in: query
+                  description: Continuation if the owner is reading more matches from this listing.
+                  required: false
+                  type: string
+                  maxLength: 256
+                - name: target_id
+                  in: path
+                  description: Identity Highbay assigns when it accepts a target. The identity stays fixed while work starts, carries forward, or finishes for that target.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: review_id
+                  in: path
+                  description: Identity of the same working copy review while Highbay rechecks it.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/WorkingCopyFiles'
+                        required:
+                            - revision
+                            - files
+                            - total
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayListBuildWorkingCopyFilesForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The build no longer has this unresolved working-copy review.'
+                    schema:
+                        $ref: '#/definitions/HighbayListBuildWorkingCopyFilesNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: |-
+                        target_changed: The build changed while the owner opened the listing.
+
+                        conflict: The copy is busy or the listing changed. The owner can reopen the current list.
+                    schema:
+                        $ref: '#/definitions/BuildTargetChanged'
+                        required:
+                            - name
+                            - message
+                "422":
+                    description: 'unprocessable: The continuation does not apply to this search or review.'
+                    schema:
+                        $ref: '#/definitions/HighbayListBuildWorkingCopyFilesUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the working copy status.'
+                    schema:
+                        $ref: '#/definitions/HighbayListBuildWorkingCopyFilesUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /change-updates:
         get:
             tags:
@@ -9103,6 +9308,11 @@ paths:
             schemes:
                 - http
 definitions:
+    AbsentWorkingCopyFile:
+        title: AbsentWorkingCopyFile
+        type: object
+        description: The currently listed path has no file in the working tree. An authorized deletion can still have a comparison.
+        example: {}
     AcceptanceExample:
         title: AcceptanceExample
         type: object
@@ -26837,6 +27047,221 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayGetBuildWorkingCopyFileConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetBuildWorkingCopyFileForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetBuildWorkingCopyFileNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetBuildWorkingCopyFileUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetBuildWorkingCopyFileUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayGetBuilderAssignmentForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -29465,6 +29890,221 @@ definitions:
             name: bad_request
             temporary: false
             timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListBuildWorkingCopyFilesConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListBuildWorkingCopyFilesForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListBuildWorkingCopyFilesNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListBuildWorkingCopyFilesUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListBuildWorkingCopyFilesUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
         required:
             - name
             - id
@@ -68506,6 +69146,11 @@ definitions:
             - flow_key
             - tick_index
             - steps
+    UnchangedWorkingCopyFile:
+        title: UnchangedWorkingCopyFile
+        type: object
+        description: There are no changes to display for this pair of versions. An untracked file is read as current text and has no index comparison.
+        example: {}
     UnreadableRun:
         title: UnreadableRun
         type: object
@@ -70931,6 +71576,259 @@ definitions:
         required:
             - question_id
             - answers
+    WorkingCopyFile:
+        title: WorkingCopyFile
+        type: object
+        properties:
+            index_status:
+                type: string
+                description: Git's first status column, describing the index or a merge conflict.
+                example: T
+                enum:
+                    - ' '
+                    - M
+                    - T
+                    - A
+                    - D
+                    - U
+                    - '?'
+            key:
+                type: string
+                description: Identity to send when the owner opens this file.
+                example: wb7
+                pattern: ^[A-Za-z0-9_-]+$
+                maxLength: 8192
+            name:
+                type: string
+                description: Repository-relative display name with unusual bytes escaped.
+                example: 4s
+                minLength: 1
+            worktree_status:
+                type: string
+                description: Git's second status column, describing the file in the working copy or a merge conflict.
+                example: U
+                enum:
+                    - ' '
+                    - M
+                    - T
+                    - A
+                    - D
+                    - U
+                    - '?'
+        description: A path currently affected in the reviewed Builder working copy.
+        example:
+            index_status: T
+            key: wb7
+            name: 4s
+            worktree_status: U
+        required:
+            - key
+            - name
+            - index_status
+            - worktree_status
+    WorkingCopyFileDetail:
+        title: WorkingCopyFileDetail
+        type: object
+        properties:
+            current:
+                type: object
+                description: Text of the current working file, or the reason no text is available.
+                example:
+                    type: omitted
+                    value: metadata_only
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - text
+                        value:
+                            type: string
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - absent
+                        value:
+                            $ref: '#/definitions/AbsentWorkingCopyFile'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - omitted
+                        value:
+                            type: string
+                            enum:
+                                - non_regular
+                                - non_text
+                                - too_large
+                                - conflict
+                                - metadata_only
+                      required:
+                        - type
+                        - value
+            file:
+                $ref: '#/definitions/WorkingCopyFile'
+            head:
+                type: string
+                description: The current checked-out commit used for the staged comparison.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            staged:
+                $ref: '#/definitions/WorkingCopyPatch'
+            unstaged:
+                $ref: '#/definitions/WorkingCopyPatch'
+        description: One affected path read from the current Builder working copy and its exact Git entries. These versions describe a live read, not a historical snapshot.
+        example:
+            current:
+                type: omitted
+                value: metadata_only
+            file:
+                index_status: T
+                key: wb7
+                name: 4s
+                worktree_status: U
+            head: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            staged:
+                content:
+                    type: omitted
+                    value: metadata_only
+            unstaged:
+                content:
+                    type: omitted
+                    value: metadata_only
+        required:
+            - file
+            - head
+            - current
+            - staged
+            - unstaged
+    WorkingCopyFiles:
+        title: WorkingCopyFiles
+        type: object
+        properties:
+            files:
+                type: array
+                items:
+                    $ref: '#/definitions/WorkingCopyFile'
+                description: Matching paths in this page.
+                example:
+                    - index_status: T
+                      key: wb7
+                      name: 4s
+                      worktree_status: U
+                    - index_status: T
+                      key: wb7
+                      name: 4s
+                      worktree_status: U
+                    - index_status: T
+                      key: wb7
+                      name: 4s
+                      worktree_status: U
+            next_cursor:
+                type: string
+                description: Continuation for the same listing and search when more paths match.
+                example: faj
+                maxLength: 256
+            revision:
+                type: string
+                description: Listing identity to send when the owner opens a selected file.
+                example: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
+                pattern: ^[0-9a-f]{64}$
+            total:
+                type: integer
+                description: Number of paths in the current listing that match the search.
+                example: 2871590921448408146
+                format: int64
+                minimum: 0
+        description: A page of affected files for an unresolved working-copy review, in repository path order.
+        example:
+            files:
+                - index_status: T
+                  key: wb7
+                  name: 4s
+                  worktree_status: U
+                - index_status: T
+                  key: wb7
+                  name: 4s
+                  worktree_status: U
+                - index_status: T
+                  key: wb7
+                  name: 4s
+                  worktree_status: U
+            next_cursor: faj
+            revision: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
+            total: 2871590921448408146
+        required:
+            - revision
+            - files
+            - total
+    WorkingCopyPatch:
+        title: WorkingCopyPatch
+        type: object
+        properties:
+            content:
+                type: object
+                description: Text hunks, no changes, or a reason the comparison has no displayable text.
+                example:
+                    type: omitted
+                    value: metadata_only
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - patch
+                        value:
+                            type: string
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - unchanged
+                        value:
+                            $ref: '#/definitions/UnchangedWorkingCopyFile'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - omitted
+                        value:
+                            type: string
+                            enum:
+                                - non_regular
+                                - non_text
+                                - too_large
+                                - conflict
+                                - metadata_only
+                      required:
+                        - type
+                        - value
+        description: The unified hunks for one comparison of current working-copy versions, or its explicit outcome without hunks.
+        example:
+            content:
+                type: omitted
+                value: metadata_only
+        required:
+            - content
     WorkspaceActivity:
         title: WorkspaceActivity
         type: object

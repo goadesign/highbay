@@ -336,6 +336,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onPauseBuild={onPauseBuild}
         onNavigate={onNavigate}
         onRefresh={onRefresh}
+        adoption={adoption} request={request}
         onUpdateBuild={onUpdateBuild}
       />
     );
