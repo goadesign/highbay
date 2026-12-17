@@ -750,17 +750,20 @@ func checkFirstBriefInBrowser(t *testing.T) {
 	discover := server.team.dependencies.DiscoverAgents
 	server.team.dependencies.DiscoverAgents = func(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
 		options, err := discover(ctx)
-		if err != nil || probeRecovered.Load() {
+		if err != nil {
 			return options, err
 		}
 		result := make([]*genhighbay.InstalledAgentOption, 0, len(options))
 		for _, option := range options {
 			work := *option
-			work.YoloSupported = false
-			work.YoloEffect = nil
 			if work.Client == "codex" {
-				work.LaunchOptionsStatus = "unavailable"
-				work.ModelSupported = false
+				if probeRecovered.Load() {
+					work.YoloSupported = true
+					work.YoloEffect = new("Disables approval prompts and runs commands without Codex sandboxing.")
+				} else {
+					work.LaunchOptionsStatus = "unavailable"
+					work.ModelSupported = false
+				}
 			}
 			result = append(result, &work)
 		}
@@ -823,6 +826,8 @@ func checkFirstBriefInBrowser(t *testing.T) {
 		"Restart Architect must replace the exact managed terminal")
 	assert.Equal(t, controlplane.ArchitectBrief, parseLaunchTaskKey(terminals[0].Labels[labelLaunchTask]).Kind,
 		"the replacement must receive the still-unopened request")
+	assert.Equal(t, "false", terminals[0].Labels[labelLaunchSkipPermissions],
+		"brief acceptance and restart must honor the Architect’s saved permission preference")
 	browser.stopAndCheck(t)
 }
 

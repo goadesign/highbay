@@ -127,7 +127,7 @@ function openWorkspace(
   // for the read that replaces it.
   let refreshRequest: { address: WorkspaceAddress; controller: AbortController; result: Promise<boolean> } | null = null;
   let followRequest: AbortController | null = null;
-  let buildLaunchDraft: { revision: string; choices: AgentChoices; skipPermissions: boolean } | null = null;
+  let buildLaunchDraft: { revision: string; choices: AgentChoices } | null = null;
 
   const request = sessionCtrl.request;
   const canAct = () => sessionCtrl.isActive() && !reconnecting;
@@ -884,10 +884,6 @@ function openWorkspace(
           buildLaunchDraft={buildLaunchDraft}
           onChangeBuildLaunchChoice={(currentDraft, role, choice) => {
             buildLaunchDraft = { ...currentDraft, choices: { ...currentDraft.choices, [role]: choice } };
-            render();
-          }}
-          onChangeBuildLaunchPermissions={(currentDraft, skipPermissions) => {
-            buildLaunchDraft = { ...currentDraft, skipPermissions };
             render();
           }}
           onAgreeProposal={(payload, addTo, approved, pending) => void agreeProposal(payload, addTo, approved, pending)}

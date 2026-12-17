@@ -1341,11 +1341,11 @@ func unmarshalRoleStatusResponseBodyToProjectRoleStatus(v *RoleStatusResponseBod
 // *RoleAgentChoiceResponseBody.
 func unmarshalRoleAgentChoiceResponseBodyToProjectRoleAgentChoice(v *RoleAgentChoiceResponseBody) *project.RoleAgentChoice {
 	res := &project.RoleAgentChoice{
+		Yolo:     *v.Yolo,
 		Client:   *v.Client,
 		Program:  *v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     *v.Yolo,
 	}
 
 	return res

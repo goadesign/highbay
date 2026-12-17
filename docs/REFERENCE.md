@@ -1275,8 +1275,9 @@ its named refusals. The types and every field's description are in
 
 `POST /changes/briefs`, the browser user. Input is a UUID `submission_key`,
 nonblank `brief`, an `attachments` array with up to five files, and optional
-`architect_choice` and `skeptic_choice`. On a new submission Highbay saves any
-supplied role preferences, commits the brief and files, then tries to wake the
+`architect_choice` and `skeptic_choice` with `client`, `program`, and optional
+`model` and `thinking`. On a new submission Highbay saves those model choices
+with the existing permissions, commits the brief and files, then tries to wake the
 Architect when repository setup allows design work. It returns the change ID,
 original words, file metadata, submission time, and server-computed `action`
 (`start`, `retry`, or `none`). A replay with the same UUID, words, and files
@@ -4575,10 +4576,22 @@ returns `conflict` and leaves the current terminal alone.
 When Highbay cannot check the chosen client's launch options, it returns
 `503` (`team_unavailable`) with the client name and a retry message.
 
-`PUT /team/roles/{role}/choice` (`set_team_agent_choice`) saves `choice` for
-the next launch. `PUT /team/parallel-builders` (`set_parallel_builder_limit`)
+`PUT /team/roles/{role}/choice` (`set_team_agent_choice`) saves the executable,
+model, and effort in `choice` for the next launch. If `unattended` is present,
+it applies the explicit permission edit to the `client` and `program` in
+`choice`. The edit keeps the saved model and effort, even when the client no
+longer supports them. A changed saved executable returns
+`conflict`. `PUT /team/parallel-builders` (`set_parallel_builder_limit`)
 saves a `limit` between 1 and 4 for the next build. `GET /team` returns both
 preferences and the `launched` options Highbay observed on each managed terminal.
+
+In newly initialized projects, the first managed launch for an unconfigured
+role uses unattended mode if the installed client advertises support. Earlier
+projects use the client's normal permission settings until you make a
+choice. Explicitly turning off **Skip permission prompts** keeps those settings. An unconfigured role can
+use unattended mode on restart only if its previous managed session used
+it with the same executable and the executable still supports it. Use
+**Models** to change the preference for the next launch.
 
 `POST /team/roles/{role}/restart` (`restart_team_role`) stops and removes the
 existing Highbay-managed terminal for `role` (`guide`, `skeptic`, `builder`,

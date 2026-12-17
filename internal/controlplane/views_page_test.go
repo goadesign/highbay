@@ -435,9 +435,13 @@ const form = await until(dialog, "the early agreement confirmation did not reope
 const buildAgents = await until(() => Array.from(form.querySelectorAll("button")).find((button) => button.textContent.trim() === "Build agents"),
   "the Build agents settings did not load");
 buildAgents.click();
-const skip = await until(() => page.$(".model-permissions input"), "the build launch permissions did not open");
-expect(skip.checked, "the permission option did not default on");
-skip.click();
+const launch = await until(() => page.$('[role=dialog][aria-label="Build agents"]'), "the Build agents settings did not open");
+expect(!launch.querySelector(".model-permissions input"), "Build agents exposed a shared permission toggle");
+launch.querySelector('.model-control-row[aria-label="Builders"] .model-picker button').click();
+const claude = await until(() => page.$('[role="group"][aria-label="Claude Code"] [role="option"]'),
+  "the Builder could not choose Claude Code");
+claude.click();
+buildAgents.click();
 const agree = () => page.$$("#workspace-agree-early .highbay-modal-footer button").find((button) => button.textContent === "Agree now");
 await until(() => !agree().disabled, "the browser could not agree on the installed options");
 await control(origin, "reply", {
@@ -456,8 +460,10 @@ expect(build.body.agreements.length === 1 && build.body.agreements[0].change_id 
   build.body.agreements[0].request_revision === confirmed.request_revision, "the build did not name the returned agreement");
 expect(build.body.base.kind === "no_open_build", "the build request did not name the workspace state the user saw");
 const choices = build.body.base.choices;
-expect(Object.keys(choices).sort().join(",") === "builder,test_writer", "the build did not use the exact roles");
-expect(Object.values(choices).every((choice) => !choice.yolo), "the build lost the permission choice");
+expect(choices?.builder?.client === "claude" && choices.builder.program === "/fixture/claude",
+  "the build did not send the Builder's selected executable");
+expect(choices.builder.yolo === undefined && choices.test_writer === undefined,
+  "the build sent a permission or a role the person never changed");
 await until(() => build.status === 409, "the fixture did not refuse the build");
 try {
   await until(() => page.text("main h1") === "The build could not start" && page.text("main").includes("Your agreement is saved."),
@@ -783,9 +789,8 @@ first.$("[data-brief-form] button[type=submit]").click();
 await control(origin, "wait-held", { key: "POST /changes/briefs" });
 const writes = first.sent("POST", "/changes/briefs");
 expect(writes.length === 1 && writes[0].body.attachments.length === 1, "the browser did not submit the file with the brief");
-expect(writes[0].body.architect_choice.client === "codex" && writes[0].body.architect_choice.yolo &&
-  writes[0].body.skeptic_choice.client === "claude" && writes[0].body.skeptic_choice.yolo,
-  "Start designing did not bind both role choices and the supported permission setting");
+expect(writes[0].body.architect_choice === undefined && writes[0].body.skeptic_choice === undefined,
+  "Start designing saved settings the person never changed");
 const savedStorage = {};
 const keys = [];
 for (let i = 0; i < first.win.localStorage.length; i++) {
@@ -914,10 +919,12 @@ button("Refresh installed").click();
 await until(() => !submit().disabled, "refresh did not discover the installed agents");
 const designAgents = await until(() => button("Design agents"), "the Design agents settings did not load");
 designAgents.click();
-const skip = await until(() => page.$(".model-permissions input"), "permission settings did not open");
-expect(skip.checked && page.text(".model-permissions").includes("without Codex sandboxing"),
-  "the launch did not disclose the default permission choice");
-skip.click();
+const architect = () => page.$('[aria-label="Design agents"] [aria-label="Architect"] .model-picker');
+const picker = await until(() => architect()?.querySelector("button"), "the Architect’s client picker did not open");
+picker.click();
+const claude = await until(() => page.$('[role=group][aria-label="Claude Code"] [role=option]'), "Claude Code was not listed");
+claude.click();
+await until(() => architect()?.textContent.includes("Claude Code"), "the draft did not display the updated client");
 await control(origin, "reply", {
   key: "GET /team/agent-options", status: 503,
   body: { name: "team_unavailable", id: "options-503", message: "Discovery failed.", fault: false, temporary: true, timeout: false },
@@ -925,8 +932,8 @@ await control(origin, "reply", {
 button("Refresh installed").click();
 await until(() => page.sent("GET", "/team/agent-options").length === 3, "the picker did not retry discovery");
 await until(() => !button("Refresh installed").disabled, "the failed refresh never completed");
-expect(page.$(".model-permissions input").checked === false && brief.value === "Track parcels.",
-  "refresh overwrote the user's draft or permission choice");
+expect(architect()?.textContent.includes("Claude Code") && brief.value === "Track parcels.",
+  "refresh overwrote the user's draft or client choice");
 expect(!submit().disabled, "failed refresh removed the last known installed choices");
 page.close();
 `)

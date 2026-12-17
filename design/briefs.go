@@ -303,7 +303,7 @@ func briefSubmissionFields() {
 	Attribute("attachments", ArrayOf(TeamMessageAttachment), "Files supplied with the brief, or an empty list.", func() {
 		MaxLength(5)
 	})
-	Attribute("architect_choice", RoleAgentChoice, "Launch settings for a missing managed Architect. Omit to use the project's current choice.")
-	Attribute("skeptic_choice", RoleAgentChoice, "Settings for the Skeptic's next launch. Omit to keep the project's current choice.")
+	Attribute("architect_choice", RoleAgentModel, "Executable, model, and effort for a missing managed Architect. Omit to use the project's current choice.")
+	Attribute("skeptic_choice", RoleAgentModel, "Executable, model, and effort for the Skeptic's next launch. Omit to keep the project's current choice.")
 	Required("submission_key", "brief", "attachments")
 }

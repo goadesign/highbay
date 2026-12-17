@@ -64,7 +64,7 @@ func (s *Server) readTeam(
 		Channel:          "#" + record.Team,
 		Roles:            make([]*genhighbay.TeamRoleState, 0, len(roles)),
 		RecentMessages:   []*genhighbay.TeamMessage{},
-		SavedChoices:     make(map[string]*genhighbay.RoleAgentChoice, len(record.SavedChoices)),
+		SavedChoices:     make(map[string]*genhighbay.SavedAgentChoice, len(record.SavedChoices)),
 		DismissedNotices: append([]string{}, record.DismissedNotices...),
 		ChorusStatus:     s.team.observed.chorusStatus(),
 	}
@@ -103,10 +103,15 @@ func (s *Server) readTeam(
 		result.MaxParallelBuilders = testwriter.MaxParallelBuilders
 	}
 	for role, saved := range record.SavedChoices {
-		choice := genhighbay.RoleAgentChoice(saved)
-		choice.Model = cloneChoiceOption(choice.Model)
-		choice.Thinking = cloneChoiceOption(choice.Thinking)
-		result.SavedChoices[role] = &choice
+		choice := &genhighbay.SavedAgentChoice{
+			Client: saved.Client, Program: saved.Program,
+			Model: cloneChoiceOption(saved.Model), Thinking: cloneChoiceOption(saved.Thinking),
+		}
+		if permissions := saved.permissions(); permissions != nil {
+			unattended := permissions.allows(saved.Client, saved.Program)
+			choice.Yolo = &unattended
+		}
+		result.SavedChoices[role] = choice
 	}
 	now := s.now()
 	guideClient := s.state.guideClient()
@@ -137,7 +142,12 @@ func (s *Server) readTeam(
 			}
 			observed.RestartingWorkers[role.Handle] = recovery.targetID
 		}
-		state.Choice = result.SavedChoices[role.Role]
+		if saved := result.SavedChoices[role.Role]; saved != nil {
+			state.Choice = &genhighbay.RoleAgentChoice{
+				Client: saved.Client, Program: saved.Program, Model: saved.Model, Thinking: saved.Thinking,
+				Yolo: saved.Yolo != nil && *saved.Yolo,
+			}
+		}
 		if role.Role == "guide" && guideClient != "" {
 			state.AttachedClient = &guideClient
 		}

@@ -12,7 +12,8 @@ export interface BriefDraft {
   attempted: boolean;
   architectChoice?: RoleAgentChoice;
   skepticChoice?: RoleAgentChoice;
-  skipPermissions: boolean;
+  // Older drafts can carry an explicit choice to keep permission prompts.
+  skipPermissions?: false;
   service?: AdoptionService;
   strategy?: AdoptionStrategy;
 }
@@ -46,7 +47,7 @@ export function restoreBriefDraft(draftKey: string): BriefDraft {
         key: value.key, words: value.words, fileNames: value.fileNames, attempted: value.attempted,
         architectChoice: isRoleAgentChoice(value.architectChoice) ? value.architectChoice : undefined,
         skepticChoice: isRoleAgentChoice(value.skepticChoice) ? value.skepticChoice : undefined,
-        skipPermissions: value.skipPermissions !== false,
+        skipPermissions: value.skipPermissions === false ? false : undefined,
         service: parseServiceSelection(value.service),
         strategy: parseStrategySelection(value.strategy),
       };
@@ -59,7 +60,7 @@ export function restoreBriefDraft(draftKey: string): BriefDraft {
 
 // newBriefDraft starts a separate request without opening another tab's work.
 export function newBriefDraft(): BriefDraft {
-  return { key: crypto.randomUUID(), words: "", fileNames: [], attempted: false, skipPermissions: true };
+  return { key: crypto.randomUUID(), words: "", fileNames: [], attempted: false };
 }
 
 // storeBriefDraft saves the current draft without touching an accepted change.

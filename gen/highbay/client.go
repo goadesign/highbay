@@ -842,6 +842,7 @@ func (c *Client) SetParallelBuilderLimit(ctx context.Context, p *SetParallelBuil
 // SetTeamAgentChoice calls the "set_team_agent_choice" endpoint of the
 // "highbay" service.
 // SetTeamAgentChoice may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The role's saved executable changed before the permission edit was applied.
 //   - "unprocessable" (type *goa.ServiceError): The choice names an unavailable client or an unsupported option.
 //   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options or save the preference.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

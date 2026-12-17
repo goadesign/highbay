@@ -185,8 +185,9 @@ saves its first proposal.
 Before starting, **Design agents** shows the coding client, model, and effort for
 the Architect and Skeptic. The Architect starts when needed after the request
 is saved. The Skeptic uses its choice when there is a proposal to review.
-**Skip permission prompts** describes what each selected client allows. If
-Highbay finds no installed client, install one and select **Refresh installed**.
+Open **Models** to read what **Skip permission prompts** allows for that client
+and change the permission setting for its next managed start. If Highbay finds
+no installed client, install one and select **Refresh installed**.
 
 Open the project name to return to the project list and start another request.
 Open **Your request** to read your original words and files while you follow
@@ -514,8 +515,9 @@ from any view to send a quick message. In Activity, the agent's card shows its
 latest project message. Choose **Reply** to answer on the card, or **Open in
 Project channel** to read the message in context. Choose **Open terminal** to
 see the live session and use the switcher to open another agent's terminal. An attached
-terminal opens read-only. Reply in the window where you started it. Use Models
-to save a choice for the next start or restart an eligible managed agent. To
+terminal opens read-only. Reply in the window where you started it. Use **Models**
+to choose a managed agent’s model and permission setting for the next start,
+or to restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
 
 If a managed agent finishes its first assigned turn without using Highbay's

@@ -271,9 +271,11 @@ type ProjectTeamRole struct {
 	Running bool
 }
 
-// Selected coding-agent CLI executable, optional model/reasoning settings, and
-// unattended permission switch for one project role.
+// Selected coding-agent CLI executable, optional model and effort, and
+// resolved unattended permission mode for one project role.
 type RoleAgentChoice struct {
+	// Whether to enable this client's advertised unattended permission mode.
+	Yolo bool
 	// Installed coding-agent client family.
 	Client string
 	// Installed executable selected from list_team_agent_options.
@@ -282,8 +284,6 @@ type RoleAgentChoice struct {
 	Model *string
 	// Optional client-supported reasoning effort.
 	Thinking *string
-	// Whether to enable this client's advertised unattended permission mode.
-	Yolo bool
 }
 
 // Observed activity, terminal, attention, and assignment of one registered
@@ -930,6 +930,8 @@ func validatejsonProjectTeamTransport(value *jsonProjectTeamTransport) (err erro
 
 // jsonRoleAgentChoiceTransport stores JSON fields until they have been validated.
 type jsonRoleAgentChoiceTransport struct {
+	// Whether to enable this client's advertised unattended permission mode.
+	Yolo *bool `json:"yolo"`
 	// Installed coding-agent client family.
 	Client *string `json:"client"`
 	// Installed executable selected from list_team_agent_options.
@@ -938,8 +940,6 @@ type jsonRoleAgentChoiceTransport struct {
 	Model *string `json:"model,omitempty"`
 	// Optional client-supported reasoning effort.
 	Thinking *string `json:"thinking,omitempty"`
-	// Whether to enable this client's advertised unattended permission mode.
-	Yolo *bool `json:"yolo"`
 }
 
 // validatejsonRoleAgentChoiceTransport checks decoded JSON before it becomes a service value.
@@ -947,14 +947,14 @@ func validatejsonRoleAgentChoiceTransport(value *jsonRoleAgentChoiceTransport) (
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.Yolo == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
+	}
 	if value.Client == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
 	}
 	if value.Program == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
-	}
-	if value.Yolo == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
 	}
 	if value.Client != nil {
 		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
@@ -2567,11 +2567,11 @@ func EncodeRoleAgentChoice(in *RoleAgentChoice) ([]byte, error) {
 	var body *jsonRoleAgentChoiceTransport
 	{
 		body = &jsonRoleAgentChoiceTransport{
+			Yolo:     &in.Yolo,
 			Client:   &in.Client,
 			Program:  &in.Program,
 			Model:    in.Model,
 			Thinking: in.Thinking,
-			Yolo:     &in.Yolo,
 		}
 	}
 	if err := validatejsonRoleAgentChoiceTransport(body); err != nil {
@@ -2602,11 +2602,11 @@ func ValidateRoleAgentChoiceValue(in *RoleAgentChoice) error {
 	var body *jsonRoleAgentChoiceTransport
 	{
 		body = &jsonRoleAgentChoiceTransport{
+			Yolo:     &in.Yolo,
 			Client:   &in.Client,
 			Program:  &in.Program,
 			Model:    in.Model,
 			Thinking: in.Thinking,
-			Yolo:     &in.Yolo,
 		}
 	}
 	if err := validatejsonRoleAgentChoiceTransport(body); err != nil {
@@ -2641,11 +2641,11 @@ func DecodeRoleAgentChoice(data []byte) (out *RoleAgentChoice, err error) {
 	}
 	{
 		out = &RoleAgentChoice{
+			Yolo:     *body.Yolo,
 			Client:   *body.Client,
 			Program:  *body.Program,
 			Model:    body.Model,
 			Thinking: body.Thinking,
-			Yolo:     *body.Yolo,
 		}
 	}
 	return out, nil
@@ -3313,11 +3313,11 @@ func decodeProjectTeamRoleTransportToProjectTeamRole(v *jsonProjectTeamRoleTrans
 
 func decodeRoleAgentChoiceTransportToRoleAgentChoice(v *jsonRoleAgentChoiceTransport) *RoleAgentChoice {
 	res := &RoleAgentChoice{
+		Yolo:     *v.Yolo,
 		Client:   *v.Client,
 		Program:  *v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     *v.Yolo,
 	}
 
 	return res
@@ -3445,11 +3445,11 @@ func encodeProjectTeamRoleToProjectTeamRoleTransport(v *ProjectTeamRole) *jsonPr
 
 func encodeRoleAgentChoiceToRoleAgentChoiceTransport(v *RoleAgentChoice) *jsonRoleAgentChoiceTransport {
 	res := &jsonRoleAgentChoiceTransport{
+		Yolo:     &v.Yolo,
 		Client:   &v.Client,
 		Program:  &v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     &v.Yolo,
 	}
 
 	return res

@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -72,6 +73,8 @@ type teamServiceFixture struct {
 	send             func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error)
 	// choices captures the last selection crossing the CP-to-team owner boundary.
 	choices map[string]*genhighbay.RoleAgentChoice
+	// models captures a model-only change accepted by the team.
+	models map[string]*genhighbay.RoleAgentModel
 	// sent is the last message SendMessage received.
 	sent *genhighbay.SendTeamMessagePayload
 	// sentAnswers are the recorded answers SendMessage received with sent.
@@ -154,7 +157,7 @@ func (f *teamServiceFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapshot
 		copy.ConversationVersion = &text
 	}
 	if copy.SavedChoices == nil {
-		copy.SavedChoices = map[string]*genhighbay.RoleAgentChoice{}
+		copy.SavedChoices = map[string]*genhighbay.SavedAgentChoice{}
 	}
 	if copy.MaxParallelBuilders == 0 {
 		copy.MaxParallelBuilders = 4
@@ -306,9 +309,9 @@ func (f *teamServiceFixture) SaveParallelBuilderLimit(_ context.Context, limit i
 	return nil
 }
 
-// PrepareAgentChoices records preferences only when the caller accepts the write.
-func (f *teamServiceFixture) PrepareAgentChoices(
-	ctx context.Context, choices map[string]*genhighbay.RoleAgentChoice,
+// PrepareAgentModels records preferences only when the caller accepts the write.
+func (f *teamServiceFixture) PrepareAgentModels(
+	ctx context.Context, models map[string]*genhighbay.RoleAgentModel,
 ) (func() error, error) {
 	if f.validateChoices != nil {
 		if err := f.validateChoices(ctx); err != nil {
@@ -320,10 +323,18 @@ func (f *teamServiceFixture) PrepareAgentChoices(
 		defer f.mu.Unlock()
 		f.calls = append(f.calls, "save-choices")
 		if f.saveChoicesErr == nil {
-			f.choices = choices
+			f.models = models
 		}
 		return f.saveChoicesErr
 	}, nil
+}
+
+// SetAgentPermissions records the explicit permission action sent by Models.
+func (f *teamServiceFixture) SetAgentPermissions(_ context.Context, role string, _ *genhighbay.RoleAgentModel, unattended bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "permissions:"+role+":"+strconv.FormatBool(unattended))
+	return nil
 }
 
 // fixtureTeamMessage is the saved message SendMessage returns for text.

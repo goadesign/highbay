@@ -420,8 +420,9 @@ type Service interface {
 	// Save the maximum number of Builders for the next build. Already assigned
 	// workers continue on their current build.
 	SetParallelBuilderLimit(context.Context, *SetParallelBuilderLimitPayload) (err error)
-	// Save the coding client, model, and effort for a role's next launch. A
-	// currently running role keeps its terminal and settings.
+	// Save the role's client, model and effort, or explicitly edit permissions for
+	// its selected executable. A currently running role keeps its terminal and
+	// settings.
 	SetTeamAgentChoice(context.Context, *SetTeamAgentChoicePayload) (err error)
 	// Atomically stop and remove a role's existing managed herdr-core terminal
 	// (when present) and launch a fresh managed herdr-core terminal for that role
@@ -912,8 +913,9 @@ type ActiveBuildStateBranchCurrentTarget struct {
 
 // The owner saw a project without an open build and chose to start one.
 type ActiveBuildStateBranchNoOpenBuild struct {
-	// Worker choices for the new build. Omit to use saved preferences.
-	Choices map[string]*RoleAgentChoice
+	// Worker executable, model, and effort for the new build. Omit to use saved
+	// preferences.
+	Choices map[string]*RoleAgentModel
 }
 
 // AddToBuildPayload is the payload type of the highbay service add_to_build
@@ -4873,9 +4875,11 @@ type RevisionOption struct {
 	NoStructuralChange bool
 }
 
-// Selected coding-agent CLI executable, optional model/reasoning settings, and
-// unattended permission switch for one project role.
+// Selected coding-agent CLI executable, optional model and effort, and
+// resolved unattended permission mode for one project role.
 type RoleAgentChoice struct {
+	// Whether to enable this client's advertised unattended permission mode.
+	Yolo bool
 	// Installed coding-agent client family.
 	Client string
 	// Installed executable selected from list_team_agent_options.
@@ -4884,8 +4888,19 @@ type RoleAgentChoice struct {
 	Model *string
 	// Optional client-supported reasoning effort.
 	Thinking *string
-	// Whether to enable this client's advertised unattended permission mode.
-	Yolo bool
+}
+
+// Installed coding-agent executable and optional model and reasoning effort.
+// This choice leaves the role's permission preference to Models.
+type RoleAgentModel struct {
+	// Installed coding-agent client family.
+	Client string
+	// Installed executable selected from list_team_agent_options.
+	Program string
+	// Optional client-supported model.
+	Model *string
+	// Optional client-supported reasoning effort.
+	Thinking *string
 }
 
 // Running means Highbay manages a live agent that can receive work or be
@@ -4981,6 +4996,22 @@ type SaveDiagramLayoutResult struct {
 	// True when baseline_layout.json holds unwritten repository HEAD layout
 	// changes.
 	BaselineLayoutDirty bool
+}
+
+// Saved executable, optional model and effort, and any explicit permission
+// choice for the saved executable.
+type SavedAgentChoice struct {
+	// Explicit permission choice for this executable. When absent, Highbay
+	// resolves the project's managed launch default.
+	Yolo *bool
+	// Installed coding-agent client family.
+	Client string
+	// Installed executable selected from list_team_agent_options.
+	Program string
+	// Optional client-supported model.
+	Model *string
+	// Optional client-supported reasoning effort.
+	Thinking *string
 }
 
 // The person saved a brief for this change: open it with get_brief for the
@@ -5225,8 +5256,12 @@ type SetParallelBuilderLimitPayload struct {
 type SetTeamAgentChoicePayload struct {
 	// Project role to configure for its next launch.
 	Role string
-	// New launch preference for the selected role.
-	Choice *RoleAgentChoice
+	// New model preference, or the executable selected when the permission control
+	// was edited.
+	Choice *RoleAgentModel
+	// Explicit permission edit in Models. Omit when changing the executable,
+	// model, or effort only.
+	Unattended *bool
 }
 
 // The message addresses more than one participant, or everyone through @all,
@@ -5426,12 +5461,12 @@ type StartRepositoryBriefPayload struct {
 	Brief string
 	// Files supplied with the brief, or an empty list.
 	Attachments []*TeamMessageAttachment
-	// Launch settings for a missing managed Architect. Omit to use the project's
-	// current choice.
-	ArchitectChoice *RoleAgentChoice
-	// Settings for the Skeptic's next launch. Omit to keep the project's current
-	// choice.
-	SkepticChoice *RoleAgentChoice
+	// Executable, model, and effort for a missing managed Architect. Omit to use
+	// the project's current choice.
+	ArchitectChoice *RoleAgentModel
+	// Executable, model, and effort for the Skeptic's next launch. Omit to keep
+	// the project's current choice.
+	SkepticChoice *RoleAgentModel
 	// Commit shown in Discover when the owner requests design.
 	Commit RepositoryCommit
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -6569,12 +6604,12 @@ type SubmitBriefPayload struct {
 	Brief string
 	// Files supplied with the brief, or an empty list.
 	Attachments []*TeamMessageAttachment
-	// Launch settings for a missing managed Architect. Omit to use the project's
-	// current choice.
-	ArchitectChoice *RoleAgentChoice
-	// Settings for the Skeptic's next launch. Omit to keep the project's current
-	// choice.
-	SkepticChoice *RoleAgentChoice
+	// Executable, model, and effort for a missing managed Architect. Omit to use
+	// the project's current choice.
+	ArchitectChoice *RoleAgentModel
+	// Executable, model, and effort for the Skeptic's next launch. Omit to keep
+	// the project's current choice.
+	SkepticChoice *RoleAgentModel
 }
 
 // SubmitDesignReviewPayload is the payload type of the highbay service
@@ -6835,7 +6870,7 @@ type TeamSnapshot struct {
 	// conversation read.
 	ConversationVersion *string
 	// Saved client choices by role.
-	SavedChoices map[string]*RoleAgentChoice
+	SavedChoices map[string]*SavedAgentChoice
 	// Maximum number of Builder terminals a new build may use.
 	MaxParallelBuilders int
 	// Dismissed project notices.
@@ -19781,6 +19816,8 @@ func validatejsonRevisionOptionTransport(value *jsonRevisionOptionTransport) (er
 
 // jsonRoleAgentChoiceTransport stores JSON fields until they have been validated.
 type jsonRoleAgentChoiceTransport struct {
+	// Whether to enable this client's advertised unattended permission mode.
+	Yolo *bool `json:"yolo"`
 	// Installed coding-agent client family.
 	Client *string `json:"client"`
 	// Installed executable selected from list_team_agent_options.
@@ -19789,12 +19826,49 @@ type jsonRoleAgentChoiceTransport struct {
 	Model *string `json:"model,omitempty"`
 	// Optional client-supported reasoning effort.
 	Thinking *string `json:"thinking,omitempty"`
-	// Whether to enable this client's advertised unattended permission mode.
-	Yolo *bool `json:"yolo"`
 }
 
 // validatejsonRoleAgentChoiceTransport checks decoded JSON before it becomes a service value.
 func validatejsonRoleAgentChoiceTransport(value *jsonRoleAgentChoiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Yolo == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
+	}
+	if value.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if value.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
+	}
+	if value.Client != nil {
+		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if value.Program != nil {
+		if utf8.RuneCountInString(*value.Program) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.program", *value.Program, utf8.RuneCountInString(*value.Program), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonRoleAgentModelTransport stores JSON fields until they have been validated.
+type jsonRoleAgentModelTransport struct {
+	// Installed coding-agent client family.
+	Client *string `json:"client"`
+	// Installed executable selected from list_team_agent_options.
+	Program *string `json:"program"`
+	// Optional client-supported model.
+	Model *string `json:"model,omitempty"`
+	// Optional client-supported reasoning effort.
+	Thinking *string `json:"thinking,omitempty"`
+}
+
+// validatejsonRoleAgentModelTransport checks decoded JSON before it becomes a service value.
+func validatejsonRoleAgentModelTransport(value *jsonRoleAgentModelTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
@@ -19803,9 +19877,6 @@ func validatejsonRoleAgentChoiceTransport(value *jsonRoleAgentChoiceTransport) (
 	}
 	if value.Program == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
-	}
-	if value.Yolo == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
 	}
 	if value.Client != nil {
 		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
@@ -20044,6 +20115,45 @@ func validatejsonSaveDiagramLayoutResultTransport(value *jsonSaveDiagramLayoutRe
 	}
 	if value.BaselineLayoutDirty == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("baseline_layout_dirty", "body"))
+	}
+	return err
+}
+
+// jsonSavedAgentChoiceTransport stores JSON fields until they have been validated.
+type jsonSavedAgentChoiceTransport struct {
+	// Explicit permission choice for this executable. When absent, Highbay
+	// resolves the project's managed launch default.
+	Yolo *bool `json:"yolo,omitempty"`
+	// Installed coding-agent client family.
+	Client *string `json:"client"`
+	// Installed executable selected from list_team_agent_options.
+	Program *string `json:"program"`
+	// Optional client-supported model.
+	Model *string `json:"model,omitempty"`
+	// Optional client-supported reasoning effort.
+	Thinking *string `json:"thinking,omitempty"`
+}
+
+// validatejsonSavedAgentChoiceTransport checks decoded JSON before it becomes a service value.
+func validatejsonSavedAgentChoiceTransport(value *jsonSavedAgentChoiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if value.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
+	}
+	if value.Client != nil {
+		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if value.Program != nil {
+		if utf8.RuneCountInString(*value.Program) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.program", *value.Program, utf8.RuneCountInString(*value.Program), 1, true))
+		}
 	}
 	return err
 }
@@ -25479,7 +25589,7 @@ type jsonTeamSnapshotTransport struct {
 	// conversation read.
 	ConversationVersion *string `json:"conversation_version,omitempty"`
 	// Saved client choices by role.
-	SavedChoices map[string]*jsonRoleAgentChoiceTransport `json:"saved_choices"`
+	SavedChoices map[string]*jsonSavedAgentChoiceTransport `json:"saved_choices"`
 	// Maximum number of Builder terminals a new build may use.
 	MaxParallelBuilders *teamSnapshotIntTransport `json:"max_parallel_builders"`
 	// Dismissed project notices.
@@ -25544,7 +25654,7 @@ func validatejsonTeamSnapshotTransport(value *jsonTeamSnapshotTransport) (err er
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.saved_choices.key", k, []any{"guide", "skeptic", "builder", "test_writer"}))
 		}
 		if v != nil {
-			if err2 := validatejsonRoleAgentChoiceTransport(v); err2 != nil {
+			if err2 := validatejsonSavedAgentChoiceTransport(v); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -35881,6 +35991,17 @@ func validateRoleAgentChoiceOriginal(value *RoleAgentChoice) (err error) {
 	return err
 }
 
+// validateRoleAgentModelOriginal checks the original typed value before JSON conversion.
+func validateRoleAgentModelOriginal(value *RoleAgentModel) (err error) {
+	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+	}
+	if utf8.RuneCountInString(value.Program) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.program", value.Program, utf8.RuneCountInString(value.Program), 1, true))
+	}
+	return err
+}
+
 // validateRoleAvailabilityOriginal checks the original typed value before JSON conversion.
 func validateRoleAvailabilityOriginal(value RoleAvailability) (err error) {
 	if !(string(value) == "running" || string(value) == "connected" || string(value) == "stopped" || string(value) == "unknown") {
@@ -35907,6 +36028,17 @@ func validateSaveDiagramLayoutPayloadOriginal(value *SaveDiagramLayoutPayload) (
 	}
 	if utf8.RuneCountInString(value.ViewLayoutJSON) > 1048576 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.view_layout_json", value.ViewLayoutJSON, utf8.RuneCountInString(value.ViewLayoutJSON), 1048576, false))
+	}
+	return err
+}
+
+// validateSavedAgentChoiceOriginal checks the original typed value before JSON conversion.
+func validateSavedAgentChoiceOriginal(value *SavedAgentChoice) (err error) {
+	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+	}
+	if utf8.RuneCountInString(value.Program) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.program", value.Program, utf8.RuneCountInString(value.Program), 1, true))
 	}
 	return err
 }
@@ -37802,7 +37934,7 @@ func validateTeamSnapshotOriginal(value *TeamSnapshot) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.saved_choices.key", k, []any{"guide", "skeptic", "builder", "test_writer"}))
 		}
 		if v != nil {
-			if err2 := validateRoleAgentChoiceOriginal(v); err2 != nil {
+			if err2 := validateSavedAgentChoiceOriginal(v); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -78025,11 +78157,11 @@ func EncodeRoleAgentChoice(in *RoleAgentChoice) ([]byte, error) {
 	var body *jsonRoleAgentChoiceTransport
 	{
 		body = &jsonRoleAgentChoiceTransport{
+			Yolo:     &in.Yolo,
 			Client:   &in.Client,
 			Program:  &in.Program,
 			Model:    in.Model,
 			Thinking: in.Thinking,
-			Yolo:     &in.Yolo,
 		}
 	}
 	if err := validatejsonRoleAgentChoiceTransport(body); err != nil {
@@ -78060,11 +78192,11 @@ func ValidateRoleAgentChoiceValue(in *RoleAgentChoice) error {
 	var body *jsonRoleAgentChoiceTransport
 	{
 		body = &jsonRoleAgentChoiceTransport{
+			Yolo:     &in.Yolo,
 			Client:   &in.Client,
 			Program:  &in.Program,
 			Model:    in.Model,
 			Thinking: in.Thinking,
-			Yolo:     &in.Yolo,
 		}
 	}
 	if err := validatejsonRoleAgentChoiceTransport(body); err != nil {
@@ -78099,11 +78231,103 @@ func DecodeRoleAgentChoice(data []byte) (out *RoleAgentChoice, err error) {
 	}
 	{
 		out = &RoleAgentChoice{
+			Yolo:     *body.Yolo,
 			Client:   *body.Client,
 			Program:  *body.Program,
 			Model:    body.Model,
 			Thinking: body.Thinking,
-			Yolo:     *body.Yolo,
+		}
+	}
+	return out, nil
+}
+
+// EncodeRoleAgentModel turns a service value into JSON using the field names in the Goa design.
+func EncodeRoleAgentModel(in *RoleAgentModel) ([]byte, error) {
+	if err := checkRoleAgentModelValue(in); err != nil {
+		return nil, fmt.Errorf("encode RoleAgentModel JSON: %w", err)
+	}
+	if err := validateRoleAgentModelOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RoleAgentModel value: %w", err)
+	}
+	var body *jsonRoleAgentModelTransport
+	{
+		body = &jsonRoleAgentModelTransport{
+			Client:   &in.Client,
+			Program:  &in.Program,
+			Model:    in.Model,
+			Thinking: in.Thinking,
+		}
+	}
+	if err := validatejsonRoleAgentModelTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RoleAgentModel JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RoleAgentModel JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRoleAgentModelValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRoleAgentModelValue(in *RoleAgentModel) error {
+	if err := checkRoleAgentModelValue(in); err != nil {
+		return fmt.Errorf("validate RoleAgentModel value: %w", err)
+	}
+	if err := validateRoleAgentModelOriginal(in); err != nil {
+		return fmt.Errorf("validate RoleAgentModel value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RoleAgentModel")
+	}
+
+	var body *jsonRoleAgentModelTransport
+	{
+		body = &jsonRoleAgentModelTransport{
+			Client:   &in.Client,
+			Program:  &in.Program,
+			Model:    in.Model,
+			Thinking: in.Thinking,
+		}
+	}
+	if err := validatejsonRoleAgentModelTransport(body); err != nil {
+		return fmt.Errorf("validate RoleAgentModel value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRoleAgentModel checks JSON field names from the Goa design and returns a service value.
+func DecodeRoleAgentModel(data []byte) (out *RoleAgentModel, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RoleAgentModel JSON: %w", err)
+	}
+	if err := validateRoleAgentModelJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RoleAgentModel JSON: %w", err)
+	}
+	var body *jsonRoleAgentModelTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RoleAgentModel JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RoleAgentModel JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RoleAgentModel JSON after first value: %w", err)
+	}
+	if err := validatejsonRoleAgentModelTransport(body); err != nil {
+		return out, fmt.Errorf("validate RoleAgentModel JSON: %w", err)
+	}
+	{
+		out = &RoleAgentModel{
+			Client:   *body.Client,
+			Program:  *body.Program,
+			Model:    body.Model,
+			Thinking: body.Thinking,
 		}
 	}
 	return out, nil
@@ -78904,6 +79128,101 @@ func DecodeSaveDiagramLayoutResult(data []byte) (out *SaveDiagramLayoutResult, e
 		out = &SaveDiagramLayoutResult{
 			LayoutJSON:          *body.LayoutJSON,
 			BaselineLayoutDirty: *body.BaselineLayoutDirty,
+		}
+	}
+	return out, nil
+}
+
+// EncodeSavedAgentChoice turns a service value into JSON using the field names in the Goa design.
+func EncodeSavedAgentChoice(in *SavedAgentChoice) ([]byte, error) {
+	if err := checkSavedAgentChoiceValue(in); err != nil {
+		return nil, fmt.Errorf("encode SavedAgentChoice JSON: %w", err)
+	}
+	if err := validateSavedAgentChoiceOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SavedAgentChoice value: %w", err)
+	}
+	var body *jsonSavedAgentChoiceTransport
+	{
+		body = &jsonSavedAgentChoiceTransport{
+			Yolo:     in.Yolo,
+			Client:   &in.Client,
+			Program:  &in.Program,
+			Model:    in.Model,
+			Thinking: in.Thinking,
+		}
+	}
+	if err := validatejsonSavedAgentChoiceTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SavedAgentChoice JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SavedAgentChoice JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSavedAgentChoiceValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSavedAgentChoiceValue(in *SavedAgentChoice) error {
+	if err := checkSavedAgentChoiceValue(in); err != nil {
+		return fmt.Errorf("validate SavedAgentChoice value: %w", err)
+	}
+	if err := validateSavedAgentChoiceOriginal(in); err != nil {
+		return fmt.Errorf("validate SavedAgentChoice value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SavedAgentChoice")
+	}
+
+	var body *jsonSavedAgentChoiceTransport
+	{
+		body = &jsonSavedAgentChoiceTransport{
+			Yolo:     in.Yolo,
+			Client:   &in.Client,
+			Program:  &in.Program,
+			Model:    in.Model,
+			Thinking: in.Thinking,
+		}
+	}
+	if err := validatejsonSavedAgentChoiceTransport(body); err != nil {
+		return fmt.Errorf("validate SavedAgentChoice value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSavedAgentChoice checks JSON field names from the Goa design and returns a service value.
+func DecodeSavedAgentChoice(data []byte) (out *SavedAgentChoice, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SavedAgentChoice JSON: %w", err)
+	}
+	if err := validateSavedAgentChoiceJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SavedAgentChoice JSON: %w", err)
+	}
+	var body *jsonSavedAgentChoiceTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SavedAgentChoice JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SavedAgentChoice JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SavedAgentChoice JSON after first value: %w", err)
+	}
+	if err := validatejsonSavedAgentChoiceTransport(body); err != nil {
+		return out, fmt.Errorf("validate SavedAgentChoice JSON: %w", err)
+	}
+	{
+		out = &SavedAgentChoice{
+			Yolo:     body.Yolo,
+			Client:   *body.Client,
+			Program:  *body.Program,
+			Model:    body.Model,
+			Thinking: body.Thinking,
 		}
 	}
 	return out, nil
@@ -91790,14 +92109,14 @@ func EncodeTeamSnapshot(in *TeamSnapshot) ([]byte, error) {
 			}
 			body.RecentMessages[i] = encodeTeamMessageToTeamMessageTransport(val)
 		}
-		body.SavedChoices = make(map[string]*jsonRoleAgentChoiceTransport, len(in.SavedChoices))
+		body.SavedChoices = make(map[string]*jsonSavedAgentChoiceTransport, len(in.SavedChoices))
 		for key, val := range in.SavedChoices {
 			tk := key
 			if val == nil {
 				body.SavedChoices[tk] = nil
 				continue
 			}
-			body.SavedChoices[tk] = encodeRoleAgentChoiceToRoleAgentChoiceTransport3(val)
+			body.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport(val)
 		}
 		body.DismissedNotices = make([]string, len(in.DismissedNotices))
 		for i, val := range in.DismissedNotices {
@@ -91855,14 +92174,14 @@ func ValidateTeamSnapshotValue(in *TeamSnapshot) error {
 			}
 			body.RecentMessages[i] = encodeTeamMessageToTeamMessageTransport(val)
 		}
-		body.SavedChoices = make(map[string]*jsonRoleAgentChoiceTransport, len(in.SavedChoices))
+		body.SavedChoices = make(map[string]*jsonSavedAgentChoiceTransport, len(in.SavedChoices))
 		for key, val := range in.SavedChoices {
 			tk := key
 			if val == nil {
 				body.SavedChoices[tk] = nil
 				continue
 			}
-			body.SavedChoices[tk] = encodeRoleAgentChoiceToRoleAgentChoiceTransport3(val)
+			body.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport(val)
 		}
 		body.DismissedNotices = make([]string, len(in.DismissedNotices))
 		for i, val := range in.DismissedNotices {
@@ -91923,14 +92242,14 @@ func DecodeTeamSnapshot(data []byte) (out *TeamSnapshot, err error) {
 			}
 			out.RecentMessages[i] = decodeTeamMessageTransportToTeamMessage(val)
 		}
-		out.SavedChoices = make(map[string]*RoleAgentChoice, len(body.SavedChoices))
+		out.SavedChoices = make(map[string]*SavedAgentChoice, len(body.SavedChoices))
 		for key, val := range body.SavedChoices {
 			tk := key
 			if val == nil {
 				out.SavedChoices[tk] = nil
 				continue
 			}
-			out.SavedChoices[tk] = decodeRoleAgentChoiceTransportToRoleAgentChoice(val)
+			out.SavedChoices[tk] = decodeSavedAgentChoiceTransportToSavedAgentChoice(val)
 		}
 		out.DismissedNotices = make([]string, len(body.DismissedNotices))
 		for i, val := range body.DismissedNotices {
@@ -106565,11 +106884,11 @@ func decodeRevisionOptionTransportToRevisionOption(v *jsonRevisionOptionTranspor
 
 func decodeRoleAgentChoiceTransportToRoleAgentChoice(v *jsonRoleAgentChoiceTransport) *RoleAgentChoice {
 	res := &RoleAgentChoice{
+		Yolo:     *v.Yolo,
 		Client:   *v.Client,
 		Program:  *v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     *v.Yolo,
 	}
 
 	return res
@@ -106645,6 +106964,18 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *jsonRunningLiveTarge
 		}
 	}
 	res.ActiveModel = decodeModelConnectionTransportToModelConnection(v.ActiveModel)
+
+	return res
+}
+
+func decodeSavedAgentChoiceTransportToSavedAgentChoice(v *jsonSavedAgentChoiceTransport) *SavedAgentChoice {
+	res := &SavedAgentChoice{
+		Yolo:     v.Yolo,
+		Client:   *v.Client,
+		Program:  *v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
+	}
 
 	return res
 }
@@ -108429,14 +108760,14 @@ func decodeTeamSnapshotTransportToTeamSnapshot(v *jsonTeamSnapshotTransport) *Te
 		}
 		res.RecentMessages[i] = decodeTeamMessageTransportToTeamMessage(val)
 	}
-	res.SavedChoices = make(map[string]*RoleAgentChoice, len(v.SavedChoices))
+	res.SavedChoices = make(map[string]*SavedAgentChoice, len(v.SavedChoices))
 	for key, val := range v.SavedChoices {
 		tk := key
 		if val == nil {
 			res.SavedChoices[tk] = nil
 			continue
 		}
-		res.SavedChoices[tk] = decodeRoleAgentChoiceTransportToRoleAgentChoice(val)
+		res.SavedChoices[tk] = decodeSavedAgentChoiceTransportToSavedAgentChoice(val)
 	}
 	res.DismissedNotices = make([]string, len(v.DismissedNotices))
 	for i, val := range v.DismissedNotices {
@@ -114301,11 +114632,11 @@ func encodeRevisionOptionToRevisionOptionTransport(v *RevisionOption) *jsonRevis
 
 func encodeRoleAgentChoiceToRoleAgentChoiceTransport(v *RoleAgentChoice) *jsonRoleAgentChoiceTransport {
 	res := &jsonRoleAgentChoiceTransport{
+		Yolo:     &v.Yolo,
 		Client:   &v.Client,
 		Program:  &v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     &v.Yolo,
 	}
 
 	return res
@@ -114313,23 +114644,11 @@ func encodeRoleAgentChoiceToRoleAgentChoiceTransport(v *RoleAgentChoice) *jsonRo
 
 func encodeRoleAgentChoiceToRoleAgentChoiceTransport2(v *RoleAgentChoice) *jsonRoleAgentChoiceTransport {
 	res := &jsonRoleAgentChoiceTransport{
+		Yolo:     &v.Yolo,
 		Client:   &v.Client,
 		Program:  &v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     &v.Yolo,
-	}
-
-	return res
-}
-
-func encodeRoleAgentChoiceToRoleAgentChoiceTransport3(v *RoleAgentChoice) *jsonRoleAgentChoiceTransport {
-	res := &jsonRoleAgentChoiceTransport{
-		Client:   &v.Client,
-		Program:  &v.Program,
-		Model:    v.Model,
-		Thinking: v.Thinking,
-		Yolo:     &v.Yolo,
 	}
 
 	return res
@@ -114405,6 +114724,18 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 		}
 	}
 	res.ActiveModel = encodeModelConnectionToModelConnectionTransport(v.ActiveModel)
+
+	return res
+}
+
+func encodeSavedAgentChoiceToSavedAgentChoiceTransport(v *SavedAgentChoice) *jsonSavedAgentChoiceTransport {
+	res := &jsonSavedAgentChoiceTransport{
+		Yolo:     v.Yolo,
+		Client:   &v.Client,
+		Program:  &v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
+	}
 
 	return res
 }
@@ -117350,14 +117681,14 @@ func encodeTeamSnapshotToTeamSnapshotTransport(v *TeamSnapshot) *jsonTeamSnapsho
 		}
 		res.RecentMessages[i] = encodeTeamMessageToTeamMessageTransport(val)
 	}
-	res.SavedChoices = make(map[string]*jsonRoleAgentChoiceTransport, len(v.SavedChoices))
+	res.SavedChoices = make(map[string]*jsonSavedAgentChoiceTransport, len(v.SavedChoices))
 	for key, val := range v.SavedChoices {
 		tk := key
 		if val == nil {
 			res.SavedChoices[tk] = nil
 			continue
 		}
-		res.SavedChoices[tk] = encodeRoleAgentChoiceToRoleAgentChoiceTransport3(val)
+		res.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport(val)
 	}
 	res.DismissedNotices = make([]string, len(v.DismissedNotices))
 	for i, val := range v.DismissedNotices {
@@ -142651,6 +142982,66 @@ func validateRoleAgentChoiceJSONValue(path string, value any, description string
 	return nil
 }
 
+// validateRoleAgentModelJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRoleAgentModelJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "client":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Installed coding-agent client family.",
+			); err != nil {
+				return err
+			}
+		case "model":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional client-supported model.",
+			); err != nil {
+				return err
+			}
+		case "program":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Installed executable selected from list_team_agent_options.",
+			); err != nil {
+				return err
+			}
+		case "thinking":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional client-supported reasoning effort.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"client",
+				"model",
+				"program",
+				"thinking",
+			})
+		}
+	}
+	return nil
+}
+
 // validateRunApprovalAvailableJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateRunApprovalAvailableJSONValue(path string, value any, description string) error {
 	field := path
@@ -142831,6 +143222,74 @@ func validateSaveDiagramLayoutResultJSONValue(path string, value any, descriptio
 			return unknownJSONFieldError(path, key, []string{
 				"baseline_layout_dirty",
 				"layout_json",
+			})
+		}
+	}
+	return nil
+}
+
+// validateSavedAgentChoiceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSavedAgentChoiceJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "client":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Installed coding-agent client family.",
+			); err != nil {
+				return err
+			}
+		case "model":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional client-supported model.",
+			); err != nil {
+				return err
+			}
+		case "program":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Installed executable selected from list_team_agent_options.",
+			); err != nil {
+				return err
+			}
+		case "thinking":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional client-supported reasoning effort.",
+			); err != nil {
+				return err
+			}
+		case "yolo":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Explicit permission choice for this executable. When absent, Highbay resolves the project's managed launch default.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"client",
+				"model",
+				"program",
+				"thinking",
+				"yolo",
 			})
 		}
 	}
@@ -150601,7 +151060,7 @@ func validateTeamSnapshotJSONValue5(path string, value any, description string) 
 		if typed[key] == nil {
 			continue
 		}
-		if err := validateRoleAgentChoiceJSONValue(
+		if err := validateSavedAgentChoiceJSONValue(
 			generatedJSONChildPath(path, key, true),
 			typed[key], description,
 		); err != nil {
@@ -167955,6 +168414,49 @@ func checkRoleAgentChoiceRoleAgentChoiceValue(in *RoleAgentChoice, active map[an
 	return "", nil
 }
 
+// checkRoleAgentModelValue checks text and cycles before conversion.
+func checkRoleAgentModelValue(in *RoleAgentModel) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkRoleAgentModelRoleAgentModelValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkRoleAgentModelRoleAgentModelValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkRoleAgentModelRoleAgentModelValue(in *RoleAgentModel, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Client)) {
+			return generatedJSONChildPath("", "client", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Program)) {
+			return generatedJSONChildPath("", "program", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.Model != nil {
+			if !utf8.ValidString(string(*in.Model)) {
+				return generatedJSONChildPath("", "model", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.Thinking != nil {
+			if !utf8.ValidString(string(*in.Thinking)) {
+				return generatedJSONChildPath("", "thinking", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
 // checkRoleAvailabilityValue checks text and cycles before conversion.
 func checkRoleAvailabilityValue(in RoleAvailability) error {
 	active := make(map[any]bool)
@@ -168155,6 +168657,49 @@ func checkSaveDiagramLayoutResultSaveDiagramLayoutResultValue(in *SaveDiagramLay
 	if in != nil {
 		if !utf8.ValidString(string(in.LayoutJSON)) {
 			return generatedJSONChildPath("", "layout_json", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkSavedAgentChoiceValue checks text and cycles before conversion.
+func checkSavedAgentChoiceValue(in *SavedAgentChoice) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkSavedAgentChoiceSavedAgentChoiceValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkSavedAgentChoiceSavedAgentChoiceValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkSavedAgentChoiceSavedAgentChoiceValue(in *SavedAgentChoice, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Client)) {
+			return generatedJSONChildPath("", "client", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Program)) {
+			return generatedJSONChildPath("", "program", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.Model != nil {
+			if !utf8.ValidString(string(*in.Model)) {
+				return generatedJSONChildPath("", "model", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.Thinking != nil {
+			if !utf8.ValidString(string(*in.Thinking)) {
+				return generatedJSONChildPath("", "thinking", false), fmt.Errorf("invalid UTF-8")
+			}
 		}
 	}
 	return "", nil
@@ -172080,7 +172625,7 @@ func checkTeamSnapshotTeamSnapshotValue(in *TeamSnapshot, active map[any]bool) (
 			if !utf8.ValidString(string(key1)) {
 				return generatedJSONChildPath("", "saved_choices", false), fmt.Errorf("invalid UTF-8 map key")
 			}
-			if suffix, err := checkRoleAgentChoiceRoleAgentChoiceValue(item1, active); err != nil {
+			if suffix, err := checkSavedAgentChoiceSavedAgentChoiceValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "saved_choices", false), string(key1), true) + suffix, err
 			}
 		}

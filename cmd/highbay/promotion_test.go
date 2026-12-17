@@ -195,7 +195,7 @@ func (f *workflowTeamFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapsho
 		Channel:             "#test-workflow",
 		Roles:               []*genhighbay.TeamRoleState{},
 		RecentMessages:      []*genhighbay.TeamMessage{},
-		SavedChoices:        map[string]*genhighbay.RoleAgentChoice{},
+		SavedChoices:        map[string]*genhighbay.SavedAgentChoice{},
 		DismissedNotices:    []string{},
 		ChorusStatus:        "unavailable",
 		MaxParallelBuilders: 4,
@@ -232,11 +232,16 @@ func (f *workflowTeamFixture) WakeRepositoryMigration(context.Context, string, g
 	return errors.New("the test host runs no agents")
 }
 
-// PrepareAgentChoices refuses because the test host runs no coding agents.
-func (f *workflowTeamFixture) PrepareAgentChoices(
-	context.Context, map[string]*genhighbay.RoleAgentChoice,
+// PrepareAgentModels refuses because the test host runs no coding agents.
+func (f *workflowTeamFixture) PrepareAgentModels(
+	context.Context, map[string]*genhighbay.RoleAgentModel,
 ) (func() error, error) {
 	return nil, errors.New("the test host runs no agents")
+}
+
+// SetAgentPermissions refuses because the test host runs no coding agents.
+func (f *workflowTeamFixture) SetAgentPermissions(context.Context, string, *genhighbay.RoleAgentModel, bool) error {
+	return errors.New("the test host runs no agents")
 }
 
 // StartRole refuses because the test host runs no coding agents.

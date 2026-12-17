@@ -3715,6 +3715,19 @@ func EncodeSetTeamAgentChoiceError(encoder func(context.Context, http.ResponseWr
 			return encodeError(ctx, w, v)
 		}
 		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSetTeamAgentChoiceConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -14743,11 +14756,11 @@ func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleS
 // *highbay.RoleAgentChoice.
 func marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(v *highbay.RoleAgentChoice) *RoleAgentChoiceResponseBody {
 	res := &RoleAgentChoiceResponseBody{
+		Yolo:     v.Yolo,
 		Client:   v.Client,
 		Program:  v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     v.Yolo,
 	}
 
 	return res
@@ -14917,16 +14930,31 @@ func marshalHighbayNoRecipientToNoRecipientResponseBody(v *highbay.NoRecipient) 
 	return res
 }
 
+// marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody builds a value
+// of type *SavedAgentChoiceResponseBody from a value of type
+// *highbay.SavedAgentChoice.
+func marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(v *highbay.SavedAgentChoice) *SavedAgentChoiceResponseBody {
+	res := &SavedAgentChoiceResponseBody{
+		Yolo:     v.Yolo,
+		Client:   v.Client,
+		Program:  v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
+	}
+
+	return res
+}
+
 // unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice builds a value
 // of type *highbay.RoleAgentChoice from a value of type
 // *RoleAgentChoiceRequestBody.
 func unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(v *RoleAgentChoiceRequestBody) *highbay.RoleAgentChoice {
 	res := &highbay.RoleAgentChoice{
+		Yolo:     *v.Yolo,
 		Client:   *v.Client,
 		Program:  *v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     *v.Yolo,
 	}
 
 	return res
@@ -15026,6 +15054,19 @@ func marshalHighbayProjectTeamRoleToProjectTeamRoleResponseBody(v *highbay.Proje
 		Handle:      v.Handle,
 		HasTerminal: v.HasTerminal,
 		Running:     v.Running,
+	}
+
+	return res
+}
+
+// unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel builds a value of
+// type *highbay.RoleAgentModel from a value of type *RoleAgentModelRequestBody.
+func unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(v *RoleAgentModelRequestBody) *highbay.RoleAgentModel {
+	res := &highbay.RoleAgentModel{
+		Client:   *v.Client,
+		Program:  *v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
 	}
 
 	return res
@@ -15322,14 +15363,14 @@ func marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(v *highbay.TeamSnapsho
 		res.RecentMessages = []*TeamMessageResponseBody{}
 	}
 	if v.SavedChoices != nil {
-		res.SavedChoices = make(map[string]*RoleAgentChoiceResponseBody, len(v.SavedChoices))
+		res.SavedChoices = make(map[string]*SavedAgentChoiceResponseBody, len(v.SavedChoices))
 		for key, val := range v.SavedChoices {
 			tk := key
 			if val == nil {
 				res.SavedChoices[tk] = nil
 				continue
 			}
-			res.SavedChoices[tk] = marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(val)
+			res.SavedChoices[tk] = marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(val)
 		}
 	}
 	if v.DismissedNotices != nil {
@@ -18897,14 +18938,14 @@ func unmarshalBuildAgreementRequestBodyToHighbayBuildAgreement(v *BuildAgreement
 func unmarshalActiveBuildStateNoOpenBuildRequestBodyToHighbayActiveBuildStateNoOpenBuild(v *ActiveBuildStateNoOpenBuildRequestBody) *highbay.ActiveBuildStateBranchNoOpenBuild {
 	res := &highbay.ActiveBuildStateBranchNoOpenBuild{}
 	if v.Choices != nil {
-		res.Choices = make(map[string]*highbay.RoleAgentChoice, len(v.Choices))
+		res.Choices = make(map[string]*highbay.RoleAgentModel, len(v.Choices))
 		for key, val := range v.Choices {
 			tk := key
 			if val == nil {
 				res.Choices[tk] = nil
 				continue
 			}
-			res.Choices[tk] = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(val)
+			res.Choices[tk] = unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(val)
 		}
 	}
 

@@ -3,17 +3,31 @@ package design
 
 import . "goa.design/goa/v3/dsl"
 
-// RoleAgentChoice is a validated client selection for one project role.
-var RoleAgentChoice = Type("RoleAgentChoice", func() {
-	Description("Selected coding-agent CLI executable, optional model/reasoning settings, and unattended permission switch for one project role.")
+// RoleAgentModel selects the executable, model, and effort for one role.
+var RoleAgentModel = Type("RoleAgentModel", func() {
+	Description("Installed coding-agent executable and optional model and reasoning effort. This choice leaves the role's permission preference to Models.")
 	Attribute("client", String, "Installed coding-agent client family.", func() {
 		Enum("claude", "codex", "antigravity", "cursor", "opencode")
 	})
 	Attribute("program", String, "Installed executable selected from list_team_agent_options.", func() { MinLength(1) })
 	Attribute("model", String, "Optional client-supported model.")
 	Attribute("thinking", String, "Optional client-supported reasoning effort.")
+	Required("client", "program")
+})
+
+// RoleAgentChoice is a complete launch selection for one project role.
+var RoleAgentChoice = Type("RoleAgentChoice", func() {
+	Description("Selected coding-agent CLI executable, optional model and effort, and resolved unattended permission mode for one project role.")
+	Extend(RoleAgentModel)
 	Attribute("yolo", Boolean, "Whether to enable this client's advertised unattended permission mode.")
-	Required("client", "program", "yolo")
+	Required("yolo")
+})
+
+// SavedAgentChoice reports the saved model and any applicable permission preference.
+var SavedAgentChoice = Type("SavedAgentChoice", func() {
+	Description("Saved executable, optional model and effort, and any explicit permission choice for the saved executable.")
+	Extend(RoleAgentModel)
+	Attribute("yolo", Boolean, "Explicit permission choice for this executable. When absent, Highbay resolves the project's managed launch default.")
 })
 
 // InstalledAgentModel names one model a client's catalog offers to the picker.

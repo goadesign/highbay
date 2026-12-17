@@ -6,6 +6,7 @@ import {
   agentIsRunning,
   choicesEqual,
   describeChoice,
+  displayedAgentChoice,
   installedClient,
   type AgentChoices,
 } from "../../domain/launch-choices";
@@ -30,6 +31,7 @@ interface ModelsViewProps {
   onRefresh: () => void;
   onChoice: (role: ConfigurableAgentRole, choice: RoleAgentChoice) => void;
   onSave: (role: ConfigurableAgentRole, choice: RoleAgentChoice) => void;
+  onPermissions: (role: ConfigurableAgentRole, choice: RoleAgentChoice, unattended: boolean) => void;
   onStart: (role: ConfigurableAgentRole, service?: string, choice?: RoleAgentChoice) => void;
   onRestart: (role: TeamRoleState, choice?: RoleAgentChoice) => void;
   onLimit: (limit: number) => void;
@@ -88,6 +90,7 @@ export function ModelsView({
   onRefresh,
   onChoice,
   onSave,
+  onPermissions,
   onStart,
   onRestart,
   onLimit,
@@ -100,7 +103,7 @@ export function ModelsView({
   ];
 
   function resolveChoice(role: ConfigurableAgentRole): RoleAgentChoice | undefined {
-    return draft[role] ?? team.saved_choices[role] ?? options?.suggested_choices[role];
+    return draft[role] ?? displayedAgentChoice(team.saved_choices[role], options?.suggested_choices[role]);
   }
 
   return (
@@ -151,7 +154,8 @@ export function ModelsView({
                   const mismatchedRunning = instances.filter((item) =>
                     item.availability === "running" &&
                     item.launched !== undefined &&
-                    !choicesEqual(item.launched, selected));
+                    (!choicesEqual(item.launched, selected) ||
+                      (selected !== undefined && item.launched.skip_permissions !== selected.yolo)));
 
                   const hasPending = guideCanStart || startableInstances.length > 0 || mismatchedRunning.length > 0;
 
@@ -164,6 +168,8 @@ export function ModelsView({
                       statusLabel={status.label}
                       running={status.running}
                       disabled={working}
+                      onPermissions={selected === undefined || draft[role] !== undefined ? undefined :
+                        (unattended) => onPermissions(role, selected, unattended)}
                       parallelBuilders={role === "builder" ? {
                         value: team.max_parallel_builders,
                         onChange: onLimit,
@@ -181,7 +187,7 @@ export function ModelsView({
                               <Button
                                 variant="secondary"
                                 disabled={working || !available}
-                                onClick={() => { setActiveKey("guide"); onStart("guide", undefined, selected); }}
+                                onClick={() => { setActiveKey("guide"); onStart("guide", undefined, draft[role]); }}
                               >
                                 {working && activeKey === "guide" ? "Starting Architect…" : "Start Architect"}
                               </Button>
@@ -195,7 +201,7 @@ export function ModelsView({
                                 <Button
                                   variant="secondary"
                                   disabled={working || !available}
-                                  onClick={() => { setActiveKey("start:" + item.handle); onStart(role, item.service_key, selected); }}
+                                  onClick={() => { setActiveKey("start:" + item.handle); onStart(role, item.service_key, draft[role]); }}
                                 >
                                   {working && activeKey === "start:" + item.handle ? `Starting ${label}…` : `Start ${label}`}
                                 </Button>
@@ -213,7 +219,7 @@ export function ModelsView({
                                 <Button
                                   variant="secondary"
                                   disabled={working || !available}
-                                  onClick={() => { setActiveKey("restart:" + item.handle); onRestart(item, selected); }}
+                                  onClick={() => { setActiveKey("restart:" + item.handle); onRestart(item, draft[role]); }}
                                 >
                                   {working && activeKey === "restart:" + item.handle
                                     ? `Restarting ${role === "builder" && item.service_key !== undefined ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role]}…`
