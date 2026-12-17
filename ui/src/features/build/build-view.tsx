@@ -513,7 +513,7 @@ export function BuildView({
     if (requestedReview !== undefined && loadingSlices) return;
     if (requestedReview === undefined && recoveryKey === undefined && !detailRequested.current) return;
     const action = requestedReview !== undefined
-      ? detail?.querySelector<HTMLElement>(`[data-copy-review="${requestedReview.review.id}"] [data-copy-review-check]:not(:disabled)`)
+      ? detail?.querySelector<HTMLElement>(`[data-copy-review="${requestedReview.review.id}"] [data-primary-action="true"]:not(:disabled)`)
       : recoveryKey === undefined ? null : detail?.querySelector<HTMLElement>("[data-activity-recovery]:not(:disabled)");
     const destination = action ?? detail?.querySelector<HTMLElement>("h2");
     detailRequested.current = false;

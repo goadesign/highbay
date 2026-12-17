@@ -4897,7 +4897,8 @@ async function openBuilderCopyReview(tab, captureDir, scenario, viewports, theme
   const build = await until(tab, `(() => {
     const review = document.querySelector("[data-copy-review]");
     return review?.textContent.includes("1 unexpected file") && review.textContent.includes("library-notes.txt") &&
-      document.querySelector(".build-detail-head") && document.activeElement === review.querySelector("[data-copy-review-check]");
+      document.querySelector(".build-detail-head") &&
+      document.activeElement === review.querySelector('[data-primary-action="true"]');
   })()`);
   if (build.timed_out) throw new Error("Build did not show the same working copy evidence");
   await setQuestionActivity(tab, false, true);
@@ -4946,13 +4947,16 @@ async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
     }
     const expected = remaining === 0 ? 'document.querySelector("[data-copy-review]") === null' : `(() => {
       const review = document.querySelector("[data-copy-review]");
-      const files = review?.querySelector('[aria-label="Unexpected files"]');
-      const action = review?.querySelector("[data-copy-review-check]");
-      return review !== null && review.dataset.copyReview === ${JSON.stringify(reviewID)} &&
+      const files = review?.querySelector('[aria-label="Files from the last check"]');
+      const browse = review?.querySelector('[data-primary-action="true"]');
+      const recheck = review?.querySelector("[data-copy-review-check]");
+      return review?.dataset.copyReview === ${JSON.stringify(reviewID)} &&
         review.textContent.includes("${remaining} unexpected files") &&
-        files?.querySelectorAll("li code").length === 5 &&
+        files?.querySelectorAll("li button code").length === 5 &&
         files.lastElementChild.textContent.trim() === "and ${remaining - 5} more" &&
-        !action.disabled && (files.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+        browse?.textContent.trim() === "Review current files" && !browse.disabled &&
+        recheck !== null && !recheck.disabled && recheck.dataset.primaryAction === undefined &&
+        (browse.compareDocumentPosition(recheck) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     })()`;
     const checked = await until(tab, expected);
     if (checked.timed_out) throw new Error("The working copy recheck did not show the expected saved state");
@@ -6439,12 +6443,12 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         await waitForRenderedVersion(phoneReader, origin, "open the phone from the project home");
         await openBuilderCopyReview(phoneReader, "", scenarioName, [phone], [primaryTheme]);
         const visible = await until(phoneReader, `(() => {
-          const button = document.querySelector("[data-copy-review-check]");
+          const button = document.querySelector('[data-copy-review] [data-primary-action="true"]');
           if (button === null || document.activeElement !== button) return false;
           const rect = button.getBoundingClientRect();
           return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
         })()`);
-        if (visible.timed_out) throw new Error("The phone review opened with its check outside the viewport");
+        if (visible.timed_out) throw new Error("The phone review opened with its primary action outside the viewport");
         if (captureDir) {
           await capturePNG(phoneReader, path.join(captureDir, scenarioName, "copy-review-phone-opened-from-needs-you-light.png"));
         }
@@ -6471,7 +6475,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       await recheckBuilderCopy(tab, origin, 0);
       // The explicit owner action cleared its own button. Keep measuring the
       // remaining Build anchors and layout shift across that same transition.
-      if (beforeSnapshot.anchors.primary_action?.text === "Check the copy again") delete beforeSnapshot.anchors.primary_action;
+      if (beforeSnapshot.anchors.primary_action?.text === "Review current files") delete beforeSnapshot.anchors.primary_action;
       if (captureDir) {
         await capturePNG(tab, path.join(captureDir, scenarioName, "copy-review-cleared-desktop-light.png"));
       }

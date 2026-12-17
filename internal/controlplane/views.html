@@ -120341,7 +120341,7 @@ heading2 != null && (startupReviewFocused.current = !0, heading2.scrollIntoView(
 }), (0, import_react35.useLayoutEffect)(() => {
 let detail = detailRef.current;
 if (!busy && checkingCopy !== void 0 && (document.activeElement === document.body && (detail?.querySelector('[data-copy-review="'.concat(checkingCopy, '"] [data-copy-review-check]')) ?? detail?.querySelector("h2"))?.focus({ preventScroll: !0 }), setCheckingCopy(void 0)), requestedReview !== void 0 && loadingSlices || requestedReview === void 0 && recoveryKey === void 0 && !detailRequested.current) return;
-let destination = (requestedReview !== void 0 ? detail?.querySelector('[data-copy-review="'.concat(requestedReview.review.id, '"] [data-copy-review-check]:not(:disabled)')) : recoveryKey === void 0 ? null : detail?.querySelector("[data-activity-recovery]:not(:disabled)")) ?? detail?.querySelector("h2");
+let destination = (requestedReview !== void 0 ? detail?.querySelector('[data-copy-review="'.concat(requestedReview.review.id, '"] [data-primary-action="true"]:not(:disabled)')) : recoveryKey === void 0 ? null : detail?.querySelector("[data-activity-recovery]:not(:disabled)")) ?? detail?.querySelector("h2");
 detailRequested.current = !1, destination?.scrollIntoView?.({ block: recoveryKey === void 0 && requestedReview === void 0 ? "start" : "center" }), destination?.focus({ preventScroll: !0 }), recoveryKey !== void 0 && stickyKey !== recoveryKey && setManualSelection({ targetID, key: recoveryKey }), (recoveryKey !== void 0 || requestedReview !== void 0) && onActivityFocused?.();
 });
 let onSelectRow = (key) => {
