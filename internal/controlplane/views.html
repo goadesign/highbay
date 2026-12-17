@@ -6149,14 +6149,16 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .dp[data-place=side] {
     width: min(var(--dp-side-width), 100vw);
   }
-  #highbay-workspace-view:has(.dp[data-place=side]:not([data-baseline-output] .dp)) > main,
-  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]) > main:not(.workspace-main[data-layout=project]) {
-    min-width: 0;
-    margin-right: calc(var(--dp-side-width) + 24px);
-    max-inline-size: calc(100% - var(--dp-side-width) - 24px);
-  }
-  #highbay-workspace-view:has(.dp[data-place=side]:not([data-baseline-output] .dp)) > main.workspace-main[data-layout=project] {
-    width: min(760px, calc(100vw - var(--dp-side-width) - 24px));
+  @media (min-width: 601px) {
+    #highbay-workspace-view:has(.dp[data-place=side]:not([data-baseline-output] .dp)) > main:not([data-view=build]:has(.startup-review [data-detail-pane])),
+    #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]) > main:not(.workspace-main[data-layout=project]) {
+      min-width: 0;
+      margin-right: calc(var(--dp-side-width) + 24px);
+      max-inline-size: calc(100% - var(--dp-side-width) - 24px);
+    }
+    #highbay-workspace-view:has(.dp[data-place=side]:not([data-baseline-output] .dp)) > main.workspace-main[data-layout=project] {
+      width: min(760px, calc(100vw - var(--dp-side-width) - 24px));
+    }
   }
   #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]) .workspace-main[data-layout=project] {
     transform: translate(calc(-1 * max(0px, calc(var(--dp-side-width) + 24px - (100vw - min(760px, 100vw)) / 2))));
@@ -6435,10 +6437,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .dp[data-place=overlay] {
       position: fixed;
-    }
-    #highbay-workspace-view:has(.dp[data-place=side]) > main {
-      margin-right: 0;
-      max-inline-size: none;
     }
     .dp .dp-close {
       display: none;
@@ -92083,7 +92081,7 @@ return append(source.slice(cursor)), rows;
 }
 
 var import_jsx_runtime42 = __toESM(require_jsx_runtime()), gutterWidth = 7, hangingIndent = 4;
-function SourceCode({ label, lines }) {
+function SourceCode({ label, lines, finalNewline }) {
 let rows = (0, import_react24.useMemo)(() => tokenizeSource(lines.map((line) => line.text).join("\n")), [lines]);
 return /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("pre", { className: "source-code", "aria-label": label, tabIndex: 0, children: /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("code", { children: lines.map((line, index2) => {
 let start = (line.number === void 0 ? 0 : gutterWidth) + indentWidth(line.text) + hangingIndent;
@@ -92096,7 +92094,7 @@ className: "source-code-line",
 style: { paddingInlineStart: "".concat(start, "ch"), textIndent: "-".concat(start, "ch") },
 children: [
 (rows[index2] ?? []).map((token) => /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("span", { "data-token": token.kind, children: token.kind === "string" ? breakAfterSlashes(token.text) : token.text }, token.column)),
-"\n"
+index2 < lines.length - 1 || finalNewline ? "\n" : null
 ]
 },
 index2
@@ -116074,11 +116072,14 @@ confirmedRepairKey: null,
 cleanup: actionState(),
 confirmedCleanupKey: null,
 output: emptyOutput(),
+// importFile is the service import file open beside the review. It and
+// output share the one evidence place: opening either closes the other.
+importFile: null,
 diff: emptyDiff(),
 storyReport: emptyStoryReport()
 };
 function resetSession() {
-diffSeq += 1, outputSeq += 1, reportSeq += 1, state.baseline = actionState(), state.repair = actionState(), state.confirmedRepairKey = null, state.cleanup = actionState(), state.confirmedCleanupKey = null, state.output = emptyOutput(), state.diff = emptyDiff(), state.storyReport = emptyStoryReport();
+diffSeq += 1, outputSeq += 1, reportSeq += 1, state.baseline = actionState(), state.repair = actionState(), state.confirmedRepairKey = null, state.cleanup = actionState(), state.confirmedCleanupKey = null, state.output = emptyOutput(), state.importFile = null, state.diff = emptyDiff(), state.storyReport = emptyStoryReport();
 }
 function closeOutput() {
 outputSeq += 1, state.output = emptyOutput(), host.render();
@@ -116139,7 +116140,19 @@ error: null
 }
 }
 function openOutput(opID, title = defaultOutputTitle) {
-readOutputPage(opID, title, void 0, !1);
+host.canAct() && (state.importFile = null, host.closeReference(), readOutputPage(opID, title, void 0, !1));
+}
+function openImportFile(opID, path) {
+outputSeq += 1, state.output = emptyOutput(), state.importFile = { opID, path }, host.closeReference(), host.render();
+}
+function closeImportFile() {
+state.importFile = null, host.render();
+}
+function followAddress(from, to) {
+from !== to && (state.importFile = null);
+}
+function closeEvidence() {
+outputSeq += 1, state.output = emptyOutput(), state.importFile = null;
 }
 function loadMoreOutput() {
 state.output.loading || state.output.opID === null || state.output.nextCursor === void 0 || readOutputPage(state.output.opID, state.output.title, state.output.nextCursor, !0);
@@ -116272,6 +116285,10 @@ return {
 state,
 resetSession,
 closeOutput,
+openImportFile,
+closeImportFile,
+closeEvidence,
+followAddress,
 runBaseline,
 openOutput,
 loadMoreOutput,
@@ -117533,31 +117550,29 @@ var import_react31 = __toESM(require_react());
 
 var import_react30 = __toESM(require_react());
 var import_jsx_runtime51 = __toESM(require_jsx_runtime());
-function ServiceImportFiles({ opID, commit, summary, disabled, request }) {
-let [list2, setList] = (0, import_react30.useState)({ groups: [], loading: !0, error: null }), [cursor, setCursor] = (0, import_react30.useState)(), [attempt, setAttempt] = (0, import_react30.useState)(0), [open2, setOpen] = (0, import_react30.useState)(null), [fileAttempt, setFileAttempt] = (0, import_react30.useState)(0);
-(0, import_react30.useEffect)(() => {
+function ServiceImportFiles({ opID, commit, summary, selected, disabled, request, onOpen, onClose }) {
+let [list2, setList] = (0, import_react30.useState)({ groups: [], loading: !0, error: null }), [cursor, setCursor] = (0, import_react30.useState)(), [attempt, setAttempt] = (0, import_react30.useState)(0), [read, setRead] = (0, import_react30.useState)(null), [fileAttempt, setFileAttempt] = (0, import_react30.useState)(0);
+return (0, import_react30.useEffect)(() => {
 let controller = new AbortController();
-return setList((current) => ({ ...current, loading: !0, error: null })), request("list_service_import_files", { op_id: opID, commit, cursor }, controller.signal).then((read) => {
+return setList((current) => ({ ...current, loading: !0, error: null })), request("list_service_import_files", { op_id: opID, commit, cursor }, controller.signal).then((read2) => {
 if (!controller.signal.aborted) {
-if (!read.ok) {
-setList((current) => ({ ...current, loading: !1, error: read.message }));
+if (!read2.ok) {
+setList((current) => ({ ...current, loading: !1, error: read2.message }));
 return;
 }
 setList((current) => ({
-groups: appendPage(cursor === void 0 ? [] : current.groups, read.result.groups),
-nextCursor: read.result.next_cursor,
+groups: appendPage(cursor === void 0 ? [] : current.groups, read2.result.groups),
+nextCursor: read2.result.next_cursor,
 loading: !1,
 error: null
 }));
 }
 }), () => controller.abort();
-}, [request, opID, commit, cursor, attempt]);
-let selected = open2?.path;
-return (0, import_react30.useEffect)(() => {
+}, [request, opID, commit, cursor, attempt]), (0, import_react30.useEffect)(() => {
 if (selected === void 0) return;
 let controller = new AbortController();
-return request("get_service_import_file", { op_id: opID, commit, path: selected }, controller.signal).then((read) => {
-controller.signal.aborted || setOpen((current) => current?.path !== selected ? current : read.ok ? { path: selected, file: read.result, error: null } : { path: selected, error: read.message });
+return setRead({ path: selected, error: null }), request("get_service_import_file", { op_id: opID, commit, path: selected }, controller.signal).then((result) => {
+controller.signal.aborted || setRead(result.ok ? { path: selected, file: result.result, error: null } : { path: selected, error: result.message });
 }), () => controller.abort();
 }, [request, opID, commit, selected, fileAttempt]), /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)("div", { className: "service-import-files", children: [
 /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("ul", { className: "adoption-findings", children: shownGroups(list2.groups, summary).map((group) => /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)("li", { children: [
@@ -117568,7 +117583,7 @@ LinkButton,
 variant: "text",
 "aria-current": selected === path || void 0,
 onClick: () => {
-selected !== path && setOpen({ path, error: null });
+selected !== path && onOpen(path);
 },
 children: /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("code", { children: path })
 }
@@ -117584,29 +117599,48 @@ onClick: () => list2.error === null ? setCursor(list2.nextCursor) : setAttempt((
 children: list2.loading ? "Loading\u2026" : list2.error === null ? "Show more files" : "Try again"
 }
 ) }),
-open2 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(DetailPane, { place: "side", title: open2.path, returnTo: "the affected files", onClose: () => setOpen(null), children: /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(ServiceImportFileDetail, { open: open2, onRetry: () => {
-setOpen({ path: open2.path, error: null }), setFileAttempt((n2) => n2 + 1);
-} }) })
+selected === void 0 ? null : (
+// A new key per file gives each pane its own opener, so closing
+// returns focus to the row that opened the file now shown.
+/* @__PURE__ */ (0, import_jsx_runtime51.jsx)(DetailPane, { place: "side", title: selected, returnTo: "the affected files", onClose, children: /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
+ServiceImportFileDetail,
+{
+read: read?.path === selected ? read : { path: selected, error: null },
+onRetry: () => setFileAttempt((n2) => n2 + 1)
+}
+) }, selected)
+)
 ] });
 }
-function ServiceImportFileDetail({ open: open2, onRetry }) {
-if (open2.error !== null)
+function ServiceImportFileDetail({ read, onRetry }) {
+if (read.error !== null)
 return /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)("div", { className: "service-import-detail", children: [
-/* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { className: "workspace-error", role: "alert", children: open2.error }),
+/* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { className: "workspace-error", role: "alert", children: read.error }),
 /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(Button, { variant: "secondary", onClick: onRetry, children: "Try again" }) })
 ] });
-if (open2.file === void 0) return /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { role: "status", children: "Loading the checked file\u2026" });
-let { file: file2 } = open2;
+if (read.file === void 0) return /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { role: "status", children: "Loading the checked file\u2026" });
+let { file: file2 } = read;
 return /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)("div", { className: "service-import-detail", children: [
 /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("ul", { className: "service-import-findings", children: file2.findings.map((finding, index2) => /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("strong", { children: finding.policy }),
 /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { children: finding.message })
 ] }, index2)) }),
-file2.content.type === "source" ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(SourceCode, { label: file2.path, lines: sourceLines(file2.content.value.text, file2.content.value.refused_lines) }) : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { className: "adoption-baseline-copy", children: file2.content.value === "too_large" ? "This file is too large to show here. The findings above say what the check refused." : "This file isn't text, so it can't be shown here." })
+file2.content.type === "source" ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
+SourceCode,
+{
+label: file2.path,
+lines: sourceLines(file2.content.value.text, file2.content.value.refused_lines),
+finalNewline: file2.content.value.text.endsWith("\n")
+}
+) : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { className: "adoption-baseline-copy", children: file2.content.value === "too_large" ? "This file is too large to show here. The findings above say what the check refused." : "This file isn't text, so it can't be shown here." })
 ] });
 }
 function shownGroups(read, summary) {
-return read.length > 0 ? read.map((group) => ({ key: group.policy, policy: group.policy, files: group.files })) : summary.map((group) => ({ key: group.policy, policy: group.policy, files: [group.file] }));
+let reached = new Set(read.map((group) => group.policy));
+return [
+...read.map((group) => ({ key: group.policy, policy: group.policy, files: group.files })),
+...summary.filter((group) => !reached.has(group.policy)).map((group) => ({ key: group.policy, policy: group.policy, files: [group.file] }))
+];
 }
 function appendPage(groups, page) {
 let merged = [...groups];
@@ -117797,9 +117831,12 @@ function ServiceBoundaryReview({
 review,
 disabled,
 outputOpen,
+openFile,
 request,
 onChoose,
-onOpenOutput
+onOpenOutput,
+onOpenFile,
+onCloseFile
 }) {
 let { baseline, findings: { total, groups, migration } } = review, unowned = migration.type === "unowned_files" ? migration.value : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("section", { className: "adoption-service", "data-embedded": "true", "aria-label": "Service boundary exceptions", children: [
@@ -117818,8 +117855,11 @@ ServiceImportFiles,
 opID: baseline.op_id,
 commit: baseline.commit,
 summary: groups,
+selected: openFile,
 disabled,
-request
+request,
+onOpen: (path) => onOpenFile(baseline.op_id, path),
+onClose: onCloseFile
 },
 "".concat(baseline.op_id, ":").concat(baseline.commit)
 ),
@@ -118098,8 +118138,8 @@ state.waking = !0, state.wakeMessage = null, host.render();
 let result = await host.request("send_brief_to_architect", { change_id: changeID });
 state.waking = !1, result.ok ? host.announceStatus("The Architect was notified.") : state.wakeMessage = result.message, host.render(), host.refresh();
 }
-function renderComposer(disabled, openOutputID) {
-let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : void 0, repoCommitShort = shortCommit(adoption?.repository.commit), startNotice = state.draft.attempted ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? adoption?.next_action === "resolve_findings" ? "Resolve the repository blocker above, then select Check again to start." : void 0 : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== void 0 ? selectedStrategy === "migrate_first" ? adoption?.next_action === "fix_tests" ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it." : startNotice === void 0 ? "Saves your request, checks commit ".concat(repoCommitShort, ", and migrates existing behavior to the Golden Path first.") : void 0 : adoption?.next_action === "run_baseline" && startNotice === void 0 ? "Highbay runs your existing tests first." : adoption?.next_action === "fix_tests" ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit." : void 0 : void 0);
+function renderComposer(disabled) {
+let { output: output2, importFile } = host.adoption.state, saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : void 0, repoCommitShort = shortCommit(adoption?.repository.commit), startNotice = state.draft.attempted ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? adoption?.next_action === "resolve_findings" ? "Resolve the repository blocker above, then select Check again to start." : void 0 : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== void 0 ? selectedStrategy === "migrate_first" ? adoption?.next_action === "fix_tests" ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it." : startNotice === void 0 ? "Saves your request, checks commit ".concat(repoCommitShort, ", and migrates existing behavior to the Golden Path first.") : void 0 : adoption?.next_action === "run_baseline" && startNotice === void 0 ? "Highbay runs your existing tests first." : adoption?.next_action === "fix_tests" ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit." : void 0 : void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
 BriefComposer,
 {
@@ -118116,9 +118156,12 @@ ServiceBoundaryReview,
 {
 review,
 disabled: inactive,
-outputOpen: openOutputID === review.baseline.op_id,
+outputOpen: output2.opID === review.baseline.op_id,
 request: host.request,
-onOpenOutput: host.openOutput,
+onOpenOutput: host.adoption.openOutput,
+openFile: importFile?.opID === review.baseline.op_id ? importFile.path : void 0,
+onOpenFile: host.adoption.openImportFile,
+onCloseFile: host.adoption.closeImportFile,
 onChoose: (strategy) => void submitDraft(adoption, strategy)
 }
 ),
@@ -127609,6 +127652,9 @@ review,
 disabled: disabled || disconnected || startingSavedBrief,
 outputOpen: adoption.state.output.opID === review.baseline.op_id,
 request,
+openFile: adoption.state.importFile?.opID === review.baseline.op_id ? adoption.state.importFile.path : void 0,
+onOpenFile: adoption.openImportFile,
+onCloseFile: adoption.closeImportFile,
 onOpenOutput: adoption.openOutput,
 onChoose: (strategy) => onStartSavedBrief(changeID, review.baseline.commit, resolvedSavedService, strategy)
 }
@@ -129769,6 +129815,9 @@ render,
 canAct,
 announceStatus: (text) => {
 status.textContent = text;
+},
+closeReference: () => {
+companion.state.referenceOpen = !1;
 }
 }), agents = createAgentsController({
 draftScope,
@@ -129792,7 +129841,7 @@ selected?.brief.change_id === updated.change_id && (selected = { ...selected, br
 },
 getTeam: () => workspace?.team,
 getAdoption: () => workspace?.adoption,
-openOutput: adoption.openOutput,
+adoption,
 agents
 }), companion = createCompanionController({
 draftScope,
@@ -129824,7 +129873,7 @@ return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.d
 let { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
 getAddress: () => address,
 setAddress: (next) => {
-address = next, review.syncAddress(next);
+adoption.followAddress(workspaceURL(address), workspaceURL(next)), address = next, review.syncAddress(next);
 },
 getSelected: () => selected,
 setSelected: (content) => {
@@ -130119,7 +130168,7 @@ variant: "ghost",
 onClick: () => companion.toggleDesignUpdates(card.change_id),
 children: pendingUpdates > 0 && !readingReceipt ? "History \xB7 ".concat(pendingUpdates, " pending") : "History"
 }
-), verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null, hasCurrentDesign = workspace.has_current_design, composer = brief.renderComposer(disabled, adoption.state.output.opID), missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles), {
+), verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null, hasCurrentDesign = workspace.has_current_design, composer = brief.renderComposer(disabled), missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles), {
 agreementRow,
 included,
 waitingAgreements,
@@ -130204,7 +130253,7 @@ field instanceof HTMLTextAreaElement && field.focus();
 },
 onSupport: companion.openSupport,
 onReference: () => {
-companion.state.referenceOpen = !0, render();
+adoption.closeEvidence(), companion.state.referenceOpen = !0, render();
 },
 onAgents: agents.toggle
 }
