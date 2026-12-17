@@ -129,6 +129,12 @@ func (c *ControlPlane) finishBaselineCheck(
 			outcome.State = "interrupted"
 		}
 	}
+	if outcome.State == "tests_failed" {
+		dir := filepath.Join(c.checkWorkDir, accepted.OpID)
+		if err := saveBaselineSource(dir, repo, prefix); err != nil {
+			otel.Handle(fmt.Errorf("save baseline source for %s: %w", accepted.OpID, err))
+		}
+	}
 	if err := c.saveBaselineOutcome(accepted, outcome); err != nil {
 		otel.Handle(err)
 		return
@@ -258,8 +264,18 @@ func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, 
 	if err != nil {
 		return nil, op.finish(err)
 	}
+	capture := baselineTestCapture{output: op.out}
+	op.commandOutput = &capture
 	failure, ok, err := op.runGo(ctx, ".", "test", "none", false, []string{"GOPROXY=off"},
-		"test", "-count=1", "./...")
+		"test", "-count=1", "-json", "-fullpath", "./...")
+	op.commandOutput = nil
+	// Evidence capture does not decide whether the tests passed. A lost
+	// report leaves the original verdict and captured output available.
+	if !ok {
+		if saveErr := capture.save(op.path(baselineTestFailuresFile), err == nil); saveErr != nil {
+			otel.Handle(fmt.Errorf("save baseline test failures for %s: %w", op.id, saveErr))
+		}
+	}
 	if err != nil {
 		return nil, op.finish(err)
 	}

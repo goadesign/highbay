@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -51,8 +52,8 @@ func (op *checkOperation) inventoryCheckTools(
 	ctx context.Context, mod, step, network string, env, args, targets []string,
 ) ([]checkToolRequirement, moduleOutcome, bool, error) {
 	capture := &cappedBuffer{limit: gitReadMaxOutput}
-	op.inspectOutput = capture
-	defer func() { op.inspectOutput = nil }()
+	op.commandOutput = io.MultiWriter(op.out, capture)
+	defer func() { op.commandOutput = nil }()
 	failure, passed, err := op.runGo(ctx, mod, step, network, true, env,
 		append(append(args, checkToolGoList), targets...)...)
 	if err != nil || !passed {

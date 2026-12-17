@@ -333,6 +333,9 @@ function openWorkspace(
     }
     if (controller.signal.aborted) return false;
     workspace = latest;
+    const repairReason = latest.test_repair?.reason;
+    adoption.followStartingChecks(latest.adoption?.baseline?.op_id,
+      repairReason?.type === "failed_baseline" ? repairReason.value.op_id : undefined);
     adoption.reconcileRepairReview(latest.test_repair);
     agents.reconcileRoles(latest.team.roles, latest.waiting);
     reconnecting = false;

@@ -861,7 +861,7 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 				return "056b336d-1e0f-41ad-bb39-093d3cbe960d"
 			case "{target_id}":
 				return buildRecord.newestAcceptedTarget().ID
-			case "{repair_id}", "{cleanup_id}":
+			case "{repair_id}", "{cleanup_id}", "{op_id}":
 				return "0123456789abcdef0123456789abcdef"
 			default:
 				return card.ChangeID
@@ -872,6 +872,9 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 		case "get_repository_document":
 			query.Set("commit", strings.Repeat("a", 40))
 			query.Set("path", "README.md")
+		case "get_baseline_test_source":
+			query.Set("package", "example.com/shop")
+			query.Set("test", "TestTotal")
 		case "get_test_repair_file":
 			query.Set("candidate_commit", strings.Repeat("a", 40))
 			query.Set("path", "go.mod")

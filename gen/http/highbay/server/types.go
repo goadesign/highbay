@@ -2009,6 +2009,33 @@ type RunBaselineCheckResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetBaselineTestFailuresResponseBody is the type of the "highbay" service
+// "get_baseline_test_failures" endpoint HTTP response body.
+type GetBaselineTestFailuresResponseBody struct {
+	// Identifier of the original starting check.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// Commit from which the original check copied the selected module.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Whether the named failure report is complete, partial, or unavailable for
+	// this check.
+	Capture string `form:"capture" json:"capture" xml:"capture"`
+	// Named failures recorded on this page. A package or setup failure may have no
+	// named failed tests.
+	Failures []*BaselineTestFailureResponseBody `form:"failures" json:"failures" xml:"failures"`
+	// Continuation of this check's failure list, absent on its last page.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
+// GetBaselineTestSourceResponseBody is the type of the "highbay" service
+// "get_baseline_test_source" endpoint HTTP response body.
+type GetBaselineTestSourceResponseBody struct {
+	// The commit the starting check read.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Files in that commit with a supported location, starting with the reported
+	// failure when available.
+	Files []*BaselineTestSourceFileResponseBody `form:"files" json:"files" xml:"files"`
+}
+
 // ListServiceImportFilesResponseBody is the type of the "highbay" service
 // "list_service_import_files" endpoint HTTP response body.
 type ListServiceImportFilesResponseBody struct {
@@ -7414,6 +7441,120 @@ type RunBaselineCheckUnavailableResponseBody struct {
 // RunBaselineCheckForbiddenResponseBody is the type of the "highbay" service
 // "run_baseline_check" endpoint HTTP response body for the "forbidden" error.
 type RunBaselineCheckForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBaselineTestFailuresForbiddenResponseBody is the type of the "highbay"
+// service "get_baseline_test_failures" endpoint HTTP response body for the
+// "forbidden" error.
+type GetBaselineTestFailuresForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBaselineTestFailuresNotFoundResponseBody is the type of the "highbay"
+// service "get_baseline_test_failures" endpoint HTTP response body for the
+// "not_found" error.
+type GetBaselineTestFailuresNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBaselineTestFailuresUnprocessableResponseBody is the type of the
+// "highbay" service "get_baseline_test_failures" endpoint HTTP response body
+// for the "unprocessable" error.
+type GetBaselineTestFailuresUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBaselineTestSourceForbiddenResponseBody is the type of the "highbay"
+// service "get_baseline_test_source" endpoint HTTP response body for the
+// "forbidden" error.
+type GetBaselineTestSourceForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBaselineTestSourceNotFoundResponseBody is the type of the "highbay"
+// service "get_baseline_test_source" endpoint HTTP response body for the
+// "not_found" error.
+type GetBaselineTestSourceNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBaselineTestSourceUnavailableResponseBody is the type of the "highbay"
+// service "get_baseline_test_source" endpoint HTTP response body for the
+// "unavailable" error.
+type GetBaselineTestSourceUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -13968,6 +14109,38 @@ type PersonQuestionAnswerResponseBody struct {
 	Answer string `form:"answer" json:"answer" xml:"answer"`
 	// When the person sent the answer.
 	AnsweredAt string `form:"answered_at" json:"answered_at" xml:"answered_at"`
+}
+
+// BaselineTestFailureResponseBody is used to define fields on response body
+// types.
+type BaselineTestFailureResponseBody struct {
+	// Go import path of the package that ran the test.
+	Package string `form:"package" json:"package" xml:"package"`
+	// Full Go test name, including any subtest.
+	Test string `form:"test" json:"test" xml:"test"`
+	// Pass as cursor to read_check_output to start at this test's output. Absent
+	// when that output was not retained.
+	OutputCursor *string `form:"output_cursor,omitempty" json:"output_cursor,omitempty" xml:"output_cursor,omitempty"`
+}
+
+// BaselineTestSourceFileResponseBody is used to define fields on response body
+// types.
+type BaselineTestSourceFileResponseBody struct {
+	// Path of the file relative to the module that the baseline checked.
+	Path string `form:"path" json:"path" xml:"path"`
+	// Exact UTF-8 contents of the file at the tested commit.
+	Text string `form:"text" json:"text" xml:"text"`
+	// Verified physical lines to mark in this file.
+	Locations []*BaselineSourceLocationResponseBody `form:"locations" json:"locations" xml:"locations"`
+}
+
+// BaselineSourceLocationResponseBody is used to define fields on response body
+// types.
+type BaselineSourceLocationResponseBody struct {
+	// One-based physical line in the file returned with this location.
+	Line int `form:"line" json:"line" xml:"line"`
+	// How Highbay found this line for the selected test.
+	Kind string `form:"kind" json:"kind" xml:"kind"`
 }
 
 // ServiceImportFileGroupResponseBody is used to define fields on response body
@@ -34818,6 +34991,52 @@ func NewRunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RunBaselineChe
 	return body
 }
 
+// NewGetBaselineTestFailuresResponseBody builds the HTTP response body from
+// the result of the "get_baseline_test_failures" endpoint of the "highbay"
+// service.
+func NewGetBaselineTestFailuresResponseBody(res *highbay.BaselineTestFailurePage) *GetBaselineTestFailuresResponseBody {
+	body := &GetBaselineTestFailuresResponseBody{
+		OpID:       res.OpID,
+		Commit:     string(res.Commit),
+		Capture:    res.Capture,
+		NextCursor: res.NextCursor,
+	}
+	if res.Failures != nil {
+		body.Failures = make([]*BaselineTestFailureResponseBody, len(res.Failures))
+		for i, val := range res.Failures {
+			if val == nil {
+				body.Failures[i] = nil
+				continue
+			}
+			body.Failures[i] = marshalHighbayBaselineTestFailureToBaselineTestFailureResponseBody(val)
+		}
+	} else {
+		body.Failures = []*BaselineTestFailureResponseBody{}
+	}
+	return body
+}
+
+// NewGetBaselineTestSourceResponseBody builds the HTTP response body from the
+// result of the "get_baseline_test_source" endpoint of the "highbay" service.
+func NewGetBaselineTestSourceResponseBody(res *highbay.BaselineTestSource) *GetBaselineTestSourceResponseBody {
+	body := &GetBaselineTestSourceResponseBody{
+		Commit: string(res.Commit),
+	}
+	if res.Files != nil {
+		body.Files = make([]*BaselineTestSourceFileResponseBody, len(res.Files))
+		for i, val := range res.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = marshalHighbayBaselineTestSourceFileToBaselineTestSourceFileResponseBody(val)
+		}
+	} else {
+		body.Files = []*BaselineTestSourceFileResponseBody{}
+	}
+	return body
+}
+
 // NewListServiceImportFilesResponseBody builds the HTTP response body from the
 // result of the "list_service_import_files" endpoint of the "highbay" service.
 func NewListServiceImportFilesResponseBody(res *highbay.ServiceImportFilePage) *ListServiceImportFilesResponseBody {
@@ -41906,6 +42125,96 @@ func NewRunBaselineCheckForbiddenResponseBody(res *goa.ServiceError) *RunBaselin
 	return body
 }
 
+// NewGetBaselineTestFailuresForbiddenResponseBody builds the HTTP response
+// body from the result of the "get_baseline_test_failures" endpoint of the
+// "highbay" service.
+func NewGetBaselineTestFailuresForbiddenResponseBody(res *goa.ServiceError) *GetBaselineTestFailuresForbiddenResponseBody {
+	body := &GetBaselineTestFailuresForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetBaselineTestFailuresNotFoundResponseBody builds the HTTP response body
+// from the result of the "get_baseline_test_failures" endpoint of the
+// "highbay" service.
+func NewGetBaselineTestFailuresNotFoundResponseBody(res *goa.ServiceError) *GetBaselineTestFailuresNotFoundResponseBody {
+	body := &GetBaselineTestFailuresNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetBaselineTestFailuresUnprocessableResponseBody builds the HTTP response
+// body from the result of the "get_baseline_test_failures" endpoint of the
+// "highbay" service.
+func NewGetBaselineTestFailuresUnprocessableResponseBody(res *goa.ServiceError) *GetBaselineTestFailuresUnprocessableResponseBody {
+	body := &GetBaselineTestFailuresUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetBaselineTestSourceForbiddenResponseBody builds the HTTP response body
+// from the result of the "get_baseline_test_source" endpoint of the "highbay"
+// service.
+func NewGetBaselineTestSourceForbiddenResponseBody(res *goa.ServiceError) *GetBaselineTestSourceForbiddenResponseBody {
+	body := &GetBaselineTestSourceForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetBaselineTestSourceNotFoundResponseBody builds the HTTP response body
+// from the result of the "get_baseline_test_source" endpoint of the "highbay"
+// service.
+func NewGetBaselineTestSourceNotFoundResponseBody(res *goa.ServiceError) *GetBaselineTestSourceNotFoundResponseBody {
+	body := &GetBaselineTestSourceNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetBaselineTestSourceUnavailableResponseBody builds the HTTP response
+// body from the result of the "get_baseline_test_source" endpoint of the
+// "highbay" service.
+func NewGetBaselineTestSourceUnavailableResponseBody(res *goa.ServiceError) *GetBaselineTestSourceUnavailableResponseBody {
+	body := &GetBaselineTestSourceUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewListServiceImportFilesNotFoundResponseBody builds the HTTP response body
 // from the result of the "list_service_import_files" endpoint of the "highbay"
 // service.
@@ -46442,6 +46751,27 @@ func NewRunBaselineCheckPayload(body *RunBaselineCheckRequestBody) *highbay.RunB
 	v := &highbay.RunBaselineCheckPayload{
 		Commit: highbay.RepositoryCommit(*body.Commit),
 	}
+
+	return v
+}
+
+// NewGetBaselineTestFailuresPayload builds a highbay service
+// get_baseline_test_failures endpoint payload.
+func NewGetBaselineTestFailuresPayload(opID string, cursor *string) *highbay.GetBaselineTestFailuresPayload {
+	v := &highbay.GetBaselineTestFailuresPayload{}
+	v.OpID = opID
+	v.Cursor = cursor
+
+	return v
+}
+
+// NewGetBaselineTestSourcePayload builds a highbay service
+// get_baseline_test_source endpoint payload.
+func NewGetBaselineTestSourcePayload(opID string, package_ string, test string) *highbay.GetBaselineTestSourcePayload {
+	v := &highbay.GetBaselineTestSourcePayload{}
+	v.OpID = opID
+	v.Package = package_
+	v.Test = test
 
 	return v
 }

@@ -1521,6 +1521,92 @@ func BuildRunBaselineCheckPayload(highbayRunBaselineCheckBody *string) (*highbay
 	return v, nil
 }
 
+// BuildGetBaselineTestFailuresPayload builds the payload for the highbay
+// get_baseline_test_failures endpoint from CLI flags.
+func BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpID *string, highbayGetBaselineTestFailuresCursor *string) (*highbay.GetBaselineTestFailuresPayload, error) {
+	var err error
+	var opID string
+	{
+		if highbayGetBaselineTestFailuresOpID == nil {
+			return nil, fmt.Errorf("missing required flag --op-id")
+		}
+		opID = *highbayGetBaselineTestFailuresOpID
+		err = goa.MergeErrors(err, goa.ValidatePattern("op_id", opID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cursor *string
+	{
+		if highbayGetBaselineTestFailuresCursor != nil {
+			cursor = highbayGetBaselineTestFailuresCursor
+			if utf8.RuneCountInString(*highbayGetBaselineTestFailuresCursor) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *highbayGetBaselineTestFailuresCursor, utf8.RuneCountInString(*highbayGetBaselineTestFailuresCursor), 1, true))
+			}
+			if utf8.RuneCountInString(*highbayGetBaselineTestFailuresCursor) > 128 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *highbayGetBaselineTestFailuresCursor, utf8.RuneCountInString(*highbayGetBaselineTestFailuresCursor), 128, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &highbay.GetBaselineTestFailuresPayload{}
+	v.OpID = opID
+	v.Cursor = cursor
+
+	return v, nil
+}
+
+// BuildGetBaselineTestSourcePayload builds the payload for the highbay
+// get_baseline_test_source endpoint from CLI flags.
+func BuildGetBaselineTestSourcePayload(highbayGetBaselineTestSourceOpID *string, highbayGetBaselineTestSourcePackage *string, highbayGetBaselineTestSourceTest *string) (*highbay.GetBaselineTestSourcePayload, error) {
+	var err error
+	var opID string
+	{
+		if highbayGetBaselineTestSourceOpID == nil {
+			return nil, fmt.Errorf("missing required flag --op-id")
+		}
+		opID = *highbayGetBaselineTestSourceOpID
+		err = goa.MergeErrors(err, goa.ValidatePattern("op_id", opID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var package_ string
+	{
+		if highbayGetBaselineTestSourcePackage == nil {
+			return nil, fmt.Errorf("missing required flag --package")
+		}
+		package_ = *highbayGetBaselineTestSourcePackage
+		if utf8.RuneCountInString(package_) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("package", package_, utf8.RuneCountInString(package_), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var test string
+	{
+		if highbayGetBaselineTestSourceTest == nil {
+			return nil, fmt.Errorf("missing required flag --test")
+		}
+		test = *highbayGetBaselineTestSourceTest
+		if utf8.RuneCountInString(test) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("test", test, utf8.RuneCountInString(test), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetBaselineTestSourcePayload{}
+	v.OpID = opID
+	v.Package = package_
+	v.Test = test
+
+	return v, nil
+}
+
 // BuildListServiceImportFilesPayload builds the payload for the highbay
 // list_service_import_files endpoint from CLI flags.
 func BuildListServiceImportFilesPayload(highbayListServiceImportFilesOpID *string, highbayListServiceImportFilesCommit *string, highbayListServiceImportFilesCursor *string) (*highbay.ListServiceImportFilesPayload, error) {

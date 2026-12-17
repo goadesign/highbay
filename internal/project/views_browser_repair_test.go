@@ -195,7 +195,14 @@ rl.once("line", (line) => {
   let output = "";
   let result = null;
   if (spec.tool === "run_baseline_check") {
-    output = "--- FAIL: TestTotal (0.00s)\n    calc_test.go:3: wrong\nFAIL\texample.com/orders/internal/calc\n";
+    output = "--- FAIL: TestTotal (0.00s)\n    /src/internal/calc/calc_test.go:3: wrong\nFAIL\texample.com/orders/internal/calc\n";
+    fs.writeFileSync(path.join(spec.dir, "baseline-test-failures.json"), JSON.stringify({
+      complete: true,
+      failures: [{
+        package: "example.com/orders/internal/calc", test: "TestTotal", output_offset: 0,
+        reported_site: { path: "internal/calc/calc_test.go", line: 3 },
+      }],
+    }));
     result = { baseline: { state: "tests_failed", message: "Go tests failed in the selected module." } };
   } else if (spec.tool === "check_test_repair") {
     output = "ok  \texample.com/orders/internal/calc\t0.01s\n";

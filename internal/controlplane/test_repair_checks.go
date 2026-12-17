@@ -442,10 +442,10 @@ func (op *checkOperation) checkRepair(
 		}
 	}
 	events := &repairTestEvents{}
-	op.inspectOutput = events
+	op.commandOutput = io.MultiWriter(op.out, events)
 	_, passed, err := op.runGo(ctx, module, "test", "none", false, []string{"GOPROXY=off"},
 		"test", "-count=1", "-json", "./...")
-	op.inspectOutput = nil
+	op.commandOutput = nil
 	if err != nil && ctx.Err() == nil {
 		return nil, op.finish(err)
 	}
@@ -494,10 +494,10 @@ func (op *checkOperation) downloadRepairModules(ctx context.Context, module stri
 // paths so changed module imports still receive an actual build verdict.
 func (op *checkOperation) repairTestPackages(ctx context.Context, module string) (map[string]string, error) {
 	capture := &cappedBuffer{limit: gitReadMaxOutput}
-	op.inspectOutput = capture
+	op.commandOutput = io.MultiWriter(op.out, capture)
 	_, passed, err := op.runGo(ctx, module, "inventory", "none", true, []string{"GOPROXY=off"},
 		"list", "-e", "-json=Dir,ImportPath,TestGoFiles,XTestGoFiles,InvalidGoFiles", "./...")
-	op.inspectOutput = nil
+	op.commandOutput = nil
 	if err != nil {
 		return nil, err
 	}

@@ -12,8 +12,10 @@
 import React, { Fragment, useMemo } from "react";
 import { tokenizeSource } from "./source-text";
 
-// SourceLineMark distinguishes a refused import, a changed line, and a diff hunk header.
-export type SourceLineMark = "finding" | "added" | "removed" | "hunk";
+// SourceLineMark distinguishes review findings, test locations, and diff lines.
+export type SourceLineMark =
+  | "finding" | "reported_failure" | "test_declaration" | "both"
+  | "added" | "removed" | "hunk";
 
 // SourceCodeLine is one physical line with its 1-based number when it has
 // one, so a line that belongs to no single version can omit it.

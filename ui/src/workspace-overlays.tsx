@@ -242,12 +242,20 @@ export function WorkspaceOverlays({
     <>
       {proposalArrival === undefined ? null : <ProposalArrivalFocus proposalArrival={proposalArrival} workspace={workspace} />}
       <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />
-      <BaselineOutputPane
-        output={evidence?.kind === "output" ? evidence.output : undefined}
-        disabled={disabled}
-        onClose={adoption.closeEvidence}
-        onLoadMore={adoption.loadMoreOutput}
-      />
+      {evidence?.kind === "output" ? (
+        <BaselineOutputPane
+          key={evidence.output.opID}
+          output={evidence.output}
+          disabled={disabled}
+          onClose={adoption.closeEvidence}
+          onLoadMore={adoption.loadMoreOutput}
+          onLoadFailures={() => void adoption.loadBaselineFailures()}
+          onReadFailure={adoption.readOutputFromFailure}
+          onReadFullOutput={adoption.readFullOutput}
+          onViewSource={(failure) => void adoption.viewBaselineSource(failure)}
+          onReturnToOutput={adoption.returnToBaselineOutput}
+        />
+      ) : null}
       {evidence?.kind === "repair_file" ? (
         <RepairFilePane
           key={JSON.stringify(evidence.file.selected)}

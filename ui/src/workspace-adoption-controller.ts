@@ -6,6 +6,7 @@ import type { RepairDiffState, RepairFileState } from "./domain/test-repair";
 import type { Outcome } from "./transport";
 import type { GetTestRepairFileRequest, TestRepair } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
+import type { BaselineTestFailure } from "./types";
 
 export interface AdoptionControllerHost {
   request: WorkspaceRequest;
@@ -43,6 +44,7 @@ function newOutput(opID: string, title: string): BaselineOutputState {
     capturedBytes: 0,
     droppedBytes: 0,
     error: null,
+    fromFailure: false,
   };
 }
 
@@ -76,6 +78,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // before a newer change is dropped.
   let evidenceSeq = 0;
   let reportSeq = 0;
+  let sourceRead: AbortController | undefined;
   const state = {
     baseline: actionState<"start">(),
     repair: actionState<"start" | "approve" | "discard">(),
@@ -89,14 +92,13 @@ export function createAdoptionController(host: AdoptionControllerHost) {
 
   function resetSession() {
     diffSeq += 1;
-    evidenceSeq += 1;
     reportSeq += 1;
+    clearEvidence();
     state.baseline = actionState();
     state.repair = actionState();
     state.confirmedRepairKey = null;
     state.cleanup = actionState();
     state.confirmedCleanupKey = null;
-    state.evidence = null;
     state.diff = emptyDiff();
     state.storyReport = emptyStoryReport();
   }
@@ -104,15 +106,22 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // showEvidence opens next in the side place, replacing what was open there
   // and the Reference pane, and drops replies started for the replaced item.
   function showEvidence(next: Evidence) {
-    evidenceSeq += 1;
+    clearEvidence();
     state.evidence = next;
     host.closeReference();
     host.render();
   }
 
-  function closeEvidence() {
+  // clearEvidence also cancels a source read inside the discarded output.
+  function clearEvidence() {
     evidenceSeq += 1;
+    sourceRead?.abort();
+    sourceRead = undefined;
     state.evidence = null;
+  }
+
+  function closeEvidence() {
+    clearEvidence();
     host.render();
   }
 
@@ -185,6 +194,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       nextCursor: append ? current.nextCursor : undefined,
       capturedBytes: append ? current.capturedBytes : 0,
       droppedBytes: append ? current.droppedBytes : 0,
+      fromFailure: append ? current.fromFailure : cursor !== undefined,
     } };
     host.render();
     const result = await host.request("read_check_output", cursor === undefined ? { op_id: opID } : { cursor });
@@ -206,6 +216,51 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     if (!host.canAct()) return;
     showEvidence({ kind: "output", output: newOutput(opID, title) });
     void readOutputPage(opID, undefined, false);
+  }
+
+  async function loadBaselineFailures() {
+    const output = shownOutput();
+    const failures = output?.failures;
+    if (!host.canAct() || output === undefined || failures === undefined || failures.loading) return;
+    const { opID } = output;
+    const cursor = failures.page?.next_cursor;
+    failures.loading = true;
+    failures.error = null;
+    host.render();
+    const result = await host.request("get_baseline_test_failures", cursor === undefined
+      ? { op_id: opID }
+      : { op_id: opID, cursor });
+    if (shownOutput()?.failures !== failures) return;
+    failures.loading = false;
+    if (result.ok) {
+      failures.page = {
+        ...result.result,
+        failures: [...(failures.page?.failures ?? []), ...result.result.failures],
+      };
+    } else {
+      failures.error = result.message;
+    }
+    host.render();
+  }
+
+  // Open the saved check and load its failure index independently of the log.
+  function openBaselineOutput(opID: string, title: string) {
+    if (!host.canAct()) return;
+    const output = newOutput(opID, title);
+    output.failures = { page: null, loading: false, error: null };
+    showEvidence({ kind: "output", output });
+    void readOutputPage(opID, undefined, false);
+    void loadBaselineFailures();
+  }
+
+  function readOutputFromFailure(cursor: string) {
+    const output = shownOutput();
+    if (output !== undefined) void readOutputPage(output.opID, cursor, false);
+  }
+
+  function readFullOutput() {
+    const output = shownOutput();
+    if (output !== undefined) void readOutputPage(output.opID, undefined, false);
   }
 
   function openImportFile(opID: string, path: string) {
@@ -252,9 +307,47 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // followAddress closes the side place when the workspace moves to another
   // address: what it shows belongs to the page it was opened on.
   function followAddress(from: string, to: string) {
-    if (from === to || state.evidence === null) return;
-    evidenceSeq += 1;
-    state.evidence = null;
+    if (from !== to) clearEvidence();
+  }
+
+  // Replacing a starting check removes its evidence unless the repair still pins it.
+  function followStartingChecks(current: string | undefined, repair: string | undefined) {
+    const output = shownOutput();
+    if (output?.failures !== undefined && output.opID !== current && output.opID !== repair) {
+      clearEvidence();
+    }
+  }
+
+  // Read source for a recorded test without moving the saved output cursor.
+  async function viewBaselineSource(failure: Pick<BaselineTestFailure, "package" | "test">) {
+    const output = shownOutput();
+    if (!host.canAct() || output === undefined) return;
+    const { opID } = output;
+    const seq = evidenceSeq;
+    sourceRead?.abort();
+    const controller = new AbortController();
+    sourceRead = controller;
+    const selected = { package: failure.package, test: failure.test };
+    output.source = { ...selected, state: "loading" };
+    host.render();
+    const read = await host.request("get_baseline_test_source", { op_id: opID, ...selected }, controller.signal);
+    if (controller.signal.aborted || seq !== evidenceSeq) return;
+    const shown = shownOutput();
+    if (shown?.opID !== opID) return;
+    sourceRead = undefined;
+    shown.source = read.ok
+      ? { ...selected, state: "ready", result: read.result }
+      : { ...selected, state: "unavailable", message: read.message };
+    host.render();
+  }
+
+  function returnToBaselineOutput() {
+    const output = shownOutput();
+    if (output?.source === undefined) return;
+    sourceRead?.abort();
+    sourceRead = undefined;
+    delete output.source;
+    host.render();
   }
 
   function loadMoreOutput() {
@@ -433,8 +526,15 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     reconcileRepairReview,
     reopenRepairReview,
     followAddress,
+    followStartingChecks,
     runBaseline,
     openOutput,
+    openBaselineOutput,
+    loadBaselineFailures,
+    readOutputFromFailure,
+    readFullOutput,
+    viewBaselineSource,
+    returnToBaselineOutput,
     loadMoreOutput,
     startTestRepair,
     approveTestRepair,

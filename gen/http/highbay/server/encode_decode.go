@@ -5228,6 +5228,216 @@ func EncodeRunBaselineCheckError(encoder func(context.Context, http.ResponseWrit
 	}
 }
 
+// EncodeGetBaselineTestFailuresResponse returns an encoder for responses
+// returned by the highbay get_baseline_test_failures endpoint.
+func EncodeGetBaselineTestFailuresResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.BaselineTestFailurePage)
+		enc := encoder(ctx, w)
+		body := NewGetBaselineTestFailuresResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetBaselineTestFailuresRequest returns a decoder for requests sent to
+// the highbay get_baseline_test_failures endpoint.
+func DecodeGetBaselineTestFailuresRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetBaselineTestFailuresPayload, error) {
+	return func(r *http.Request) (*highbay.GetBaselineTestFailuresPayload, error) {
+		var payload *highbay.GetBaselineTestFailuresPayload
+		var (
+			opID   string
+			cursor *string
+			err    error
+
+			params = mux.Vars(r)
+		)
+		opID = params["op_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("op_id", opID, "^[0-9a-f]{32}$"))
+		cursorRaw := r.URL.Query().Get("cursor")
+		if cursorRaw != "" {
+			cursor = &cursorRaw
+		}
+		if cursor != nil {
+			if utf8.RuneCountInString(*cursor) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *cursor, utf8.RuneCountInString(*cursor), 1, true))
+			}
+		}
+		if cursor != nil {
+			if utf8.RuneCountInString(*cursor) > 128 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *cursor, utf8.RuneCountInString(*cursor), 128, false))
+			}
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetBaselineTestFailuresPayload(opID, cursor)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetBaselineTestFailuresError returns an encoder for errors returned by
+// the get_baseline_test_failures highbay endpoint.
+func EncodeGetBaselineTestFailuresError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetBaselineTestFailuresForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetBaselineTestFailuresNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetBaselineTestFailuresUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetBaselineTestSourceResponse returns an encoder for responses
+// returned by the highbay get_baseline_test_source endpoint.
+func EncodeGetBaselineTestSourceResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.BaselineTestSource)
+		enc := encoder(ctx, w)
+		body := NewGetBaselineTestSourceResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetBaselineTestSourceRequest returns a decoder for requests sent to
+// the highbay get_baseline_test_source endpoint.
+func DecodeGetBaselineTestSourceRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetBaselineTestSourcePayload, error) {
+	return func(r *http.Request) (*highbay.GetBaselineTestSourcePayload, error) {
+		var payload *highbay.GetBaselineTestSourcePayload
+		var (
+			opID     string
+			package_ string
+			test     string
+			err      error
+
+			params = mux.Vars(r)
+		)
+		opID = params["op_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("op_id", opID, "^[0-9a-f]{32}$"))
+		qp := r.URL.Query()
+		package_ = qp.Get("package")
+		if package_ == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("package", "query string"))
+		}
+		if utf8.RuneCountInString(package_) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("package", package_, utf8.RuneCountInString(package_), 1, true))
+		}
+		test = qp.Get("test")
+		if test == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("test", "query string"))
+		}
+		if utf8.RuneCountInString(test) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("test", test, utf8.RuneCountInString(test), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetBaselineTestSourcePayload(opID, package_, test)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetBaselineTestSourceError returns an encoder for errors returned by
+// the get_baseline_test_source highbay endpoint.
+func EncodeGetBaselineTestSourceError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetBaselineTestSourceForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetBaselineTestSourceNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetBaselineTestSourceUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeListServiceImportFilesResponse returns an encoder for responses
 // returned by the highbay list_service_import_files endpoint.
 func EncodeListServiceImportFilesResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -15588,6 +15798,55 @@ func marshalHighbayPersonQuestionAnswerToPersonQuestionAnswerResponseBody(v *hig
 		Question:   v.Question,
 		Answer:     v.Answer,
 		AnsweredAt: v.AnsweredAt,
+	}
+
+	return res
+}
+
+// marshalHighbayBaselineTestFailureToBaselineTestFailureResponseBody builds a
+// value of type *BaselineTestFailureResponseBody from a value of type
+// *highbay.BaselineTestFailure.
+func marshalHighbayBaselineTestFailureToBaselineTestFailureResponseBody(v *highbay.BaselineTestFailure) *BaselineTestFailureResponseBody {
+	res := &BaselineTestFailureResponseBody{
+		Package:      v.Package,
+		Test:         v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+
+// marshalHighbayBaselineTestSourceFileToBaselineTestSourceFileResponseBody
+// builds a value of type *BaselineTestSourceFileResponseBody from a value of
+// type *highbay.BaselineTestSourceFile.
+func marshalHighbayBaselineTestSourceFileToBaselineTestSourceFileResponseBody(v *highbay.BaselineTestSourceFile) *BaselineTestSourceFileResponseBody {
+	res := &BaselineTestSourceFileResponseBody{
+		Path: v.Path,
+		Text: v.Text,
+	}
+	if v.Locations != nil {
+		res.Locations = make([]*BaselineSourceLocationResponseBody, len(v.Locations))
+		for i, val := range v.Locations {
+			if val == nil {
+				res.Locations[i] = nil
+				continue
+			}
+			res.Locations[i] = marshalHighbayBaselineSourceLocationToBaselineSourceLocationResponseBody(val)
+		}
+	} else {
+		res.Locations = []*BaselineSourceLocationResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayBaselineSourceLocationToBaselineSourceLocationResponseBody
+// builds a value of type *BaselineSourceLocationResponseBody from a value of
+// type *highbay.BaselineSourceLocation.
+func marshalHighbayBaselineSourceLocationToBaselineSourceLocationResponseBody(v *highbay.BaselineSourceLocation) *BaselineSourceLocationResponseBody {
+	res := &BaselineSourceLocationResponseBody{
+		Line: v.Line,
+		Kind: v.Kind,
 	}
 
 	return res

@@ -177,8 +177,8 @@
    over the page (side, overlay) closes with ×. The phone bar below
    replaces both with its back-arrow button. */
 @media (width > 600px) {
-  .dp[data-place="side"] .dp-back,
-  .dp[data-place="overlay"] .dp-back,
+  .dp[data-place="side"]:not([data-has-parent]) .dp-back,
+  .dp[data-place="overlay"]:not([data-has-parent]) .dp-back,
   .dp[data-place="rail"] .dp-close,
   .dp[data-place="sheet"] .dp-close {
     display: none;
@@ -484,7 +484,8 @@
     position: fixed;
   }
 
-  .dp .dp-close {
+  .dp .dp-close,
+  .dp .dp-expand {
     display: none;
   }
 

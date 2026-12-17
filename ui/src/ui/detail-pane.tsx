@@ -7,12 +7,13 @@
 //
 // The caller states where the pane sits (`place`) and what it returns to
 // (`returnTo`, for example "your request" or "Search the catalog"). The
-// place alone decides the close control on desktop: a rail or sheet pane
+// place decides the close control on desktop: a rail or sheet pane
 // replaces what the person was reading, so it closes with
 // "← Back to {returnTo}"; a side or overlay pane is added beside or over
 // the page, so it closes with × named "Close {title}". On a phone width
 // every place becomes the full-screen sheet under the 56 px top bar, whose
 // 48 px back-arrow button is named "Back to {returnTo}".
+// A parent view inside the pane uses that back action at every width.
 //
 // Opening moves keyboard focus to the pane heading; Escape, Back or ×
 // closes it and returns focus to the control that opened it. Entry motion
@@ -37,9 +38,13 @@ export type DetailPanePlace = "rail" | "side" | "overlay" | "sheet";
 //     because the phone sheet's back button is named from it.
 //   - sub: one muted line under the heading.
 //   - onExpand: when present, an Expand control renders for long logs or
-//     diffs; the host owns the expanded layout and omits the callback
+//     diffs at desktop widths; the host owns the expanded layout and omits the callback
 //     while expanded so the control disappears until Collapse.
 //   - onClose: closes the pane (Back, ×, or Escape).
+//   - back: returns to a parent view inside the pane. Back uses this action
+//     while × and Escape still close the pane.
+//   - bodyRef: lets a host preserve the pane body's reading position when
+//     it swaps between related views inside the same pane.
 export interface DetailPaneProps {
   place: DetailPanePlace;
   title: string;
@@ -47,6 +52,8 @@ export interface DetailPaneProps {
   sub?: string;
   onExpand?: () => void;
   onClose: () => void;
+  back?: { onClick: () => void; ref: React.Ref<HTMLButtonElement> };
+  bodyRef?: React.Ref<HTMLDivElement>;
   children: React.ReactNode;
 }
 
@@ -54,7 +61,7 @@ export interface DetailPaneProps {
 // it inside the column it replaces (rail) or anywhere (side, overlay,
 // sheet); a rail pane measures that host column's left edge so it runs
 // from the rail's left edge to the window's right edge and bottom.
-export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, children }: DetailPaneProps) {
+export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, back, bodyRef, children }: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -83,7 +90,7 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
     };
   }, []);
 
-  // Escape closes the pane, the same as Back or × — unless a modal dialog
+  // Escape closes the pane, the same as ×, unless a modal dialog
   // is open above it: Escape belongs to the top layer (the dialog's native
   // cancel closes it and returns focus into this pane).
   useEffect(() => {
@@ -163,10 +170,10 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
 
   return (
     <aside ref={asideRef} className="dp" data-place={place} data-detail-pane=""
-      aria-labelledby={headingID}>
+      data-has-parent={back === undefined ? undefined : true} aria-labelledby={headingID}>
       <header className="dp-head">
         <button type="button" className="dp-back" aria-label={"Back to " + returnTo}
-          onClick={() => onClose()}>
+          ref={back?.ref} onClick={() => (back?.onClick ?? onClose)()}>
           <svg className="dp-back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M19 12H5m6-7-7 7 7 7" />
@@ -189,7 +196,7 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
         </div>
         {sub === undefined ? null : <p className="dp-sub">{sub}</p>}
       </header>
-      <div className="dp-body">{children}</div>
+      <div className="dp-body" ref={bodyRef}>{children}</div>
     </aside>
   );
 }

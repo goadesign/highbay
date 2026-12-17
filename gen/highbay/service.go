@@ -493,6 +493,16 @@ type Service interface {
 	// inventory without evaluating the design. Read the workspace for progress and
 	// the outcome, even after disconnecting.
 	RunBaselineCheck(context.Context, *RunBaselineCheckPayload) (res *BaselineCheck, err error)
+	// Read failed test names recorded by the baseline shown in Discover or the
+	// baseline pinned to the saved repair. A failure cursor opens retained output
+	// from that original operation. Old checks may have no named evidence. This
+	// read never runs tests.
+	GetBaselineTestFailures(context.Context, *GetBaselineTestFailuresPayload) (res *BaselineTestFailurePage, err error)
+	// Open the reported failure location and outer test declaration for one named
+	// failure from the original starting check. Only uniquely located text from
+	// the tested commit is returned. This read never starts tests or reads a
+	// working copy.
+	GetBaselineTestSource(context.Context, *GetBaselineTestSourcePayload) (res *BaselineTestSource, err error)
 	// List the files that the service source findings of the current passing
 	// baseline check name, grouped by rule family, one bounded page at a time. The
 	// project owner opens one with get_service_import_file.
@@ -854,7 +864,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [119]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [121]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1270,6 +1280,66 @@ type BaselineCheck struct {
 	State string
 	// Result or recovery instructions after the operation ends.
 	Message *string
+}
+
+// One physical line in a file from the original check, showing the reported
+// failure, the test declaration, or both when they share a line.
+type BaselineSourceLocation struct {
+	// One-based physical line in the file returned with this location.
+	Line int
+	// How Highbay found this line for the selected test.
+	Kind string
+}
+
+// One named failure Go reported while testing the baseline. An output cursor
+// opens the retained output for this test in the original chronological check
+// log.
+type BaselineTestFailure struct {
+	// Go import path of the package that ran the test.
+	Package string
+	// Full Go test name, including any subtest.
+	Test string
+	// Pass as cursor to read_check_output to start at this test's output. Absent
+	// when that output was not retained.
+	OutputCursor *string
+}
+
+// BaselineTestFailurePage is the result type of the highbay service
+// get_baseline_test_failures method.
+type BaselineTestFailurePage struct {
+	// Identifier of the original starting check.
+	OpID string
+	// Commit from which the original check copied the selected module.
+	Commit RepositoryCommit
+	// Whether the named failure report is complete, partial, or unavailable for
+	// this check.
+	Capture string
+	// Named failures recorded on this page. A package or setup failure may have no
+	// named failed tests.
+	Failures []*BaselineTestFailure
+	// Continuation of this check's failure list, absent on its last page.
+	NextCursor *string
+}
+
+// BaselineTestSource is the result type of the highbay service
+// get_baseline_test_source method.
+type BaselineTestSource struct {
+	// The commit the starting check read.
+	Commit RepositoryCommit
+	// Files in that commit with a supported location, starting with the reported
+	// failure when available.
+	Files []*BaselineTestSourceFile
+}
+
+// Original committed source with the reported failure and test declaration
+// lines that could be resolved in this file.
+type BaselineTestSourceFile struct {
+	// Path of the file relative to the module that the baseline checked.
+	Path string
+	// Exact UTF-8 contents of the file at the tested commit.
+	Text string
+	// Verified physical lines to mark in this file.
+	Locations []*BaselineSourceLocation
 }
 
 // BeginChangePayload is the payload type of the highbay service begin_change
@@ -3149,6 +3219,26 @@ type GenerateCodeResult struct {
 	FilesWritten []string
 	// Publication warnings that do not prevent using the generated mocks.
 	Warnings []string
+}
+
+// GetBaselineTestFailuresPayload is the payload type of the highbay service
+// get_baseline_test_failures method.
+type GetBaselineTestFailuresPayload struct {
+	// Operation ID from the selected baseline.
+	OpID string
+	// Continuation returned by the previous page of this same baseline.
+	Cursor *string
+}
+
+// GetBaselineTestSourcePayload is the payload type of the highbay service
+// get_baseline_test_source method.
+type GetBaselineTestSourcePayload struct {
+	// Operation ID from the selected starting check.
+	OpID string
+	// Exact Go package from an entry returned by get_baseline_test_failures.
+	Package string
+	// Exact failed test name from that entry, including any subtest.
+	Test string
 }
 
 // GetBriefPayload is the payload type of the highbay service get_brief method.
@@ -8686,6 +8776,26 @@ func ValidateaskPersonResultIntTransport(value askPersonResultIntTransport) (err
 	return err
 }
 
+// baselineSourceLocationIntTransport stores JSON fields until they have been validated.
+type baselineSourceLocationIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *baselineSourceLocationIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode baselineSourceLocationIntTransport integer: %w", err)
+	}
+	*value = baselineSourceLocationIntTransport(number)
+	return nil
+}
+
+// ValidatebaselineSourceLocationIntTransport checks decoded JSON before it becomes a service value.
+func ValidatebaselineSourceLocationIntTransport(value baselineSourceLocationIntTransport) (err error) {
+
+	return err
+}
+
 // briefAttachmentInfoInt64Transport stores JSON fields until they have been validated.
 type briefAttachmentInfoInt64Transport int64
 
@@ -9919,6 +10029,200 @@ func validatejsonBaselineCheckTransport(value *jsonBaselineCheckTransport) (err 
 	if value.State != nil {
 		if !(*value.State == "running" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	return err
+}
+
+// jsonBaselineSourceLocationTransport stores JSON fields until they have been validated.
+type jsonBaselineSourceLocationTransport struct {
+	// One-based physical line in the file returned with this location.
+	Line *baselineSourceLocationIntTransport `json:"line"`
+	// How Highbay found this line for the selected test.
+	Kind *string `json:"kind"`
+}
+
+// validatejsonBaselineSourceLocationTransport checks decoded JSON before it becomes a service value.
+func validatejsonBaselineSourceLocationTransport(value *jsonBaselineSourceLocationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Line == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("line", "body"))
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Line != nil {
+		if int(*value.Line) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.line", int(*value.Line), 1, true))
+		}
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "reported_failure" || *value.Kind == "test_declaration" || *value.Kind == "both") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"reported_failure", "test_declaration", "both"}))
+		}
+	}
+	return err
+}
+
+// jsonBaselineTestFailurePageTransport stores JSON fields until they have been validated.
+type jsonBaselineTestFailurePageTransport struct {
+	// Identifier of the original starting check.
+	OpID *string `json:"op_id"`
+	// Commit from which the original check copied the selected module.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// Whether the named failure report is complete, partial, or unavailable for
+	// this check.
+	Capture *string `json:"capture"`
+	// Named failures recorded on this page. A package or setup failure may have no
+	// named failed tests.
+	Failures []*jsonBaselineTestFailureTransport `json:"failures"`
+	// Continuation of this check's failure list, absent on its last page.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// validatejsonBaselineTestFailurePageTransport checks decoded JSON before it becomes a service value.
+func validatejsonBaselineTestFailurePageTransport(value *jsonBaselineTestFailurePageTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Capture == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("capture", "body"))
+	}
+	if value.Failures == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failures", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Capture != nil {
+		if !(*value.Capture == "complete" || *value.Capture == "partial" || *value.Capture == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.capture", *value.Capture, []any{"complete", "partial", "unavailable"}))
+		}
+	}
+	for _, e := range value.Failures {
+		if e != nil {
+			if err2 := validatejsonBaselineTestFailureTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// jsonBaselineTestFailureTransport stores JSON fields until they have been validated.
+type jsonBaselineTestFailureTransport struct {
+	// Go import path of the package that ran the test.
+	Package *string `json:"package"`
+	// Full Go test name, including any subtest.
+	Test *string `json:"test"`
+	// Pass as cursor to read_check_output to start at this test's output. Absent
+	// when that output was not retained.
+	OutputCursor *string `json:"output_cursor,omitempty"`
+}
+
+// validatejsonBaselineTestFailureTransport checks decoded JSON before it becomes a service value.
+func validatejsonBaselineTestFailureTransport(value *jsonBaselineTestFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", "body"))
+	}
+	if value.Test == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("test", "body"))
+	}
+	if value.Package != nil {
+		if utf8.RuneCountInString(*value.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package", *value.Package, utf8.RuneCountInString(*value.Package), 1, true))
+		}
+	}
+	if value.Test != nil {
+		if utf8.RuneCountInString(*value.Test) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.test", *value.Test, utf8.RuneCountInString(*value.Test), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonBaselineTestSourceFileTransport stores JSON fields until they have been validated.
+type jsonBaselineTestSourceFileTransport struct {
+	// Path of the file relative to the module that the baseline checked.
+	Path *string `json:"path"`
+	// Exact UTF-8 contents of the file at the tested commit.
+	Text *string `json:"text"`
+	// Verified physical lines to mark in this file.
+	Locations []*jsonBaselineSourceLocationTransport `json:"locations"`
+}
+
+// validatejsonBaselineTestSourceFileTransport checks decoded JSON before it becomes a service value.
+func validatejsonBaselineTestSourceFileTransport(value *jsonBaselineTestSourceFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if value.Locations == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("locations", "body"))
+	}
+	if len(value.Locations) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.locations", value.Locations, len(value.Locations), 1, true))
+	}
+	if len(value.Locations) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.locations", value.Locations, len(value.Locations), 2, false))
+	}
+	for _, e := range value.Locations {
+		if e != nil {
+			if err2 := validatejsonBaselineSourceLocationTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// jsonBaselineTestSourceTransport stores JSON fields until they have been validated.
+type jsonBaselineTestSourceTransport struct {
+	// The commit the starting check read.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// Files in that commit with a supported location, starting with the reported
+	// failure when available.
+	Files []*jsonBaselineTestSourceFileTransport `json:"files"`
+}
+
+// validatejsonBaselineTestSourceTransport checks decoded JSON before it becomes a service value.
+func validatejsonBaselineTestSourceTransport(value *jsonBaselineTestSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if len(value.Files) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 2, false))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := validatejsonBaselineTestSourceFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -31807,6 +32111,87 @@ func validateAutoVerifyFailureOriginal(value *AutoVerifyFailure) (err error) {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reason", value.Reason, utf8.RuneCountInString(value.Reason), 1024, false))
 	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.failed_at", value.FailedAt, goa.FormatDateTime))
+	return err
+}
+
+// validateBaselineSourceLocationOriginal checks the original typed value before JSON conversion.
+func validateBaselineSourceLocationOriginal(value *BaselineSourceLocation) (err error) {
+	if value.Line < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.line", value.Line, 1, true))
+	}
+	if !(value.Kind == "reported_failure" || value.Kind == "test_declaration" || value.Kind == "both") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"reported_failure", "test_declaration", "both"}))
+	}
+	return err
+}
+
+// validateBaselineTestFailureOriginal checks the original typed value before JSON conversion.
+func validateBaselineTestFailureOriginal(value *BaselineTestFailure) (err error) {
+	if utf8.RuneCountInString(value.Package) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.package", value.Package, utf8.RuneCountInString(value.Package), 1, true))
+	}
+	if utf8.RuneCountInString(value.Test) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.test", value.Test, utf8.RuneCountInString(value.Test), 1, true))
+	}
+	return err
+}
+
+// validateBaselineTestFailurePageOriginal checks the original typed value before JSON conversion.
+func validateBaselineTestFailurePageOriginal(value *BaselineTestFailurePage) (err error) {
+	if value.Failures == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failures", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if !(value.Capture == "complete" || value.Capture == "partial" || value.Capture == "unavailable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.capture", value.Capture, []any{"complete", "partial", "unavailable"}))
+	}
+	for _, e := range value.Failures {
+		if e != nil {
+			if err2 := validateBaselineTestFailureOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// validateBaselineTestSourceOriginal checks the original typed value before JSON conversion.
+func validateBaselineTestSourceOriginal(value *BaselineTestSource) (err error) {
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if len(value.Files) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.files", value.Files, len(value.Files), 2, false))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := validateBaselineTestSourceFileOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// validateBaselineTestSourceFileOriginal checks the original typed value before JSON conversion.
+func validateBaselineTestSourceFileOriginal(value *BaselineTestSourceFile) (err error) {
+	if value.Locations == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("locations", "value"))
+	}
+	if len(value.Locations) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.locations", value.Locations, len(value.Locations), 1, true))
+	}
+	if len(value.Locations) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.locations", value.Locations, len(value.Locations), 2, false))
+	}
+	for _, e := range value.Locations {
+		if e != nil {
+			if err2 := validateBaselineSourceLocationOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	return err
 }
 
@@ -54312,6 +54697,518 @@ func DecodeBaselineCheck(data []byte) (out *BaselineCheck, err error) {
 			ModulePath: *body.ModulePath,
 			State:      *body.State,
 			Message:    body.Message,
+		}
+	}
+	return out, nil
+}
+
+// EncodeBaselineSourceLocation turns a service value into JSON using the field names in the Goa design.
+func EncodeBaselineSourceLocation(in *BaselineSourceLocation) ([]byte, error) {
+	if err := checkBaselineSourceLocationValue(in); err != nil {
+		return nil, fmt.Errorf("encode BaselineSourceLocation JSON: %w", err)
+	}
+	if err := validateBaselineSourceLocationOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BaselineSourceLocation value: %w", err)
+	}
+	var body *jsonBaselineSourceLocationTransport
+	{
+		body = &jsonBaselineSourceLocationTransport{
+			Kind: &in.Kind,
+		}
+		line := baselineSourceLocationIntTransport(in.Line)
+		body.Line = &line
+	}
+	if err := validatejsonBaselineSourceLocationTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BaselineSourceLocation JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BaselineSourceLocation JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBaselineSourceLocationValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBaselineSourceLocationValue(in *BaselineSourceLocation) error {
+	if err := checkBaselineSourceLocationValue(in); err != nil {
+		return fmt.Errorf("validate BaselineSourceLocation value: %w", err)
+	}
+	if err := validateBaselineSourceLocationOriginal(in); err != nil {
+		return fmt.Errorf("validate BaselineSourceLocation value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BaselineSourceLocation")
+	}
+
+	var body *jsonBaselineSourceLocationTransport
+	{
+		body = &jsonBaselineSourceLocationTransport{
+			Kind: &in.Kind,
+		}
+		line := baselineSourceLocationIntTransport(in.Line)
+		body.Line = &line
+	}
+	if err := validatejsonBaselineSourceLocationTransport(body); err != nil {
+		return fmt.Errorf("validate BaselineSourceLocation value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBaselineSourceLocation checks JSON field names from the Goa design and returns a service value.
+func DecodeBaselineSourceLocation(data []byte) (out *BaselineSourceLocation, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BaselineSourceLocation JSON: %w", err)
+	}
+	if err := validateBaselineSourceLocationJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BaselineSourceLocation JSON: %w", err)
+	}
+	var body *jsonBaselineSourceLocationTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BaselineSourceLocation JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BaselineSourceLocation JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BaselineSourceLocation JSON after first value: %w", err)
+	}
+	if err := validatejsonBaselineSourceLocationTransport(body); err != nil {
+		return out, fmt.Errorf("validate BaselineSourceLocation JSON: %w", err)
+	}
+	{
+		out = &BaselineSourceLocation{
+			Line: int(*body.Line),
+			Kind: *body.Kind,
+		}
+	}
+	return out, nil
+}
+
+// EncodeBaselineTestFailure turns a service value into JSON using the field names in the Goa design.
+func EncodeBaselineTestFailure(in *BaselineTestFailure) ([]byte, error) {
+	if err := checkBaselineTestFailureValue(in); err != nil {
+		return nil, fmt.Errorf("encode BaselineTestFailure JSON: %w", err)
+	}
+	if err := validateBaselineTestFailureOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BaselineTestFailure value: %w", err)
+	}
+	var body *jsonBaselineTestFailureTransport
+	{
+		body = &jsonBaselineTestFailureTransport{
+			Package:      &in.Package,
+			Test:         &in.Test,
+			OutputCursor: in.OutputCursor,
+		}
+	}
+	if err := validatejsonBaselineTestFailureTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BaselineTestFailure JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BaselineTestFailure JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBaselineTestFailureValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBaselineTestFailureValue(in *BaselineTestFailure) error {
+	if err := checkBaselineTestFailureValue(in); err != nil {
+		return fmt.Errorf("validate BaselineTestFailure value: %w", err)
+	}
+	if err := validateBaselineTestFailureOriginal(in); err != nil {
+		return fmt.Errorf("validate BaselineTestFailure value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BaselineTestFailure")
+	}
+
+	var body *jsonBaselineTestFailureTransport
+	{
+		body = &jsonBaselineTestFailureTransport{
+			Package:      &in.Package,
+			Test:         &in.Test,
+			OutputCursor: in.OutputCursor,
+		}
+	}
+	if err := validatejsonBaselineTestFailureTransport(body); err != nil {
+		return fmt.Errorf("validate BaselineTestFailure value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBaselineTestFailure checks JSON field names from the Goa design and returns a service value.
+func DecodeBaselineTestFailure(data []byte) (out *BaselineTestFailure, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BaselineTestFailure JSON: %w", err)
+	}
+	if err := validateBaselineTestFailureJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BaselineTestFailure JSON: %w", err)
+	}
+	var body *jsonBaselineTestFailureTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BaselineTestFailure JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BaselineTestFailure JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BaselineTestFailure JSON after first value: %w", err)
+	}
+	if err := validatejsonBaselineTestFailureTransport(body); err != nil {
+		return out, fmt.Errorf("validate BaselineTestFailure JSON: %w", err)
+	}
+	{
+		out = &BaselineTestFailure{
+			Package:      *body.Package,
+			Test:         *body.Test,
+			OutputCursor: body.OutputCursor,
+		}
+	}
+	return out, nil
+}
+
+// EncodeBaselineTestFailurePage turns a service value into JSON using the field names in the Goa design.
+func EncodeBaselineTestFailurePage(in *BaselineTestFailurePage) ([]byte, error) {
+	if err := checkBaselineTestFailurePageValue(in); err != nil {
+		return nil, fmt.Errorf("encode BaselineTestFailurePage JSON: %w", err)
+	}
+	if err := validateBaselineTestFailurePageOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BaselineTestFailurePage value: %w", err)
+	}
+	var body *jsonBaselineTestFailurePageTransport
+	{
+		body = &jsonBaselineTestFailurePageTransport{
+			OpID:       &in.OpID,
+			Capture:    &in.Capture,
+			NextCursor: in.NextCursor,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		body.Failures = make([]*jsonBaselineTestFailureTransport, len(in.Failures))
+		for i, val := range in.Failures {
+			if val == nil {
+				body.Failures[i] = nil
+				continue
+			}
+			body.Failures[i] = encodeBaselineTestFailureToBaselineTestFailureTransport(val)
+		}
+	}
+	if err := validatejsonBaselineTestFailurePageTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BaselineTestFailurePage JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BaselineTestFailurePage JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBaselineTestFailurePageValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBaselineTestFailurePageValue(in *BaselineTestFailurePage) error {
+	if err := checkBaselineTestFailurePageValue(in); err != nil {
+		return fmt.Errorf("validate BaselineTestFailurePage value: %w", err)
+	}
+	if err := validateBaselineTestFailurePageOriginal(in); err != nil {
+		return fmt.Errorf("validate BaselineTestFailurePage value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BaselineTestFailurePage")
+	}
+
+	var body *jsonBaselineTestFailurePageTransport
+	{
+		body = &jsonBaselineTestFailurePageTransport{
+			OpID:       &in.OpID,
+			Capture:    &in.Capture,
+			NextCursor: in.NextCursor,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		body.Failures = make([]*jsonBaselineTestFailureTransport, len(in.Failures))
+		for i, val := range in.Failures {
+			if val == nil {
+				body.Failures[i] = nil
+				continue
+			}
+			body.Failures[i] = encodeBaselineTestFailureToBaselineTestFailureTransport(val)
+		}
+	}
+	if err := validatejsonBaselineTestFailurePageTransport(body); err != nil {
+		return fmt.Errorf("validate BaselineTestFailurePage value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBaselineTestFailurePage checks JSON field names from the Goa design and returns a service value.
+func DecodeBaselineTestFailurePage(data []byte) (out *BaselineTestFailurePage, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BaselineTestFailurePage JSON: %w", err)
+	}
+	if err := validateBaselineTestFailurePageJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BaselineTestFailurePage JSON: %w", err)
+	}
+	var body *jsonBaselineTestFailurePageTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BaselineTestFailurePage JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BaselineTestFailurePage JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BaselineTestFailurePage JSON after first value: %w", err)
+	}
+	if err := validatejsonBaselineTestFailurePageTransport(body); err != nil {
+		return out, fmt.Errorf("validate BaselineTestFailurePage JSON: %w", err)
+	}
+	{
+		out = &BaselineTestFailurePage{
+			OpID:       *body.OpID,
+			Commit:     RepositoryCommit(*body.Commit),
+			Capture:    *body.Capture,
+			NextCursor: body.NextCursor,
+		}
+		out.Failures = make([]*BaselineTestFailure, len(body.Failures))
+		for i, val := range body.Failures {
+			if val == nil {
+				out.Failures[i] = nil
+				continue
+			}
+			out.Failures[i] = decodeBaselineTestFailureTransportToBaselineTestFailure(val)
+		}
+	}
+	return out, nil
+}
+
+// EncodeBaselineTestSource turns a service value into JSON using the field names in the Goa design.
+func EncodeBaselineTestSource(in *BaselineTestSource) ([]byte, error) {
+	if err := checkBaselineTestSourceValue(in); err != nil {
+		return nil, fmt.Errorf("encode BaselineTestSource JSON: %w", err)
+	}
+	if err := validateBaselineTestSourceOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BaselineTestSource value: %w", err)
+	}
+	var body *jsonBaselineTestSourceTransport
+	{
+		body = &jsonBaselineTestSourceTransport{}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		body.Files = make([]*jsonBaselineTestSourceFileTransport, len(in.Files))
+		for i, val := range in.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = encodeBaselineTestSourceFileToBaselineTestSourceFileTransport(val)
+		}
+	}
+	if err := validatejsonBaselineTestSourceTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BaselineTestSource JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BaselineTestSource JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBaselineTestSourceValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBaselineTestSourceValue(in *BaselineTestSource) error {
+	if err := checkBaselineTestSourceValue(in); err != nil {
+		return fmt.Errorf("validate BaselineTestSource value: %w", err)
+	}
+	if err := validateBaselineTestSourceOriginal(in); err != nil {
+		return fmt.Errorf("validate BaselineTestSource value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BaselineTestSource")
+	}
+
+	var body *jsonBaselineTestSourceTransport
+	{
+		body = &jsonBaselineTestSourceTransport{}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		body.Files = make([]*jsonBaselineTestSourceFileTransport, len(in.Files))
+		for i, val := range in.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = encodeBaselineTestSourceFileToBaselineTestSourceFileTransport(val)
+		}
+	}
+	if err := validatejsonBaselineTestSourceTransport(body); err != nil {
+		return fmt.Errorf("validate BaselineTestSource value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBaselineTestSource checks JSON field names from the Goa design and returns a service value.
+func DecodeBaselineTestSource(data []byte) (out *BaselineTestSource, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BaselineTestSource JSON: %w", err)
+	}
+	if err := validateBaselineTestSourceJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BaselineTestSource JSON: %w", err)
+	}
+	var body *jsonBaselineTestSourceTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BaselineTestSource JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BaselineTestSource JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BaselineTestSource JSON after first value: %w", err)
+	}
+	if err := validatejsonBaselineTestSourceTransport(body); err != nil {
+		return out, fmt.Errorf("validate BaselineTestSource JSON: %w", err)
+	}
+	{
+		out = &BaselineTestSource{
+			Commit: RepositoryCommit(*body.Commit),
+		}
+		out.Files = make([]*BaselineTestSourceFile, len(body.Files))
+		for i, val := range body.Files {
+			if val == nil {
+				out.Files[i] = nil
+				continue
+			}
+			out.Files[i] = decodeBaselineTestSourceFileTransportToBaselineTestSourceFile(val)
+		}
+	}
+	return out, nil
+}
+
+// EncodeBaselineTestSourceFile turns a service value into JSON using the field names in the Goa design.
+func EncodeBaselineTestSourceFile(in *BaselineTestSourceFile) ([]byte, error) {
+	if err := checkBaselineTestSourceFileValue(in); err != nil {
+		return nil, fmt.Errorf("encode BaselineTestSourceFile JSON: %w", err)
+	}
+	if err := validateBaselineTestSourceFileOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BaselineTestSourceFile value: %w", err)
+	}
+	var body *jsonBaselineTestSourceFileTransport
+	{
+		body = &jsonBaselineTestSourceFileTransport{
+			Path: &in.Path,
+			Text: &in.Text,
+		}
+		body.Locations = make([]*jsonBaselineSourceLocationTransport, len(in.Locations))
+		for i, val := range in.Locations {
+			if val == nil {
+				body.Locations[i] = nil
+				continue
+			}
+			body.Locations[i] = encodeBaselineSourceLocationToBaselineSourceLocationTransport(val)
+		}
+	}
+	if err := validatejsonBaselineTestSourceFileTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BaselineTestSourceFile JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BaselineTestSourceFile JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBaselineTestSourceFileValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBaselineTestSourceFileValue(in *BaselineTestSourceFile) error {
+	if err := checkBaselineTestSourceFileValue(in); err != nil {
+		return fmt.Errorf("validate BaselineTestSourceFile value: %w", err)
+	}
+	if err := validateBaselineTestSourceFileOriginal(in); err != nil {
+		return fmt.Errorf("validate BaselineTestSourceFile value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BaselineTestSourceFile")
+	}
+
+	var body *jsonBaselineTestSourceFileTransport
+	{
+		body = &jsonBaselineTestSourceFileTransport{
+			Path: &in.Path,
+			Text: &in.Text,
+		}
+		body.Locations = make([]*jsonBaselineSourceLocationTransport, len(in.Locations))
+		for i, val := range in.Locations {
+			if val == nil {
+				body.Locations[i] = nil
+				continue
+			}
+			body.Locations[i] = encodeBaselineSourceLocationToBaselineSourceLocationTransport(val)
+		}
+	}
+	if err := validatejsonBaselineTestSourceFileTransport(body); err != nil {
+		return fmt.Errorf("validate BaselineTestSourceFile value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBaselineTestSourceFile checks JSON field names from the Goa design and returns a service value.
+func DecodeBaselineTestSourceFile(data []byte) (out *BaselineTestSourceFile, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BaselineTestSourceFile JSON: %w", err)
+	}
+	if err := validateBaselineTestSourceJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BaselineTestSourceFile JSON: %w", err)
+	}
+	var body *jsonBaselineTestSourceFileTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BaselineTestSourceFile JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BaselineTestSourceFile JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BaselineTestSourceFile JSON after first value: %w", err)
+	}
+	if err := validatejsonBaselineTestSourceFileTransport(body); err != nil {
+		return out, fmt.Errorf("validate BaselineTestSourceFile JSON: %w", err)
+	}
+	{
+		out = &BaselineTestSourceFile{
+			Path: *body.Path,
+			Text: *body.Text,
+		}
+		out.Locations = make([]*BaselineSourceLocation, len(body.Locations))
+		for i, val := range body.Locations {
+			if val == nil {
+				out.Locations[i] = nil
+				continue
+			}
+			out.Locations[i] = decodeBaselineSourceLocationTransportToBaselineSourceLocation(val)
 		}
 	}
 	return out, nil
@@ -105863,6 +106760,42 @@ func decodeBaselineCheckTransportToBaselineCheck(v *jsonBaselineCheckTransport) 
 	return res
 }
 
+func decodeBaselineSourceLocationTransportToBaselineSourceLocation(v *jsonBaselineSourceLocationTransport) *BaselineSourceLocation {
+	res := &BaselineSourceLocation{
+		Line: int(*v.Line),
+		Kind: *v.Kind,
+	}
+
+	return res
+}
+
+func decodeBaselineTestFailureTransportToBaselineTestFailure(v *jsonBaselineTestFailureTransport) *BaselineTestFailure {
+	res := &BaselineTestFailure{
+		Package:      *v.Package,
+		Test:         *v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+
+func decodeBaselineTestSourceFileTransportToBaselineTestSourceFile(v *jsonBaselineTestSourceFileTransport) *BaselineTestSourceFile {
+	res := &BaselineTestSourceFile{
+		Path: *v.Path,
+		Text: *v.Text,
+	}
+	res.Locations = make([]*BaselineSourceLocation, len(v.Locations))
+	for i, val := range v.Locations {
+		if val == nil {
+			res.Locations[i] = nil
+			continue
+		}
+		res.Locations[i] = decodeBaselineSourceLocationTransportToBaselineSourceLocation(val)
+	}
+
+	return res
+}
+
 func decodeBranchCommitTransportToBranchCommit(v *jsonBranchCommitTransport) *BranchCommit {
 	res := &BranchCommit{
 		Branch:     *v.Branch,
@@ -112464,6 +113397,43 @@ func encodeBaselineCheckToBaselineCheckTransport2(v *BaselineCheck) *jsonBaselin
 	}
 	commit := jsonRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+
+	return res
+}
+
+func encodeBaselineSourceLocationToBaselineSourceLocationTransport(v *BaselineSourceLocation) *jsonBaselineSourceLocationTransport {
+	res := &jsonBaselineSourceLocationTransport{
+		Kind: &v.Kind,
+	}
+	line := baselineSourceLocationIntTransport(v.Line)
+	res.Line = &line
+
+	return res
+}
+
+func encodeBaselineTestFailureToBaselineTestFailureTransport(v *BaselineTestFailure) *jsonBaselineTestFailureTransport {
+	res := &jsonBaselineTestFailureTransport{
+		Package:      &v.Package,
+		Test:         &v.Test,
+		OutputCursor: v.OutputCursor,
+	}
+
+	return res
+}
+
+func encodeBaselineTestSourceFileToBaselineTestSourceFileTransport(v *BaselineTestSourceFile) *jsonBaselineTestSourceFileTransport {
+	res := &jsonBaselineTestSourceFileTransport{
+		Path: &v.Path,
+		Text: &v.Text,
+	}
+	res.Locations = make([]*jsonBaselineSourceLocationTransport, len(v.Locations))
+	for i, val := range v.Locations {
+		if val == nil {
+			res.Locations[i] = nil
+			continue
+		}
+		res.Locations[i] = encodeBaselineSourceLocationToBaselineSourceLocationTransport(val)
+	}
 
 	return res
 }
@@ -125478,6 +126448,347 @@ func validateAutoVerifyFailureJSONValue(path string, value any, description stri
 				"failed_at",
 				"reason",
 			})
+		}
+	}
+	return nil
+}
+
+// validateBaselineSourceLocationJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBaselineSourceLocationJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "kind":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How Highbay found this line for the selected test.",
+			); err != nil {
+				return err
+			}
+		case "line":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "One-based physical line in the file returned with this location.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"kind",
+				"line",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBaselineTestFailureJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBaselineTestFailureJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "output_cursor":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.",
+			); err != nil {
+				return err
+			}
+		case "package":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Go import path of the package that ran the test.",
+			); err != nil {
+				return err
+			}
+		case "test":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Full Go test name, including any subtest.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"output_cursor",
+				"package",
+				"test",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBaselineTestFailurePageJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBaselineTestFailurePageJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "capture":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the named failure report is complete, partial, or unavailable for this check.",
+			); err != nil {
+				return err
+			}
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Commit from which the original check copied the selected module.",
+			); err != nil {
+				return err
+			}
+		case "failures":
+			if err := validateBaselineTestFailurePageJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Named failures recorded on this page. A package or setup failure may have no named failed tests.",
+			); err != nil {
+				return err
+			}
+		case "next_cursor":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Continuation of this check's failure list, absent on its last page.",
+			); err != nil {
+				return err
+			}
+		case "op_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the original starting check.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"capture",
+				"commit",
+				"failures",
+				"next_cursor",
+				"op_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBaselineTestFailurePageJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBaselineTestFailurePageJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateBaselineTestFailureJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBaselineTestSourceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBaselineTestSourceJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The commit the starting check read.",
+			); err != nil {
+				return err
+			}
+		case "files":
+			if err := validateBaselineTestSourceJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Files in that commit with a supported location, starting with the reported failure when available.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"files",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBaselineTestSourceJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBaselineTestSourceJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateBaselineTestSourceJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBaselineTestSourceJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBaselineTestSourceJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "locations":
+			if err := validateBaselineTestSourceJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Verified physical lines to mark in this file.",
+			); err != nil {
+				return err
+			}
+		case "path":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Path of the file relative to the module that the baseline checked.",
+			); err != nil {
+				return err
+			}
+		case "text":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact UTF-8 contents of the file at the tested commit.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"locations",
+				"path",
+				"text",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBaselineTestSourceJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBaselineTestSourceJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateBaselineSourceLocationJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -160101,6 +161412,199 @@ func checkBaselineCheckValue(in *BaselineCheck) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkArchitectBriefBaselineCheckValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBaselineSourceLocationValue checks text and cycles before conversion.
+func checkBaselineSourceLocationValue(in *BaselineSourceLocation) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBaselineSourceLocationBaselineSourceLocationValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBaselineSourceLocationBaselineSourceLocationValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBaselineSourceLocationBaselineSourceLocationValue(in *BaselineSourceLocation, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Kind)) {
+			return generatedJSONChildPath("", "kind", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkBaselineTestFailureValue checks text and cycles before conversion.
+func checkBaselineTestFailureValue(in *BaselineTestFailure) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBaselineTestFailureBaselineTestFailureValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBaselineTestFailureBaselineTestFailureValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBaselineTestFailureBaselineTestFailureValue(in *BaselineTestFailure, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Package)) {
+			return generatedJSONChildPath("", "package", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Test)) {
+			return generatedJSONChildPath("", "test", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.OutputCursor != nil {
+			if !utf8.ValidString(string(*in.OutputCursor)) {
+				return generatedJSONChildPath("", "output_cursor", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkBaselineTestFailurePageValue checks text and cycles before conversion.
+func checkBaselineTestFailurePageValue(in *BaselineTestFailurePage) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBaselineTestFailurePageBaselineTestFailurePageValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBaselineTestFailurePageBaselineTestFailurePageValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBaselineTestFailurePageBaselineTestFailurePageValue(in *BaselineTestFailurePage, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.OpID)) {
+			return generatedJSONChildPath("", "op_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Capture)) {
+			return generatedJSONChildPath("", "capture", false), fmt.Errorf("invalid UTF-8")
+		}
+		for index1, item1 := range in.Failures {
+			_ = index1
+			_ = item1
+			if suffix, err := checkBaselineTestFailureBaselineTestFailureValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "failures", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		if in.NextCursor != nil {
+			if !utf8.ValidString(string(*in.NextCursor)) {
+				return generatedJSONChildPath("", "next_cursor", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkBaselineTestSourceValue checks text and cycles before conversion.
+func checkBaselineTestSourceValue(in *BaselineTestSource) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBaselineTestSourceBaselineTestSourceValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBaselineTestSourceBaselineTestSourceValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBaselineTestSourceBaselineTestSourceValue(in *BaselineTestSource, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+		for index1, item1 := range in.Files {
+			_ = index1
+			_ = item1
+			if suffix, err := checkBaselineTestSourceBaselineTestSourceFileValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "files", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkBaselineTestSourceBaselineTestSourceFileValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBaselineTestSourceBaselineTestSourceFileValue(in *BaselineTestSourceFile, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Path)) {
+			return generatedJSONChildPath("", "path", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Text)) {
+			return generatedJSONChildPath("", "text", false), fmt.Errorf("invalid UTF-8")
+		}
+		for index1, item1 := range in.Locations {
+			_ = index1
+			_ = item1
+			if suffix, err := checkBaselineSourceLocationBaselineSourceLocationValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "locations", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkBaselineTestSourceFileValue checks text and cycles before conversion.
+func checkBaselineTestSourceFileValue(in *BaselineTestSourceFile) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBaselineTestSourceBaselineTestSourceFileValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

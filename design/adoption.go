@@ -338,6 +338,7 @@ func adoptionMethods() {
 			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
+	baselineTestFailureMethods()
 	Method("list_service_import_files", func() {
 		Description("List the files that the service source findings of the current passing baseline check name, grouped by rule family, one bounded page at a time. The project owner opens one with get_service_import_file.")
 		Payload(func() {

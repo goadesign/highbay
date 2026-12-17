@@ -114,6 +114,36 @@ export interface BaselineCheck {
   state: "running" | "passed" | "tests_failed" | "setup_failed" | "interrupted";
 }
 
+export interface BaselineSourceLocation {
+  kind: "reported_failure" | "test_declaration" | "both";
+  line: number;
+}
+
+export interface BaselineTestFailure {
+  output_cursor?: string;
+  package: string;
+  test: string;
+}
+
+export interface BaselineTestFailurePage {
+  capture: "complete" | "partial" | "unavailable";
+  commit: string;
+  failures: BaselineTestFailure[];
+  next_cursor?: string;
+  op_id: string;
+}
+
+export interface BaselineTestSource {
+  commit: string;
+  files: BaselineTestSourceFile[];
+}
+
+export interface BaselineTestSourceFile {
+  locations: BaselineSourceLocation[];
+  path: string;
+  text: string;
+}
+
 export interface BranchCommit {
   branch: string;
   head_commit: string;
@@ -2153,6 +2183,17 @@ export type GetWorkspaceRequest = Record<string, never>;
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
+export interface GetBaselineTestFailuresRequest {
+  "op_id": string;
+  "cursor"?: string;
+}
+
+export interface GetBaselineTestSourceRequest {
+  "package": string;
+  "test": string;
+  "op_id": string;
+}
+
 export interface ListServiceImportFilesRequest {
   "op_id": string;
   "commit": string;
@@ -2397,6 +2438,8 @@ export interface Operations {
   apply_update: { request: ApplyUpdateRequest; result: ApplyUpdateResult; failure: ServerError };
   get_workspace: { request: GetWorkspaceRequest; result: WorkspaceOverview; failure: ServerError };
   run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
+  get_baseline_test_failures: { request: GetBaselineTestFailuresRequest; result: BaselineTestFailurePage; failure: ServerError };
+  get_baseline_test_source: { request: GetBaselineTestSourceRequest; result: BaselineTestSource; failure: ServerError };
   list_service_import_files: { request: ListServiceImportFilesRequest; result: ServiceImportFilePage; failure: ServerError };
   get_service_import_file: { request: GetServiceImportFileRequest; result: ServiceImportFile; failure: ServerError };
   start_repository_brief: { request: StartRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
@@ -2541,6 +2584,23 @@ function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
   return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
+}
+
+function encodeGetBaselineTestFailures(request: GetBaselineTestFailuresRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  if (request.cursor !== undefined) {
+    query.set("cursor", String(request.cursor));
+  }
+  const search = query.toString();
+  return { path: "/workspace/adoption/baseline/" + encodeURIComponent(String(request.op_id)) + "/failures" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetBaselineTestSource(request: GetBaselineTestSourceRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("package", String(request.package));
+  query.set("test", String(request.test));
+  const search = query.toString();
+  return { path: "/workspace/adoption/baseline/" + encodeURIComponent(String(request.op_id)) + "/test-source" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeListServiceImportFiles(request: ListServiceImportFilesRequest): EncodedRequest {
@@ -2958,6 +3018,14 @@ function decodeRunBaselineCheckFailure(_status: number, value: unknown): value i
   return isServerError(value);
 }
 
+function decodeGetBaselineTestFailuresFailure(_status: number, value: unknown): value is Operations["get_baseline_test_failures"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetBaselineTestSourceFailure(_status: number, value: unknown): value is Operations["get_baseline_test_source"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeListServiceImportFilesFailure(_status: number, value: unknown): value is Operations["list_service_import_files"]["failure"] {
   return isServerError(value);
 }
@@ -3272,6 +3340,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode: isApplyUpdateResult, decodeFailure: decodeApplyUpdateFailure },
   get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
   run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
+  get_baseline_test_failures: { method: "GET", success: 200, encode: encodeGetBaselineTestFailures, decode: isBaselineTestFailurePage, decodeFailure: decodeGetBaselineTestFailuresFailure },
+  get_baseline_test_source: { method: "GET", success: 200, encode: encodeGetBaselineTestSource, decode: isBaselineTestSource, decodeFailure: decodeGetBaselineTestSourceFailure },
   list_service_import_files: { method: "GET", success: 200, encode: encodeListServiceImportFiles, decode: isServiceImportFilePage, decodeFailure: decodeListServiceImportFilesFailure },
   get_service_import_file: { method: "GET", success: 200, encode: encodeGetServiceImportFile, decode: isServiceImportFile, decodeFailure: decodeGetServiceImportFileFailure },
   start_repository_brief: { method: "POST", success: 202, encode: encodeStartRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartRepositoryBriefFailure },
@@ -3853,6 +3923,124 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "setup_failed",
           "interrupted"
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "BaselineSourceLocation": {
+    "type": "object",
+    "required": [
+      "line",
+      "kind"
+    ],
+    "properties": {
+      "kind": {
+        "type": "string",
+        "enum": [
+          "reported_failure",
+          "test_declaration",
+          "both"
+        ]
+      },
+      "line": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false
+  },
+  "BaselineTestFailure": {
+    "type": "object",
+    "required": [
+      "package",
+      "test"
+    ],
+    "properties": {
+      "output_cursor": {
+        "type": "string"
+      },
+      "package": {
+        "type": "string"
+      },
+      "test": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BaselineTestFailurePage": {
+    "type": "object",
+    "required": [
+      "op_id",
+      "commit",
+      "capture",
+      "failures"
+    ],
+    "properties": {
+      "capture": {
+        "type": "string",
+        "enum": [
+          "complete",
+          "partial",
+          "unavailable"
+        ]
+      },
+      "commit": {
+        "type": "string"
+      },
+      "failures": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BaselineTestFailure"
+        }
+      },
+      "next_cursor": {
+        "type": "string"
+      },
+      "op_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BaselineTestSource": {
+    "type": "object",
+    "required": [
+      "commit",
+      "files"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "files": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BaselineTestSourceFile"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "BaselineTestSourceFile": {
+    "type": "object",
+    "required": [
+      "path",
+      "text",
+      "locations"
+    ],
+    "properties": {
+      "locations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BaselineSourceLocation"
+        }
+      },
+      "path": {
+        "type": "string"
+      },
+      "text": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -16020,6 +16208,16 @@ export function isApplyUpdateResult(value: unknown): value is ApplyUpdateResult 
 // isBaselineCheck validates a parsed answer against the generated BaselineCheck schema.
 export function isBaselineCheck(value: unknown): value is BaselineCheck {
   return matchesSchema(value, { $ref: "#/$defs/BaselineCheck" });
+}
+
+// isBaselineTestFailurePage validates a parsed answer against the generated BaselineTestFailurePage schema.
+export function isBaselineTestFailurePage(value: unknown): value is BaselineTestFailurePage {
+  return matchesSchema(value, { $ref: "#/$defs/BaselineTestFailurePage" });
+}
+
+// isBaselineTestSource validates a parsed answer against the generated BaselineTestSource schema.
+export function isBaselineTestSource(value: unknown): value is BaselineTestSource {
+  return matchesSchema(value, { $ref: "#/$defs/BaselineTestSource" });
 }
 
 // isBriefSubmissionRecord validates a parsed answer against the generated BriefSubmissionRecord schema.

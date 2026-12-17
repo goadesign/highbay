@@ -176,6 +176,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	assert.Len(t, rawResources, 2)
 	// The MCP tool catalog excludes the project's HTTP-only operations.
 	httpOnly := []string{"get_workspace", "wait_for_changes", "run_baseline_check",
+		"get_baseline_test_failures", "get_baseline_test_source",
 		"start_repository_brief", "start_saved_repository_brief", "drop_build", "get_model_connection",
 		"start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff",
 		"get_test_repair_file", "list_service_import_files", "get_service_import_file",
