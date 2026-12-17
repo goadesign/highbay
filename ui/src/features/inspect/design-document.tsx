@@ -7,7 +7,10 @@ import { tabHasContent } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type { Transport } from "../../transport";
-import { Button, Icon, Select, SplitPane, Textarea, TextInput, WorkspaceLink, createDesignMarkdownResolvers, renderMessageMarkdown, type SelectOption } from "../../ui";
+import {
+  Button, Icon, Select, SplitPane, Textarea, TextInput, WorkspaceLink, createDesignMarkdownResolvers, headingIDs,
+  renderMessageMarkdown, type SelectOption,
+} from "../../ui";
 import type { StudioFlow, StudioSnapshot } from "../../types";
 import { DesignParagraph, type DocumentReference } from "./design-paragraph";
 
@@ -168,10 +171,9 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
 
   let currentH2: string | undefined;
   let currentH3: string | undefined;
+  const nextHeadingID = headingIDs();
   const renderDocHeading = (label: string, level: number, key: string, content: React.ReactNode, partStart: number, offset: number) => {
-    const base = headingID(label);
-    let id = base;
-    for (let suffix = 1; headings.some((heading) => heading.id === id); suffix++) id = `${base}-${suffix}`;
+    const id = nextHeadingID(label);
     let parentLabel: string | undefined;
     if (level <= 1) {
       currentH2 = undefined;
@@ -756,11 +758,6 @@ function documentReferences(snapshot: StudioSnapshot, from: string): DocumentRef
     add(documentTitle(file), "document", `[${documentTitle(file)}](${href})`);
   }
   return references;
-}
-
-// headingID follows Markdown's visible words when creating a section label.
-function headingID(heading: string): string {
-  return heading.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").toLowerCase().trim().replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, "").replace(/\s+/g, "-");
 }
 
 function sectionID(section: string): string {
