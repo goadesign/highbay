@@ -143,8 +143,11 @@ observed repository class, module path, commit, and any readiness findings:
   Highbay fix tests first** to start a dedicated repair worker in an isolated
   branch and worktree without touching your checkout. Discover opens **Agents**
   on desktop when it sees the repair worker. Closing the panel saves your
-  preference. On a phone, select **Agents** to see the worker. The repair may change
-  only the selected module. It can use a nested module with its own `go.mod`,
+  preference. On a phone, select **Agents** to see the worker. Select **Queue
+  request** while the repair runs to keep your words and files. If that commit
+  passes its tests, Highbay continues preparing the design or migration you chose.
+  The repair may change only the
+  selected module. It can use a nested module with its own `go.mod`,
   such as a local `replace` target, but not change it, because the selected
   module's tests never run that module's tests. When the repair worker
   checks a candidate commit, Highbay runs the candidate's own tests and then
@@ -152,8 +155,11 @@ observed repository class, module path, commit, and any readiness findings:
   production code. Discover shows the diff, both test results, and any changed
   tests, fixtures, or module manifests separately so you can review and approve
   a fast-forward merge onto your local branch (requiring explicit confirmation
-  whenever tests or fixtures changed or original tests did not pass) or discard
-  the repair without changing your branch.
+  whenever tests or fixtures changed or original tests did not pass). After
+  merging, Discover returns to your saved request. It keeps the original test
+  output accessible if those tests did not pass against the fix. Select
+  **Start designing** when the request is ready. Discarding the repair removes
+  its separate working copy and keeps the request saved.
   If a repair check stops during testing, Discover shows the package failures
   Go confirmed and keeps the saved output. Approval stays unavailable until
   both checks finish.

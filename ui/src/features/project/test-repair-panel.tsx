@@ -18,6 +18,7 @@ export interface RepairAttentionTerminal {
 
 export interface TestRepairPanelProps {
   repair: TestRepair;
+  underway?: boolean;
   disabled: boolean;
   pending: "start" | "approve" | "discard" | null;
   error: string | null;
@@ -128,6 +129,7 @@ export function RepairCheckCard({
 // verdicts, and server-gated owner approval controls for one baseline repair.
 export function TestRepairPanel({
   repair,
+  underway = false,
   disabled,
   pending,
   error,
@@ -168,9 +170,10 @@ export function TestRepairPanel({
   const checkingCandidate = candidate?.candidate_check.state === "running";
   const canOpenDiff = candidate !== undefined && !checkingCandidate &&
     candidate.design_check?.state !== "failed";
+  const baseline = underway && repair.reason.type === "failed_baseline" ? repair.reason.value : undefined;
   const showTopResume = !canApproveNow && showResume;
   const showTopDiscard = !canApproveNow && showDiscard;
-  const showTopActions = showTopResume || canOpenDiff || showTopDiscard;
+  const showTopActions = baseline !== undefined || showTopResume || canOpenDiff || showTopDiscard;
   const totalChangedFiles = candidate?.changed_files.length ?? 0;
 
   return (
@@ -180,22 +183,29 @@ export function TestRepairPanel({
       data-state={repair.state}
       aria-labelledby={headingID}
     >
-      <header className="adoption-head">
-        <div className="adoption-title">
-          <h2 id={headingID}>{dependencyUpdate ? "Dependency update" : "Baseline test repair"}</h2>
-          <div className="adoption-meta">
-            <span>Branch <code>{repair.target_branch}</code></span>
-            {baseShort === undefined ? null : <span>Base <code>{baseShort}</code></span>}
-            {candidateShort === undefined ? null : <span>Candidate <code>{candidateShort}</code></span>}
-            {totalChangedFiles > 0 ? (
-              <span>{totalChangedFiles === 1 ? "1 changed file" : `${totalChangedFiles} changed files`}</span>
-            ) : null}
+      {baseline === undefined ? (
+        <header className="adoption-head">
+          <div className="adoption-title">
+            <h2 id={headingID}>{dependencyUpdate ? "Dependency update" : "Baseline test repair"}</h2>
+            <div className="adoption-meta">
+              <span>Branch <code>{repair.target_branch}</code></span>
+              {baseShort === undefined ? null : <span>Base <code>{baseShort}</code></span>}
+              {candidateShort === undefined ? null : <span>Candidate <code>{candidateShort}</code></span>}
+              {totalChangedFiles > 0 ? (
+                <span>{totalChangedFiles === 1 ? "1 changed file" : `${totalChangedFiles} changed files`}</span>
+              ) : null}
+            </div>
           </div>
-        </div>
-        <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>
-      </header>
+          <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>
+        </header>
+      ) : (
+        <h2 id={headingID}>{baseline.module_path === "." ? "Failing baseline tests"
+          : <>Failing tests in <code>{baseline.module_path}</code></>}</h2>
+      )}
 
-      <p className="repair-copy">{status.detail}</p>
+      {baseline === undefined ? <p className="repair-copy">{status.detail}</p> : (
+        <p className="repair-copy">Highbay works in a separate copy. Changes reach <code>{repair.target_branch}</code> only if you approve the fix.</p>
+      )}
 
       {showUnavailableReason && repair.approval.type === "unavailable" ? (
         <Alert variant="warning">
@@ -221,6 +231,11 @@ export function TestRepairPanel({
 
       {showTopActions ? (
         <div className="adoption-actions">
+          {baseline === undefined ? null : (
+            <Button variant="secondary" disabled={disabled} onClick={() => onOpenOutput(baseline.op_id, "Baseline test output")}>
+              View test output
+            </Button>
+          )}
           {showTopResume ? (
             <Button
               variant="secondary"

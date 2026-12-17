@@ -16,6 +16,7 @@ import { ProjectTabsHeader } from "./features/project/project-view";
 import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
 import { selectStageActivity } from "./workspace-stage-activity";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
+import { baselineRepairUnderway } from "./domain/test-repair";
 import type { AgentChoices } from "./domain/launch-choices";
 import {
   addressFromURL, changeRevisionKey, createReviewOpenState, workspaceURL,
@@ -690,7 +691,8 @@ function openWorkspace(
     );
     const verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null;
     const hasCurrentDesign = workspace.has_current_design;
-    const composer = brief.renderComposer(disabled, adoption.state.output.opID);
+    const composer = brief.renderComposer(disabled, adoption.state.output.opID,
+      baselineRepairUnderway(workspace.test_repair, workspace.adoption) !== undefined);
     const missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles);
     const {
       agreementRow, included, waitingAgreements, preparingAgreements, setAsideAgreements,

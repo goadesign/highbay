@@ -37,6 +37,9 @@ code {
   border-radius: 4px;
   overflow-wrap: anywhere;
 }
+h1 code {
+  font-size: inherit;
+}
 pre {
   background: var(--surface-2);
   padding: 0.65rem 0.85rem;

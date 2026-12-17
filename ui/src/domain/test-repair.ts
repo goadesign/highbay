@@ -40,6 +40,26 @@ export function isActiveTestRepair(repair: TestRepair | undefined): repair is Te
   return repair !== undefined && repair.state !== "merged" && repair.state !== "discarded";
 }
 
+// baselineRepairUnderway identifies the repair that is still fixing this checkout's failed tests.
+export function baselineRepairUnderway(
+  repair: TestRepair | undefined, adoption: WorkspaceAdoption | undefined,
+): TestRepair | undefined {
+  return repair?.reason.type === "failed_baseline" && adoption?.next_action === "fix_tests" &&
+    repair.base_commit === adoption.repository.commit &&
+    repair.worker_action === "none" && repair.message === undefined &&
+    (repair.state === "preparing" || repair.state === "working" || repair.state === "checking") ? repair : undefined;
+}
+
+// settledRepairForRequest matches the saved request's starting revision and the current checkout.
+export function settledRepairForRequest(
+  repair: TestRepair | undefined, currentCommit: string | undefined, savedCommit: string | undefined,
+): TestRepair | undefined {
+  if (repair === undefined || savedCommit !== repair.base_commit || currentCommit === undefined) return undefined;
+  if (repair.state === "merged" && currentCommit === repair.candidate?.commit) return repair;
+  if (repair.state === "discarded" && currentCommit === repair.base_commit) return repair;
+  return undefined;
+}
+
 // canStartTestRepair reports whether Discover should offer starting a new
 // baseline test repair against the current failed commit.
 export function canStartTestRepair(

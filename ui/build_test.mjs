@@ -1796,9 +1796,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     return module.exports;
   };
   const {
-    canStartTestRepair, isActiveTestRepair, partitionRepairFiles,
+    baselineRepairUnderway, canStartTestRepair, isActiveTestRepair, partitionRepairFiles,
     repairConfirmationKey, repairHeadingForBrief, repairRowLabel,
-    requiresDeliberateRepairConfirmation,
+    requiresDeliberateRepairConfirmation, settledRepairForRequest,
   } = bundleModule("src/domain/test-repair.ts");
   const { deliveryRowLabel } = bundleModule("src/domain/adoption.ts");
   const { createAdoptionController } = bundleModule("src/workspace-adoption-controller.ts");
@@ -1865,6 +1865,17 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(canStartTestRepair(failedAdoption, undefined), true);
   assert.equal(canStartTestRepair(failedAdoption, readyRepair), false);
   assert.equal(canStartTestRepair(failedAdoption, { ...readyRepair, state: "discarded" }), true);
+
+  const workingRepair = { ...readyRepair, state: "working" };
+  assert.equal(baselineRepairUnderway(workingRepair, failedAdoption), workingRepair);
+  assert.equal(baselineRepairUnderway(readyRepair, failedAdoption), undefined, "review keeps its own actions");
+  assert.equal(baselineRepairUnderway({ ...workingRepair, worker_action: "resume" }, failedAdoption), undefined);
+  const mergedRepair = { ...readyRepair, state: "merged", candidate: pureProdCandidate };
+  const discardedRepair = { ...readyRepair, state: "discarded" };
+  assert.equal(settledRepairForRequest(mergedRepair, candCommitA, baseCommit), mergedRepair);
+  assert.equal(settledRepairForRequest(mergedRepair, candCommitB, baseCommit), undefined, "a later checkout has its own result");
+  assert.equal(settledRepairForRequest(mergedRepair, candCommitA, candCommitB), undefined, "another request keeps its own status");
+  assert.equal(settledRepairForRequest(discardedRepair, baseCommit, baseCommit), discardedRepair);
 
   const grouped = partitionRepairFiles(editedTestsCandidate.changed_files);
   assert.equal(grouped.production.length, 1);

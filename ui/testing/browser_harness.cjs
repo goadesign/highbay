@@ -2824,13 +2824,58 @@ async function runTestRepairScenario(dt, input, facts) {
 
   await evaluate(tab,
     `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Have Highbay fix tests first')?.click(), true`);
-  const workingShown = await until(tab,
-    `Boolean(document.querySelector('.repair-card')?.textContent.includes('Fixing tests'))`);
+  const fixing = `document.querySelector('main h1')?.textContent === 'Highbay is fixing the failing tests' &&
+    Boolean(document.querySelector('.repair-card[data-state=working]'))`;
+  const workingShown = await until(tab, fixing);
   if (workingShown.timed_out) {
     throw new Error("Repair did not reach Fixing tests state: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
   await checkRepairActivity(tab, input.capture_directory);
+  const strategiesVisible = await evaluate(tab,
+    "Boolean(document.querySelector('main [data-brief-form] .adoption-strategy-options'))");
+  if (!strategiesVisible) throw new Error("Queueing during repair hid the request's strategy choice");
+  await captureBriefScreens(tab, input.capture_directory, "repair-underway-draft");
+  await setViewport(tab, 1440, 900);
+
+  // Save a request while repair owns the failing baseline. Reopen the same
+  // request, discard that attempt, then start another repair from its saved page.
+  const words = "Show the exact total for each order before checkout. Preserve each order's tax rounding.";
+  const savedWords = `Boolean(document.querySelector('[aria-label="Submitted request"]')?.textContent.includes(${JSON.stringify(words)}))`;
+  await evaluate(tab, `(() => {
+    const form = document.querySelector('main [data-brief-form]');
+    const field = form.querySelector('textarea[name="brief"]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, ${JSON.stringify(words)});
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  const save = `Array.from(document.querySelectorAll('main [data-brief-form] button')).find((button) =>
+    button.textContent.trim() === 'Queue request' && !button.disabled)`;
+  if ((await until(tab, `Boolean(${save})`)).timed_out) throw new Error("Repair did not offer Queue request");
+  await evaluate(tab, `(${save}).click()`);
+  const saved = `(${fixing}) && (${savedWords}) && !document.querySelector('main [data-brief-form]')`;
+  if ((await until(tab, `(${saved}) && document.activeElement?.id === 'highbay-saved-repair-request'`)).timed_out) {
+    throw new Error("Saving during repair did not focus the read-only request: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+  const savedAddress = await evaluate(tab, "location.href");
+  await reload(tab);
+  if ((await until(tab, saved)).timed_out) throw new Error("Reloading lost the saved request or its repair");
+  await captureBriefScreens(tab, input.capture_directory, "repair-underway-saved");
+  await setViewport(tab, 1440, 900);
+
+  await evaluate(tab, `Array.from(document.querySelectorAll('.repair-card button'))
+    .find((button) => button.textContent.trim() === 'Discard repair')?.click()`);
+  const discarded = `document.querySelector('main h1')?.textContent === 'Test repair discarded' && (${savedWords})`;
+  if ((await until(tab, discarded)).timed_out) {
+    throw new Error("Discard did not return to the saved request: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+  await reload(tab);
+  if ((await until(tab, discarded)).timed_out) throw new Error("Reloading lost the discarded repair outcome");
+  await captureBriefScreens(tab, input.capture_directory, "repair-discarded-saved");
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
+    .find((button) => button.textContent.trim() === 'Have Highbay fix tests first')?.click()`);
+  if ((await until(tab, saved)).timed_out) throw new Error("A new repair did not keep the same saved request");
 
   // Trigger the real isolated worker credential to edit, commit, and call check_test_repair.
   const workerResp = await fetch(input.origin + "/__test/worker-submit-repair", { method: "POST" });
@@ -2934,6 +2979,16 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("Approving repair did not settle and show Passed baseline: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
+  await reload(tab);
+  const merged = `location.href === ${JSON.stringify(savedAddress)} && (${savedWords}) &&
+    document.querySelector('main h1')?.textContent === 'Merged into main. Back to your request.' &&
+    Boolean(document.querySelector('main [data-kind=original][data-state=build_failed]')) &&
+    Array.from(document.querySelectorAll('main button')).some((button) => button.textContent.trim() === 'Start designing')`;
+  if ((await until(tab, merged)).timed_out) {
+    throw new Error("Merging did not reopen the saved request with the original test result: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+  await captureBriefScreens(tab, input.capture_directory, "repair-merged-with-divergence");
 
   const violations = await evaluate(tab, `window.__highbayViolations.slice()`);
   facts.test_repair = {

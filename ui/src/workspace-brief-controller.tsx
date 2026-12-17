@@ -1,5 +1,6 @@
 // Brief draft persistence, recovery, submission, and composer rendering for /views.
 import React from "react";
+import { flushSync } from "react-dom";
 import { draftKey } from "./browser-storage";
 import { type BriefDraft, briefSubmission, clearBriefDraft, newBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
@@ -95,7 +96,14 @@ export function createBriefController(host: BriefControllerHost) {
             : "Request saved. Highbay checks this commit before notifying the Architect."
           : "Request saved.",
     );
-    host.onBriefAccepted(brief);
+    if (adoption?.next_action !== "fix_tests") {
+      host.onBriefAccepted(brief);
+      return;
+    }
+    // The saved request must be mounted before moving focus out of its composer.
+    flushSync(() => host.onBriefAccepted(brief));
+    const heading = document.getElementById("highbay-saved-repair-request");
+    if (heading?.dataset.changeId === brief.change_id) heading.focus();
   }
 
   function launchPlan() {
@@ -249,7 +257,7 @@ export function createBriefController(host: BriefControllerHost) {
     void host.refresh();
   }
 
-  function renderComposer(disabled: boolean, openOutputID: string | null): React.ReactElement {
+  function renderComposer(disabled: boolean, openOutputID: string | null, savingForRepair = false): React.ReactElement {
     const saving = action !== null;
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
@@ -273,7 +281,9 @@ export function createBriefController(host: BriefControllerHost) {
       ? adoption?.next_action === "resolve_findings"
         ? "Resolve the repository blocker above, then select Check again to start."
         : undefined
-      : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== undefined
+      : unavailableChoice ?? (savingForRepair
+        ? `If this commit passes its tests, Highbay continues preparing ${selectedStrategy === "migrate_first" ? "the migration" : "the design"} automatically.`
+        : canStartRepositoryBrief(adoption) && repoCommitShort !== undefined
         ? selectedStrategy === "migrate_first"
           ? adoption?.next_action === "fix_tests"
             ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it."
@@ -293,7 +303,8 @@ export function createBriefController(host: BriefControllerHost) {
         saving={saving}
         disabled={disabled || (!state.draft.attempted && (launch.unavailableRole !== undefined || blocked || reviewPermissions))}
         architect={architect}
-        submitLabel={selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
+        savingForRepair={savingForRepair}
+        submitLabel={savingForRepair ? "Queue request" : selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
         startNotice={startNotice}
         submitHint={submitHint}
         reviewActions={review === undefined ? undefined : (inactive) => (

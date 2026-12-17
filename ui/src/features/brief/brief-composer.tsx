@@ -13,6 +13,7 @@ interface BriefComposerProps {
   architect: string | undefined;
   strategySelector?: React.ReactNode;
   serviceSelector?: React.ReactNode;
+  savingForRepair?: boolean;
   submitLabel?: string;
   startNotice?: string;
   submitHint?: string;
@@ -26,7 +27,7 @@ interface BriefComposerProps {
 // BriefComposer uses the same form for the first request and a later addition or change.
 export function BriefComposer({
   draft, files, saving, disabled, message, architect, strategySelector, serviceSelector, reviewActions,
-  submitLabel = "Start designing", startNotice, submitHint, launchOptions, onWords, onFiles, onSubmit,
+  savingForRepair = false, submitLabel = "Start designing", startNotice, submitHint, launchOptions, onWords, onFiles, onSubmit,
 }: BriefComposerProps) {
   const field = useId();
   const noticeID = startNotice === undefined ? undefined : field + "-start";
@@ -50,7 +51,8 @@ export function BriefComposer({
       event.preventDefault();
       if (canSubmitDirectly) onSubmit();
     }}>
-      <h1><label htmlFor={field}>What do you want to build?</label></h1>
+      {savingForRepair ? <h2><label htmlFor={field}>Your request</label></h2>
+        : <h1><label htmlFor={field}>What do you want to build?</label></h1>}
       <div className="brief-field" onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
@@ -108,7 +110,7 @@ export function BriefComposer({
         </Button>
         {reviewActions === undefined ? (
           <Button type="submit" variant="primary" disabled={!canSubmit} aria-describedby={noticeID}>
-            {saving ? "Starting…" : pending ? "Check saved request" : submitLabel}
+            {saving ? savingForRepair ? "Saving…" : "Starting…" : pending ? "Check saved request" : submitLabel}
           </Button>
         ) : null}
       </div>
