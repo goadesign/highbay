@@ -136,14 +136,9 @@ export function BriefView({
     ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : undefined;
   const original = <OriginalBrief brief={brief} stale={staleDelivery}
     repairView={underway !== undefined || settledRepair !== undefined} />;
-  const showSavedStatus = check !== undefined || heldImportReview || (canStartSaved && notice !== undefined);
-  const requestStatus = underway !== undefined ? (
-    <p className="stage-subtitle">
-      Queued for {delivery?.strategy === "migrate_first" ? "migration" : "design"} when this commit passes its tests.
-    </p>
-  ) : settledRepair?.state === "discarded" ? (
-    <p className="stage-subtitle">Your request is saved.</p>
-  ) : settledRepair?.state === "merged" ? null : architectWork ?? (showSavedStatus ? (
+  const showSavedStatus = check !== undefined || heldImportReview || (canStartSaved && notice !== undefined) ||
+    (waitingOnAdoption && adoption?.next_action === "fix_tests");
+  const requestStatus = underway !== undefined || settledRepair !== undefined ? null : architectWork ?? (showSavedStatus ? (
     <p className="stage-subtitle">Your request is saved.</p>
   ) : heldByMigration ? null :
     <p className="stage-subtitle">{read ? "The Architect read this request."
@@ -157,7 +152,9 @@ export function BriefView({
   );
 
   const heading = underway !== undefined ? "Highbay is fixing the failing tests"
-    : settledRepair?.state === "merged" ? <>Merged into <code>{settledRepair.target_branch}</code>. Back to your request.</>
+    : settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor"
+      ? `Dependency update merged into ${settledRepair.target_branch}`
+      : `Fix merged into ${settledRepair.target_branch}`
     : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor"
       ? "Dependency update discarded" : "Test repair discarded"
     : check !== undefined ? adoptionReadinessBadge(check).label

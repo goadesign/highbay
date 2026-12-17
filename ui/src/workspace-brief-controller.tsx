@@ -89,12 +89,11 @@ export function createBriefController(host: BriefControllerHost) {
     state.draftMessage = null;
     const adoption = host.getAdoption();
     host.announceStatus(
-      brief.delivery?.strategy === "migrate_first"
+      adoption?.next_action === "fix_tests" ? "Request saved."
+        : brief.delivery?.strategy === "migrate_first"
         ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
         : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
-          ? adoption?.next_action === "fix_tests"
-            ? "Request saved — fix the failing baseline tests and commit before starting design."
-            : "Request saved. Highbay checks this commit before notifying the Architect."
+          ? "Request saved. Highbay checks this commit before notifying the Architect."
           : "Request saved.",
     );
     if (adoption?.next_action !== "fix_tests") {
@@ -270,6 +269,7 @@ export function createBriefController(host: BriefControllerHost) {
       ? currentServiceImports(adoption) : undefined;
     const showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption);
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
+    const saveOnly = adoption?.next_action === "fix_tests";
     const selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : undefined;
     const repoCommitShort = shortCommit(adoption?.repository.commit);
     const startNotice = state.draft.attempted
@@ -282,21 +282,19 @@ export function createBriefController(host: BriefControllerHost) {
       ? adoption?.next_action === "resolve_findings"
         ? "Resolve the repository blocker above, then select Check again to start."
         : undefined
-      : unavailableChoice ?? (savingForRepair
-        ? `If this commit passes its tests, Highbay continues preparing ${selectedStrategy === "migrate_first" ? "the migration" : "the design"} automatically.`
+      : unavailableChoice ?? (saveOnly
+        ? savingForRepair
+          ? "After you merge the fix, start your request here."
+          : "After you commit a fix for the failing tests, start your saved request."
         : canStartRepositoryBrief(adoption) && repoCommitShort !== undefined
-        ? selectedStrategy === "migrate_first"
-          ? adoption?.next_action === "fix_tests"
-            ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it."
-            : startNotice === undefined
+          ? selectedStrategy === "migrate_first"
+            ? startNotice === undefined
               ? `Saves your request, checks commit ${repoCommitShort}, and migrates existing behavior to the Golden Path first.`
               : undefined
-          : adoption?.next_action === "run_baseline" && startNotice === undefined
-            ? "Highbay runs your existing tests first."
-            : adoption?.next_action === "fix_tests"
-              ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit."
+            : adoption?.next_action === "run_baseline" && startNotice === undefined
+              ? "Highbay runs your existing tests first."
               : undefined
-        : undefined);
+          : undefined);
     return (
       <BriefComposer
         draft={state.draft}
@@ -305,7 +303,8 @@ export function createBriefController(host: BriefControllerHost) {
         disabled={disabled || (!state.draft.attempted && (launch.unavailableRole !== undefined || blocked || reviewPermissions))}
         architect={architect}
         savingForRepair={savingForRepair}
-        submitLabel={savingForRepair ? "Queue request" : selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
+        submitLabel={saveOnly ? "Save request" : selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
+        submittingLabel={saveOnly ? "Saving…" : "Starting…"}
         startNotice={startNotice}
         submitHint={submitHint}
         reviewActions={review === undefined ? undefined : (inactive) => (

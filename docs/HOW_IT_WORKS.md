@@ -143,9 +143,9 @@ observed repository class, module path, commit, and any readiness findings:
   Highbay fix tests first** to start a dedicated repair worker in an isolated
   branch and worktree without touching your checkout. Discover opens **Agents**
   on desktop when it sees the repair worker. Closing the panel saves your
-  preference. On a phone, select **Agents** to see the worker. Select **Queue
-  request** while the repair runs to keep your words and files. If that commit
-  passes its tests, Highbay continues preparing the design or migration you chose.
+  preference. On a phone, select **Agents** to see the worker. Select **Save
+  request** while the tests are failing or the repair is running to keep your
+  words, files, and design or migration choice.
   The repair may change only the selected module. It can use a nested module
   with its own `go.mod`,
   such as a local `replace` target, but not change it, because the selected

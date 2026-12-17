@@ -260,7 +260,7 @@ export function TestRepairPanel({
           ) : null}
           {showTopDiscard ? (
             <Button
-              variant="ghost"
+              variant="secondary"
               disabled={busy}
               onClick={() => onDiscard(repair.repair_id)}
             >
@@ -380,7 +380,7 @@ export function TestRepairPanel({
           </Button>
           {showDiscard ? (
             <Button
-              variant="ghost"
+              variant="secondary"
               disabled={busy}
               onClick={() => onDiscard(repair.repair_id)}
             >

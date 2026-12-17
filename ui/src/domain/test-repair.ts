@@ -238,8 +238,8 @@ export function repairCheckSummary(
   const subject = kind === "candidate"
     ? "Candidate tests"
     : baseShort === undefined
-      ? "Original tests and fixtures"
-      : `Unmodified tests and fixtures from commit ${baseShort}`;
+      ? "The original tests"
+      : `The original tests from commit ${baseShort}`;
   switch (check.state) {
     case "running":
       return {
@@ -253,22 +253,22 @@ export function repairCheckSummary(
         badgeLabel: "Passed",
         detail: kind === "candidate"
           ? "All tests in the candidate commit passed."
-          : `${subject} all passed unchanged against the candidate production code.`,
+          : `${subject} passed against the fix.`,
       };
     case "failed":
       return {
         badgeVariant: kind === "original" ? "warning" : "destructive",
         badgeLabel: "Tests failed",
         detail: check.message ?? (kind === "original"
-          ? `${subject} failed against the candidate production code. Review why existing expectations changed.`
+          ? `${subject} failed against the fix.`
           : "Some tests in the candidate commit still failed."),
       };
     case "build_failed":
       return {
         badgeVariant: kind === "original" ? "warning" : "destructive",
-        badgeLabel: "Does not build",
+        badgeLabel: "Build failed",
         detail: check.message ?? (kind === "original"
-          ? `${subject} do not build against the candidate production code (for example, after an exported signature change).`
+          ? `${subject} could not build against the fix.`
           : "Some packages in the candidate commit did not build."),
       };
     case "setup_failed":

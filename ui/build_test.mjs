@@ -286,6 +286,24 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.match(composer().startNotice, /Starting migration may also run committed design code/);
   assert.equal(composer().submitHint, undefined);
 
+  // Saving on a failed commit keeps the chosen strategy. The service check
+  // notice belongs to starting on a later commit, where checks can run.
+  host.getAdoption = () => ({
+    ...adoption,
+    next_action: "fix_tests",
+    baseline: { ...adoption.baseline, state: "tests_failed" },
+  });
+  assert.equal(composer().submitLabel, "Save request");
+  assert.match(composer().submitHint, /After you commit a fix/);
+  assert.equal(composer().startNotice, undefined);
+  const repairComposer = controller.renderComposer(false, true).props;
+  assert.equal(repairComposer.submitLabel, "Save request");
+  assert.equal(repairComposer.submittingLabel, "Saving…");
+  assert.match(repairComposer.submitHint, /After you merge the fix/);
+  await submit();
+  assert.equal(calls.at(-1).operation, "start_repository_brief");
+  assert.equal(calls.at(-1).payload.strategy, "migrate_first", "the saved request carries the choice the owner saw");
+
   const [draftKey] = stored.keys();
   stored.set(draftKey, JSON.stringify({ ...controller.state.draft, skipPermissions: false }));
   host.getAdoption = () => undefined;
@@ -1971,7 +1989,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(proofHtml, /Design check passed/);
   assert.match(proofHtml, /Candidate tests passed/);
   assert.match(proofHtml, /View candidate test output/);
-  assert.match(proofHtml, /Unmodified tests and fixtures from commit \w+ are running/);
+  assert.match(proofHtml, /The original tests from commit \w+ are running/);
 
   // TestRepairPanel keeps Original tests, Changed tests and fixtures, and
   // Module dependencies changed distinct, labels build failures clearly, and
@@ -12523,6 +12541,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         composer: React.createElement(BriefComposer, {
           draft: { words, attempted: false, fileNames: [] },
           files: [], saving: false, disabled: false, message: null,
+          submitLabel: "Start designing", submittingLabel: "Starting…",
           launchOptions: null, onWords: () => {}, onFiles: () => {}, onSubmit: () => {},
         }),
       })));
