@@ -1092,6 +1092,7 @@ all act for that owner.
 | [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_diff`](#get_test_repair_diff) | ✓ |  | | | | | HTTP |
+| [`get_test_repair_file`](#get_test_repair_file) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_assignment`](#get_test_repair_assignment) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
 | [`check_test_repair`](#check_test_repair) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
 | [`start_repository_brief`](#start_repository_brief) | ✓ |  | | | | | HTTP |
@@ -1374,10 +1375,27 @@ request. Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict`
 `GET /workspace/adoption/repairs/{repair_id}/diff?cursor=...`, the browser user.
 Returns one bounded `RepairDiffPage` (`candidate_commit`, `text`, optional
 `next_cursor`) of the saved diff between `base_commit` and `candidate_commit`.
-Each cursor binds `repair_id` and `candidate_commit` so a page from a replaced
-candidate is refused with `unprocessable` (`422`). Returns `not_found` (`404`)
+Each cursor binds the repair, candidate commit, and check that saved the diff.
+If a retry replaces the diff, reopen it without a cursor. A cursor from the
+earlier check returns `unprocessable` (`422`). Returns `not_found` (`404`)
 when no candidate diff exists or `unavailable` (`503`) if the complete diff is
 not yet recorded.
+
+#### `get_test_repair_file`
+
+`GET /workspace/adoption/repairs/{repair_id}/file?candidate_commit=...&path=...`
+compares one file for the project owner. Pass the full candidate commit and the
+exact module-relative path from its changed-file list. Highbay reads the starting
+and candidate Git revisions and returns `RepairFileComparison` (`200 OK`) with
+both commits, the file's classification, the kind of entry on each side, and
+either complete inline text hunks or an omission reason. For example, a deleted
+file has an `absent` candidate entry. A permission-only change has no text hunks.
+Use the saved diff for changes that exceed the inline limit.
+
+An invalid path returns `unprocessable` (`422`), an unlisted file or missing
+repair returns `not_found` (`404`), and a stale candidate returns `conflict`
+(`409`). If Highbay cannot read the recorded revisions, it returns `unavailable`
+(`503`). The saved diff can still be available in that case.
 
 #### `get_test_repair_assignment`
 
@@ -1556,7 +1574,8 @@ decision. Returns `LegacyCleanup` (`200 OK`), or `not_found` (`404`) or
 
 `GET /workspace/adoption/cleanups/{cleanup_id}/diff?cursor=...`, the browser
 user. Returns one bounded `RepairDiffPage` of the saved diff for the latest
-checked cleanup candidate; cursors bind `cleanup_id` and `candidate_commit`.
+checked cleanup candidate. Cursors bind the cleanup, candidate commit, and
+check that saved the diff. Reopen without a cursor if a retry replaces the diff.
 
 #### `get_legacy_cleanup_assignment`
 

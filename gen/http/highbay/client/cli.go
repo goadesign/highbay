@@ -2353,6 +2353,56 @@ func BuildGetTestRepairDiffPayload(highbayGetTestRepairDiffRepairID *string, hig
 	return v, nil
 }
 
+// BuildGetTestRepairFilePayload builds the payload for the highbay
+// get_test_repair_file endpoint from CLI flags.
+func BuildGetTestRepairFilePayload(highbayGetTestRepairFileRepairID *string, highbayGetTestRepairFileCandidateCommit *string, highbayGetTestRepairFilePath *string) (*highbay.GetTestRepairFilePayload, error) {
+	var err error
+	var repairID string
+	{
+		if highbayGetTestRepairFileRepairID == nil {
+			return nil, fmt.Errorf("missing required flag --repair-id")
+		}
+		repairID = *highbayGetTestRepairFileRepairID
+		err = goa.MergeErrors(err, goa.ValidatePattern("repair_id", repairID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var candidateCommit string
+	{
+		if highbayGetTestRepairFileCandidateCommit == nil {
+			return nil, fmt.Errorf("missing required flag --candidate-commit")
+		}
+		candidateCommit = *highbayGetTestRepairFileCandidateCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("candidate_commit", candidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var path string
+	{
+		if highbayGetTestRepairFilePath == nil {
+			return nil, fmt.Errorf("missing required flag --path")
+		}
+		path = *highbayGetTestRepairFilePath
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetTestRepairFilePayload{}
+	v.RepairID = highbay.TestRepairID(repairID)
+	v.CandidateCommit = highbay.RepositoryCommit(candidateCommit)
+	v.Path = path
+
+	return v, nil
+}
+
 // BuildDropBuildPayload builds the payload for the highbay drop_build endpoint
 // from CLI flags.
 func BuildDropBuildPayload(highbayDropBuildBody *string, highbayDropBuildChangeID *string) (*highbay.DropBuildPayload, error) {

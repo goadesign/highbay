@@ -605,9 +605,12 @@ type Service interface {
 	// any saved feature request are preserved.
 	DiscardTestRepair(context.Context, *DiscardTestRepairPayload) (res *TestRepair, err error)
 	// Read one bounded page of the latest checked candidate's saved diff. The
-	// cursor binds the repair and commit so a page from a replaced candidate is
-	// refused.
+	// cursor binds the repair, commit and check that captured the diff.
 	GetTestRepairDiff(context.Context, *GetTestRepairDiffPayload) (res *RepairDiffPage, err error)
+	// Open one changed file from the exact repair the project owner is reviewing.
+	// Highbay compares the recorded commits and returns text hunks when the file
+	// fits the inline limit.
+	GetTestRepairFile(context.Context, *GetTestRepairFilePayload) (res *RepairFileComparison, err error)
 	// Read the working copy, starting evidence, and check progress assigned to the
 	// authenticated repair worker. Highbay waits up to 30 seconds for active
 	// preparation or checking, then returns the latest saved progress.
@@ -850,7 +853,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [118]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [119]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -3171,7 +3174,7 @@ type GetChangePayload struct {
 type GetLegacyCleanupDiffPayload struct {
 	// The cleanup the owner is reviewing.
 	CleanupID LegacyCleanupID
-	// Continuation from the previous page of that candidate.
+	// Continuation from the previous page of the diff saved by the same check.
 	Cursor *string
 }
 
@@ -3226,6 +3229,17 @@ type GetTestRepairDiffPayload struct {
 	RepairID TestRepairID
 	// Next cursor from an earlier page. Omit for the first page.
 	Cursor *string
+}
+
+// GetTestRepairFilePayload is the payload type of the highbay service
+// get_test_repair_file method.
+type GetTestRepairFilePayload struct {
+	// The repair whose file the owner selected.
+	RepairID TestRepairID
+	// Full reviewed commit displayed when the owner selected the file.
+	CandidateCommit RepositoryCommit
+	// Exact module-relative path from the repair's changed files.
+	Path string
 }
 
 // GetVerificationPayload is the payload type of the highbay service
@@ -4451,6 +4465,9 @@ type RepairDesignCheck struct {
 	ExampleLocations []*RepairExampleLocation
 }
 
+// Why there are no inline text hunks for the selected file.
+type RepairDiffOmission string
+
 // RepairDiffPage is the result type of the highbay service
 // get_legacy_cleanup_diff method.
 type RepairDiffPage struct {
@@ -4458,7 +4475,7 @@ type RepairDiffPage struct {
 	CandidateCommit RepositoryCommit
 	// Page of the diff from the starting commit.
 	Text string
-	// Cursor for the next page of this same candidate's diff.
+	// Cursor for the next page of the diff captured by this same check.
 	NextCursor *string
 }
 
@@ -4486,6 +4503,36 @@ type RepairFileChange struct {
 	// dependency manifest.
 	Category string
 }
+
+// RepairFileComparison is the result type of the highbay service
+// get_test_repair_file method.
+type RepairFileComparison struct {
+	// The repair whose file was requested.
+	RepairID TestRepairID
+	// The starting revision of this repair.
+	BaseCommit RepositoryCommit
+	// The reviewed revision of this repair.
+	CandidateCommit RepositoryCommit
+	// The leaf at this path in the starting revision.
+	BeforeKind RepairFileKind
+	// The leaf at this path in the reviewed revision.
+	AfterKind RepairFileKind
+	// Inline text hunks or the reason the comparison contains only metadata.
+	Content RepairFileContent
+	// Module-relative path of the changed file.
+	Path string
+	// How this path differs from the starting commit.
+	Change string
+	// Whether the changed path is production, a Go test or fixture, or a
+	// dependency manifest.
+	Category string
+}
+
+// Complete unified text hunks for this file within the inline byte limit.
+type RepairFileContentBranchPatch string
+
+// Kind of leaf at this path in one committed version, including absence.
+type RepairFileKind string
 
 // Resume an interrupted or ended repository worker, retry failed preparation,
 // or wait when neither action is available.
@@ -18839,13 +18886,24 @@ func validatejsonRepairDesignCheckTransport(value *jsonRepairDesignCheckTranspor
 	return err
 }
 
+// jsonRepairDiffOmissionTransport stores JSON fields until they have been validated.
+type jsonRepairDiffOmissionTransport string
+
+// validatejsonRepairDiffOmissionTransport checks decoded JSON before it becomes a service value.
+func validatejsonRepairDiffOmissionTransport(value jsonRepairDiffOmissionTransport) (err error) {
+	if !(string(value) == "metadata_only" || string(value) == "non_text" || string(value) == "too_large" || string(value) == "timed_out") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"metadata_only", "non_text", "too_large", "timed_out"}))
+	}
+	return err
+}
+
 // jsonRepairDiffPageTransport stores JSON fields until they have been validated.
 type jsonRepairDiffPageTransport struct {
 	// Candidate these diff bytes describe.
 	CandidateCommit *jsonRepositoryCommitTransport `json:"candidate_commit"`
 	// Page of the diff from the starting commit.
 	Text *string `json:"text"`
-	// Cursor for the next page of this same candidate's diff.
+	// Cursor for the next page of the diff captured by this same check.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
@@ -18957,6 +19015,133 @@ func validatejsonRepairFileChangeTransport(value *jsonRepairFileChangeTransport)
 		if !(*value.Category == "production" || *value.Category == "test" || *value.Category == "manifest") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.category", *value.Category, []any{"production", "test", "manifest"}))
 		}
+	}
+	return err
+}
+
+// jsonRepairFileComparisonTransport stores JSON fields until they have been validated.
+type jsonRepairFileComparisonTransport struct {
+	// The repair whose file was requested.
+	RepairID *jsonTestRepairIDTransport `json:"repair_id"`
+	// The starting revision of this repair.
+	BaseCommit *jsonRepositoryCommitTransport `json:"base_commit"`
+	// The reviewed revision of this repair.
+	CandidateCommit *jsonRepositoryCommitTransport `json:"candidate_commit"`
+	// The leaf at this path in the starting revision.
+	BeforeKind *jsonRepairFileKindTransport `json:"before_kind"`
+	// The leaf at this path in the reviewed revision.
+	AfterKind *jsonRepairFileKindTransport `json:"after_kind"`
+	// Inline text hunks or the reason the comparison contains only metadata.
+	Content *jsonRepairFileContentTransport `json:"content"`
+	// Module-relative path of the changed file.
+	Path *string `json:"path"`
+	// How this path differs from the starting commit.
+	Change *string `json:"change"`
+	// Whether the changed path is production, a Go test or fixture, or a
+	// dependency manifest.
+	Category *string `json:"category"`
+}
+
+// validatejsonRepairFileComparisonTransport checks decoded JSON before it becomes a service value.
+func validatejsonRepairFileComparisonTransport(value *jsonRepairFileComparisonTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RepairID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair_id", "body"))
+	}
+	if value.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", "body"))
+	}
+	if value.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if value.BeforeKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before_kind", "body"))
+	}
+	if value.AfterKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after_kind", "body"))
+	}
+	if value.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if value.Category == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("category", "body"))
+	}
+	if value.RepairID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", string(*value.RepairID), "^[0-9a-f]{32}$"))
+	}
+	if value.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", string(*value.BaseCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", string(*value.CandidateCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.BeforeKind != nil {
+		if !(string(*value.BeforeKind) == "absent" || string(*value.BeforeKind) == "regular" || string(*value.BeforeKind) == "executable" || string(*value.BeforeKind) == "symlink" || string(*value.BeforeKind) == "submodule") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.before_kind", string(*value.BeforeKind), []any{"absent", "regular", "executable", "symlink", "submodule"}))
+		}
+	}
+	if value.AfterKind != nil {
+		if !(string(*value.AfterKind) == "absent" || string(*value.AfterKind) == "regular" || string(*value.AfterKind) == "executable" || string(*value.AfterKind) == "symlink" || string(*value.AfterKind) == "submodule") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.after_kind", string(*value.AfterKind), []any{"absent", "regular", "executable", "symlink", "submodule"}))
+		}
+	}
+	if value.Content != nil {
+
+		if err2 := value.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Content.Kind()) {
+			case "omitted":
+				actual, _ := value.Content.AsOmitted()
+				if !(string(actual) == "metadata_only" || string(actual) == "non_text" || string(actual) == "too_large" || string(actual) == "timed_out") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", string(actual), []any{"metadata_only", "non_text", "too_large", "timed_out"}))
+				}
+			}
+		}
+
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(*value.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
+		}
+	}
+	if value.Change != nil {
+		if !(*value.Change == "added" || *value.Change == "modified" || *value.Change == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *value.Change, []any{"added", "modified", "deleted"}))
+		}
+	}
+	if value.Category != nil {
+		if !(*value.Category == "production" || *value.Category == "test" || *value.Category == "manifest") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.category", *value.Category, []any{"production", "test", "manifest"}))
+		}
+	}
+	return err
+}
+
+// jsonRepairFileContentBranchPatchTransport stores JSON fields until they have been validated.
+type jsonRepairFileContentBranchPatchTransport string
+
+// validatejsonRepairFileContentBranchPatchTransport checks decoded JSON before it becomes a service value.
+func validatejsonRepairFileContentBranchPatchTransport(value jsonRepairFileContentBranchPatchTransport) (err error) {
+
+	return err
+}
+
+// jsonRepairFileKindTransport stores JSON fields until they have been validated.
+type jsonRepairFileKindTransport string
+
+// validatejsonRepairFileKindTransport checks decoded JSON before it becomes a service value.
+func validatejsonRepairFileKindTransport(value jsonRepairFileKindTransport) (err error) {
+	if !(string(value) == "absent" || string(value) == "regular" || string(value) == "executable" || string(value) == "symlink" || string(value) == "submodule") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"absent", "regular", "executable", "symlink", "submodule"}))
 	}
 	return err
 }
@@ -35914,9 +36099,64 @@ func validateRepairCheckStatusOriginal(value *RepairCheckStatus) (err error) {
 	return err
 }
 
+// validateRepairDiffOmissionOriginal checks the original typed value before JSON conversion.
+func validateRepairDiffOmissionOriginal(value RepairDiffOmission) (err error) {
+	if !(string(value) == "metadata_only" || string(value) == "non_text" || string(value) == "too_large" || string(value) == "timed_out") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"metadata_only", "non_text", "too_large", "timed_out"}))
+	}
+	return err
+}
+
 // validateRepairDiffPageOriginal checks the original typed value before JSON conversion.
 func validateRepairDiffPageOriginal(value *RepairDiffPage) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.candidate_commit", string(value.CandidateCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// validateRepairFileComparisonOriginal checks the original typed value before JSON conversion.
+func validateRepairFileComparisonOriginal(value *RepairFileComparison) (err error) {
+	if value.Content.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.repair_id", string(value.RepairID), "^[0-9a-f]{32}$"))
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.base_commit", string(value.BaseCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.candidate_commit", string(value.CandidateCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if !(string(value.BeforeKind) == "absent" || string(value.BeforeKind) == "regular" || string(value.BeforeKind) == "executable" || string(value.BeforeKind) == "symlink" || string(value.BeforeKind) == "submodule") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.before_kind", string(value.BeforeKind), []any{"absent", "regular", "executable", "symlink", "submodule"}))
+	}
+	if !(string(value.AfterKind) == "absent" || string(value.AfterKind) == "regular" || string(value.AfterKind) == "executable" || string(value.AfterKind) == "symlink" || string(value.AfterKind) == "submodule") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.after_kind", string(value.AfterKind), []any{"absent", "regular", "executable", "symlink", "submodule"}))
+	}
+
+	if err2 := value.Content.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Content.Kind()) {
+		case "omitted":
+			actual, _ := value.Content.AsOmitted()
+			if !(string(actual) == "metadata_only" || string(actual) == "non_text" || string(actual) == "too_large" || string(actual) == "timed_out") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.content.value", string(actual), []any{"metadata_only", "non_text", "too_large", "timed_out"}))
+			}
+		}
+	}
+
+	if utf8.RuneCountInString(value.Path) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.path", value.Path, utf8.RuneCountInString(value.Path), 1, true))
+	}
+	if !(value.Change == "added" || value.Change == "modified" || value.Change == "deleted") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.change", value.Change, []any{"added", "modified", "deleted"}))
+	}
+	if !(value.Category == "production" || value.Category == "test" || value.Category == "manifest") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.category", value.Category, []any{"production", "test", "manifest"}))
+	}
+	return err
+}
+
+// validateRepairFileKindOriginal checks the original typed value before JSON conversion.
+func validateRepairFileKindOriginal(value RepairFileKind) (err error) {
+	if !(string(value) == "absent" || string(value) == "regular" || string(value) == "executable" || string(value) == "symlink" || string(value) == "submodule") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"absent", "regular", "executable", "symlink", "submodule"}))
+	}
 	return err
 }
 
@@ -46590,6 +46830,149 @@ func (u *jsonRepairApprovalTransport) UnmarshalJSON(data []byte) error {
 		u.Unavailable = value
 	default:
 		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonRepairApprovalTransportKindAvailable), string(jsonRepairApprovalTransportKindUnavailable)})
+	}
+	return u.Validate()
+}
+
+// jsonRepairFileContentTransport stores exactly one selected Goa OneOf branch.
+type jsonRepairFileContentTransport struct {
+	kind    jsonRepairFileContentTransportKind
+	Patch   jsonRepairFileContentBranchPatchTransport
+	Omitted jsonRepairDiffOmissionTransport
+}
+
+// jsonRepairFileContentTransportKind identifies the selected branch of jsonRepairFileContentTransport.
+type jsonRepairFileContentTransportKind string
+
+const (
+	jsonRepairFileContentTransportKindPatch   jsonRepairFileContentTransportKind = "patch"
+	jsonRepairFileContentTransportKindOmitted jsonRepairFileContentTransportKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u jsonRepairFileContentTransport) Kind() jsonRepairFileContentTransportKind {
+	return u.kind
+}
+
+// newjsonRepairFileContentTransportPatch creates jsonRepairFileContentTransport with its patch branch selected.
+func newjsonRepairFileContentTransportPatch(value jsonRepairFileContentBranchPatchTransport) jsonRepairFileContentTransport {
+	return jsonRepairFileContentTransport{kind: jsonRepairFileContentTransportKindPatch, Patch: value}
+}
+
+// AsPatch returns the patch branch when it is selected.
+func (u jsonRepairFileContentTransport) AsPatch() (_ jsonRepairFileContentBranchPatchTransport, ok bool) {
+	if u.kind != jsonRepairFileContentTransportKindPatch {
+		return
+	}
+	return u.Patch, true
+}
+
+// SetPatch selects the patch branch.
+func (u *jsonRepairFileContentTransport) SetPatch(value jsonRepairFileContentBranchPatchTransport) {
+	u.kind = jsonRepairFileContentTransportKindPatch
+	u.Patch = value
+}
+
+// newjsonRepairFileContentTransportOmitted creates jsonRepairFileContentTransport with its omitted branch selected.
+func newjsonRepairFileContentTransportOmitted(value jsonRepairDiffOmissionTransport) jsonRepairFileContentTransport {
+	return jsonRepairFileContentTransport{kind: jsonRepairFileContentTransportKindOmitted, Omitted: value}
+}
+
+// AsOmitted returns the omitted branch when it is selected.
+func (u jsonRepairFileContentTransport) AsOmitted() (_ jsonRepairDiffOmissionTransport, ok bool) {
+	if u.kind != jsonRepairFileContentTransportKindOmitted {
+		return
+	}
+	return u.Omitted, true
+}
+
+// SetOmitted selects the omitted branch.
+func (u *jsonRepairFileContentTransport) SetOmitted(value jsonRepairDiffOmissionTransport) {
+	u.kind = jsonRepairFileContentTransportKindOmitted
+	u.Omitted = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonRepairFileContentTransport) Validate() error {
+	switch u.kind {
+	case jsonRepairFileContentTransportKindPatch:
+		return nil
+	case jsonRepairFileContentTransportKindOmitted:
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonRepairFileContentTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonRepairFileContentTransportKindPatch), string(jsonRepairFileContentTransportKindOmitted)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonRepairFileContentTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonRepairFileContentTransportKindPatch:
+		value = u.Patch
+	case jsonRepairFileContentTransportKindOmitted:
+		value = u.Omitted
+	default:
+		return nil, fmt.Errorf("unexpected jsonRepairFileContentTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonRepairFileContentTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonRepairFileContentTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonRepairFileContentTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonRepairFileContentTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonRepairFileContentTransportKindPatch):
+		var value jsonRepairFileContentBranchPatchTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRepairFileContentTransportKindPatch
+		u.Patch = value
+	case string(jsonRepairFileContentTransportKindOmitted):
+		var value jsonRepairDiffOmissionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonRepairFileContentTransportKindOmitted
+		u.Omitted = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonRepairFileContentTransportKindPatch), string(jsonRepairFileContentTransportKindOmitted)})
 	}
 	return u.Validate()
 }
@@ -76008,6 +76391,79 @@ func DecodeRepairDesignCheck(data []byte) (out *RepairDesignCheck, err error) {
 	return out, nil
 }
 
+// EncodeRepairDiffOmission turns a service value into JSON using the field names in the Goa design.
+func EncodeRepairDiffOmission(in RepairDiffOmission) ([]byte, error) {
+	if err := checkRepairDiffOmissionValue(in); err != nil {
+		return nil, fmt.Errorf("encode RepairDiffOmission JSON: %w", err)
+	}
+	if err := validateRepairDiffOmissionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RepairDiffOmission value: %w", err)
+	}
+	var body jsonRepairDiffOmissionTransport
+	{
+		body = jsonRepairDiffOmissionTransport(in)
+	}
+	if err := validatejsonRepairDiffOmissionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RepairDiffOmission JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RepairDiffOmission JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRepairDiffOmissionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRepairDiffOmissionValue(in RepairDiffOmission) error {
+	if err := checkRepairDiffOmissionValue(in); err != nil {
+		return fmt.Errorf("validate RepairDiffOmission value: %w", err)
+	}
+	if err := validateRepairDiffOmissionOriginal(in); err != nil {
+		return fmt.Errorf("validate RepairDiffOmission value: %w", err)
+	}
+
+	var body jsonRepairDiffOmissionTransport
+	{
+		body = jsonRepairDiffOmissionTransport(in)
+	}
+	if err := validatejsonRepairDiffOmissionTransport(body); err != nil {
+		return fmt.Errorf("validate RepairDiffOmission value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRepairDiffOmission checks JSON field names from the Goa design and returns a service value.
+func DecodeRepairDiffOmission(data []byte) (out RepairDiffOmission, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RepairDiffOmission JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RepairDiffOmission JSON: %w", err)
+	}
+	var body jsonRepairDiffOmissionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RepairDiffOmission JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RepairDiffOmission JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RepairDiffOmission JSON after first value: %w", err)
+	}
+	if err := validatejsonRepairDiffOmissionTransport(body); err != nil {
+		return out, fmt.Errorf("validate RepairDiffOmission JSON: %w", err)
+	}
+	{
+		out = RepairDiffOmission(body)
+	}
+	return out, nil
+}
+
 // EncodeRepairDiffPage turns a service value into JSON using the field names in the Goa design.
 func EncodeRepairDiffPage(in *RepairDiffPage) ([]byte, error) {
 	if err := checkRepairDiffPageValue(in); err != nil {
@@ -76280,6 +76736,245 @@ func DecodeRepairFileChange(data []byte) (out *RepairFileChange, err error) {
 			Change:   *body.Change,
 			Category: *body.Category,
 		}
+	}
+	return out, nil
+}
+
+// EncodeRepairFileComparison turns a service value into JSON using the field names in the Goa design.
+func EncodeRepairFileComparison(in *RepairFileComparison) ([]byte, error) {
+	if err := checkRepairFileComparisonValue(in); err != nil {
+		return nil, fmt.Errorf("encode RepairFileComparison JSON: %w", err)
+	}
+	if err := validateRepairFileComparisonOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RepairFileComparison value: %w", err)
+	}
+	var body *jsonRepairFileComparisonTransport
+	{
+		body = &jsonRepairFileComparisonTransport{
+			Path:     &in.Path,
+			Change:   &in.Change,
+			Category: &in.Category,
+		}
+		repairID := jsonTestRepairIDTransport(in.RepairID)
+		body.RepairID = &repairID
+		baseCommit := jsonRepositoryCommitTransport(in.BaseCommit)
+		body.BaseCommit = &baseCommit
+		candidateCommit := jsonRepositoryCommitTransport(in.CandidateCommit)
+		body.CandidateCommit = &candidateCommit
+		beforeKind := jsonRepairFileKindTransport(in.BeforeKind)
+		body.BeforeKind = &beforeKind
+		afterKind := jsonRepairFileKindTransport(in.AfterKind)
+		body.AfterKind = &afterKind
+		var contentValue jsonRepairFileContentTransport
+		switch string(in.Content.Kind()) {
+		case "patch":
+			actual, _ := in.Content.AsPatch()
+			obj := jsonRepairFileContentBranchPatchTransport(actual)
+
+			u := contentValue
+			u.SetPatch((jsonRepairFileContentBranchPatchTransport)(obj))
+			contentValue = u
+		case "omitted":
+			actual, _ := in.Content.AsOmitted()
+			obj := jsonRepairDiffOmissionTransport(actual)
+
+			u := contentValue
+			u.SetOmitted((jsonRepairDiffOmissionTransport)(obj))
+			contentValue = u
+		}
+		body.Content = &contentValue
+	}
+	if err := validatejsonRepairFileComparisonTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RepairFileComparison JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RepairFileComparison JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRepairFileComparisonValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRepairFileComparisonValue(in *RepairFileComparison) error {
+	if err := checkRepairFileComparisonValue(in); err != nil {
+		return fmt.Errorf("validate RepairFileComparison value: %w", err)
+	}
+	if err := validateRepairFileComparisonOriginal(in); err != nil {
+		return fmt.Errorf("validate RepairFileComparison value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RepairFileComparison")
+	}
+
+	var body *jsonRepairFileComparisonTransport
+	{
+		body = &jsonRepairFileComparisonTransport{
+			Path:     &in.Path,
+			Change:   &in.Change,
+			Category: &in.Category,
+		}
+		repairID := jsonTestRepairIDTransport(in.RepairID)
+		body.RepairID = &repairID
+		baseCommit := jsonRepositoryCommitTransport(in.BaseCommit)
+		body.BaseCommit = &baseCommit
+		candidateCommit := jsonRepositoryCommitTransport(in.CandidateCommit)
+		body.CandidateCommit = &candidateCommit
+		beforeKind := jsonRepairFileKindTransport(in.BeforeKind)
+		body.BeforeKind = &beforeKind
+		afterKind := jsonRepairFileKindTransport(in.AfterKind)
+		body.AfterKind = &afterKind
+		var contentValue jsonRepairFileContentTransport
+		switch string(in.Content.Kind()) {
+		case "patch":
+			actual, _ := in.Content.AsPatch()
+			obj := jsonRepairFileContentBranchPatchTransport(actual)
+
+			u := contentValue
+			u.SetPatch((jsonRepairFileContentBranchPatchTransport)(obj))
+			contentValue = u
+		case "omitted":
+			actual, _ := in.Content.AsOmitted()
+			obj := jsonRepairDiffOmissionTransport(actual)
+
+			u := contentValue
+			u.SetOmitted((jsonRepairDiffOmissionTransport)(obj))
+			contentValue = u
+		}
+		body.Content = &contentValue
+	}
+	if err := validatejsonRepairFileComparisonTransport(body); err != nil {
+		return fmt.Errorf("validate RepairFileComparison value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRepairFileComparison checks JSON field names from the Goa design and returns a service value.
+func DecodeRepairFileComparison(data []byte) (out *RepairFileComparison, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RepairFileComparison JSON: %w", err)
+	}
+	if err := validateRepairFileComparisonJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RepairFileComparison JSON: %w", err)
+	}
+	var body *jsonRepairFileComparisonTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RepairFileComparison JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RepairFileComparison JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RepairFileComparison JSON after first value: %w", err)
+	}
+	if err := validatejsonRepairFileComparisonTransport(body); err != nil {
+		return out, fmt.Errorf("validate RepairFileComparison JSON: %w", err)
+	}
+	{
+		out = &RepairFileComparison{
+			RepairID:        TestRepairID(*body.RepairID),
+			BaseCommit:      RepositoryCommit(*body.BaseCommit),
+			CandidateCommit: RepositoryCommit(*body.CandidateCommit),
+			BeforeKind:      RepairFileKind(*body.BeforeKind),
+			AfterKind:       RepairFileKind(*body.AfterKind),
+			Path:            *body.Path,
+			Change:          *body.Change,
+			Category:        *body.Category,
+		}
+		switch string(body.Content.Kind()) {
+		case "patch":
+			actual, _ := body.Content.AsPatch()
+			obj := RepairFileContentBranchPatch(actual)
+
+			u := out.Content
+			u.SetPatch((RepairFileContentBranchPatch)(obj))
+			out.Content = u
+		case "omitted":
+			actual, _ := body.Content.AsOmitted()
+			obj := RepairDiffOmission(actual)
+
+			u := out.Content
+			u.SetOmitted((RepairDiffOmission)(obj))
+			out.Content = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeRepairFileKind turns a service value into JSON using the field names in the Goa design.
+func EncodeRepairFileKind(in RepairFileKind) ([]byte, error) {
+	if err := checkRepairFileKindValue(in); err != nil {
+		return nil, fmt.Errorf("encode RepairFileKind JSON: %w", err)
+	}
+	if err := validateRepairFileKindOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RepairFileKind value: %w", err)
+	}
+	var body jsonRepairFileKindTransport
+	{
+		body = jsonRepairFileKindTransport(in)
+	}
+	if err := validatejsonRepairFileKindTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RepairFileKind JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RepairFileKind JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRepairFileKindValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRepairFileKindValue(in RepairFileKind) error {
+	if err := checkRepairFileKindValue(in); err != nil {
+		return fmt.Errorf("validate RepairFileKind value: %w", err)
+	}
+	if err := validateRepairFileKindOriginal(in); err != nil {
+		return fmt.Errorf("validate RepairFileKind value: %w", err)
+	}
+
+	var body jsonRepairFileKindTransport
+	{
+		body = jsonRepairFileKindTransport(in)
+	}
+	if err := validatejsonRepairFileKindTransport(body); err != nil {
+		return fmt.Errorf("validate RepairFileKind value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRepairFileKind checks JSON field names from the Goa design and returns a service value.
+func DecodeRepairFileKind(data []byte) (out RepairFileKind, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RepairFileKind JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RepairFileKind JSON: %w", err)
+	}
+	var body jsonRepairFileKindTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RepairFileKind JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RepairFileKind JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RepairFileKind JSON after first value: %w", err)
+	}
+	if err := validatejsonRepairFileKindTransport(body); err != nil {
+		return out, fmt.Errorf("validate RepairFileKind JSON: %w", err)
+	}
+	{
+		out = RepairFileKind(body)
 	}
 	return out, nil
 }
@@ -143163,7 +143858,7 @@ func validateRepairDiffPageJSONValue(path string, value any, description string)
 		case "next_cursor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Cursor for the next page of this same candidate's diff.",
+				typed[key], "Cursor for the next page of the diff captured by this same check.",
 			); err != nil {
 				return err
 			}
@@ -143183,6 +143878,142 @@ func validateRepairDiffPageJSONValue(path string, value any, description string)
 		}
 	}
 	return nil
+}
+
+// validateRepairFileComparisonJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRepairFileComparisonJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "after_kind":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The leaf at this path in the reviewed revision.",
+			); err != nil {
+				return err
+			}
+		case "base_commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The starting revision of this repair.",
+			); err != nil {
+				return err
+			}
+		case "before_kind":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The leaf at this path in the starting revision.",
+			); err != nil {
+				return err
+			}
+		case "candidate_commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The reviewed revision of this repair.",
+			); err != nil {
+				return err
+			}
+		case "category":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the changed path is production, a Go test or fixture, or a dependency manifest.",
+			); err != nil {
+				return err
+			}
+		case "change":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How this path differs from the starting commit.",
+			); err != nil {
+				return err
+			}
+		case "content":
+			if err := validateRepairFileComparisonJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Inline text hunks or the reason the comparison contains only metadata.",
+			); err != nil {
+				return err
+			}
+		case "path":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Module-relative path of the changed file.",
+			); err != nil {
+				return err
+			}
+		case "repair_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The repair whose file was requested.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"after_kind",
+				"base_commit",
+				"before_kind",
+				"candidate_commit",
+				"category",
+				"change",
+				"content",
+				"path",
+				"repair_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRepairFileComparisonJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRepairFileComparisonJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "patch":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Complete unified text hunks for this file within the inline byte limit.")
+	case "omitted":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Reason Highbay returned the file metadata without text hunks.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
 }
 
 // validateReportedAgentActivityJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -168944,6 +169775,23 @@ func checkRepairDesignCheckValue(in *RepairDesignCheck) error {
 	return nil
 }
 
+// checkRepairDiffOmissionValue checks text and cycles before conversion.
+func checkRepairDiffOmissionValue(in RepairDiffOmission) error {
+	active := make(map[any]bool)
+	if suffix, err := checkRepairDiffOmissionRepairDiffOmissionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkRepairDiffOmissionRepairDiffOmissionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkRepairDiffOmissionRepairDiffOmissionValue(in RepairDiffOmission, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
 // checkRepairDiffPageValue checks text and cycles before conversion.
 func checkRepairDiffPageValue(in *RepairDiffPage) error {
 	if in == nil {
@@ -169001,6 +169849,102 @@ func checkRepairFileChangeValue(in *RepairFileChange) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkRepairCandidateRepairFileChangeValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkRepairFileComparisonValue checks text and cycles before conversion.
+func checkRepairFileComparisonValue(in *RepairFileComparison) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkRepairFileComparisonRepairFileComparisonValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkRepairFileComparisonRepairFileComparisonValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkRepairFileComparisonRepairFileComparisonValue(in *RepairFileComparison, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkRepairFileComparisonTestRepairIDValue(in.RepairID, active); err != nil {
+			return generatedJSONChildPath("", "repair_id", false) + suffix, err
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.BaseCommit, active); err != nil {
+			return generatedJSONChildPath("", "base_commit", false) + suffix, err
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.CandidateCommit, active); err != nil {
+			return generatedJSONChildPath("", "candidate_commit", false) + suffix, err
+		}
+		if suffix, err := checkRepairFileComparisonRepairFileKindValue(in.BeforeKind, active); err != nil {
+			return generatedJSONChildPath("", "before_kind", false) + suffix, err
+		}
+		if suffix, err := checkRepairFileComparisonRepairFileKindValue(in.AfterKind, active); err != nil {
+			return generatedJSONChildPath("", "after_kind", false) + suffix, err
+		}
+		if branch1, ok := in.Content.AsPatch(); ok {
+			_ = branch1
+			if suffix, err := checkRepairFileComparisonRepairFileContentPatchValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Content.AsOmitted(); ok {
+			_ = branch1
+			if suffix, err := checkRepairDiffOmissionRepairDiffOmissionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+		if !utf8.ValidString(string(in.Path)) {
+			return generatedJSONChildPath("", "path", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Change)) {
+			return generatedJSONChildPath("", "change", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Category)) {
+			return generatedJSONChildPath("", "category", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkRepairFileComparisonTestRepairIDValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkRepairFileComparisonTestRepairIDValue(in TestRepairID, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkRepairFileComparisonRepairFileKindValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkRepairFileComparisonRepairFileKindValue(in RepairFileKind, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkRepairFileComparisonRepairFileContentPatchValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkRepairFileComparisonRepairFileContentPatchValue(in RepairFileContentBranchPatch, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkRepairFileKindValue checks text and cycles before conversion.
+func checkRepairFileKindValue(in RepairFileKind) error {
+	active := make(map[any]bool)
+	if suffix, err := checkRepairFileComparisonRepairFileKindValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -174366,7 +175310,7 @@ func checkTestRepairTestRepairValue(in *TestRepair, active map[any]bool) (string
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
-		if suffix, err := checkTestRepairTestRepairIDValue(in.RepairID, active); err != nil {
+		if suffix, err := checkRepairFileComparisonTestRepairIDValue(in.RepairID, active); err != nil {
 			return generatedJSONChildPath("", "repair_id", false) + suffix, err
 		}
 		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.BaseCommit, active); err != nil {
@@ -174413,14 +175357,6 @@ func checkTestRepairTestRepairValue(in *TestRepair, active map[any]bool) (string
 				return generatedJSONChildPath(generatedJSONChildPath("", "reason", false), "value", false) + suffix, err
 			}
 		}
-	}
-	return "", nil
-}
-
-// checkTestRepairTestRepairIDValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkTestRepairTestRepairIDValue(in TestRepairID, active map[any]bool) (string, error) {
-	if !utf8.ValidString(string(in)) {
-		return "", fmt.Errorf("invalid UTF-8")
 	}
 	return "", nil
 }
@@ -174518,7 +175454,7 @@ func checkTestRepairAssignmentTestRepairProgressValue(in *TestRepairProgress, ac
 // checkTestRepairIDValue checks text and cycles before conversion.
 func checkTestRepairIDValue(in TestRepairID) error {
 	active := make(map[any]bool)
-	if suffix, err := checkTestRepairTestRepairIDValue(in, active); err != nil {
+	if suffix, err := checkRepairFileComparisonTestRepairIDValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

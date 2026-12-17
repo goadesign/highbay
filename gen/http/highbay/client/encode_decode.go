@@ -10736,6 +10736,179 @@ func DecodeGetTestRepairDiffResponse(decoder func(*http.Response) goahttp.Decode
 	}
 }
 
+// BuildGetTestRepairFileRequest instantiates a HTTP request object with method
+// and path set to call the "highbay" service "get_test_repair_file" endpoint
+func (c *Client) BuildGetTestRepairFileRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		repairID string
+	)
+	{
+		p, ok := v.(*highbay.GetTestRepairFilePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "get_test_repair_file", "*highbay.GetTestRepairFilePayload", v)
+		}
+		repairID = string(p.RepairID)
+	}
+
+	rawPath := fmt.Sprintf("/workspace/adoption/repairs/%v/file", url.PathEscape(fmt.Sprint(repairID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetTestRepairFileHighbayPath(repairID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_test_repair_file", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetTestRepairFileRequest returns an encoder for requests sent to the
+// highbay get_test_repair_file server.
+func EncodeGetTestRepairFileRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetTestRepairFilePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_test_repair_file", "*highbay.GetTestRepairFilePayload", v)
+		}
+		values := req.URL.Query()
+		values.Add("candidate_commit", string(p.CandidateCommit))
+		values.Add("path", p.Path)
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetTestRepairFileResponse returns a decoder for responses returned by
+// the highbay get_test_repair_file endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeGetTestRepairFileResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetTestRepairFileResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_test_repair_file", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetTestRepairFileResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file", err)
+			}
+			err = ValidateGetTestRepairFileResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_test_repair_file", err)
+			}
+			res := NewGetTestRepairFileRepairFileComparisonOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GetTestRepairFileNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file", err)
+			}
+			err = ValidateGetTestRepairFileNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_test_repair_file", err)
+			}
+			return nil, NewGetTestRepairFileNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body GetTestRepairFileConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file", err)
+			}
+			err = ValidateGetTestRepairFileConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_test_repair_file", err)
+			}
+			return nil, NewGetTestRepairFileConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body GetTestRepairFileUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file", err)
+			}
+			err = ValidateGetTestRepairFileUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_test_repair_file", err)
+			}
+			return nil, NewGetTestRepairFileUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetTestRepairFileUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file", err)
+			}
+			err = ValidateGetTestRepairFileUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_test_repair_file", err)
+			}
+			return nil, NewGetTestRepairFileUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body GetTestRepairFileForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file", err)
+			}
+			err = ValidateGetTestRepairFileForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_test_repair_file", err)
+			}
+			return nil, NewGetTestRepairFileForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_test_repair_file", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetTestRepairAssignmentRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service
 // "get_test_repair_assignment" endpoint

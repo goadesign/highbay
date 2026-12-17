@@ -120,12 +120,12 @@ func legacyCleanupMethods() {
 		Description("Read one page from the saved diff of the exact checked cleanup candidate.")
 		Payload(func() {
 			Attribute("cleanup_id", LegacyCleanupID, "The cleanup the owner is reviewing.")
-			Attribute("cursor", String, "Continuation from the previous page of that candidate.", func() { MaxLength(512) })
+			Attribute("cursor", String, "Continuation from the previous page of the diff saved by the same check.", func() { MaxLength(512) })
 			Required("cleanup_id")
 		})
 		Result(RepairDiffPage)
 		Error("not_found", ErrorResult, "The cleanup has no candidate diff.")
-		Error("unprocessable", ErrorResult, "The cursor belongs to an earlier candidate or is invalid.")
+		Error("unprocessable", ErrorResult, "The cursor is invalid or belongs to an earlier check. Open the diff again.")
 		Error("unavailable", ErrorResult, "The complete diff is unavailable.")
 		HTTP(func() {
 			GET("/workspace/adoption/cleanups/{cleanup_id}/diff")

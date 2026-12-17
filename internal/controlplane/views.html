@@ -100709,6 +100709,12 @@ request.cursor !== void 0 && query.set("cursor", String(request.cursor));
 let search = query.toString();
 return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/diff" + (search === "" ? "" : "?" + search), body: void 0 };
 }
+function encodeGetTestRepairFile(request) {
+let query = new URLSearchParams();
+query.set("candidate_commit", String(request.candidate_commit)), query.set("path", String(request.path));
+let search = query.toString();
+return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/file" + (search === "" ? "" : "?" + search), body: void 0 };
+}
 function encodeWaitForChanges(request) {
 let query = new URLSearchParams();
 query.set("since", String(request.since));
@@ -100973,6 +100979,9 @@ return isServerError(value);
 function decodeGetTestRepairDiffFailure(_status, value) {
 return isServerError(value);
 }
+function decodeGetTestRepairFileFailure(_status, value) {
+return isServerError(value);
+}
 function decodeWaitForChangesFailure(_status, value) {
 return isServerError(value);
 }
@@ -101169,6 +101178,7 @@ start_test_repair: { method: "POST", success: 202, encode: encodeStartTestRepair
 approve_test_repair: { method: "POST", success: 200, encode: encodeApproveTestRepair, decode: isTestRepair, decodeFailure: decodeApproveTestRepairFailure },
 discard_test_repair: { method: "POST", success: 200, encode: encodeDiscardTestRepair, decode: isTestRepair, decodeFailure: decodeDiscardTestRepairFailure },
 get_test_repair_diff: { method: "GET", success: 200, encode: encodeGetTestRepairDiff, decode: isRepairDiffPage, decodeFailure: decodeGetTestRepairDiffFailure },
+get_test_repair_file: { method: "GET", success: 200, encode: encodeGetTestRepairFile, decode: isRepairFileComparison, decodeFailure: decodeGetTestRepairFileFailure },
 wait_for_changes: { method: "GET", success: 200, encode: encodeWaitForChanges, decode: isChangeListVersion, decodeFailure: decodeWaitForChangesFailure },
 submit_brief: { method: "POST", success: 201, encode: encodeSubmitBrief, decode: isSubmittedBrief, decodeFailure: decodeSubmitBriefFailure },
 recover_brief_submission: { method: "GET", success: 200, encode: encodeRecoverBriefSubmission, decode: isBriefSubmissionRecord, decodeFailure: decodeRecoverBriefSubmissionFailure },
@@ -106316,6 +106326,120 @@ enum: [
 ]
 },
 path: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+RepairFileComparison: {
+type: "object",
+required: [
+"repair_id",
+"base_commit",
+"candidate_commit",
+"before_kind",
+"after_kind",
+"content",
+"path",
+"change",
+"category"
+],
+properties: {
+after_kind: {
+type: "string",
+enum: [
+"absent",
+"regular",
+"executable",
+"symlink",
+"submodule"
+]
+},
+base_commit: {
+type: "string"
+},
+before_kind: {
+type: "string",
+enum: [
+"absent",
+"regular",
+"executable",
+"symlink",
+"submodule"
+]
+},
+candidate_commit: {
+type: "string"
+},
+category: {
+type: "string",
+enum: [
+"production",
+"test",
+"manifest"
+]
+},
+change: {
+type: "string",
+enum: [
+"added",
+"modified",
+"deleted"
+]
+},
+content: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"patch"
+]
+},
+value: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"omitted"
+]
+},
+value: {
+type: "string",
+enum: [
+"metadata_only",
+"non_text",
+"too_large",
+"timed_out"
+]
+}
+},
+additionalProperties: !1
+}
+]
+},
+path: {
+type: "string"
+},
+repair_id: {
 type: "string"
 }
 },
@@ -113453,6 +113577,9 @@ return matchesSchema(value, { $ref: "#/$defs/ModelConnection" });
 }
 function isRepairDiffPage(value) {
 return matchesSchema(value, { $ref: "#/$defs/RepairDiffPage" });
+}
+function isRepairFileComparison(value) {
+return matchesSchema(value, { $ref: "#/$defs/RepairFileComparison" });
 }
 function isRepositoryMigration(value) {
 return matchesSchema(value, { $ref: "#/$defs/RepositoryMigration" });

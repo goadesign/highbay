@@ -316,6 +316,10 @@ type Client struct {
 	// get_test_repair_diff endpoint.
 	GetTestRepairDiffDoer goahttp.Doer
 
+	// GetTestRepairFile Doer is the HTTP client used to make requests to the
+	// get_test_repair_file endpoint.
+	GetTestRepairFileDoer goahttp.Doer
+
 	// GetTestRepairAssignment Doer is the HTTP client used to make requests to the
 	// get_test_repair_assignment endpoint.
 	GetTestRepairAssignmentDoer goahttp.Doer
@@ -597,6 +601,7 @@ func NewClient(
 		ApproveTestRepairDoer:           doer,
 		DiscardTestRepairDoer:           doer,
 		GetTestRepairDiffDoer:           doer,
+		GetTestRepairFileDoer:           doer,
 		GetTestRepairAssignmentDoer:     doer,
 		CheckTestRepairDoer:             doer,
 		DropBuildDoer:                   doer,
@@ -2307,6 +2312,30 @@ func (c *Client) GetTestRepairDiff() goa.Endpoint {
 		resp, err := c.GetTestRepairDiffDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "get_test_repair_diff", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetTestRepairFile returns an endpoint that makes HTTP requests to the
+// highbay service get_test_repair_file server.
+func (c *Client) GetTestRepairFile() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetTestRepairFileRequest(c.encoder)
+		decodeResponse = DecodeGetTestRepairFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetTestRepairFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetTestRepairFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_test_repair_file", err)
 		}
 		return decodeResponse(resp)
 	}
