@@ -7,6 +7,9 @@ inputs:
   cold:
     description: Give this job empty Go caches and skip both archive restores.
     default: 'false'
+  restore-compiled-packages:
+    description: Restore the shared archive of compiled packages for this job.
+    default: 'true'
   reuse-compatible:
     description: >-
       Which archives to restore from the newest earlier archive for the same Go
@@ -88,7 +91,7 @@ runs:
         restore-keys: ${{ inputs.reuse-compatible == 'true' && steps.paths.outputs.modules-prefix || '' }}
     - name: Restore compiled packages
       id: build-reader
-      if: inputs.cold != 'true'
+      if: inputs.cold != 'true' && inputs.restore-compiled-packages == 'true'
       uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
       with:
         path: ${{ steps.paths.outputs.build }}
@@ -102,10 +105,13 @@ runs:
         MODULES_HIT: ${{ steps.module-reader.outputs.cache-hit }}
         BUILD_MATCH: ${{ steps.build-reader.outputs.cache-matched-key }}
         MODULES_MATCH: ${{ steps.module-reader.outputs.cache-matched-key }}
+        RESTORE_COMPILED_PACKAGES: ${{ inputs.restore-compiled-packages }}
       run: |
         exec </dev/null
         if [ -n "$BUILD_MATCH" ] && [ -n "$MODULES_MATCH" ]; then
           echo "Both Go compiler archives were restored. All checks still run." >> "$GITHUB_STEP_SUMMARY"
+        elif [ "$RESTORE_COMPILED_PACKAGES" = false ] && [ -n "$MODULES_MATCH" ]; then
+          echo "The Go module archive was restored. This job compiles packages locally." >> "$GITHUB_STEP_SUMMARY"
         else
           echo "At least one Go compiler archive was missing. Timing includes cold preparation." >> "$GITHUB_STEP_SUMMARY"
         fi
