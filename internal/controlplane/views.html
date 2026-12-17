@@ -9271,8 +9271,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     line-height: 1.3;
     padding-block: 2px;
   }
+  [data-copy-review] > .workspace-actions,
+  .build-copy-evidence {
+    margin-block-start: var(--s3);
+  }
   .build-conflicts {
-    margin: 0 0 var(--s3);
+    margin: 0;
     padding-inline-start: 18px;
     display: grid;
     gap: 4px;
@@ -120554,28 +120558,6 @@ selectedRow?.key
 ),
 copyReviews?.requests.map(({ review, title, role }) => /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(Alert, { variant: "warning", "data-copy-review": review.id, children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("strong", { children: title }),
-review.path_count > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("p", { children: [
-"The last check found ",
-unexpectedCopyFiles(review.path_count),
-"."
-] }) : null,
-review.paths.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("ul", { className: "build-conflicts", "aria-label": "Files from the last check", children: [
-review.paths.map((path, index2) => /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
-LinkButton,
-{
-variant: "text",
-disabled: busy || offline,
-onClick: () => copyReviews.openFiles(review.id, path),
-children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("code", { children: path })
-}
-) }, index2)),
-review.path_count > review.paths.length ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("li", { children: [
-"and ",
-review.path_count - review.paths.length,
-" more"
-] }) : null
-] }) : null,
-review.path_count > 0 && role?.has_terminal && workerActions !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "Save your work outside this copy before checking again." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "primary", disabled: busy || offline, onClick: () => copyReviews.openFiles(review.id), children: "Review current files" }),
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
@@ -120593,7 +120575,31 @@ children: checkingCopy === review.id ? "Checking the copy\u2026" : "Check the co
 ),
 role === void 0 || workerActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "secondary", disabled: busy || offline, onClick: () => workerActions.message(role), children: "Message Builder" }),
 role === void 0 || !role.has_terminal || workerActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "secondary", disabled: busy || offline, onClick: (event) => workerActions.terminal(role, event.currentTarget), children: workerActions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal" })
-] })
+] }),
+review.path_count > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "build-copy-evidence", children: [
+role?.has_terminal && workerActions !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "Save your work outside this copy before checking again." }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("p", { children: [
+"The last check found ",
+unexpectedCopyFiles(review.path_count),
+"."
+] }),
+review.paths.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("ul", { className: "build-conflicts", "aria-label": "Files from the last check", children: [
+review.paths.map((path, index2) => /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
+LinkButton,
+{
+variant: "text",
+disabled: busy || offline,
+onClick: () => copyReviews.openFiles(review.id, path),
+children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("code", { children: path })
+}
+) }, index2)),
+review.path_count > review.paths.length ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("li", { children: [
+"and ",
+review.path_count - review.paths.length,
+" more"
+] }) : null
+] }) : null
+] }) : null
 ] }, review.id)),
 recovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(Alert, { variant: "warning", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: recovery.reason }),

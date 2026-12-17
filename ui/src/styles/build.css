@@ -368,8 +368,13 @@
   padding-block: 2px;
 }
 
+[data-copy-review] > .workspace-actions,
+.build-copy-evidence {
+  margin-block-start: var(--s3);
+}
+
 .build-conflicts {
-  margin: 0 0 var(--s3);
+  margin: 0;
   padding-inline-start: 18px;
   display: grid;
   gap: 4px;

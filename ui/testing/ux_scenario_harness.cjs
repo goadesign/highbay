@@ -4956,7 +4956,8 @@ async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
         files.lastElementChild.textContent.trim() === "and ${remaining - 5} more" &&
         browse?.textContent.trim() === "Review current files" && !browse.disabled &&
         recheck !== null && !recheck.disabled && recheck.dataset.primaryAction === undefined &&
-        (browse.compareDocumentPosition(recheck) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+        (browse.compareDocumentPosition(recheck) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+        (recheck.compareDocumentPosition(files) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     })()`;
     const checked = await until(tab, expected);
     if (checked.timed_out) throw new Error("The working copy recheck did not show the expected saved state");
