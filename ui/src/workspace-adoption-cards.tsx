@@ -159,6 +159,7 @@ export function WorkspaceAdoptionCards({
           onDiscard={(repairID) => void adoption.discardTestRepair(repairID)}
           onConfirmChange={adoption.setRepairConfirmed}
           onOpenDiff={adoption.openRepairDiff}
+          onOpenFile={adoption.openRepairFile}
           onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
           onRefresh={onRefresh}
         />

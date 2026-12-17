@@ -12,9 +12,8 @@
 import React, { Fragment, useMemo } from "react";
 import { tokenizeSource } from "./source-text";
 
-// SourceLineMark styles one line. "finding" marks a line a service boundary
-// finding refuses. A caller that shows changes adds its own marks here.
-export type SourceLineMark = "finding";
+// SourceLineMark distinguishes a refused import, a changed line, and a diff hunk header.
+export type SourceLineMark = "finding" | "added" | "removed" | "hunk";
 
 // SourceCodeLine is one physical line with its 1-based number when it has
 // one, so a line that belongs to no single version can omit it.

@@ -332,6 +332,7 @@ function openWorkspace(
     }
     if (controller.signal.aborted) return false;
     workspace = latest;
+    adoption.reconcileRepairReview(latest.test_repair);
     agents.reconcileRoles(latest.team.roles, latest.waiting);
     reconnecting = false;
     readError = null;
