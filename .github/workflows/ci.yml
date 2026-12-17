@@ -96,14 +96,31 @@ jobs:
         run: |
           bash .github/scripts/test-root.sh "$ROOT_GROUP" </dev/null \
             | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
+      - name: Check production concurrency and structural ownership
+        if: ${{ !cancelled() && matrix.group == 'other-plain' && steps.go.outcome == 'success' }}
+        run: |
+          bash .github/scripts/go-test_test.sh </dev/null
+          go run ./.github/scripts/racecheck </dev/null
+          go test -count=1 ./.github/scripts/racecheck </dev/null
+          go run ./.github/scripts/archcheck </dev/null
+          go test -count=1 ./.github/scripts/archcheck </dev/null
+          go test -count=1 -timeout 1m ./.github/scripts/testcheck </dev/null
+          go test -count=1 -timeout 1m ./.github/scripts/modprime </dev/null
+      - name: Check formatting
+        if: ${{ !cancelled() && matrix.group == 'other-plain' && steps.go.outcome == 'success' }}
+        run: |
+          unformatted=$(gofmt -l $(git ls-files '*.go'))
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"; echo "$unformatted"; exit 1
+          fi
       - name: Verify that every test has one shard
         if: ${{ !cancelled() && matrix.catalog && steps.go.outcome == 'success' }}
         timeout-minutes: 15
         env:
           ROOT_GROUP: ${{ matrix.group }}
         run: bash .github/scripts/test-root.sh --check-shards "$ROOT_GROUP" </dev/null
-      # The short CLI group also tests consumers of the committed files.
-      # The generated job independently verifies that regeneration matches.
+      # The CLI group checks the page and its consumers from committed inputs.
+      # The generated job independently proves the Go contracts match those inputs.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         id: consumer-node
         if: ${{ !cancelled() && matrix.group == 'cli-first' && steps.checkout.outcome == 'success' }}
@@ -115,6 +132,17 @@ jobs:
         id: consumer-deps
         if: ${{ !cancelled() && steps.consumer-node.outcome == 'success' }}
         run: npm ci --prefix ui --no-audit --no-fund </dev/null
+      - name: Type-check the UI
+        if: ${{ !cancelled() && steps.consumer-deps.outcome == 'success' }}
+        run: npm --prefix ui run typecheck </dev/null
+      - name: Compare the generated page with the committed page
+        if: ${{ !cancelled() && steps.consumer-deps.outcome == 'success' }}
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "The page comparison requires the committed inputs."
+            git status --porcelain; exit 1
+          fi
+          node ui/build.mjs --check </dev/null
       - name: Test generated page contract consumers
         if: ${{ !cancelled() && steps.consumer-deps.outcome == 'success' }}
         run: node --test ui/build_test.mjs </dev/null
@@ -218,30 +246,8 @@ jobs:
           # race-test entries in the shared archive.
           restore-compiled-packages: 'false'
           reuse-compatible: 'true'
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 26.0.0
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
-      - name: Check production concurrency and structural ownership
+      - name: Regenerate and compare Go contracts
         run: |
-          bash .github/scripts/go-test_test.sh </dev/null
-          go run ./.github/scripts/racecheck </dev/null
-          go test -count=1 ./.github/scripts/racecheck </dev/null
-          go run ./.github/scripts/archcheck </dev/null
-          go test -count=1 ./.github/scripts/archcheck </dev/null
-          go test -count=1 -timeout 1m ./.github/scripts/testcheck </dev/null
-          go test -count=1 -timeout 1m ./.github/scripts/modprime </dev/null
-      - name: Check formatting
-        run: |
-          unformatted=$(gofmt -l $(git ls-files '*.go'))
-          if [ -n "$unformatted" ]; then
-            echo "These files need gofmt:"; echo "$unformatted"; exit 1
-          fi
-      - name: Type-check and regenerate
-        run: |
-          npm ci --prefix ui --no-audit --no-fund </dev/null
-          npm --prefix ui run typecheck </dev/null
           mkdir -p "$RUNNER_TEMP/gen-bin"
           go build -o "$RUNNER_TEMP/gen-bin/goa" goa.design/goa/v3/cmd/goa </dev/null
           go build -o "$RUNNER_TEMP/gen-bin/highbay" ./cmd/highbay </dev/null
@@ -249,7 +255,6 @@ jobs:
           "$RUNNER_TEMP/gen-bin/goa" gen github.com/goadesign/highbay/design/targetprompt -o internal/targetprompt </dev/null
           "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents </dev/null
           "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents/eval </dev/null
-          node ui/build.mjs --check </dev/null
           if [ -n "$(git status --porcelain)" ]; then
             echo "Generated files differ from the committed ones:"
             git status --porcelain; git diff --stat; exit 1
