@@ -100984,6 +100984,18 @@ return { path: "/workspace/overview", body: void 0 };
 function encodeRunBaselineCheck(request) {
 return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
 }
+function encodeListRepositoryFindingFiles(request) {
+let query = new URLSearchParams();
+query.set("selection", String(request.selection)), request.cursor !== void 0 && query.set("cursor", String(request.cursor));
+let search = query.toString();
+return { path: "/workspace/adoption/repository-findings/files" + (search === "" ? "" : "?" + search), body: void 0 };
+}
+function encodeGetRepositoryFindingFile(request) {
+let query = new URLSearchParams();
+query.set("selection", String(request.selection)), query.set("path", String(request.path));
+let search = query.toString();
+return { path: "/workspace/adoption/repository-findings/file" + (search === "" ? "" : "?" + search), body: void 0 };
+}
 function encodeListServiceImportFiles(request) {
 let query = new URLSearchParams();
 query.set("op_id", String(request.op_id)), query.set("commit", String(request.commit)), request.cursor !== void 0 && query.set("cursor", String(request.cursor));
@@ -101275,6 +101287,12 @@ return isServerError(value);
 function decodeRunBaselineCheckFailure(_status, value) {
 return isServerError(value);
 }
+function decodeListRepositoryFindingFilesFailure(_status, value) {
+return isServerError(value);
+}
+function decodeGetRepositoryFindingFileFailure(_status, value) {
+return isServerError(value);
+}
 function decodeListServiceImportFilesFailure(_status, value) {
 return isServerError(value);
 }
@@ -101504,6 +101522,8 @@ get_update_status: { method: "GET", success: 200, encode: encodeGetUpdateStatus,
 apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode: isApplyUpdateResult, decodeFailure: decodeApplyUpdateFailure },
 get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
 run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
+list_repository_finding_files: { method: "GET", success: 200, encode: encodeListRepositoryFindingFiles, decode: isRepositoryFindingFilePage, decodeFailure: decodeListRepositoryFindingFilesFailure },
+get_repository_finding_file: { method: "GET", success: 200, encode: encodeGetRepositoryFindingFile, decode: isRepositoryFindingFile, decodeFailure: decodeGetRepositoryFindingFileFailure },
 list_service_import_files: { method: "GET", success: 200, encode: encodeListServiceImportFiles, decode: isServiceImportFilePage, decodeFailure: decodeListServiceImportFilesFailure },
 get_service_import_file: { method: "GET", success: 200, encode: encodeGetServiceImportFile, decode: isServiceImportFile, decodeFailure: decodeGetServiceImportFileFailure },
 start_repository_brief: { method: "POST", success: 202, encode: encodeStartRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartRepositoryBriefFailure },
@@ -103624,6 +103644,10 @@ $ref: "#/$defs/ProgressStep"
 }
 }
 },
+additionalProperties: !1
+},
+CurrentLocalFile: {
+type: "object",
 additionalProperties: !1
 },
 DecisionAnswerReceipt: {
@@ -105939,6 +105963,10 @@ NoRecipient: {
 type: "object",
 additionalProperties: !1
 },
+NoRepositoryFindingFiles: {
+type: "object",
+additionalProperties: !1
+},
 OpenDesignDocumentRequestBody: {
 type: "object",
 required: [
@@ -106882,7 +106910,8 @@ required: [
 "code",
 "severity",
 "title",
-"detail"
+"detail",
+"files"
 ],
 properties: {
 code: {
@@ -106912,6 +106941,49 @@ enum: [
 detail: {
 type: "string"
 },
+files: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"none"
+]
+},
+value: {
+$ref: "#/$defs/NoRepositoryFindingFiles"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"listed"
+]
+},
+value: {
+$ref: "#/$defs/RepositoryFindingFileSummary"
+}
+},
+additionalProperties: !1
+}
+]
+},
 severity: {
 type: "string",
 enum: [
@@ -106922,6 +106994,157 @@ enum: [
 },
 title: {
 type: "string"
+}
+},
+additionalProperties: !1
+},
+RepositoryFindingFile: {
+type: "object",
+required: [
+"path",
+"version",
+"content"
+],
+properties: {
+content: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"text"
+]
+},
+value: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"omitted"
+]
+},
+value: {
+type: "string",
+enum: [
+"non_text",
+"too_large"
+]
+}
+},
+additionalProperties: !1
+}
+]
+},
+path: {
+type: "string"
+},
+version: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"committed"
+]
+},
+value: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"local"
+]
+},
+value: {
+$ref: "#/$defs/CurrentLocalFile"
+}
+},
+additionalProperties: !1
+}
+]
+}
+},
+additionalProperties: !1
+},
+RepositoryFindingFilePage: {
+type: "object",
+required: [
+"files",
+"total"
+],
+properties: {
+files: {
+type: "array",
+items: {
+type: "string"
+}
+},
+next_cursor: {
+type: "string"
+},
+total: {
+type: "integer",
+minimum: 1
+}
+},
+additionalProperties: !1
+},
+RepositoryFindingFileSummary: {
+type: "object",
+required: [
+"selection",
+"total",
+"preview"
+],
+properties: {
+preview: {
+type: "array",
+items: {
+type: "string"
+}
+},
+selection: {
+type: "string"
+},
+total: {
+type: "integer",
+minimum: 1
 }
 },
 additionalProperties: !1
@@ -114249,6 +114472,12 @@ return matchesSchema(value, { $ref: "#/$defs/RepairDiffPage" });
 }
 function isRepairFileComparison(value) {
 return matchesSchema(value, { $ref: "#/$defs/RepairFileComparison" });
+}
+function isRepositoryFindingFile(value) {
+return matchesSchema(value, { $ref: "#/$defs/RepositoryFindingFile" });
+}
+function isRepositoryFindingFilePage(value) {
+return matchesSchema(value, { $ref: "#/$defs/RepositoryFindingFilePage" });
 }
 function isRepositoryMigration(value) {
 return matchesSchema(value, { $ref: "#/$defs/RepositoryMigration" });

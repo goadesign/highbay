@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -248,6 +248,14 @@ func ParseEndpoint(
 
 		highbayRunBaselineCheckFlags    = flag.NewFlagSet("run-baseline-check", flag.ExitOnError)
 		highbayRunBaselineCheckBodyFlag = new(cliStringFlag)
+
+		highbayListRepositoryFindingFilesFlags         = flag.NewFlagSet("list-repository-finding-files", flag.ExitOnError)
+		highbayListRepositoryFindingFilesSelectionFlag = new(cliStringFlag)
+		highbayListRepositoryFindingFilesCursorFlag    = new(cliStringFlag)
+
+		highbayGetRepositoryFindingFileFlags         = flag.NewFlagSet("get-repository-finding-file", flag.ExitOnError)
+		highbayGetRepositoryFindingFileSelectionFlag = new(cliStringFlag)
+		highbayGetRepositoryFindingFilePathFlag      = new(cliStringFlag)
 
 		highbayListServiceImportFilesFlags      = flag.NewFlagSet("list-service-import-files", flag.ExitOnError)
 		highbayListServiceImportFilesOpIDFlag   = new(cliStringFlag)
@@ -538,6 +546,10 @@ func ParseEndpoint(
 	highbayApproveAndMergeFlags.Var(highbayApproveAndMergeBodyFlag, "body", "")
 	highbayApproveAndMergeFlags.Var(highbayApproveAndMergeChangeIDFlag, "change-id", "Change identifier.")
 	highbayRunBaselineCheckFlags.Var(highbayRunBaselineCheckBodyFlag, "body", "")
+	highbayListRepositoryFindingFilesFlags.Var(highbayListRepositoryFindingFilesSelectionFlag, "selection", "")
+	highbayListRepositoryFindingFilesFlags.Var(highbayListRepositoryFindingFilesCursorFlag, "cursor", "")
+	highbayGetRepositoryFindingFileFlags.Var(highbayGetRepositoryFindingFileSelectionFlag, "selection", "")
+	highbayGetRepositoryFindingFileFlags.Var(highbayGetRepositoryFindingFilePathFlag, "path", "")
 	highbayListServiceImportFilesFlags.Var(highbayListServiceImportFilesOpIDFlag, "op-id", "")
 	highbayListServiceImportFilesFlags.Var(highbayListServiceImportFilesCommitFlag, "commit", "")
 	highbayListServiceImportFilesFlags.Var(highbayListServiceImportFilesCursorFlag, "cursor", "")
@@ -698,6 +710,8 @@ func ParseEndpoint(
 	highbayMergeChangeFlags.Usage = highbayMergeChangeUsage
 	highbayApproveAndMergeFlags.Usage = highbayApproveAndMergeUsage
 	highbayRunBaselineCheckFlags.Usage = highbayRunBaselineCheckUsage
+	highbayListRepositoryFindingFilesFlags.Usage = highbayListRepositoryFindingFilesUsage
+	highbayGetRepositoryFindingFileFlags.Usage = highbayGetRepositoryFindingFileUsage
 	highbayListServiceImportFilesFlags.Usage = highbayListServiceImportFilesUsage
 	highbayGetServiceImportFileFlags.Usage = highbayGetServiceImportFileUsage
 	highbayGetWorkspaceFlags.Usage = highbayGetWorkspaceUsage
@@ -988,6 +1002,12 @@ func ParseEndpoint(
 
 			case "run-baseline-check":
 				epf = highbayRunBaselineCheckFlags
+
+			case "list-repository-finding-files":
+				epf = highbayListRepositoryFindingFilesFlags
+
+			case "get-repository-finding-file":
+				epf = highbayGetRepositoryFindingFileFlags
 
 			case "list-service-import-files":
 				epf = highbayListServiceImportFilesFlags
@@ -1388,6 +1408,12 @@ func ParseEndpoint(
 			case "run-baseline-check":
 				endpoint = c.RunBaselineCheck()
 				data, err = highbayc.BuildRunBaselineCheckPayload(highbayRunBaselineCheckBodyFlag.value)
+			case "list-repository-finding-files":
+				endpoint = c.ListRepositoryFindingFiles()
+				data, err = highbayc.BuildListRepositoryFindingFilesPayload(highbayListRepositoryFindingFilesSelectionFlag.value, highbayListRepositoryFindingFilesCursorFlag.value)
+			case "get-repository-finding-file":
+				endpoint = c.GetRepositoryFindingFile()
+				data, err = highbayc.BuildGetRepositoryFindingFilePayload(highbayGetRepositoryFindingFileSelectionFlag.value, highbayGetRepositoryFindingFilePathFlag.value)
 			case "list-service-import-files":
 				endpoint = c.ListServiceImportFiles()
 				data, err = highbayc.BuildListServiceImportFilesPayload(highbayListServiceImportFilesOpIDFlag.value, highbayListServiceImportFilesCommitFlag.value, highbayListServiceImportFilesCursorFlag.value)
@@ -1856,6 +1882,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    merge-change: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the project is still on target_branch, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and prepares waiting agreements against the new project commit. Repeating the exact already-taken approval is safe.`)
 	fmt.Fprintln(os.Stderr, `    approve-and-merge: The user's one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into target_branch exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge's refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build's workers stop, and Highbay prepares waiting agreements against the new project commit.`)
 	fmt.Fprintln(os.Stderr, `    run-baseline-check: Start or rejoin a baseline check for the selected module and observed commit. The server runs tests in Docker and reads any committed service inventory without evaluating the design. Read the workspace for progress and the outcome, even after disconnecting.`)
+	fmt.Fprintln(os.Stderr, `    list-repository-finding-files: List one page of files the current repository finding names, in path order.`)
+	fmt.Fprintln(os.Stderr, `    get-repository-finding-file: Read an exact file named by the current repository finding. Return its text and source, or the reason its text cannot be shown.`)
 	fmt.Fprintln(os.Stderr, `    list-service-import-files: List the files that the service source findings of the current passing baseline check name, grouped by rule family, one bounded page at a time. The project owner opens one with get_service_import_file.`)
 	fmt.Fprintln(os.Stderr, `    get-service-import-file: Open one file named by the current baseline check's service source findings. Highbay reads it from the commit that check tested and returns its findings with the text when it fits the inline limit.`)
 	fmt.Fprintln(os.Stderr, `    get-workspace: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
@@ -2820,6 +2848,46 @@ func highbayRunBaselineCheckUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay run-baseline-check --body '{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n   }'")
+}
+
+func highbayListRepositoryFindingFilesUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-repository-finding-files", os.Args[0])
+	fmt.Fprint(os.Stderr, " -selection STRING")
+	fmt.Fprint(os.Stderr, " -cursor STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `List one page of files the current repository finding names, in path order.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -selection STRING: `)
+	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-repository-finding-files --selection \"fd45b58a6c515f037d502879f25d7ae912001c31a06f41000298b54bed8956b3\" --cursor \"e5n\"")
+}
+
+func highbayGetRepositoryFindingFileUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-repository-finding-file", os.Args[0])
+	fmt.Fprint(os.Stderr, " -selection STRING")
+	fmt.Fprint(os.Stderr, " -path STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read an exact file named by the current repository finding. Return its text and source, or the reason its text cannot be shown.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -selection STRING: `)
+	fmt.Fprintln(os.Stderr, `    -path STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-repository-finding-file --selection \"98433577ccbdcbba7fc202de1ba0871981eb084e990be47d30a8e7f51b0a692e\" --path \"t\"")
 }
 
 func highbayListServiceImportFilesUsage() {

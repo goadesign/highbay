@@ -254,6 +254,16 @@ func RunBaselineCheckHighbayPath() string {
 	return "/workspace/adoption/baseline"
 }
 
+// ListRepositoryFindingFilesHighbayPath returns the URL path to the highbay service list_repository_finding_files HTTP endpoint.
+func ListRepositoryFindingFilesHighbayPath() string {
+	return "/workspace/adoption/repository-findings/files"
+}
+
+// GetRepositoryFindingFileHighbayPath returns the URL path to the highbay service get_repository_finding_file HTTP endpoint.
+func GetRepositoryFindingFileHighbayPath() string {
+	return "/workspace/adoption/repository-findings/file"
+}
+
 // ListServiceImportFilesHighbayPath returns the URL path to the highbay service list_service_import_files HTTP endpoint.
 func ListServiceImportFilesHighbayPath() string {
 	return "/workspace/adoption/service-imports/files"

@@ -64,6 +64,8 @@ type Client struct {
 	MergeChangeEndpoint                 goa.Endpoint
 	ApproveAndMergeEndpoint             goa.Endpoint
 	RunBaselineCheckEndpoint            goa.Endpoint
+	ListRepositoryFindingFilesEndpoint  goa.Endpoint
+	GetRepositoryFindingFileEndpoint    goa.Endpoint
 	ListServiceImportFilesEndpoint      goa.Endpoint
 	GetServiceImportFileEndpoint        goa.Endpoint
 	GetWorkspaceEndpoint                goa.Endpoint
@@ -137,7 +139,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -188,6 +190,8 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		MergeChangeEndpoint:                 mergeChange,
 		ApproveAndMergeEndpoint:             approveAndMerge,
 		RunBaselineCheckEndpoint:            runBaselineCheck,
+		ListRepositoryFindingFilesEndpoint:  listRepositoryFindingFiles,
+		GetRepositoryFindingFileEndpoint:    getRepositoryFindingFile,
 		ListServiceImportFilesEndpoint:      listServiceImportFiles,
 		GetServiceImportFileEndpoint:        getServiceImportFile,
 		GetWorkspaceEndpoint:                getWorkspace,
@@ -1052,6 +1056,41 @@ func (c *Client) RunBaselineCheck(ctx context.Context, p *RunBaselineCheckPayloa
 		return
 	}
 	return ires.(*BaselineCheck), nil
+}
+
+// ListRepositoryFindingFiles calls the "list_repository_finding_files"
+// endpoint of the "highbay" service.
+// ListRepositoryFindingFiles may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The finding changed. Select Check again to read the current files.
+//   - "unprocessable" (type *goa.ServiceError): The cursor is invalid or belongs to a different selection.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not check the current files.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ListRepositoryFindingFiles(ctx context.Context, p *ListRepositoryFindingFilesPayload) (res *RepositoryFindingFilePage, err error) {
+	var ires any
+	ires, err = c.ListRepositoryFindingFilesEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RepositoryFindingFilePage), nil
+}
+
+// GetRepositoryFindingFile calls the "get_repository_finding_file" endpoint of
+// the "highbay" service.
+// GetRepositoryFindingFile may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The finding changed. Select Check again to read the current files.
+//   - "not_found" (type *goa.ServiceError): The finding does not name this file.
+//   - "unprocessable" (type *goa.ServiceError): The path is invalid.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the selected file.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetRepositoryFindingFile(ctx context.Context, p *GetRepositoryFindingFilePayload) (res *RepositoryFindingFile, err error) {
+	var ires any
+	ires, err = c.GetRepositoryFindingFileEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RepositoryFindingFile), nil
 }
 
 // ListServiceImportFiles calls the "list_service_import_files" endpoint of the

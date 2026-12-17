@@ -71,6 +71,9 @@ observed repository class, module path, commit, and any readiness findings:
   files: commit the fix, then select **Check again**. A `go.work` you keep
   uncommitted can stay. Words you already typed for a request come back once
   the blockers are gone.
+  Select a file path in a finding to read its contents at the shown commit.
+  Before the first commit, the pane labels files it reads from the selected
+  folder **Current local file**. Open the full list to see additional files.
 - **Local Go dependencies** can live in the same repository. A root `go.mod`
   directive such as `replace example.com/shared => ./shared` uses the
   committed module in `shared/`. Discover allows independent nested modules.

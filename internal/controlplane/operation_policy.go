@@ -99,6 +99,8 @@ var operationRoles = map[string][]CallerKind{
 	"get_workspace":                 {CallerUser},
 	"wait_for_changes":              {CallerUser},
 	"run_baseline_check":            {CallerUser},
+	"list_repository_finding_files": {CallerUser},
+	"get_repository_finding_file":   {CallerUser},
 	"list_service_import_files":     {CallerUser},
 	"get_service_import_file":       {CallerUser},
 	"start_repository_brief":        {CallerUser},
@@ -262,6 +264,8 @@ func applyOperationPolicy(
 	e.GetWorkspace = wrap("get_workspace", e.GetWorkspace)
 	e.WaitForChanges = wrap("wait_for_changes", e.WaitForChanges)
 	e.RunBaselineCheck = wrap("run_baseline_check", e.RunBaselineCheck)
+	e.ListRepositoryFindingFiles = wrap("list_repository_finding_files", e.ListRepositoryFindingFiles)
+	e.GetRepositoryFindingFile = wrap("get_repository_finding_file", e.GetRepositoryFindingFile)
 	e.ListServiceImportFiles = wrap("list_service_import_files", e.ListServiceImportFiles)
 	e.GetServiceImportFile = wrap("get_service_import_file", e.GetServiceImportFile)
 	e.StartRepositoryBrief = wrap("start_repository_brief", e.StartRepositoryBrief)

@@ -67,11 +67,11 @@ const (
 	adoptionStaging = "workspace-adoption.json.tmp"
 )
 
-// requireAdoptionOwner admits project-owner browser requests to mutate setup.
+// requireAdoptionOwner admits only the project owner to repository setup.
 func (c *ControlPlane) requireAdoptionOwner(ctx context.Context) error {
 	p, ok := PrincipalFromContext(ctx)
 	if !ok || p.ID != c.team.Owner || p.Kind != CallerUser {
-		return genhighbay.MakeForbidden(errors.New("only the project owner can start repository adoption"))
+		return genhighbay.MakeForbidden(errors.New("only the project owner can access repository setup"))
 	}
 	return nil
 }
@@ -220,6 +220,7 @@ func (c *ControlPlane) adoptionForDesign(
 		span.SetStatus(codes.Error, "resolve committed design dependencies")
 		state.Repository.Findings = append(state.Repository.Findings, &genhighbay.RepositoryFinding{
 			Code: "dependency_resolution", Severity: "blocker", Title: "Could not check design dependencies",
+			Files: genhighbay.NewRepositoryFindingFilesNone(&genhighbay.NoRepositoryFindingFiles{}),
 			Detail: "Highbay could not resolve the dependencies selected by the committed go.mod and go.sum. " +
 				"Open Current design to see the compiler's result for this commit.",
 		})
@@ -371,6 +372,7 @@ func workspaceAdoption(
 		}
 		repo.Findings = append(repo.Findings, &genhighbay.RepositoryFinding{
 			Code: string(f.Code), Severity: string(f.Severity), Title: f.Title, Detail: f.Detail,
+			Files: repositoryFindingFileSummary(insp, target, f),
 		})
 	}
 	state := &genhighbay.WorkspaceAdoption{

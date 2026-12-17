@@ -47,12 +47,14 @@ type (
 		ScanComplete bool
 		// IncompleteAt names the first relative path exceeding Limits.
 		IncompleteAt string
-		// AncestorGoWorks lists committed go.work / go.work.sum paths in ancestor
-		// directories above Prefix up to GitRoot.
-		AncestorGoWorks []string
+		// AncestorGoWorks holds committed go.work and go.work.sum entries
+		// above Prefix, including non-regular entries that still block adoption.
+		AncestorGoWorks []gitEntry
 		// AncestorGoModDir is the physical directory of the nearest ancestor
 		// inside GitRoot holding a committed go.mod, or empty if none exists.
 		AncestorGoModDir string
+		// AncestorGoModFile is the Git-root-relative path if that manifest is regular.
+		AncestorGoModFile string
 	}
 )
 
@@ -154,7 +156,7 @@ func probeGit(ctx context.Context, physDir string, limits Limits) (gitSnapshot, 
 				return gitSnapshot{}, ancErr
 			}
 			if ancOK {
-				ancGoModDirs := make(map[string]bool)
+				ancGoModDirs := make(map[string]gitEntry)
 				for _, entry := range parseLsTreeZ(ancOut) {
 					base := path.Base(entry.RelPath)
 					if base == "go.mod" {
@@ -162,13 +164,16 @@ func probeGit(ctx context.Context, physDir string, limits Limits) (gitSnapshot, 
 						if d == "." {
 							d = ""
 						}
-						ancGoModDirs[d] = true
+						ancGoModDirs[d] = entry
 						continue
 					}
-					snap.AncestorGoWorks = append(snap.AncestorGoWorks, entry.RelPath)
+					snap.AncestorGoWorks = append(snap.AncestorGoWorks, entry)
 				}
 				for _, anc := range ancDirs {
-					if ancGoModDirs[anc] {
+					if entry, found := ancGoModDirs[anc]; found {
+						if entry.regular() {
+							snap.AncestorGoModFile = entry.RelPath
+						}
 						if anc == "" {
 							snap.AncestorGoModDir = gitRoot
 						} else {
@@ -433,4 +438,9 @@ func gitAncestorDirs(prefix string) []string {
 		out = append(out, cur)
 	}
 	return out
+}
+
+// regular reports whether Git holds an ordinary file rather than a symlink or submodule.
+func (entry gitEntry) regular() bool {
+	return entry.Mode == "100644" || entry.Mode == "100755"
 }
