@@ -467,6 +467,7 @@ export function WorkspaceOverlays({
       />
       <WorkspaceActivity
         address={address}
+        stage={stage}
         displayedChangeID={displayedChangeID}
         observed={backgroundWork}
         stageAgents={stageAgents}
