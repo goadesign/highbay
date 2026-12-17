@@ -273,14 +273,14 @@ func (c *ControlPlane) acceptBrowserBrief(
 	delivery *briefDelivery, admit func() error,
 ) (briefRecord, bool, error) {
 	attachments := briefAttachmentInfo(p.Attachments)
-	choices := make(map[string]*genhighbay.RoleAgentChoice, 2)
+	choices := make(map[string]*genhighbay.RoleAgentModel, 2)
 	if p.ArchitectChoice != nil {
 		choices["guide"] = p.ArchitectChoice
 	}
 	if p.SkepticChoice != nil {
 		choices["skeptic"] = p.SkepticChoice
 	}
-	saveChoices := c.prepareAgentChoices(ctx, choices)
+	saveChoices := c.prepareAgentModels(ctx, choices)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	brief, found, err := c.cards.loadBrief(changeID)

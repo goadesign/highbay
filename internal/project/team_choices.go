@@ -18,11 +18,18 @@ import (
 type (
 	// roleChoice is the project's persisted launch preference for one worker.
 	roleChoice struct {
-		Client   string  `json:"client"`
-		Program  string  `json:"program"`
-		Model    *string `json:"model,omitempty"`
-		Thinking *string `json:"thinking,omitempty"`
-		Yolo     bool    `json:"yolo"`
+		Client      string           `json:"client"`
+		Program     string           `json:"program"`
+		Model       *string          `json:"model,omitempty"`
+		Thinking    *string          `json:"thinking,omitempty"`
+		Permissions *rolePermissions `json:"permissions,omitempty"`
+		LegacyYolo  *bool            `json:"yolo,omitempty"`
+	}
+	// rolePermissions holds an explicit decision. Empty client and executable
+	// keep permission checks on. An opt-in applies only to its installed executable.
+	rolePermissions struct {
+		Client  string `json:"client,omitempty"`
+		Program string `json:"program,omitempty"`
 	}
 	// agentPreferences is the saved launch input for one resolution. Previous
 	// programs are keyed by role because one resolution launches at most one
@@ -105,20 +112,64 @@ func (s *Server) ListInstalledAgentClients(ctx context.Context) ([]string, error
 	return clients, nil
 }
 
-// PrepareAgentChoices checks explicit preferences against installed clients.
+// PrepareAgentModels checks model preferences against installed clients.
 // The returned write only locks and saves the project record. It neither
 // starts an agent nor calls back into the change owner.
-func (s *Server) PrepareAgentChoices(
-	ctx context.Context, choices map[string]*genhighbay.RoleAgentChoice,
+func (s *Server) PrepareAgentModels(
+	ctx context.Context, models map[string]*genhighbay.RoleAgentModel,
 ) (func() error, error) {
 	agents, err := s.installedAgents(ctx)
 	if err != nil {
 		return nil, err
 	}
+	choices := make(map[string]*genhighbay.RoleAgentChoice, len(models))
+	for role, model := range models {
+		choices[role] = agentModelChoice(model)
+	}
 	if err := s.validateAgentChoices(ctx, choices, nil, nil, agents); err != nil {
 		return nil, err
 	}
-	return func() error { return s.saveChoices(ctx, choices) }, nil
+	return func() error {
+		return s.writeChoices(ctx, func(saved map[string]roleChoice) error {
+			for role, choice := range choices {
+				saved[role] = recordChoice(choice, saved[role].permissions())
+			}
+			return nil
+		})
+	}, nil
+}
+
+// SetAgentPermissions stores the user's explicit permission edit for the
+// role. An edit made against a different saved executable cannot authorize it.
+func (s *Server) SetAgentPermissions(
+	ctx context.Context, role string, model *genhighbay.RoleAgentModel, unattended bool,
+) error {
+	agents, err := s.installedAgents(ctx)
+	if err != nil {
+		return err
+	}
+	choice := agentModelChoice(model)
+	if choice == nil {
+		return invalidWorkerChoice()
+	}
+	choice.Yolo = unattended
+	if err := s.validateAgentChoices(ctx, map[string]*genhighbay.RoleAgentChoice{role: choice}, nil, nil, agents); err != nil {
+		return err
+	}
+	return s.writeChoices(ctx, func(saved map[string]roleChoice) error {
+		current, configured := saved[role]
+		if configured && (current.Client != choice.Client || current.Program != choice.Program) {
+			return genhighbay.MakeConflict(errors.New("The role's coding client changed. Review its settings and try again."))
+		}
+		permission := permissionFor(choice)
+		if !configured {
+			current = recordChoice(choice, permission)
+		}
+		current.Permissions = permission
+		current.LegacyYolo = nil
+		saved[role] = current
+		return nil
+	})
 }
 
 // DismissNotice remembers one known advisory for this project. A repeated
@@ -233,24 +284,32 @@ func (s *Server) chooseInstalledRoles(
 	if guideClient != "" {
 		seed["guide"] = &genhighbay.RoleAgentChoice{Client: guideClient}
 	} else if guideSaved, ok := saved["guide"]; ok && guideSaved.Client != "" {
-		g := genhighbay.RoleAgentChoice(guideSaved)
-		seed["guide"] = &g
+		seed["guide"] = guideSaved.modelChoice()
 	}
 	if builderSaved, ok := saved["builder"]; ok && builderSaved.Client != "" {
-		b := genhighbay.RoleAgentChoice(builderSaved)
-		seed["builder"] = &b
+		seed["builder"] = builderSaved.modelChoice()
 	}
 	for _, role := range roles {
 		selected, explicit := requested[role]
 		if !explicit {
-			savedChoice, configured := saved[role]
-			preference := genhighbay.RoleAgentChoice(savedChoice)
-			if installedChoice(&preference, options) {
-				selected = &preference
-			} else if agent := defaultAgent(role, options, seed); agent != nil {
-				selected = &genhighbay.RoleAgentChoice{Client: agent.Client, Program: agent.Program}
+			savedChoice := saved[role]
+			preference := savedChoice.modelChoice()
+			agent := installedChoice(preference, options)
+			if agent == nil {
+				agent = defaultAgent(role, options, seed)
+				if agent != nil {
+					preference = &genhighbay.RoleAgentChoice{Client: agent.Client, Program: agent.Program}
+				}
+			}
+			if agent != nil {
+				selected = preference
+				permissions := savedChoice.permissions()
 				prior, restarting := preferences.previous[role]
-				if preferences.unattended && !configured && (!restarting || prior == agent.Program) {
+				switch {
+				case permissions != nil:
+					selected.Yolo = permissions.allows(agent.Client, agent.Program) &&
+						(agent.LaunchOptionsStatus != "reported" || agent.YoloSupported)
+				case preferences.unattended && (!restarting || prior == agent.Program):
 					if agent.LaunchOptionsStatus == "reported" {
 						selected.Yolo = agent.YoloSupported
 					} else {
@@ -278,7 +337,7 @@ func (s *Server) validateAgentChoices(
 	var checks []*InstalledAgent
 	for _, role := range slices.Sorted(maps.Keys(requested)) {
 		choice := requested[role]
-		if !choiceRole(role) || choice == nil || !validChoice(roleChoice(*choice)) ||
+		if !choiceRole(role) || choice == nil || !validChoice(recordChoice(choice, nil)) ||
 			hasConflictingAgentOptions(choice) {
 			return invalidWorkerChoice()
 		}
@@ -365,17 +424,25 @@ func (s *Server) saveChoices(ctx context.Context, choices map[string]*genhighbay
 	if len(choices) == 0 {
 		return nil
 	}
+	return s.writeChoices(ctx, func(saved map[string]roleChoice) error {
+		for role, choice := range choices {
+			saved[role] = recordChoice(choice, permissionFor(choice))
+		}
+		return nil
+	})
+}
+
+// writeChoices applies a preference edit to current project state in the same
+// lock that saves it. A model-only write therefore sees the latest permission.
+func (s *Server) writeChoices(ctx context.Context, edit func(map[string]roleChoice) error) error {
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
 	record := &s.state.Record
 	before := record.SavedChoices
-	next := make(map[string]roleChoice, len(before)+len(choices))
+	next := make(map[string]roleChoice, len(before))
 	maps.Copy(next, before)
-	for role, choice := range choices {
-		value := roleChoice(*choice)
-		value.Model = cloneChoiceOption(value.Model)
-		value.Thinking = cloneChoiceOption(value.Thinking)
-		next[role] = value
+	if err := edit(next); err != nil {
+		return err
 	}
 	record.SavedChoices = next
 	if err := s.state.save(); err != nil {
@@ -385,6 +452,58 @@ func (s *Server) saveChoices(ctx context.Context, choices map[string]*genhighbay
 		return userTeamError(stateUnavailable(ctx, "save_choices", s.recordWriteFailure(err)))
 	}
 	return nil
+}
+
+// agentModelChoice turns a model-only request into the literal fields checked
+// by the installed-client validator without requesting a permission switch.
+func agentModelChoice(model *genhighbay.RoleAgentModel) *genhighbay.RoleAgentChoice {
+	if model == nil {
+		return nil
+	}
+	return &genhighbay.RoleAgentChoice{
+		Client: model.Client, Program: model.Program, Model: model.Model, Thinking: model.Thinking,
+	}
+}
+
+// recordChoice owns the model fields in the durable record and carries the
+// specified permission decision independently of that model selection.
+func recordChoice(choice *genhighbay.RoleAgentChoice, permissions *rolePermissions) roleChoice {
+	return roleChoice{
+		Client: choice.Client, Program: choice.Program, Model: cloneChoiceOption(choice.Model),
+		Thinking: cloneChoiceOption(choice.Thinking), Permissions: permissions,
+	}
+}
+
+// modelChoice supplies the saved model fields for installed-client selection.
+func (choice roleChoice) modelChoice() *genhighbay.RoleAgentChoice {
+	return &genhighbay.RoleAgentChoice{
+		Client: choice.Client, Program: choice.Program, Model: choice.Model, Thinking: choice.Thinking,
+	}
+}
+
+// permissions reads old records whose single permission switch was tied to
+// the model's executable. The next edit writes the independent decision.
+func (choice roleChoice) permissions() *rolePermissions {
+	if choice.Permissions != nil || choice.LegacyYolo == nil {
+		return choice.Permissions
+	}
+	legacy := choice.modelChoice()
+	legacy.Yolo = *choice.LegacyYolo
+	return permissionFor(legacy)
+}
+
+// permissionFor records an explicit permission change. Off remains effective
+// when the model is changed. On applies only to the authorized executable.
+func permissionFor(choice *genhighbay.RoleAgentChoice) *rolePermissions {
+	if choice.Yolo {
+		return &rolePermissions{Client: choice.Client, Program: choice.Program}
+	}
+	return &rolePermissions{}
+}
+
+// allows matches the exact executable authorized for unattended mode.
+func (permission rolePermissions) allows(client, program string) bool {
+	return permission.Client == client && permission.Program == program
 }
 
 // cloneChoiceOption never shares a mutable generated payload pointer with
@@ -425,16 +544,17 @@ func installedOptions(agents []InstalledAgent) []*genhighbay.InstalledAgentOptio
 
 // installedChoice retains a matching preference while its switches are
 // unknown. A successful check can rule out an unsupported preference.
-func installedChoice(choice *genhighbay.RoleAgentChoice, options []*genhighbay.InstalledAgentOption) bool {
+func installedChoice(choice *genhighbay.RoleAgentChoice, options []*genhighbay.InstalledAgentOption) *genhighbay.InstalledAgentOption {
 	if hasConflictingAgentOptions(choice) {
-		return false
+		return nil
 	}
 	for _, option := range options {
-		if choice.Client == option.Client && choice.Program == option.Program {
-			return option.LaunchOptionsStatus != "reported" || supportsAgentOptions(choice, option)
+		if choice.Client == option.Client && choice.Program == option.Program &&
+			(option.LaunchOptionsStatus != "reported" || supportsAgentOptions(choice, option)) {
+			return option
 		}
 	}
-	return false
+	return nil
 }
 
 // matchInstalledAgent finds the exact executable a choice refers to. A client
@@ -514,7 +634,10 @@ func validateTeamPreferences(record Record) error {
 		return errors.New("invalid saved parallel Builder limit")
 	}
 	for role, choice := range record.SavedChoices {
-		if !choiceRole(role) || !validChoice(choice) {
+		permissions := choice.permissions()
+		if !choiceRole(role) || !validChoice(choice) ||
+			permissions != nil && *permissions != (rolePermissions{}) &&
+				!validChoice(roleChoice{Client: permissions.Client, Program: permissions.Program}) {
 			return errors.New("invalid saved team choice")
 		}
 	}

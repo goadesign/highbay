@@ -437,6 +437,10 @@ const buildAgents = await until(() => Array.from(form.querySelectorAll("button")
 buildAgents.click();
 const launch = await until(() => page.$('[role=dialog][aria-label="Build agents"]'), "the Build agents settings did not open");
 expect(!launch.querySelector(".model-permissions input"), "Build agents exposed a shared permission toggle");
+launch.querySelector('.model-control-row[aria-label="Builders"] .model-picker button').click();
+const claude = await until(() => page.$('[role="group"][aria-label="Claude Code"] [role="option"]'),
+  "the Builder could not choose Claude Code");
+claude.click();
 buildAgents.click();
 const agree = () => page.$$("#workspace-agree-early .highbay-modal-footer button").find((button) => button.textContent === "Agree now");
 await until(() => !agree().disabled, "the browser could not agree on the installed options");
@@ -456,7 +460,10 @@ expect(build.body.agreements.length === 1 && build.body.agreements[0].change_id 
   build.body.agreements[0].request_revision === confirmed.request_revision, "the build did not name the returned agreement");
 expect(build.body.base.kind === "no_open_build", "the build request did not name the workspace state the user saw");
 const choices = build.body.base.choices;
-expect(Object.keys(choices ?? {}).length === 0, "the build saved settings the person never changed");
+expect(choices?.builder?.client === "claude" && choices.builder.program === "/fixture/claude",
+  "the build did not send the Builder's selected executable");
+expect(choices.builder.yolo === undefined && choices.test_writer === undefined,
+  "the build sent a permission or a role the person never changed");
 await until(() => build.status === 409, "the fixture did not refuse the build");
 try {
   await until(() => page.text("main h1") === "The build could not start" && page.text("main").includes("Your agreement is saved."),

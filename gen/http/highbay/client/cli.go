@@ -953,13 +953,13 @@ func BuildSetTeamAgentChoicePayload(highbaySetTeamAgentChoiceBody *string, highb
 		}
 		err = json.Unmarshal([]byte(*highbaySetTeamAgentChoiceBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"unattended\": true\n   }'")
 		}
 		if body.Choice == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("choice", "body"))
 		}
 		if body.Choice != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(body.Choice, "body.choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -980,9 +980,11 @@ func BuildSetTeamAgentChoicePayload(highbaySetTeamAgentChoiceBody *string, highb
 			return nil, err
 		}
 	}
-	v := &highbay.SetTeamAgentChoicePayload{}
+	v := &highbay.SetTeamAgentChoicePayload{
+		Unattended: body.Unattended,
+	}
 	if body.Choice != nil {
-		v.Choice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.Choice)
+		v.Choice = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.Choice)
 	}
 	v.Role = role
 
@@ -1556,7 +1558,7 @@ func BuildSubmitBriefPayload(highbaySubmitBriefBody *string) (*highbay.SubmitBri
 		}
 		err = json.Unmarshal([]byte(*highbaySubmitBriefBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
 		}
 		if body.Attachments == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
@@ -1574,12 +1576,12 @@ func BuildSubmitBriefPayload(highbaySubmitBriefBody *string) (*highbay.SubmitBri
 			}
 		}
 		if body.ArchitectChoice != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
 		if body.SkepticChoice != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -1604,10 +1606,10 @@ func BuildSubmitBriefPayload(highbaySubmitBriefBody *string) (*highbay.SubmitBri
 		v.Attachments = []*highbay.TeamMessageAttachment{}
 	}
 	if body.ArchitectChoice != nil {
-		v.ArchitectChoice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.ArchitectChoice)
+		v.ArchitectChoice = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.ArchitectChoice)
 	}
 	if body.SkepticChoice != nil {
-		v.SkepticChoice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.SkepticChoice)
+		v.SkepticChoice = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.SkepticChoice)
 	}
 
 	return v, nil
@@ -1624,7 +1626,7 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 		}
 		err = json.Unmarshal([]byte(*highbayStartRepositoryBriefBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"strategy\": \"leave_as_is\",\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"strategy\": \"leave_as_is\",\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
 		}
 		if body.Attachments == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
@@ -1642,12 +1644,12 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 			}
 		}
 		if body.ArchitectChoice != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
 		if body.SkepticChoice != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -1700,10 +1702,10 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 		v.Attachments = []*highbay.TeamMessageAttachment{}
 	}
 	if body.ArchitectChoice != nil {
-		v.ArchitectChoice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.ArchitectChoice)
+		v.ArchitectChoice = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.ArchitectChoice)
 	}
 	if body.SkepticChoice != nil {
-		v.SkepticChoice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.SkepticChoice)
+		v.SkepticChoice = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.SkepticChoice)
 	}
 	if body.Service != nil {
 		switch string(body.Service.Kind()) {

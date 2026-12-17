@@ -2047,10 +2047,18 @@ async function runFirstBriefScenario(dt, input, facts) {
   if ((await until(tab, modelsFocused)).timed_out) throw new Error("Models did not reopen");
   await saveArchitectChoice("Codex");
   const savesPermissions = (request) => request.method === "PUT" && request.url.endsWith("/team/roles/guide/choice");
-  for (const skip of [true, false]) {
+  for (const skip of [false, true, false]) {
     const count = tab.requests.filter(savesPermissions).length;
     if ((await until(tab, `(${architectPermissions})?.disabled === false && (${architectPermissions})?.checked === ${!skip}`)).timed_out) {
       throw new Error("The Architect’s permission preference was unavailable");
+    }
+    if (skip && !(await evaluate(tab, `(() => {
+      const checkbox = (${architectPermissions});
+      const effect = document.getElementById(checkbox?.getAttribute("aria-describedby"));
+      return effect?.getBoundingClientRect().height > 0 &&
+        effect.textContent.includes("runs commands without Codex sandboxing");
+    })()`))) {
+      throw new Error("Models did not disclose the effect of enabling Codex permissions before the edit");
     }
     await evaluate(tab, `(${architectPermissions}).click(), true`);
     if (!await settle(tab, savesPermissions, count + 1) || tab.requests.filter(savesPermissions).at(-1).status !== 204) {

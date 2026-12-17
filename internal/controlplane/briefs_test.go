@@ -102,8 +102,8 @@ func TestBriefSurvivesWakeFailureAndRestart(t *testing.T) {
 	payload := &genhighbay.SubmitBriefPayload{
 		SubmissionKey:   "4b06ff63-7dbd-4ca2-a75a-36378c167308",
 		Brief:           "  Track parcels by carrier.\n",
-		ArchitectChoice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex", Yolo: true},
-		SkepticChoice:   &genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude", Yolo: true},
+		ArchitectChoice: &genhighbay.RoleAgentModel{Client: "codex", Program: "/bin/codex"},
+		SkepticChoice:   &genhighbay.RoleAgentModel{Client: "claude", Program: "/bin/claude"},
 		Attachments: []*genhighbay.TeamMessageAttachment{{
 			Name: "sample.txt", MediaType: "text/plain", Data: []byte("sample"),
 		}},
@@ -131,12 +131,12 @@ func TestBriefSurvivesWakeFailureAndRestart(t *testing.T) {
 	changeID := accepted.brief.ChangeID
 	team.mu.Lock()
 	wakes := slices.Clone(team.calls)
-	choices := team.choices
+	choices := team.models
 	team.mu.Unlock()
 	assert.Equal(t, 1, slicesCount(wakes, "wake:"+changeID))
 	assert.Equal(t, 1, slicesCount(wakes, "save-choices"))
 	assert.Less(t, slices.Index(wakes, "save-choices"), slices.Index(wakes, "wake:"+changeID))
-	assert.Equal(t, map[string]*genhighbay.RoleAgentChoice{
+	assert.Equal(t, map[string]*genhighbay.RoleAgentModel{
 		"guide": payload.ArchitectChoice, "skeptic": payload.SkepticChoice,
 	}, choices)
 
@@ -150,7 +150,7 @@ func TestBriefSurvivesWakeFailureAndRestart(t *testing.T) {
 		validateChoices: func(context.Context) error {
 			return genhighbay.MakeUnprocessable(errors.New("the original client is no longer installed"))
 		},
-		choices: map[string]*genhighbay.RoleAgentChoice{
+		models: map[string]*genhighbay.RoleAgentModel{
 			"guide": {Client: "opencode", Program: "/bin/opencode"},
 		},
 	}
@@ -180,7 +180,7 @@ func TestBriefSurvivesWakeFailureAndRestart(t *testing.T) {
 	require.NoError(t, reopened.SendBriefToArchitect(user, &genhighbay.SendBriefToArchitectPayload{ChangeID: changeID}))
 	newTeam.mu.Lock()
 	retried := slices.Clone(newTeam.calls)
-	current := newTeam.choices["guide"]
+	current := newTeam.models["guide"]
 	newTeam.mu.Unlock()
 	assert.NotContains(t, retried, "save-choices")
 	assert.Equal(t, "opencode", current.Client, "a retry keeps the newer project preference")
@@ -250,7 +250,7 @@ func TestBriefReadDuringAgentChoiceProbe(t *testing.T) {
 	go func() {
 		_, err := cp.SubmitBrief(user, &genhighbay.SubmitBriefPayload{
 			SubmissionKey: "eb1d40b5-1205-4e3b-8fa1-6ff00d06391b", Brief: "Show missing scans.",
-			ArchitectChoice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"},
+			ArchitectChoice: &genhighbay.RoleAgentModel{Client: "codex", Program: "/bin/codex"},
 		})
 		submitted <- err
 	}()

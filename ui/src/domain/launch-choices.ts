@@ -1,9 +1,10 @@
 // Launch choices stay separate from each managed terminal's observed options.
-import type { InstalledAgentOption, RoleAgentChoice, TeamRoleState } from "../types";
+import type { InstalledAgentOption, RoleAgentChoice, RoleAgentModel, SavedAgentChoice, TeamRoleState } from "../types";
 import type { ConfigurableAgentRole } from "./roles";
 
 // AgentChoices holds an optional launch preference for each eligible role.
 export type AgentChoices = Partial<Record<ConfigurableAgentRole, RoleAgentChoice>>;
+export type AgentModels = Partial<Record<ConfigurableAgentRole, RoleAgentModel>>;
 
 // CLIENT_NAMES maps every supported coding-agent client key to its product name.
 export const CLIENT_NAMES: Readonly<Record<RoleAgentChoice["client"], string>> = {
@@ -28,19 +29,21 @@ export const ROLE_DUTIES: Readonly<Record<ConfigurableAgentRole, string>> = {
 
 // installedClient matches the executable that the server returned for this choice.
 export function installedClient(
-  agents: readonly InstalledAgentOption[], choice: RoleAgentChoice | undefined,
+  agents: readonly InstalledAgentOption[], choice: RoleAgentModel | undefined,
 ) {
   return agents.find((agent) => agent.client === choice?.client && agent.program === choice.program);
 }
 
-// modelOverrideForLaunch keeps a draft's model selection while reading
-// permissions from the current choice for that exact executable.
-export function modelOverrideForLaunch(override: RoleAgentChoice | undefined, current: RoleAgentChoice | undefined) {
-  if (override === undefined) return undefined;
-  return {
-    ...override,
-    yolo: current?.client === override.client && current.program === override.program && current.yolo,
-  };
+// modelForSave sends only the fields edited by a client, model, or effort pick.
+export function modelForSave({ client, program, model, thinking }: RoleAgentModel): RoleAgentModel {
+  return { client, program, model, thinking };
+}
+
+// displayedAgentChoice shows a saved permission when present and the server's
+// suggested default when no decision has been made for the saved executable.
+export function displayedAgentChoice(saved: SavedAgentChoice | undefined, suggested: RoleAgentChoice | undefined) {
+  if (saved === undefined) return suggested;
+  return { ...saved, yolo: saved.yolo ?? (saved.client === suggested?.client && saved.program === suggested.program && suggested.yolo) };
 }
 
 // describeClientAndModel formats "Client · Model" without effort for compact pickers and summaries.

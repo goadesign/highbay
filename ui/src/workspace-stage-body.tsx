@@ -34,7 +34,7 @@ import {
 } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
 import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
-import { installedClient, modelOverrideForLaunch, type AgentChoices } from "./domain/launch-choices";
+import { displayedAgentChoice, installedClient, modelForSave, type AgentChoices, type AgentModels } from "./domain/launch-choices";
 import { changeRevisionKey, type DesignPosition, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition } from "./domain/design-path";
@@ -600,13 +600,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const buildRoles = agentsState.options?.build_roles ?? [];
     const availableAgents = agentsState.options?.agents ?? [];
     const buildChoices: AgentChoices = {};
-    const buildOverrides: AgentChoices = {};
+    const buildOverrides: AgentModels = {};
     for (const role of buildRoles) {
       const saved = team.saved_choices[role];
       const installedSaved = installedClient(availableAgents, saved) === undefined ? undefined : saved;
-      const current = installedSaved ?? agentsState.options?.suggested_choices[role];
-      const override = modelOverrideForLaunch(launchDraft.choices[role], current);
-      if (override !== undefined) buildOverrides[role] = override;
+      const current = displayedAgentChoice(installedSaved, agentsState.options?.suggested_choices[role]);
+      const override = launchDraft.choices[role];
+      if (override !== undefined) buildOverrides[role] = modelForSave(override);
       buildChoices[role] = override ?? current;
     }
     const launchUnavailable = agentsState.options === null || buildRoles.some((role) =>

@@ -6,6 +6,7 @@ import {
   agentIsRunning,
   choicesEqual,
   describeChoice,
+  displayedAgentChoice,
   installedClient,
   type AgentChoices,
 } from "../../domain/launch-choices";
@@ -30,6 +31,7 @@ interface ModelsViewProps {
   onRefresh: () => void;
   onChoice: (role: ConfigurableAgentRole, choice: RoleAgentChoice) => void;
   onSave: (role: ConfigurableAgentRole, choice: RoleAgentChoice) => void;
+  onPermissions: (role: ConfigurableAgentRole, choice: RoleAgentChoice, unattended: boolean) => void;
   onStart: (role: ConfigurableAgentRole, service?: string, choice?: RoleAgentChoice) => void;
   onRestart: (role: TeamRoleState, choice?: RoleAgentChoice) => void;
   onLimit: (limit: number) => void;
@@ -88,6 +90,7 @@ export function ModelsView({
   onRefresh,
   onChoice,
   onSave,
+  onPermissions,
   onStart,
   onRestart,
   onLimit,
@@ -100,7 +103,7 @@ export function ModelsView({
   ];
 
   function resolveChoice(role: ConfigurableAgentRole): RoleAgentChoice | undefined {
-    return draft[role] ?? team.saved_choices[role] ?? options?.suggested_choices[role];
+    return draft[role] ?? displayedAgentChoice(team.saved_choices[role], options?.suggested_choices[role]);
   }
 
   return (
@@ -139,7 +142,6 @@ export function ModelsView({
                 <h2 className="models-pair-title">{group.title}</h2>
                 {group.roles.map((role) => {
                   const selected = resolveChoice(role);
-                  const preference = draft[role] ?? team.saved_choices[role];
                   const available = installedClient(agents, selected) !== undefined;
                   const instances = team.roles.filter((item) => item.role === role);
                   const status = roleStatusSummary(role, instances, roleAttention);
@@ -153,7 +155,7 @@ export function ModelsView({
                     item.availability === "running" &&
                     item.launched !== undefined &&
                     (!choicesEqual(item.launched, selected) ||
-                      (preference !== undefined && item.launched.skip_permissions !== preference.yolo)));
+                      (selected !== undefined && item.launched.skip_permissions !== selected.yolo)));
 
                   const hasPending = guideCanStart || startableInstances.length > 0 || mismatchedRunning.length > 0;
 
@@ -166,6 +168,8 @@ export function ModelsView({
                       statusLabel={status.label}
                       running={status.running}
                       disabled={working}
+                      onPermissions={selected === undefined || draft[role] !== undefined ? undefined :
+                        (unattended) => onPermissions(role, selected, unattended)}
                       parallelBuilders={role === "builder" ? {
                         value: team.max_parallel_builders,
                         onChange: onLimit,

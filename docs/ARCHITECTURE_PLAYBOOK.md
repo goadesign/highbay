@@ -435,8 +435,11 @@ roles and assignments. Team reads return observed state. Installed agent
 discovery runs when the browser asks for choices or a launch needs them.
 
 The project record owns the default permission policy for new managed roles
-and any preferences saved in **Models**. The same resolver serves **Models**
-and starts managed agents. The managed session record keeps the executable a
+and any preferences saved in **Models**. A Discover or Build request carries
+the chosen executable, model, and effort. The project server saves those
+fields under the same lock that protects explicit permission edits, so a
+draft cannot replace the current permission choice. The same resolver serves
+**Models** and starts managed agents. The managed session record keeps the executable a
 role previously used in unattended mode so recovery cannot enable that mode
 for a different executable. The explicit preference still takes precedence.
 The server checks the selected executable before applying its unattended

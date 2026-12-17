@@ -175,7 +175,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   };
   let controller = module.exports.createBriefController(host);
   const composer = () => controller.renderComposer(false, null).props;
-  const picker = () => composer().launchOptions.props;
+  const picker = () => composer().launchOptions.props.children[1].props;
   const submit = async () => {
     composer().onSubmit();
     await new Promise(setImmediate);
@@ -186,8 +186,8 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(other.state.draft.words, "");
   assert.equal(picker().choices.guide, codex);
   team.saved_choices = { guide: cursor, skeptic: codex };
-  assert.equal(picker().choices.guide, cursor, "saving Models changes the existing draft's Architect");
-  assert.equal(picker().choices.skeptic, codex, "the existing draft follows the saved Skeptic too");
+  assert.deepEqual({ ...picker().choices.guide }, cursor, "saving Models changes the existing draft's Architect");
+  assert.deepEqual({ ...picker().choices.skeptic }, codex, "the existing draft follows the saved Skeptic too");
   await submit();
   assert.equal(calls[0].operation, "submit_brief");
   assert.equal(calls[0].payload.architect_choice, undefined, "submitting words must leave the server's Architect preference alone");
@@ -202,9 +202,10 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(picker().choices.guide.client, "claude", "reopening retains an explicit Architect");
   assert.equal(picker().choices.skeptic.client, "cursor", "reopening retains an explicit Skeptic");
   await submit();
-  assert.deepEqual({ ...calls[1].payload.architect_choice }, { ...claude, yolo: false },
-    "submitting a draft model change preserves the permission preference changed in Models");
-  assert.deepEqual({ ...calls[1].payload.skeptic_choice }, cursor);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1].payload.architect_choice)), { client: claude.client, program: claude.program },
+    "submitting a draft model change cannot write permissions from a cached tab");
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1].payload.skeptic_choice)),
+    { client: cursor.client, program: cursor.program, model: cursor.model });
 
   assert.notEqual(calls[0].payload.submission_key, calls[1].payload.submission_key, "a changed agent choice starts a new submission");
   await submit();
@@ -288,9 +289,17 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   stored.set(draftKey, JSON.stringify({ ...controller.state.draft, skipPermissions: false }));
   host.getAdoption = () => undefined;
   controller = module.exports.createBriefController(host);
+  const count = calls.length;
+  assert.equal(composer().disabled, true, "an older draft pauses for an explicit review of permissions");
   await submit();
-  assert.equal(calls.at(-1).payload.architect_choice.yolo, false, "an older draft keeps its explicit off choice");
-  assert.equal(calls.at(-1).payload.skeptic_choice.yolo, false, "an older draft keeps the permission choice for each eligible role");
+  assert.equal(calls.length, count);
+  const permissionReview = composer().launchOptions.props.children[0];
+  assert.equal(permissionReview.props.children[1].props.children, "Open Models");
+  permissionReview.props.children[2].props.onClick();
+  await submit();
+  assert.equal(calls.length, count + 1, "the owner can continue with current permissions after the review");
+  assert.equal(calls.at(-1).payload.architect_choice?.yolo, undefined);
+  assert.equal(calls.at(-1).payload.skeptic_choice?.yolo, undefined);
 });
 
 // importReviewFixture describes a tested service with two uses of the same

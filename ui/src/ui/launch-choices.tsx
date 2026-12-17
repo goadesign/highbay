@@ -47,6 +47,7 @@ interface AgentChoiceFieldsProps {
   };
   pendingContent?: React.ReactNode;
   onChange: (choice: RoleAgentChoice) => void;
+  onPermissions?: (unattended: boolean) => void;
 }
 
 // AgentChoiceFields renders one DDD role row in either ModelsView or the launch Change popover.
@@ -61,10 +62,12 @@ export function AgentChoiceFields({
   parallelBuilders,
   pendingContent,
   onChange,
+  onPermissions,
 }: AgentChoiceFieldsProps) {
   const portalContainer = useDialogPortalContainer();
   const staleNoteID = useId();
   const listID = useId();
+  const permissionEffectID = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const customInputRef = useRef<HTMLInputElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -360,18 +363,21 @@ export function AgentChoiceFields({
           </div>
         ) : null}
 
-        {!launch && choice !== undefined && agent !== undefined && (agent.yolo_supported || choice.yolo) ? (
+        {onPermissions !== undefined && choice !== undefined && agent !== undefined && (agent.yolo_supported || choice.yolo) ? (
           <div className="model-permissions">
             <label className="model-permission-label">
               <Checkbox
                 aria-label={`${title}: Skip permission prompts`}
-                title={agent.yolo_effect}
+                aria-describedby={agent.yolo_effect === undefined ? undefined : permissionEffectID}
                 checked={choice.yolo}
                 disabled={disabled}
-                onChange={(event) => onChange({ ...choice, yolo: event.currentTarget.checked })}
+                onChange={(event) => onPermissions(event.currentTarget.checked)}
               />
               <span>Skip permission prompts</span>
             </label>
+            {agent.yolo_effect === undefined ? null : (
+              <p id={permissionEffectID} className="model-permission-effect">{agent.yolo_effect}</p>
+            )}
             {choice.yolo ? null : (
               <p className="model-permission-effect">Uses {agent.title}’s permission settings.</p>
             )}

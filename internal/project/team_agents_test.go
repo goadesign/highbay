@@ -76,18 +76,16 @@ func TestManagedPermissionDefaults(t *testing.T) {
 				require.NoError(t, server.state.save())
 			}
 			if test.savedOff {
-				save, err := server.PrepareAgentChoices(ctx, map[string]*genhighbay.RoleAgentChoice{
-					"guide": {Client: option.Client, Program: option.Program},
-				})
-				require.NoError(t, err)
-				require.NoError(t, save())
+				require.NoError(t, server.SetAgentPermissions(ctx, "guide", &genhighbay.RoleAgentModel{
+					Client: option.Client, Program: option.Program,
+				}, false))
 			}
 			if test.legacy || test.savedOff {
 				reopen()
 				assert.Equal(t, !test.legacy, server.state.Record.UnattendedAgentDefaults)
 				if test.savedOff {
 					require.Contains(t, server.state.Record.SavedChoices, "guide")
-					assert.False(t, server.state.Record.SavedChoices["guide"].Yolo)
+					assert.Equal(t, &rolePermissions{}, server.state.Record.SavedChoices["guide"].Permissions)
 				}
 			}
 			choices, err := server.ListAgentOptions(ctx)
@@ -106,6 +104,82 @@ func TestManagedPermissionDefaults(t *testing.T) {
 				require.Len(t, fakes.core.runs, 2)
 			}
 		})
+	}
+}
+
+// TestModelCommitPreservesPermissions places a Models permission change
+// between model admission and the write that accepts a brief or new build.
+func TestModelCommitPreservesPermissions(t *testing.T) {
+	server, _ := teamServer(t)
+	t.Cleanup(func() { assert.NoError(t, server.Close()) })
+	ctx := userContext(server.state)
+	selected := &genhighbay.RoleAgentModel{Client: "claude", Program: "/bin/claude"}
+	model := &genhighbay.RoleAgentModel{Client: "claude", Program: "/bin/claude", Model: new("next-model")}
+	roles := []string{"guide", "builder"}
+	for _, role := range roles {
+		require.NoError(t, server.SetAgentPermissions(ctx, role, selected, true))
+	}
+	commit, err := server.PrepareAgentModels(ctx, map[string]*genhighbay.RoleAgentModel{"guide": model, "builder": model})
+	require.NoError(t, err)
+	for _, role := range roles {
+		require.NoError(t, server.SetAgentPermissions(ctx, role, selected, false))
+	}
+	require.NoError(t, commit())
+	team, err := server.ReadTeam(ctx)
+	require.NoError(t, err)
+	for _, role := range roles {
+		choice := team.SavedChoices[role]
+		require.NotNil(t, choice)
+		assert.Equal(t, model.Model, choice.Model)
+		require.NotNil(t, choice.Yolo)
+		assert.False(t, *choice.Yolo)
+	}
+	launches, err := server.resolveChoices(ctx, []teamRole{{Role: "guide"}, {Role: "builder"}}, nil)
+	require.NoError(t, err)
+	for _, role := range roles {
+		assert.False(t, launches[role].choice.Yolo)
+	}
+}
+
+// TestSavedPermissionsStayWithTheirExecutable changes the model's executable
+// while keeping a prior authorization bound to the one the person selected.
+func TestSavedPermissionsStayWithTheirExecutable(t *testing.T) {
+	server, _ := teamServer(t)
+	t.Cleanup(func() { assert.NoError(t, server.Close()) })
+	ctx := userContext(server.state)
+	first := &genhighbay.RoleAgentModel{Client: "claude", Program: "/bin/claude"}
+	second := &genhighbay.RoleAgentModel{Client: "claude", Program: "/opt/bin/claude"}
+	server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+		return []InstalledAgent{
+			{Option: &genhighbay.InstalledAgentOption{Client: first.Client, Program: first.Program, LaunchOptionsStatus: "reported", YoloSupported: true}},
+			{Option: &genhighbay.InstalledAgentOption{Client: second.Client, Program: second.Program, LaunchOptionsStatus: "reported", YoloSupported: true}},
+		}, nil
+	}
+	// An older project stored an explicit opt-in directly on its saved model.
+	server.state.mu.Lock()
+	server.state.Record.SavedChoices = map[string]roleChoice{
+		"guide": {Client: first.Client, Program: first.Program, LegacyYolo: new(true)},
+	}
+	server.state.mu.Unlock()
+	for _, next := range []struct {
+		model *genhighbay.RoleAgentModel
+		stale *genhighbay.RoleAgentModel
+		want  bool
+	}{
+		{model: second, stale: first},
+		{model: first, stale: second, want: true},
+	} {
+		commit, err := server.PrepareAgentModels(ctx, map[string]*genhighbay.RoleAgentModel{"guide": next.model})
+		require.NoError(t, err)
+		require.NoError(t, commit())
+		assert.Equal(t, "conflict", errorName(server.SetAgentPermissions(ctx, "guide", next.stale, true)))
+		reopened, err := Open(server.state.Dir)
+		require.NoError(t, err)
+		assert.Equal(t, &rolePermissions{Client: first.Client, Program: first.Program}, reopened.Record.SavedChoices["guide"].Permissions)
+		launches, err := server.resolveChoices(ctx, []teamRole{{Role: "guide"}}, nil)
+		require.NoError(t, err)
+		assert.Equal(t, next.model.Program, launches["guide"].choice.Program)
+		assert.Equal(t, next.want, launches["guide"].choice.Yolo)
 	}
 }
 
@@ -245,7 +319,8 @@ func TestStartAgentsGuide(t *testing.T) {
 	assert.Equal(t, teamName("guide", server.state.Record.ID), team.Roles[0].Handle)
 	assert.Contains(t, server.state.Record.Agents, team.Roles[0].Handle, "starting the guide registers it")
 	assert.Equal(t, roleChoice{
-		Client: "claude", Program: "/bin/claude", Thinking: &effort, Yolo: true,
+		Client: "claude", Program: "/bin/claude", Thinking: &effort,
+		Permissions: &rolePermissions{Client: "claude", Program: "/bin/claude"},
 	}, server.state.Record.SavedChoices["guide"])
 	assert.Equal(t, 1, discoveryReads, "launch must only read executable and switch information")
 
@@ -896,7 +971,8 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		}
 		require.NotNil(t, guideRole)
 		require.NotNil(t, guideRole.Choice)
-		assert.Equal(t, snapBefore.SavedChoices["guide"], guideRole.Choice)
+		assert.Equal(t, snapBefore.SavedChoices["guide"].Client, guideRole.Choice.Client)
+		assert.Equal(t, snapBefore.SavedChoices["guide"].Program, guideRole.Choice.Program)
 		assert.Equal(t, &claudeClient, guideRole.AttachedClient)
 
 		require.NoError(t, server.EnsureSkeptic(t.Context()))
@@ -1142,7 +1218,9 @@ func TestAgentLaunchRetainsAChoiceWhenItsOptionsCannotBeChecked(t *testing.T) {
 	assert.Equal(t, []string{"codex", "claude"}, probes)
 	assert.Empty(t, fakes.core.runs)
 
-	save, err := server.PrepareAgentChoices(ctx, map[string]*genhighbay.RoleAgentChoice{"guide": claude})
+	save, err := server.PrepareAgentModels(ctx, map[string]*genhighbay.RoleAgentModel{
+		"guide": {Client: claude.Client, Program: claude.Program},
+	})
 	require.NoError(t, err)
 	require.NoError(t, save())
 	require.NoError(t, server.StartRole(ctx, &genhighbay.StartTeamRolePayload{Role: "guide", Choice: claude}))
