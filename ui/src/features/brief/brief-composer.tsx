@@ -75,7 +75,7 @@ export function BriefComposer({
         {missingNames.length > 0 && !pending ? (
           <div className="brief-file-message">
             <p role="status">Attach these files again to include them: {missingNames.join(", ")}.</p>
-            <Button type="button" variant="ghost" disabled={disallowEditing} onClick={() => onFiles(files, [])}>Remove missing files</Button>
+            <Button type="button" variant="secondary" disabled={disallowEditing} onClick={() => onFiles(files, [])}>Remove missing files</Button>
           </div>
         ) : null}
         {files.length > 0 ? (
@@ -103,7 +103,7 @@ export function BriefComposer({
           addFiles(Array.from(event.currentTarget.files ?? []));
           event.currentTarget.value = "";
         }} />
-        <Button variant="ghost" type="button" disabled={disallowEditing} onClick={() => input.current?.click()}>
+        <Button variant="secondary" type="button" disabled={disallowEditing} onClick={() => input.current?.click()}>
           <Icon name="paperclip" /> Attach files
         </Button>
         {reviewActions === undefined ? (

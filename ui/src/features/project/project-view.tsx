@@ -161,7 +161,7 @@ export function ProjectHome({
                 Read merged design doc <Icon name="arrow" />
               </WorkspaceLink>
             )}
-            <Button variant="ghost" onClick={mergeNotice.onDismiss}>Dismiss</Button>
+            <Button variant="secondary" onClick={mergeNotice.onDismiss}>Dismiss</Button>
           </div>
         </section>
       )}
