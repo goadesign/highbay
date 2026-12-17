@@ -204,9 +204,9 @@ func (s *Server) RecordRoleActivity(
 
 // RecordRoleProgress saves a registration's latest checklist before the
 // browser reads it. Terminal retirement keeps the saved report. A report
-// from an earlier program returns architect_replaced without saving. The
-// check shares a lock with attach and managed start, so reports already in
-// flight when a replacement takes over are refused too.
+// that cannot identify the current reporting program returns architect_replaced
+// without saving. The check shares a lock with attach and managed start, so
+// reports already in flight when a replacement takes over are refused too.
 //
 // The report records the terminal that made it only when Highbay can prove
 // the caller runs there: the terminal the attached session's attachment
@@ -230,6 +230,12 @@ func (s *Server) RecordRoleProgress(
 	reporter := teamRole{Role: role, Handle: callerID}
 	session, accepted := s.roleReporterLocked(reporter, program, terminal)
 	if !accepted {
+		if program == "" && validManagedProgramID(session.Program) {
+			return genhighbay.MakeArchitectReplaced(errors.New(
+				"Highbay did not receive this connection's program ID, so it did not save the progress report. " +
+					"Ask the project owner to update your Highbay setup and reconnect your client.",
+			))
+		}
 		if role != "guide" || validManagedProgramID(program) {
 			return genhighbay.MakeArchitectReplaced(errors.New(
 				"Another program now runs this role, so Highbay did not save this report. Continue the work in that program.",

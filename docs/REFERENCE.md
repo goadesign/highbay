@@ -4669,7 +4669,7 @@ session replaced is refused; see [`attach_guide`](#attach_guide).
 | `not_found` (`404`) | The supplied `change_id` does not match a saved Change Card or brief owned by this caller. |
 | `unprocessable` (`422`) | The supplied `change_id` is not part of this worker's active build. |
 | `team_unavailable` (`503`) | The project team is not configured to accept agent progress updates. |
-| `architect_replaced` (`409`) | The caller's session does not run the Architect: another coding session attached after it, Highbay started the Architect, or the session's attach never reached the project server. Highbay saves nothing; the work continues in the session that runs the Architect. |
+| `architect_replaced` (`409`) | Highbay could not match the connection to the role's current reporting program. Any previous report remains available. If the refusal says the managed program ID was missing, the project owner updates the agent's [Highbay setup](#hbay-setup--global) and reconnects the client. |
 
 ### `ask_person`
 

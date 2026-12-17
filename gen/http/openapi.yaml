@@ -5948,7 +5948,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'architect_replaced: This session does not run the Architect: another coding session attached after it, Highbay started the Architect, or this session''s attach never reached the project server. Its report would describe work that is not the Architect''s, so Highbay saves nothing; the work continues in the session that runs the Architect.'
+                    description: 'architect_replaced: Highbay refused the report because the connection''s program ID is missing or differs from the role''s current reporting program. Any previous report remains available.'
                     schema:
                         $ref: '#/definitions/HighbayReportProgressArchitectReplacedResponseBody'
                     examples:
