@@ -44,10 +44,6 @@
   gap: var(--s2);
   margin-block-start: var(--s2);
 }
-.brief-submit > .ui-button[data-variant="ghost"] {
-  padding-inline-start: 0;
-}
-
 .brief-submit-note {
   margin: var(--s2) 0 0;
   color: var(--muted);

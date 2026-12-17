@@ -20,6 +20,16 @@
 
 .ui-dock[hidden] { display: none; }
 
+/* A short Activity list can size the dock below the channel composer.
+   Keep Activity's opening height for the return and leave room to write. */
+.ui-dock[data-state="open"][data-tab="channel"]:not([data-terminal], [data-expanded="true"], [data-dragging]) {
+  block-size: max(
+    var(--dock-opening-height, 0px),
+    var(--dock-preferred-height, var(--dock-default-height)),
+    var(--dock-resize-minimum)
+  );
+}
+
 /* A terminal needs room for its live output. It uses the person's chosen
    height or the default, not the height fitted to a short Activity list.
    It never shows fewer rows than it asks the agent's screen for, so its
