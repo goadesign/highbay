@@ -2864,8 +2864,45 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("Candidate test output pane did not open: " +
       await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
   }
+  // A file replaces the open output pane and returns focus to its path when closed.
+  const changedFile = '.repair-file-row button[aria-label="Open internal/calc/calc.go"]';
+  const openChangedFile = `(() => {
+    const row = document.querySelector(${JSON.stringify(changedFile)});
+    if (!row) throw new Error('The repair did not offer its changed production file.');
+    row.focus();
+    row.click();
+  })()`;
+  await evaluate(tab, openChangedFile);
+  const fileOpened = await until(tab, `(() => {
+    const pane = document.querySelector('.dp');
+    const code = pane?.querySelector('pre.source-code code');
+    return document.querySelectorAll('.dp').length === 1 &&
+      !document.querySelector('[data-baseline-output] .dp') &&
+      pane?.querySelector('h2')?.textContent === 'internal/calc/calc.go' &&
+      code?.querySelector('[data-mark="removed"]')?.textContent.includes('-func Total(a, b int) int { return a - b }') &&
+      code?.querySelector('[data-mark="added"]')?.textContent.includes('+func Total(a, b int) int { return a + b }') &&
+      !code?.textContent.includes('calc_test.go');
+  })()`);
+  if (fileOpened.timed_out) {
+    throw new Error("Repair detail did not replace output with the selected patch: " +
+      await evaluate(tab, "document.querySelector('.dp')?.innerText"));
+  }
+  await captureBriefScreens(tab, input.capture_directory, "repair-file-comparison");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  const closeFile = `!document.querySelector('.dp') && document.activeElement?.matches(${JSON.stringify(changedFile)})`;
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
-  await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);
+  const rowFocused = await until(tab, closeFile);
+  if (rowFocused.timed_out) throw new Error("Escape did not return focus to the selected file.");
+
+  await setViewport(tab, 390, 844, true);
+  await evaluate(tab, openChangedFile);
+  const phonePane = await until(tab, `document.querySelector('.dp pre.source-code')?.textContent.includes('+func Total')`);
+  if (phonePane.timed_out) throw new Error("The selected file did not reopen on a phone.");
+  await evaluate(tab, `document.querySelector('.dp button[aria-label="Back to repair review"]').click()`);
+  const phoneRowFocused = await until(tab, closeFile);
+  if (phoneRowFocused.timed_out) throw new Error("Back did not return focus to the selected file on a phone.");
+  await setViewport(tab, 1440, 900);
 
   // Inspect original test output sheet.
   await evaluate(tab,
