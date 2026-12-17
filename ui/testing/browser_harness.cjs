@@ -2841,12 +2841,20 @@ async function runTestRepairScenario(dt, input, facts) {
   // Save a request while repair owns the failing baseline. Reopen the same
   // request, discard that attempt, then start another repair from its saved page.
   const words = "Show the exact total for each order before checkout. Preserve each order's tax rounding.";
-  const savedWords = `Boolean(document.querySelector('[aria-label="Submitted request"]')?.textContent.includes(${JSON.stringify(words)}))`;
+  const savedWords = `(() => {
+    const request = document.querySelector('[aria-label="Submitted request"]');
+    return request?.textContent.includes(${JSON.stringify(words)}) && request.textContent.includes('rounding-notes.txt');
+  })()`;
   await evaluate(tab, `(() => {
     const form = document.querySelector('main [data-brief-form]');
     const field = form.querySelector('textarea[name="brief"]');
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, ${JSON.stringify(words)});
     field.dispatchEvent(new Event('input', { bubbles: true }));
+    const file = form.querySelector('input[type="file"]');
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['Keep the existing tax rounding.'], 'rounding-notes.txt', { type: 'text/plain' }));
+    file.files = transfer.files;
+    file.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
   const save = `Array.from(document.querySelectorAll('main [data-brief-form] button')).find((button) =>
     button.textContent.trim() === 'Queue request' && !button.disabled)`;
@@ -2989,6 +2997,11 @@ async function runTestRepairScenario(dt, input, facts) {
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
   await captureBriefScreens(tab, input.capture_directory, "repair-merged-with-divergence");
+  await evaluate(tab, `Array.from(document.querySelectorAll('main [data-kind=original] button'))
+    .find((button) => button.textContent.trim() === 'View original test output')?.click()`);
+  if ((await until(tab, `document.querySelector('[data-baseline-output] .dp')?.textContent.includes('TestOriginalContract')`)).timed_out) {
+    throw new Error("The merged request could not reopen the saved original test output");
+  }
 
   const violations = await evaluate(tab, `window.__highbayViolations.slice()`);
   facts.test_repair = {
