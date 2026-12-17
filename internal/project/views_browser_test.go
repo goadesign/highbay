@@ -476,6 +476,15 @@ rl.once("line", async (line) => {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/commit-unfixed" {
+			cmd := exec.CommandContext(r.Context(), "git", "-C", repo, "commit", "--allow-empty", "-m", "Advance without fixing tests")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				http.Error(w, string(out), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/commit-fix" {
 			if err := os.WriteFile(modeFile, []byte("pass\n"), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)

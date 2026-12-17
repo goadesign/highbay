@@ -1477,6 +1477,32 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.ok(staleHtml.includes("Start designing"), "start action on newer commit must show Start designing");
   assert.equal(staleHtml.includes("Send to Architect"), false);
 
+  const failedCommit = {
+    ...passingAdoption,
+    repository: { ...passingAdoption.repository, commit: commitB },
+    baseline: { ...passingAdoption.baseline, commit: commitB, state: "tests_failed" },
+    next_action: "fix_tests",
+  };
+  const olderRequest = {
+    ...baseBriefProps,
+    adoption: failedCommit,
+    brief: { ...sentBrief, architect_read_at: "2026-12-08T12:01:00Z" },
+    adoptionPanel: React.createElement("p", null, "Current test output"),
+  };
+  const failedHtml = renderToStaticMarkup(React.createElement(BriefView, olderRequest));
+  assert.match(failedHtml, /Fix failing baseline tests before starting/);
+  assert.match(failedHtml, /Add refund webhooks\.[\s\S]*Current test output/);
+  assert.doesNotMatch(failedHtml, /Start designing|Send to Architect/);
+  const fixingCurrent = renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    testRepair: {
+      repair_id: "current-repair", base_commit: commitB, state: "working", worker_action: "none",
+      reason: { type: "failed_baseline", value: failedCommit.baseline },
+    },
+  }));
+  assert.match(fixingCurrent, /Highbay is fixing the failing tests/);
+  assert.match(fixingCurrent, /Add refund webhooks\.[\s\S]*Current test output/);
+
   // Pure library with zero main packages shows direct new-service copy and zero dropdown.
   const libHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
     mainPackages: [],
@@ -3098,7 +3124,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.match(markup, />Check again</);
     assert.doesNotMatch(markup, /Check service boundaries|Retry boundary check|your file and network access/);
   }
-  assert.doesNotMatch(wrongBranchBrief, /This request was started on commit/);
+  assert.doesNotMatch(wrongBranchBrief, /This request was saved for commit/);
   assert.equal(deliveryRowLabel(
     { ...blockedBrief, state: "brief_saved" }, checkedCommit.workspaceAdoption, undefined, wrongBranch,
   ), "Branch moved");

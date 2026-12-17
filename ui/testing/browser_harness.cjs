@@ -2721,12 +2721,60 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       document.querySelector('.brief-scope')?.textContent.includes('cmd/worker') &&
       !document.querySelector('.adoption-card')?.textContent.includes('No serving entrypoint detected'))`);
   if (savedWithScope.timed_out) {
-    throw new Error("Start designing did not open scoped brief on failing commit: url=" +
+    throw new Error("Save request did not open the scoped brief on the failing commit: url=" +
       await evaluate(tab, "location.href") + " text=" + await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
   await captureBriefScreens(tab, input.capture_directory, "adoption-brief-failed");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+
+  // A later commit can become a known failure while this same request stays saved.
+  const savedAddress = await evaluate(tab, "location.href");
+  const savedCommit = await evaluate(tab, "document.querySelector('.brief-scope code').textContent");
+  const advanced = await fetch(input.origin + "/__test/commit-unfixed", { method: "POST" });
+  if (!advanced.ok) throw new Error("could not advance to another failing commit: " + advanced.status);
+  const newerCommit = await evaluate(tab,
+    `fetch('/workspace/overview', { headers: { Authorization: ${JSON.stringify(tab.session)} } })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Could not read the newer commit');
+        return (await response.json()).adoption.repository.commit;
+      })`);
+  if (newerCommit.slice(0, 7) === savedCommit) throw new Error("The fixture did not advance the repository");
+  const checkNewCommit = `Array.from(document.querySelectorAll('.adoption-actions button'))
+    .find((button) => button.textContent.trim() === ${JSON.stringify(`Check commit ${newerCommit.slice(0, 7)}`)})`;
+  if ((await until(tab, `Boolean(${checkNewCommit})`)).timed_out) {
+    throw new Error("The newer commit could not be checked: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+  await evaluate(tab, `(${checkNewCommit}).click()`);
+  const failedAgain = `document.querySelector('.adoption-baseline')?.textContent.includes('Tests failed')`;
+  if ((await until(tab, failedAgain)).timed_out) throw new Error("The newer commit did not report its failed baseline");
+  const changeID = new URL(savedAddress).searchParams.get("change");
+  const startPath = "/workspace/adoption/briefs/" + encodeURIComponent(changeID) + "/start";
+  const startPayload = {
+    commit: newerCommit,
+    strategy: "adopt_with_request",
+    service: { type: "existing", value: { package_dir: "cmd/worker" } },
+  };
+  const refused = await evaluate(tab, `fetch(${JSON.stringify(startPath)}, {
+    method: "POST", headers: ${JSON.stringify({ Authorization: tab.session, "Content-Type": "application/json" })},
+    body: JSON.stringify(${JSON.stringify(startPayload)}),
+  }).then(async (response) => ({ status: response.status, message: await response.text() }))`);
+  if (refused.status !== 422 || !refused.message.includes("fix the baseline tests")) {
+    throw new Error("The server did not refuse to start the saved request on the failed commit: " + refused.status);
+  }
+  await reload(tab);
+  const heldOnFailure = `location.href === ${JSON.stringify(savedAddress)} && (${failedAgain}) &&
+    document.querySelector('.brief-scope code')?.textContent === ${JSON.stringify(savedCommit)} &&
+    document.querySelector('.brief-original')?.textContent.includes('Adopt the worker package') &&
+    !document.querySelector('.brief-delivery') &&
+    Array.from(document.querySelectorAll('.adoption-actions button')).some((button) =>
+      button.textContent.trim() === 'View test output')`;
+  if ((await until(tab, heldOnFailure)).timed_out) {
+    throw new Error("Reopening did not keep the request and current test output without a Start action: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText"));
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-brief-newer-failed");
+  await setViewport(tab, 1440, 900);
 
   // Commit a fix in the repo; wait_for_changes refreshes the open brief with action: "start".
   const fixResp = await fetch(input.origin + "/__test/commit-fix", { method: "POST" });

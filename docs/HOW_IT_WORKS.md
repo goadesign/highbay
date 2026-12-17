@@ -145,7 +145,8 @@ observed repository class, module path, commit, and any readiness findings:
   on desktop when it sees the repair worker. Closing the panel saves your
   preference. On a phone, select **Agents** to see the worker. Select **Save
   request** while the tests are failing or the repair is running to keep your
-  words, files, and design or migration choice.
+  words, files, and design or migration choice. If tests also fail on a newer
+  commit, the saved request shows those results and waits for another fix.
   The repair may change only the selected module. It can use a nested module
   with its own `go.mod`,
   such as a local `replace` target, but not change it, because the selected

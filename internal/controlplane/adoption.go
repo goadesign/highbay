@@ -414,13 +414,11 @@ func adoptionReady(state *genhighbay.WorkspaceAdoption) bool {
 
 // briefSetupAction derives the one repository-setup step for a single brief
 // from the workspace adoption and the brief's saved scope (nil before any
-// scope is saved, as in begin_change). Precedence: a commit mismatch restarts
-// the saved request; an unfinished workspace step passes through (Discover's
-// start owns the service choice together with the baseline, so a missing
-// service is named only once the workspace is send_request); then a ready
-// workspace with no saved service chooses one; otherwise the step is ready
-// for the Architect. The returned actor is set here, from the variant, so no
-// caller re-derives who acts. A nil adoption (no setup facts) yields nil.
+// scope is saved, as in begin_change). A known baseline failure takes precedence
+// over restarting the saved request on a different commit. When the scope is
+// current, the workspace must finish setup before the owner chooses a missing
+// service or the Architect can proceed. The result identifies who acts next.
+// A nil adoption yields no setup step.
 func briefSetupAction(
 	adoption *genhighbay.WorkspaceAdoption, scope *genhighbay.RepositoryScope,
 ) *genhighbay.BriefNextActionOutcome {
@@ -428,7 +426,8 @@ func briefSetupAction(
 		return nil
 	}
 	current := adoption.Repository.Commit
-	if scope != nil && current != nil && scope.Commit != "" && scope.Commit != *current {
+	if adoption.NextAction != "fix_tests" && scope != nil && current != nil &&
+		scope.Commit != "" && scope.Commit != *current {
 		return &genhighbay.BriefNextActionOutcome{
 			Actor: "person",
 			Action: genhighbay.NewBriefNextActionRestartForCurrentCommit(

@@ -146,6 +146,9 @@ func (c *ControlPlane) setSavedRepositoryScope(
 			return briefRecord{}, false, err
 		}
 		if c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption, nil) != "start" {
+			if adoption.NextAction == "fix_tests" {
+				return briefRecord{}, false, genhighbay.MakeUnprocessable(errors.New("fix the baseline tests before starting this saved request"))
+			}
 			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this brief already started with a different repository scope"))
 		}
 	}
@@ -224,7 +227,8 @@ func (c *ControlPlane) repositoryBriefAdoption(
 }
 
 // adoptionAllowsBriefStart reports whether repository observations permit
-// accepting a request now, even if its baseline has not passed.
+// accepting a new request now. A failed baseline still permits saving its
+// words and scope. Starting an existing request also requires briefNextAction.
 func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAdoption) bool {
 	switch adoption.NextAction {
 	case "run_baseline":
@@ -266,7 +270,7 @@ func (c *ControlPlane) briefNextAction(
 		}
 		return "none"
 	}
-	if !c.adoptionAllowsBriefStart(adoption) {
+	if adoption.NextAction == "fix_tests" || !c.adoptionAllowsBriefStart(adoption) {
 		return "none"
 	}
 	if delivery == nil || (adoption.NextAction == "review_service_imports" && delivery.State != "sending") {

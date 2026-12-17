@@ -85,6 +85,9 @@ export function BriefView({
 }: BriefViewProps) {
   const direction = brief.outcomes?.direction;
   const read = brief.architect_read_at !== undefined || direction !== undefined;
+  const hasDesign = designAddress !== undefined;
+  const requestLeads = direction === undefined && !hasDesign;
+  const blockedByTests = requestLeads && adoption?.next_action === "fix_tests";
   const delivery = brief.delivery;
   const heldByMigration = migration !== undefined && migration.feature_change_id === brief.change_id;
   const postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== undefined;
@@ -111,6 +114,7 @@ export function BriefView({
     check !== undefined ||
     canStartSaved ||
     heldByMigration ||
+    blockedByTests ||
     (!read && (
       isActiveTestRepair(testRepair) ||
       delivery === undefined ||
@@ -123,22 +127,20 @@ export function BriefView({
   const offline = team?.chorus_status === "unavailable";
   const running = agentIsRunning(architect);
   const sent = delivery?.state === "sent" && !staleDelivery;
-  const hasDesign = designAddress !== undefined;
   const architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery &&
     architect?.availability === "stopped" &&
     (architect.state === "ended" || architect.state === "error" || sent);
   const showManualRetry = !architectStopped && brief.action === "retry" &&
     (waitingOnAdoption || !running);
-  const requestLeads = direction === undefined && !hasDesign;
-  const underway = requestLeads && waitingOnAdoption && (delivery === undefined || delivery.commit === currentCommit)
+  const underway = requestLeads && waitingOnAdoption
     ? baselineRepairUnderway(testRepair, adoption) : undefined;
   const settledRepair = requestLeads && !read && waitingOnAdoption
     ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : undefined;
   const original = <OriginalBrief brief={brief} stale={staleDelivery}
     repairView={underway !== undefined || settledRepair !== undefined} />;
-  const showSavedStatus = check !== undefined || heldImportReview || (canStartSaved && notice !== undefined) ||
-    (waitingOnAdoption && adoption?.next_action === "fix_tests");
-  const requestStatus = underway !== undefined || settledRepair !== undefined ? null : architectWork ?? (showSavedStatus ? (
+  const showSavedStatus = check !== undefined || heldImportReview || (canStartSaved && notice !== undefined);
+  const requestStatus = blockedByTests || settledRepair !== undefined || (staleDelivery && canStartSaved)
+    ? null : architectWork ?? (showSavedStatus ? (
     <p className="stage-subtitle">Your request is saved.</p>
   ) : heldByMigration ? null :
     <p className="stage-subtitle">{read ? "The Architect read this request."
@@ -221,11 +223,12 @@ export function BriefView({
         {requestLeads && adoption?.repository.class === "new" ? (
           <p className="stage-subtitle">The Architect adds the starter files after opening your request.</p>
         ) : null}
-        {staleDelivery && settledRepair === undefined && check === undefined && !migrationRestart && !migrationCheckoutChanged &&
-          !heldImportReview && delivery !== undefined && currentCommitShort !== undefined ? (
+        {staleDelivery && (!blockedByTests || underway !== undefined) && settledRepair === undefined &&
+          check === undefined && !migrationRestart && !migrationCheckoutChanged && !heldImportReview &&
+          delivery !== undefined && currentCommitShort !== undefined ? (
           <p className="stage-subtitle">
-            This request was started on commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
-            <code>{currentCommitShort}</code>. Your original words and files stay saved under Your request.
+            This request was saved for commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
+            <code>{currentCommitShort}</code>.
           </p>
         ) : null}
         {check?.import_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.import_check_failure.message}</p>}
