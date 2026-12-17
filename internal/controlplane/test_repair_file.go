@@ -2,16 +2,13 @@
 package controlplane
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path"
-	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -179,7 +176,7 @@ func compareRepairFile(ctx context.Context, repair testRepairRecord, file genhig
 		result.Content.SetOmitted("metadata_only")
 		return result, nil
 	}
-	patch, reason, err := compareRepairText(ctx, repo, before.oid, after.oid)
+	patch, reason, err := compareRepairText(ctx, repo, before, after)
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		result.Content.SetOmitted("timed_out")
 		return result, nil
@@ -197,73 +194,62 @@ func compareRepairFile(ctx context.Context, repair testRepairRecord, file genhig
 
 // readRepairFileEntry treats a directory as absent at the selected leaf.
 func readRepairFileEntry(ctx context.Context, repo, commit, name string) (
-	committedTreeEntry, genhighbay.RepairFileKind, error,
+	committedLeaf, genhighbay.RepairFileKind, error,
 ) {
-	raw, err := runGitRead(ctx, repo, "ls-tree", "-z", "--full-tree", commit, "--", name)
+	leaf, found, err := readCommittedLeaf(ctx, repo, commit, name)
 	if err != nil {
-		return committedTreeEntry{}, "", err
+		return committedLeaf{}, "", err
 	}
-	entries, err := parseCommittedTreeEntries(raw, "")
-	if err != nil {
-		return committedTreeEntry{}, "", err
+	if !found {
+		return committedLeaf{}, "absent", nil
 	}
-	entry := entries[name]
-	switch entry.mode {
-	case "", "040000":
-		return committedTreeEntry{}, "absent", nil
+	switch leaf.mode {
+	case "040000":
+		return committedLeaf{}, "absent", nil
 	case "100644":
-		return entry, "regular", nil
+		return leaf, "regular", nil
 	case "100755":
-		return entry, "executable", nil
+		return leaf, "executable", nil
 	case "120000":
-		return entry, "symlink", nil
+		return leaf, "symlink", nil
 	case "160000":
-		return entry, "submodule", nil
+		return leaf, "submodule", nil
 	default:
-		return committedTreeEntry{}, "", errors.New("Git returned an unknown file kind")
+		return committedLeaf{}, "", errors.New("Git returned an unknown file kind")
 	}
 }
 
 // compareRepairText checks the combined blob size before opening either body.
-func compareRepairText(ctx context.Context, repo, before, after string) (
+func compareRepairText(ctx context.Context, repo string, before, after committedLeaf) (
 	string, genhighbay.RepairDiffOmission, error,
 ) {
-	var remaining int64 = gitReadMaxOutput
-	for _, oid := range []string{before, after} {
-		if oid == "" {
-			continue
+	var size int64
+	for _, leaf := range []committedLeaf{before, after} {
+		if leaf.oid != "" {
+			size += leaf.size
 		}
-		raw, err := runGitRead(ctx, repo, "cat-file", "-s", oid)
-		if err != nil {
-			return "", "", err
-		}
-		size, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
-		if err != nil || size < 0 {
-			return "", "", errors.New("Git returned an invalid file size")
-		}
-		if size > remaining {
-			return "", "too_large", nil
-		}
-		remaining -= size
+	}
+	if size > gitReadMaxOutput {
+		return "", "too_large", nil
 	}
 	var oneSide []byte
-	for _, oid := range []string{before, after} {
-		if oid == "" {
+	for _, leaf := range []committedLeaf{before, after} {
+		if leaf.oid == "" {
 			continue
 		}
-		raw, err := runGitRead(ctx, repo, "cat-file", "blob", oid)
+		raw, omitted, err := readCommittedText(ctx, repo, leaf, gitReadMaxOutput)
 		if err != nil {
 			return "", "", err
 		}
-		if !utf8.Valid(raw) || bytes.IndexByte(raw, 0) >= 0 {
-			return "", "non_text", nil
+		if omitted != "" {
+			return "", genhighbay.RepairDiffOmission(omitted), nil
 		}
-		if before == "" || after == "" {
+		if before.oid == "" || after.oid == "" {
 			oneSide = raw
 		}
 	}
-	if before == "" || after == "" {
-		patch, reason := repairOneSidedPatch(string(oneSide), before == "")
+	if before.oid == "" || after.oid == "" {
+		patch, reason := repairOneSidedPatch(string(oneSide), before.oid == "")
 		return patch, reason, nil
 	}
 
@@ -272,7 +258,7 @@ func compareRepairText(ctx context.Context, repo, before, after string) (
 	defer cancel()
 	output := &repairPatchOutput{cappedBuffer: cappedBuffer{limit: maxCheckMessageBytes}, cancel: cancel}
 	cmd := gitread.Command(work, repo, "diff", "--no-ext-diff", "--no-textconv", "--no-color",
-		"--no-renames", "--word-diff=none", "--text", "--unified=3", before, after, "--")
+		"--no-renames", "--word-diff=none", "--text", "--unified=3", before.oid, after.oid, "--")
 	cmd.Stdout = output
 	err := cmd.Run()
 	if output.overflow {

@@ -3154,6 +3154,161 @@ func (u *ChangeBuildState) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// CheckedSourceContent holds exactly one of its branch values.
+type CheckedSourceContent struct {
+	kind    CheckedSourceContentKind
+	source  *CheckedSource
+	omitted SourceTextOmission
+}
+
+// CheckedSourceContentKind records which CheckedSourceContent branch is selected.
+type CheckedSourceContentKind string
+
+const (
+	// CheckedSourceContentKindSource identifies the source branch.
+	CheckedSourceContentKindSource CheckedSourceContentKind = "source"
+	// CheckedSourceContentKindOmitted identifies the omitted branch.
+	CheckedSourceContentKindOmitted CheckedSourceContentKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u CheckedSourceContent) Kind() CheckedSourceContentKind {
+	return u.kind
+}
+
+// NewCheckedSourceContentSource constructs CheckedSourceContent with the source branch set.
+func NewCheckedSourceContentSource(v *CheckedSource) CheckedSourceContent {
+	return CheckedSourceContent{
+		kind:   CheckedSourceContentKindSource,
+		source: v,
+	}
+}
+
+// AsSource returns the value when the source branch is selected.
+func (u CheckedSourceContent) AsSource() (_ *CheckedSource, ok bool) {
+	if u.kind != CheckedSourceContentKindSource {
+		return
+	}
+	return u.source, true
+}
+
+// SetSource selects the source branch and stores v.
+func (u *CheckedSourceContent) SetSource(v *CheckedSource) {
+	*u = CheckedSourceContent{
+		kind:   CheckedSourceContentKindSource,
+		source: v,
+	}
+}
+
+// NewCheckedSourceContentOmitted constructs CheckedSourceContent with the omitted branch set.
+func NewCheckedSourceContentOmitted(v SourceTextOmission) CheckedSourceContent {
+	return CheckedSourceContent{
+		kind:    CheckedSourceContentKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u CheckedSourceContent) AsOmitted() (_ SourceTextOmission, ok bool) {
+	if u.kind != CheckedSourceContentKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *CheckedSourceContent) SetOmitted(v SourceTextOmission) {
+	*u = CheckedSourceContent{
+		kind:    CheckedSourceContentKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u CheckedSourceContent) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u CheckedSourceContent) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(CheckedSourceContentKindSource),
+			string(CheckedSourceContentKindOmitted),
+		})
+	case CheckedSourceContentKindSource:
+		if u.source == nil {
+			return nil, goa.MissingFieldError("value", "CheckedSourceContent")
+		}
+		return u.source, nil
+	case CheckedSourceContentKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(CheckedSourceContentKindSource),
+			string(CheckedSourceContentKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u CheckedSourceContent) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *CheckedSourceContent) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "CheckedSourceContent")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(CheckedSourceContentKindSource):
+		var v *CheckedSource
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSource(v)
+	case string(CheckedSourceContentKindOmitted):
+		var v SourceTextOmission
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "CheckedSourceContent")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(CheckedSourceContentKindSource),
+			string(CheckedSourceContentKindOmitted),
+		})
+	}
+	return nil
+}
+
 // DecisionAnswerDestination holds exactly one of its branch values.
 type DecisionAnswerDestination struct {
 	kind     DecisionAnswerDestinationKind
@@ -9382,6 +9537,164 @@ func (u *RunTestCoverageEvidence) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(RunTestCoverageEvidenceKindRecorded),
 			string(RunTestCoverageEvidenceKindNotRecorded),
+		})
+	}
+	return nil
+}
+
+// ServiceImportRefusal holds exactly one of its branch values.
+type ServiceImportRefusal struct {
+	kind      ServiceImportRefusalKind
+	import_   *RefusedImport
+	wholeFile *RefusedFile
+}
+
+// ServiceImportRefusalKind records which ServiceImportRefusal branch is selected.
+type ServiceImportRefusalKind string
+
+const (
+	// ServiceImportRefusalKindImport identifies the import branch.
+	ServiceImportRefusalKindImport ServiceImportRefusalKind = "import"
+	// ServiceImportRefusalKindWholeFile identifies the whole_file branch.
+	ServiceImportRefusalKindWholeFile ServiceImportRefusalKind = "whole_file"
+)
+
+// Kind returns the selected branch.
+func (u ServiceImportRefusal) Kind() ServiceImportRefusalKind {
+	return u.kind
+}
+
+// NewServiceImportRefusalImport constructs ServiceImportRefusal with the import branch set.
+func NewServiceImportRefusalImport(v *RefusedImport) ServiceImportRefusal {
+	return ServiceImportRefusal{
+		kind:    ServiceImportRefusalKindImport,
+		import_: v,
+	}
+}
+
+// AsImport returns the value when the import branch is selected.
+func (u ServiceImportRefusal) AsImport() (_ *RefusedImport, ok bool) {
+	if u.kind != ServiceImportRefusalKindImport {
+		return
+	}
+	return u.import_, true
+}
+
+// SetImport selects the import branch and stores v.
+func (u *ServiceImportRefusal) SetImport(v *RefusedImport) {
+	*u = ServiceImportRefusal{
+		kind:    ServiceImportRefusalKindImport,
+		import_: v,
+	}
+}
+
+// NewServiceImportRefusalWholeFile constructs ServiceImportRefusal with the whole_file branch set.
+func NewServiceImportRefusalWholeFile(v *RefusedFile) ServiceImportRefusal {
+	return ServiceImportRefusal{
+		kind:      ServiceImportRefusalKindWholeFile,
+		wholeFile: v,
+	}
+}
+
+// AsWholeFile returns the value when the whole_file branch is selected.
+func (u ServiceImportRefusal) AsWholeFile() (_ *RefusedFile, ok bool) {
+	if u.kind != ServiceImportRefusalKindWholeFile {
+		return
+	}
+	return u.wholeFile, true
+}
+
+// SetWholeFile selects the whole_file branch and stores v.
+func (u *ServiceImportRefusal) SetWholeFile(v *RefusedFile) {
+	*u = ServiceImportRefusal{
+		kind:      ServiceImportRefusalKindWholeFile,
+		wholeFile: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ServiceImportRefusal) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ServiceImportRefusal) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(ServiceImportRefusalKindImport),
+			string(ServiceImportRefusalKindWholeFile),
+		})
+	case ServiceImportRefusalKindImport:
+		if u.import_ == nil {
+			return nil, goa.MissingFieldError("value", "ServiceImportRefusal")
+		}
+		return u.import_, nil
+	case ServiceImportRefusalKindWholeFile:
+		if u.wholeFile == nil {
+			return nil, goa.MissingFieldError("value", "ServiceImportRefusal")
+		}
+		return u.wholeFile, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(ServiceImportRefusalKindImport),
+			string(ServiceImportRefusalKindWholeFile),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u ServiceImportRefusal) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *ServiceImportRefusal) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "ServiceImportRefusal")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(ServiceImportRefusalKindImport):
+		var v *RefusedImport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetImport(v)
+	case string(ServiceImportRefusalKindWholeFile):
+		var v *RefusedFile
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWholeFile(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "ServiceImportRefusal")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(ServiceImportRefusalKindImport),
+			string(ServiceImportRefusalKindWholeFile),
 		})
 	}
 	return nil

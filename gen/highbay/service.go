@@ -493,6 +493,14 @@ type Service interface {
 	// inventory without evaluating the design. Read the workspace for progress and
 	// the outcome, even after disconnecting.
 	RunBaselineCheck(context.Context, *RunBaselineCheckPayload) (res *BaselineCheck, err error)
+	// List the files that the service source findings of the current passing
+	// baseline check name, grouped by rule family, one bounded page at a time. The
+	// project owner opens one with get_service_import_file.
+	ListServiceImportFiles(context.Context, *ListServiceImportFilesPayload) (res *ServiceImportFilePage, err error)
+	// Open one file named by the current baseline check's service source findings.
+	// Highbay reads it from the commit that check tested and returns its findings
+	// with the text when it fits the inline limit.
+	GetServiceImportFile(context.Context, *GetServiceImportFilePayload) (res *ServiceImportFile, err error)
 	// Read the project owner's saved changes, requests for the user, repository
 	// setup, open build, and team. Report unreadable Change Cards and pending
 	// briefs alongside the readable records.
@@ -846,7 +854,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [117]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [119]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -2320,6 +2328,16 @@ type CheckProjectResult struct {
 	Outcome ProjectCheckOutcome
 }
 
+// The complete text of the file at the checked commit.
+type CheckedSource struct {
+	// The file's text, byte for byte.
+	Text string
+	// 1-based physical lines that hold a refused import, ascending. Line
+	// directives in the file do not change them. Empty when every finding refuses
+	// the whole file.
+	RefusedLines []int
+}
+
 // The owner must choose which existing main package this request adopts, in
 // Discover, before design can start. Candidate packages are
 // repository.main_packages in the brief's adoption.
@@ -3178,6 +3196,18 @@ type GetRepositoryDocumentResult struct {
 	Markdown string
 }
 
+// GetServiceImportFilePayload is the payload type of the highbay service
+// get_service_import_file method.
+type GetServiceImportFilePayload struct {
+	// The baseline check the owner is reviewing, from the workspace's adoption
+	// baseline.
+	OpID string
+	// The commit that check tested.
+	Commit RepositoryCommit
+	// Exact module-relative path from list_service_import_files.
+	Path string
+}
+
 // GetStudioSnapshotPayload is the payload type of the highbay service
 // get_studio_snapshot method.
 type GetStudioSnapshotPayload struct {
@@ -3446,6 +3476,18 @@ type LegacyCleanupID string
 
 // Current progress of the selected legacy cleanup attempt.
 type LegacyCleanupState string
+
+// ListServiceImportFilesPayload is the payload type of the highbay service
+// list_service_import_files method.
+type ListServiceImportFilesPayload struct {
+	// The baseline check the owner is reviewing, from the workspace's adoption
+	// baseline.
+	OpID string
+	// The commit that check tested.
+	Commit RepositoryCommit
+	// Next cursor from an earlier page of the same check. Omit for the first page.
+	Cursor *string
+}
 
 // ListTargetVerificationsPayload is the payload type of the highbay service
 // list_target_verifications method.
@@ -4362,6 +4404,17 @@ type RecoverBriefSubmissionPayload struct {
 	SubmissionKey string
 }
 
+// The rule refuses the file's location or layout, so no single line is at
+// fault.
+type RefusedFile struct {
+}
+
+// The rule refuses one import of the file.
+type RefusedImport struct {
+	// The refused import path.
+	Imported string
+}
+
 // Highbay can apply this candidate to the original local branch if the owner
 // approves it now.
 type RepairApprovalAvailable struct {
@@ -5081,12 +5134,70 @@ type ServiceFilesWithoutOwner struct {
 	File string
 }
 
+// The family of service boundary rules a finding breaks. The server derives it
+// from the rule each saved finding records, and the wording the owner reads
+// comes from the same derivation.
+type ServiceImportCategory string
+
 // Highbay could not check the services in the committed design. The passing
 // test result remains valid.
 type ServiceImportCheckFailure struct {
 	// What prevented the check and what the project owner can do before trying
 	// again.
 	Message string
+}
+
+// ServiceImportFile is the result type of the highbay service
+// get_service_import_file method.
+type ServiceImportFile struct {
+	// The baseline check whose findings name this file.
+	OpID string
+	// The commit that check tested and the text comes from.
+	Commit RepositoryCommit
+	// Module-relative path of the file.
+	Path string
+	// Every finding the check recorded for this file, in the order it found them.
+	Findings []*ServiceImportFinding
+	// The file's text, or why it is not shown.
+	Content CheckedSourceContent
+}
+
+// Files with findings in one category, in the order the check found them. A
+// category can continue on the next page.
+type ServiceImportFileGroup struct {
+	// The rule family these files break.
+	Category ServiceImportCategory
+	// The rule family in the owner's words.
+	Policy string
+	// Number of files with findings in this category across every page.
+	Total int
+	// Module-relative paths of this page's files in the category.
+	Files []string
+}
+
+// ServiceImportFilePage is the result type of the highbay service
+// list_service_import_files method.
+type ServiceImportFilePage struct {
+	// The baseline check whose findings name these files.
+	OpID string
+	// The commit that check tested.
+	Commit RepositoryCommit
+	// This page's files by rule family.
+	Groups []*ServiceImportFileGroup
+	// Cursor for the next page of the same check's files. Absent on the last page.
+	NextCursor *string
+}
+
+// One service source finding the baseline check recorded for this file.
+type ServiceImportFinding struct {
+	// The rule family the finding breaks.
+	Category ServiceImportCategory
+	// The rule family in the owner's words.
+	Policy string
+	// The explanation the check recorded, naming the package involved.
+	Message string
+	// What in the file the rule refuses.
+	Refusal ServiceImportRefusal
 }
 
 // Service source findings for one policy, with the first affected file and
@@ -5441,6 +5552,9 @@ type SkipLegacyCleanupPayload struct {
 	// The saved feature waiting for the migration.
 	FeatureChangeID string
 }
+
+// Why Highbay returned the findings without the file's text.
+type SourceTextOmission string
 
 // StartBuildWorkersPayload is the payload type of the highbay service
 // start_build_workers method.
@@ -8768,6 +8882,26 @@ func (value *checkOutputPageInt64Transport) UnmarshalJSON(data []byte) error {
 
 // ValidatecheckOutputPageInt64Transport checks decoded JSON before it becomes a service value.
 func ValidatecheckOutputPageInt64Transport(value checkOutputPageInt64Transport) (err error) {
+
+	return err
+}
+
+// checkedSourceIntTransport stores JSON fields until they have been validated.
+type checkedSourceIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *checkedSourceIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode checkedSourceIntTransport integer: %w", err)
+	}
+	*value = checkedSourceIntTransport(number)
+	return nil
+}
+
+// ValidatecheckedSourceIntTransport checks decoded JSON before it becomes a service value.
+func ValidatecheckedSourceIntTransport(value checkedSourceIntTransport) (err error) {
 
 	return err
 }
@@ -12738,6 +12872,35 @@ func validatejsonCheckProjectResultTransport(value *jsonCheckProjectResultTransp
 			}
 		}
 
+	}
+	return err
+}
+
+// jsonCheckedSourceTransport stores JSON fields until they have been validated.
+type jsonCheckedSourceTransport struct {
+	// The file's text, byte for byte.
+	Text *string `json:"text"`
+	// 1-based physical lines that hold a refused import, ascending. Line
+	// directives in the file do not change them. Empty when every finding refuses
+	// the whole file.
+	RefusedLines []checkedSourceIntTransport `json:"refused_lines"`
+}
+
+// validatejsonCheckedSourceTransport checks decoded JSON before it becomes a service value.
+func validatejsonCheckedSourceTransport(value *jsonCheckedSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if value.RefusedLines == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refused_lines", "body"))
+	}
+	for _, e := range value.RefusedLines {
+		if int(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.refused_lines[*]", int(e), 1, true))
+		}
 	}
 	return err
 }
@@ -18557,6 +18720,36 @@ func validatejsonRecordedTestCoverageTransport(value *jsonRecordedTestCoverageTr
 	return err
 }
 
+// jsonRefusedFileTransport stores JSON fields until they have been validated.
+type jsonRefusedFileTransport struct {
+}
+
+// validatejsonRefusedFileTransport checks decoded JSON before it becomes a service value.
+func validatejsonRefusedFileTransport(value *jsonRefusedFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// jsonRefusedImportTransport stores JSON fields until they have been validated.
+type jsonRefusedImportTransport struct {
+	// The refused import path.
+	Imported *string `json:"imported"`
+}
+
+// validatejsonRefusedImportTransport checks decoded JSON before it becomes a service value.
+func validatejsonRefusedImportTransport(value *jsonRefusedImportTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Imported == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("imported", "body"))
+	}
+	return err
+}
+
 // jsonRepairApprovalAvailableTransport stores JSON fields until they have been validated.
 type jsonRepairApprovalAvailableTransport struct {
 }
@@ -20377,6 +20570,17 @@ func validatejsonServiceFilesWithoutOwnerTransport(value *jsonServiceFilesWithou
 	return err
 }
 
+// jsonServiceImportCategoryTransport stores JSON fields until they have been validated.
+type jsonServiceImportCategoryTransport string
+
+// validatejsonServiceImportCategoryTransport checks decoded JSON before it becomes a service value.
+func validatejsonServiceImportCategoryTransport(value jsonServiceImportCategoryTransport) (err error) {
+	if !(string(value) == "other_service" || string(value) == "shared_package" || string(value) == "direct_pulse" || string(value) == "outside_service" || string(value) == "ignored_source" || string(value) == "client_files") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+	}
+	return err
+}
+
 // jsonServiceImportCheckFailureTransport stores JSON fields until they have been validated.
 type jsonServiceImportCheckFailureTransport struct {
 	// What prevented the check and what the project owner can do before trying
@@ -20396,6 +20600,219 @@ func validatejsonServiceImportCheckFailureTransport(value *jsonServiceImportChec
 		if utf8.RuneCountInString(*value.Message) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *value.Message, utf8.RuneCountInString(*value.Message), 1, true))
 		}
+	}
+	return err
+}
+
+// jsonServiceImportFileGroupTransport stores JSON fields until they have been validated.
+type jsonServiceImportFileGroupTransport struct {
+	// The rule family these files break.
+	Category *jsonServiceImportCategoryTransport `json:"category"`
+	// The rule family in the owner's words.
+	Policy *string `json:"policy"`
+	// Number of files with findings in this category across every page.
+	Total *serviceImportFileGroupIntTransport `json:"total"`
+	// Module-relative paths of this page's files in the category.
+	Files []string `json:"files"`
+}
+
+// validatejsonServiceImportFileGroupTransport checks decoded JSON before it becomes a service value.
+func validatejsonServiceImportFileGroupTransport(value *jsonServiceImportFileGroupTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Category == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("category", "body"))
+	}
+	if value.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", "body"))
+	}
+	if value.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if value.Category != nil {
+		if !(string(*value.Category) == "other_service" || string(*value.Category) == "shared_package" || string(*value.Category) == "direct_pulse" || string(*value.Category) == "outside_service" || string(*value.Category) == "ignored_source" || string(*value.Category) == "client_files") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.category", string(*value.Category), []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+		}
+	}
+	if value.Total != nil {
+		if int(*value.Total) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", int(*value.Total), 1, true))
+		}
+	}
+	if len(value.Files) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 1, true))
+	}
+	return err
+}
+
+// jsonServiceImportFilePageTransport stores JSON fields until they have been validated.
+type jsonServiceImportFilePageTransport struct {
+	// The baseline check whose findings name these files.
+	OpID *string `json:"op_id"`
+	// The commit that check tested.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// This page's files by rule family.
+	Groups []*jsonServiceImportFileGroupTransport `json:"groups"`
+	// Cursor for the next page of the same check's files. Absent on the last page.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// validatejsonServiceImportFilePageTransport checks decoded JSON before it becomes a service value.
+func validatejsonServiceImportFilePageTransport(value *jsonServiceImportFilePageTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Groups == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("groups", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if len(value.Groups) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.groups", value.Groups, len(value.Groups), 1, true))
+	}
+	for _, e := range value.Groups {
+		if e != nil {
+			if err2 := validatejsonServiceImportFileGroupTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// jsonServiceImportFileTransport stores JSON fields until they have been validated.
+type jsonServiceImportFileTransport struct {
+	// The baseline check whose findings name this file.
+	OpID *string `json:"op_id"`
+	// The commit that check tested and the text comes from.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// Module-relative path of the file.
+	Path *string `json:"path"`
+	// Every finding the check recorded for this file, in the order it found them.
+	Findings []*jsonServiceImportFindingTransport `json:"findings"`
+	// The file's text, or why it is not shown.
+	Content *jsonCheckedSourceContentTransport `json:"content"`
+}
+
+// validatejsonServiceImportFileTransport checks decoded JSON before it becomes a service value.
+func validatejsonServiceImportFileTransport(value *jsonServiceImportFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Findings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+	}
+	if value.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if len(value.Findings) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.findings", value.Findings, len(value.Findings), 1, true))
+	}
+	for _, e := range value.Findings {
+		if e != nil {
+			if err2 := validatejsonServiceImportFindingTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Content != nil {
+
+		if err2 := value.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Content.Kind()) {
+			case "source":
+				actual, _ := value.Content.AsSource()
+				if actual != nil {
+					if err2 := validatejsonCheckedSourceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "omitted":
+				actual, _ := value.Content.AsOmitted()
+				if !(string(actual) == "non_text" || string(actual) == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", string(actual), []any{"non_text", "too_large"}))
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonServiceImportFindingTransport stores JSON fields until they have been validated.
+type jsonServiceImportFindingTransport struct {
+	// The rule family the finding breaks.
+	Category *jsonServiceImportCategoryTransport `json:"category"`
+	// The rule family in the owner's words.
+	Policy *string `json:"policy"`
+	// The explanation the check recorded, naming the package involved.
+	Message *string `json:"message"`
+	// What in the file the rule refuses.
+	Refusal *jsonServiceImportRefusalTransport `json:"refusal"`
+}
+
+// validatejsonServiceImportFindingTransport checks decoded JSON before it becomes a service value.
+func validatejsonServiceImportFindingTransport(value *jsonServiceImportFindingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Category == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("category", "body"))
+	}
+	if value.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.Refusal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refusal", "body"))
+	}
+	if value.Category != nil {
+		if !(string(*value.Category) == "other_service" || string(*value.Category) == "shared_package" || string(*value.Category) == "direct_pulse" || string(*value.Category) == "outside_service" || string(*value.Category) == "ignored_source" || string(*value.Category) == "client_files") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.category", string(*value.Category), []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+		}
+	}
+	if value.Refusal != nil {
+
+		if err2 := value.Refusal.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Refusal.Kind()) {
+			case "import":
+				actual, _ := value.Refusal.AsImport()
+				if actual != nil {
+					if err2 := validatejsonRefusedImportTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -21469,6 +21886,17 @@ func validatejsonSkepticReviewOwedTransport(value *jsonSkepticReviewOwedTranspor
 		if err2 := validatejsonOriginalBriefTransport(value.OriginalBrief); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return err
+}
+
+// jsonSourceTextOmissionTransport stores JSON fields until they have been validated.
+type jsonSourceTextOmissionTransport string
+
+// validatejsonSourceTextOmissionTransport checks decoded JSON before it becomes a service value.
+func validatejsonSourceTextOmissionTransport(value jsonSourceTextOmissionTransport) (err error) {
+	if !(string(value) == "non_text" || string(value) == "too_large") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"non_text", "too_large"}))
 	}
 	return err
 }
@@ -30091,6 +30519,26 @@ func ValidatesendTeamMessagePayloadIntTransport(value sendTeamMessagePayloadIntT
 	return err
 }
 
+// serviceImportFileGroupIntTransport stores JSON fields until they have been validated.
+type serviceImportFileGroupIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *serviceImportFileGroupIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode serviceImportFileGroupIntTransport integer: %w", err)
+	}
+	*value = serviceImportFileGroupIntTransport(number)
+	return nil
+}
+
+// ValidateserviceImportFileGroupIntTransport checks decoded JSON before it becomes a service value.
+func ValidateserviceImportFileGroupIntTransport(value serviceImportFileGroupIntTransport) (err error) {
+
+	return err
+}
+
 // skepticAssignmentOutcomeIntTransport stores JSON fields until they have been validated.
 type skepticAssignmentOutcomeIntTransport int
 
@@ -34320,6 +34768,19 @@ func validateProjectCheckRunningOriginal(value *ProjectCheckRunning) (err error)
 	return err
 }
 
+// validateCheckedSourceOriginal checks the original typed value before JSON conversion.
+func validateCheckedSourceOriginal(value *CheckedSource) (err error) {
+	if value.RefusedLines == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refused_lines", "value"))
+	}
+	for _, e := range value.RefusedLines {
+		if e < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("value.refused_lines[*]", e, 1, true))
+		}
+	}
+	return err
+}
+
 // validateClientPackageNamingOriginal checks the original typed value before JSON conversion.
 func validateClientPackageNamingOriginal(value *ClientPackageNaming) (err error) {
 	if value.SystemNames == nil {
@@ -36230,6 +36691,108 @@ func validateStoryFlowRefOriginal(value *StoryFlowRef) (err error) {
 	return err
 }
 
+// validateServiceImportCategoryOriginal checks the original typed value before JSON conversion.
+func validateServiceImportCategoryOriginal(value ServiceImportCategory) (err error) {
+	if !(string(value) == "other_service" || string(value) == "shared_package" || string(value) == "direct_pulse" || string(value) == "outside_service" || string(value) == "ignored_source" || string(value) == "client_files") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+	}
+	return err
+}
+
+// validateServiceImportFileOriginal checks the original typed value before JSON conversion.
+func validateServiceImportFileOriginal(value *ServiceImportFile) (err error) {
+	if value.Findings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "value"))
+	}
+	if value.Content.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if len(value.Findings) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.findings", value.Findings, len(value.Findings), 1, true))
+	}
+	for _, e := range value.Findings {
+		if e != nil {
+			if err2 := validateServiceImportFindingOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+
+	if err2 := value.Content.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Content.Kind()) {
+		case "source":
+			actual, _ := value.Content.AsSource()
+			if actual != nil {
+				if err2 := validateCheckedSourceOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "omitted":
+			actual, _ := value.Content.AsOmitted()
+			if !(string(actual) == "non_text" || string(actual) == "too_large") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.content.value", string(actual), []any{"non_text", "too_large"}))
+			}
+		}
+	}
+
+	return err
+}
+
+// validateServiceImportFindingOriginal checks the original typed value before JSON conversion.
+func validateServiceImportFindingOriginal(value *ServiceImportFinding) (err error) {
+	if value.Refusal.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refusal", "value"))
+	}
+	if !(string(value.Category) == "other_service" || string(value.Category) == "shared_package" || string(value.Category) == "direct_pulse" || string(value.Category) == "outside_service" || string(value.Category) == "ignored_source" || string(value.Category) == "client_files") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.category", string(value.Category), []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+	}
+
+	if err2 := value.Refusal.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	}
+
+	return err
+}
+
+// validateServiceImportFileGroupOriginal checks the original typed value before JSON conversion.
+func validateServiceImportFileGroupOriginal(value *ServiceImportFileGroup) (err error) {
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
+	}
+	if !(string(value.Category) == "other_service" || string(value.Category) == "shared_package" || string(value.Category) == "direct_pulse" || string(value.Category) == "outside_service" || string(value.Category) == "ignored_source" || string(value.Category) == "client_files") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.category", string(value.Category), []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+	}
+	if value.Total < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.total", value.Total, 1, true))
+	}
+	if len(value.Files) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.files", value.Files, len(value.Files), 1, true))
+	}
+	return err
+}
+
+// validateServiceImportFilePageOriginal checks the original typed value before JSON conversion.
+func validateServiceImportFilePageOriginal(value *ServiceImportFilePage) (err error) {
+	if value.Groups == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("groups", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if len(value.Groups) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.groups", value.Groups, len(value.Groups), 1, true))
+	}
+	for _, e := range value.Groups {
+		if e != nil {
+			if err2 := validateServiceImportFileGroupOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // validateServicePlacementOriginal checks the original typed value before JSON conversion.
 func validateServicePlacementOriginal(value *ServicePlacement) (err error) {
 	if utf8.RuneCountInString(value.ServiceKey) < 1 {
@@ -36409,6 +36972,14 @@ func validateSkepticNextActionOriginal(value SkepticNextAction) (err error) {
 func validateSkepticRecheckOutcomeOriginal(value SkepticRecheckOutcome) (err error) {
 	if !(string(value) == "passed" || string(value) == "failed") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"passed", "failed"}))
+	}
+	return err
+}
+
+// validateSourceTextOmissionOriginal checks the original typed value before JSON conversion.
+func validateSourceTextOmissionOriginal(value SourceTextOmission) (err error) {
+	if !(string(value) == "non_text" || string(value) == "too_large") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"non_text", "too_large"}))
 	}
 	return err
 }
@@ -41810,6 +42381,152 @@ func (u *jsonChangeBuildStateTransport) UnmarshalJSON(data []byte) error {
 		u.Merged = value
 	default:
 		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonChangeBuildStateTransportKindNotStarted), string(jsonChangeBuildStateTransportKindStarted), string(jsonChangeBuildStateTransportKindMerged)})
+	}
+	return u.Validate()
+}
+
+// jsonCheckedSourceContentTransport stores exactly one selected Goa OneOf branch.
+type jsonCheckedSourceContentTransport struct {
+	kind    jsonCheckedSourceContentTransportKind
+	Source  *jsonCheckedSourceTransport
+	Omitted jsonSourceTextOmissionTransport
+}
+
+// jsonCheckedSourceContentTransportKind identifies the selected branch of jsonCheckedSourceContentTransport.
+type jsonCheckedSourceContentTransportKind string
+
+const (
+	jsonCheckedSourceContentTransportKindSource  jsonCheckedSourceContentTransportKind = "source"
+	jsonCheckedSourceContentTransportKindOmitted jsonCheckedSourceContentTransportKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u jsonCheckedSourceContentTransport) Kind() jsonCheckedSourceContentTransportKind {
+	return u.kind
+}
+
+// newjsonCheckedSourceContentTransportSource creates jsonCheckedSourceContentTransport with its source branch selected.
+func newjsonCheckedSourceContentTransportSource(value *jsonCheckedSourceTransport) jsonCheckedSourceContentTransport {
+	return jsonCheckedSourceContentTransport{kind: jsonCheckedSourceContentTransportKindSource, Source: value}
+}
+
+// AsSource returns the source branch when it is selected.
+func (u jsonCheckedSourceContentTransport) AsSource() (_ *jsonCheckedSourceTransport, ok bool) {
+	if u.kind != jsonCheckedSourceContentTransportKindSource {
+		return
+	}
+	return u.Source, true
+}
+
+// SetSource selects the source branch.
+func (u *jsonCheckedSourceContentTransport) SetSource(value *jsonCheckedSourceTransport) {
+	u.kind = jsonCheckedSourceContentTransportKindSource
+	u.Source = value
+}
+
+// newjsonCheckedSourceContentTransportOmitted creates jsonCheckedSourceContentTransport with its omitted branch selected.
+func newjsonCheckedSourceContentTransportOmitted(value jsonSourceTextOmissionTransport) jsonCheckedSourceContentTransport {
+	return jsonCheckedSourceContentTransport{kind: jsonCheckedSourceContentTransportKindOmitted, Omitted: value}
+}
+
+// AsOmitted returns the omitted branch when it is selected.
+func (u jsonCheckedSourceContentTransport) AsOmitted() (_ jsonSourceTextOmissionTransport, ok bool) {
+	if u.kind != jsonCheckedSourceContentTransportKindOmitted {
+		return
+	}
+	return u.Omitted, true
+}
+
+// SetOmitted selects the omitted branch.
+func (u *jsonCheckedSourceContentTransport) SetOmitted(value jsonSourceTextOmissionTransport) {
+	u.kind = jsonCheckedSourceContentTransportKindOmitted
+	u.Omitted = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonCheckedSourceContentTransport) Validate() error {
+	switch u.kind {
+	case jsonCheckedSourceContentTransportKindSource:
+		if u.Source == nil {
+			return goa.MissingFieldError("value", "jsonCheckedSourceContentTransport")
+		}
+		return nil
+	case jsonCheckedSourceContentTransportKindOmitted:
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonCheckedSourceContentTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonCheckedSourceContentTransportKindSource), string(jsonCheckedSourceContentTransportKindOmitted)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonCheckedSourceContentTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonCheckedSourceContentTransportKindSource:
+		value = u.Source
+	case jsonCheckedSourceContentTransportKindOmitted:
+		value = u.Omitted
+	default:
+		return nil, fmt.Errorf("unexpected jsonCheckedSourceContentTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonCheckedSourceContentTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonCheckedSourceContentTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonCheckedSourceContentTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonCheckedSourceContentTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonCheckedSourceContentTransportKindSource):
+		var value *jsonCheckedSourceTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonCheckedSourceContentTransportKindSource
+		u.Source = value
+	case string(jsonCheckedSourceContentTransportKindOmitted):
+		var value jsonSourceTextOmissionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonCheckedSourceContentTransportKindOmitted
+		u.Omitted = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonCheckedSourceContentTransportKindSource), string(jsonCheckedSourceContentTransportKindOmitted)})
 	}
 	return u.Validate()
 }
@@ -47341,6 +48058,155 @@ func (u *jsonRunTestCoverageEvidenceTransport) UnmarshalJSON(data []byte) error 
 		u.NotRecorded = value
 	default:
 		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonRunTestCoverageEvidenceTransportKindRecorded), string(jsonRunTestCoverageEvidenceTransportKindNotRecorded)})
+	}
+	return u.Validate()
+}
+
+// jsonServiceImportRefusalTransport stores exactly one selected Goa OneOf branch.
+type jsonServiceImportRefusalTransport struct {
+	kind      jsonServiceImportRefusalTransportKind
+	Import    *jsonRefusedImportTransport
+	WholeFile *jsonRefusedFileTransport
+}
+
+// jsonServiceImportRefusalTransportKind identifies the selected branch of jsonServiceImportRefusalTransport.
+type jsonServiceImportRefusalTransportKind string
+
+const (
+	jsonServiceImportRefusalTransportKindImport    jsonServiceImportRefusalTransportKind = "import"
+	jsonServiceImportRefusalTransportKindWholeFile jsonServiceImportRefusalTransportKind = "whole_file"
+)
+
+// Kind returns the selected branch.
+func (u jsonServiceImportRefusalTransport) Kind() jsonServiceImportRefusalTransportKind {
+	return u.kind
+}
+
+// newjsonServiceImportRefusalTransportImport creates jsonServiceImportRefusalTransport with its import branch selected.
+func newjsonServiceImportRefusalTransportImport(value *jsonRefusedImportTransport) jsonServiceImportRefusalTransport {
+	return jsonServiceImportRefusalTransport{kind: jsonServiceImportRefusalTransportKindImport, Import: value}
+}
+
+// AsImport returns the import branch when it is selected.
+func (u jsonServiceImportRefusalTransport) AsImport() (_ *jsonRefusedImportTransport, ok bool) {
+	if u.kind != jsonServiceImportRefusalTransportKindImport {
+		return
+	}
+	return u.Import, true
+}
+
+// SetImport selects the import branch.
+func (u *jsonServiceImportRefusalTransport) SetImport(value *jsonRefusedImportTransport) {
+	u.kind = jsonServiceImportRefusalTransportKindImport
+	u.Import = value
+}
+
+// newjsonServiceImportRefusalTransportWholeFile creates jsonServiceImportRefusalTransport with its whole_file branch selected.
+func newjsonServiceImportRefusalTransportWholeFile(value *jsonRefusedFileTransport) jsonServiceImportRefusalTransport {
+	return jsonServiceImportRefusalTransport{kind: jsonServiceImportRefusalTransportKindWholeFile, WholeFile: value}
+}
+
+// AsWholeFile returns the whole_file branch when it is selected.
+func (u jsonServiceImportRefusalTransport) AsWholeFile() (_ *jsonRefusedFileTransport, ok bool) {
+	if u.kind != jsonServiceImportRefusalTransportKindWholeFile {
+		return
+	}
+	return u.WholeFile, true
+}
+
+// SetWholeFile selects the whole_file branch.
+func (u *jsonServiceImportRefusalTransport) SetWholeFile(value *jsonRefusedFileTransport) {
+	u.kind = jsonServiceImportRefusalTransportKindWholeFile
+	u.WholeFile = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonServiceImportRefusalTransport) Validate() error {
+	switch u.kind {
+	case jsonServiceImportRefusalTransportKindImport:
+		if u.Import == nil {
+			return goa.MissingFieldError("value", "jsonServiceImportRefusalTransport")
+		}
+		return nil
+	case jsonServiceImportRefusalTransportKindWholeFile:
+		if u.WholeFile == nil {
+			return goa.MissingFieldError("value", "jsonServiceImportRefusalTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonServiceImportRefusalTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonServiceImportRefusalTransportKindImport), string(jsonServiceImportRefusalTransportKindWholeFile)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonServiceImportRefusalTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonServiceImportRefusalTransportKindImport:
+		value = u.Import
+	case jsonServiceImportRefusalTransportKindWholeFile:
+		value = u.WholeFile
+	default:
+		return nil, fmt.Errorf("unexpected jsonServiceImportRefusalTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonServiceImportRefusalTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonServiceImportRefusalTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonServiceImportRefusalTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonServiceImportRefusalTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonServiceImportRefusalTransportKindImport):
+		var value *jsonRefusedImportTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonServiceImportRefusalTransportKindImport
+		u.Import = value
+	case string(jsonServiceImportRefusalTransportKindWholeFile):
+		var value *jsonRefusedFileTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonServiceImportRefusalTransportKindWholeFile
+		u.WholeFile = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonServiceImportRefusalTransportKindImport), string(jsonServiceImportRefusalTransportKindWholeFile)})
 	}
 	return u.Validate()
 }
@@ -60807,6 +61673,101 @@ func DecodeCheckProjectResult(data []byte) (out *CheckProjectResult, err error) 
 			u := out.Outcome
 			u.SetRunning((*ProjectCheckRunning)(obj))
 			out.Outcome = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeCheckedSource turns a service value into JSON using the field names in the Goa design.
+func EncodeCheckedSource(in *CheckedSource) ([]byte, error) {
+	if err := checkCheckedSourceValue(in); err != nil {
+		return nil, fmt.Errorf("encode CheckedSource JSON: %w", err)
+	}
+	if err := validateCheckedSourceOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate CheckedSource value: %w", err)
+	}
+	var body *jsonCheckedSourceTransport
+	{
+		body = &jsonCheckedSourceTransport{
+			Text: &in.Text,
+		}
+		body.RefusedLines = make([]checkedSourceIntTransport, len(in.RefusedLines))
+		for i, val := range in.RefusedLines {
+			body.RefusedLines[i] = checkedSourceIntTransport(val)
+		}
+	}
+	if err := validatejsonCheckedSourceTransport(body); err != nil {
+		return nil, fmt.Errorf("validate CheckedSource JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode CheckedSource JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateCheckedSourceValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateCheckedSourceValue(in *CheckedSource) error {
+	if err := checkCheckedSourceValue(in); err != nil {
+		return fmt.Errorf("validate CheckedSource value: %w", err)
+	}
+	if err := validateCheckedSourceOriginal(in); err != nil {
+		return fmt.Errorf("validate CheckedSource value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "CheckedSource")
+	}
+
+	var body *jsonCheckedSourceTransport
+	{
+		body = &jsonCheckedSourceTransport{
+			Text: &in.Text,
+		}
+		body.RefusedLines = make([]checkedSourceIntTransport, len(in.RefusedLines))
+		for i, val := range in.RefusedLines {
+			body.RefusedLines[i] = checkedSourceIntTransport(val)
+		}
+	}
+	if err := validatejsonCheckedSourceTransport(body); err != nil {
+		return fmt.Errorf("validate CheckedSource value: %w", err)
+	}
+	return nil
+}
+
+// DecodeCheckedSource checks JSON field names from the Goa design and returns a service value.
+func DecodeCheckedSource(data []byte) (out *CheckedSource, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode CheckedSource JSON: %w", err)
+	}
+	if err := validateCheckedSourceJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode CheckedSource JSON: %w", err)
+	}
+	var body *jsonCheckedSourceTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode CheckedSource JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode CheckedSource JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode CheckedSource JSON after first value: %w", err)
+	}
+	if err := validatejsonCheckedSourceTransport(body); err != nil {
+		return out, fmt.Errorf("validate CheckedSource JSON: %w", err)
+	}
+	{
+		out = &CheckedSource{
+			Text: *body.Text,
+		}
+		out.RefusedLines = make([]int, len(body.RefusedLines))
+		for i, val := range body.RefusedLines {
+			out.RefusedLines[i] = int(val)
 		}
 	}
 	return out, nil
@@ -74972,6 +75933,154 @@ func DecodeRecordedTestCoverage(data []byte) (out *RecordedTestCoverage, err err
 	return out, nil
 }
 
+// EncodeRefusedFile turns a service value into JSON using the field names in the Goa design.
+func EncodeRefusedFile(in *RefusedFile) ([]byte, error) {
+	if err := checkRefusedFileValue(in); err != nil {
+		return nil, fmt.Errorf("encode RefusedFile JSON: %w", err)
+	}
+	var body *jsonRefusedFileTransport
+	{
+		body = &jsonRefusedFileTransport{}
+	}
+	if err := validatejsonRefusedFileTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RefusedFile JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RefusedFile JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRefusedFileValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRefusedFileValue(in *RefusedFile) error {
+	if err := checkRefusedFileValue(in); err != nil {
+		return fmt.Errorf("validate RefusedFile value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RefusedFile")
+	}
+
+	var body *jsonRefusedFileTransport
+	{
+		body = &jsonRefusedFileTransport{}
+	}
+	if err := validatejsonRefusedFileTransport(body); err != nil {
+		return fmt.Errorf("validate RefusedFile value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRefusedFile checks JSON field names from the Goa design and returns a service value.
+func DecodeRefusedFile(data []byte) (out *RefusedFile, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RefusedFile JSON: %w", err)
+	}
+	if err := validateRefusedFileJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RefusedFile JSON: %w", err)
+	}
+	var body *jsonRefusedFileTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RefusedFile JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RefusedFile JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RefusedFile JSON after first value: %w", err)
+	}
+	if err := validatejsonRefusedFileTransport(body); err != nil {
+		return out, fmt.Errorf("validate RefusedFile JSON: %w", err)
+	}
+	{
+		out = &RefusedFile{}
+	}
+	return out, nil
+}
+
+// EncodeRefusedImport turns a service value into JSON using the field names in the Goa design.
+func EncodeRefusedImport(in *RefusedImport) ([]byte, error) {
+	if err := checkRefusedImportValue(in); err != nil {
+		return nil, fmt.Errorf("encode RefusedImport JSON: %w", err)
+	}
+	var body *jsonRefusedImportTransport
+	{
+		body = &jsonRefusedImportTransport{
+			Imported: &in.Imported,
+		}
+	}
+	if err := validatejsonRefusedImportTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RefusedImport JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RefusedImport JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRefusedImportValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRefusedImportValue(in *RefusedImport) error {
+	if err := checkRefusedImportValue(in); err != nil {
+		return fmt.Errorf("validate RefusedImport value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RefusedImport")
+	}
+
+	var body *jsonRefusedImportTransport
+	{
+		body = &jsonRefusedImportTransport{
+			Imported: &in.Imported,
+		}
+	}
+	if err := validatejsonRefusedImportTransport(body); err != nil {
+		return fmt.Errorf("validate RefusedImport value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRefusedImport checks JSON field names from the Goa design and returns a service value.
+func DecodeRefusedImport(data []byte) (out *RefusedImport, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RefusedImport JSON: %w", err)
+	}
+	if err := validateRefusedImportJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RefusedImport JSON: %w", err)
+	}
+	var body *jsonRefusedImportTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RefusedImport JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RefusedImport JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RefusedImport JSON after first value: %w", err)
+	}
+	if err := validatejsonRefusedImportTransport(body); err != nil {
+		return out, fmt.Errorf("validate RefusedImport JSON: %w", err)
+	}
+	{
+		out = &RefusedImport{
+			Imported: *body.Imported,
+		}
+	}
+	return out, nil
+}
+
 // EncodeRepairApprovalAvailable turns a service value into JSON using the field names in the Goa design.
 func EncodeRepairApprovalAvailable(in *RepairApprovalAvailable) ([]byte, error) {
 	if err := checkRepairApprovalAvailableValue(in); err != nil {
@@ -79851,6 +80960,79 @@ func DecodeServiceFilesWithoutOwner(data []byte) (out *ServiceFilesWithoutOwner,
 	return out, nil
 }
 
+// EncodeServiceImportCategory turns a service value into JSON using the field names in the Goa design.
+func EncodeServiceImportCategory(in ServiceImportCategory) ([]byte, error) {
+	if err := checkServiceImportCategoryValue(in); err != nil {
+		return nil, fmt.Errorf("encode ServiceImportCategory JSON: %w", err)
+	}
+	if err := validateServiceImportCategoryOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportCategory value: %w", err)
+	}
+	var body jsonServiceImportCategoryTransport
+	{
+		body = jsonServiceImportCategoryTransport(in)
+	}
+	if err := validatejsonServiceImportCategoryTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportCategory JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ServiceImportCategory JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateServiceImportCategoryValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateServiceImportCategoryValue(in ServiceImportCategory) error {
+	if err := checkServiceImportCategoryValue(in); err != nil {
+		return fmt.Errorf("validate ServiceImportCategory value: %w", err)
+	}
+	if err := validateServiceImportCategoryOriginal(in); err != nil {
+		return fmt.Errorf("validate ServiceImportCategory value: %w", err)
+	}
+
+	var body jsonServiceImportCategoryTransport
+	{
+		body = jsonServiceImportCategoryTransport(in)
+	}
+	if err := validatejsonServiceImportCategoryTransport(body); err != nil {
+		return fmt.Errorf("validate ServiceImportCategory value: %w", err)
+	}
+	return nil
+}
+
+// DecodeServiceImportCategory checks JSON field names from the Goa design and returns a service value.
+func DecodeServiceImportCategory(data []byte) (out ServiceImportCategory, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ServiceImportCategory JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ServiceImportCategory JSON: %w", err)
+	}
+	var body jsonServiceImportCategoryTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ServiceImportCategory JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ServiceImportCategory JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ServiceImportCategory JSON after first value: %w", err)
+	}
+	if err := validatejsonServiceImportCategoryTransport(body); err != nil {
+		return out, fmt.Errorf("validate ServiceImportCategory JSON: %w", err)
+	}
+	{
+		out = ServiceImportCategory(body)
+	}
+	return out, nil
+}
+
 // EncodeServiceImportCheckFailure turns a service value into JSON using the field names in the Goa design.
 func EncodeServiceImportCheckFailure(in *ServiceImportCheckFailure) ([]byte, error) {
 	if err := checkServiceImportCheckFailureValue(in); err != nil {
@@ -79929,6 +81111,554 @@ func DecodeServiceImportCheckFailure(data []byte) (out *ServiceImportCheckFailur
 	{
 		out = &ServiceImportCheckFailure{
 			Message: *body.Message,
+		}
+	}
+	return out, nil
+}
+
+// EncodeServiceImportFile turns a service value into JSON using the field names in the Goa design.
+func EncodeServiceImportFile(in *ServiceImportFile) ([]byte, error) {
+	if err := checkServiceImportFileValue(in); err != nil {
+		return nil, fmt.Errorf("encode ServiceImportFile JSON: %w", err)
+	}
+	if err := validateServiceImportFileOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportFile value: %w", err)
+	}
+	var body *jsonServiceImportFileTransport
+	{
+		body = &jsonServiceImportFileTransport{
+			OpID: &in.OpID,
+			Path: &in.Path,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		body.Findings = make([]*jsonServiceImportFindingTransport, len(in.Findings))
+		for i, val := range in.Findings {
+			if val == nil {
+				body.Findings[i] = nil
+				continue
+			}
+			body.Findings[i] = encodeServiceImportFindingToServiceImportFindingTransport(val)
+		}
+		var contentValue jsonCheckedSourceContentTransport
+		switch string(in.Content.Kind()) {
+		case "source":
+			actual, _ := in.Content.AsSource()
+			var obj *jsonCheckedSourceTransport
+			if actual != nil {
+				obj = encodeCheckedSourceToCheckedSourceTransport(actual)
+			}
+			u := contentValue
+			u.SetSource((*jsonCheckedSourceTransport)(obj))
+			contentValue = u
+		case "omitted":
+			actual, _ := in.Content.AsOmitted()
+			obj := jsonSourceTextOmissionTransport(actual)
+
+			u := contentValue
+			u.SetOmitted((jsonSourceTextOmissionTransport)(obj))
+			contentValue = u
+		}
+		body.Content = &contentValue
+	}
+	if err := validatejsonServiceImportFileTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportFile JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ServiceImportFile JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateServiceImportFileValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateServiceImportFileValue(in *ServiceImportFile) error {
+	if err := checkServiceImportFileValue(in); err != nil {
+		return fmt.Errorf("validate ServiceImportFile value: %w", err)
+	}
+	if err := validateServiceImportFileOriginal(in); err != nil {
+		return fmt.Errorf("validate ServiceImportFile value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ServiceImportFile")
+	}
+
+	var body *jsonServiceImportFileTransport
+	{
+		body = &jsonServiceImportFileTransport{
+			OpID: &in.OpID,
+			Path: &in.Path,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		body.Findings = make([]*jsonServiceImportFindingTransport, len(in.Findings))
+		for i, val := range in.Findings {
+			if val == nil {
+				body.Findings[i] = nil
+				continue
+			}
+			body.Findings[i] = encodeServiceImportFindingToServiceImportFindingTransport(val)
+		}
+		var contentValue jsonCheckedSourceContentTransport
+		switch string(in.Content.Kind()) {
+		case "source":
+			actual, _ := in.Content.AsSource()
+			var obj *jsonCheckedSourceTransport
+			if actual != nil {
+				obj = encodeCheckedSourceToCheckedSourceTransport(actual)
+			}
+			u := contentValue
+			u.SetSource((*jsonCheckedSourceTransport)(obj))
+			contentValue = u
+		case "omitted":
+			actual, _ := in.Content.AsOmitted()
+			obj := jsonSourceTextOmissionTransport(actual)
+
+			u := contentValue
+			u.SetOmitted((jsonSourceTextOmissionTransport)(obj))
+			contentValue = u
+		}
+		body.Content = &contentValue
+	}
+	if err := validatejsonServiceImportFileTransport(body); err != nil {
+		return fmt.Errorf("validate ServiceImportFile value: %w", err)
+	}
+	return nil
+}
+
+// DecodeServiceImportFile checks JSON field names from the Goa design and returns a service value.
+func DecodeServiceImportFile(data []byte) (out *ServiceImportFile, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ServiceImportFile JSON: %w", err)
+	}
+	if err := validateServiceImportFileJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ServiceImportFile JSON: %w", err)
+	}
+	var body *jsonServiceImportFileTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ServiceImportFile JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ServiceImportFile JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ServiceImportFile JSON after first value: %w", err)
+	}
+	if err := validatejsonServiceImportFileTransport(body); err != nil {
+		return out, fmt.Errorf("validate ServiceImportFile JSON: %w", err)
+	}
+	{
+		out = &ServiceImportFile{
+			OpID:   *body.OpID,
+			Commit: RepositoryCommit(*body.Commit),
+			Path:   *body.Path,
+		}
+		out.Findings = make([]*ServiceImportFinding, len(body.Findings))
+		for i, val := range body.Findings {
+			if val == nil {
+				out.Findings[i] = nil
+				continue
+			}
+			out.Findings[i] = decodeServiceImportFindingTransportToServiceImportFinding(val)
+		}
+		switch string(body.Content.Kind()) {
+		case "source":
+			actual, _ := body.Content.AsSource()
+			var obj *CheckedSource
+			if actual != nil {
+				obj = decodeCheckedSourceTransportToCheckedSource(actual)
+			}
+			u := out.Content
+			u.SetSource((*CheckedSource)(obj))
+			out.Content = u
+		case "omitted":
+			actual, _ := body.Content.AsOmitted()
+			obj := SourceTextOmission(actual)
+
+			u := out.Content
+			u.SetOmitted((SourceTextOmission)(obj))
+			out.Content = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeServiceImportFileGroup turns a service value into JSON using the field names in the Goa design.
+func EncodeServiceImportFileGroup(in *ServiceImportFileGroup) ([]byte, error) {
+	if err := checkServiceImportFileGroupValue(in); err != nil {
+		return nil, fmt.Errorf("encode ServiceImportFileGroup JSON: %w", err)
+	}
+	if err := validateServiceImportFileGroupOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportFileGroup value: %w", err)
+	}
+	var body *jsonServiceImportFileGroupTransport
+	{
+		body = &jsonServiceImportFileGroupTransport{
+			Policy: &in.Policy,
+		}
+		category := jsonServiceImportCategoryTransport(in.Category)
+		body.Category = &category
+		total := serviceImportFileGroupIntTransport(in.Total)
+		body.Total = &total
+		body.Files = make([]string, len(in.Files))
+		for i, val := range in.Files {
+			body.Files[i] = val
+		}
+	}
+	if err := validatejsonServiceImportFileGroupTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportFileGroup JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ServiceImportFileGroup JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateServiceImportFileGroupValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateServiceImportFileGroupValue(in *ServiceImportFileGroup) error {
+	if err := checkServiceImportFileGroupValue(in); err != nil {
+		return fmt.Errorf("validate ServiceImportFileGroup value: %w", err)
+	}
+	if err := validateServiceImportFileGroupOriginal(in); err != nil {
+		return fmt.Errorf("validate ServiceImportFileGroup value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ServiceImportFileGroup")
+	}
+
+	var body *jsonServiceImportFileGroupTransport
+	{
+		body = &jsonServiceImportFileGroupTransport{
+			Policy: &in.Policy,
+		}
+		category := jsonServiceImportCategoryTransport(in.Category)
+		body.Category = &category
+		total := serviceImportFileGroupIntTransport(in.Total)
+		body.Total = &total
+		body.Files = make([]string, len(in.Files))
+		for i, val := range in.Files {
+			body.Files[i] = val
+		}
+	}
+	if err := validatejsonServiceImportFileGroupTransport(body); err != nil {
+		return fmt.Errorf("validate ServiceImportFileGroup value: %w", err)
+	}
+	return nil
+}
+
+// DecodeServiceImportFileGroup checks JSON field names from the Goa design and returns a service value.
+func DecodeServiceImportFileGroup(data []byte) (out *ServiceImportFileGroup, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ServiceImportFileGroup JSON: %w", err)
+	}
+	if err := validateServiceImportFileGroupJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ServiceImportFileGroup JSON: %w", err)
+	}
+	var body *jsonServiceImportFileGroupTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ServiceImportFileGroup JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ServiceImportFileGroup JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ServiceImportFileGroup JSON after first value: %w", err)
+	}
+	if err := validatejsonServiceImportFileGroupTransport(body); err != nil {
+		return out, fmt.Errorf("validate ServiceImportFileGroup JSON: %w", err)
+	}
+	{
+		out = &ServiceImportFileGroup{
+			Category: ServiceImportCategory(*body.Category),
+			Policy:   *body.Policy,
+			Total:    int(*body.Total),
+		}
+		out.Files = make([]string, len(body.Files))
+		for i, val := range body.Files {
+			out.Files[i] = val
+		}
+	}
+	return out, nil
+}
+
+// EncodeServiceImportFilePage turns a service value into JSON using the field names in the Goa design.
+func EncodeServiceImportFilePage(in *ServiceImportFilePage) ([]byte, error) {
+	if err := checkServiceImportFilePageValue(in); err != nil {
+		return nil, fmt.Errorf("encode ServiceImportFilePage JSON: %w", err)
+	}
+	if err := validateServiceImportFilePageOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportFilePage value: %w", err)
+	}
+	var body *jsonServiceImportFilePageTransport
+	{
+		body = &jsonServiceImportFilePageTransport{
+			OpID:       &in.OpID,
+			NextCursor: in.NextCursor,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		body.Groups = make([]*jsonServiceImportFileGroupTransport, len(in.Groups))
+		for i, val := range in.Groups {
+			if val == nil {
+				body.Groups[i] = nil
+				continue
+			}
+			body.Groups[i] = encodeServiceImportFileGroupToServiceImportFileGroupTransport(val)
+		}
+	}
+	if err := validatejsonServiceImportFilePageTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportFilePage JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ServiceImportFilePage JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateServiceImportFilePageValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateServiceImportFilePageValue(in *ServiceImportFilePage) error {
+	if err := checkServiceImportFilePageValue(in); err != nil {
+		return fmt.Errorf("validate ServiceImportFilePage value: %w", err)
+	}
+	if err := validateServiceImportFilePageOriginal(in); err != nil {
+		return fmt.Errorf("validate ServiceImportFilePage value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ServiceImportFilePage")
+	}
+
+	var body *jsonServiceImportFilePageTransport
+	{
+		body = &jsonServiceImportFilePageTransport{
+			OpID:       &in.OpID,
+			NextCursor: in.NextCursor,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		body.Groups = make([]*jsonServiceImportFileGroupTransport, len(in.Groups))
+		for i, val := range in.Groups {
+			if val == nil {
+				body.Groups[i] = nil
+				continue
+			}
+			body.Groups[i] = encodeServiceImportFileGroupToServiceImportFileGroupTransport(val)
+		}
+	}
+	if err := validatejsonServiceImportFilePageTransport(body); err != nil {
+		return fmt.Errorf("validate ServiceImportFilePage value: %w", err)
+	}
+	return nil
+}
+
+// DecodeServiceImportFilePage checks JSON field names from the Goa design and returns a service value.
+func DecodeServiceImportFilePage(data []byte) (out *ServiceImportFilePage, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ServiceImportFilePage JSON: %w", err)
+	}
+	if err := validateServiceImportFilePageJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ServiceImportFilePage JSON: %w", err)
+	}
+	var body *jsonServiceImportFilePageTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ServiceImportFilePage JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ServiceImportFilePage JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ServiceImportFilePage JSON after first value: %w", err)
+	}
+	if err := validatejsonServiceImportFilePageTransport(body); err != nil {
+		return out, fmt.Errorf("validate ServiceImportFilePage JSON: %w", err)
+	}
+	{
+		out = &ServiceImportFilePage{
+			OpID:       *body.OpID,
+			Commit:     RepositoryCommit(*body.Commit),
+			NextCursor: body.NextCursor,
+		}
+		out.Groups = make([]*ServiceImportFileGroup, len(body.Groups))
+		for i, val := range body.Groups {
+			if val == nil {
+				out.Groups[i] = nil
+				continue
+			}
+			out.Groups[i] = decodeServiceImportFileGroupTransportToServiceImportFileGroup(val)
+		}
+	}
+	return out, nil
+}
+
+// EncodeServiceImportFinding turns a service value into JSON using the field names in the Goa design.
+func EncodeServiceImportFinding(in *ServiceImportFinding) ([]byte, error) {
+	if err := checkServiceImportFindingValue(in); err != nil {
+		return nil, fmt.Errorf("encode ServiceImportFinding JSON: %w", err)
+	}
+	if err := validateServiceImportFindingOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportFinding value: %w", err)
+	}
+	var body *jsonServiceImportFindingTransport
+	{
+		body = &jsonServiceImportFindingTransport{
+			Policy:  &in.Policy,
+			Message: &in.Message,
+		}
+		category := jsonServiceImportCategoryTransport(in.Category)
+		body.Category = &category
+		var refusalValue jsonServiceImportRefusalTransport
+		switch string(in.Refusal.Kind()) {
+		case "import":
+			actual, _ := in.Refusal.AsImport()
+			var obj *jsonRefusedImportTransport
+			if actual != nil {
+				obj = encodeRefusedImportToRefusedImportTransport(actual)
+			}
+			u := refusalValue
+			u.SetImport((*jsonRefusedImportTransport)(obj))
+			refusalValue = u
+		case "whole_file":
+			actual, _ := in.Refusal.AsWholeFile()
+			var obj *jsonRefusedFileTransport
+			if actual != nil {
+				obj = encodeRefusedFileToRefusedFileTransport(actual)
+			}
+			u := refusalValue
+			u.SetWholeFile((*jsonRefusedFileTransport)(obj))
+			refusalValue = u
+		}
+		body.Refusal = &refusalValue
+	}
+	if err := validatejsonServiceImportFindingTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ServiceImportFinding JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ServiceImportFinding JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateServiceImportFindingValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateServiceImportFindingValue(in *ServiceImportFinding) error {
+	if err := checkServiceImportFindingValue(in); err != nil {
+		return fmt.Errorf("validate ServiceImportFinding value: %w", err)
+	}
+	if err := validateServiceImportFindingOriginal(in); err != nil {
+		return fmt.Errorf("validate ServiceImportFinding value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ServiceImportFinding")
+	}
+
+	var body *jsonServiceImportFindingTransport
+	{
+		body = &jsonServiceImportFindingTransport{
+			Policy:  &in.Policy,
+			Message: &in.Message,
+		}
+		category := jsonServiceImportCategoryTransport(in.Category)
+		body.Category = &category
+		var refusalValue jsonServiceImportRefusalTransport
+		switch string(in.Refusal.Kind()) {
+		case "import":
+			actual, _ := in.Refusal.AsImport()
+			var obj *jsonRefusedImportTransport
+			if actual != nil {
+				obj = encodeRefusedImportToRefusedImportTransport(actual)
+			}
+			u := refusalValue
+			u.SetImport((*jsonRefusedImportTransport)(obj))
+			refusalValue = u
+		case "whole_file":
+			actual, _ := in.Refusal.AsWholeFile()
+			var obj *jsonRefusedFileTransport
+			if actual != nil {
+				obj = encodeRefusedFileToRefusedFileTransport(actual)
+			}
+			u := refusalValue
+			u.SetWholeFile((*jsonRefusedFileTransport)(obj))
+			refusalValue = u
+		}
+		body.Refusal = &refusalValue
+	}
+	if err := validatejsonServiceImportFindingTransport(body); err != nil {
+		return fmt.Errorf("validate ServiceImportFinding value: %w", err)
+	}
+	return nil
+}
+
+// DecodeServiceImportFinding checks JSON field names from the Goa design and returns a service value.
+func DecodeServiceImportFinding(data []byte) (out *ServiceImportFinding, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ServiceImportFinding JSON: %w", err)
+	}
+	if err := validateServiceImportFileJSONValue4("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ServiceImportFinding JSON: %w", err)
+	}
+	var body *jsonServiceImportFindingTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ServiceImportFinding JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ServiceImportFinding JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ServiceImportFinding JSON after first value: %w", err)
+	}
+	if err := validatejsonServiceImportFindingTransport(body); err != nil {
+		return out, fmt.Errorf("validate ServiceImportFinding JSON: %w", err)
+	}
+	{
+		out = &ServiceImportFinding{
+			Category: ServiceImportCategory(*body.Category),
+			Policy:   *body.Policy,
+			Message:  *body.Message,
+		}
+		switch string(body.Refusal.Kind()) {
+		case "import":
+			actual, _ := body.Refusal.AsImport()
+			var obj *RefusedImport
+			if actual != nil {
+				obj = decodeRefusedImportTransportToRefusedImport(actual)
+			}
+			u := out.Refusal
+			u.SetImport((*RefusedImport)(obj))
+			out.Refusal = u
+		case "whole_file":
+			actual, _ := body.Refusal.AsWholeFile()
+			var obj *RefusedFile
+			if actual != nil {
+				obj = decodeRefusedFileTransportToRefusedFile(actual)
+			}
+			u := out.Refusal
+			u.SetWholeFile((*RefusedFile)(obj))
+			out.Refusal = u
 		}
 	}
 	return out, nil
@@ -82771,6 +84501,79 @@ func DecodeSkepticReviewOwed(data []byte) (out *SkepticReviewOwed, err error) {
 			RemainingOwed:    int(*body.RemainingOwed),
 		}
 		out.OriginalBrief = decodeOriginalBriefTransportToOriginalBrief(body.OriginalBrief)
+	}
+	return out, nil
+}
+
+// EncodeSourceTextOmission turns a service value into JSON using the field names in the Goa design.
+func EncodeSourceTextOmission(in SourceTextOmission) ([]byte, error) {
+	if err := checkSourceTextOmissionValue(in); err != nil {
+		return nil, fmt.Errorf("encode SourceTextOmission JSON: %w", err)
+	}
+	if err := validateSourceTextOmissionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SourceTextOmission value: %w", err)
+	}
+	var body jsonSourceTextOmissionTransport
+	{
+		body = jsonSourceTextOmissionTransport(in)
+	}
+	if err := validatejsonSourceTextOmissionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SourceTextOmission JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SourceTextOmission JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSourceTextOmissionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSourceTextOmissionValue(in SourceTextOmission) error {
+	if err := checkSourceTextOmissionValue(in); err != nil {
+		return fmt.Errorf("validate SourceTextOmission value: %w", err)
+	}
+	if err := validateSourceTextOmissionOriginal(in); err != nil {
+		return fmt.Errorf("validate SourceTextOmission value: %w", err)
+	}
+
+	var body jsonSourceTextOmissionTransport
+	{
+		body = jsonSourceTextOmissionTransport(in)
+	}
+	if err := validatejsonSourceTextOmissionTransport(body); err != nil {
+		return fmt.Errorf("validate SourceTextOmission value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSourceTextOmission checks JSON field names from the Goa design and returns a service value.
+func DecodeSourceTextOmission(data []byte) (out SourceTextOmission, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SourceTextOmission JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SourceTextOmission JSON: %w", err)
+	}
+	var body jsonSourceTextOmissionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SourceTextOmission JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SourceTextOmission JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SourceTextOmission JSON after first value: %w", err)
+	}
+	if err := validatejsonSourceTextOmissionTransport(body); err != nil {
+		return out, fmt.Errorf("validate SourceTextOmission JSON: %w", err)
+	}
+	{
+		out = SourceTextOmission(body)
 	}
 	return out, nil
 }
@@ -104881,6 +106684,18 @@ func decodeChangeSummaryTransportToChangeSummary(v *jsonChangeSummaryTransport) 
 	return res
 }
 
+func decodeCheckedSourceTransportToCheckedSource(v *jsonCheckedSourceTransport) *CheckedSource {
+	res := &CheckedSource{
+		Text: *v.Text,
+	}
+	res.RefusedLines = make([]int, len(v.RefusedLines))
+	for i, val := range v.RefusedLines {
+		res.RefusedLines[i] = int(val)
+	}
+
+	return res
+}
+
 func decodeChooseServiceTransportToChooseService(v *jsonChooseServiceTransport) *ChooseService {
 	res := &ChooseService{
 		Commit: RepositoryCommit(*v.Commit),
@@ -106680,6 +108495,20 @@ func decodeRecordedTestCoverageTransportToRecordedTestCoverage(v *jsonRecordedTe
 	return res
 }
 
+func decodeRefusedFileTransportToRefusedFile(v *jsonRefusedFileTransport) *RefusedFile {
+	res := &RefusedFile{}
+
+	return res
+}
+
+func decodeRefusedImportTransportToRefusedImport(v *jsonRefusedImportTransport) *RefusedImport {
+	res := &RefusedImport{
+		Imported: *v.Imported,
+	}
+
+	return res
+}
+
 func decodeRepairApprovalAvailableTransportToRepairApprovalAvailable(v *jsonRepairApprovalAvailableTransport) *RepairApprovalAvailable {
 	res := &RepairApprovalAvailable{}
 
@@ -107179,6 +109008,50 @@ func decodeServiceFilesWithoutOwnerTransportToServiceFilesWithoutOwner(v *jsonSe
 func decodeServiceImportCheckFailureTransportToServiceImportCheckFailure(v *jsonServiceImportCheckFailureTransport) *ServiceImportCheckFailure {
 	res := &ServiceImportCheckFailure{
 		Message: *v.Message,
+	}
+
+	return res
+}
+
+func decodeServiceImportFileGroupTransportToServiceImportFileGroup(v *jsonServiceImportFileGroupTransport) *ServiceImportFileGroup {
+	res := &ServiceImportFileGroup{
+		Category: ServiceImportCategory(*v.Category),
+		Policy:   *v.Policy,
+		Total:    int(*v.Total),
+	}
+	res.Files = make([]string, len(v.Files))
+	for i, val := range v.Files {
+		res.Files[i] = val
+	}
+
+	return res
+}
+
+func decodeServiceImportFindingTransportToServiceImportFinding(v *jsonServiceImportFindingTransport) *ServiceImportFinding {
+	res := &ServiceImportFinding{
+		Category: ServiceImportCategory(*v.Category),
+		Policy:   *v.Policy,
+		Message:  *v.Message,
+	}
+	switch string(v.Refusal.Kind()) {
+	case "import":
+		actual, _ := v.Refusal.AsImport()
+		var obj *RefusedImport
+		if actual != nil {
+			obj = decodeRefusedImportTransportToRefusedImport(actual)
+		}
+		u := res.Refusal
+		u.SetImport((*RefusedImport)(obj))
+		res.Refusal = u
+	case "whole_file":
+		actual, _ := v.Refusal.AsWholeFile()
+		var obj *RefusedFile
+		if actual != nil {
+			obj = decodeRefusedFileTransportToRefusedFile(actual)
+		}
+		u := res.Refusal
+		u.SetWholeFile((*RefusedFile)(obj))
+		res.Refusal = u
 	}
 
 	return res
@@ -111850,6 +113723,18 @@ func encodeChangeSummaryToChangeSummaryTransport(v *ChangeSummary) *jsonChangeSu
 	return res
 }
 
+func encodeCheckedSourceToCheckedSourceTransport(v *CheckedSource) *jsonCheckedSourceTransport {
+	res := &jsonCheckedSourceTransport{
+		Text: &v.Text,
+	}
+	res.RefusedLines = make([]checkedSourceIntTransport, len(v.RefusedLines))
+	for i, val := range v.RefusedLines {
+		res.RefusedLines[i] = checkedSourceIntTransport(val)
+	}
+
+	return res
+}
+
 func encodeChooseServiceToChooseServiceTransport(v *ChooseService) *jsonChooseServiceTransport {
 	res := &jsonChooseServiceTransport{}
 	commit := jsonRepositoryCommitTransport(v.Commit)
@@ -114356,6 +116241,20 @@ func encodeRecordedTestCoverageToRecordedTestCoverageTransport(v *RecordedTestCo
 	return res
 }
 
+func encodeRefusedFileToRefusedFileTransport(v *RefusedFile) *jsonRefusedFileTransport {
+	res := &jsonRefusedFileTransport{}
+
+	return res
+}
+
+func encodeRefusedImportToRefusedImportTransport(v *RefusedImport) *jsonRefusedImportTransport {
+	res := &jsonRefusedImportTransport{
+		Imported: &v.Imported,
+	}
+
+	return res
+}
+
 func encodeRepairApprovalAvailableToRepairApprovalAvailableTransport(v *RepairApprovalAvailable) *jsonRepairApprovalAvailableTransport {
 	res := &jsonRepairApprovalAvailableTransport{}
 
@@ -114954,6 +116853,55 @@ func encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(v *Serv
 	res := &jsonServiceImportCheckFailureTransport{
 		Message: &v.Message,
 	}
+
+	return res
+}
+
+func encodeServiceImportFileGroupToServiceImportFileGroupTransport(v *ServiceImportFileGroup) *jsonServiceImportFileGroupTransport {
+	res := &jsonServiceImportFileGroupTransport{
+		Policy: &v.Policy,
+	}
+	category := jsonServiceImportCategoryTransport(v.Category)
+	res.Category = &category
+	total := serviceImportFileGroupIntTransport(v.Total)
+	res.Total = &total
+	res.Files = make([]string, len(v.Files))
+	for i, val := range v.Files {
+		res.Files[i] = val
+	}
+
+	return res
+}
+
+func encodeServiceImportFindingToServiceImportFindingTransport(v *ServiceImportFinding) *jsonServiceImportFindingTransport {
+	res := &jsonServiceImportFindingTransport{
+		Policy:  &v.Policy,
+		Message: &v.Message,
+	}
+	category := jsonServiceImportCategoryTransport(v.Category)
+	res.Category = &category
+	var refusalValue jsonServiceImportRefusalTransport
+	switch string(v.Refusal.Kind()) {
+	case "import":
+		actual, _ := v.Refusal.AsImport()
+		var obj *jsonRefusedImportTransport
+		if actual != nil {
+			obj = encodeRefusedImportToRefusedImportTransport(actual)
+		}
+		u := refusalValue
+		u.SetImport((*jsonRefusedImportTransport)(obj))
+		refusalValue = u
+	case "whole_file":
+		actual, _ := v.Refusal.AsWholeFile()
+		var obj *jsonRefusedFileTransport
+		if actual != nil {
+			obj = encodeRefusedFileToRefusedFileTransport(actual)
+		}
+		u := refusalValue
+		u.SetWholeFile((*jsonRefusedFileTransport)(obj))
+		refusalValue = u
+	}
+	res.Refusal = &refusalValue
 
 	return res
 }
@@ -135614,6 +137562,74 @@ func validateCheckProjectResultJSONValue6(path string, value any, description st
 	return nil
 }
 
+// validateCheckedSourceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCheckedSourceJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "refused_lines":
+			if err := validateCheckedSourceJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "1-based physical lines that hold a refused import, ascending. Line directives in the file do not change them. Empty when every finding refuses the whole file.",
+			); err != nil {
+				return err
+			}
+		case "text":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The file's text, byte for byte.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"refused_lines",
+				"text",
+			})
+		}
+	}
+	return nil
+}
+
+// validateCheckedSourceJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCheckedSourceJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAgentPolicyJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateClientPackageNamingJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateClientPackageNamingJSONValue(path string, value any, description string) error {
 	field := path
@@ -141986,6 +144002,69 @@ func validateRecordedRunStoryJSONValue6(path string, value any, description stri
 	return nil
 }
 
+// validateRefusedFileJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefusedFileJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateRefusedImportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefusedImportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "imported":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The refused import path.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"imported",
+			})
+		}
+	}
+	return nil
+}
+
 // validateRepairCandidateJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateRepairCandidateJSONValue(path string, value any, description string) error {
 	field := path
@@ -143808,6 +145887,404 @@ func validateSendTeamMessagePayloadJSONValue6(path string, value any, descriptio
 				"flow_key",
 				"story",
 			})
+		}
+	}
+	return nil
+}
+
+// validateServiceImportFileJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceImportFileJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The commit that check tested and the text comes from.",
+			); err != nil {
+				return err
+			}
+		case "content":
+			if err := validateServiceImportFileJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The file's text, or why it is not shown.",
+			); err != nil {
+				return err
+			}
+		case "findings":
+			if err := validateServiceImportFileJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Every finding the check recorded for this file, in the order it found them.",
+			); err != nil {
+				return err
+			}
+		case "op_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The baseline check whose findings name this file.",
+			); err != nil {
+				return err
+			}
+		case "path":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Module-relative path of the file.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"content",
+				"findings",
+				"op_id",
+				"path",
+			})
+		}
+	}
+	return nil
+}
+
+// validateServiceImportFileJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceImportFileJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "source":
+		return validateCheckedSourceJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "omitted":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateServiceImportFileJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceImportFileJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateServiceImportFileJSONValue4(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateServiceImportFileJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceImportFileJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "category":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The rule family the finding breaks.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The explanation the check recorded, naming the package involved.",
+			); err != nil {
+				return err
+			}
+		case "policy":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The rule family in the owner's words.",
+			); err != nil {
+				return err
+			}
+		case "refusal":
+			if err := validateServiceImportFileJSONValue5(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What in the file the rule refuses.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"category",
+				"message",
+				"policy",
+				"refusal",
+			})
+		}
+	}
+	return nil
+}
+
+// validateServiceImportFileJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceImportFileJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "import":
+		return validateRefusedImportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "whole_file":
+		return validateRefusedFileJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateServiceImportFileGroupJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceImportFileGroupJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "category":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The rule family these files break.",
+			); err != nil {
+				return err
+			}
+		case "files":
+			if err := validateServiceImportFileGroupJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Module-relative paths of this page's files in the category.",
+			); err != nil {
+				return err
+			}
+		case "policy":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The rule family in the owner's words.",
+			); err != nil {
+				return err
+			}
+		case "total":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of files with findings in this category across every page.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"category",
+				"files",
+				"policy",
+				"total",
+			})
+		}
+	}
+	return nil
+}
+
+// validateServiceImportFileGroupJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceImportFileGroupJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateServiceImportFilePageJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceImportFilePageJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The commit that check tested.",
+			); err != nil {
+				return err
+			}
+		case "groups":
+			if err := validateServiceImportFilePageJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "This page's files by rule family.",
+			); err != nil {
+				return err
+			}
+		case "next_cursor":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Cursor for the next page of the same check's files. Absent on the last page.",
+			); err != nil {
+				return err
+			}
+		case "op_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The baseline check whose findings name these files.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"groups",
+				"next_cursor",
+				"op_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateServiceImportFilePageJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateServiceImportFilePageJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateServiceImportFileGroupJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -163397,6 +165874,40 @@ func checkCheckProjectResultProjectCheckRunningValue(in *ProjectCheckRunning, ac
 	return "", nil
 }
 
+// checkCheckedSourceValue checks text and cycles before conversion.
+func checkCheckedSourceValue(in *CheckedSource) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkCheckedSourceCheckedSourceValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkCheckedSourceCheckedSourceValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCheckedSourceCheckedSourceValue(in *CheckedSource, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Text)) {
+			return generatedJSONChildPath("", "text", false), fmt.Errorf("invalid UTF-8")
+		}
+		for index1, item1 := range in.RefusedLines {
+			_ = index1
+			_ = item1
+		}
+	}
+	return "", nil
+}
+
 // checkChooseServiceValue checks text and cycles before conversion.
 func checkChooseServiceValue(in *ChooseService) error {
 	if in == nil {
@@ -167738,6 +170249,63 @@ func checkRecordedTestCoverageValue(in *RecordedTestCoverage) error {
 	return nil
 }
 
+// checkRefusedFileValue checks text and cycles before conversion.
+func checkRefusedFileValue(in *RefusedFile) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkRefusedFileRefusedFileValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkRefusedFileRefusedFileValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkRefusedFileRefusedFileValue(in *RefusedFile, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkRefusedImportValue checks text and cycles before conversion.
+func checkRefusedImportValue(in *RefusedImport) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkRefusedImportRefusedImportValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkRefusedImportRefusedImportValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkRefusedImportRefusedImportValue(in *RefusedImport, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Imported)) {
+			return generatedJSONChildPath("", "imported", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
 // checkRepairApprovalAvailableValue checks text and cycles before conversion.
 func checkRepairApprovalAvailableValue(in *RepairApprovalAvailable) error {
 	if in == nil {
@@ -169133,6 +171701,23 @@ func checkServiceFilesWithoutOwnerValue(in *ServiceFilesWithoutOwner) error {
 	return nil
 }
 
+// checkServiceImportCategoryValue checks text and cycles before conversion.
+func checkServiceImportCategoryValue(in ServiceImportCategory) error {
+	active := make(map[any]bool)
+	if suffix, err := checkServiceImportCategoryServiceImportCategoryValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkServiceImportCategoryServiceImportCategoryValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkServiceImportCategoryServiceImportCategoryValue(in ServiceImportCategory, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
 // checkServiceImportCheckFailureValue checks text and cycles before conversion.
 func checkServiceImportCheckFailureValue(in *ServiceImportCheckFailure) error {
 	if in == nil {
@@ -169140,6 +171725,202 @@ func checkServiceImportCheckFailureValue(in *ServiceImportCheckFailure) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkArchitectBriefServiceImportCheckFailureValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkServiceImportFileValue checks text and cycles before conversion.
+func checkServiceImportFileValue(in *ServiceImportFile) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkServiceImportFileServiceImportFileValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkServiceImportFileServiceImportFileValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkServiceImportFileServiceImportFileValue(in *ServiceImportFile, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.OpID)) {
+			return generatedJSONChildPath("", "op_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Path)) {
+			return generatedJSONChildPath("", "path", false), fmt.Errorf("invalid UTF-8")
+		}
+		for index1, item1 := range in.Findings {
+			_ = index1
+			_ = item1
+			if suffix, err := checkServiceImportFileServiceImportFindingValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "findings", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		if branch1, ok := in.Content.AsSource(); ok {
+			_ = branch1
+			if suffix, err := checkCheckedSourceCheckedSourceValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Content.AsOmitted(); ok {
+			_ = branch1
+			if suffix, err := checkServiceImportFileSourceTextOmissionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkServiceImportFileServiceImportFindingValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkServiceImportFileServiceImportFindingValue(in *ServiceImportFinding, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkServiceImportCategoryServiceImportCategoryValue(in.Category, active); err != nil {
+			return generatedJSONChildPath("", "category", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Policy)) {
+			return generatedJSONChildPath("", "policy", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Message)) {
+			return generatedJSONChildPath("", "message", false), fmt.Errorf("invalid UTF-8")
+		}
+		if branch1, ok := in.Refusal.AsImport(); ok {
+			_ = branch1
+			if suffix, err := checkRefusedImportRefusedImportValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "refusal", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Refusal.AsWholeFile(); ok {
+			_ = branch1
+			if suffix, err := checkRefusedFileRefusedFileValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "refusal", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkServiceImportFileSourceTextOmissionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkServiceImportFileSourceTextOmissionValue(in SourceTextOmission, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkServiceImportFileGroupValue checks text and cycles before conversion.
+func checkServiceImportFileGroupValue(in *ServiceImportFileGroup) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkServiceImportFileGroupServiceImportFileGroupValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkServiceImportFileGroupServiceImportFileGroupValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkServiceImportFileGroupServiceImportFileGroupValue(in *ServiceImportFileGroup, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkServiceImportCategoryServiceImportCategoryValue(in.Category, active); err != nil {
+			return generatedJSONChildPath("", "category", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Policy)) {
+			return generatedJSONChildPath("", "policy", false), fmt.Errorf("invalid UTF-8")
+		}
+		for index1, item1 := range in.Files {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return generatedJSONChildPath(generatedJSONChildPath("", "files", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkServiceImportFilePageValue checks text and cycles before conversion.
+func checkServiceImportFilePageValue(in *ServiceImportFilePage) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkServiceImportFilePageServiceImportFilePageValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkServiceImportFilePageServiceImportFilePageValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkServiceImportFilePageServiceImportFilePageValue(in *ServiceImportFilePage, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.OpID)) {
+			return generatedJSONChildPath("", "op_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+		for index1, item1 := range in.Groups {
+			_ = index1
+			_ = item1
+			if suffix, err := checkServiceImportFileGroupServiceImportFileGroupValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "groups", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		if in.NextCursor != nil {
+			if !utf8.ValidString(string(*in.NextCursor)) {
+				return generatedJSONChildPath("", "next_cursor", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkServiceImportFindingValue checks text and cycles before conversion.
+func checkServiceImportFindingValue(in *ServiceImportFinding) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkServiceImportFileServiceImportFindingValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -169707,6 +172488,15 @@ func checkSkepticReviewOwedValue(in *SkepticReviewOwed) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkSkepticAssignmentOutcomeSkepticReviewOwedValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkSourceTextOmissionValue checks text and cycles before conversion.
+func checkSourceTextOmissionValue(in SourceTextOmission) error {
+	active := make(map[any]bool)
+	if suffix, err := checkServiceImportFileSourceTextOmissionValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

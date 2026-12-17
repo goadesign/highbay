@@ -10,6 +10,8 @@ import {
   repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
   type AdoptionService, type AdoptionStrategy, type BaselineOutputState, type BoundaryChoice, type BoundaryReview,
 } from "../../domain/adoption";
+import type { Transport } from "../../transport";
+import { ServiceImportFiles } from "./service-import-files";
 
 export interface ServiceCheckActionState {
   brief?: Pick<WorkspaceChange, "change_id" | "summary" | "action">;
@@ -284,20 +286,24 @@ export function AdoptionPanel({
 // ServiceBoundaryReview keeps the evidence and both explicit choices together
 // for a new request and for a saved request waiting on its baseline.
 export function ServiceBoundaryReview({
-  review, disabled, outputOpen, onChoose, onOpenOutput,
+  review, disabled, outputOpen, openFile, request, onChoose, onOpenOutput, onOpenFile, onCloseFile,
 }: {
   review: BoundaryReview;
   disabled: boolean;
   outputOpen: boolean;
+  openFile: string | undefined;
+  request: Transport;
   onChoose: (choice: BoundaryChoice) => void;
   onOpenOutput: (opID: string, title: string) => void;
+  onOpenFile: (opID: string, path: string) => void;
+  onCloseFile: () => void;
 }) {
   const { baseline, findings: { total, groups, migration } } = review;
   // A migration assigns each repair to the service that owns its file, so a
   // file no service owns leaves only Leave as is until that file moves.
   const unowned = migration.type === "unowned_files" ? migration.value : undefined;
   return (
-    <section className="adoption-service" data-embedded="true" aria-label="Service boundary exceptions">
+    <section className="adoption-service adoption-boundary-review" data-embedded="true" aria-label="Service boundary exceptions">
       <div className="adoption-baseline-head">
         <strong>Service boundary exceptions</strong>
         <Badge variant="warning">{total} in commit {shortCommit(baseline.commit)}</Badge>
@@ -305,37 +311,37 @@ export function ServiceBoundaryReview({
       <p className="adoption-baseline-copy">
         Tests passed. Only these existing exceptions can be left as is. Highbay always blocks new violations.
       </p>
-      <ul className="adoption-findings">
-        {groups.map((group) => (
-          <li key={group.policy}>
-            <div className="adoption-finding-head"><strong>{group.policy} ({group.count})</strong></div>
-            <p className="adoption-finding-detail"><code>{group.file}</code> {group.detail}</p>
-          </li>
-        ))}
-      </ul>
+      <ServiceImportFiles key={`${baseline.op_id}:${baseline.commit}`} opID={baseline.op_id} commit={baseline.commit}
+        summary={groups} selected={openFile} disabled={disabled} request={request}
+        onOpen={(path) => onOpenFile(baseline.op_id, path)} onClose={onCloseFile} />
       <div className="adoption-actions">
-        <Button variant="ghost" aria-pressed={outputOpen || undefined}
+        <Button variant="secondary" aria-pressed={outputOpen || undefined}
           onClick={() => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output")}>
-          {total === 1 ? "View 1 exception" : `View all ${total} exceptions`}
+          View check output
         </Button>
         <a className="adoption-policies" href="https://github.com/goadesign/highbay/blob/main/docs/POLICIES.md#service-imports-and-clients"
           target="_blank" rel="noopener noreferrer">See which policies Highbay enforces</a>
       </div>
-      <div className="adoption-actions">
-        {unowned === undefined ? (
-          <Button variant="primary" disabled={disabled} onClick={() => onChoose("migrate_first")}>
-            Migrate boundaries first
+      <div className="adoption-boundary-outcomes">
+        <div className="adoption-boundary-outcome">
+          <Button variant="primary" disabled={disabled} onClick={() => onChoose("leave_as_is")}>
+            Keep and start design
           </Button>
+          <p>
+            Design your request now. Only {total === 1 ? "this existing exception" : `these ${total} existing exceptions`} may
+            stay.
+          </p>
+        </div>
+        {unowned === undefined ? (
+          <div className="adoption-boundary-outcome">
+            <Button variant="secondary" disabled={disabled} onClick={() => onChoose("migrate_first")}>
+              Fix imports first
+            </Button>
+            <p>Highbay opens a separate migration change for your review. Your request waits until it merges.</p>
+          </div>
         ) : null}
-        <Button variant={unowned === undefined ? "secondary" : "primary"} disabled={disabled} onClick={() => onChoose("leave_as_is")}>
-          Leave existing as is and start design
-        </Button>
       </div>
-      {unowned === undefined ? (
-        <p className="adoption-baseline-copy">
-          Migrating first keeps your request queued while Highbay opens a separate migration change for your review.
-        </p>
-      ) : (
+      {unowned === undefined ? null : (
         <p className="adoption-baseline-copy">
           {unowned.count === 1 ? "One Go file is" : `${unowned.count} Go files are`} outside every service in your
           design, so a migration can&apos;t fix {unowned.count === 1 ? "it" : "them"}. To migrate instead,
@@ -476,7 +482,7 @@ export function StrategyChoiceSection({
 }
 
 interface BaselineOutputPaneProps {
-  output: BaselineOutputState;
+  output: BaselineOutputState | undefined;
   disabled: boolean;
   onClose: () => void;
   onLoadMore: () => void;
@@ -488,10 +494,11 @@ interface BaselineOutputPaneProps {
 // the full sheet place for long logs; Collapse returns it to the side.
 export function BaselineOutputPane({ output, disabled, onClose, onLoadMore }: BaselineOutputPaneProps) {
   const [expanded, setExpanded] = useState(false);
+  const shown = output !== undefined;
   useEffect(() => {
-    if (!output.open) setExpanded(false);
-  }, [output.open]);
-  if (!output.open) return null;
+    if (!shown) setExpanded(false);
+  }, [shown]);
+  if (output === undefined) return null;
   return (
     <div data-baseline-output>
       <DetailPane

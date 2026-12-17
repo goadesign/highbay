@@ -225,6 +225,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"read_check_output": {CallerUser, CallerGuide, CallerBuilder, CallerTestRepair, CallerLegacyCleanup},
 		"list_changes":      designReads, "get_workspace": {CallerUser}, "wait_for_changes": {CallerUser}, "decline_revision": {CallerUser},
 		"run_baseline_check": {CallerUser}, "start_repository_brief": {CallerUser},
+		"list_service_import_files": {CallerUser}, "get_service_import_file": {CallerUser},
 		"start_saved_repository_brief":  {CallerUser},
 		"skip_legacy_cleanup":           {CallerUser},
 		"start_legacy_cleanup":          {CallerUser},

@@ -178,7 +178,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	httpOnly := []string{"get_workspace", "wait_for_changes", "run_baseline_check",
 		"start_repository_brief", "start_saved_repository_brief", "drop_build", "get_model_connection",
 		"start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff",
-		"get_test_repair_file",
+		"get_test_repair_file", "list_service_import_files", "get_service_import_file",
 		"skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff",
 		"get_test_findings", "get_team", "start_team_agents", "hand_over_model_settings",
 		"list_team_agent_options", "dismiss_team_notice", "merge_change", "approve_and_merge",
