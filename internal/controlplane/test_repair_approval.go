@@ -104,7 +104,7 @@ func (c *ControlPlane) readRepositoryDiff(
 	if cursor != nil {
 		selectedKey, decoded, err := decodeCursor(*cursor)
 		if err != nil || selectedKey != key {
-			return nil, genhighbay.MakeUnprocessable(errors.New("open the current diff again; this page of it is invalid or belongs to an earlier commit or check"))
+			return nil, genhighbay.MakeUnprocessable(errors.New("Reopen the diff. This page is invalid or belongs to an earlier commit or check."))
 		}
 		offset = decoded
 	}
