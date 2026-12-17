@@ -115576,16 +115576,11 @@ badgeLabel: "Passed",
 detail: kind === "candidate" ? "".concat(subject, " passed.") : "".concat(subject, " passed against the fix.")
 };
 case "failed":
-return {
-badgeVariant: kind === "original" ? "warning" : "destructive",
-badgeLabel: "Tests failed",
-detail: kind === "original" ? "".concat(subject, " failed against the fix.") : "".concat(subject, " failed.")
-};
 case "build_failed":
 return {
 badgeVariant: kind === "original" ? "warning" : "destructive",
-badgeLabel: "Build failed",
-detail: kind === "original" ? "".concat(subject, " could not build against the fix.") : "Some test packages on commit ".concat(checked, " could not build.")
+badgeLabel: check2.state === "failed" ? "Tests failed" : "Build failed",
+detail: kind === "original" ? "Used the original tests from commit ".concat(checked, ".") : "Tested commit ".concat(checked, ".")
 };
 case "setup_failed":
 return {
@@ -118115,6 +118110,10 @@ both: "Reported failure and test declaration"
 function BaselineTestSourceView({ source, onRetry }) {
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("div", { className: "baseline-source", children: [
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("code", { children: source.test }) }),
+source.state === "ready" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("p", { className: "adoption-output-meta", children: [
+"Checked commit ",
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("code", { title: source.result.commit, children: shortCommit(source.result.commit) })
+] }) : null,
 source.state === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { role: "status", children: "Loading source from the starting commit\u2026" }) : null,
 source.state === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { className: "workspace-error", role: "alert", children: source.message }),
@@ -120366,22 +120365,24 @@ outputTitle,
 disabled,
 onOpenOutput
 }) {
-let summary = repairCheckSummary(check2, kind, commit), canViewOutput = check2.state !== "running" && check2.op_id !== "", buildFailedLabel = kind === "original" ? "could not build against the fix" : "did not build";
+let summary = repairCheckSummary(check2, kind, commit), canViewOutput = check2.state !== "running" && check2.op_id !== "";
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "repair-check", "data-kind": kind, "data-state": check2.state, children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "repair-check-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h3", { children: heading }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: summary.badgeVariant, children: summary.badgeLabel })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "repair-copy", children: summary.detail }),
-check2.build_failed_packages.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("ul", { className: "repair-failure-list", children: check2.build_failed_packages.map((pkg) => /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("li", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { children: pkg }),
-" \u2014 ",
-buildFailedLabel
-] }, "build:".concat(pkg))) }) : null,
-check2.failed_packages.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("ul", { className: "repair-failure-list", children: check2.failed_packages.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("li", { children: [
+check2.build_failed_packages.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
+check2.state === "build_failed" ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "repair-copy", children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("strong", { children: "Build failures" }) }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("ul", { className: "repair-failure-list", "aria-label": "Packages that could not build", children: check2.build_failed_packages.map((pkg) => /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { children: pkg }) }, pkg)) })
+] }) : null,
+check2.failed_packages.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
+check2.state === "failed" ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "repair-copy", children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("strong", { children: "Test failures" }) }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("ul", { className: "repair-failure-list", "aria-label": "Packages with failing tests", children: check2.failed_packages.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { children: entry.package }),
-entry.failed_tests.length > 0 ? ": ".concat(entry.failed_tests.join(", ")) : " \u2014 package failed"
-] }, "fail:".concat(entry.package))) }) : null,
+entry.failed_tests.length > 0 ? ": ".concat(entry.failed_tests.join(", ")) : null
+] }, entry.package)) })
+] }) : null,
 canViewOutput ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "repair-check-actions", children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 LinkButton,
 {
@@ -125428,7 +125429,7 @@ brief,
 stale: staleDelivery,
 repairView: underway !== void 0 || settledRepair !== void 0
 }
-), requestStatus = blockedByTests || settledRepair !== void 0 ? null : architectWork ?? (check2 !== void 0 || heldImportReview || canStartSaved && notice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { className: "stage-subtitle", children: "Your request is saved." }) : heldByMigration ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { className: "stage-subtitle", children: read ? "The Architect read this request." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved. Choose how to handle the existing service boundaries." : canStartSaved ? "Saved. Choose Start designing to send it to the Architect." : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect." })), heading = underway !== void 0 ? "Highbay is fixing the failing tests" : settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged into ".concat(settledRepair.target_branch) : "Fix merged into ".concat(settledRepair.target_branch) : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : check2 !== void 0 ? adoptionReadinessBadge(check2).label : heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline") ? migrationHeadingForBrief(migration, brief.action, adoption?.next_action === "fix_tests") : canStartSaved ? importReview !== void 0 ? "Review existing service boundaries" : read && !staleDelivery ? "Your request" : staleDelivery ? "Repository moved to a newer commit" : needsServiceChoice(adoption) ? "Choose what Highbay should design" : "Ready to start design" : hasDesign ? direction !== void 0 ? "What the design covers" : "Your request" : direction !== void 0 ? "What the proposal will cover" : waitingOnAdoption && isActiveTestRepair(testRepair) ? repairHeadingForBrief(testRepair) : waitingOnAdoption && adoption?.next_action === "wait_for_baseline" ? "Checking baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "fix_tests" ? "Fix failing baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "prepare_dependency_update" ? "Update design dependencies before starting" : waitingOnAdoption && adoption?.next_action === "run_baseline" ? "Run baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "resolve_findings" ? "Resolve repository blockers before starting" : architectStopped || showManualRetry ? "Your request is saved" : "Designing your request";
+), requestStatus = blockedByTests || settledRepair !== void 0 ? null : architectWork ?? (check2 !== void 0 || heldImportReview || canStartSaved && notice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { className: "stage-subtitle", children: "Your request is saved." }) : heldByMigration ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { className: "stage-subtitle", children: read ? "The Architect read this request." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved. Choose how to handle the existing service boundaries." : canStartSaved ? "Saved. Choose Start designing to send it to the Architect." : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect." })), heading = underway !== void 0 ? "Highbay is fixing the failing tests" : settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : check2 !== void 0 ? adoptionReadinessBadge(check2).label : heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline") ? migrationHeadingForBrief(migration, brief.action, adoption?.next_action === "fix_tests") : canStartSaved ? importReview !== void 0 ? "Review existing service boundaries" : read && !staleDelivery ? "Your request" : staleDelivery ? "Repository moved to a newer commit" : needsServiceChoice(adoption) ? "Choose what Highbay should design" : "Ready to start design" : hasDesign ? direction !== void 0 ? "What the design covers" : "Your request" : direction !== void 0 ? "What the proposal will cover" : waitingOnAdoption && isActiveTestRepair(testRepair) ? repairHeadingForBrief(testRepair) : waitingOnAdoption && adoption?.next_action === "wait_for_baseline" ? "Checking baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "fix_tests" ? "Fix failing baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "prepare_dependency_update" ? "Update design dependencies before starting" : waitingOnAdoption && adoption?.next_action === "run_baseline" ? "Run baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "resolve_findings" ? "Resolve repository blockers before starting" : architectStopped || showManualRetry ? "Your request is saved" : "Designing your request";
 function rowNoteFor(subject) {
 return activeNote !== null && activeNote.context.kind === "correction" && activeNote.changeID === brief.change_id && activeNote.subject === subject ? activeNote : null;
 }
@@ -125451,6 +125452,11 @@ onSend: onSendNote
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(WorkspaceStage, { layout: requestLeads ? "solo" : "split", view: "brief", children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(StageLead, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h1", { children: heading }),
+settledRepair?.state === "merged" ? /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("p", { className: "stage-subtitle", children: [
+"On branch ",
+/* @__PURE__ */ (0, import_jsx_runtime78.jsx)("code", { children: settledRepair.target_branch }),
+"."
+] }) : null,
 requestLeads ? /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(import_jsx_runtime78.Fragment, { children: [
 original,
 requestStatus

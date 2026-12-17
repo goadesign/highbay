@@ -105,9 +105,6 @@ export function RepairCheckCard({
 }) {
   const summary = repairCheckSummary(check, kind, commit);
   const canViewOutput = check.state !== "running" && check.op_id !== "";
-  const buildFailedLabel = kind === "original"
-    ? "could not build against the fix"
-    : "did not build";
   return (
     <div className="repair-check" data-kind={kind} data-state={check.state}>
       <div className="repair-check-head">
@@ -116,25 +113,25 @@ export function RepairCheckCard({
       </div>
       <p className="repair-copy">{summary.detail}</p>
       {check.build_failed_packages.length > 0 ? (
-        <ul className="repair-failure-list">
-          {check.build_failed_packages.map((pkg) => (
-            <li key={`build:${pkg}`}>
-              <code>{pkg}</code> — {buildFailedLabel}
-            </li>
-          ))}
-        </ul>
+        <>
+          {check.state === "build_failed" ? null : <p className="repair-copy"><strong>Build failures</strong></p>}
+          <ul className="repair-failure-list" aria-label="Packages that could not build">
+            {check.build_failed_packages.map((pkg) => <li key={pkg}><code>{pkg}</code></li>)}
+          </ul>
+        </>
       ) : null}
       {check.failed_packages.length > 0 ? (
-        <ul className="repair-failure-list">
-          {check.failed_packages.map((entry) => (
-            <li key={`fail:${entry.package}`}>
-              <code>{entry.package}</code>
-              {entry.failed_tests.length > 0
-                ? `: ${entry.failed_tests.join(", ")}`
-                : " — package failed"}
-            </li>
-          ))}
-        </ul>
+        <>
+          {check.state === "failed" ? null : <p className="repair-copy"><strong>Test failures</strong></p>}
+          <ul className="repair-failure-list" aria-label="Packages with failing tests">
+            {check.failed_packages.map((entry) => (
+              <li key={entry.package}>
+                <code>{entry.package}</code>
+                {entry.failed_tests.length > 0 ? `: ${entry.failed_tests.join(", ")}` : null}
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
       {canViewOutput ? (
         <div className="repair-check-actions">

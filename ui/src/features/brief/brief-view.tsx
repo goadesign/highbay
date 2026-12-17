@@ -155,8 +155,7 @@ export function BriefView({
 
   const heading = underway !== undefined ? "Highbay is fixing the failing tests"
     : settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor"
-      ? `Dependency update merged into ${settledRepair.target_branch}`
-      : `Fix merged into ${settledRepair.target_branch}`
+      ? "Dependency update merged" : "Fix merged"
     : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor"
       ? "Dependency update discarded" : "Test repair discarded"
     : check !== undefined ? adoptionReadinessBadge(check).label
@@ -219,6 +218,9 @@ export function BriefView({
     <WorkspaceStage layout={requestLeads ? "solo" : "split"} view="brief">
       <StageLead>
         <h1>{heading}</h1>
+        {settledRepair?.state === "merged" ? (
+          <p className="stage-subtitle">On branch <code>{settledRepair.target_branch}</code>.</p>
+        ) : null}
         {requestLeads ? <>{original}{requestStatus}</> : null}
         {requestLeads && adoption?.repository.class === "new" ? (
           <p className="stage-subtitle">The Architect adds the starter files after opening your request.</p>

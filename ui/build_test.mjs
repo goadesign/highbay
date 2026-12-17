@@ -1852,7 +1852,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const { deliveryRowLabel } = bundleModule("src/domain/adoption.ts");
   const { createAdoptionController } = bundleModule("src/workspace-adoption-controller.ts");
   const { AdoptionPanel } = bundleModule("src/features/project/adoption-panel.tsx");
-  const { TestRepairPanel, RepairDiffDialog } = bundleModule("src/features/project/test-repair-panel.tsx");
+  const { TestRepairPanel, RepairCheckCard, RepairDiffDialog } = bundleModule("src/features/project/test-repair-panel.tsx");
   const { RepairFilePane } = bundleModule("src/features/project/repair-file-pane.tsx");
   const { JSDOM } = uiRequire("jsdom");
 
@@ -2030,8 +2030,20 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.ok(unconfirmedHtml.includes("Changed tests and fixtures"));
   assert.ok(unconfirmedHtml.includes("Module dependencies changed"));
   assert.ok(unconfirmedHtml.includes("Changed production files"));
-  assert.ok(unconfirmedHtml.includes("could not build against the fix"));
-  assert.ok(unconfirmedHtml.includes("TestDiscount"));
+  const originalCheck = new JSDOM(unconfirmedHtml).window.document.querySelector('[data-kind="original"]');
+  assert.equal(originalCheck.querySelector(".repair-copy").textContent, "Used the original tests from commit aaaaaaa.");
+  assert.equal(originalCheck.querySelector('[aria-label="Packages that could not build"] li').textContent,
+    "example.com/orders/internal/billing");
+  assert.equal(originalCheck.querySelector('[aria-label="Packages with failing tests"] li').textContent,
+    "example.com/orders/internal/orders: TestDiscount");
+  const failedCheckHtml = renderToStaticMarkup(React.createElement(RepairCheckCard, {
+    heading: "Tests in the fix", kind: "candidate", commit: candCommitA,
+    check: { ...editedTestsCandidate.original_test_proof, state: "failed", build_failed_packages: [] },
+    disabled: false, outputButtonLabel: "View fix test output", outputTitle: "Test output for the fix",
+    onOpenOutput: () => {},
+  }));
+  assert.match(failedCheckHtml, /Tests failed<\/span>.*Tested commit bbbbbbb\./);
+  assert.match(failedCheckHtml, /aria-label="Packages with failing tests".*TestDiscount/);
   assert.ok(unconfirmedHtml.includes("View fix test output"));
   assert.ok(unconfirmedHtml.includes("View original test output"));
   assert.ok(unconfirmedHtml.includes("View diff"));

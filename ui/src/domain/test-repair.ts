@@ -262,20 +262,13 @@ export function repairCheckSummary(
           : `${subject} passed against the fix.`,
       };
     case "failed":
-      return {
-        badgeVariant: kind === "original" ? "warning" : "destructive",
-        badgeLabel: "Tests failed",
-        detail: kind === "original"
-          ? `${subject} failed against the fix.`
-          : `${subject} failed.`,
-      };
     case "build_failed":
       return {
         badgeVariant: kind === "original" ? "warning" : "destructive",
-        badgeLabel: "Build failed",
+        badgeLabel: check.state === "failed" ? "Tests failed" : "Build failed",
         detail: kind === "original"
-          ? `${subject} could not build against the fix.`
-          : `Some test packages on commit ${checked} could not build.`,
+          ? `Used the original tests from commit ${checked}.`
+          : `Tested commit ${checked}.`,
       };
     case "setup_failed":
       return {
