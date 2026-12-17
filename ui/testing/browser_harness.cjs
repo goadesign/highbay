@@ -2632,12 +2632,26 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
   }
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
-  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
+  if (!await evaluate(tab, `document.activeElement?.getAttribute("aria-label") === "Back to output"`)) {
+    throw new Error("Back lost keyboard focus while the source stayed open across viewport changes");
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r",
+  }, tab.sessionId);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
   const returned = await until(tab, `Boolean(document.activeElement === (${button}) &&
     ${output}.textContent === ${JSON.stringify(before.output)} &&
     ${output}.scrollTop === ${before.inner} && ${body}.scrollTop === ${before.outer})`);
-  if (returned.timed_out) throw new Error("Back did not restore the original focus, output and reading position");
+  if (returned.timed_out) {
+    const actual = await evaluate(tab, `({
+      focus: document.activeElement?.getAttribute("aria-label"),
+      sourceOpen: document.querySelector(".baseline-source") !== null,
+      outputMatches: ${output}?.textContent === ${JSON.stringify(before.output)},
+      inner: ${output}?.scrollTop, outer: ${body}?.scrollTop,
+    })`);
+    throw new Error(`Back did not restore the original focus, output and reading position. ` +
+      `Expected scroll ${before.inner}/${before.outer}, saw ${JSON.stringify(actual)}`);
+  }
 }
 
 // runRepositoryAdoptionScenario drives Discover on an existing Go repository
