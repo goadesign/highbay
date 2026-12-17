@@ -27683,11 +27683,11 @@ paths:
             parameters:
                 - name: cursor
                   in: query
-                  description: Continuation from the previous page of that candidate.
+                  description: Continuation from the previous page of the diff saved by the same check.
                   allowEmptyValue: true
                   schema:
                     type: string
-                    description: Continuation from the previous page of that candidate.
+                    description: Continuation from the previous page of the diff saved by the same check.
                     example: ysh
                     maxLength: 512
                   example: ysh
@@ -27739,7 +27739,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The cursor belongs to an earlier candidate or is invalid.'
+                    description: 'unprocessable: The cursor is invalid or belongs to an earlier check. Open the diff again.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -28594,7 +28594,7 @@ paths:
             tags:
                 - highbay
             summary: get_test_repair_diff highbay
-            description: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair and commit so a page from a replaced candidate is refused.
+            description: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair, commit and check that captured the diff.
             operationId: highbay#get_test_repair_diff
             parameters:
                 - name: cursor
@@ -28655,7 +28655,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The cursor is invalid or belongs to an earlier candidate. Open the diff again.'
+                    description: 'unprocessable: The cursor is invalid or belongs to an earlier check. Open the diff again.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -28827,6 +28827,131 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: conflict
+                                temporary: false
+                                timeout: false
+    /workspace/adoption/repairs/{repair_id}/file:
+        get:
+            tags:
+                - highbay
+            summary: get_test_repair_file highbay
+            description: Open one changed file from the exact repair the project owner is reviewing. Highbay compares the recorded commits and returns text hunks when the file fits the inline limit.
+            operationId: highbay#get_test_repair_file
+            parameters:
+                - name: candidate_commit
+                  in: query
+                  description: Full reviewed commit displayed when the owner selected the file.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Full reviewed commit displayed when the owner selected the file.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                  example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                - name: path
+                  in: query
+                  description: Exact module-relative path from the repair's changed files.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact module-relative path from the repair's changed files.
+                    example: mex
+                    minLength: 1
+                    maxLength: 4096
+                  example: mex
+                - name: repair_id
+                  in: path
+                  description: The repair whose file the owner selected.
+                  required: true
+                  schema:
+                    type: string
+                    description: The repair whose file the owner selected.
+                    example: 7704542efcce2b9fb23190347d0a500a
+                    pattern: ^[0-9a-f]{32}$
+                  example: 7704542efcce2b9fb23190347d0a500a
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RepairFileComparison'
+                            example:
+                                after_kind: regular
+                                base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                before_kind: regular
+                                candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                category: test
+                                change: deleted
+                                content:
+                                    type: omitted
+                                    value: too_large
+                                path: 5ap
+                                repair_id: 7704542efcce2b9fb23190347d0a500a
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The project owner has no active review of this repair or the path is outside its changed files.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The reviewed candidate or file changed. Open the current repair review again.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The path is not a valid module-relative file path.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The recorded repository or file versions could not be read. Open the saved diff when available.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
                                 temporary: false
                                 timeout: false
     /workspace/check:
@@ -48092,7 +48217,7 @@ components:
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 next_cursor:
                     type: string
-                    description: Cursor for the next page of this same candidate's diff.
+                    description: Cursor for the next page of the diff captured by this same check.
                     example: Quae sit commodi earum sit ut reprehenderit.
                 text:
                     type: string
@@ -48172,6 +48297,126 @@ components:
                 change: added
                 path: 8xa
             required:
+                - path
+                - change
+                - category
+        RepairFileComparison:
+            type: object
+            properties:
+                after_kind:
+                    type: string
+                    description: The leaf at this path in the reviewed revision.
+                    example: regular
+                    enum:
+                        - absent
+                        - regular
+                        - executable
+                        - symlink
+                        - submodule
+                base_commit:
+                    type: string
+                    description: The starting revision of this repair.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                before_kind:
+                    type: string
+                    description: The leaf at this path in the starting revision.
+                    example: regular
+                    enum:
+                        - absent
+                        - regular
+                        - executable
+                        - symlink
+                        - submodule
+                candidate_commit:
+                    type: string
+                    description: The reviewed revision of this repair.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                category:
+                    type: string
+                    description: Whether the changed path is production, a Go test or fixture, or a dependency manifest.
+                    example: test
+                    enum:
+                        - production
+                        - test
+                        - manifest
+                change:
+                    type: string
+                    description: How this path differs from the starting commit.
+                    example: deleted
+                    enum:
+                        - added
+                        - modified
+                        - deleted
+                content:
+                    type: object
+                    description: Inline text hunks or the reason the comparison contains only metadata.
+                    example:
+                        type: omitted
+                        value: too_large
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - patch
+                            value:
+                                type: string
+                                description: Complete unified text hunks for this file within the inline byte limit.
+                                example: Error impedit vel occaecati.
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - omitted
+                            value:
+                                type: string
+                                description: Reason Highbay returned the file metadata without text hunks.
+                                example: too_large
+                                enum:
+                                    - metadata_only
+                                    - non_text
+                                    - too_large
+                                    - timed_out
+                          required:
+                            - type
+                            - value
+                path:
+                    type: string
+                    description: Module-relative path of the changed file.
+                    example: 5ap
+                    minLength: 1
+                repair_id:
+                    type: string
+                    description: The repair whose file was requested.
+                    example: 7704542efcce2b9fb23190347d0a500a
+                    pattern: ^[0-9a-f]{32}$
+            description: The change to one checked repair file between its starting and candidate commits.
+            example:
+                after_kind: regular
+                base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                before_kind: regular
+                candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                category: test
+                change: deleted
+                content:
+                    type: omitted
+                    value: too_large
+                path: 5ap
+                repair_id: 7704542efcce2b9fb23190347d0a500a
+            required:
+                - repair_id
+                - base_commit
+                - candidate_commit
+                - before_kind
+                - after_kind
+                - content
                 - path
                 - change
                 - category

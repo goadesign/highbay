@@ -88,6 +88,7 @@ type Endpoints struct {
 	ApproveTestRepair           goa.Endpoint
 	DiscardTestRepair           goa.Endpoint
 	GetTestRepairDiff           goa.Endpoint
+	GetTestRepairFile           goa.Endpoint
 	GetTestRepairAssignment     goa.Endpoint
 	CheckTestRepair             goa.Endpoint
 	DropBuild                   goa.Endpoint
@@ -219,6 +220,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ApproveTestRepair:           NewApproveTestRepairEndpoint(s),
 		DiscardTestRepair:           NewDiscardTestRepairEndpoint(s),
 		GetTestRepairDiff:           NewGetTestRepairDiffEndpoint(s),
+		GetTestRepairFile:           NewGetTestRepairFileEndpoint(s),
 		GetTestRepairAssignment:     NewGetTestRepairAssignmentEndpoint(s),
 		CheckTestRepair:             NewCheckTestRepairEndpoint(s),
 		DropBuild:                   NewDropBuildEndpoint(s),
@@ -340,6 +342,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ApproveTestRepair = m(e.ApproveTestRepair)
 	e.DiscardTestRepair = m(e.DiscardTestRepair)
 	e.GetTestRepairDiff = m(e.GetTestRepairDiff)
+	e.GetTestRepairFile = m(e.GetTestRepairFile)
 	e.GetTestRepairAssignment = m(e.GetTestRepairAssignment)
 	e.CheckTestRepair = m(e.CheckTestRepair)
 	e.DropBuild = m(e.DropBuild)
@@ -1022,6 +1025,15 @@ func NewGetTestRepairDiffEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*GetTestRepairDiffPayload)
 		return s.GetTestRepairDiff(ctx, p)
+	}
+}
+
+// NewGetTestRepairFileEndpoint returns an endpoint function that calls the
+// method "get_test_repair_file" of service "highbay".
+func NewGetTestRepairFileEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetTestRepairFilePayload)
+		return s.GetTestRepairFile(ctx, p)
 	}
 }
 

@@ -374,6 +374,11 @@ func GetTestRepairDiffHighbayPath(repairID string) string {
 	return fmt.Sprintf("/workspace/adoption/repairs/%v/diff", repairID)
 }
 
+// GetTestRepairFileHighbayPath returns the URL path to the highbay service get_test_repair_file HTTP endpoint.
+func GetTestRepairFileHighbayPath(repairID string) string {
+	return fmt.Sprintf("/workspace/adoption/repairs/%v/file", repairID)
+}
+
 // GetTestRepairAssignmentHighbayPath returns the URL path to the highbay service get_test_repair_assignment HTTP endpoint.
 func GetTestRepairAssignmentHighbayPath() string {
 	return "/workspace/adoption/repair-assignment"

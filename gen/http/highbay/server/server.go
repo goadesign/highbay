@@ -92,6 +92,7 @@ type Server struct {
 	ApproveTestRepair           http.Handler
 	DiscardTestRepair           http.Handler
 	GetTestRepairDiff           http.Handler
+	GetTestRepairFile           http.Handler
 	GetTestRepairAssignment     http.Handler
 	CheckTestRepair             http.Handler
 	DropBuild                   http.Handler
@@ -242,6 +243,7 @@ func New(
 			{"ApproveTestRepair", "POST", "/workspace/adoption/repairs/{repair_id}/approve"},
 			{"DiscardTestRepair", "POST", "/workspace/adoption/repairs/{repair_id}/discard"},
 			{"GetTestRepairDiff", "GET", "/workspace/adoption/repairs/{repair_id}/diff"},
+			{"GetTestRepairFile", "GET", "/workspace/adoption/repairs/{repair_id}/file"},
 			{"GetTestRepairAssignment", "GET", "/workspace/adoption/repair-assignment"},
 			{"CheckTestRepair", "POST", "/workspace/adoption/repair-assignment/check"},
 			{"DropBuild", "POST", "/changes/{change_id}/build/drop"},
@@ -359,6 +361,7 @@ func New(
 		ApproveTestRepair:           NewApproveTestRepairHandler(e.ApproveTestRepair, mux, decoder, encoder, errhandler, formatter),
 		DiscardTestRepair:           NewDiscardTestRepairHandler(e.DiscardTestRepair, mux, decoder, encoder, errhandler, formatter),
 		GetTestRepairDiff:           NewGetTestRepairDiffHandler(e.GetTestRepairDiff, mux, decoder, encoder, errhandler, formatter),
+		GetTestRepairFile:           NewGetTestRepairFileHandler(e.GetTestRepairFile, mux, decoder, encoder, errhandler, formatter),
 		GetTestRepairAssignment:     NewGetTestRepairAssignmentHandler(e.GetTestRepairAssignment, mux, decoder, encoder, errhandler, formatter),
 		CheckTestRepair:             NewCheckTestRepairHandler(e.CheckTestRepair, mux, decoder, encoder, errhandler, formatter),
 		DropBuild:                   NewDropBuildHandler(e.DropBuild, mux, decoder, encoder, errhandler, formatter),
@@ -483,6 +486,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ApproveTestRepair = m(s.ApproveTestRepair)
 	s.DiscardTestRepair = m(s.DiscardTestRepair)
 	s.GetTestRepairDiff = m(s.GetTestRepairDiff)
+	s.GetTestRepairFile = m(s.GetTestRepairFile)
 	s.GetTestRepairAssignment = m(s.GetTestRepairAssignment)
 	s.CheckTestRepair = m(s.CheckTestRepair)
 	s.DropBuild = m(s.DropBuild)
@@ -606,6 +610,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountApproveTestRepairHandler(mux, h.ApproveTestRepair)
 	MountDiscardTestRepairHandler(mux, h.DiscardTestRepair)
 	MountGetTestRepairDiffHandler(mux, h.GetTestRepairDiff)
+	MountGetTestRepairFileHandler(mux, h.GetTestRepairFile)
 	MountGetTestRepairAssignmentHandler(mux, h.GetTestRepairAssignment)
 	MountCheckTestRepairHandler(mux, h.CheckTestRepair)
 	MountDropBuildHandler(mux, h.DropBuild)
@@ -4407,6 +4412,59 @@ func NewGetTestRepairDiffHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get_test_repair_diff")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetTestRepairFileHandler configures the mux to serve the "highbay"
+// service "get_test_repair_file" endpoint.
+func MountGetTestRepairFileHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/adoption/repairs/{repair_id}/file", f)
+}
+
+// NewGetTestRepairFileHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_test_repair_file" endpoint.
+func NewGetTestRepairFileHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetTestRepairFileRequest(mux, decoder)
+		encodeResponse = EncodeGetTestRepairFileResponse(encoder)
+		encodeError    = EncodeGetTestRepairFileError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_test_repair_file")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {
