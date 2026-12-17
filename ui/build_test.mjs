@@ -301,6 +301,19 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(calls.length, count + 1, "the owner can continue with current permissions after the review");
   assert.equal(calls.at(-1).payload.architect_choice?.yolo, undefined);
   assert.equal(calls.at(-1).payload.skeptic_choice?.yolo, undefined);
+
+  // While a blocker takes the place of the request form, the words typed
+  // before it survive a reload and fill the form that returns after the fix.
+  composer().onWords("Add an order search before the fix.");
+  const goRepository = { class: "go", source: "committed_tree", dirty: false, main_packages: ["cmd/orders"] };
+  host.getAdoption = () => ({
+    repository: { ...goRepository, commit: "c".repeat(40), findings: [{ code: "go_work_present", severity: "blocker", title: "t", detail: "d" }] },
+    next_action: "resolve_findings",
+  });
+  controller = module.exports.createBriefController(host);
+  assert.equal(controller.state.draft.words, "Add an order search before the fix.", "a reload while blocked keeps the words");
+  host.getAdoption = () => ({ repository: { ...goRepository, commit: "d".repeat(40), findings: [] }, next_action: "run_baseline" });
+  assert.equal(composer().draft.words, "Add an order search before the fix.", "the returning form holds the same words");
 });
 
 // importReviewFixture describes a tested service with two uses of the same
@@ -1173,52 +1186,6 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   // only run_baseline may invite checking now, and a blocked state names its cause.
   assert.ok(baselineSummary(ambiguousGo).detail.includes("check them now"));
   assert.ok(staleSummary.detail.includes("check it now"));
-  const oneBlocker = {
-    code: "missing_go_mod",
-    severity: "blocker",
-    title: "No Go module",
-    detail: "Add a go.mod.",
-  };
-  const blockedNotChecked = baselineSummary({
-    ...ambiguousGo,
-    next_action: "resolve_findings",
-    repository: { ...ambiguousGo.repository, findings: [oneBlocker] },
-  });
-  assert.equal(blockedNotChecked.detail, "Resolve the blocker above, then check the baseline tests.");
-  assert.equal(
-    baselineSummary({
-      ...ambiguousGo,
-      next_action: "resolve_findings",
-      repository: { ...ambiguousGo.repository, findings: [oneBlocker, { ...oneBlocker, code: "other_blocker" }] },
-    }).detail,
-    "Resolve the blockers above, then check the baseline tests.",
-  );
-  const blockedStale = baselineSummary({
-    ...staleBaseline,
-    next_action: "resolve_findings",
-    repository: { ...staleBaseline.repository, findings: [oneBlocker] },
-  });
-  assert.ok(blockedStale.detail.includes("passed"));
-  assert.equal(blockedStale.detail, "Earlier commit 1111111 passed. Resolve the blocker above, then check the baseline tests.");
-  // An incomplete scan is returned as class scan_incomplete with its own
-  // blocker finding, so it takes the blocker sentence above.
-  assert.equal(
-    baselineSummary({
-      ...ambiguousGo,
-      next_action: "resolve_findings",
-      repository: {
-        ...ambiguousGo.repository,
-        class: "scan_incomplete",
-        findings: [{
-          code: "scan_incomplete",
-          severity: "blocker",
-          title: "Repository scan reached its bound",
-          detail: "Stopped scanning at api/ before establishing the full module layout.",
-        }],
-      },
-    }).detail,
-    "Resolve the blocker above, then check the baseline tests.",
-  );
   // The server does not return resolve_findings for a Go repository with no
   // blocker finding today; the closing sentence stays true for any cause.
   assert.equal(
@@ -1489,9 +1456,55 @@ test("Discover views derive manual actions strictly from server brief.action and
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
-  assert.ok(nonGoHtml.includes("Unsupported folder"));
+  assert.match(nonGoHtml, /<h1[^>]*>No Go module<\/h1>/, "a blocker without a fixed next step keeps the scan's title");
   assert.ok(nonGoHtml.includes("Check again"));
   assert.equal(nonGoHtml.includes("Check baseline tests"), false);
+
+  // Blockers take the place of the repository card: what to change, the scan's
+  // exact evidence, one Check again, and no baseline card pointing above it.
+  const blockerPanel = (findings, extra = {}) => renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: {
+      repository: {
+        class: "go", source: "committed_tree", commit: "1".repeat(40), dirty: false,
+        module_path: "example.com/orders", main_packages: [], findings,
+      },
+      next_action: "resolve_findings",
+    },
+    disabled: false, startingBaseline: false, baselineError: null,
+    onRunBaseline: () => {}, onOpenOutput: () => {}, onRefresh: () => {}, ...extra,
+  }));
+  const goWork = {
+    code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present",
+    detail: "Found ../go.work; Highbay Studio builds require module isolation without committed go.work files.",
+  };
+  const goWorkHtml = blockerPanel([goWork, { code: "legacy_goa", severity: "warning", title: "Legacy Goa", detail: "Upgrade later." }]);
+  assert.match(goWorkHtml, /<h1[^>]*>Remove the Go workspace file to continue<\/h1>/, goWorkHtml);
+  assert.ok(goWorkHtml.includes(goWork.detail), "the scan's evidence, with the enclosing path, stays verbatim");
+  assert.ok(goWorkHtml.includes("Commit the fix, then check again."));
+  assert.match(goWorkHtml, />Check again</);
+  assert.ok(goWorkHtml.includes("example.com/orders") && goWorkHtml.includes("1111111"));
+  for (const gone of ["Baseline tests", "Not checked", "above", "Legacy Goa", "Existing Go repository", "Action needed"]) {
+    assert.equal(goWorkHtml.includes(gone), false, `the blocker screen leaves out ${gone}`);
+  }
+  const replace = {
+    code: "local_replace", severity: "blocker", title: "Local replacement cannot be read inside this module",
+    detail: "These go.mod replacements need a clean relative directory with its own go.mod inside the selected module: example.com/shared.",
+  };
+  const twoHtml = blockerPanel([goWork, replace]);
+  assert.match(twoHtml, /<h1[^>]*>Fix these to continue<\/h1>/, twoHtml);
+  assert.match(twoHtml, /<h3>Remove the Go workspace file<\/h3>/);
+  assert.match(twoHtml, /<h3>Fix the local replacements in go\.mod<\/h3>/);
+  assert.ok(twoHtml.includes(goWork.detail) && twoHtml.includes(replace.detail), "every blocker keeps its evidence");
+  assert.ok(twoHtml.includes("Commit the fixes, then check again."));
+  const enclosingHtml = blockerPanel([{
+    code: "missing_go_mod", severity: "blocker", title: "Folder is inside an enclosing Go module",
+    detail: "Found Go source files here without a local go.mod; open Highbay from the enclosing Go module root at /work/shop.",
+  }]);
+  assert.match(enclosingHtml, /<h1[^>]*>Folder is inside an enclosing Go module<\/h1>/,
+    "a fix that depends on the case keeps the scan's title");
+  assert.equal(enclosingHtml.includes("Commit the fix"), false, "opening Highbay from another folder is not a commit");
+  assert.match(blockerPanel([goWork], { inFeatureBrief: true }), /<h2[^>]*>Remove the Go workspace file to continue<\/h2>/,
+    "under a saved request's own heading the blocker is a section");
 
   // The missing-assets finding reaches the Architect with its file paths, but
   // the person reads plain words this panel owns for that code.
@@ -3395,7 +3408,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
 
   // ProjectHome hides the new-request composer while a repository migration is active
   // so Start designing never competes with migration or legacy cleanup actions.
-  const projectMigrationHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+  const projectMigrationProps = {
     projectName: "Orders",
     address: { kind: "project" },
     workspace: {
@@ -3481,10 +3494,31 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onRefresh: () => {},
     onRender: () => {},
     onUpdateBuild: () => {},
-  }));
+  };
+  const projectMigrationHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, projectMigrationProps));
   assert.equal(projectMigrationHtml.includes("Start designing"), false,
     "ProjectHome must hide the composer while a repository migration is active");
   assert.ok(projectMigrationHtml.includes("Approve and apply cleanup"));
+
+  // A blocker takes the place of the request form, and the form returns once a
+  // new check finds none. The controller keeps the words meanwhile.
+  const blockedHomeAdoption = {
+    repository: {
+      class: "go", source: "committed_tree", commit: "c".repeat(40), dirty: false,
+      module_path: "example.com/orders", main_packages: ["cmd/orders"],
+      findings: [{ code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present", detail: "Found go.work." }],
+    },
+    next_action: "resolve_findings",
+  };
+  const homeWith = (adoption) => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...projectMigrationProps, workspace: { ...projectMigrationProps.workspace, migration: undefined, adoption },
+  }));
+  const blockedHome = homeWith(blockedHomeAdoption);
+  assert.equal(blockedHome.includes("Start designing"), false, "a blocker takes the place of the request form");
+  assert.match(blockedHome, /<h1[^>]*>Remove the Go workspace file to continue<\/h1>/, blockedHome);
+  assert.ok(homeWith({
+    ...blockedHomeAdoption, repository: { ...blockedHomeAdoption.repository, findings: [] }, next_action: "run_baseline",
+  }).includes("Start designing"), "the request form returns once no blocker remains");
 
   // ProjectHome suppresses the no_serving_entrypoint prompt once the held migration
   // request already pins a service selection for the current commit.
@@ -14999,4 +15033,58 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
   const running = designCheckLines([{ kind: "evaluation_running", message: "system design evaluation is currently running" }], snapshot);
   assert.equal(running.lead, null);
   assert.deepEqual([...running.lines], ["Highbay is checking the design…"]);
+});
+
+test("Check again on a blocked commit says so once the new check still finds the blocker", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const ReactDOM = uiRequire("react-dom");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/features/project/adoption-panel.tsx")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
+  });
+  const panelModule = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: panelModule, exports: panelModule.exports, URL, URLSearchParams, Intl, TextEncoder,
+    navigator: { platform: "MacIntel" }, window: dom.window, document: dom.window.document,
+    require: (name) => uiRequire(name),
+  });
+  const globals = ["window", "document", "HTMLElement", "Element", "Node"];
+  const previous = Object.fromEntries(globals.map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, Object.fromEntries(globals.map((name) => [name, name === "window" ? dom.window : dom.window[name]])));
+  try {
+    const root = createRoot(dom.window.document.getElementById("root"));
+    let refreshes = 0;
+    // Each workspace read returns a new adoption object, as a refresh does.
+    const read = () => ({
+      repository: {
+        class: "go", source: "committed_tree", commit: "1".repeat(40), dirty: false, module_path: "example.com/orders",
+        main_packages: [],
+        findings: [{ code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present", detail: "Found go.work." }],
+      },
+      next_action: "resolve_findings",
+    });
+    const show = (adoption) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
+      adoption, disabled: false, startingBaseline: false, baselineError: null,
+      onRunBaseline: () => {}, onOpenOutput: () => {}, onRefresh: () => { refreshes += 1; },
+    })));
+    const status = () => dom.window.document.querySelector('[role="status"]')?.textContent;
+    const shown = read();
+    show(shown);
+    assert.equal(status(), "", "the status region is in place and silent before any check");
+    const checkAgain = Array.from(dom.window.document.querySelectorAll("button")).find((button) => button.textContent === "Check again");
+    ReactDOM.flushSync(() => checkAgain.click());
+    assert.equal(refreshes, 1, "Check again reads the repository again");
+    show(shown);
+    assert.equal(status(), "", "no answer before a newer read arrives");
+    show(read());
+    assert.equal(status(), "Commit 1111111 still has this problem.");
+    ReactDOM.flushSync(() => root.unmount());
+  } finally {
+    Object.assign(globalThis, previous);
+  }
 });

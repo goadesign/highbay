@@ -271,9 +271,7 @@ export function createBriefController(host: BriefControllerHost) {
       ? `Choose an installed client for the ${ROLE_TITLES[launch.unavailableRole]} in Design agents.`
       : undefined;
     const submitHint = blocked
-      ? adoption?.next_action === "resolve_findings"
-        ? "Resolve the repository blocker above, then select Check again to start."
-        : undefined
+      ? undefined
       : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== undefined
         ? selectedStrategy === "migrate_first"
           ? adoption?.next_action === "fix_tests"

@@ -4,10 +4,12 @@ import React, { useEffect, useId, useState } from "react";
 import { Badge, Button, DetailPane, PillSwitch, Select, WorkspaceLink } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
 import type { WorkspaceAddress } from "../../domain/journey";
-import type { DependencyFloorBlock, OutsideServiceDesignPackages, WorkspaceAdoption, WorkspaceChange } from "../../types";
+import type {
+  DependencyFloorBlock, OutsideServiceDesignPackages, RepositoryFinding, WorkspaceAdoption, WorkspaceChange,
+} from "../../types";
 import {
   adoptionReadinessBadge, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
-  repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
+  repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
   type AdoptionService, type AdoptionStrategy, type BaselineOutputState, type BoundaryChoice, type BoundaryReview,
 } from "../../domain/adoption";
 import type { Transport } from "../../transport";
@@ -35,6 +37,8 @@ interface AdoptionPanelProps {
   serviceCheckAction?: ServiceCheckActionState;
   outputOpen?: boolean;
   placement?: "above" | "below";
+  // inFeatureBrief places the panel under a saved request's own page heading.
+  inFeatureBrief?: boolean;
   onRunBaseline: (commit: string) => void;
   onStartRepair?: (commit: string) => void;
   onOpenOutput: (opID: string, title?: string) => void;
@@ -93,6 +97,7 @@ export function AdoptionPanel({
   serviceCheckAction,
   outputOpen = false,
   placement = "above",
+  inFeatureBrief = false,
   onRunBaseline,
   onStartRepair,
   onOpenOutput,
@@ -107,6 +112,13 @@ export function AdoptionPanel({
     return (
       <DependencyUpdate block={repository.dependency_floor_block} disabled={disabled}
         starting={startingRepair} error={repairError} onPrepare={prepare} />
+    );
+  }
+  const blockers = repositoryBlockers(adoption);
+  if (blockers.length > 0) {
+    return (
+      <RepositoryBlockers adoption={adoption} blockers={blockers} disabled={disabled}
+        inFeatureBrief={inFeatureBrief} onRefresh={onRefresh} />
     );
   }
   const headBadge = adoptionReadinessBadge(adoption);
@@ -279,6 +291,86 @@ export function AdoptionPanel({
           </Button>
         </div>
       ) : null}
+    </section>
+  );
+}
+
+// BlockerFix is the person's next step for a blocker whose fix is the same
+// every time. committed says the fix is a change to commit: the scan reads the
+// committed tree, so an uncommitted fix leaves the blocker in place.
+interface BlockerFix {
+  action: string;
+  committed: boolean;
+}
+
+// blockerFixes names the next step per blocker code. A code whose fix depends
+// on the case, such as where the enclosing module is, keeps the scan's title.
+const blockerFixes: Partial<Record<RepositoryFinding["code"], BlockerFix>> = {
+  go_work_present: { action: "Remove the Go workspace file", committed: true },
+  local_replace: { action: "Fix the local replacements in go.mod", committed: true },
+  custom_protoc_cmd: { action: "Remove the custom protoc command", committed: true },
+  unreadable_go_mod: { action: "Fix go.mod so Go can read it", committed: true },
+  unreadable_go_file: { action: "Fix the Go files Highbay could not read", committed: true },
+  no_git_head: { action: "Create a first commit", committed: false },
+};
+
+// RepositoryBlockers takes the place of the request form while the scan finds
+// blockers. It leads with what to change, keeps the scan's exact evidence (such
+// as the path of an enclosing go.work) under each item, and confirms when a
+// new check of the commit still finds them.
+function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, onRefresh }: {
+  adoption: WorkspaceAdoption;
+  blockers: RepositoryFinding[];
+  disabled: boolean;
+  inFeatureBrief: boolean;
+  onRefresh: () => void;
+}) {
+  const headingID = useId();
+  // checkedFrom is the repository state Check again was selected on. A newer
+  // state that still has blockers is the answer to that check.
+  const [checkedFrom, setCheckedFrom] = useState<WorkspaceAdoption>();
+  const { repository } = adoption;
+  const commitShort = shortCommit(repository.commit);
+  const fixes = blockers.map((finding) => blockerFixes[finding.code]);
+  const single = blockers.length === 1;
+  const singleFix = fixes[0];
+  const heading = !single ? "Fix these to continue"
+    : singleFix === undefined ? blockers[0].title : `${singleFix.action} to continue`;
+  const Heading = inFeatureBrief ? "h2" : "h1";
+  const commitFixes = fixes.every((fix) => fix?.committed === true);
+  const stillBlocked = checkedFrom !== undefined && checkedFrom !== adoption;
+  return (
+    <section className="adoption-blockers" aria-labelledby={headingID}>
+      {repository.module_path === undefined && commitShort === undefined ? null : (
+        <div className="adoption-meta">
+          {repository.module_path === undefined ? null : <code>{repository.module_path}</code>}
+          {commitShort === undefined ? null : <span>Commit <code>{commitShort}</code></span>}
+        </div>
+      )}
+      <Heading id={headingID}>{heading}</Heading>
+      {single ? <p className="adoption-blocker-evidence">{blockers[0].detail}</p> : (
+        <ul className="adoption-blocker-list">
+          {blockers.map((finding, index) => (
+            <li key={finding.code}>
+              <h3>{fixes[index]?.action ?? finding.title}</h3>
+              <p className="adoption-blocker-evidence">{finding.detail}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {commitFixes ? <p>{single ? "Commit the fix, then check again." : "Commit the fixes, then check again."}</p> : null}
+      <div className="adoption-actions">
+        <Button variant="primary" disabled={disabled} onClick={() => {
+          setCheckedFrom(adoption);
+          onRefresh();
+        }}>
+          Check again
+        </Button>
+        <p className="adoption-blocker-status" role="status">
+          {!stillBlocked ? null : commitShort === undefined ? "The repository still has no commit."
+            : `Commit ${commitShort} still has ${single ? "this problem" : "these problems"}.`}
+        </p>
+      </div>
     </section>
   );
 }

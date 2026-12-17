@@ -215,6 +215,7 @@ export function WorkspaceAdoptionCards({
           serviceCheckAction={homeServiceAction}
           outputOpen={workspaceAdoption.baseline !== undefined && adoption.isOutputOpen(workspaceAdoption.baseline.op_id)}
           placement={options?.placement}
+          inFeatureBrief={options?.inFeatureBrief}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onStartRepair={(commit) => void adoption.startTestRepair(commit)}
           onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}

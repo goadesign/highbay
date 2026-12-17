@@ -61,6 +61,12 @@ export function isUnsupportedRepository(adoption: WorkspaceAdoption | undefined)
   return adoption.repository.class === "not_go" || adoption.repository.class === "scan_incomplete";
 }
 
+// repositoryBlockers returns the scan findings that stop Highbay from working in
+// this repository until the person commits a change and checks again.
+export function repositoryBlockers(adoption: WorkspaceAdoption | undefined): RepositoryFinding[] {
+  return adoption?.repository.findings.filter((finding) => finding.severity === "blocker") ?? [];
+}
+
 // adoptionBlocksStart reports whether repository blockers prevent starting design.
 export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): boolean {
   return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
@@ -255,22 +261,15 @@ export function findingBadge(severity: RepositoryFinding["severity"]): { variant
 }
 
 // baselineNotReadyDetail names why the baseline cannot run yet, from the
-// server-returned facts only: the next_action gate, the repository class and
-// the blocker findings listed above the baseline card. It never invites
-// checking now, because the server refuses the check until next_action is
-// run_baseline. An incomplete scan reaches this helper as the scan_incomplete
-// class with its own blocker finding, so the blocker sentence above names it.
-// A Go repository with no blocker finding never carries next_action
-// resolve_findings today (a clean Go repository with a commit gets
-// run_baseline); the closing sentence stays true for any such cause.
+// server-returned facts only: the next_action gate and the repository class.
+// It never invites checking now, because the server refuses the check until
+// next_action is run_baseline. A repository with blocker findings never
+// reaches it: the adoption panel shows those blockers in place of the
+// baseline card. A Go repository with no blocker finding never carries
+// next_action resolve_findings today (a clean Go repository with a commit
+// gets run_baseline); the closing sentence stays true for any such cause.
 function baselineNotReadyDetail(adoption: WorkspaceAdoption): string {
   const { repository } = adoption;
-  const blockers = repository.findings.filter((finding) => finding.severity === "blocker");
-  if (blockers.length > 0) {
-    return blockers.length === 1
-      ? "Resolve the blocker above, then check the baseline tests."
-      : "Resolve the blockers above, then check the baseline tests.";
-  }
   if (!isGoRepositoryClass(repository.class)) {
     return "There are no Go tests to check in this repository.";
   }

@@ -549,3 +549,36 @@
   color: var(--muted);
   font-size: 14px;
 }
+
+/* Repository blockers take the place of the request form: what to change, the
+   scan's exact evidence under it, and one Check again. */
+.adoption-blockers {
+  display: grid;
+  gap: var(--s3);
+  margin-block-end: var(--s5);
+}
+
+.adoption-blocker-list {
+  display: grid;
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adoption-blocker-list h3 {
+  margin: 0 0 var(--s1);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.adoption-blocker-evidence {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.adoption-blocker-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}

@@ -11593,6 +11593,32 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
     font-size: 14px;
   }
+  .adoption-blockers {
+    display: grid;
+    gap: var(--s3);
+    margin-block-end: var(--s5);
+  }
+  .adoption-blocker-list {
+    display: grid;
+    gap: var(--s4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .adoption-blocker-list h3 {
+    margin: 0 0 var(--s1);
+    font-size: 16px;
+    font-weight: 650;
+  }
+  .adoption-blocker-evidence {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .adoption-blocker-status {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
 }
 
 @layer touch {
@@ -115657,6 +115683,9 @@ return adoption === void 0 ? !0 : adoption.repository.class === "new" && adoptio
 function isUnsupportedRepository(adoption) {
 return adoption === void 0 ? !1 : adoption.repository.class === "not_go" || adoption.repository.class === "scan_incomplete";
 }
+function repositoryBlockers(adoption) {
+return adoption?.repository.findings.filter((finding) => finding.severity === "blocker") ?? [];
+}
 function adoptionBlocksStart(adoption) {
 return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
 }
@@ -115759,8 +115788,8 @@ return { variant: "outline", label: "Note" };
 }
 }
 function baselineNotReadyDetail(adoption) {
-let { repository } = adoption, blockers = repository.findings.filter((finding) => finding.severity === "blocker");
-return blockers.length > 0 ? blockers.length === 1 ? "Resolve the blocker above, then check the baseline tests." : "Resolve the blockers above, then check the baseline tests." : isGoRepositoryClass(repository.class) ? "Highbay checks the baseline tests once the repository is ready." : "There are no Go tests to check in this repository.";
+let { repository } = adoption;
+return isGoRepositoryClass(repository.class) ? "Highbay checks the baseline tests once the repository is ready." : "There are no Go tests to check in this repository.";
 }
 function baselineSummary(adoption, requestSaved = !1) {
 let { repository, baseline } = adoption, currentCommit = repository.commit, currentShort = shortCommit(currentCommit);
@@ -117882,6 +117911,7 @@ requestSaved = !1,
 serviceCheckAction,
 outputOpen = !1,
 placement = "above",
+inFeatureBrief = !1,
 onRunBaseline,
 onStartRepair,
 onOpenOutput,
@@ -117901,6 +117931,18 @@ onPrepare: prepare
 }
 );
 }
+let blockers = repositoryBlockers(adoption);
+if (blockers.length > 0)
+return /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(
+RepositoryBlockers,
+{
+adoption,
+blockers,
+disabled,
+inFeatureBrief,
+onRefresh
+}
+);
 let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), findings = hideServiceNotice ? repository.findings.filter((finding) => finding.code !== "no_serving_entrypoint") : repository.findings, summary = showBaseline ? baselineSummary(adoption, requestSaved) : null, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry baseline check" : summary?.stale ? "Check commit ".concat(commitShort) : "Check baseline tests", canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "", baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test output" : baselineOnlyOutput ? "View baseline test output" : "View check output", outputPaneTitle = baselineOnlyOutput ? "Baseline test output" : "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), showHomeServiceFailure = serviceCheckAction !== void 0 && next === "retry_service_imports", homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null;
 return /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)(
 "section",
@@ -118016,6 +118058,38 @@ next === "fix_tests" || next === "resolve_findings" ? /* @__PURE__ */ (0, import
 ]
 }
 );
+}
+var blockerFixes = {
+go_work_present: { action: "Remove the Go workspace file", committed: !0 },
+local_replace: { action: "Fix the local replacements in go.mod", committed: !0 },
+custom_protoc_cmd: { action: "Remove the custom protoc command", committed: !0 },
+unreadable_go_mod: { action: "Fix go.mod so Go can read it", committed: !0 },
+unreadable_go_file: { action: "Fix the Go files Highbay could not read", committed: !0 },
+no_git_head: { action: "Create a first commit", committed: !1 }
+};
+function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, onRefresh }) {
+let headingID2 = (0, import_react31.useId)(), [checkedFrom, setCheckedFrom] = (0, import_react31.useState)(), { repository } = adoption, commitShort = shortCommit(repository.commit), fixes = blockers.map((finding) => blockerFixes[finding.code]), single = blockers.length === 1, singleFix = fixes[0], heading = single ? singleFix === void 0 ? blockers[0].title : "".concat(singleFix.action, " to continue") : "Fix these to continue", Heading = inFeatureBrief ? "h2" : "h1", commitFixes = fixes.every((fix) => fix?.committed === !0), stillBlocked = checkedFrom !== void 0 && checkedFrom !== adoption;
+return /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("section", { className: "adoption-blockers", "aria-labelledby": headingID2, children: [
+repository.module_path === void 0 && commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { className: "adoption-meta", children: [
+repository.module_path === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("code", { children: repository.module_path }),
+commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("span", { children: [
+"Commit ",
+/* @__PURE__ */ (0, import_jsx_runtime52.jsx)("code", { children: commitShort })
+] })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime52.jsx)(Heading, { id: headingID2, children: heading }),
+single ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { className: "adoption-blocker-evidence", children: blockers[0].detail }) : /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("ul", { className: "adoption-blocker-list", children: blockers.map((finding, index2) => /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("li", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime52.jsx)("h3", { children: fixes[index2]?.action ?? finding.title }),
+/* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { className: "adoption-blocker-evidence", children: finding.detail })
+] }, finding.code)) }),
+commitFixes ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { children: single ? "Commit the fix, then check again." : "Commit the fixes, then check again." }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { className: "adoption-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime52.jsx)(Button, { variant: "primary", disabled, onClick: () => {
+setCheckedFrom(adoption), onRefresh();
+}, children: "Check again" }),
+/* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { className: "adoption-blocker-status", role: "status", children: stillBlocked ? commitShort === void 0 ? "The repository still has no commit." : "Commit ".concat(commitShort, " still has ").concat(single ? "this problem" : "these problems", ".") : null })
+] })
+] });
 }
 function ServiceBoundaryReview({
 review,
@@ -118359,7 +118433,7 @@ let result = await host.request("send_brief_to_architect", { change_id: changeID
 state.waking = !1, result.ok ? host.announceStatus("The Architect was notified.") : state.wakeMessage = result.message, host.render(), host.refresh();
 }
 function renderComposer(disabled) {
-let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), reviewPermissions = !state.draft.attempted && state.draft.skipPermissions === !1, review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : void 0, repoCommitShort = shortCommit(adoption?.repository.commit), startNotice = state.draft.attempted ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? adoption?.next_action === "resolve_findings" ? "Resolve the repository blocker above, then select Check again to start." : void 0 : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== void 0 ? selectedStrategy === "migrate_first" ? adoption?.next_action === "fix_tests" ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it." : startNotice === void 0 ? "Saves your request, checks commit ".concat(repoCommitShort, ", and migrates existing behavior to the Golden Path first.") : void 0 : adoption?.next_action === "run_baseline" && startNotice === void 0 ? "Highbay runs your existing tests first." : adoption?.next_action === "fix_tests" ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit." : void 0 : void 0);
+let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), reviewPermissions = !state.draft.attempted && state.draft.skipPermissions === !1, review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : void 0, repoCommitShort = shortCommit(adoption?.repository.commit), startNotice = state.draft.attempted ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? void 0 : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== void 0 ? selectedStrategy === "migrate_first" ? adoption?.next_action === "fix_tests" ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it." : startNotice === void 0 ? "Saves your request, checks commit ".concat(repoCommitShort, ", and migrates existing behavior to the Golden Path first.") : void 0 : adoption?.next_action === "run_baseline" && startNotice === void 0 ? "Highbay runs your existing tests first." : adoption?.next_action === "fix_tests" ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit." : void 0 : void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
 BriefComposer,
 {
@@ -127876,6 +127950,7 @@ requestSaved: options?.requestSaved,
 serviceCheckAction: homeServiceAction,
 outputOpen: workspaceAdoption.baseline !== void 0 && adoption.isOutputOpen(workspaceAdoption.baseline.op_id),
 placement: options?.placement,
+inFeatureBrief: options?.inFeatureBrief,
 onRunBaseline: (commit) => void adoption.runBaseline(commit),
 onStartRepair: (commit) => void adoption.startTestRepair(commit),
 onOpenOutput: (opID, title) => adoption.openOutput(opID, title),
@@ -129467,7 +129542,7 @@ hideServiceNotice: homeShowsServiceChoice || heldHasCurrentService,
 requestSaved: workspaceMigration !== void 0,
 placement: adoptionLeadsHome ? "above" : "below"
 }),
-composer: isUnsupportedRepository(workspaceAdoption) || workspaceMigration !== void 0 ? null : composer,
+composer: isUnsupportedRepository(workspaceAdoption) || repositoryBlockers(workspaceAdoption).length > 0 || workspaceMigration !== void 0 ? null : composer,
 onNavigate,
 build,
 setAside,

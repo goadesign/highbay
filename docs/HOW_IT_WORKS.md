@@ -64,8 +64,11 @@ Goa repository already following the Golden Path), **Discover** shows the
 observed repository class, module path, commit, and any readiness findings:
 
 - **Blockers** (such as no initial Git commit, `go.work`, or a `replace`
-  directive that points outside the selected Go module) pause
-  starting until you resolve them and select **Check again**.
+  directive that points outside the selected Go module) take the place of the
+  request form. Discover names what to change and shows what the scan found,
+  such as the path of each `go.work` file. The scan reads committed files, so
+  commit the fix, then select **Check again**. Words you already typed for a
+  request come back once the blockers are gone.
 - **Local Go dependencies** can live in the same repository. A root `go.mod`
   directive such as `replace example.com/shared => ./shared` uses the
   committed module in `shared/`. Discover allows independent nested modules.

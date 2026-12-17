@@ -29,7 +29,7 @@ import {
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
-  adoptionLeadsProjectHome, canStartRepositoryBrief, isUnblockedNewWorkspace, isUnsupportedRepository,
+  adoptionLeadsProjectHome, canStartRepositoryBrief, isUnblockedNewWorkspace, isUnsupportedRepository, repositoryBlockers,
   needsServiceChoice, type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
@@ -276,7 +276,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           requestSaved: workspaceMigration !== undefined,
           placement: adoptionLeadsHome ? "above" : "below",
         })}
-        composer={isUnsupportedRepository(workspaceAdoption) || workspaceMigration !== undefined ? null : composer}
+        composer={isUnsupportedRepository(workspaceAdoption) || repositoryBlockers(workspaceAdoption).length > 0 ||
+          workspaceMigration !== undefined ? null : composer}
         onNavigate={onNavigate}
         build={build}
         setAside={setAside}
