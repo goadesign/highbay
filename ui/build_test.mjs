@@ -10899,6 +10899,112 @@ test("Project channel and live workspace rows preserve reading and focus", async
       assert.equal(agents.state.open, true, "refreshing the same question leaves the reopened Activity panel open");
       dom.window.localStorage.removeItem(preference);
     });
+
+    await t.test("repair opens real Activity on desktop and keeps the person's collapse", () => {
+      const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts", domGlobals);
+      const preference = "highbay.activity-panel";
+      const worker = { role: "test_repair", handle: "repair-worker" };
+      let repairState = "working";
+      let roleVisible = false;
+      let hasTerminal = true;
+      let phone = false;
+      let view = 0;
+      let stage = "Discover";
+      let agents = controller();
+      dom.window.matchMedia = () => ({ matches: phone, addEventListener() {}, removeEventListener() {} });
+
+      function controller() {
+        return createAgentsController({ render, refresh: async () => true });
+      }
+
+      function render() {
+        const state = hasTerminal ? "working" : "error";
+        root.render(React.createElement(WorkspaceActivity, {
+          key: `repair-${view}`,
+          stage,
+          address: { kind: "change", id: "saved-request", discover: stage === "Discover" },
+          stageAgents: [],
+          observed: roleVisible ? [{ subject: { type: "project", value: {} },
+            work: [agentActivityFixture(worker.handle, state)] }] : [],
+          workspace: {
+            test_repair: { repair_id: "active-repair", state: repairState },
+            team: {
+              channel: "#proj", recent_messages: [],
+              roles: [{
+                ...worker, state, has_terminal: hasTerminal, terminal_managed: hasTerminal,
+                availability: hasTerminal ? "running" : "unknown",
+              }],
+            },
+          },
+          changes: [], serviceTitles: new Map(), agents, disabled: false, disconnected: false,
+        }));
+      }
+
+      function reopen() {
+        view++;
+        agents = controller();
+        render();
+      }
+
+      function roleAction(label) {
+        return Array.from(host.querySelectorAll('[data-activity-role="repair-worker"] button'))
+          .find((button) => button.textContent.trim() === label);
+      }
+
+      React.act(render);
+      assert.equal(agents.state.open, false, "wait for observed repair activity");
+      roleVisible = true;
+      React.act(render);
+      assert.equal(agents.state.open, true, "show the observed repair worker on desktop");
+      assert.ok(host.querySelector('[data-activity-role="repair-worker"]'));
+      assert.ok(roleAction("Open terminal"), "a managed repair with a terminal exposes it");
+      assert.equal(dom.window.localStorage.getItem(preference), null, "automatic opening leaves the preference unset");
+
+      hasTerminal = false;
+      React.act(render);
+      assert.equal(roleAction("Open terminal"), undefined, "losing the repair terminal removes its action");
+      assert.ok(roleAction("Message"), "the repair card still offers a message");
+      hasTerminal = true;
+      React.act(render);
+      assert.ok(roleAction("Open terminal"));
+      React.act(() => agents.toggle());
+      React.act(render);
+      assert.equal(agents.state.open, false, "activity refresh respects manual collapse");
+      React.act(reopen);
+      assert.equal(agents.state.open, false, "reopening Discover respects saved collapse");
+      React.act(() => agents.toggle());
+      assert.ok(roleAction("Open terminal"), "the user can reopen the same worker's panel");
+
+      dom.window.localStorage.removeItem(preference);
+      React.act(reopen);
+      assert.equal(agents.state.open, true);
+      const setItem = dom.window.Storage.prototype.setItem;
+      dom.window.Storage.prototype.setItem = () => { throw new Error("Storage is unavailable"); };
+      try {
+        React.act(() => agents.toggle());
+        React.act(render);
+        assert.equal(agents.state.open, false, "a blocked browser still respects collapse during this visit");
+      } finally {
+        dom.window.Storage.prototype.setItem = setItem;
+      }
+
+      dom.window.localStorage.removeItem(preference);
+      phone = true;
+      React.act(reopen);
+      assert.equal(agents.state.open, false, "the phone starts with the compact entry");
+      React.act(() => agents.toggle());
+      assert.ok(roleAction("Open terminal"), "opening the phone entry exposes the terminal action");
+
+      dom.window.localStorage.removeItem(preference);
+      phone = false;
+      stage = "Design";
+      React.act(reopen);
+      assert.equal(agents.state.open, false, "another stage keeps its normal dock behavior");
+      stage = "Discover";
+      repairState = "discarded";
+      React.act(reopen);
+      assert.equal(agents.state.open, false, "settled repair no longer opens the dock");
+    });
     delete dom.window.matchMedia;
 
     const longMessages = Array.from({ length: 24 }, (_, i) => ({

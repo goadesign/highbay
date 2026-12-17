@@ -2830,6 +2830,7 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("Repair did not reach Fixing tests state: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
+  await checkRepairActivity(tab, input.capture_directory);
 
   // Trigger the real isolated worker credential to edit, commit, and call check_test_repair.
   const workerResp = await fetch(input.origin + "/__test/worker-submit-repair", { method: "POST" });
@@ -2949,6 +2950,69 @@ async function runTestRepairScenario(dt, input, facts) {
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// Check the dock after the project server observes the managed repair terminal.
+async function checkRepairActivity(tab, captureDirectory) {
+  const openDock = `document.querySelector('#highbay-agents[data-state=open][data-tab=activity]')`;
+  const repairDock = `Array.from((${openDock})?.querySelectorAll('[data-activity-role]') ?? [])
+    .some((row) => row.textContent.includes('Test repair') &&
+      Array.from(row.querySelectorAll('button')).some((button) => button.textContent.trim() === 'Open terminal'))`;
+  const expect = async (expression, message) => {
+    if ((await until(tab, expression)).timed_out) {
+      const observed = await evaluate(tab,
+        `fetch('/workspace/overview', { headers: { Authorization: ${JSON.stringify(tab.session)} } })
+          .then(async (response) => {
+            if (!response.ok) return { status: response.status };
+            const { team, activity, test_repair } = await response.json();
+            return { roles: team.roles, activity, repairState: test_repair?.state,
+              dockOpen: Boolean(${openDock}), shelfVisible: Boolean(document.querySelector('#highbay-activity-toggle')) };
+          })`);
+      throw new Error(message + ": " + JSON.stringify(observed) + "\n" + await evaluate(tab, "document.body.innerText"));
+    }
+  };
+  const capture = async (state) => {
+    if (!captureDirectory) return;
+    fs.mkdirSync(captureDirectory, { recursive: true });
+    for (const colorScheme of ["light", "dark"]) {
+      await tab.dt.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-color-scheme", value: colorScheme }],
+      }, tab.sessionId);
+      await captureScreenshot(tab, path.join(captureDirectory, `repair-activity-${state}-${colorScheme}.png`));
+    }
+  };
+
+  try {
+    await expect(repairDock, "Desktop Discover did not open Agents for the observed repair terminal");
+  } catch (error) {
+    await capture("desktop-before-open");
+    throw error;
+  }
+  if (captureDirectory) {
+    for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 820]]) {
+      await setViewport(tab, width, height, false);
+      await capture(`desktop-${width}-open`);
+    }
+    await setViewport(tab, 1440, 900, false);
+  }
+  await evaluate(tab, "document.querySelector('#highbay-dock-close').click()");
+  const collapsed = `Boolean(document.querySelector('#highbay-activity-toggle')) &&
+    !document.querySelector('#highbay-agents[data-state=open]')`;
+  await reload(tab);
+  await expect(collapsed, "Discover did not honor the saved collapse after reload");
+  await capture("desktop-collapsed");
+
+  await setViewport(tab, 390, 844, true);
+  await evaluate(tab, "localStorage.removeItem('highbay.activity-panel')");
+  await reload(tab);
+  await expect(collapsed, "Phone Discover did not start with its compact Agents shelf");
+  await capture("phone-shelf");
+  await evaluate(tab, "document.querySelector('#highbay-activity-toggle').click()");
+  await expect(repairDock, "Opening the phone shelf did not show the repair terminal action");
+  await capture("phone-open");
+  await evaluate(tab, "document.querySelector('#highbay-dock-close').click()");
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [] }, tab.sessionId);
+  await setViewport(tab, 1440, 900, false);
 }
 
 async function runMigrationScenario(dt, input, facts) {
