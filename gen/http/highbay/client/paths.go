@@ -254,6 +254,16 @@ func RunBaselineCheckHighbayPath() string {
 	return "/workspace/adoption/baseline"
 }
 
+// ListServiceImportFilesHighbayPath returns the URL path to the highbay service list_service_import_files HTTP endpoint.
+func ListServiceImportFilesHighbayPath() string {
+	return "/workspace/adoption/service-imports/files"
+}
+
+// GetServiceImportFileHighbayPath returns the URL path to the highbay service get_service_import_file HTTP endpoint.
+func GetServiceImportFileHighbayPath() string {
+	return "/workspace/adoption/service-imports/file"
+}
+
 // GetWorkspaceHighbayPath returns the URL path to the highbay service get_workspace HTTP endpoint.
 func GetWorkspaceHighbayPath() string {
 	return "/workspace/overview"

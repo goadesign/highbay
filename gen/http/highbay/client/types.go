@@ -2005,6 +2005,34 @@ type RunBaselineCheckResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ListServiceImportFilesResponseBody is the type of the "highbay" service
+// "list_service_import_files" endpoint HTTP response body.
+type ListServiceImportFilesResponseBody struct {
+	// The baseline check whose findings name these files.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// The commit that check tested.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// This page's files by rule family.
+	Groups []*ServiceImportFileGroupResponseBody `form:"groups,omitempty" json:"groups,omitempty" xml:"groups,omitempty"`
+	// Cursor for the next page of the same check's files. Absent on the last page.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
+// GetServiceImportFileResponseBody is the type of the "highbay" service
+// "get_service_import_file" endpoint HTTP response body.
+type GetServiceImportFileResponseBody struct {
+	// The baseline check whose findings name this file.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// The commit that check tested and the text comes from.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Module-relative path of the file.
+	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
+	// Every finding the check recorded for this file, in the order it found them.
+	Findings []*ServiceImportFindingResponseBody `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
+	// The file's text, or why it is not shown.
+	Content *CheckedSourceContentResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
+}
+
 // GetWorkspaceResponseBody is the type of the "highbay" service
 // "get_workspace" endpoint HTTP response body.
 type GetWorkspaceResponseBody struct {
@@ -7340,6 +7368,196 @@ type RunBaselineCheckUnavailableResponseBody struct {
 // RunBaselineCheckForbiddenResponseBody is the type of the "highbay" service
 // "run_baseline_check" endpoint HTTP response body for the "forbidden" error.
 type RunBaselineCheckForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListServiceImportFilesNotFoundResponseBody is the type of the "highbay"
+// service "list_service_import_files" endpoint HTTP response body for the
+// "not_found" error.
+type ListServiceImportFilesNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListServiceImportFilesConflictResponseBody is the type of the "highbay"
+// service "list_service_import_files" endpoint HTTP response body for the
+// "conflict" error.
+type ListServiceImportFilesConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListServiceImportFilesUnprocessableResponseBody is the type of the "highbay"
+// service "list_service_import_files" endpoint HTTP response body for the
+// "unprocessable" error.
+type ListServiceImportFilesUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListServiceImportFilesUnavailableResponseBody is the type of the "highbay"
+// service "list_service_import_files" endpoint HTTP response body for the
+// "unavailable" error.
+type ListServiceImportFilesUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListServiceImportFilesForbiddenResponseBody is the type of the "highbay"
+// service "list_service_import_files" endpoint HTTP response body for the
+// "forbidden" error.
+type ListServiceImportFilesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetServiceImportFileNotFoundResponseBody is the type of the "highbay"
+// service "get_service_import_file" endpoint HTTP response body for the
+// "not_found" error.
+type GetServiceImportFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetServiceImportFileConflictResponseBody is the type of the "highbay"
+// service "get_service_import_file" endpoint HTTP response body for the
+// "conflict" error.
+type GetServiceImportFileConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetServiceImportFileUnprocessableResponseBody is the type of the "highbay"
+// service "get_service_import_file" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetServiceImportFileUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetServiceImportFileUnavailableResponseBody is the type of the "highbay"
+// service "get_service_import_file" endpoint HTTP response body for the
+// "unavailable" error.
+type GetServiceImportFileUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetServiceImportFileForbiddenResponseBody is the type of the "highbay"
+// service "get_service_import_file" endpoint HTTP response body for the
+// "forbidden" error.
+type GetServiceImportFileForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -13597,6 +13815,52 @@ type PersonQuestionAnswerResponseBody struct {
 	Answer *string `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
 	// When the person sent the answer.
 	AnsweredAt *string `form:"answered_at,omitempty" json:"answered_at,omitempty" xml:"answered_at,omitempty"`
+}
+
+// ServiceImportFileGroupResponseBody is used to define fields on response body
+// types.
+type ServiceImportFileGroupResponseBody struct {
+	// The rule family these files break.
+	Category *string `form:"category,omitempty" json:"category,omitempty" xml:"category,omitempty"`
+	// The rule family in the owner's words.
+	Policy *string `form:"policy,omitempty" json:"policy,omitempty" xml:"policy,omitempty"`
+	// Number of files with findings in this category across every page.
+	Total *int `form:"total,omitempty" json:"total,omitempty" xml:"total,omitempty"`
+	// Module-relative paths of this page's files in the category.
+	Files []string `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
+}
+
+// ServiceImportFindingResponseBody is used to define fields on response body
+// types.
+type ServiceImportFindingResponseBody struct {
+	// The rule family the finding breaks.
+	Category *string `form:"category,omitempty" json:"category,omitempty" xml:"category,omitempty"`
+	// The rule family in the owner's words.
+	Policy *string `form:"policy,omitempty" json:"policy,omitempty" xml:"policy,omitempty"`
+	// The explanation the check recorded, naming the package involved.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// What in the file the rule refuses.
+	Refusal *ServiceImportRefusalResponseBody `form:"refusal,omitempty" json:"refusal,omitempty" xml:"refusal,omitempty"`
+}
+
+// RefusedImportResponseBody is used to define fields on response body types.
+type RefusedImportResponseBody struct {
+	// The refused import path.
+	Imported *string `form:"imported,omitempty" json:"imported,omitempty" xml:"imported,omitempty"`
+}
+
+// RefusedFileResponseBody is used to define fields on response body types.
+type RefusedFileResponseBody struct {
+}
+
+// CheckedSourceResponseBody is used to define fields on response body types.
+type CheckedSourceResponseBody struct {
+	// The file's text, byte for byte.
+	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
+	// 1-based physical lines that hold a refused import, ascending. Line
+	// directives in the file do not change them. Empty when every finding refuses
+	// the whole file.
+	RefusedLines []int `form:"refused_lines,omitempty" json:"refused_lines,omitempty" xml:"refused_lines,omitempty"`
 }
 
 // TeamSnapshotResponseBody is used to define fields on response body types.
@@ -20441,6 +20705,161 @@ func (u *ChangeBuildStateResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// CheckedSourceContentResponseBody holds exactly one of its branch values.
+type CheckedSourceContentResponseBody struct {
+	kind    CheckedSourceContentResponseBodyKind
+	source  *CheckedSourceResponseBody
+	omitted string
+}
+
+// CheckedSourceContentResponseBodyKind records which CheckedSourceContentResponseBody branch is selected.
+type CheckedSourceContentResponseBodyKind string
+
+const (
+	// CheckedSourceContentResponseBodyKindSource identifies the source branch.
+	CheckedSourceContentResponseBodyKindSource CheckedSourceContentResponseBodyKind = "source"
+	// CheckedSourceContentResponseBodyKindOmitted identifies the omitted branch.
+	CheckedSourceContentResponseBodyKindOmitted CheckedSourceContentResponseBodyKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u CheckedSourceContentResponseBody) Kind() CheckedSourceContentResponseBodyKind {
+	return u.kind
+}
+
+// NewCheckedSourceContentResponseBodySource constructs CheckedSourceContentResponseBody with the source branch set.
+func NewCheckedSourceContentResponseBodySource(v *CheckedSourceResponseBody) CheckedSourceContentResponseBody {
+	return CheckedSourceContentResponseBody{
+		kind:   CheckedSourceContentResponseBodyKindSource,
+		source: v,
+	}
+}
+
+// AsSource returns the value when the source branch is selected.
+func (u CheckedSourceContentResponseBody) AsSource() (_ *CheckedSourceResponseBody, ok bool) {
+	if u.kind != CheckedSourceContentResponseBodyKindSource {
+		return
+	}
+	return u.source, true
+}
+
+// SetSource selects the source branch and stores v.
+func (u *CheckedSourceContentResponseBody) SetSource(v *CheckedSourceResponseBody) {
+	*u = CheckedSourceContentResponseBody{
+		kind:   CheckedSourceContentResponseBodyKindSource,
+		source: v,
+	}
+}
+
+// NewCheckedSourceContentResponseBodyOmitted constructs CheckedSourceContentResponseBody with the omitted branch set.
+func NewCheckedSourceContentResponseBodyOmitted(v string) CheckedSourceContentResponseBody {
+	return CheckedSourceContentResponseBody{
+		kind:    CheckedSourceContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u CheckedSourceContentResponseBody) AsOmitted() (_ string, ok bool) {
+	if u.kind != CheckedSourceContentResponseBodyKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *CheckedSourceContentResponseBody) SetOmitted(v string) {
+	*u = CheckedSourceContentResponseBody{
+		kind:    CheckedSourceContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u CheckedSourceContentResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u CheckedSourceContentResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(CheckedSourceContentResponseBodyKindSource),
+			string(CheckedSourceContentResponseBodyKindOmitted),
+		})
+	case CheckedSourceContentResponseBodyKindSource:
+		if u.source == nil {
+			return nil, goa.MissingFieldError("value", "CheckedSourceContentResponseBody")
+		}
+		return u.source, nil
+	case CheckedSourceContentResponseBodyKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(CheckedSourceContentResponseBodyKindSource),
+			string(CheckedSourceContentResponseBodyKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u CheckedSourceContentResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *CheckedSourceContentResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "CheckedSourceContentResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(CheckedSourceContentResponseBodyKindSource):
+		var v *CheckedSourceResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSource(v)
+	case string(CheckedSourceContentResponseBodyKindOmitted):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "CheckedSourceContentResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(CheckedSourceContentResponseBodyKindSource),
+			string(CheckedSourceContentResponseBodyKindOmitted),
+		})
+	}
+	return nil
+}
+
 // DecisionAnswerDestinationResponseBody holds exactly one of its branch values.
 type DecisionAnswerDestinationResponseBody struct {
 	kind     DecisionAnswerDestinationResponseBodyKind
@@ -26854,6 +27273,164 @@ func (u *RunTestCoverageEvidenceResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(RunTestCoverageEvidenceResponseBodyKindRecorded),
 			string(RunTestCoverageEvidenceResponseBodyKindNotRecorded),
+		})
+	}
+	return nil
+}
+
+// ServiceImportRefusalResponseBody holds exactly one of its branch values.
+type ServiceImportRefusalResponseBody struct {
+	kind      ServiceImportRefusalResponseBodyKind
+	import_   *RefusedImportResponseBody
+	wholeFile *RefusedFileResponseBody
+}
+
+// ServiceImportRefusalResponseBodyKind records which ServiceImportRefusalResponseBody branch is selected.
+type ServiceImportRefusalResponseBodyKind string
+
+const (
+	// ServiceImportRefusalResponseBodyKindImport identifies the import branch.
+	ServiceImportRefusalResponseBodyKindImport ServiceImportRefusalResponseBodyKind = "import"
+	// ServiceImportRefusalResponseBodyKindWholeFile identifies the whole_file branch.
+	ServiceImportRefusalResponseBodyKindWholeFile ServiceImportRefusalResponseBodyKind = "whole_file"
+)
+
+// Kind returns the selected branch.
+func (u ServiceImportRefusalResponseBody) Kind() ServiceImportRefusalResponseBodyKind {
+	return u.kind
+}
+
+// NewServiceImportRefusalResponseBodyImport constructs ServiceImportRefusalResponseBody with the import branch set.
+func NewServiceImportRefusalResponseBodyImport(v *RefusedImportResponseBody) ServiceImportRefusalResponseBody {
+	return ServiceImportRefusalResponseBody{
+		kind:    ServiceImportRefusalResponseBodyKindImport,
+		import_: v,
+	}
+}
+
+// AsImport returns the value when the import branch is selected.
+func (u ServiceImportRefusalResponseBody) AsImport() (_ *RefusedImportResponseBody, ok bool) {
+	if u.kind != ServiceImportRefusalResponseBodyKindImport {
+		return
+	}
+	return u.import_, true
+}
+
+// SetImport selects the import branch and stores v.
+func (u *ServiceImportRefusalResponseBody) SetImport(v *RefusedImportResponseBody) {
+	*u = ServiceImportRefusalResponseBody{
+		kind:    ServiceImportRefusalResponseBodyKindImport,
+		import_: v,
+	}
+}
+
+// NewServiceImportRefusalResponseBodyWholeFile constructs ServiceImportRefusalResponseBody with the whole_file branch set.
+func NewServiceImportRefusalResponseBodyWholeFile(v *RefusedFileResponseBody) ServiceImportRefusalResponseBody {
+	return ServiceImportRefusalResponseBody{
+		kind:      ServiceImportRefusalResponseBodyKindWholeFile,
+		wholeFile: v,
+	}
+}
+
+// AsWholeFile returns the value when the whole_file branch is selected.
+func (u ServiceImportRefusalResponseBody) AsWholeFile() (_ *RefusedFileResponseBody, ok bool) {
+	if u.kind != ServiceImportRefusalResponseBodyKindWholeFile {
+		return
+	}
+	return u.wholeFile, true
+}
+
+// SetWholeFile selects the whole_file branch and stores v.
+func (u *ServiceImportRefusalResponseBody) SetWholeFile(v *RefusedFileResponseBody) {
+	*u = ServiceImportRefusalResponseBody{
+		kind:      ServiceImportRefusalResponseBodyKindWholeFile,
+		wholeFile: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ServiceImportRefusalResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ServiceImportRefusalResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(ServiceImportRefusalResponseBodyKindImport),
+			string(ServiceImportRefusalResponseBodyKindWholeFile),
+		})
+	case ServiceImportRefusalResponseBodyKindImport:
+		if u.import_ == nil {
+			return nil, goa.MissingFieldError("value", "ServiceImportRefusalResponseBody")
+		}
+		return u.import_, nil
+	case ServiceImportRefusalResponseBodyKindWholeFile:
+		if u.wholeFile == nil {
+			return nil, goa.MissingFieldError("value", "ServiceImportRefusalResponseBody")
+		}
+		return u.wholeFile, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(ServiceImportRefusalResponseBodyKindImport),
+			string(ServiceImportRefusalResponseBodyKindWholeFile),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u ServiceImportRefusalResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *ServiceImportRefusalResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "ServiceImportRefusalResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(ServiceImportRefusalResponseBodyKindImport):
+		var v *RefusedImportResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetImport(v)
+	case string(ServiceImportRefusalResponseBodyKindWholeFile):
+		var v *RefusedFileResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWholeFile(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "ServiceImportRefusalResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(ServiceImportRefusalResponseBodyKindImport),
+			string(ServiceImportRefusalResponseBodyKindWholeFile),
 		})
 	}
 	return nil
@@ -37649,6 +38226,214 @@ func NewRunBaselineCheckForbidden(body *RunBaselineCheckForbiddenResponseBody) *
 	return v
 }
 
+// NewListServiceImportFilesServiceImportFilePageOK builds a "highbay" service
+// "list_service_import_files" endpoint result from a HTTP "OK" response.
+func NewListServiceImportFilesServiceImportFilePageOK(body *ListServiceImportFilesResponseBody) *highbay.ServiceImportFilePage {
+	v := &highbay.ServiceImportFilePage{
+		OpID:       *body.OpID,
+		Commit:     highbay.RepositoryCommit(*body.Commit),
+		NextCursor: body.NextCursor,
+	}
+	v.Groups = make([]*highbay.ServiceImportFileGroup, len(body.Groups))
+	for i, val := range body.Groups {
+		if val == nil {
+			v.Groups[i] = nil
+			continue
+		}
+		v.Groups[i] = unmarshalServiceImportFileGroupResponseBodyToHighbayServiceImportFileGroup(val)
+	}
+
+	return v
+}
+
+// NewListServiceImportFilesNotFound builds a highbay service
+// list_service_import_files endpoint not_found error.
+func NewListServiceImportFilesNotFound(body *ListServiceImportFilesNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListServiceImportFilesConflict builds a highbay service
+// list_service_import_files endpoint conflict error.
+func NewListServiceImportFilesConflict(body *ListServiceImportFilesConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListServiceImportFilesUnprocessable builds a highbay service
+// list_service_import_files endpoint unprocessable error.
+func NewListServiceImportFilesUnprocessable(body *ListServiceImportFilesUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListServiceImportFilesUnavailable builds a highbay service
+// list_service_import_files endpoint unavailable error.
+func NewListServiceImportFilesUnavailable(body *ListServiceImportFilesUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListServiceImportFilesForbidden builds a highbay service
+// list_service_import_files endpoint forbidden error.
+func NewListServiceImportFilesForbidden(body *ListServiceImportFilesForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetServiceImportFileServiceImportFileOK builds a "highbay" service
+// "get_service_import_file" endpoint result from a HTTP "OK" response.
+func NewGetServiceImportFileServiceImportFileOK(body *GetServiceImportFileResponseBody) *highbay.ServiceImportFile {
+	v := &highbay.ServiceImportFile{
+		OpID:   *body.OpID,
+		Commit: highbay.RepositoryCommit(*body.Commit),
+		Path:   *body.Path,
+	}
+	v.Findings = make([]*highbay.ServiceImportFinding, len(body.Findings))
+	for i, val := range body.Findings {
+		if val == nil {
+			v.Findings[i] = nil
+			continue
+		}
+		v.Findings[i] = unmarshalServiceImportFindingResponseBodyToHighbayServiceImportFinding(val)
+	}
+	switch string(body.Content.Kind()) {
+	case "source":
+		actual, _ := body.Content.AsSource()
+		var obj *highbay.CheckedSource
+		if actual != nil {
+			obj = unmarshalCheckedSourceResponseBodyToHighbayCheckedSource(actual)
+		}
+		u := v.Content
+		u.SetSource((*highbay.CheckedSource)(obj))
+		v.Content = u
+	case "omitted":
+		actual, _ := body.Content.AsOmitted()
+		obj := highbay.SourceTextOmission(actual)
+
+		u := v.Content
+		u.SetOmitted((highbay.SourceTextOmission)(obj))
+		v.Content = u
+	}
+
+	return v
+}
+
+// NewGetServiceImportFileNotFound builds a highbay service
+// get_service_import_file endpoint not_found error.
+func NewGetServiceImportFileNotFound(body *GetServiceImportFileNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetServiceImportFileConflict builds a highbay service
+// get_service_import_file endpoint conflict error.
+func NewGetServiceImportFileConflict(body *GetServiceImportFileConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetServiceImportFileUnprocessable builds a highbay service
+// get_service_import_file endpoint unprocessable error.
+func NewGetServiceImportFileUnprocessable(body *GetServiceImportFileUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetServiceImportFileUnavailable builds a highbay service
+// get_service_import_file endpoint unavailable error.
+func NewGetServiceImportFileUnavailable(body *GetServiceImportFileUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetServiceImportFileForbidden builds a highbay service
+// get_service_import_file endpoint forbidden error.
+func NewGetServiceImportFileForbidden(body *GetServiceImportFileForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetWorkspaceWorkspaceOverviewOK builds a "highbay" service
 // "get_workspace" endpoint result from a HTTP "OK" response.
 func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay.WorkspaceOverview {
@@ -47314,6 +48099,90 @@ func ValidateRunBaselineCheckResponseBody(body *RunBaselineCheckResponseBody) (e
 	return
 }
 
+// ValidateListServiceImportFilesResponseBody runs the validations defined on
+// ListServiceImportFilesResponseBody
+func ValidateListServiceImportFilesResponseBody(body *ListServiceImportFilesResponseBody) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Groups == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("groups", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if len(body.Groups) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.groups", body.Groups, len(body.Groups), 1, true))
+	}
+	for _, e := range body.Groups {
+		if e != nil {
+			if err2 := validateServiceImportFileGroupResponseBody(e, "body.groups[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateGetServiceImportFileResponseBody runs the validations defined on
+// GetServiceImportFileResponseBody
+func ValidateGetServiceImportFileResponseBody(body *GetServiceImportFileResponseBody) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Findings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+	}
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if len(body.Findings) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.findings", body.Findings, len(body.Findings), 1, true))
+	}
+	for _, e := range body.Findings {
+		if e != nil {
+			if err2 := validateServiceImportFindingResponseBody(e, "body.findings[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "source":
+				actual, _ := body.Content.AsSource()
+				if actual != nil {
+					if err2 := validateCheckedSourceResponseBody(actual, "body.content.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "omitted":
+				actual, _ := body.Content.AsOmitted()
+				if !(actual == "non_text" || actual == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", actual, []any{"non_text", "too_large"}))
+				}
+			}
+		}
+
+	}
+	return
+}
+
 // ValidateGetWorkspaceResponseBody runs the validations defined on
 // GetWorkspaceResponseBody
 func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error) {
@@ -56685,6 +57554,246 @@ func ValidateRunBaselineCheckUnavailableResponseBody(body *RunBaselineCheckUnava
 // ValidateRunBaselineCheckForbiddenResponseBody runs the validations defined
 // on RunBaselineCheckForbiddenResponseBody
 func ValidateRunBaselineCheckForbiddenResponseBody(body *RunBaselineCheckForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListServiceImportFilesNotFoundResponseBody runs the validations
+// defined on ListServiceImportFilesNotFoundResponseBody
+func ValidateListServiceImportFilesNotFoundResponseBody(body *ListServiceImportFilesNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListServiceImportFilesConflictResponseBody runs the validations
+// defined on ListServiceImportFilesConflictResponseBody
+func ValidateListServiceImportFilesConflictResponseBody(body *ListServiceImportFilesConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListServiceImportFilesUnprocessableResponseBody runs the validations
+// defined on ListServiceImportFilesUnprocessableResponseBody
+func ValidateListServiceImportFilesUnprocessableResponseBody(body *ListServiceImportFilesUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListServiceImportFilesUnavailableResponseBody runs the validations
+// defined on ListServiceImportFilesUnavailableResponseBody
+func ValidateListServiceImportFilesUnavailableResponseBody(body *ListServiceImportFilesUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListServiceImportFilesForbiddenResponseBody runs the validations
+// defined on ListServiceImportFilesForbiddenResponseBody
+func ValidateListServiceImportFilesForbiddenResponseBody(body *ListServiceImportFilesForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetServiceImportFileNotFoundResponseBody runs the validations
+// defined on GetServiceImportFileNotFoundResponseBody
+func ValidateGetServiceImportFileNotFoundResponseBody(body *GetServiceImportFileNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetServiceImportFileConflictResponseBody runs the validations
+// defined on GetServiceImportFileConflictResponseBody
+func ValidateGetServiceImportFileConflictResponseBody(body *GetServiceImportFileConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetServiceImportFileUnprocessableResponseBody runs the validations
+// defined on GetServiceImportFileUnprocessableResponseBody
+func ValidateGetServiceImportFileUnprocessableResponseBody(body *GetServiceImportFileUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetServiceImportFileUnavailableResponseBody runs the validations
+// defined on GetServiceImportFileUnavailableResponseBody
+func ValidateGetServiceImportFileUnavailableResponseBody(body *GetServiceImportFileUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetServiceImportFileForbiddenResponseBody runs the validations
+// defined on GetServiceImportFileForbiddenResponseBody
+func ValidateGetServiceImportFileForbiddenResponseBody(body *GetServiceImportFileForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -69063,6 +70172,200 @@ func validatePersonQuestionAnswerResponseBody(body *PersonQuestionAnswerResponse
 	}
 	if body.AnsweredAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".answered_at", *body.AnsweredAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateServiceImportFileGroupResponseBody runs the validations defined on
+// ServiceImportFileGroup
+func ValidateServiceImportFileGroupResponseBody(body *ServiceImportFileGroupResponseBody) (err error) {
+	if body.Category == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("category", "body"))
+	}
+	if body.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", "body"))
+	}
+	if body.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if body.Category != nil {
+		if !(*body.Category == "other_service" || *body.Category == "shared_package" || *body.Category == "direct_pulse" || *body.Category == "outside_service" || *body.Category == "ignored_source" || *body.Category == "client_files") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.category", *body.Category, []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+		}
+	}
+	if body.Total != nil {
+		if *body.Total < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *body.Total, 1, true))
+		}
+	}
+	if len(body.Files) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", body.Files, len(body.Files), 1, true))
+	}
+	return
+}
+
+// validateServiceImportFileGroupResponseBody checks ServiceImportFileGroup and
+// reports errors using the path supplied by its caller
+func validateServiceImportFileGroupResponseBody(body *ServiceImportFileGroupResponseBody, path string) (err error) {
+	if body.Category == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("category", path))
+	}
+	if body.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", path))
+	}
+	if body.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", path))
+	}
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", path))
+	}
+	if body.Category != nil {
+		if !(*body.Category == "other_service" || *body.Category == "shared_package" || *body.Category == "direct_pulse" || *body.Category == "outside_service" || *body.Category == "ignored_source" || *body.Category == "client_files") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".category", *body.Category, []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+		}
+	}
+	if body.Total != nil {
+		if *body.Total < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".total", *body.Total, 1, true))
+		}
+	}
+	if len(body.Files) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".files", body.Files, len(body.Files), 1, true))
+	}
+	return
+}
+
+// ValidateServiceImportFindingResponseBody runs the validations defined on
+// ServiceImportFinding
+func ValidateServiceImportFindingResponseBody(body *ServiceImportFindingResponseBody) (err error) {
+	if body.Category == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("category", "body"))
+	}
+	if body.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Refusal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refusal", "body"))
+	}
+	if body.Category != nil {
+		if !(*body.Category == "other_service" || *body.Category == "shared_package" || *body.Category == "direct_pulse" || *body.Category == "outside_service" || *body.Category == "ignored_source" || *body.Category == "client_files") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.category", *body.Category, []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+		}
+	}
+	if body.Refusal != nil {
+
+		if err2 := body.Refusal.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Refusal.Kind()) {
+			case "import":
+				actual, _ := body.Refusal.AsImport()
+				if actual != nil {
+					if err2 := validateRefusedImportResponseBody(actual, "body.refusal.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateServiceImportFindingResponseBody checks ServiceImportFinding and
+// reports errors using the path supplied by its caller
+func validateServiceImportFindingResponseBody(body *ServiceImportFindingResponseBody, path string) (err error) {
+	if body.Category == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("category", path))
+	}
+	if body.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", path))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
+	}
+	if body.Refusal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refusal", path))
+	}
+	if body.Category != nil {
+		if !(*body.Category == "other_service" || *body.Category == "shared_package" || *body.Category == "direct_pulse" || *body.Category == "outside_service" || *body.Category == "ignored_source" || *body.Category == "client_files") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".category", *body.Category, []any{"other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files"}))
+		}
+	}
+	if body.Refusal != nil {
+
+		if err2 := body.Refusal.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Refusal.Kind()) {
+			case "import":
+				actual, _ := body.Refusal.AsImport()
+				if actual != nil {
+					if err2 := validateRefusedImportResponseBody(actual, path+".refusal.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateRefusedImportResponseBody runs the validations defined on
+// RefusedImport
+func ValidateRefusedImportResponseBody(body *RefusedImportResponseBody) (err error) {
+	if body.Imported == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("imported", "body"))
+	}
+	return
+}
+
+// validateRefusedImportResponseBody checks RefusedImport and reports errors
+// using the path supplied by its caller
+func validateRefusedImportResponseBody(body *RefusedImportResponseBody, path string) (err error) {
+	if body.Imported == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("imported", path))
+	}
+	return
+}
+
+// ValidateCheckedSourceResponseBody runs the validations defined on
+// CheckedSource
+func ValidateCheckedSourceResponseBody(body *CheckedSourceResponseBody) (err error) {
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if body.RefusedLines == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refused_lines", "body"))
+	}
+	for _, e := range body.RefusedLines {
+		if e < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.refused_lines[*]", e, 1, true))
+		}
+	}
+	return
+}
+
+// validateCheckedSourceResponseBody checks CheckedSource and reports errors
+// using the path supplied by its caller
+func validateCheckedSourceResponseBody(body *CheckedSourceResponseBody, path string) (err error) {
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", path))
+	}
+	if body.RefusedLines == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refused_lines", path))
+	}
+	for _, e := range body.RefusedLines {
+		if e < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".refused_lines[*]", e, 1, true))
+		}
 	}
 	return
 }

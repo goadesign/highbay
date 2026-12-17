@@ -399,3 +399,40 @@ func scanInventoryWithoutClients() Inventory {
 	return Inventory{"orders": {ServiceLocation: HighbayServiceLocation("orders"), ServicePackage: "gen/orders",
 		Generated: []string{}, Clients: []string{}}}
 }
+
+// TestImportLines checks that every import of the recorded path is located on
+// the physical line the person reads, and that bytes the check could not have
+// judged are refused.
+func TestImportLines(t *testing.T) {
+	t.Parallel()
+	const refused = "example.org/shop/services/billing/rates"
+	source := "package shipping\n\n" +
+		"import (\n" +
+		"\t\"fmt\"\n" +
+		"//line generated.go:500\n" +
+		"\t\"" + refused + "\"\n" +
+		"\tagain \"" + refused + "\"\n" +
+		")\n"
+	cases := []struct {
+		name, source string
+		lines        []int
+		err          string
+	}{
+		{name: "every occurrence on its physical line", source: source, lines: []int{6, 7}},
+		{name: "a single import", source: "package shipping\n\nimport \"" + refused + "\"\n", lines: []int{3}},
+		{name: "the import is gone", source: "package shipping\n\nimport \"fmt\"\n", err: "does not import"},
+		{name: "unparsable bytes", source: "package shipping\nimport (\n", err: "parse imports"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			lines, err := ImportLines("services/shipping/refunds.go", []byte(tc.source), refused)
+			if tc.err != "" {
+				assert.ErrorContains(t, err, tc.err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.lines, lines)
+		})
+	}
+}

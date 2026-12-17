@@ -36,23 +36,25 @@ func (c *ControlPlane) saveCheckedAdoption(saved savedAdoption) (savedAdoption, 
 		}
 		saved.ImportScan = scan.Outcome
 		saved.ImportCheckFailure = nil
-		saved.ServiceImports = serviceImportSummary(scan.Findings)
+		if saved.ServiceImports, err = serviceImportSummary(scan.Findings); err != nil {
+			return savedAdoption{}, err
+		}
 	}
 	return saved, c.cards.saveAdoption(saved)
 }
 
 // serviceImportSummary groups findings in source order. The first file for
-// each policy shows the owner what the rule means in this particular module.
-// A migration assigns each repair to the service that owns its file, so a
-// file no service owns makes migration unavailable for this review. Such a
+// each rule family shows the owner what the rule means in this particular
+// module. A migration assigns each repair to the service that owns its file, so
+// a file no service owns makes migration unavailable for this review. Such a
 // file counts once, even when a design no service owns has several refused
-// imports.
-func serviceImportSummary(findings []importguard.SourceFinding) *genhighbay.ServiceImportReview {
+// imports. A rule without a family is an error, never an unnamed group.
+func serviceImportSummary(findings []importguard.SourceFinding) (*genhighbay.ServiceImportReview, error) {
 	if len(findings) == 0 {
-		return nil
+		return nil, nil
 	}
 	review := &genhighbay.ServiceImportReview{Total: len(findings)}
-	groups := make(map[string]*genhighbay.ServiceImportGroup)
+	groups := make(map[genhighbay.ServiceImportCategory]*genhighbay.ServiceImportGroup)
 	var unowned *genhighbay.ServiceFilesWithoutOwner
 	unownedFiles := make(map[string]bool)
 	for _, f := range findings {
@@ -63,26 +65,14 @@ func serviceImportSummary(findings []importguard.SourceFinding) *genhighbay.Serv
 			}
 			unowned.Count++
 		}
-		var policy string
-		switch f.Rule {
-		case importguard.RuleOtherService, importguard.RuleForeignGenerated:
-			policy = "Imports of another service’s packages or generated types"
-		case importguard.RuleModulePackage, importguard.RuleAuthoredDesign:
-			policy = "Imports of shared module or design packages"
-		case importguard.RuleDirectPulse:
-			policy = "Direct Pulse imports"
-		case importguard.RuleUnknownService:
-			policy = "Go files outside a declared service"
-		case importguard.RuleIgnoredSource:
-			policy = "Imports from fixture or ignored folders"
-		case importguard.RuleLooseClientSource, importguard.RuleUndeclaredClient, importguard.RuleClientLayout,
-			importguard.RuleMockLayout, importguard.RuleInternalClientSource:
-			policy = "Undeclared or misplaced client files"
+		category, policy, err := serviceImportCategory(f.Rule)
+		if err != nil {
+			return nil, err
 		}
-		group := groups[policy]
+		group := groups[category]
 		if group == nil {
 			group = &genhighbay.ServiceImportGroup{Policy: policy, File: f.File, Detail: f.Message}
-			groups[policy] = group
+			groups[category] = group
 			review.Groups = append(review.Groups, group)
 		}
 		group.Count++
@@ -92,7 +82,29 @@ func serviceImportSummary(findings []importguard.SourceFinding) *genhighbay.Serv
 	} else {
 		review.Migration = genhighbay.NewBoundaryMigrationUnownedFiles(unowned)
 	}
-	return review
+	return review, nil
+}
+
+// serviceImportCategory places a saved finding's rule in the family the owner
+// reviews and returns that family's wording. The workspace summary, the file
+// list and the opened file all call it, so their groups and words agree.
+func serviceImportCategory(rule importguard.SourceRule) (genhighbay.ServiceImportCategory, string, error) {
+	switch rule {
+	case importguard.RuleOtherService, importguard.RuleForeignGenerated:
+		return "other_service", "Imports of another service’s packages or generated types", nil
+	case importguard.RuleModulePackage, importguard.RuleAuthoredDesign:
+		return "shared_package", "Imports of shared module or design packages", nil
+	case importguard.RuleDirectPulse:
+		return "direct_pulse", "Direct Pulse imports", nil
+	case importguard.RuleUnknownService:
+		return "outside_service", "Go files outside a declared service", nil
+	case importguard.RuleIgnoredSource:
+		return "ignored_source", "Imports from fixture or ignored folders", nil
+	case importguard.RuleLooseClientSource, importguard.RuleUndeclaredClient, importguard.RuleClientLayout,
+		importguard.RuleMockLayout, importguard.RuleInternalClientSource:
+		return "client_files", "Undeclared or misplaced client files", nil
+	}
+	return "", "", fmt.Errorf("service source rule %q has no review family", rule)
 }
 
 // reviewedAdoption reads the decision from the same manifest that authorized

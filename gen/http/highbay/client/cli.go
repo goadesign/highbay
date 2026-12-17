@@ -1519,6 +1519,94 @@ func BuildRunBaselineCheckPayload(highbayRunBaselineCheckBody *string) (*highbay
 	return v, nil
 }
 
+// BuildListServiceImportFilesPayload builds the payload for the highbay
+// list_service_import_files endpoint from CLI flags.
+func BuildListServiceImportFilesPayload(highbayListServiceImportFilesOpID *string, highbayListServiceImportFilesCommit *string, highbayListServiceImportFilesCursor *string) (*highbay.ListServiceImportFilesPayload, error) {
+	var err error
+	var opID string
+	{
+		if highbayListServiceImportFilesOpID == nil {
+			return nil, fmt.Errorf("missing required flag --op-id")
+		}
+		opID = *highbayListServiceImportFilesOpID
+	}
+	var commit string
+	{
+		if highbayListServiceImportFilesCommit == nil {
+			return nil, fmt.Errorf("missing required flag --commit")
+		}
+		commit = *highbayListServiceImportFilesCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("commit", commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cursor *string
+	{
+		if highbayListServiceImportFilesCursor != nil {
+			cursor = highbayListServiceImportFilesCursor
+			if utf8.RuneCountInString(*highbayListServiceImportFilesCursor) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *highbayListServiceImportFilesCursor, utf8.RuneCountInString(*highbayListServiceImportFilesCursor), 512, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &highbay.ListServiceImportFilesPayload{}
+	v.OpID = opID
+	v.Commit = highbay.RepositoryCommit(commit)
+	v.Cursor = cursor
+
+	return v, nil
+}
+
+// BuildGetServiceImportFilePayload builds the payload for the highbay
+// get_service_import_file endpoint from CLI flags.
+func BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpID *string, highbayGetServiceImportFileCommit *string, highbayGetServiceImportFilePath *string) (*highbay.GetServiceImportFilePayload, error) {
+	var err error
+	var opID string
+	{
+		if highbayGetServiceImportFileOpID == nil {
+			return nil, fmt.Errorf("missing required flag --op-id")
+		}
+		opID = *highbayGetServiceImportFileOpID
+	}
+	var commit string
+	{
+		if highbayGetServiceImportFileCommit == nil {
+			return nil, fmt.Errorf("missing required flag --commit")
+		}
+		commit = *highbayGetServiceImportFileCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("commit", commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var path string
+	{
+		if highbayGetServiceImportFilePath == nil {
+			return nil, fmt.Errorf("missing required flag --path")
+		}
+		path = *highbayGetServiceImportFilePath
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetServiceImportFilePayload{}
+	v.OpID = opID
+	v.Commit = highbay.RepositoryCommit(commit)
+	v.Path = path
+
+	return v, nil
+}
+
 // BuildWaitForChangesPayload builds the payload for the highbay
 // wait_for_changes endpoint from CLI flags.
 func BuildWaitForChangesPayload(highbayWaitForChangesSince *string) (*highbay.WaitForChangesPayload, error) {
