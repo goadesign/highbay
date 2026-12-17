@@ -113,8 +113,9 @@ observed repository class, module path, commit, and any readiness findings:
   the migration opens, Discover offers **Restart migration** on the new commit
   while keeping your request queued). If the boundary check finds Go files that no
   service in your design owns, the migration waits. Your request stays saved,
-  and Discover shows an example file and offers **Keep and start design**. To continue with migration, move each file into a service or
-  delete it, commit, and select **Check commit**. If the passing commit needs
+  and Discover shows an example file and offers **Keep and start design**. To
+  continue with migration, move each file into a service or delete it, commit,
+  and select **Check commit**. If the passing commit needs
   a service inventory, check out the branch where you chose migration, then
   select **Check service boundaries** on the saved request. Highbay keeps
   the request saved while you decide what to do with the result. On a
