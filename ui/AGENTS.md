@@ -130,9 +130,10 @@ happening, whether they need to do anything, and what they can do if they want t
    chops), multi-item queues, and Day-2 states in `uxplayer`.
 10. **One primary action per view,** placed next to the content that justifies it.
     Use the shared secondary button for standalone actions such as Attach files
-    and Dismiss on a confirmation notice. The visible label and outline identify
-    the action before hover or focus, including on a phone. Use links for
-    destinations and disclosures for expandable content.
+    and Dismiss in the merge confirmation. Keep the label and outline visible
+    before hover or focus, including on a phone. Keep Dismiss quiet in the inline
+    design update notice beside Undo and links to changed content. Use links
+    for destinations and disclosures for expandable content.
 11. **Same kind, same place, same look** across Discover, Design, Build, and
     Validate for status, decisions, and agent activity.
 12. **The person's words, no internal plumbing.** No revision hashes, IDs, raw

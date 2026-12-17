@@ -2890,6 +2890,24 @@ async function verifyDockPreference(tab, viewports, theme) {
   await reloadWorkspace(tab);
   await openProjectChannel(tab);
   if ((await evaluate(tab, pixels)) !== preferred) throw new Error("reloading lost the chosen dock height");
+  // Opening Activity fits its cards even after the person chose more room
+  // in Project channel. The next channel visit still uses the chosen height.
+  await closeAgentsDock(tab);
+  await openActivityWithPointer(tab);
+  const activitySize = `(() => {
+    const content = document.querySelector('#highbay-agents[data-tab="activity"] .ui-dock-content:not([hidden])');
+    const cards = content?.querySelector('.activity-panel-details');
+    return { actual: ${pixels}, content: content?.clientHeight, cards: cards?.scrollHeight,
+      saved: localStorage.getItem("highbay.agents.dock-height") };
+  })()`;
+  const fitted = await until(tab, `(() => {
+    const size = ${activitySize};
+    return size.actual < ${preferred} && Math.abs(size.content - size.cards) <= 1 && size.saved === "${preferred}";
+  })()`);
+  if (fitted.timed_out) throw new Error(`Activity did not fit its cards at the chosen height: ${JSON.stringify(await evaluate(tab, activitySize))}`);
+  await closeAgentsDock(tab);
+  await openProjectChannel(tab);
+  if ((await evaluate(tab, pixels)) !== preferred) throw new Error("opening Activity lost the chosen height");
   await setViewportAndTheme(tab, phone, theme);
   const clamp = `(() => {
     const size = document.querySelector(${grip});
