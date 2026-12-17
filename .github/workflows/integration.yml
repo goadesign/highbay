@@ -543,6 +543,8 @@ jobs:
     uses: ./.github/workflows/integration-go.yml
     with:
       cold: ${{ inputs.cold == true }}
+      # Compile the Pulse tests locally and keep the module archive restore.
+      restore-compiled-packages: false
       runner: ubuntu-24.04
       packages: ./internal/pulsedev
       tests: '^TestPulse(StreamReclaimsAndAcknowledges|PoolDispatchesAndStopsJob)$'

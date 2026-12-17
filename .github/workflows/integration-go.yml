@@ -6,6 +6,10 @@ on:
     inputs:
       cold:
         type: boolean
+      restore-compiled-packages:
+        description: Restore the compiled package archive when the run is warm.
+        type: boolean
+        default: true
       runner:
         type: string
         required: true
@@ -67,6 +71,7 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          restore-compiled-packages: ${{ inputs.restore-compiled-packages }}
       - name: Configure the Docker Hub mirror
         if: inputs.docker
         run: |
