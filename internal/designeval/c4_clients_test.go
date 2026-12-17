@@ -22,7 +22,7 @@ func TestGenerateC4HTTPClient(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the target's Go compiler and code generator")
 	}
-	files := testmodule.Module(t, "example.com/studio", "", map[string]string{
+	files := testmodule.ModuleSeed(t, "example.com/studio", "", map[string]string{
 		"design/design.go": `package design
 import (
 	_ "example.com/studio/diagram/model"
