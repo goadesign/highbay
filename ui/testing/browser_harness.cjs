@@ -2625,6 +2625,13 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
   }
   await captureBriefScreens(tab, input.capture_directory, capture);
   await setViewport(tab, 390, 844);
+  const shownCommit = await evaluate(tab, `(() => {
+    const commit = document.querySelector('.baseline-source .adoption-output-meta code');
+    if (!commit?.offsetWidth || !/^[a-f0-9]{7}$/.test(commit.textContent)) return false;
+    const bounds = commit.getBoundingClientRect();
+    return bounds.left >= 0 && bounds.right <= innerWidth && commit.title.startsWith(commit.textContent);
+  })()`);
+  if (!shownCommit) throw new Error("The phone source pane hid its checked commit");
   const phoneActions = await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] .dp-head button'))
     .filter((b) => b.offsetWidth > 0).map((b) => b.getAttribute("aria-label") || b.textContent.trim())`);
   if (phoneActions.length !== 1 || phoneActions[0] !== "Back to output") {

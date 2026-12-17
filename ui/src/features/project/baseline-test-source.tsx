@@ -1,7 +1,7 @@
 // Source from the starting commit, with the recorded failure and test declaration marked.
 import React, { useLayoutEffect, useRef } from "react";
 import { Button, LinkButton, SourceCode } from "../../ui";
-import type { BaselineSourceRead } from "../../domain/adoption";
+import { shortCommit, type BaselineSourceRead } from "../../domain/adoption";
 import type { BaselineSourceLocation, BaselineTestSourceFile } from "../../types";
 
 const locationNames: Record<BaselineSourceLocation["kind"], string> = {
@@ -19,6 +19,11 @@ export function BaselineTestSourceView({ source, onRetry }: {
   return (
     <div className="baseline-source">
       <h3><code>{source.test}</code></h3>
+      {source.state === "ready" ? (
+        <p className="adoption-output-meta">
+          Checked commit <code title={source.result.commit}>{shortCommit(source.result.commit)}</code>
+        </p>
+      ) : null}
       {source.state === "loading" ? <p role="status">Loading source from the starting commit…</p> : null}
       {source.state === "unavailable" ? (
         <div>
