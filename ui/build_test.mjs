@@ -15083,9 +15083,9 @@ test("Check again on a blocked commit says so once its own read still finds the 
     // Each Check again read stays open until the test settles it.
     const reads = [];
     // Each workspace read returns a new adoption object, as a refresh does.
-    const read = () => ({
+    const read = (commit = "1".repeat(40)) => ({
       repository: {
-        class: "go", source: "committed_tree", commit: "1".repeat(40), dirty: false, module_path: "example.com/orders",
+        class: "go", source: "committed_tree", commit, dirty: false, module_path: "example.com/orders",
         main_packages: [],
         findings: [{ code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present", detail: "Found go.work." }],
       },
@@ -15120,6 +15120,9 @@ test("Check again on a blocked commit says so once its own read still finds the 
     assert.equal(status(), "Commit 1111111 still has this problem.");
     show(read());
     assert.equal(status(), "Commit 1111111 still has this problem.", "a later scan of the same blocked commit keeps the answer");
+    show(read("2".repeat(40)));
+    assert.equal(status(), "", "the answer was about commit 1111111, not a newer commit a later scan found");
+    show(read());
 
     // A read that was replaced or failed answers nothing.
     ReactDOM.flushSync(() => button().click());

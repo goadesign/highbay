@@ -43,7 +43,8 @@ interface AdoptionPanelProps {
   onStartRepair?: (commit: string) => void;
   onOpenOutput: (opID: string, title?: string) => void;
   // onRefresh reads the workspace again, which scans the repository again. It
-  // resolves true once that read is shown.
+  // resolves true once that read, or a later read of the same page that
+  // replaced it, is shown.
   onRefresh: () => Promise<boolean>;
 }
 
@@ -309,9 +310,11 @@ interface BlockerFix {
 
 // goWorkNote says why a committed go.work or go.work.sum blocks, and that a
 // copy the person keeps uncommitted is theirs: neither the scan nor the
-// tests read it.
+// tests read it. Only go.work switches Go to other local modules; its
+// go.work.sum is refused with it.
 const goWorkNote = "Highbay builds and tests this module on its own, from its go.mod. " +
-  "A committed workspace file makes Go build it with other local modules instead. An uncommitted copy can stay.";
+  "A committed go.work would make Go use other local modules instead, so the commit can hold neither go.work " +
+  "nor go.work.sum. An uncommitted copy can stay.";
 
 // blockerFix names the next step for a blocker. source is where the scan read
 // the files: the committed tree, or the folder before its first commit. A code
@@ -346,7 +349,10 @@ function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, onRe
   const headingID = useId();
   // check follows one Check again: the state it was selected on, and whether
   // the read it started has been shown. Only a state shown after that read
-  // answers it, so a refresh that lands while it runs says nothing.
+  // answers it, so a refresh that lands while it runs says nothing. A read
+  // that replaced the clicked one started later and scanned again, so its
+  // result answers the check too. The answer covers only the checked commit:
+  // a later scan of another commit is not what the person asked about.
   const [check, setCheck] = useState<{ from: WorkspaceAdoption; read: boolean }>();
   const { repository } = adoption;
   const commitShort = shortCommit(repository.commit);
@@ -358,7 +364,8 @@ function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, onRe
   const Heading = inFeatureBrief ? "h2" : "h1";
   const commitFixes = fixes.every((fix) => fix?.committed === true);
   const checking = check?.read === false;
-  const stillBlocked = check?.read === true && check.from !== adoption;
+  const stillBlocked = check?.read === true && check.from !== adoption &&
+    check.from.repository.commit === repository.commit;
   return (
     <section className="adoption-blockers" aria-labelledby={headingID}>
       {repository.module_path === undefined && commitShort === undefined ? null : (

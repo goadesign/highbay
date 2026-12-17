@@ -118059,7 +118059,7 @@ next === "fix_tests" || next === "resolve_findings" ? /* @__PURE__ */ (0, import
 }
 );
 }
-var goWorkNote = "Highbay builds and tests this module on its own, from its go.mod. A committed workspace file makes Go build it with other local modules instead. An uncommitted copy can stay.";
+var goWorkNote = "Highbay builds and tests this module on its own, from its go.mod. A committed go.work would make Go use other local modules instead, so the commit can hold neither go.work nor go.work.sum. An uncommitted copy can stay.";
 function blockerFix(code, source) {
 switch (code) {
 case "go_work_present":
@@ -118079,7 +118079,7 @@ return;
 }
 }
 function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, onRefresh }) {
-let headingID2 = (0, import_react31.useId)(), [check2, setCheck] = (0, import_react31.useState)(), { repository } = adoption, commitShort = shortCommit(repository.commit), fixes = blockers.map((finding) => blockerFix(finding.code, repository.source)), single = blockers.length === 1, singleFix = fixes[0], heading = single ? singleFix === void 0 ? blockers[0].title : "".concat(singleFix.action, " to continue") : "Fix these to continue", Heading = inFeatureBrief ? "h2" : "h1", commitFixes = fixes.every((fix) => fix?.committed === !0), checking = check2?.read === !1, stillBlocked = check2?.read === !0 && check2.from !== adoption;
+let headingID2 = (0, import_react31.useId)(), [check2, setCheck] = (0, import_react31.useState)(), { repository } = adoption, commitShort = shortCommit(repository.commit), fixes = blockers.map((finding) => blockerFix(finding.code, repository.source)), single = blockers.length === 1, singleFix = fixes[0], heading = single ? singleFix === void 0 ? blockers[0].title : "".concat(singleFix.action, " to continue") : "Fix these to continue", Heading = inFeatureBrief ? "h2" : "h1", commitFixes = fixes.every((fix) => fix?.committed === !0), checking = check2?.read === !1, stillBlocked = check2?.read === !0 && check2.from !== adoption && check2.from.repository.commit === repository.commit;
 return /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("section", { className: "adoption-blockers", "aria-labelledby": headingID2, children: [
 repository.module_path === void 0 && commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { className: "adoption-meta", children: [
 repository.module_path === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("code", { children: repository.module_path }),
