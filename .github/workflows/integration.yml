@@ -273,7 +273,7 @@ jobs:
         run: |
           npm ci --prefix ui --no-audit --no-fund </dev/null
           npm --prefix ui run typecheck </dev/null
-          # Each generator is built once and run twice, as the Linux job does.
+          # Build each generator once for both of its comparisons.
           mkdir -p "$RUNNER_TEMP/gen-bin"
           go build -o "$RUNNER_TEMP/gen-bin/goa" goa.design/goa/v3/cmd/goa </dev/null
           go build -o "$RUNNER_TEMP/gen-bin/highbay" ./cmd/highbay </dev/null
