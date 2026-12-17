@@ -4532,6 +4532,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     walkFlows: [],
     onWalk: () => {},
     designAddress: addr,
+    overviewAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } },
     onNavigate: () => {},
     onDecision: () => {},
     reviewOpen: false,
@@ -6378,6 +6379,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     walkFlows: [],
     onWalk: () => {},
     designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    overviewAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } },
     onNavigate: () => {},
     onDecision: () => {},
     onAnswer: () => {},
@@ -6873,7 +6875,7 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
   assert.ok(boundaryOnlyHtml.includes('data-single="true"'));
 
   // Sibling Proposal Overview boundary card also resolves @service and relative links via DesignMarkdown.
-  const stageHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+  const proposalStageProps = {
     projectName: "orders",
     address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
     workspace: {
@@ -6978,11 +6980,27 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
     onRefresh: noop,
     onRender: noop,
     onUpdateBuild: noop,
-  }));
+  };
+  const stageHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, proposalStageProps));
   assert.ok(stageHtml.includes('class="doc-chip"'), "Proposal Overview boundary resolves @service chip");
   assert.ok(stageHtml.includes("file=docs%2Fdesign%2Findex.md"), "Proposal Overview boundary resolves relative ../index.md link");
   assert.equal(stageHtml.includes("@service:orders"), false, "Proposal Overview boundary leaves no raw @service token");
   assert.equal(stageHtml.includes("](../index.md)"), false, "Proposal Overview boundary leaves no raw relative link");
+
+  // Every link from a saved proposal opens the same saved revision. Without the
+  // flag a link opens the live revision instead, which can show an unsent edit
+  // or follow a newer proposal, so a check's section would no longer match.
+  const changeLinks = (html) => [...html.matchAll(/href="(\/views\?change=chg-orders[^"]*)"/g)].map((match) => match[1]);
+  const liveLinks = changeLinks(stageHtml);
+  assert.ok(liveLinks.some((href) => href.includes("view=document&amp;file=")), "the boundary card links a document");
+  assert.ok(liveLinks.some((href) => href.endsWith("view=architecture")), "the proposal links its design tabs");
+  assert.deepEqual(liveLinks.filter((href) => href.includes("version=saved")), [], "the live proposal links the live revision");
+  const savedLinks = changeLinks(renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...proposalStageProps, address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1", saved: true } },
+  })));
+  assert.deepEqual(savedLinks.filter((href) => !href.includes("&amp;version=saved")), [],
+    "every link from a saved proposal keeps its saved revision");
+  assert.ok(savedLinks.length >= liveLinks.length, savedLinks.join("\n"));
 
   // SplitPane restores and clamps persisted localStorage ratios cleanly.
   storage.set("highbay:test-split", "0.62");
@@ -8833,6 +8851,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     walkFlows: [],
     onWalk: () => {},
     designAddress: (design) => ({ kind: "project-design", design }),
+    overviewAddress: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
     onNavigate: () => {},
     onDecision: () => {},
     reviewOpen: false,
@@ -9366,6 +9385,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     },
     walkFlows: baseSnapshot.flows,
     designAddress: addr,
+    overviewAddress: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
     onNavigate: noop,
     onWalk: noop,
     onDecision: noop,

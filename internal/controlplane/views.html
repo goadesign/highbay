@@ -123208,6 +123208,7 @@ agreement,
 walkFlows,
 onWalk,
 designAddress,
+overviewAddress,
 onNavigate,
 onOpenChannel,
 onOpenUpdate,
@@ -123228,7 +123229,7 @@ let [declining, setDeclining] = (0, import_react47.useState)(!1), [detail, setDe
 reviewOpen && onToggleReview(), setDetail((current) => current === kind ? void 0 : kind);
 }, toggleReview = () => {
 reviewOpen || setDetail(void 0), onToggleReview();
-}, [flowKey, setFlowKey] = (0, import_react47.useState)(), [inlineDrafts, setInlineDrafts] = (0, import_react47.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react47.useState)(), [preview, setPreview] = (0, import_react47.useState)(), previewTriggerRef = (0, import_react47.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), overviewAddress = { kind: "change", id: changeID, proposal: { revision: revision.request_revision } }, canAgree = snapshot.agreement?.state === "ready", firstWalk = snapshot.compared_with === "none", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), fixes = findings.filter((item) => !repairIDs.has(item.id) && item.addressed_by_decision_key === void 0 && item.rechecks.at(-1)?.outcome === "passed").length, editScope = JSON.stringify([revision.request_revision, receipt]), openEdit = answerEdit?.scope === editScope ? answerEdit : void 0, editingAnswer = openEdit?.key, laterAnswer = openEdit?.later, questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), removedAnswers = readProposalRevisionDrafts(draftScope, changeID, revision.request_revision).filter((draft2) => !questions.some((item) => item.key === draft2.decisionKey)), stagedQuestion = questions.find((item) => {
+}, [flowKey, setFlowKey] = (0, import_react47.useState)(), [inlineDrafts, setInlineDrafts] = (0, import_react47.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react47.useState)(), [preview, setPreview] = (0, import_react47.useState)(), previewTriggerRef = (0, import_react47.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), canAgree = snapshot.agreement?.state === "ready", firstWalk = snapshot.compared_with === "none", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), fixes = findings.filter((item) => !repairIDs.has(item.id) && item.addressed_by_decision_key === void 0 && item.rechecks.at(-1)?.outcome === "passed").length, editScope = JSON.stringify([revision.request_revision, receipt]), openEdit = answerEdit?.scope === editScope ? answerEdit : void 0, editingAnswer = openEdit?.key, laterAnswer = openEdit?.later, questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), removedAnswers = readProposalRevisionDrafts(draftScope, changeID, revision.request_revision).filter((draft2) => !questions.some((item) => item.key === draft2.decisionKey)), stagedQuestion = questions.find((item) => {
 let key = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, item.key), saved = inlineDrafts[key] ?? readProposalAnswer(key);
 return saved.choice !== "" || saved.words !== "";
 }), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0 && laterAnswer === void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = decisionKey === void 0 || !removingQuestion ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, flow = snapshot.flows.find((item) => item.key === (activeQuestion?.decision?.flow_key ?? flowKey)), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
@@ -129789,7 +129790,7 @@ documentHistory: historyButton
 );
 }
 if (address.kind === "change" && !address.discover && selected?.design !== void 0) {
-let { brief, design } = selected, savedCard = selected.card, changeID = brief.change_id, requestRevision = design.revision.request_revision, next = { kind: "change", id: changeID, proposal: { revision: requestRevision } }, launchDraft = buildLaunchDraft?.revision === requestRevision ? buildLaunchDraft : { revision: requestRevision, choices: {} }, buildRoles = agentsState.options?.build_roles ?? [], availableAgents = agentsState.options?.agents ?? [], buildChoices = {}, buildOverrides = {};
+let { brief, design } = selected, savedCard = selected.card, changeID = brief.change_id, requestRevision = design.revision.request_revision, shownVersion = { revision: requestRevision, saved: address.proposal?.saved }, next = { kind: "change", id: changeID, proposal: shownVersion }, launchDraft = buildLaunchDraft?.revision === requestRevision ? buildLaunchDraft : { revision: requestRevision, choices: {} }, buildRoles = agentsState.options?.build_roles ?? [], availableAgents = agentsState.options?.agents ?? [], buildChoices = {}, buildOverrides = {};
 for (let role of buildRoles) {
 let saved = team.saved_choices[role], installedSaved = installedClient(availableAgents, saved) === void 0 ? void 0 : saved, current = displayedAgentChoice(installedSaved, agentsState.options?.suggested_choices[role]), override = launchDraft.choices[role];
 override !== void 0 && (buildOverrides[role] = modelForSave(override)), buildChoices[role] = override ?? current;
@@ -130005,8 +130006,8 @@ DesignMarkdown,
 markdown: boundary,
 file: "docs/design/boundary/report.md",
 snapshot: design.snapshot,
-address: (designPos) => ({ kind: "change", id: changeID, proposal: { revision: requestRevision, design: designPos } }),
-flowAddress: (walkPos) => ({ kind: "change", id: changeID, proposal: { revision: requestRevision, walk: walkPos } }),
+address: (designPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: designPos } }),
+flowAddress: (walkPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } }),
 onNavigate: (nextAddress) => onNavigate(nextAddress, selected),
 baseHeadingLevel: 3,
 surface: "card"
@@ -130015,8 +130016,9 @@ surface: "card"
 privateSources: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(BriefSources, { sources: brief.outcomes?.direction.source_reads }),
 agreement,
 walkFlows,
-onWalk: (walkPos) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, walk: walkPos } }, selected),
-designAddress: (designPos) => ({ kind: "change", id: changeID, proposal: { revision: requestRevision, design: designPos } }),
+onWalk: (walkPos) => onNavigate({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } }, selected),
+designAddress: (designPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: designPos } }),
+overviewAddress: next,
 onNavigate: (nextAddress) => onNavigate(nextAddress, selected),
 onOpenChannel: askAboutPendingAnswer,
 onOpenUpdate: (id) => companion.showDesignUpdates(changeID, id),
@@ -130036,7 +130038,7 @@ kind: "change",
 id: changeID,
 proposal: { revision: savedCard.request_revision, saved: !0 }
 }) : void 0,
-onDecision: (decision) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision } }, selected),
+onDecision: (decision) => onNavigate({ kind: "change", id: changeID, proposal: { ...shownVersion, decision } }, selected),
 reviewOpen,
 onToggleReview,
 onAnswer: async (question, answer, nextDecision, submittedDraft) => {

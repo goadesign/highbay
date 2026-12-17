@@ -68,6 +68,8 @@ interface ProposalViewProps {
   walkFlows: StudioFlow[];
   onWalk: (position: WalkPosition) => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
+  // overviewAddress opens this proposal itself, on the version the view shows.
+  overviewAddress: WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onOpenChannel?: () => void;
   onOpenUpdate: (id: string) => void;
@@ -192,7 +194,7 @@ export function ProposalView({
   draftScope, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
-  agreement, walkFlows, onWalk, designAddress, onNavigate, onOpenChannel, onOpenUpdate,
+  agreement, walkFlows, onWalk, designAddress, overviewAddress, onNavigate, onOpenChannel, onOpenUpdate,
   onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
@@ -226,7 +228,6 @@ export function ProposalView({
       Read your request
     </LinkButton>
   );
-  const overviewAddress: WorkspaceAddress = { kind: "change", id: changeID, proposal: { revision: revision.request_revision } };
   const canAgree = snapshot.agreement?.state === "ready";
   const firstWalk = snapshot.compared_with === "none";
   const canDecline = onDecline !== undefined;

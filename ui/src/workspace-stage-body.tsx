@@ -594,7 +594,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const savedCard = selected.card;
     const changeID = brief.change_id;
     const requestRevision = design.revision.request_revision;
-    const next: WorkspaceAddress = { kind: "change", id: changeID, proposal: { revision: requestRevision } };
+    // Links from this proposal stay on the version it shows, so a saved view's links open the saved revision.
+    const shownVersion = { revision: requestRevision, saved: address.proposal?.saved };
+    const next: WorkspaceAddress = { kind: "change", id: changeID, proposal: shownVersion };
     const launchDraft = buildLaunchDraft?.revision === requestRevision
       ? buildLaunchDraft : { revision: requestRevision, choices: {} };
     const buildRoles = agentsState.options?.build_roles ?? [];
@@ -614,11 +616,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const boundary = design.snapshot.design_docs.markdown_files["docs/design/boundary/report.md"];
     const { questionsToAnswer } = design;
     const walk = address.proposal?.walk;
-    const walkLocation = walk?.kind !== "flow" ? undefined : workspaceURL({
-      kind: "change",
-      id: changeID,
-      proposal: { revision: requestRevision, walk: { kind: "flow", flowKey: walk.flowKey, path: walk.path } },
-    });
+    const walkLocation = walk?.kind !== "flow" ? undefined : workspaceURL({ kind: "change", id: changeID,
+      proposal: { revision: requestRevision, walk: { kind: "flow", flowKey: walk.flowKey, path: walk.path } } });
     const inlineNote = companionState.designNote?.context.kind === "walk" &&
       companionState.designNote.context.location === walkLocation ? companionState.designNote : null;
     const sentNote = walkLocation !== undefined && companionState.sentWalkNote?.location === walkLocation
@@ -873,8 +872,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             markdown={boundary}
             file="docs/design/boundary/report.md"
             snapshot={design.snapshot}
-            address={(designPos) => ({ kind: "change", id: changeID, proposal: { revision: requestRevision, design: designPos } })}
-            flowAddress={(walkPos) => ({ kind: "change", id: changeID, proposal: { revision: requestRevision, walk: walkPos } })}
+            address={(designPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: designPos } })}
+            flowAddress={(walkPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } })}
             onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
             baseHeadingLevel={3}
             surface="card"
@@ -883,9 +882,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         privateSources={<BriefSources sources={brief.outcomes?.direction.source_reads} />}
         agreement={agreement}
         walkFlows={walkFlows}
-        onWalk={(walkPos) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, walk: walkPos } }, selected)}
-        designAddress={(designPos) => ({ kind: "change", id: changeID, proposal: { revision: requestRevision, design: designPos } })}
-        onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
+        onWalk={(walkPos) => onNavigate({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } }, selected)}
+        designAddress={(designPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: designPos } })}
+        overviewAddress={next} onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
         onOpenChannel={askAboutPendingAnswer}
         onOpenUpdate={(id) => companion.showDesignUpdates(changeID, id)}
         disabled={proposalDisabled}
@@ -905,7 +904,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onOpenAgreed={savedCard?.status === "confirmed" && requestRevision !== savedCard.request_revision ? () => onNavigate({
           kind: "change", id: changeID, proposal: { revision: savedCard.request_revision, saved: true },
         }) : undefined}
-        onDecision={(decision) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision } }, selected)}
+        onDecision={(decision) => onNavigate({ kind: "change", id: changeID, proposal: { ...shownVersion, decision } }, selected)}
         reviewOpen={reviewOpen}
         onToggleReview={onToggleReview}
         onAnswer={async (question, answer, nextDecision, submittedDraft) => {
