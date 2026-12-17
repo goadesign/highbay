@@ -1983,6 +1983,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-dock[hidden] {
     display: none;
   }
+  .ui-dock[data-state=open][data-tab=channel]:not([data-terminal], [data-expanded=true], [data-dragging]) {
+    block-size: max(var(--dock-opening-height, 0px), var(--dock-preferred-height, var(--dock-default-height)), var(--dock-resize-minimum));
+  }
   .ui-dock[data-terminal] {
     --dock-resize-minimum: var(--dock-terminal-minimum);
     block-size: var(--dock-preferred-height, var(--dock-default-height));
@@ -8648,9 +8651,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s2);
     margin-block-start: var(--s2);
   }
-  .brief-submit > .ui-button[data-variant=ghost] {
-    padding-inline-start: 0;
-  }
   .brief-submit-note {
     margin: var(--s2) 0 0;
     color: var(--muted);
@@ -10335,7 +10335,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: 4px;
     margin-inline-start: auto;
   }
-  .workspace-channel-compose-actions .ui-button[data-variant=primary] {
+  .workspace-channel-compose-actions .ui-button {
     min-block-size: 32px;
     padding-inline: 12px;
     font-size: 13.5px;
@@ -10510,7 +10510,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @media (max-width: 520px) {
-    .workspace-channel-compose-actions .ui-button[aria-label="Attach files"] > span,
     .channel-send-hint {
       display: none;
     }
@@ -44215,15 +44214,16 @@ return;
 }
 let style = window.getComputedStyle(dock), normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed";
 if (normalPanel && dock.style.getPropertyValue(openingHeight) === "") {
+let initialHeight = dock.style.getPropertyValue("--dock-preferred-height") || "".concat(dockHeight, "px");
 if (dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal")) {
 let content = dock.querySelector(".ui-dock-content:not([hidden])"), cards = content?.querySelector(".activity-panel-details");
 if (content && cards) {
 dock.style.setProperty(openingHeight, "auto");
 let naturalHeight = dock.offsetHeight - content.clientHeight + cards.scrollHeight;
-dockHeight = Math.min(dockHeight, naturalHeight);
+initialHeight = "".concat(Math.min(dockHeight, naturalHeight), "px");
 }
 }
-dock.style.setProperty(openingHeight, "".concat(dockHeight, "px")), dockHeight = dock.offsetHeight;
+dock.style.setProperty(openingHeight, initialHeight), dockHeight = dock.offsetHeight;
 }
 if (host.style.setProperty("--workspace-dock-h", "".concat(dockHeight, "px")), !normalPanel) return;
 let minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum"))), maximum = Number.parseFloat(style.maxBlockSize);
@@ -115470,7 +115470,7 @@ children: [
 ]
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(Button, { variant: "ghost", onClick: mergeNotice.onDismiss, children: "Dismiss" })
+/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(Button, { variant: "secondary", onClick: mergeNotice.onDismiss, children: "Dismiss" })
 ] })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(UnreadableChanges, { changes: workspace.unreadable, onNavigate, onRetry }),
@@ -117028,7 +117028,7 @@ missingNames.length > 0 && !pending ? /* @__PURE__ */ (0, import_jsx_runtime49.j
 missingNames.join(", "),
 "."
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Button, { type: "button", variant: "ghost", disabled: disallowEditing, onClick: () => onFiles(files, []), children: "Remove missing files" })
+/* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Button, { type: "button", variant: "secondary", disabled: disallowEditing, onClick: () => onFiles(files, []), children: "Remove missing files" })
 ] }) : null,
 files.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("ul", { className: "brief-files", "aria-label": "Attached files", children: files.map((file2, index2) => /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("span", { children: [
@@ -117060,7 +117060,7 @@ startNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("p
 /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(FileInput, { ref: input2, hidden: !0, multiple: !0, onChange: (event) => {
 addFiles(Array.from(event.currentTarget.files ?? [])), event.currentTarget.value = "";
 } }),
-/* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(Button, { variant: "ghost", type: "button", disabled: disallowEditing, onClick: () => input2.current?.click(), children: [
+/* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(Button, { variant: "secondary", type: "button", disabled: disallowEditing, onClick: () => input2.current?.click(), children: [
 /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Icon, { name: "paperclip" }),
 " Attach files"
 ] }),
@@ -120535,22 +120535,10 @@ target !== void 0 && onRecipient(target);
 let added = Array.from(event.currentTarget.files ?? []), problem = attachmentError(files, added);
 setFileError(problem), problem === null && onFiles([...files, ...added]), event.currentTarget.value = "";
 } }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(
-Button,
-{
-type: "button",
-variant: "ghost",
-"aria-label": "Attach files",
-title: "Attach files",
-disabled: busy,
-onClick: () => picker.current?.click(),
-children: [
+/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(Button, { type: "button", variant: "secondary", disabled: busy, onClick: () => picker.current?.click(), children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Icon, { name: "paperclip" }),
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { children: "Attach files" })
-]
-}
-),
+" Attach files"
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(Button, { type: "submit", variant: "primary", disabled: !canSend, children: [
 busy ? "Sending\u2026" : "Send",
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("span", { className: "channel-send-hint", "aria-hidden": "true", children: [

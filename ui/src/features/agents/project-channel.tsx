@@ -722,9 +722,8 @@ export function ProjectChannel({
                   if (problem === null) onFiles([...files, ...added]);
                   event.currentTarget.value = "";
                 }} />
-                <Button type="button" variant="ghost" aria-label="Attach files" title="Attach files"
-                  disabled={busy} onClick={() => picker.current?.click()}>
-                  <Icon name="paperclip" /> <span>Attach files</span>
+                <Button type="button" variant="secondary" disabled={busy} onClick={() => picker.current?.click()}>
+                  <Icon name="paperclip" /> Attach files
                 </Button>
                 <Button type="submit" variant="primary" disabled={!canSend}>
                   {busy ? "Sending…" : "Send"}

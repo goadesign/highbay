@@ -532,12 +532,14 @@ you reply, when you dismiss it, or when the asker withdraws it.
 ## Workspace reference
 
 Open **Agents** to see work happening outside the stage you are reading.
-**Activity** and **Project channel** share the panel below the stage. When you
-open Activity, the panel fits its cards. The panel keeps its opening height as
-work changes or you switch tabs. On desktop, drag the panel's top edge to choose
-more room, or choose **Expand** in a terminal. On a phone, **Open terminal**
-fills the screen. **All agents** returns to the Activity cards. For **Models**,
-use the desktop panel header or open **Design agents** while composing a request.
+**Activity** and **Project channel** share the panel below the stage. Activity
+opens at the height its cards need, up to the height you last chose. It keeps
+that height as work changes. Project channel opens tall enough for the message
+composer. Returning to Activity restores its opening height. On desktop, drag
+the panel's top edge to choose more room, or choose **Expand** in a terminal.
+On a phone, **Open terminal** fills the screen. **All agents** returns to the
+Activity cards. For **Models**, use the desktop panel header or open **Design
+agents** while composing a request.
 
 Open **Reference** (`?`) in the top bar to see what the design terms mean. When
 you are reading a saved design, Reference includes examples from that revision.

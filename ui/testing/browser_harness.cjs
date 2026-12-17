@@ -1942,7 +1942,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   for (const theme of ["light", "dark"]) {
     await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
     const contrast = await evaluate(tab, `(() => {
-      const style = getComputedStyle(document.querySelector(".brief-submit button"));
+      const style = getComputedStyle(document.querySelector('.brief-submit button[type="submit"]'));
       const luminance = (rgb) => rgb.match(/\\d+/g).map((byte, index) => {
         const channel = Number(byte) / 255;
         const linear = channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
@@ -1951,8 +1951,9 @@ async function runFirstBriefScenario(dt, input, facts) {
       const values = [luminance(style.color), luminance(style.backgroundColor)];
       return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
     })()`);
-    if (contrast < 4.5) throw new Error("The disabled brief action had low contrast in " + theme + " mode: " + contrast);
+    if (!(contrast >= 4.5)) throw new Error("The disabled brief action had low contrast in " + theme + " mode: " + contrast);
   }
+  await checkAttachmentButtonAtRest(tab, "[data-brief-form]");
   for (const [width, height] of BRIEF_VIEWPORTS) {
     await setViewport(tab, width, height, width <= 390);
     const fits = await evaluate(tab, `(() => {
@@ -2193,6 +2194,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     }
     const channelBtnExpr = "document.getElementById('highbay-agents-toggle')";
     const channelTab = `document.querySelector('#highbay-agents [role=tab][aria-controls$="content-channel"]')`;
+    const activity = `document.querySelector('#highbay-agents [role=tab][aria-controls$="content-activity"]')`;
     async function openChannelFromAgents() {
       await evaluate(tab, `(${channelBtnExpr}).focus(), (${channelBtnExpr}).click(), true`);
       if ((await until(tab, `!!(${channelTab})`)).timed_out) throw new Error("Agents did not reveal the Project channel tab");
@@ -2212,6 +2214,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       document.querySelector(".channel-body")?.textContent.includes("without a scan")`)).timed_out) {
       throw new Error("The channel did not show the Skeptic's message with its sender");
     }
+    await checkAttachmentButtonAtRest(tab, ".workspace-channel-compose-actions");
     await setViewport(tab, 320, 844, true);
     const dockHeaderFits = `(() => {
       const header = document.querySelector(".ui-dock-header");
@@ -2237,15 +2240,54 @@ async function runFirstBriefScenario(dt, input, facts) {
     })()`);
     if (!composeFits) throw new Error("The channel composer overflowed at 320px");
     await captureBriefScreens(tab, input.capture_directory, "project-channel");
+    await setViewport(tab, 390, 844, true);
+    const dockHeight = `document.getElementById("highbay-agents")?.offsetHeight`;
+    const channelHeight = await evaluate(tab, dockHeight);
+    await evaluate(tab, `(${activity}).focus(), true`);
+    if ((await until(tab, `(${dockHeight}) < ${channelHeight}`)).timed_out) {
+      throw new Error("Returning to Activity did not restore its short opening height");
+    }
+    await evaluate(tab, `(${channelTab}).focus(), true`);
+    const resize = `document.querySelector('#highbay-agents [aria-label="Resize Agents"]')`;
+    await evaluate(tab, `(${resize}).focus({ preventScroll: true }), true`);
+    await tab.dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38,
+    }, tab.sessionId);
+    const resized = await until(tab, `(${dockHeight}) > ${channelHeight}`);
+    if (resized.timed_out) throw new Error("The channel dock did not resize from the keyboard");
+    const savedHeight = await evaluate(tab, dockHeight);
+    const stage = `document.querySelector('#highbay-workspace-view > main')`;
+    const stageTop = await evaluate(tab, `(${stage}).scrollTop = 40, (${stage}).scrollTop`);
+    if (stageTop <= 0) throw new Error("The phone fixture could not scroll the stage above Project channel");
+    const channelDraft = `document.querySelector('.workspace-channel-compose textarea')`;
+    const draft = "Can we show the carrier next to each parcel? That would help staff route exceptions.\n\nThe tracking number should still be visible in the same row.";
+    await evaluate(tab, `(${channelDraft}).focus({ preventScroll: true }), true`);
+    await tab.dt.send("Input.insertText", { text: draft }, tab.sessionId);
+    await evaluate(tab, `(${activity}).focus(), true`);
+    if ((await until(tab, `(${dockHeight}) === ${savedHeight}`)).timed_out) {
+      throw new Error("Returning to Activity did not keep the chosen dock height");
+    }
+    await evaluate(tab, `(${channelTab}).focus(), true`);
+    const keptDraft = `(${channelDraft})?.value === ${JSON.stringify(draft)} && (${dockHeight}) === ${savedHeight}`;
+    if ((await until(tab, `${keptDraft} && (${stage}).scrollTop === ${stageTop}`)).timed_out) {
+      throw new Error("Switching tabs lost the draft, chosen height, or stage reading position");
+    }
+    await checkAttachmentButtonAtRest(tab, ".workspace-channel-compose-actions");
     await evaluate(tab, `(${channelBtnExpr}).click(), true`);
     if ((await until(tab, `!document.querySelector('#highbay-agents') && document.activeElement === (${channelBtnExpr})`)).timed_out) {
       throw new Error("The Agents button did not collapse the panel and retain focus on its second click");
     }
     await openChannelFromAgents();
+    if ((await until(tab, keptDraft)).timed_out) throw new Error("Reopening Project channel lost the draft or chosen height");
+    await evaluate(tab, `(() => {
+      const field = ${channelDraft};
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      (${resize}).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    })()`);
     if (await evaluate(tab, `document.querySelector('button[aria-label="Agent terminals"]') !== null`)) {
       throw new Error("Project channel rendered a duplicate Agent terminals dropdown");
     }
-    const activity = `document.querySelector('#highbay-agents [role=tab][aria-controls$="content-activity"]')`;
     const terminalAction = `Array.from(document.querySelectorAll('.activity-panel-content:not([hidden]) button'))
       .find(button => /^Open .*terminal$/.test(button.textContent.trim()))`;
     async function openActivityTerminal() {
@@ -3101,6 +3143,49 @@ const BRIEF_VIEWPORTS = [
   [320, 844, "small-phone"],
   [390, 844, "phone"],
 ];
+
+// checkAttachmentButtonAtRest checks the visible label and outline in the
+// composer, before any pointer or keyboard interaction with the button.
+async function checkAttachmentButtonAtRest(tab, composer) {
+  for (const [width, height, viewport] of BRIEF_VIEWPORTS) {
+    await setViewport(tab, width, height, width <= 390);
+    for (const theme of ["light", "dark"]) {
+      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
+      const problem = await evaluate(tab, `(async () => {
+        const area = document.querySelector(${JSON.stringify(composer)});
+        const panel = area?.closest(".ui-dock");
+        if (panel) {
+          // A fast runner can reach the assertion while the dock is still
+          // sliding into the viewport. Measure after that motion settles.
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          await Promise.allSettled(panel.getAnimations().map((animation) => animation.finished));
+        }
+        const button = Array.from(area?.querySelectorAll('button[type="button"]') ?? [])
+          .find((item) => item.innerText.trim() === "Attach files");
+        if (!button || button.disabled || !button.getClientRects().length) return "Attach files is missing, disabled, or hidden";
+        const style = getComputedStyle(button);
+        if (style.borderTopStyle !== "solid" || parseFloat(style.borderTopWidth) < 1 ||
+            style.borderTopColor === "rgba(0, 0, 0, 0)") return "Attach files has no visible outline";
+        const dock = button.closest(".ui-dock-content");
+        if (!dock) return null;
+        const bounds = dock.getBoundingClientRect();
+        const send = area.querySelector('button[type="submit"]');
+        if (!send) return "Send is missing";
+        const actions = [button, send].map((action) => action.getBoundingClientRect());
+        const fits = actions.every((rect) =>
+          rect.left >= bounds.left && rect.right <= bounds.right && rect.top >= bounds.top &&
+            rect.bottom <= Math.min(bounds.bottom, window.innerHeight)
+        );
+        return fits ? null : {
+          bounds: bounds.toJSON(), actions: actions.map((rect) => rect.toJSON()), viewportHeight: window.innerHeight,
+        };
+      })()`);
+      if (problem !== null) {
+        throw new Error(`Attachment controls in ${composer}, ${viewport}, ${theme}: ${JSON.stringify(problem)}`);
+      }
+    }
+  }
+}
 
 // runObligationsScenario opens each seeded proposal's agreed-obligations
 // step, records its heading and rows, and captures it across viewports and

@@ -26,9 +26,10 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
   }
   const style = window.getComputedStyle(dock);
   const normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed";
-  // Keep the opening height across tabs and card updates. A terminal uses
-  // the chosen or default height instead (dock.css).
+  // Fit Activity to its cards when it opens. Other tabs may display a
+  // taller minimum, so keep the chosen height before applying that floor.
   if (normalPanel && dock.style.getPropertyValue(openingHeight) === "") {
+    let initialHeight = dock.style.getPropertyValue("--dock-preferred-height") || `${dockHeight}px`;
     if (dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal")) {
       const content = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden])");
       const cards = content?.querySelector<HTMLElement>(".activity-panel-details");
@@ -36,10 +37,10 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
         // The list can overflow before its full content height is measured.
         dock.style.setProperty(openingHeight, "auto");
         const naturalHeight = dock.offsetHeight - content.clientHeight + cards.scrollHeight;
-        dockHeight = Math.min(dockHeight, naturalHeight);
+        initialHeight = `${Math.min(dockHeight, naturalHeight)}px`;
       }
     }
-    dock.style.setProperty(openingHeight, `${dockHeight}px`);
+    dock.style.setProperty(openingHeight, initialHeight);
     dockHeight = dock.offsetHeight;
   }
   host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
