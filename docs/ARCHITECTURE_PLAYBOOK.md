@@ -1235,6 +1235,12 @@ private protocol. Tests in a prepared image keep their compiled Go files in
 operation scratch because the added system libraries are outside Go's cache
 key. See [Commands required by Go tests](REFERENCE.md#test-commands).
 
+When a starting check fails, the control plane keeps the Git root and module
+path used for the export in the check's private operation directory. Discover
+and Repair use the same operation ID to reopen those committed files after
+the workspace changes. Without a saved location, the owner can still read the
+check log. See [Starting test source](REFERENCE.md#get_baseline_test_source).
+
 ```mermaid
 flowchart LR
     Tests[Go-selected tests] --> Check[Check helper]

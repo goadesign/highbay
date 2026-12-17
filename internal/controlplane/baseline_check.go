@@ -129,6 +129,12 @@ func (c *ControlPlane) finishBaselineCheck(
 			outcome.State = "interrupted"
 		}
 	}
+	if outcome.State == "tests_failed" {
+		dir := filepath.Join(c.checkWorkDir, accepted.OpID)
+		if err := saveBaselineSource(dir, repo, prefix); err != nil {
+			otel.Handle(fmt.Errorf("save baseline source for %s: %w", accepted.OpID, err))
+		}
+	}
 	if err := c.saveBaselineOutcome(accepted, outcome); err != nil {
 		otel.Handle(err)
 		return

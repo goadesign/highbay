@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"go/ast"
 	"go/parser"
@@ -18,12 +19,19 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// baselineSourceTree locates the checked module within the original Git tree.
+// baselineSourceTree keeps the repository and module prefix used for the
+// original export. Its commit comes from the saved starting check.
 type baselineSourceTree struct {
-	repo   string
-	prefix string
+	// Repo holds the absolute path from which Highbay exported the commit.
+	Repo string `json:"repo"`
+	// Prefix names the module inside the repository. A root module uses ".".
+	Prefix string `json:"prefix"`
+	// commit is the object ID saved with the check verdict.
 	commit string
 }
+
+// baselineSourceFile belongs to the original check alongside its saved output.
+const baselineSourceFile = "baseline-source.json"
 
 // GetBaselineTestSource verifies the owner and the selected failed test
 // before reading any source. A path supplied by the caller cannot select a blob.
@@ -33,7 +41,7 @@ func (c *ControlPlane) GetBaselineTestSource(
 	if err := c.requireBaselineEvidenceOwner(ctx); err != nil {
 		return nil, err
 	}
-	selected, err := c.baselineForEvidence(p.OpID)
+	check, err := c.baselineForEvidence(p.OpID)
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +54,7 @@ func (c *ControlPlane) GetBaselineTestSource(
 	defer span.End()
 	work, cancel := context.WithTimeout(work, layoutReadTimeout)
 	defer cancel()
-	files, err := baselineSourceFiles(work, selected, failure)
+	files, err := c.readBaselineSource(work, check, failure)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -59,10 +67,10 @@ func (c *ControlPlane) GetBaselineTestSource(
 	if err != nil {
 		return nil, err
 	}
-	if current.check.Commit != selected.check.Commit {
+	if current.Commit != check.Commit {
 		return nil, genhighbay.MakeNotFound(errors.New("the selected starting check is no longer available"))
 	}
-	return &genhighbay.BaselineTestSource{Commit: selected.check.Commit, Files: files}, nil
+	return &genhighbay.BaselineTestSource{Commit: check.Commit, Files: files}, nil
 }
 
 // findBaselineFailure accepts only an exact, unique named failure saved for the operation.
@@ -93,20 +101,52 @@ func (c *ControlPlane) findBaselineFailure(opID, pkg, test string) (baselineTest
 	return match, nil
 }
 
-// baselineSourceFiles reads the two locations and groups them by committed
-// file. When they share a line, the response identifies both with one mark.
-func baselineSourceFiles(
-	ctx context.Context, selection baselineEvidenceSelection, failure baselineTestFailure,
-) ([]*genhighbay.BaselineTestSourceFile, error) {
-	tree := baselineSourceTree{repo: selection.repo, prefix: selection.prefix, commit: string(selection.check.Commit)}
-	if tree.repo == "" {
-		repo, prefix, err := resolveStarterRepo(ctx, selection.target.Directory)
-		if err != nil {
-			return nil, err
-		}
-		tree.repo, tree.prefix = repo, prefix
+// saveBaselineSource records the inputs used for export before the server
+// publishes the failed starting check. Repairs refer to this same operation.
+func saveBaselineSource(dir, repo, prefix string) error {
+	if prefix == "" {
+		prefix = "."
 	}
-	decl, err := tree.testDeclaration(ctx, selection.check.ModulePath, failure)
+	raw, err := json.Marshal(baselineSourceTree{Repo: repo, Prefix: prefix})
+	if err != nil {
+		return err
+	}
+	f, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	_, err = writeAtomic(int(f.Fd()), baselineSourceFile, raw, true)
+	return errors.Join(err, f.Close())
+}
+
+// readBaselineSource opens files only from the export recorded by the
+// check. Historical checks can retain their logs without this record.
+func (c *ControlPlane) readBaselineSource(
+	ctx context.Context, check *genhighbay.BaselineCheck, failure baselineTestFailure,
+) ([]*genhighbay.BaselineTestSourceFile, error) {
+	raw, err := readCardRegularFileNoFollow(filepath.Join(c.checkWorkDir, check.OpID, baselineSourceFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return []*genhighbay.BaselineTestSourceFile{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	tree := baselineSourceTree{commit: string(check.Commit)}
+	if err := decodeObject(raw, &tree); err != nil {
+		return nil, err
+	}
+	if !filepath.IsAbs(tree.Repo) || !fs.ValidPath(tree.Prefix) || strings.ContainsRune(tree.Prefix, 0) {
+		return nil, errors.New("the starting check's source record has an invalid repository or module path")
+	}
+	return tree.failedTestFiles(ctx, check.ModulePath, failure)
+}
+
+// failedTestFiles groups the two locations by committed file. When both
+// share a line, the response identifies both with one mark.
+func (tree baselineSourceTree) failedTestFiles(
+	ctx context.Context, module string, failure baselineTestFailure,
+) ([]*genhighbay.BaselineTestSourceFile, error) {
+	decl, err := tree.testDeclaration(ctx, module, failure)
 	if err != nil {
 		return nil, err
 	}
@@ -159,20 +199,20 @@ func (tree baselineSourceTree) testDeclaration(
 		dir = rel
 	}
 	for parent := dir; parent != "."; parent = path.Dir(parent) {
-		_, nested, err := readCommittedLeaf(ctx, tree.repo, tree.commit, path.Join(tree.prefix, parent, "go.mod"))
+		_, nested, err := readCommittedLeaf(ctx, tree.Repo, tree.commit, path.Join(tree.Prefix, parent, "go.mod"))
 		if err != nil || nested {
 			return nil, err
 		}
 	}
 	revision := tree.commit
-	if pkgDir := path.Join(tree.prefix, dir); pkgDir != "." {
-		leaf, found, err := readCommittedLeaf(ctx, tree.repo, tree.commit, pkgDir)
+	if pkgDir := path.Join(tree.Prefix, dir); pkgDir != "." {
+		leaf, found, err := readCommittedLeaf(ctx, tree.Repo, tree.commit, pkgDir)
 		if err != nil || !found || leaf.mode != "040000" {
 			return nil, err
 		}
 		revision = leaf.oid
 	}
-	raw, err := runGitRead(ctx, tree.repo, "ls-tree", "-z", revision)
+	raw, err := runGitRead(ctx, tree.Repo, "ls-tree", "-z", "--full-tree", revision)
 	if errors.Is(err, errGitReadOutputLimit) {
 		return nil, nil
 	}
@@ -214,11 +254,11 @@ func (tree baselineSourceTree) readText(ctx context.Context, file string) (strin
 	if file == "." || !fs.ValidPath(file) || strings.ContainsRune(file, 0) {
 		return "", nil
 	}
-	leaf, found, err := readCommittedLeaf(ctx, tree.repo, tree.commit, path.Join(tree.prefix, file))
+	leaf, found, err := readCommittedLeaf(ctx, tree.Repo, tree.commit, path.Join(tree.Prefix, file))
 	if err != nil || !found || !leaf.regular() {
 		return "", err
 	}
-	raw, _, err := readCommittedText(ctx, tree.repo, leaf, gitReadMaxOutput)
+	raw, _, err := readCommittedText(ctx, tree.Repo, leaf, gitReadMaxOutput)
 	return string(raw), err
 }
 

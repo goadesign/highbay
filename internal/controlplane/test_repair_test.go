@@ -161,7 +161,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(module, "testdata"), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "go.mod"), []byte("module example.com/service\n\ngo 1.27\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "service.go"), []byte("package service\n"), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(module, "starting_test.go"), []byte("package service\n"), 0o600))
+	const startingTest = "package service\nimport \"testing\"\nfunc TestStartingBehavior(t *testing.T) {}\n"
+	require.NoError(t, os.WriteFile(filepath.Join(module, "starting_test.go"), []byte(startingTest), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "testdata", "starting.txt"), []byte("starting fixture"), 0o700))
 	writeTree(t, module, map[string]string{"tools/go.mod": "module example.com/tools\n\ngo 1.27\n", "tools/tool.go": "package tools\n"})
 	const serviceFile = "services/orders/orders.go"
@@ -332,6 +333,12 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	anchored, err := cp.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{Cursor: evidence.Failures[0].OutputCursor})
 	require.NoError(t, err)
 	assert.True(t, strings.HasPrefix(anchored.Text, "the original baseline failed\n"))
+	sourceEvidence, err := cp.GetBaselineTestSource(user, &genhighbay.GetBaselineTestSourcePayload{
+		OpID: assignedBaseline.OpID, Package: evidence.Failures[0].Package, Test: evidence.Failures[0].Test,
+	})
+	require.NoError(t, err)
+	require.Len(t, sourceEvidence.Files, 1)
+	assert.Equal(t, startingTest, sourceEvidence.Files[0].Text)
 	const issue = "imports module package example.com/service"
 	assert.Contains(t, baselinePage.Text, serviceFile)
 	assert.Equal(t, 1, strings.Count(baselinePage.Text, issue))

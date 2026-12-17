@@ -3039,9 +3039,14 @@ async function runTestRepairScenario(dt, input, facts) {
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);
 
-  // The repair opens the baseline saved before either of the repair checks.
-  await evaluate(tab, `Array.from(document.querySelectorAll('.repair-card .ui-button[data-variant="secondary"]'))
-    .find((b) => b.textContent.trim() === 'View starting test output')?.click(), true`);
+  // After reload, the repair opens the baseline saved before both repair checks.
+  await reload(tab);
+  const startingOutput = `Array.from(document.querySelectorAll('.repair-card button'))
+    .find((b) => b.textContent.trim() === 'View starting test output')`;
+  if ((await until(tab, `Boolean(${startingOutput})`)).timed_out) {
+    throw new Error("The reopened repair lost its starting check");
+  }
+  await evaluate(tab, `(${startingOutput}).click(), true`);
   if ((await until(tab, `Boolean(document.querySelector('[data-baseline-output] pre')?.textContent.includes('FAIL: TestTotal'))`)).timed_out) {
     throw new Error("The repair did not reopen its starting check and saved log");
   }

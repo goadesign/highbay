@@ -720,9 +720,9 @@ func (op *checkOperation) entry(name string) int {
 	return i
 }
 
-// removeOperationScratch removes everything in an operation directory except
-// its captured output, restoring write permission first because Go makes
-// module cache directories read-only.
+// removeOperationScratch keeps a check's output, recovery record, and saved
+// evidence. It restores write permission first because Go makes module
+// cache directories read-only.
 func removeOperationScratch(dir string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -730,7 +730,10 @@ func removeOperationScratch(dir string) error {
 	}
 	var errs []error
 	for _, e := range entries {
-		if slices.Contains([]string{outputFile, outputMetaFile, ownerFile, testRepairDiffFile, serviceImportsFile, importReportFile, baselineTestFailuresFile}, e.Name()) {
+		if slices.Contains([]string{
+			outputFile, outputMetaFile, ownerFile, testRepairDiffFile, serviceImportsFile, importReportFile,
+			baselineTestFailuresFile, baselineSourceFile,
+		}, e.Name()) {
 			continue
 		}
 		p := filepath.Join(dir, e.Name())

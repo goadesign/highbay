@@ -14,15 +14,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// baselineEvidenceSelection binds the check to its saved module. A repair
-// also records the Git root and module prefix, even if that module moved.
-type baselineEvidenceSelection struct {
-	check  *genhighbay.BaselineCheck
-	target adoptionTarget
-	repo   string
-	prefix string
-}
-
 const (
 	// baselineTestFailurePageSize limits the rows returned in one read.
 	baselineTestFailurePageSize = 32
@@ -40,11 +31,10 @@ func (c *ControlPlane) GetBaselineTestFailures(
 	if err := c.requireBaselineEvidenceOwner(ctx); err != nil {
 		return nil, err
 	}
-	selection, err := c.baselineForEvidence(p.OpID)
+	baseline, err := c.baselineForEvidence(p.OpID)
 	if err != nil {
 		return nil, err
 	}
-	baseline := selection.check
 	var offset int64
 	if p.Cursor != nil {
 		raw, found := strings.CutPrefix(*p.Cursor, baselineTestCursorPrefix)
@@ -108,26 +98,24 @@ func (c *ControlPlane) requireBaselineEvidenceOwner(ctx context.Context) error {
 
 // baselineForEvidence admits only the owner-visible Discover result or the
 // actual starting point of the saved repair. A candidate check is never a baseline.
-func (c *ControlPlane) baselineForEvidence(opID string) (baselineEvidenceSelection, error) {
+func (c *ControlPlane) baselineForEvidence(opID string) (*genhighbay.BaselineCheck, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	saved, err := c.cards.loadAdoption()
 	if err != nil {
-		return baselineEvidenceSelection{}, err
+		return nil, err
 	}
 	if saved.Baseline != nil && saved.Baseline.OpID == opID {
-		return baselineEvidenceSelection{check: saved.Baseline, target: saved.BaselineTarget}, nil
+		return saved.Baseline, nil
 	}
 	repair, found, err := c.cards.loadTestRepair()
 	if err != nil {
-		return baselineEvidenceSelection{}, err
+		return nil, err
 	}
 	if found && repair.Baseline != nil && repair.Baseline.OpID == opID {
-		return baselineEvidenceSelection{
-			check: repair.Baseline, target: repair.Target, repo: repair.Repo, prefix: repair.Prefix,
-		}, nil
+		return repair.Baseline, nil
 	}
-	return baselineEvidenceSelection{}, genhighbay.MakeNotFound(
+	return nil, genhighbay.MakeNotFound(
 		errors.New("Discover and the saved repair do not address this baseline"))
 }
 

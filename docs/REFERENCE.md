@@ -1358,18 +1358,18 @@ continuation returns `unprocessable`.
 `GET /workspace/adoption/baseline/{op_id}/test-source?package=...&test=...`,
 the project owner. Pass the exact package and test from
 [`get_baseline_test_failures`](#get_baseline_test_failures). Highbay reads the
-starting check's commit and returns each file with the physical lines it can
-locate. For example, a test can report a failure in a helper and declare the
-test in a separate file. When both locations share a line, Highbay marks it
-once.
+commit from the repository and module selected when the starting check ran.
+It returns each file with the physical lines it can locate. For example, a
+test can report a failure in a helper and declare the test in a separate
+file. When both locations share a line, Highbay marks it once.
 
 The reported location comes from the Go test error's full path within the
 tested module. Highbay also looks for a unique declaration of the outer test
-among that package's committed test files. A historical check may have a
-named test without a full diagnostic path. When a location is missing,
-ambiguous, or outside the checked source, it has no mark. The saved output is
-still available. An unknown check or failure returns `not_found` (`404`). An
-unreadable checked commit returns `unavailable` (`503`).
+among that package's committed test files. When a location is missing,
+ambiguous, or outside the checked source, it has no mark. A historical check
+that has no saved module location returns an empty file list. Its saved
+output remains available. An unknown check or failure returns `not_found`
+(`404`). An unreadable checked commit returns `unavailable` (`503`).
 
 #### `list_service_import_files`
 
