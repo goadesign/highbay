@@ -24,7 +24,39 @@ var BaselineTestFailurePage = Type("BaselineTestFailurePage", func() {
 	Required("op_id", "commit", "capture", "failures")
 })
 
-// baselineTestFailureMethods declares the owner's read of starting-test evidence.
+// BaselineSourceLocation names a physical line in a file at the tested commit.
+var BaselineSourceLocation = Type("BaselineSourceLocation", func() {
+	Description("One physical line in a file from the original check, showing the reported failure, the test declaration, or both when they share a line.")
+	Attribute("line", Int, "One-based physical line in the file returned with this location.", func() { Minimum(1) })
+	Attribute("kind", String, "How Highbay found this line for the selected test.", func() {
+		Enum("reported_failure", "test_declaration", "both")
+	})
+	Required("line", "kind")
+})
+
+// BaselineTestSourceFile holds one checked file, with both locations when they share a file.
+var BaselineTestSourceFile = Type("BaselineTestSourceFile", func() {
+	Description("Original committed source with the reported failure and test declaration lines that could be resolved in this file.")
+	Attribute("path", String, "Path of the file relative to the module that the baseline checked.")
+	Attribute("text", String, "Exact UTF-8 contents of the file at the tested commit.")
+	Attribute("locations", ArrayOf(BaselineSourceLocation), "Verified physical lines to mark in this file.", func() {
+		MinLength(1)
+		MaxLength(2)
+	})
+	Required("path", "text", "locations")
+})
+
+// BaselineTestSource is the committed source that could be located for one saved failure.
+var BaselineTestSource = Type("BaselineTestSource", func() {
+	Description("Source resolved for the selected failed test in the original baseline. An empty file list leaves the saved output as the evidence.")
+	Attribute("commit", RepositoryCommit, "The commit the starting check read.")
+	Attribute("files", ArrayOf(BaselineTestSourceFile), "Files in that commit with a supported location, starting with the reported failure when available.", func() {
+		MaxLength(2)
+	})
+	Required("commit", "files")
+})
+
+// baselineTestFailureMethods declares the owner's reads of starting-test evidence.
 func baselineTestFailureMethods() {
 	Method("get_baseline_test_failures", func() {
 		Description("Read failed test names recorded by the baseline shown in Discover or the baseline pinned to the saved repair. A failure cursor opens retained output from that original operation. Old checks may have no named evidence. This read never runs tests.")
@@ -48,6 +80,28 @@ func baselineTestFailureMethods() {
 			Response("forbidden", StatusForbidden)
 			Response("not_found", StatusNotFound)
 			Response("unprocessable", StatusUnprocessableEntity)
+		})
+	})
+	Method("get_baseline_test_source", func() {
+		Description("Open the reported failure location and outer test declaration for one named failure from the original starting check. Only uniquely located text from the tested commit is returned. This read never starts tests or reads a working copy.")
+		Payload(func() {
+			Attribute("op_id", String, "Operation ID from the selected starting check.", func() { Pattern("^[0-9a-f]{32}$") })
+			Attribute("package", String, "Exact Go package from an entry returned by get_baseline_test_failures.", func() { MinLength(1) })
+			Attribute("test", String, "Exact failed test name from that entry, including any subtest.", func() { MinLength(1) })
+			Required("op_id", "package", "test")
+		})
+		Result(BaselineTestSource)
+		Error("forbidden", ErrorResult, "Only the project owner may open starting-test source.")
+		Error("not_found", ErrorResult, "The starting check or the selected failure is no longer available.")
+		Error("unavailable", ErrorResult, "Highbay could not read the checked commit.")
+		HTTP(func() {
+			GET("/workspace/adoption/baseline/{op_id}/test-source")
+			Param("package")
+			Param("test")
+			Response(StatusOK)
+			Response("forbidden", StatusForbidden)
+			Response("not_found", StatusNotFound)
+			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 }

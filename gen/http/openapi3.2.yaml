@@ -1365,22 +1365,22 @@ paths:
                                           terminal_managed: false
                                     saved_choices:
                                         guide:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         skeptic:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         test_writer:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                     team: Omnis et sit autem et sunt laborum.
                                 test_repair:
@@ -2329,22 +2329,22 @@ paths:
                                           terminal_managed: false
                                     saved_choices:
                                         guide:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         skeptic:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         test_writer:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                     team: Omnis et sit autem et sunt laborum.
                                 test_repair:
@@ -8978,22 +8978,22 @@ paths:
                                           terminal_managed: false
                                     saved_choices:
                                         guide:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         skeptic:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         test_writer:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                     team: Omnis et sit autem et sunt laborum.
                                 test_repair:
@@ -12569,10 +12569,9 @@ paths:
                         example:
                             architect_choice:
                                 client: antigravity
-                                model: Et voluptates occaecati consequatur eos.
-                                program: f
-                                thinking: Sapiente vero ut impedit.
-                                yolo: true
+                                model: Fugiat occaecati repudiandae aut.
+                                program: nh3
+                                thinking: Consequatur rerum corporis excepturi vero placeat autem.
                             attachments:
                                 - data: djZ4
                                   media_type: xj9
@@ -12586,10 +12585,9 @@ paths:
                             brief: "\U000201A1"
                             skeptic_choice:
                                 client: antigravity
-                                model: Et voluptates occaecati consequatur eos.
-                                program: f
-                                thinking: Sapiente vero ut impedit.
-                                yolo: true
+                                model: Fugiat occaecati repudiandae aut.
+                                program: nh3
+                                thinking: Consequatur rerum corporis excepturi vero placeat autem.
                             submission_key: 067ac0bd-9e5d-4f72-9345-3f54531dfad9
             responses:
                 "201":
@@ -25016,16 +25014,16 @@ paths:
                                       terminal_managed: false
                                 saved_choices:
                                     skeptic:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
+                                        client: claude
+                                        model: Nobis ut et nisi.
+                                        program: a9
+                                        thinking: Beatae harum dolorem voluptatem quae omnis.
                                         yolo: true
                                     test_writer:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
+                                        client: claude
+                                        model: Nobis ut et nisi.
+                                        program: a9
+                                        thinking: Beatae harum dolorem voluptatem quae omnis.
                                         yolo: true
                                 team: Sed libero qui vel et aut in.
                 "403":
@@ -26052,7 +26050,7 @@ paths:
             tags:
                 - highbay
             summary: set_team_agent_choice highbay
-            description: Save the coding client, model, and effort for a role's next launch. A currently running role keeps its terminal and settings.
+            description: Save the role's client, model and effort, or explicitly edit permissions for its selected executable. A currently running role keeps its terminal and settings.
             operationId: highbay#set_team_agent_choice
             parameters:
                 - name: role
@@ -26079,10 +26077,10 @@ paths:
                         example:
                             choice:
                                 client: antigravity
-                                model: Et voluptates occaecati consequatur eos.
-                                program: f
-                                thinking: Sapiente vero ut impedit.
-                                yolo: true
+                                model: Fugiat occaecati repudiandae aut.
+                                program: nh3
+                                thinking: Consequatur rerum corporis excepturi vero placeat autem.
+                            unattended: true
             responses:
                 "204":
                     description: No Content response.
@@ -26097,6 +26095,19 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The role''s saved executable changed before the permission edit was applied.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
                                 temporary: false
                                 timeout: false
                 "422":
@@ -27141,6 +27152,100 @@ paths:
                                 name: unprocessable
                                 temporary: false
                                 timeout: false
+    /workspace/adoption/baseline/{op_id}/test-source:
+        get:
+            tags:
+                - highbay
+            summary: get_baseline_test_source highbay
+            description: Open the reported failure location and outer test declaration for one named failure from the original starting check. Only uniquely located text from the tested commit is returned. This read never starts tests or reads a working copy.
+            operationId: highbay#get_baseline_test_source
+            parameters:
+                - name: package
+                  in: query
+                  description: Exact Go package from an entry returned by get_baseline_test_failures.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact Go package from an entry returned by get_baseline_test_failures.
+                    example: i
+                    minLength: 1
+                  example: i
+                - name: test
+                  in: query
+                  description: Exact failed test name from that entry, including any subtest.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact failed test name from that entry, including any subtest.
+                    example: p6
+                    minLength: 1
+                  example: p6
+                - name: op_id
+                  in: path
+                  description: Operation ID from the selected starting check.
+                  required: true
+                  schema:
+                    type: string
+                    description: Operation ID from the selected starting check.
+                    example: 768a84f5f3de5d04b69d05de8d8984b9
+                    pattern: ^[0-9a-f]{32}$
+                  example: 768a84f5f3de5d04b69d05de8d8984b9
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BaselineTestSource'
+                            example:
+                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                files:
+                                    - locations:
+                                        - kind: test_declaration
+                                          line: 7656943127914860796
+                                      path: Et pariatur odit praesentium laboriosam.
+                                      text: Iusto explicabo et et praesentium et cumque.
+                "403":
+                    description: 'forbidden: Only the project owner may open starting-test source.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The starting check or the selected failure is no longer available.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the checked commit.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /workspace/adoption/briefs:
         post:
             tags:
@@ -27158,10 +27263,9 @@ paths:
                         example:
                             architect_choice:
                                 client: antigravity
-                                model: Et voluptates occaecati consequatur eos.
-                                program: f
-                                thinking: Sapiente vero ut impedit.
-                                yolo: true
+                                model: Fugiat occaecati repudiandae aut.
+                                program: nh3
+                                thinking: Consequatur rerum corporis excepturi vero placeat autem.
                             attachments:
                                 - data: djZ4
                                   media_type: xj9
@@ -27180,10 +27284,9 @@ paths:
                                     package_dir: lp
                             skeptic_choice:
                                 client: antigravity
-                                model: Et voluptates occaecati consequatur eos.
-                                program: f
-                                thinking: Sapiente vero ut impedit.
-                                yolo: true
+                                model: Fugiat occaecati repudiandae aut.
+                                program: nh3
+                                thinking: Consequatur rerum corporis excepturi vero placeat autem.
                             strategy: leave_as_is
                             submission_key: 9d1554a7-9e90-4e08-a025-0b45b3ad8f4e
             responses:
@@ -27777,11 +27880,11 @@ paths:
             parameters:
                 - name: cursor
                   in: query
-                  description: Continuation from the previous page of that candidate.
+                  description: Continuation from the previous page of the diff saved by the same check.
                   allowEmptyValue: true
                   schema:
                     type: string
-                    description: Continuation from the previous page of that candidate.
+                    description: Continuation from the previous page of the diff saved by the same check.
                     example: ysh
                     maxLength: 512
                   example: ysh
@@ -27833,7 +27936,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The cursor belongs to an earlier candidate or is invalid.'
+                    description: 'unprocessable: The cursor is invalid or belongs to an earlier check. Open the diff again.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -28688,7 +28791,7 @@ paths:
             tags:
                 - highbay
             summary: get_test_repair_diff highbay
-            description: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair and commit so a page from a replaced candidate is refused.
+            description: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair, commit and check that captured the diff.
             operationId: highbay#get_test_repair_diff
             parameters:
                 - name: cursor
@@ -28749,7 +28852,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The cursor is invalid or belongs to an earlier candidate. Open the diff again.'
+                    description: 'unprocessable: The cursor is invalid or belongs to an earlier check. Open the diff again.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -28921,6 +29024,395 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: conflict
+                                temporary: false
+                                timeout: false
+    /workspace/adoption/repairs/{repair_id}/file:
+        get:
+            tags:
+                - highbay
+            summary: get_test_repair_file highbay
+            description: Open one changed file from the exact repair the project owner is reviewing. Highbay compares the recorded commits and returns text hunks when the file fits the inline limit.
+            operationId: highbay#get_test_repair_file
+            parameters:
+                - name: candidate_commit
+                  in: query
+                  description: Full reviewed commit displayed when the owner selected the file.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Full reviewed commit displayed when the owner selected the file.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                  example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                - name: path
+                  in: query
+                  description: Exact module-relative path from the repair's changed files.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact module-relative path from the repair's changed files.
+                    example: mex
+                    minLength: 1
+                    maxLength: 4096
+                  example: mex
+                - name: repair_id
+                  in: path
+                  description: The repair whose file the owner selected.
+                  required: true
+                  schema:
+                    type: string
+                    description: The repair whose file the owner selected.
+                    example: 7704542efcce2b9fb23190347d0a500a
+                    pattern: ^[0-9a-f]{32}$
+                  example: 7704542efcce2b9fb23190347d0a500a
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RepairFileComparison'
+                            example:
+                                after_kind: regular
+                                base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                before_kind: regular
+                                candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                category: test
+                                change: deleted
+                                content:
+                                    type: omitted
+                                    value: too_large
+                                path: 5ap
+                                repair_id: 7704542efcce2b9fb23190347d0a500a
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The project owner has no active review of this repair or the path is outside its changed files.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The reviewed candidate or file changed. Open the current repair review again.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The path is not a valid module-relative file path.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The recorded repository or file versions could not be read. Open the saved diff when available.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /workspace/adoption/service-imports/file:
+        get:
+            tags:
+                - highbay
+            summary: get_service_import_file highbay
+            description: Open one file named by the current baseline check's service source findings. Highbay reads it from the commit that check tested and returns its findings with the text when it fits the inline limit.
+            operationId: highbay#get_service_import_file
+            parameters:
+                - name: op_id
+                  in: query
+                  description: The baseline check the owner is reviewing, from the workspace's adoption baseline.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: The baseline check the owner is reviewing, from the workspace's adoption baseline.
+                    example: Fuga atque corporis quis omnis.
+                  example: Fuga atque corporis quis omnis.
+                - name: commit
+                  in: query
+                  description: The commit that check tested.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: The commit that check tested.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                  example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                - name: path
+                  in: query
+                  description: Exact module-relative path from list_service_import_files.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact module-relative path from list_service_import_files.
+                    example: 3b1
+                    minLength: 1
+                    maxLength: 4096
+                  example: 3b1
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ServiceImportFile'
+                            example:
+                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                content:
+                                    type: omitted
+                                    value: non_text
+                                findings:
+                                    - category: shared_package
+                                      message: In fuga sunt.
+                                      policy: Reiciendis et qui.
+                                      refusal:
+                                        type: import
+                                        value:
+                                            imported: Commodi amet aut recusandae unde illum error.
+                                    - category: shared_package
+                                      message: In fuga sunt.
+                                      policy: Reiciendis et qui.
+                                      refusal:
+                                        type: import
+                                        value:
+                                            imported: Commodi amet aut recusandae unde illum error.
+                                    - category: shared_package
+                                      message: In fuga sunt.
+                                      policy: Reiciendis et qui.
+                                      refusal:
+                                        type: import
+                                        value:
+                                            imported: Commodi amet aut recusandae unde illum error.
+                                op_id: Fuga doloremque amet qui officiis distinctio.
+                                path: Molestias non.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The workspace has no passing baseline check with service source findings, or none of its findings names this path.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: A different baseline check replaced the one under review. Open the current review again.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The path is not a valid module-relative file path.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The file could not be read from the checked commit.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /workspace/adoption/service-imports/files:
+        get:
+            tags:
+                - highbay
+            summary: list_service_import_files highbay
+            description: List the files that the service source findings of the current passing baseline check name, grouped by rule family, one bounded page at a time. The project owner opens one with get_service_import_file.
+            operationId: highbay#list_service_import_files
+            parameters:
+                - name: op_id
+                  in: query
+                  description: The baseline check the owner is reviewing, from the workspace's adoption baseline.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: The baseline check the owner is reviewing, from the workspace's adoption baseline.
+                    example: Illo ad ut.
+                  example: Illo ad ut.
+                - name: commit
+                  in: query
+                  description: The commit that check tested.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: The commit that check tested.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                  example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                - name: cursor
+                  in: query
+                  description: Next cursor from an earlier page of the same check. Omit for the first page.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Next cursor from an earlier page of the same check. Omit for the first page.
+                    example: rf8
+                    maxLength: 512
+                  example: rf8
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ServiceImportFilePage'
+                            example:
+                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                groups:
+                                    - category: shared_package
+                                      files:
+                                        - Sit odit autem dolorem qui.
+                                        - Voluptas accusantium id provident ad est qui.
+                                      policy: Suscipit illo sit sit est.
+                                      total: 4702782915185310152
+                                next_cursor: Autem similique aperiam.
+                                op_id: Rem amet debitis voluptas itaque nulla quam.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The workspace has no passing baseline check with service source findings.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: A different baseline check replaced the one under review. Open the current review again.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The cursor is invalid or belongs to another check.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The check''s saved findings could not be read.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
                                 temporary: false
                                 timeout: false
     /workspace/check:
@@ -30307,22 +30799,22 @@ paths:
                                           terminal_managed: false
                                     saved_choices:
                                         guide:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         skeptic:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                         test_writer:
-                                            client: antigravity
-                                            model: Et voluptates occaecati consequatur eos.
-                                            program: f
-                                            thinking: Sapiente vero ut impedit.
+                                            client: claude
+                                            model: Nobis ut et nisi.
+                                            program: a9
+                                            thinking: Beatae harum dolorem voluptatem quae omnis.
                                             yolo: true
                                     team: Omnis et sit autem et sunt laborum.
                                 test_repair:
@@ -31358,16 +31850,15 @@ components:
                           properties:
                             choices:
                                 type: object
-                                description: Worker choices for the new build. Omit to use saved preferences.
+                                description: Worker executable, model, and effort for the new build. Omit to use saved preferences.
                                 example:
                                     test_writer:
                                         client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
-                                        yolo: true
+                                        model: Fugiat occaecati repudiandae aut.
+                                        program: nh3
+                                        thinking: Consequatur rerum corporis excepturi vero placeat autem.
                                 additionalProperties:
-                                    $ref: '#/components/schemas/RoleAgentChoice'
+                                    $ref: '#/components/schemas/RoleAgentModel'
                             kind:
                                 type: string
                                 enum:
@@ -31377,10 +31868,9 @@ components:
                             choices:
                                 test_writer:
                                     client: antigravity
-                                    model: Et voluptates occaecati consequatur eos.
-                                    program: f
-                                    thinking: Sapiente vero ut impedit.
-                                    yolo: true
+                                    model: Fugiat occaecati repudiandae aut.
+                                    program: nh3
+                                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
                           required:
                             - kind
                         - type: object
@@ -32820,6 +33310,30 @@ components:
                 - commit
                 - module_path
                 - state
+        BaselineSourceLocation:
+            type: object
+            properties:
+                kind:
+                    type: string
+                    description: How Highbay found this line for the selected test.
+                    example: test_declaration
+                    enum:
+                        - reported_failure
+                        - test_declaration
+                        - both
+                line:
+                    type: integer
+                    description: One-based physical line in the file returned with this location.
+                    example: 7656943127914860796
+                    format: int64
+                    minimum: 1
+            description: One physical line in a file from the original check, showing the reported failure, the test declaration, or both when they share a line.
+            example:
+                kind: test_declaration
+                line: 7656943127914860796
+            required:
+                - line
+                - kind
         BaselineTestFailure:
             type: object
             properties:
@@ -32908,6 +33422,67 @@ components:
                 - commit
                 - capture
                 - failures
+        BaselineTestSource:
+            type: object
+            properties:
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                files:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BaselineTestSourceFile'
+                    description: Files in that commit with a supported location, starting with the reported failure when available.
+                    example:
+                        - locations:
+                            - kind: test_declaration
+                              line: 7656943127914860796
+                          path: Et pariatur odit praesentium laboriosam.
+                          text: Iusto explicabo et et praesentium et cumque.
+                    maxItems: 2
+            description: Source resolved for the selected failed test in the original baseline. An empty file list leaves the saved output as the evidence.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                files:
+                    - locations:
+                        - kind: test_declaration
+                          line: 7656943127914860796
+                      path: Et pariatur odit praesentium laboriosam.
+                      text: Iusto explicabo et et praesentium et cumque.
+            required:
+                - commit
+                - files
+        BaselineTestSourceFile:
+            type: object
+            properties:
+                locations:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BaselineSourceLocation'
+                    description: Verified physical lines to mark in this file.
+                    example:
+                        - kind: test_declaration
+                          line: 7656943127914860796
+                    minItems: 1
+                    maxItems: 2
+                path:
+                    type: string
+                    description: Path of the file relative to the module that the baseline checked.
+                    example: Et pariatur odit praesentium laboriosam.
+                text:
+                    type: string
+                    description: Exact UTF-8 contents of the file at the tested commit.
+                    example: Iusto explicabo et et praesentium et cumque.
+            description: Original committed source with the reported failure and test declaration lines that could be resolved in this file.
+            example:
+                locations:
+                    - kind: test_declaration
+                      line: 7656943127914860796
+                path: Et pariatur odit praesentium laboriosam.
+                text: Iusto explicabo et et praesentium et cumque.
+            required:
+                - path
+                - text
+                - locations
         BeginChangeRequestBody:
             type: object
             properties:
@@ -40027,6 +40602,37 @@ components:
             required:
                 - op_id
                 - outcome
+        CheckedSource:
+            type: object
+            properties:
+                refused_lines:
+                    type: array
+                    items:
+                        type: integer
+                        example: 4248997233183082121
+                        format: int64
+                        minimum: 1
+                    description: 1-based physical lines that hold a refused import, ascending. Line directives in the file do not change them. Empty when every finding refuses the whole file.
+                    example:
+                        - 4248997233183082121
+                        - 3163441863376974664
+                        - 1563989210567315005
+                        - 4684283466854686982
+                text:
+                    type: string
+                    description: The file's text, byte for byte.
+                    example: Illo necessitatibus aspernatur nihil.
+            description: The complete text of the file at the checked commit.
+            example:
+                refused_lines:
+                    - 4248997233183082121
+                    - 3163441863376974664
+                    - 1563989210567315005
+                    - 4684283466854686982
+                text: Illo necessitatibus aspernatur nihil.
+            required:
+                - text
+                - refused_lines
         ChooseService:
             type: object
             properties:
@@ -47861,6 +48467,22 @@ components:
                 - answer
                 - source
                 - summary
+        RefusedFile:
+            type: object
+            description: The rule refuses the file's location or layout, so no single line is at fault.
+            example: {}
+        RefusedImport:
+            type: object
+            properties:
+                imported:
+                    type: string
+                    description: The refused import path.
+                    example: Commodi amet aut recusandae unde illum error.
+            description: The rule refuses one import of the file.
+            example:
+                imported: Commodi amet aut recusandae unde illum error.
+            required:
+                - imported
         RepairApprovalAvailable:
             type: object
             description: Highbay can apply this candidate to the original local branch if the owner approves it now.
@@ -48138,6 +48760,15 @@ components:
                 - state
                 - message
                 - example_locations
+        RepairDiffOmission:
+            type: string
+            description: Why there are no inline text hunks for the selected file.
+            example: too_large
+            enum:
+                - metadata_only
+                - non_text
+                - too_large
+                - timed_out
         RepairDiffPage:
             type: object
             properties:
@@ -48145,7 +48776,7 @@ components:
                     $ref: '#/components/schemas/RepositoryCommit'
                 next_cursor:
                     type: string
-                    description: Cursor for the next page of this same candidate's diff.
+                    description: Cursor for the next page of the diff captured by this same check.
                     example: Quae sit commodi earum sit ut reprehenderit.
                 text:
                     type: string
@@ -48228,6 +48859,102 @@ components:
                 - path
                 - change
                 - category
+        RepairFileComparison:
+            type: object
+            properties:
+                after_kind:
+                    $ref: '#/components/schemas/RepairFileKind'
+                base_commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                before_kind:
+                    $ref: '#/components/schemas/RepairFileKind'
+                candidate_commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                category:
+                    type: string
+                    description: Whether the changed path is production, a Go test or fixture, or a dependency manifest.
+                    example: test
+                    enum:
+                        - production
+                        - test
+                        - manifest
+                change:
+                    type: string
+                    description: How this path differs from the starting commit.
+                    example: deleted
+                    enum:
+                        - added
+                        - modified
+                        - deleted
+                content:
+                    type: object
+                    description: Inline text hunks or the reason the comparison contains only metadata.
+                    example:
+                        type: omitted
+                        value: too_large
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - patch
+                            value:
+                                $ref: '#/components/schemas/StartupValueSourceLiteral'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - omitted
+                            value:
+                                $ref: '#/components/schemas/RepairDiffOmission'
+                          required:
+                            - type
+                            - value
+                path:
+                    type: string
+                    description: Module-relative path of the changed file.
+                    example: 5ap
+                    minLength: 1
+                repair_id:
+                    $ref: '#/components/schemas/TestRepairID'
+            description: The change to one checked repair file between its starting and candidate commits.
+            example:
+                after_kind: regular
+                base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                before_kind: regular
+                candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                category: test
+                change: deleted
+                content:
+                    type: omitted
+                    value: too_large
+                path: 5ap
+                repair_id: 7704542efcce2b9fb23190347d0a500a
+            required:
+                - repair_id
+                - base_commit
+                - candidate_commit
+                - before_kind
+                - after_kind
+                - content
+                - path
+                - change
+                - category
+        RepairFileKind:
+            type: string
+            description: Kind of leaf at this path in one committed version, including absence.
+            example: regular
+            enum:
+                - absent
+                - regular
+                - executable
+                - symlink
+                - submodule
         RepairWorkerAction:
             type: string
             description: Resume an interrupted or ended repository worker, retry failed preparation, or wait when neither action is available.
@@ -49536,7 +50263,7 @@ components:
                     type: boolean
                     description: Whether to enable this client's advertised unattended permission mode.
                     example: true
-            description: Selected coding-agent CLI executable, optional model/reasoning settings, and unattended permission switch for one project role.
+            description: Selected coding-agent CLI executable, optional model and effort, and resolved unattended permission mode for one project role.
             example:
                 client: antigravity
                 model: Et voluptates occaecati consequatur eos.
@@ -49544,9 +50271,44 @@ components:
                 thinking: Sapiente vero ut impedit.
                 yolo: true
             required:
+                - yolo
                 - client
                 - program
-                - yolo
+        RoleAgentModel:
+            type: object
+            properties:
+                client:
+                    type: string
+                    description: Installed coding-agent client family.
+                    example: antigravity
+                    enum:
+                        - claude
+                        - codex
+                        - antigravity
+                        - cursor
+                        - opencode
+                model:
+                    type: string
+                    description: Optional client-supported model.
+                    example: Fugiat occaecati repudiandae aut.
+                program:
+                    type: string
+                    description: Installed executable selected from list_team_agent_options.
+                    example: nh3
+                    minLength: 1
+                thinking:
+                    type: string
+                    description: Optional client-supported reasoning effort.
+                    example: Consequatur rerum corporis excepturi vero placeat autem.
+            description: Installed coding-agent executable and optional model and reasoning effort. This choice leaves the role's permission preference to Models.
+            example:
+                client: antigravity
+                model: Fugiat occaecati repudiandae aut.
+                program: nh3
+                thinking: Consequatur rerum corporis excepturi vero placeat autem.
+            required:
+                - client
+                - program
         RoleAvailability:
             type: string
             description: Running means Highbay manages a live agent that can receive work or be restarted. Connected means an attached session receives work and the user controls it there. Stopped means the role can be started when eligible. Unknown means terminal evidence is unavailable and the user can check Herdr Core before trying again.
@@ -49821,6 +50583,46 @@ components:
             required:
                 - layout_json
                 - baseline_layout_dirty
+        SavedAgentChoice:
+            type: object
+            properties:
+                client:
+                    type: string
+                    description: Installed coding-agent client family.
+                    example: claude
+                    enum:
+                        - claude
+                        - codex
+                        - antigravity
+                        - cursor
+                        - opencode
+                model:
+                    type: string
+                    description: Optional client-supported model.
+                    example: Nobis ut et nisi.
+                program:
+                    type: string
+                    description: Installed executable selected from list_team_agent_options.
+                    example: a9
+                    minLength: 1
+                thinking:
+                    type: string
+                    description: Optional client-supported reasoning effort.
+                    example: Beatae harum dolorem voluptatem quae omnis.
+                yolo:
+                    type: boolean
+                    description: Explicit permission choice for this executable. When absent, Highbay resolves the project's managed launch default.
+                    example: true
+            description: Saved executable, optional model and effort, and any explicit permission choice for the saved executable.
+            example:
+                client: claude
+                model: Nobis ut et nisi.
+                program: a9
+                thinking: Beatae harum dolorem voluptatem quae omnis.
+                yolo: true
+            required:
+                - client
+                - program
         SavedBrief:
             type: object
             properties:
@@ -49999,6 +50801,17 @@ components:
             required:
                 - count
                 - file
+        ServiceImportCategory:
+            type: string
+            description: The family of service boundary rules a finding breaks. The server derives it from the rule each saved finding records, and the wording the owner reads comes from the same derivation.
+            example: shared_package
+            enum:
+                - other_service
+                - shared_package
+                - direct_pulse
+                - outside_service
+                - ignored_source
+                - client_files
         ServiceImportCheckFailure:
             type: object
             properties:
@@ -50012,6 +50825,249 @@ components:
                 message: f
             required:
                 - message
+        ServiceImportFile:
+            type: object
+            properties:
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                content:
+                    type: object
+                    description: The file's text, or why it is not shown.
+                    example:
+                        type: omitted
+                        value: non_text
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - source
+                            value:
+                                $ref: '#/components/schemas/CheckedSource'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - omitted
+                            value:
+                                $ref: '#/components/schemas/SourceTextOmission'
+                          required:
+                            - type
+                            - value
+                findings:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ServiceImportFinding'
+                    description: Every finding the check recorded for this file, in the order it found them.
+                    example:
+                        - category: shared_package
+                          message: In fuga sunt.
+                          policy: Reiciendis et qui.
+                          refusal:
+                            type: import
+                            value:
+                                imported: Commodi amet aut recusandae unde illum error.
+                        - category: shared_package
+                          message: In fuga sunt.
+                          policy: Reiciendis et qui.
+                          refusal:
+                            type: import
+                            value:
+                                imported: Commodi amet aut recusandae unde illum error.
+                        - category: shared_package
+                          message: In fuga sunt.
+                          policy: Reiciendis et qui.
+                          refusal:
+                            type: import
+                            value:
+                                imported: Commodi amet aut recusandae unde illum error.
+                    minItems: 1
+                op_id:
+                    type: string
+                    description: The baseline check whose findings name this file.
+                    example: Fuga doloremque amet qui officiis distinctio.
+                path:
+                    type: string
+                    description: Module-relative path of the file.
+                    example: Molestias non.
+            description: A file with service source findings, read from the commit the baseline check tested.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                content:
+                    type: omitted
+                    value: non_text
+                findings:
+                    - category: shared_package
+                      message: In fuga sunt.
+                      policy: Reiciendis et qui.
+                      refusal:
+                        type: import
+                        value:
+                            imported: Commodi amet aut recusandae unde illum error.
+                    - category: shared_package
+                      message: In fuga sunt.
+                      policy: Reiciendis et qui.
+                      refusal:
+                        type: import
+                        value:
+                            imported: Commodi amet aut recusandae unde illum error.
+                    - category: shared_package
+                      message: In fuga sunt.
+                      policy: Reiciendis et qui.
+                      refusal:
+                        type: import
+                        value:
+                            imported: Commodi amet aut recusandae unde illum error.
+                op_id: Fuga doloremque amet qui officiis distinctio.
+                path: Molestias non.
+            required:
+                - op_id
+                - commit
+                - path
+                - findings
+                - content
+        ServiceImportFileGroup:
+            type: object
+            properties:
+                category:
+                    $ref: '#/components/schemas/ServiceImportCategory'
+                files:
+                    type: array
+                    items:
+                        type: string
+                        example: Sit odit autem dolorem qui.
+                    description: Module-relative paths of this page's files in the category.
+                    example:
+                        - Sit odit autem dolorem qui.
+                        - Voluptas accusantium id provident ad est qui.
+                    minItems: 1
+                policy:
+                    type: string
+                    description: The rule family in the owner's words.
+                    example: Suscipit illo sit sit est.
+                total:
+                    type: integer
+                    description: Number of files with findings in this category across every page.
+                    example: 4702782915185310152
+                    format: int64
+                    minimum: 1
+            description: Files with findings in one category, in the order the check found them. A category can continue on the next page.
+            example:
+                category: shared_package
+                files:
+                    - Sit odit autem dolorem qui.
+                    - Voluptas accusantium id provident ad est qui.
+                policy: Suscipit illo sit sit est.
+                total: 4702782915185310152
+            required:
+                - category
+                - policy
+                - total
+                - files
+        ServiceImportFilePage:
+            type: object
+            properties:
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                groups:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ServiceImportFileGroup'
+                    description: This page's files by rule family.
+                    example:
+                        - category: shared_package
+                          files:
+                            - Sit odit autem dolorem qui.
+                            - Voluptas accusantium id provident ad est qui.
+                          policy: Suscipit illo sit sit est.
+                          total: 4702782915185310152
+                    minItems: 1
+                next_cursor:
+                    type: string
+                    description: Cursor for the next page of the same check's files. Absent on the last page.
+                    example: Autem similique aperiam.
+                op_id:
+                    type: string
+                    description: The baseline check whose findings name these files.
+                    example: Rem amet debitis voluptas itaque nulla quam.
+            description: One page of the files that the service source findings of a passing baseline check name, grouped by rule family. Open a file with get_service_import_file.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                groups:
+                    - category: shared_package
+                      files:
+                        - Sit odit autem dolorem qui.
+                        - Voluptas accusantium id provident ad est qui.
+                      policy: Suscipit illo sit sit est.
+                      total: 4702782915185310152
+                next_cursor: Autem similique aperiam.
+                op_id: Rem amet debitis voluptas itaque nulla quam.
+            required:
+                - op_id
+                - commit
+                - groups
+        ServiceImportFinding:
+            type: object
+            properties:
+                category:
+                    $ref: '#/components/schemas/ServiceImportCategory'
+                message:
+                    type: string
+                    description: The explanation the check recorded, naming the package involved.
+                    example: In fuga sunt.
+                policy:
+                    type: string
+                    description: The rule family in the owner's words.
+                    example: Reiciendis et qui.
+                refusal:
+                    type: object
+                    description: What in the file the rule refuses.
+                    example:
+                        type: import
+                        value:
+                            imported: Commodi amet aut recusandae unde illum error.
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - import
+                            value:
+                                $ref: '#/components/schemas/RefusedImport'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - whole_file
+                            value:
+                                $ref: '#/components/schemas/RefusedFile'
+                          required:
+                            - type
+                            - value
+            description: One service source finding the baseline check recorded for this file.
+            example:
+                category: shared_package
+                message: In fuga sunt.
+                policy: Reiciendis et qui.
+                refusal:
+                    type: import
+                    value:
+                        imported: Commodi amet aut recusandae unde illum error.
+            required:
+                - category
+                - policy
+                - message
+                - refusal
         ServiceImportGroup:
             type: object
             properties:
@@ -51252,15 +52308,19 @@ components:
             type: object
             properties:
                 choice:
-                    $ref: '#/components/schemas/RoleAgentChoice'
+                    $ref: '#/components/schemas/RoleAgentModel'
+                unattended:
+                    type: boolean
+                    description: Explicit permission edit in Models. Omit when changing the executable, model, or effort only.
+                    example: true
             description: Request body for set_team_agent_choice.
             example:
                 choice:
                     client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
+                    model: Fugiat occaecati repudiandae aut.
+                    program: nh3
+                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
+                unattended: true
             required:
                 - choice
         SeveralRecipients:
@@ -51633,6 +52693,13 @@ components:
             enum:
                 - passed
                 - failed
+        SourceTextOmission:
+            type: string
+            description: Why Highbay returned the findings without the file's text.
+            example: non_text
+            enum:
+                - non_text
+                - too_large
         StartLiveTargetPayload:
             type: object
             properties:
@@ -51657,7 +52724,7 @@ components:
             type: object
             properties:
                 architect_choice:
-                    $ref: '#/components/schemas/RoleAgentChoice'
+                    $ref: '#/components/schemas/RoleAgentModel'
                 attachments:
                     type: array
                     items:
@@ -51712,7 +52779,7 @@ components:
                             - type
                             - value
                 skeptic_choice:
-                    $ref: '#/components/schemas/RoleAgentChoice'
+                    $ref: '#/components/schemas/RoleAgentModel'
                 strategy:
                     $ref: '#/components/schemas/RepositoryStrategy'
                 submission_key:
@@ -51724,10 +52791,9 @@ components:
             example:
                 architect_choice:
                     client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
+                    model: Fugiat occaecati repudiandae aut.
+                    program: nh3
+                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
                 attachments:
                     - data: djZ4
                       media_type: xj9
@@ -51746,10 +52812,9 @@ components:
                         package_dir: lp
                 skeptic_choice:
                     client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
+                    model: Fugiat occaecati repudiandae aut.
+                    program: nh3
+                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
                 strategy: leave_as_is
                 submission_key: 9d1554a7-9e90-4e08-a025-0b45b3ad8f4e
             required:
@@ -65612,7 +66677,7 @@ components:
             type: object
             properties:
                 architect_choice:
-                    $ref: '#/components/schemas/RoleAgentChoice'
+                    $ref: '#/components/schemas/RoleAgentModel'
                 attachments:
                     type: array
                     items:
@@ -65635,7 +66700,7 @@ components:
                     example: "\U000201A1"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 skeptic_choice:
-                    $ref: '#/components/schemas/RoleAgentChoice'
+                    $ref: '#/components/schemas/RoleAgentModel'
                 submission_key:
                     type: string
                     description: Browser-generated UUID kept with the draft until the save is confirmed.
@@ -65645,10 +66710,9 @@ components:
             example:
                 architect_choice:
                     client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
+                    model: Fugiat occaecati repudiandae aut.
+                    program: nh3
+                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
                 attachments:
                     - data: djZ4
                       media_type: xj9
@@ -65662,10 +66726,9 @@ components:
                 brief: "\U000201A1"
                 skeptic_choice:
                     client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
+                    model: Fugiat occaecati repudiandae aut.
+                    program: nh3
+                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
                 submission_key: 067ac0bd-9e5d-4f72-9345-3f54531dfad9
             required:
                 - submission_key
@@ -67014,19 +68077,19 @@ components:
                     description: Saved client choices by role.
                     example:
                         skeptic:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
+                            client: claude
+                            model: Nobis ut et nisi.
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                             yolo: true
                         test_writer:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
+                            client: claude
+                            model: Nobis ut et nisi.
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                             yolo: true
                     additionalProperties:
-                        $ref: '#/components/schemas/RoleAgentChoice'
+                        $ref: '#/components/schemas/SavedAgentChoice'
                 team:
                     type: string
                     description: Stable Chorus swarm name for this project.
@@ -67399,16 +68462,16 @@ components:
                       terminal_managed: false
                 saved_choices:
                     skeptic:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
+                        client: claude
+                        model: Nobis ut et nisi.
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                         yolo: true
                     test_writer:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
+                        client: claude
+                        model: Nobis ut et nisi.
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                         yolo: true
                 team: Sed libero qui vel et aut in.
             required:
@@ -76129,22 +77192,22 @@ components:
                           terminal_managed: false
                     saved_choices:
                         guide:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
+                            client: claude
+                            model: Nobis ut et nisi.
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                             yolo: true
                         skeptic:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
+                            client: claude
+                            model: Nobis ut et nisi.
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                             yolo: true
                         test_writer:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
+                            client: claude
+                            model: Nobis ut et nisi.
+                            program: a9
+                            thinking: Beatae harum dolorem voluptatem quae omnis.
                             yolo: true
                     team: Omnis et sit autem et sunt laborum.
                 test_repair:

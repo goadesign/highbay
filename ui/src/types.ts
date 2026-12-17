@@ -16,7 +16,7 @@ export interface AcceptanceExample {
 
 export interface AddToBuildRequestBody {
   agreements: BuildAgreement[];
-  base: ({ "choices"?: Record<string, RoleAgentChoice>; "kind": "no_open_build" } | { "kind": "current_target"; "target_id": string });
+  base: ({ "choices"?: Record<string, RoleAgentModel>; "kind": "no_open_build" } | { "kind": "current_target"; "target_id": string });
 }
 
 export interface AgentBuildReportSubject {
@@ -114,6 +114,11 @@ export interface BaselineCheck {
   state: "running" | "passed" | "tests_failed" | "setup_failed" | "interrupted";
 }
 
+export interface BaselineSourceLocation {
+  kind: "reported_failure" | "test_declaration" | "both";
+  line: number;
+}
+
 export interface BaselineTestFailure {
   output_cursor?: string;
   package: string;
@@ -126,6 +131,17 @@ export interface BaselineTestFailurePage {
   failures: BaselineTestFailure[];
   next_cursor?: string;
   op_id: string;
+}
+
+export interface BaselineTestSource {
+  commit: string;
+  files: BaselineTestSourceFile[];
+}
+
+export interface BaselineTestSourceFile {
+  locations: BaselineSourceLocation[];
+  path: string;
+  text: string;
 }
 
 export interface BranchCommit {
@@ -333,6 +349,11 @@ export interface CheckOutputPage {
   captured_bytes: number;
   dropped_bytes: number;
   next_cursor?: string;
+  text: string;
+}
+
+export interface CheckedSource {
+  refused_lines: number[];
   text: string;
 }
 
@@ -806,6 +827,12 @@ export interface RecordedQuestionAnswer {
   summary: string;
 }
 
+export type RefusedFile = Record<string, never>;
+
+export interface RefusedImport {
+  imported: string;
+}
+
 export type RepairApprovalAvailable = Record<string, never>;
 
 export interface RepairApprovalUnavailable {
@@ -851,6 +878,18 @@ export interface RepairFileChange {
   category: "production" | "test" | "manifest";
   change: "added" | "modified" | "deleted";
   path: string;
+}
+
+export interface RepairFileComparison {
+  after_kind: "absent" | "regular" | "executable" | "symlink" | "submodule";
+  base_commit: string;
+  before_kind: "absent" | "regular" | "executable" | "symlink" | "submodule";
+  candidate_commit: string;
+  category: "production" | "test" | "manifest";
+  change: "added" | "modified" | "deleted";
+  content: ({ "type": "patch"; "value": string } | { "type": "omitted"; "value": "metadata_only" | "non_text" | "too_large" | "timed_out" });
+  path: string;
+  repair_id: string;
 }
 
 export interface ReportedAgentActivity {
@@ -942,6 +981,13 @@ export interface RoleAgentChoice {
   yolo: boolean;
 }
 
+export interface RoleAgentModel {
+  client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
+  model?: string;
+  program: string;
+  thinking?: string;
+}
+
 export interface RunBaselineCheckRequestBody {
   commit: string;
 }
@@ -955,6 +1001,14 @@ export interface SaveDiagramLayoutPayload {
 export interface SaveDiagramLayoutResult {
   baseline_layout_dirty: boolean;
   layout_json: string;
+}
+
+export interface SavedAgentChoice {
+  client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
+  model?: string;
+  program: string;
+  thinking?: string;
+  yolo?: boolean;
 }
 
 export interface SendTeamMessagePayload {
@@ -983,6 +1037,35 @@ export interface ServiceFilesWithoutOwner {
 
 export interface ServiceImportCheckFailure {
   message: string;
+}
+
+export interface ServiceImportFile {
+  commit: string;
+  content: ({ "type": "source"; "value": CheckedSource } | { "type": "omitted"; "value": "non_text" | "too_large" });
+  findings: ServiceImportFinding[];
+  op_id: string;
+  path: string;
+}
+
+export interface ServiceImportFileGroup {
+  category: "other_service" | "shared_package" | "direct_pulse" | "outside_service" | "ignored_source" | "client_files";
+  files: string[];
+  policy: string;
+  total: number;
+}
+
+export interface ServiceImportFilePage {
+  commit: string;
+  groups: ServiceImportFileGroup[];
+  next_cursor?: string;
+  op_id: string;
+}
+
+export interface ServiceImportFinding {
+  category: "other_service" | "shared_package" | "direct_pulse" | "outside_service" | "ignored_source" | "client_files";
+  message: string;
+  policy: string;
+  refusal: ({ "type": "import"; "value": RefusedImport } | { "type": "whole_file"; "value": RefusedFile });
 }
 
 export interface ServiceImportGroup {
@@ -1042,7 +1125,8 @@ export interface SetParallelBuilderLimitRequestBody {
 }
 
 export interface SetTeamAgentChoiceRequestBody {
-  choice: RoleAgentChoice;
+  choice: RoleAgentModel;
+  unattended?: boolean;
 }
 
 export type SeveralRecipients = Record<string, never>;
@@ -1072,12 +1156,12 @@ export interface SkepticRecheck {
 }
 
 export interface StartRepositoryBriefRequestBody {
-  architect_choice?: RoleAgentChoice;
+  architect_choice?: RoleAgentModel;
   attachments: TeamMessageAttachment[];
   brief: string;
   commit: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
-  skeptic_choice?: RoleAgentChoice;
+  skeptic_choice?: RoleAgentModel;
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
   submission_key: string;
 }
@@ -1570,10 +1654,10 @@ export interface StudioWireResponse {
 }
 
 export interface SubmitBriefRequestBody {
-  architect_choice?: RoleAgentChoice;
+  architect_choice?: RoleAgentModel;
   attachments: TeamMessageAttachment[];
   brief: string;
-  skeptic_choice?: RoleAgentChoice;
+  skeptic_choice?: RoleAgentModel;
   submission_key: string;
 }
 
@@ -1677,7 +1761,7 @@ export interface TeamSnapshot {
   max_parallel_builders: number;
   recent_messages: TeamMessage[];
   roles: TeamRoleState[];
-  saved_choices: Record<string, RoleAgentChoice>;
+  saved_choices: Record<string, SavedAgentChoice>;
   team: string;
 }
 
@@ -2098,6 +2182,24 @@ export interface GetBaselineTestFailuresRequest {
   "cursor"?: string;
 }
 
+export interface GetBaselineTestSourceRequest {
+  "package": string;
+  "test": string;
+  "op_id": string;
+}
+
+export interface ListServiceImportFilesRequest {
+  "op_id": string;
+  "commit": string;
+  "cursor"?: string;
+}
+
+export interface GetServiceImportFileRequest {
+  "op_id": string;
+  "commit": string;
+  "path": string;
+}
+
 export type StartRepositoryBriefRequest = StartRepositoryBriefRequestBody;
 
 export type StartSavedRepositoryBriefRequest = StartSavedRepositoryBriefRequestBody & { "change_id": string };
@@ -2133,6 +2235,12 @@ export interface DiscardTestRepairRequest {
 
 export interface GetTestRepairDiffRequest {
   "cursor"?: string;
+  "repair_id": string;
+}
+
+export interface GetTestRepairFileRequest {
+  "candidate_commit": string;
+  "path": string;
   "repair_id": string;
 }
 
@@ -2325,6 +2433,9 @@ export interface Operations {
   get_workspace: { request: GetWorkspaceRequest; result: WorkspaceOverview; failure: ServerError };
   run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
   get_baseline_test_failures: { request: GetBaselineTestFailuresRequest; result: BaselineTestFailurePage; failure: ServerError };
+  get_baseline_test_source: { request: GetBaselineTestSourceRequest; result: BaselineTestSource; failure: ServerError };
+  list_service_import_files: { request: ListServiceImportFilesRequest; result: ServiceImportFilePage; failure: ServerError };
+  get_service_import_file: { request: GetServiceImportFileRequest; result: ServiceImportFile; failure: ServerError };
   start_repository_brief: { request: StartRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   start_saved_repository_brief: { request: StartSavedRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   skip_legacy_cleanup: { request: SkipLegacyCleanupRequest; result: RepositoryMigration; failure: ServerError };
@@ -2337,6 +2448,7 @@ export interface Operations {
   approve_test_repair: { request: ApproveTestRepairRequest; result: TestRepair; failure: ServerError };
   discard_test_repair: { request: DiscardTestRepairRequest; result: TestRepair; failure: ServerError };
   get_test_repair_diff: { request: GetTestRepairDiffRequest; result: RepairDiffPage; failure: ServerError };
+  get_test_repair_file: { request: GetTestRepairFileRequest; result: RepairFileComparison; failure: ServerError };
   wait_for_changes: { request: WaitForChangesRequest; result: ChangeListVersion; failure: ServerError };
   submit_brief: { request: SubmitBriefRequest; result: SubmittedBrief; failure: ServerError };
   recover_brief_submission: { request: RecoverBriefSubmissionRequest; result: BriefSubmissionRecord; failure: ServerError };
@@ -2477,6 +2589,34 @@ function encodeGetBaselineTestFailures(request: GetBaselineTestFailuresRequest):
   return { path: "/workspace/adoption/baseline/" + encodeURIComponent(String(request.op_id)) + "/failures" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
+function encodeGetBaselineTestSource(request: GetBaselineTestSourceRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("package", String(request.package));
+  query.set("test", String(request.test));
+  const search = query.toString();
+  return { path: "/workspace/adoption/baseline/" + encodeURIComponent(String(request.op_id)) + "/test-source" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeListServiceImportFiles(request: ListServiceImportFilesRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("op_id", String(request.op_id));
+  query.set("commit", String(request.commit));
+  if (request.cursor !== undefined) {
+    query.set("cursor", String(request.cursor));
+  }
+  const search = query.toString();
+  return { path: "/workspace/adoption/service-imports/files" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetServiceImportFile(request: GetServiceImportFileRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("op_id", String(request.op_id));
+  query.set("commit", String(request.commit));
+  query.set("path", String(request.path));
+  const search = query.toString();
+  return { path: "/workspace/adoption/service-imports/file" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
 function encodeStartRepositoryBrief(request: StartRepositoryBriefRequest): EncodedRequest {
   return { path: "/workspace/adoption/briefs", body: JSON.stringify(request) };
 }
@@ -2536,6 +2676,14 @@ function encodeGetTestRepairDiff(request: GetTestRepairDiffRequest): EncodedRequ
   }
   const search = query.toString();
   return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/diff" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetTestRepairFile(request: GetTestRepairFileRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("candidate_commit", String(request.candidate_commit));
+  query.set("path", String(request.path));
+  const search = query.toString();
+  return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/file" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeWaitForChanges(request: WaitForChangesRequest): EncodedRequest {
@@ -2868,6 +3016,18 @@ function decodeGetBaselineTestFailuresFailure(_status: number, value: unknown): 
   return isServerError(value);
 }
 
+function decodeGetBaselineTestSourceFailure(_status: number, value: unknown): value is Operations["get_baseline_test_source"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeListServiceImportFilesFailure(_status: number, value: unknown): value is Operations["list_service_import_files"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetServiceImportFileFailure(_status: number, value: unknown): value is Operations["get_service_import_file"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeStartRepositoryBriefFailure(_status: number, value: unknown): value is Operations["start_repository_brief"]["failure"] {
   return isServerError(value);
 }
@@ -2913,6 +3073,10 @@ function decodeDiscardTestRepairFailure(_status: number, value: unknown): value 
 }
 
 function decodeGetTestRepairDiffFailure(_status: number, value: unknown): value is Operations["get_test_repair_diff"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetTestRepairFileFailure(_status: number, value: unknown): value is Operations["get_test_repair_file"]["failure"] {
   return isServerError(value);
 }
 
@@ -3171,6 +3335,9 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
   run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
   get_baseline_test_failures: { method: "GET", success: 200, encode: encodeGetBaselineTestFailures, decode: isBaselineTestFailurePage, decodeFailure: decodeGetBaselineTestFailuresFailure },
+  get_baseline_test_source: { method: "GET", success: 200, encode: encodeGetBaselineTestSource, decode: isBaselineTestSource, decodeFailure: decodeGetBaselineTestSourceFailure },
+  list_service_import_files: { method: "GET", success: 200, encode: encodeListServiceImportFiles, decode: isServiceImportFilePage, decodeFailure: decodeListServiceImportFilesFailure },
+  get_service_import_file: { method: "GET", success: 200, encode: encodeGetServiceImportFile, decode: isServiceImportFile, decodeFailure: decodeGetServiceImportFileFailure },
   start_repository_brief: { method: "POST", success: 202, encode: encodeStartRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartRepositoryBriefFailure },
   start_saved_repository_brief: { method: "POST", success: 202, encode: encodeStartSavedRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartSavedRepositoryBriefFailure },
   skip_legacy_cleanup: { method: "POST", success: 200, encode: encodeSkipLegacyCleanup, decode: isRepositoryMigration, decodeFailure: decodeSkipLegacyCleanupFailure },
@@ -3183,6 +3350,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   approve_test_repair: { method: "POST", success: 200, encode: encodeApproveTestRepair, decode: isTestRepair, decodeFailure: decodeApproveTestRepairFailure },
   discard_test_repair: { method: "POST", success: 200, encode: encodeDiscardTestRepair, decode: isTestRepair, decodeFailure: decodeDiscardTestRepairFailure },
   get_test_repair_diff: { method: "GET", success: 200, encode: encodeGetTestRepairDiff, decode: isRepairDiffPage, decodeFailure: decodeGetTestRepairDiffFailure },
+  get_test_repair_file: { method: "GET", success: 200, encode: encodeGetTestRepairFile, decode: isRepairFileComparison, decodeFailure: decodeGetTestRepairFileFailure },
   wait_for_changes: { method: "GET", success: 200, encode: encodeWaitForChanges, decode: isChangeListVersion, decodeFailure: decodeWaitForChangesFailure },
   submit_brief: { method: "POST", success: 201, encode: encodeSubmitBrief, decode: isSubmittedBrief, decodeFailure: decodeSubmitBriefFailure },
   recover_brief_submission: { method: "GET", success: 200, encode: encodeRecoverBriefSubmission, decode: isBriefSubmissionRecord, decodeFailure: decodeRecoverBriefSubmissionFailure },
@@ -3318,7 +3486,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "choices": {
                 "type": "object",
                 "additionalProperties": {
-                  "$ref": "#/$defs/RoleAgentChoice"
+                  "$ref": "#/$defs/RoleAgentModel"
                 }
               },
               "kind": {
@@ -3753,6 +3921,28 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "BaselineSourceLocation": {
+    "type": "object",
+    "required": [
+      "line",
+      "kind"
+    ],
+    "properties": {
+      "kind": {
+        "type": "string",
+        "enum": [
+          "reported_failure",
+          "test_declaration",
+          "both"
+        ]
+      },
+      "line": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false
+  },
   "BaselineTestFailure": {
     "type": "object",
     "required": [
@@ -3802,6 +3992,48 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "op_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BaselineTestSource": {
+    "type": "object",
+    "required": [
+      "commit",
+      "files"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "files": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BaselineTestSourceFile"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "BaselineTestSourceFile": {
+    "type": "object",
+    "required": [
+      "path",
+      "text",
+      "locations"
+    ],
+    "properties": {
+      "locations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BaselineSourceLocation"
+        }
+      },
+      "path": {
+        "type": "string"
+      },
+      "text": {
         "type": "string"
       }
     },
@@ -5204,6 +5436,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "next_cursor": {
         "type": "string"
+      },
+      "text": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "CheckedSource": {
+    "type": "object",
+    "required": [
+      "text",
+      "refused_lines"
+    ],
+    "properties": {
+      "refused_lines": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 1
+        }
       },
       "text": {
         "type": "string"
@@ -8220,6 +8472,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RefusedFile": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "RefusedImport": {
+    "type": "object",
+    "required": [
+      "imported"
+    ],
+    "properties": {
+      "imported": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "RepairApprovalAvailable": {
     "type": "object",
     "additionalProperties": false
@@ -8403,6 +8671,120 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         ]
       },
       "path": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepairFileComparison": {
+    "type": "object",
+    "required": [
+      "repair_id",
+      "base_commit",
+      "candidate_commit",
+      "before_kind",
+      "after_kind",
+      "content",
+      "path",
+      "change",
+      "category"
+    ],
+    "properties": {
+      "after_kind": {
+        "type": "string",
+        "enum": [
+          "absent",
+          "regular",
+          "executable",
+          "symlink",
+          "submodule"
+        ]
+      },
+      "base_commit": {
+        "type": "string"
+      },
+      "before_kind": {
+        "type": "string",
+        "enum": [
+          "absent",
+          "regular",
+          "executable",
+          "symlink",
+          "submodule"
+        ]
+      },
+      "candidate_commit": {
+        "type": "string"
+      },
+      "category": {
+        "type": "string",
+        "enum": [
+          "production",
+          "test",
+          "manifest"
+        ]
+      },
+      "change": {
+        "type": "string",
+        "enum": [
+          "added",
+          "modified",
+          "deleted"
+        ]
+      },
+      "content": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "patch"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omitted"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "metadata_only",
+                  "non_text",
+                  "too_large",
+                  "timed_out"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "path": {
+        "type": "string"
+      },
+      "repair_id": {
         "type": "string"
       }
     },
@@ -8761,9 +9143,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "RoleAgentChoice": {
     "type": "object",
     "required": [
+      "yolo",
       "client",
-      "program",
-      "yolo"
+      "program"
     ],
     "properties": {
       "client": {
@@ -8787,6 +9169,35 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "yolo": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RoleAgentModel": {
+    "type": "object",
+    "required": [
+      "client",
+      "program"
+    ],
+    "properties": {
+      "client": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "cursor",
+          "opencode"
+        ]
+      },
+      "model": {
+        "type": "string"
+      },
+      "program": {
+        "type": "string"
+      },
+      "thinking": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -8834,6 +9245,38 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "layout_json": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "SavedAgentChoice": {
+    "type": "object",
+    "required": [
+      "client",
+      "program"
+    ],
+    "properties": {
+      "client": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "cursor",
+          "opencode"
+        ]
+      },
+      "model": {
+        "type": "string"
+      },
+      "program": {
+        "type": "string"
+      },
+      "thinking": {
+        "type": "string"
+      },
+      "yolo": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -9034,6 +9477,215 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "message": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceImportFile": {
+    "type": "object",
+    "required": [
+      "op_id",
+      "commit",
+      "path",
+      "findings",
+      "content"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "content": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "source"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/CheckedSource"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omitted"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "non_text",
+                  "too_large"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "findings": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ServiceImportFinding"
+        }
+      },
+      "op_id": {
+        "type": "string"
+      },
+      "path": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceImportFileGroup": {
+    "type": "object",
+    "required": [
+      "category",
+      "policy",
+      "total",
+      "files"
+    ],
+    "properties": {
+      "category": {
+        "type": "string",
+        "enum": [
+          "other_service",
+          "shared_package",
+          "direct_pulse",
+          "outside_service",
+          "ignored_source",
+          "client_files"
+        ]
+      },
+      "files": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "policy": {
+        "type": "string"
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceImportFilePage": {
+    "type": "object",
+    "required": [
+      "op_id",
+      "commit",
+      "groups"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "groups": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ServiceImportFileGroup"
+        }
+      },
+      "next_cursor": {
+        "type": "string"
+      },
+      "op_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceImportFinding": {
+    "type": "object",
+    "required": [
+      "category",
+      "policy",
+      "message",
+      "refusal"
+    ],
+    "properties": {
+      "category": {
+        "type": "string",
+        "enum": [
+          "other_service",
+          "shared_package",
+          "direct_pulse",
+          "outside_service",
+          "ignored_source",
+          "client_files"
+        ]
+      },
+      "message": {
+        "type": "string"
+      },
+      "policy": {
+        "type": "string"
+      },
+      "refusal": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "import"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RefusedImport"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "whole_file"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RefusedFile"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -9441,7 +10093,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
+      },
+      "unattended": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -9555,7 +10210,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "architect_choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
       },
       "attachments": {
         "type": "array",
@@ -9613,7 +10268,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         ]
       },
       "skeptic_choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
       },
       "strategy": {
         "type": "string",
@@ -11949,7 +12604,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "architect_choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
       },
       "attachments": {
         "type": "array",
@@ -11961,7 +12616,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "skeptic_choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
       },
       "submission_key": {
         "type": "string",
@@ -12505,7 +13160,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "saved_choices": {
         "type": "object",
         "additionalProperties": {
-          "$ref": "#/$defs/RoleAgentChoice"
+          "$ref": "#/$defs/SavedAgentChoice"
         }
       },
       "team": {
@@ -15534,6 +16189,11 @@ export function isBaselineTestFailurePage(value: unknown): value is BaselineTest
   return matchesSchema(value, { $ref: "#/$defs/BaselineTestFailurePage" });
 }
 
+// isBaselineTestSource validates a parsed answer against the generated BaselineTestSource schema.
+export function isBaselineTestSource(value: unknown): value is BaselineTestSource {
+  return matchesSchema(value, { $ref: "#/$defs/BaselineTestSource" });
+}
+
 // isBriefSubmissionRecord validates a parsed answer against the generated BriefSubmissionRecord schema.
 export function isBriefSubmissionRecord(value: unknown): value is BriefSubmissionRecord {
   return matchesSchema(value, { $ref: "#/$defs/BriefSubmissionRecord" });
@@ -15639,6 +16299,11 @@ export function isRepairDiffPage(value: unknown): value is RepairDiffPage {
   return matchesSchema(value, { $ref: "#/$defs/RepairDiffPage" });
 }
 
+// isRepairFileComparison validates a parsed answer against the generated RepairFileComparison schema.
+export function isRepairFileComparison(value: unknown): value is RepairFileComparison {
+  return matchesSchema(value, { $ref: "#/$defs/RepairFileComparison" });
+}
+
 // isRepositoryMigration validates a parsed answer against the generated RepositoryMigration schema.
 export function isRepositoryMigration(value: unknown): value is RepositoryMigration {
   return matchesSchema(value, { $ref: "#/$defs/RepositoryMigration" });
@@ -15657,6 +16322,16 @@ export function isSaveDiagramLayoutResult(value: unknown): value is SaveDiagramL
 // isServerError validates a parsed answer against the generated ServerError schema.
 export function isServerError(value: unknown): value is ServerError {
   return matchesSchema(value, { $ref: "#/$defs/ServerError" });
+}
+
+// isServiceImportFile validates a parsed answer against the generated ServiceImportFile schema.
+export function isServiceImportFile(value: unknown): value is ServiceImportFile {
+  return matchesSchema(value, { $ref: "#/$defs/ServiceImportFile" });
+}
+
+// isServiceImportFilePage validates a parsed answer against the generated ServiceImportFilePage schema.
+export function isServiceImportFilePage(value: unknown): value is ServiceImportFilePage {
+  return matchesSchema(value, { $ref: "#/$defs/ServiceImportFilePage" });
 }
 
 // isServiceStartupReview validates a parsed answer against the generated ServiceStartupReview schema.

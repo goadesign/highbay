@@ -6212,7 +6212,7 @@ paths:
             tags:
                 - highbay
             summary: set_team_agent_choice highbay
-            description: Save the coding client, model, and effort for a role's next launch. A currently running role keeps its terminal and settings.
+            description: Save the role's client, model and effort, or explicitly edit permissions for its selected executable. A currently running role keeps its terminal and settings.
             operationId: highbay#set_team_agent_choice
             parameters:
                 - name: role
@@ -6245,6 +6245,18 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The role''s saved executable changed before the permission edit was applied.'
+                    schema:
+                        $ref: '#/definitions/HighbaySetTeamAgentChoiceConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
                             temporary: false
                             timeout: false
                 "422":
@@ -7004,6 +7016,78 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /workspace/adoption/baseline/{op_id}/test-source:
+        get:
+            tags:
+                - highbay
+            summary: get_baseline_test_source highbay
+            description: Open the reported failure location and outer test declaration for one named failure from the original starting check. Only uniquely located text from the tested commit is returned. This read never starts tests or reads a working copy.
+            operationId: highbay#get_baseline_test_source
+            parameters:
+                - name: package
+                  in: query
+                  description: Exact Go package from an entry returned by get_baseline_test_failures.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: test
+                  in: query
+                  description: Exact failed test name from that entry, including any subtest.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: op_id
+                  in: path
+                  description: Operation ID from the selected starting check.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/BaselineTestSource'
+                        required:
+                            - commit
+                            - files
+                "403":
+                    description: 'forbidden: Only the project owner may open starting-test source.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBaselineTestSourceForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The starting check or the selected failure is no longer available.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBaselineTestSourceNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the checked commit.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBaselineTestSourceUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /workspace/adoption/briefs:
         post:
             tags:
@@ -7408,7 +7492,7 @@ paths:
             parameters:
                 - name: cursor
                   in: query
-                  description: Continuation from the previous page of that candidate.
+                  description: Continuation from the previous page of the diff saved by the same check.
                   required: false
                   type: string
                   maxLength: 512
@@ -7451,7 +7535,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The cursor belongs to an earlier candidate or is invalid.'
+                    description: 'unprocessable: The cursor is invalid or belongs to an earlier check. Open the diff again.'
                     schema:
                         $ref: '#/definitions/HighbayGetLegacyCleanupDiffUnprocessableResponseBody'
                     examples:
@@ -7975,7 +8059,7 @@ paths:
             tags:
                 - highbay
             summary: get_test_repair_diff highbay
-            description: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair and commit so a page from a replaced candidate is refused.
+            description: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair, commit and check that captured the diff.
             operationId: highbay#get_test_repair_diff
             parameters:
                 - name: cursor
@@ -8023,7 +8107,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The cursor is invalid or belongs to an earlier candidate. Open the diff again.'
+                    description: 'unprocessable: The cursor is invalid or belongs to an earlier check. Open the diff again.'
                     schema:
                         $ref: '#/definitions/HighbayGetTestRepairDiffUnprocessableResponseBody'
                     examples:
@@ -8109,6 +8193,305 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: conflict
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/repairs/{repair_id}/file:
+        get:
+            tags:
+                - highbay
+            summary: get_test_repair_file highbay
+            description: Open one changed file from the exact repair the project owner is reviewing. Highbay compares the recorded commits and returns text hunks when the file fits the inline limit.
+            operationId: highbay#get_test_repair_file
+            parameters:
+                - name: candidate_commit
+                  in: query
+                  description: Full Git commit ID of the inspected or tested snapshot.
+                  required: true
+                  type: string
+                  pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                - name: path
+                  in: query
+                  description: Exact module-relative path from the repair's changed files.
+                  required: true
+                  type: string
+                  maxLength: 4096
+                  minLength: 1
+                - name: repair_id
+                  in: path
+                  description: Server-issued identifier for one baseline test repair.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/RepairFileComparison'
+                        required:
+                            - repair_id
+                            - base_commit
+                            - candidate_commit
+                            - before_kind
+                            - after_kind
+                            - content
+                            - path
+                            - change
+                            - category
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetTestRepairFileForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The project owner has no active review of this repair or the path is outside its changed files.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetTestRepairFileNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The reviewed candidate or file changed. Open the current repair review again.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetTestRepairFileConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The path is not a valid module-relative file path.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetTestRepairFileUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The recorded repository or file versions could not be read. Open the saved diff when available.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetTestRepairFileUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/service-imports/file:
+        get:
+            tags:
+                - highbay
+            summary: get_service_import_file highbay
+            description: Open one file named by the current baseline check's service source findings. Highbay reads it from the commit that check tested and returns its findings with the text when it fits the inline limit.
+            operationId: highbay#get_service_import_file
+            parameters:
+                - name: op_id
+                  in: query
+                  description: The baseline check the owner is reviewing, from the workspace's adoption baseline.
+                  required: true
+                  type: string
+                - name: commit
+                  in: query
+                  description: Full Git commit ID of the inspected or tested snapshot.
+                  required: true
+                  type: string
+                  pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                - name: path
+                  in: query
+                  description: Exact module-relative path from list_service_import_files.
+                  required: true
+                  type: string
+                  maxLength: 4096
+                  minLength: 1
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/ServiceImportFile'
+                        required:
+                            - op_id
+                            - commit
+                            - path
+                            - findings
+                            - content
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetServiceImportFileForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The workspace has no passing baseline check with service source findings, or none of its findings names this path.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetServiceImportFileNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: A different baseline check replaced the one under review. Open the current review again.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetServiceImportFileConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The path is not a valid module-relative file path.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetServiceImportFileUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The file could not be read from the checked commit.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetServiceImportFileUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/service-imports/files:
+        get:
+            tags:
+                - highbay
+            summary: list_service_import_files highbay
+            description: List the files that the service source findings of the current passing baseline check name, grouped by rule family, one bounded page at a time. The project owner opens one with get_service_import_file.
+            operationId: highbay#list_service_import_files
+            parameters:
+                - name: op_id
+                  in: query
+                  description: The baseline check the owner is reviewing, from the workspace's adoption baseline.
+                  required: true
+                  type: string
+                - name: commit
+                  in: query
+                  description: Full Git commit ID of the inspected or tested snapshot.
+                  required: true
+                  type: string
+                  pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                - name: cursor
+                  in: query
+                  description: Next cursor from an earlier page of the same check. Omit for the first page.
+                  required: false
+                  type: string
+                  maxLength: 512
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/ServiceImportFilePage'
+                        required:
+                            - op_id
+                            - commit
+                            - groups
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayListServiceImportFilesForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The workspace has no passing baseline check with service source findings.'
+                    schema:
+                        $ref: '#/definitions/HighbayListServiceImportFilesNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: A different baseline check replaced the one under review. Open the current review again.'
+                    schema:
+                        $ref: '#/definitions/HighbayListServiceImportFilesConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The cursor is invalid or belongs to another check.'
+                    schema:
+                        $ref: '#/definitions/HighbayListServiceImportFilesUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The check''s saved findings could not be read.'
+                    schema:
+                        $ref: '#/definitions/HighbayListServiceImportFilesUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -9961,6 +10344,31 @@ definitions:
             - commit
             - module_path
             - state
+    BaselineSourceLocation:
+        title: BaselineSourceLocation
+        type: object
+        properties:
+            kind:
+                type: string
+                description: How Highbay found this line for the selected test.
+                example: test_declaration
+                enum:
+                    - reported_failure
+                    - test_declaration
+                    - both
+            line:
+                type: integer
+                description: One-based physical line in the file returned with this location.
+                example: 7656943127914860796
+                format: int64
+                minimum: 1
+        description: One physical line in a file from the original check, showing the reported failure, the test declaration, or both when they share a line.
+        example:
+            kind: test_declaration
+            line: 7656943127914860796
+        required:
+            - line
+            - kind
     BaselineTestFailure:
         title: BaselineTestFailure
         type: object
@@ -10054,6 +10462,72 @@ definitions:
             - commit
             - capture
             - failures
+    BaselineTestSource:
+        title: BaselineTestSource
+        type: object
+        properties:
+            commit:
+                type: string
+                description: The commit the starting check read.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            files:
+                type: array
+                items:
+                    $ref: '#/definitions/BaselineTestSourceFile'
+                description: Files in that commit with a supported location, starting with the reported failure when available.
+                example:
+                    - locations:
+                        - kind: test_declaration
+                          line: 7656943127914860796
+                      path: Et pariatur odit praesentium laboriosam.
+                      text: Iusto explicabo et et praesentium et cumque.
+                maxItems: 2
+        description: Source resolved for the selected failed test in the original baseline. An empty file list leaves the saved output as the evidence.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            files:
+                - locations:
+                    - kind: test_declaration
+                      line: 7656943127914860796
+                  path: Et pariatur odit praesentium laboriosam.
+                  text: Iusto explicabo et et praesentium et cumque.
+        required:
+            - commit
+            - files
+    BaselineTestSourceFile:
+        title: BaselineTestSourceFile
+        type: object
+        properties:
+            locations:
+                type: array
+                items:
+                    $ref: '#/definitions/BaselineSourceLocation'
+                description: Verified physical lines to mark in this file.
+                example:
+                    - kind: test_declaration
+                      line: 7656943127914860796
+                minItems: 1
+                maxItems: 2
+            path:
+                type: string
+                description: Path of the file relative to the module that the baseline checked.
+                example: Et pariatur odit praesentium laboriosam.
+            text:
+                type: string
+                description: Exact UTF-8 contents of the file at the tested commit.
+                example: Iusto explicabo et et praesentium et cumque.
+        description: Original committed source with the reported failure and test declaration lines that could be resolved in this file.
+        example:
+            locations:
+                - kind: test_declaration
+                  line: 7656943127914860796
+            path: Et pariatur odit praesentium laboriosam.
+            text: Iusto explicabo et et praesentium et cumque.
+        required:
+            - path
+            - text
+            - locations
     BegunChange:
         title: BegunChange
         type: object
@@ -16508,6 +16982,38 @@ definitions:
         required:
             - op_id
             - outcome
+    CheckedSource:
+        title: CheckedSource
+        type: object
+        properties:
+            refused_lines:
+                type: array
+                items:
+                    type: integer
+                    example: 4248997233183082121
+                    format: int64
+                    minimum: 1
+                description: 1-based physical lines that hold a refused import, ascending. Line directives in the file do not change them. Empty when every finding refuses the whole file.
+                example:
+                    - 4248997233183082121
+                    - 3163441863376974664
+                    - 1563989210567315005
+                    - 4684283466854686982
+            text:
+                type: string
+                description: The file's text, byte for byte.
+                example: Illo necessitatibus aspernatur nihil.
+        description: The complete text of the file at the checked commit.
+        example:
+            refused_lines:
+                - 4248997233183082121
+                - 3163441863376974664
+                - 1563989210567315005
+                - 4684283466854686982
+            text: Illo necessitatibus aspernatur nihil.
+        required:
+            - text
+            - refused_lines
     ChooseService:
         title: ChooseService
         type: object
@@ -19695,16 +20201,15 @@ definitions:
                       properties:
                         choices:
                             type: object
-                            description: Worker choices for the new build. Omit to use saved preferences.
+                            description: Worker executable, model, and effort for the new build. Omit to use saved preferences.
                             example:
                                 test_writer:
                                     client: antigravity
-                                    model: Et voluptates occaecati consequatur eos.
-                                    program: f
-                                    thinking: Sapiente vero ut impedit.
-                                    yolo: true
+                                    model: Fugiat occaecati repudiandae aut.
+                                    program: nh3
+                                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
                             additionalProperties:
-                                $ref: '#/definitions/RoleAgentChoice'
+                                $ref: '#/definitions/RoleAgentModel'
                         kind:
                             type: string
                             enum:
@@ -25982,6 +26487,135 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayGetBaselineTestSourceForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetBaselineTestSourceNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetBaselineTestSourceUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayGetBriefForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -26940,6 +27574,221 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayGetServiceImportFileConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetServiceImportFileForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetServiceImportFileNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetServiceImportFileUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetServiceImportFileUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayGetSkepticAssignmentForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -27800,6 +28649,221 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayGetTestRepairFileConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetTestRepairFileForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetTestRepairFileNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetTestRepairFileUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetTestRepairFileUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayGetTestWriterAssignmentForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -28438,6 +29502,221 @@ definitions:
             name: bad_request
             temporary: false
             timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListServiceImportFilesConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListServiceImportFilesForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListServiceImportFilesNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListServiceImportFilesUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListServiceImportFilesUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
         required:
             - name
             - id
@@ -34723,6 +36002,49 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbaySetTeamAgentChoiceConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbaySetTeamAgentChoiceForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -34771,14 +36093,18 @@ definitions:
         type: object
         properties:
             choice:
-                $ref: '#/definitions/RoleAgentChoice'
+                $ref: '#/definitions/RoleAgentModel'
+            unattended:
+                type: boolean
+                description: Explicit permission edit in Models. Omit when changing the executable, model, or effort only.
+                example: true
         example:
             choice:
                 client: antigravity
-                model: Et voluptates occaecati consequatur eos.
-                program: f
-                thinking: Sapiente vero ut impedit.
-                yolo: true
+                model: Fugiat occaecati repudiandae aut.
+                program: nh3
+                thinking: Consequatur rerum corporis excepturi vero placeat autem.
+            unattended: true
         required:
             - choice
     HighbaySetTeamAgentChoiceTeamUnavailableResponseBody:
@@ -35818,7 +37144,7 @@ definitions:
         type: object
         properties:
             architect_choice:
-                $ref: '#/definitions/RoleAgentChoice'
+                $ref: '#/definitions/RoleAgentModel'
             attachments:
                 type: array
                 items:
@@ -35876,7 +37202,7 @@ definitions:
                         - type
                         - value
             skeptic_choice:
-                $ref: '#/definitions/RoleAgentChoice'
+                $ref: '#/definitions/RoleAgentModel'
             strategy:
                 type: string
                 description: For review_service_imports choose leave_as_is, or migrate_first when service_imports.migration is available. Omit after review of this commit. Without a review choose adopt_with_request or migrate_first outside Golden Path and omit for Golden Path.
@@ -35893,10 +37219,9 @@ definitions:
         example:
             architect_choice:
                 client: antigravity
-                model: Et voluptates occaecati consequatur eos.
-                program: f
-                thinking: Sapiente vero ut impedit.
-                yolo: true
+                model: Fugiat occaecati repudiandae aut.
+                program: nh3
+                thinking: Consequatur rerum corporis excepturi vero placeat autem.
             attachments:
                 - data: djZ4
                   media_type: xj9
@@ -35915,10 +37240,9 @@ definitions:
                     package_dir: lp
             skeptic_choice:
                 client: antigravity
-                model: Et voluptates occaecati consequatur eos.
-                program: f
-                thinking: Sapiente vero ut impedit.
-                yolo: true
+                model: Fugiat occaecati repudiandae aut.
+                program: nh3
+                thinking: Consequatur rerum corporis excepturi vero placeat autem.
             strategy: leave_as_is
             submission_key: 9d1554a7-9e90-4e08-a025-0b45b3ad8f4e
         required:
@@ -37155,7 +38479,7 @@ definitions:
         type: object
         properties:
             architect_choice:
-                $ref: '#/definitions/RoleAgentChoice'
+                $ref: '#/definitions/RoleAgentModel'
             attachments:
                 type: array
                 items:
@@ -37178,7 +38502,7 @@ definitions:
                 example: "\U000201A1"
                 pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
             skeptic_choice:
-                $ref: '#/definitions/RoleAgentChoice'
+                $ref: '#/definitions/RoleAgentModel'
             submission_key:
                 type: string
                 description: Browser-generated UUID kept with the draft until the save is confirmed.
@@ -37187,10 +38511,9 @@ definitions:
         example:
             architect_choice:
                 client: antigravity
-                model: Et voluptates occaecati consequatur eos.
-                program: f
-                thinking: Sapiente vero ut impedit.
-                yolo: true
+                model: Fugiat occaecati repudiandae aut.
+                program: nh3
+                thinking: Consequatur rerum corporis excepturi vero placeat autem.
             attachments:
                 - data: djZ4
                   media_type: xj9
@@ -37204,10 +38527,9 @@ definitions:
             brief: "\U000201A1"
             skeptic_choice:
                 client: antigravity
-                model: Et voluptates occaecati consequatur eos.
-                program: f
-                thinking: Sapiente vero ut impedit.
-                yolo: true
+                model: Fugiat occaecati repudiandae aut.
+                program: nh3
+                thinking: Consequatur rerum corporis excepturi vero placeat autem.
             submission_key: 067ac0bd-9e5d-4f72-9345-3f54531dfad9
         required:
             - submission_key
@@ -45466,6 +46788,24 @@ definitions:
             - answer
             - source
             - summary
+    RefusedFile:
+        title: RefusedFile
+        type: object
+        description: The rule refuses the file's location or layout, so no single line is at fault.
+        example: {}
+    RefusedImport:
+        title: RefusedImport
+        type: object
+        properties:
+            imported:
+                type: string
+                description: The refused import path.
+                example: Commodi amet aut recusandae unde illum error.
+        description: The rule refuses one import of the file.
+        example:
+            imported: Commodi amet aut recusandae unde illum error.
+        required:
+            - imported
     RepairApprovalAvailable:
         title: RepairApprovalAvailable
         type: object
@@ -45763,7 +47103,7 @@ definitions:
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             next_cursor:
                 type: string
-                description: Cursor for the next page of this same candidate's diff.
+                description: Cursor for the next page of the diff captured by this same check.
                 example: Quae sit commodi earum sit ut reprehenderit.
             text:
                 type: string
@@ -45845,6 +47185,123 @@ definitions:
             change: added
             path: 8xa
         required:
+            - path
+            - change
+            - category
+    RepairFileComparison:
+        title: RepairFileComparison
+        type: object
+        properties:
+            after_kind:
+                type: string
+                description: The leaf at this path in the reviewed revision.
+                example: regular
+                enum:
+                    - absent
+                    - regular
+                    - executable
+                    - symlink
+                    - submodule
+            base_commit:
+                type: string
+                description: The starting revision of this repair.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            before_kind:
+                type: string
+                description: The leaf at this path in the starting revision.
+                example: regular
+                enum:
+                    - absent
+                    - regular
+                    - executable
+                    - symlink
+                    - submodule
+            candidate_commit:
+                type: string
+                description: The reviewed revision of this repair.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            category:
+                type: string
+                description: Whether the changed path is production, a Go test or fixture, or a dependency manifest.
+                example: test
+                enum:
+                    - production
+                    - test
+                    - manifest
+            change:
+                type: string
+                description: How this path differs from the starting commit.
+                example: deleted
+                enum:
+                    - added
+                    - modified
+                    - deleted
+            content:
+                type: object
+                description: Inline text hunks or the reason the comparison contains only metadata.
+                example:
+                    type: omitted
+                    value: too_large
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - patch
+                        value:
+                            type: string
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - omitted
+                        value:
+                            type: string
+                            enum:
+                                - metadata_only
+                                - non_text
+                                - too_large
+                                - timed_out
+                      required:
+                        - type
+                        - value
+            path:
+                type: string
+                description: Module-relative path of the changed file.
+                example: 5ap
+                minLength: 1
+            repair_id:
+                type: string
+                description: The repair whose file was requested.
+                example: 7704542efcce2b9fb23190347d0a500a
+                pattern: ^[0-9a-f]{32}$
+        description: The change to one checked repair file between its starting and candidate commits.
+        example:
+            after_kind: regular
+            base_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            before_kind: regular
+            candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            category: test
+            change: deleted
+            content:
+                type: omitted
+                value: too_large
+            path: 5ap
+            repair_id: 7704542efcce2b9fb23190347d0a500a
+        required:
+            - repair_id
+            - base_commit
+            - candidate_commit
+            - before_kind
+            - after_kind
+            - content
             - path
             - change
             - category
@@ -46950,7 +48407,7 @@ definitions:
                 type: boolean
                 description: Whether to enable this client's advertised unattended permission mode.
                 example: true
-        description: Selected coding-agent CLI executable, optional model/reasoning settings, and unattended permission switch for one project role.
+        description: Selected coding-agent CLI executable, optional model and effort, and resolved unattended permission mode for one project role.
         example:
             client: antigravity
             model: Et voluptates occaecati consequatur eos.
@@ -46958,9 +48415,45 @@ definitions:
             thinking: Sapiente vero ut impedit.
             yolo: true
         required:
+            - yolo
             - client
             - program
-            - yolo
+    RoleAgentModel:
+        title: RoleAgentModel
+        type: object
+        properties:
+            client:
+                type: string
+                description: Installed coding-agent client family.
+                example: antigravity
+                enum:
+                    - claude
+                    - codex
+                    - antigravity
+                    - cursor
+                    - opencode
+            model:
+                type: string
+                description: Optional client-supported model.
+                example: Fugiat occaecati repudiandae aut.
+            program:
+                type: string
+                description: Installed executable selected from list_team_agent_options.
+                example: nh3
+                minLength: 1
+            thinking:
+                type: string
+                description: Optional client-supported reasoning effort.
+                example: Consequatur rerum corporis excepturi vero placeat autem.
+        description: Installed coding-agent executable and optional model and reasoning effort. This choice leaves the role's permission preference to Models.
+        example:
+            client: antigravity
+            model: Fugiat occaecati repudiandae aut.
+            program: nh3
+            thinking: Consequatur rerum corporis excepturi vero placeat autem.
+        required:
+            - client
+            - program
     RoleStatus:
         title: RoleStatus
         type: object
@@ -47218,6 +48711,47 @@ definitions:
         required:
             - layout_json
             - baseline_layout_dirty
+    SavedAgentChoice:
+        title: SavedAgentChoice
+        type: object
+        properties:
+            client:
+                type: string
+                description: Installed coding-agent client family.
+                example: claude
+                enum:
+                    - claude
+                    - codex
+                    - antigravity
+                    - cursor
+                    - opencode
+            model:
+                type: string
+                description: Optional client-supported model.
+                example: Nobis ut et nisi.
+            program:
+                type: string
+                description: Installed executable selected from list_team_agent_options.
+                example: a9
+                minLength: 1
+            thinking:
+                type: string
+                description: Optional client-supported reasoning effort.
+                example: Beatae harum dolorem voluptatem quae omnis.
+            yolo:
+                type: boolean
+                description: Explicit permission choice for this executable. When absent, Highbay resolves the project's managed launch default.
+                example: true
+        description: Saved executable, optional model and effort, and any explicit permission choice for the saved executable.
+        example:
+            client: claude
+            model: Nobis ut et nisi.
+            program: a9
+            thinking: Beatae harum dolorem voluptatem quae omnis.
+            yolo: true
+        required:
+            - client
+            - program
     SavedBrief:
         title: SavedBrief
         type: object
@@ -47412,6 +48946,280 @@ definitions:
             message: f
         required:
             - message
+    ServiceImportFile:
+        title: ServiceImportFile
+        type: object
+        properties:
+            commit:
+                type: string
+                description: The commit that check tested and the text comes from.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            content:
+                type: object
+                description: The file's text, or why it is not shown.
+                example:
+                    type: omitted
+                    value: non_text
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - source
+                        value:
+                            $ref: '#/definitions/CheckedSource'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - omitted
+                        value:
+                            type: string
+                            enum:
+                                - non_text
+                                - too_large
+                      required:
+                        - type
+                        - value
+            findings:
+                type: array
+                items:
+                    $ref: '#/definitions/ServiceImportFinding'
+                description: Every finding the check recorded for this file, in the order it found them.
+                example:
+                    - category: shared_package
+                      message: In fuga sunt.
+                      policy: Reiciendis et qui.
+                      refusal:
+                        type: import
+                        value:
+                            imported: Commodi amet aut recusandae unde illum error.
+                    - category: shared_package
+                      message: In fuga sunt.
+                      policy: Reiciendis et qui.
+                      refusal:
+                        type: import
+                        value:
+                            imported: Commodi amet aut recusandae unde illum error.
+                    - category: shared_package
+                      message: In fuga sunt.
+                      policy: Reiciendis et qui.
+                      refusal:
+                        type: import
+                        value:
+                            imported: Commodi amet aut recusandae unde illum error.
+                minItems: 1
+            op_id:
+                type: string
+                description: The baseline check whose findings name this file.
+                example: Fuga doloremque amet qui officiis distinctio.
+            path:
+                type: string
+                description: Module-relative path of the file.
+                example: Molestias non.
+        description: A file with service source findings, read from the commit the baseline check tested.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            content:
+                type: omitted
+                value: non_text
+            findings:
+                - category: shared_package
+                  message: In fuga sunt.
+                  policy: Reiciendis et qui.
+                  refusal:
+                    type: import
+                    value:
+                        imported: Commodi amet aut recusandae unde illum error.
+                - category: shared_package
+                  message: In fuga sunt.
+                  policy: Reiciendis et qui.
+                  refusal:
+                    type: import
+                    value:
+                        imported: Commodi amet aut recusandae unde illum error.
+                - category: shared_package
+                  message: In fuga sunt.
+                  policy: Reiciendis et qui.
+                  refusal:
+                    type: import
+                    value:
+                        imported: Commodi amet aut recusandae unde illum error.
+            op_id: Fuga doloremque amet qui officiis distinctio.
+            path: Molestias non.
+        required:
+            - op_id
+            - commit
+            - path
+            - findings
+            - content
+    ServiceImportFileGroup:
+        title: ServiceImportFileGroup
+        type: object
+        properties:
+            category:
+                type: string
+                description: The rule family these files break.
+                example: shared_package
+                enum:
+                    - other_service
+                    - shared_package
+                    - direct_pulse
+                    - outside_service
+                    - ignored_source
+                    - client_files
+            files:
+                type: array
+                items:
+                    type: string
+                    example: Sit odit autem dolorem qui.
+                description: Module-relative paths of this page's files in the category.
+                example:
+                    - Sit odit autem dolorem qui.
+                    - Voluptas accusantium id provident ad est qui.
+                minItems: 1
+            policy:
+                type: string
+                description: The rule family in the owner's words.
+                example: Suscipit illo sit sit est.
+            total:
+                type: integer
+                description: Number of files with findings in this category across every page.
+                example: 4702782915185310152
+                format: int64
+                minimum: 1
+        description: Files with findings in one category, in the order the check found them. A category can continue on the next page.
+        example:
+            category: shared_package
+            files:
+                - Sit odit autem dolorem qui.
+                - Voluptas accusantium id provident ad est qui.
+            policy: Suscipit illo sit sit est.
+            total: 4702782915185310152
+        required:
+            - category
+            - policy
+            - total
+            - files
+    ServiceImportFilePage:
+        title: ServiceImportFilePage
+        type: object
+        properties:
+            commit:
+                type: string
+                description: The commit that check tested.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            groups:
+                type: array
+                items:
+                    $ref: '#/definitions/ServiceImportFileGroup'
+                description: This page's files by rule family.
+                example:
+                    - category: shared_package
+                      files:
+                        - Sit odit autem dolorem qui.
+                        - Voluptas accusantium id provident ad est qui.
+                      policy: Suscipit illo sit sit est.
+                      total: 4702782915185310152
+                minItems: 1
+            next_cursor:
+                type: string
+                description: Cursor for the next page of the same check's files. Absent on the last page.
+                example: Autem similique aperiam.
+            op_id:
+                type: string
+                description: The baseline check whose findings name these files.
+                example: Rem amet debitis voluptas itaque nulla quam.
+        description: One page of the files that the service source findings of a passing baseline check name, grouped by rule family. Open a file with get_service_import_file.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            groups:
+                - category: shared_package
+                  files:
+                    - Sit odit autem dolorem qui.
+                    - Voluptas accusantium id provident ad est qui.
+                  policy: Suscipit illo sit sit est.
+                  total: 4702782915185310152
+            next_cursor: Autem similique aperiam.
+            op_id: Rem amet debitis voluptas itaque nulla quam.
+        required:
+            - op_id
+            - commit
+            - groups
+    ServiceImportFinding:
+        title: ServiceImportFinding
+        type: object
+        properties:
+            category:
+                type: string
+                description: The rule family the finding breaks.
+                example: shared_package
+                enum:
+                    - other_service
+                    - shared_package
+                    - direct_pulse
+                    - outside_service
+                    - ignored_source
+                    - client_files
+            message:
+                type: string
+                description: The explanation the check recorded, naming the package involved.
+                example: In fuga sunt.
+            policy:
+                type: string
+                description: The rule family in the owner's words.
+                example: Reiciendis et qui.
+            refusal:
+                type: object
+                description: What in the file the rule refuses.
+                example:
+                    type: import
+                    value:
+                        imported: Commodi amet aut recusandae unde illum error.
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - import
+                        value:
+                            $ref: '#/definitions/RefusedImport'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - whole_file
+                        value:
+                            $ref: '#/definitions/RefusedFile'
+                      required:
+                        - type
+                        - value
+        description: One service source finding the baseline check recorded for this file.
+        example:
+            category: shared_package
+            message: In fuga sunt.
+            policy: Reiciendis et qui.
+            refusal:
+                type: import
+                value:
+                    imported: Commodi amet aut recusandae unde illum error.
+        required:
+            - category
+            - policy
+            - message
+            - refusal
     ServiceImportGroup:
         title: ServiceImportGroup
         type: object
@@ -63611,19 +65419,19 @@ definitions:
                 description: Saved client choices by role.
                 example:
                     skeptic:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
+                        client: claude
+                        model: Nobis ut et nisi.
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                         yolo: true
                     test_writer:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
+                        client: claude
+                        model: Nobis ut et nisi.
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                         yolo: true
                 additionalProperties:
-                    $ref: '#/definitions/RoleAgentChoice'
+                    $ref: '#/definitions/SavedAgentChoice'
             team:
                 type: string
                 description: Stable Chorus swarm name for this project.
@@ -63996,16 +65804,16 @@ definitions:
                   terminal_managed: false
             saved_choices:
                 skeptic:
-                    client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
+                    client: claude
+                    model: Nobis ut et nisi.
+                    program: a9
+                    thinking: Beatae harum dolorem voluptatem quae omnis.
                     yolo: true
                 test_writer:
-                    client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
+                    client: claude
+                    model: Nobis ut et nisi.
+                    program: a9
+                    thinking: Beatae harum dolorem voluptatem quae omnis.
                     yolo: true
             team: Sed libero qui vel et aut in.
         required:
@@ -71108,22 +72916,22 @@ definitions:
                       terminal_managed: false
                 saved_choices:
                     guide:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
+                        client: claude
+                        model: Nobis ut et nisi.
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                         yolo: true
                     skeptic:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
+                        client: claude
+                        model: Nobis ut et nisi.
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                         yolo: true
                     test_writer:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
+                        client: claude
+                        model: Nobis ut et nisi.
+                        program: a9
+                        thinking: Beatae harum dolorem voluptatem quae omnis.
                         yolo: true
                 team: Omnis et sit autem et sunt laborum.
             test_repair:

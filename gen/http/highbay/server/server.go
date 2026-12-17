@@ -69,6 +69,9 @@ type Server struct {
 	ApproveAndMerge             http.Handler
 	RunBaselineCheck            http.Handler
 	GetBaselineTestFailures     http.Handler
+	GetBaselineTestSource       http.Handler
+	ListServiceImportFiles      http.Handler
+	GetServiceImportFile        http.Handler
 	GetWorkspace                http.Handler
 	ListChanges                 http.Handler
 	WaitForChanges              http.Handler
@@ -93,6 +96,7 @@ type Server struct {
 	ApproveTestRepair           http.Handler
 	DiscardTestRepair           http.Handler
 	GetTestRepairDiff           http.Handler
+	GetTestRepairFile           http.Handler
 	GetTestRepairAssignment     http.Handler
 	CheckTestRepair             http.Handler
 	DropBuild                   http.Handler
@@ -220,6 +224,9 @@ func New(
 			{"ApproveAndMerge", "POST", "/changes/{change_id}/approve-and-merge"},
 			{"RunBaselineCheck", "POST", "/workspace/adoption/baseline"},
 			{"GetBaselineTestFailures", "GET", "/workspace/adoption/baseline/{op_id}/failures"},
+			{"GetBaselineTestSource", "GET", "/workspace/adoption/baseline/{op_id}/test-source"},
+			{"ListServiceImportFiles", "GET", "/workspace/adoption/service-imports/files"},
+			{"GetServiceImportFile", "GET", "/workspace/adoption/service-imports/file"},
 			{"GetWorkspace", "GET", "/workspace/overview"},
 			{"ListChanges", "GET", "/changes"},
 			{"WaitForChanges", "GET", "/change-updates"},
@@ -244,6 +251,7 @@ func New(
 			{"ApproveTestRepair", "POST", "/workspace/adoption/repairs/{repair_id}/approve"},
 			{"DiscardTestRepair", "POST", "/workspace/adoption/repairs/{repair_id}/discard"},
 			{"GetTestRepairDiff", "GET", "/workspace/adoption/repairs/{repair_id}/diff"},
+			{"GetTestRepairFile", "GET", "/workspace/adoption/repairs/{repair_id}/file"},
 			{"GetTestRepairAssignment", "GET", "/workspace/adoption/repair-assignment"},
 			{"CheckTestRepair", "POST", "/workspace/adoption/repair-assignment/check"},
 			{"DropBuild", "POST", "/changes/{change_id}/build/drop"},
@@ -338,6 +346,9 @@ func New(
 		ApproveAndMerge:             NewApproveAndMergeHandler(e.ApproveAndMerge, mux, decoder, encoder, errhandler, formatter),
 		RunBaselineCheck:            NewRunBaselineCheckHandler(e.RunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
 		GetBaselineTestFailures:     NewGetBaselineTestFailuresHandler(e.GetBaselineTestFailures, mux, decoder, encoder, errhandler, formatter),
+		GetBaselineTestSource:       NewGetBaselineTestSourceHandler(e.GetBaselineTestSource, mux, decoder, encoder, errhandler, formatter),
+		ListServiceImportFiles:      NewListServiceImportFilesHandler(e.ListServiceImportFiles, mux, decoder, encoder, errhandler, formatter),
+		GetServiceImportFile:        NewGetServiceImportFileHandler(e.GetServiceImportFile, mux, decoder, encoder, errhandler, formatter),
 		GetWorkspace:                NewGetWorkspaceHandler(e.GetWorkspace, mux, decoder, encoder, errhandler, formatter),
 		ListChanges:                 NewListChangesHandler(e.ListChanges, mux, decoder, encoder, errhandler, formatter),
 		WaitForChanges:              NewWaitForChangesHandler(e.WaitForChanges, mux, decoder, encoder, errhandler, formatter),
@@ -362,6 +373,7 @@ func New(
 		ApproveTestRepair:           NewApproveTestRepairHandler(e.ApproveTestRepair, mux, decoder, encoder, errhandler, formatter),
 		DiscardTestRepair:           NewDiscardTestRepairHandler(e.DiscardTestRepair, mux, decoder, encoder, errhandler, formatter),
 		GetTestRepairDiff:           NewGetTestRepairDiffHandler(e.GetTestRepairDiff, mux, decoder, encoder, errhandler, formatter),
+		GetTestRepairFile:           NewGetTestRepairFileHandler(e.GetTestRepairFile, mux, decoder, encoder, errhandler, formatter),
 		GetTestRepairAssignment:     NewGetTestRepairAssignmentHandler(e.GetTestRepairAssignment, mux, decoder, encoder, errhandler, formatter),
 		CheckTestRepair:             NewCheckTestRepairHandler(e.CheckTestRepair, mux, decoder, encoder, errhandler, formatter),
 		DropBuild:                   NewDropBuildHandler(e.DropBuild, mux, decoder, encoder, errhandler, formatter),
@@ -463,6 +475,9 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ApproveAndMerge = m(s.ApproveAndMerge)
 	s.RunBaselineCheck = m(s.RunBaselineCheck)
 	s.GetBaselineTestFailures = m(s.GetBaselineTestFailures)
+	s.GetBaselineTestSource = m(s.GetBaselineTestSource)
+	s.ListServiceImportFiles = m(s.ListServiceImportFiles)
+	s.GetServiceImportFile = m(s.GetServiceImportFile)
 	s.GetWorkspace = m(s.GetWorkspace)
 	s.ListChanges = m(s.ListChanges)
 	s.WaitForChanges = m(s.WaitForChanges)
@@ -487,6 +502,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ApproveTestRepair = m(s.ApproveTestRepair)
 	s.DiscardTestRepair = m(s.DiscardTestRepair)
 	s.GetTestRepairDiff = m(s.GetTestRepairDiff)
+	s.GetTestRepairFile = m(s.GetTestRepairFile)
 	s.GetTestRepairAssignment = m(s.GetTestRepairAssignment)
 	s.CheckTestRepair = m(s.CheckTestRepair)
 	s.DropBuild = m(s.DropBuild)
@@ -587,6 +603,9 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountApproveAndMergeHandler(mux, h.ApproveAndMerge)
 	MountRunBaselineCheckHandler(mux, h.RunBaselineCheck)
 	MountGetBaselineTestFailuresHandler(mux, h.GetBaselineTestFailures)
+	MountGetBaselineTestSourceHandler(mux, h.GetBaselineTestSource)
+	MountListServiceImportFilesHandler(mux, h.ListServiceImportFiles)
+	MountGetServiceImportFileHandler(mux, h.GetServiceImportFile)
 	MountGetWorkspaceHandler(mux, h.GetWorkspace)
 	MountListChangesHandler(mux, h.ListChanges)
 	MountWaitForChangesHandler(mux, h.WaitForChanges)
@@ -611,6 +630,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountApproveTestRepairHandler(mux, h.ApproveTestRepair)
 	MountDiscardTestRepairHandler(mux, h.DiscardTestRepair)
 	MountGetTestRepairDiffHandler(mux, h.GetTestRepairDiff)
+	MountGetTestRepairFileHandler(mux, h.GetTestRepairFile)
 	MountGetTestRepairAssignmentHandler(mux, h.GetTestRepairAssignment)
 	MountCheckTestRepairHandler(mux, h.CheckTestRepair)
 	MountDropBuildHandler(mux, h.DropBuild)
@@ -3243,6 +3263,165 @@ func NewGetBaselineTestFailuresHandler(
 	})
 }
 
+// MountGetBaselineTestSourceHandler configures the mux to serve the "highbay"
+// service "get_baseline_test_source" endpoint.
+func MountGetBaselineTestSourceHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/adoption/baseline/{op_id}/test-source", f)
+}
+
+// NewGetBaselineTestSourceHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_baseline_test_source" endpoint.
+func NewGetBaselineTestSourceHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetBaselineTestSourceRequest(mux, decoder)
+		encodeResponse = EncodeGetBaselineTestSourceResponse(encoder)
+		encodeError    = EncodeGetBaselineTestSourceError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_baseline_test_source")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListServiceImportFilesHandler configures the mux to serve the "highbay"
+// service "list_service_import_files" endpoint.
+func MountListServiceImportFilesHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/adoption/service-imports/files", f)
+}
+
+// NewListServiceImportFilesHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "list_service_import_files" endpoint.
+func NewListServiceImportFilesHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListServiceImportFilesRequest(mux, decoder)
+		encodeResponse = EncodeListServiceImportFilesResponse(encoder)
+		encodeError    = EncodeListServiceImportFilesError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list_service_import_files")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetServiceImportFileHandler configures the mux to serve the "highbay"
+// service "get_service_import_file" endpoint.
+func MountGetServiceImportFileHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/adoption/service-imports/file", f)
+}
+
+// NewGetServiceImportFileHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_service_import_file" endpoint.
+func NewGetServiceImportFileHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetServiceImportFileRequest(mux, decoder)
+		encodeResponse = EncodeGetServiceImportFileResponse(encoder)
+		encodeError    = EncodeGetServiceImportFileError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_service_import_file")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
 // MountGetWorkspaceHandler configures the mux to serve the "highbay" service
 // "get_workspace" endpoint.
 func MountGetWorkspaceHandler(mux goahttp.Muxer, h http.Handler) {
@@ -4466,6 +4645,59 @@ func NewGetTestRepairDiffHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get_test_repair_diff")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetTestRepairFileHandler configures the mux to serve the "highbay"
+// service "get_test_repair_file" endpoint.
+func MountGetTestRepairFileHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/adoption/repairs/{repair_id}/file", f)
+}
+
+// NewGetTestRepairFileHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_test_repair_file" endpoint.
+func NewGetTestRepairFileHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetTestRepairFileRequest(mux, decoder)
+		encodeResponse = EncodeGetTestRepairFileResponse(encoder)
+		encodeError    = EncodeGetTestRepairFileError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_test_repair_file")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

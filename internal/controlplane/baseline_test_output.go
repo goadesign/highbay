@@ -6,7 +6,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
+	"regexp"
+	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -28,9 +32,25 @@ type (
 	// baselineTestFailure is one Go-reported failure and where its output
 	// starts, when that output was retained in the original log.
 	baselineTestFailure struct {
-		Package string `json:"package"`
-		Test    string `json:"test"`
-		Offset  *int64 `json:"output_offset,omitempty"`
+		Package  string            `json:"package"`
+		Test     string            `json:"test"`
+		Offset   *int64            `json:"output_offset,omitempty"`
+		Reported *baselineTestSite `json:"reported_site,omitempty"`
+	}
+
+	// baselineTestSite records the module-relative path and line reported in
+	// the original test's output. It does not authorize a file read by itself.
+	baselineTestSite struct {
+		Path string `json:"path"`
+		Line int    `json:"line"`
+	}
+
+	// baselineTestOutput follows the first retained offset and the one
+	// distinct absolute location, when the test output reports only one.
+	baselineTestOutput struct {
+		offset    *int64
+		reported  baselineTestSite
+		ambiguous bool
 	}
 
 	// baselineTestCapture consumes only the original test container's stream.
@@ -40,13 +60,17 @@ type (
 		output        *capWriter
 		line          []byte
 		unframed      bool
-		packages      map[string]map[string]int64
+		packages      map[string]map[string]baselineTestOutput
 		finished      bool
 		incomplete    bool
 		evidenceBytes int
 		failures      []baselineTestFailure
 	}
 )
+
+// baselineLocationPattern recognizes the absolute file and line that Go
+// prints with -fullpath. A basename or relative path has no source authority.
+var baselineLocationPattern = regexp.MustCompile(`^[ ]+(/[^\r\n:]+\.go):([1-9][0-9]*): `)
 
 // Write accepts partial and complete Go event lines without impeding capture.
 // A line larger than parser scratch is preserved as text, with no named evidence.
@@ -95,6 +119,7 @@ func (capture *baselineTestCapture) record(line []byte) error {
 		_, err = capture.output.Write(line)
 		return err
 	}
+	tests := capture.packages[event.Package]
 	switch event.Action {
 	case "output", "build-output":
 		if event.Output == nil {
@@ -104,14 +129,19 @@ func (capture *baselineTestCapture) record(line []byte) error {
 		if _, err := capture.output.Write([]byte(*event.Output)); err != nil {
 			return err
 		}
-		if tests := capture.packages[event.Package]; tests != nil && event.Test != "" && *event.Output != "" {
+		if event.Action == "output" && tests != nil && event.Test != "" && *event.Output != "" {
+			output := tests[event.Test]
 			if capture.output.size()-start == int64(len(*event.Output)) {
-				if _, found := tests[event.Test]; !found {
-					tests[event.Test] = start
+				if output.offset == nil {
+					output.offset = &start
 				}
 			} else {
-				delete(tests, event.Test)
+				output.offset = nil
 			}
+			if event.OutputType == "error" {
+				output.recordLocation(*event.Output)
+			}
+			tests[event.Test] = output
 		}
 		return nil
 	case "start":
@@ -119,12 +149,11 @@ func (capture *baselineTestCapture) record(line []byte) error {
 			break
 		}
 		if capture.packages == nil {
-			capture.packages = make(map[string]map[string]int64)
+			capture.packages = make(map[string]map[string]baselineTestOutput)
 		}
-		capture.packages[event.Package] = make(map[string]int64)
+		capture.packages[event.Package] = make(map[string]baselineTestOutput)
 		return nil
 	case "pass", "fail", "skip":
-		tests := capture.packages[event.Package]
 		if event.Package == "" {
 			break
 		}
@@ -137,9 +166,12 @@ func (capture *baselineTestCapture) record(line []byte) error {
 			break
 		}
 		if event.Action == "fail" && event.FailedBuild == "" {
-			failure := baselineTestFailure{Package: event.Package, Test: event.Test}
-			if start, found := tests[event.Test]; found {
-				failure.Offset = &start
+			output := tests[event.Test]
+			failure := baselineTestFailure{
+				Package: event.Package, Test: event.Test, Offset: output.offset,
+			}
+			if name, found := strings.CutPrefix(output.reported.Path, containerSource+"/"); !output.ambiguous && found && fs.ValidPath(name) && !strings.ContainsRune(name, 0) {
+				failure.Reported = &baselineTestSite{Path: name, Line: output.reported.Line}
 			}
 			if err := capture.keepFailure(failure); err != nil {
 				return err
@@ -153,6 +185,30 @@ func (capture *baselineTestCapture) record(line []byte) error {
 	capture.incomplete = true
 	_, err := capture.output.Write(line)
 	return err
+}
+
+// recordLocation leaves matching repeated reports usable but refuses to pick
+// a site when a test logs different absolute locations.
+func (output *baselineTestOutput) recordLocation(text string) {
+	if output.ambiguous {
+		return
+	}
+	match := baselineLocationPattern.FindStringSubmatch(text)
+	if match == nil {
+		return
+	}
+	line, err := strconv.Atoi(match[2])
+	if err != nil {
+		output.ambiguous = true
+		return
+	}
+	site := baselineTestSite{Path: strings.Clone(match[1]), Line: line}
+	if output.reported.Path == "" {
+		output.reported = site
+	} else if output.reported != site {
+		output.ambiguous = true
+		output.reported = baselineTestSite{}
+	}
 }
 
 // keepFailure accounts for the serialized entry before retaining it. Leave

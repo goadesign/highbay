@@ -136,8 +136,11 @@ observed repository class, module path, commit, and any readiness findings:
   where its source and command will go before you agree.
 - **Failing baseline, isolated repair, or newer commit:** If baseline tests fail,
   select **View test output** to read the original log. Choose a failed test
-  with saved output to open the log at that test. In a repair, choose **View
-  starting test output** to reopen the check that prompted it. You can fix the
+  with saved output to open the log at that test. Choose **View source** to
+  open the reported line or the test declaration in the commit that was
+  checked, when Highbay can locate them. **Back to output** returns to where
+  you were reading. In a repair, choose **View starting test output** to
+  reopen the check that prompted it. You can fix the
   tests yourself, commit, and select **Start designing** on the open request for
   the new commit without re-entering your words or files, or select **Have
   Highbay fix tests first** to start a dedicated repair worker in an isolated
@@ -159,8 +162,10 @@ observed repository class, module path, commit, and any readiness findings:
   boundary policy, Discover pauses before waking the
   Architect and shows **Service boundary exceptions** (**Review boundaries** on
   a draft, or **Review existing service boundaries** on an already saved
-  request). Each policy group shows how many findings matched alongside the
-  first affected file and detail. Select **View all _N_ exceptions** (**View 1
+  request). Each policy group lists the files its findings name. Select a file
+  to open it beside the decision: Highbay shows why each finding refuses it and
+  the file as the check read it at that commit, with the line of each refused
+  import highlighted. Select **View all _N_ exceptions** (**View 1
   exception** for a single finding, or **View check output**) to read every
   `Service import` line in the check output, or **See which
   policies Highbay enforces** to open
@@ -187,8 +192,9 @@ saves its first proposal.
 Before starting, **Design agents** shows the coding client, model, and effort for
 the Architect and Skeptic. The Architect starts when needed after the request
 is saved. The Skeptic uses its choice when there is a proposal to review.
-**Skip permission prompts** describes what each selected client allows. If
-Highbay finds no installed client, install one and select **Refresh installed**.
+Open **Models** to read what **Skip permission prompts** allows for that client
+and change the permission setting for its next managed start. If Highbay finds
+no installed client, install one and select **Refresh installed**.
 
 Open the project name to return to the project list and start another request.
 Open **Your request** to read your original words and files while you follow
@@ -516,8 +522,9 @@ from any view to send a quick message. In Activity, the agent's card shows its
 latest project message. Choose **Reply** to answer on the card, or **Open in
 Project channel** to read the message in context. Choose **Open terminal** to
 see the live session and use the switcher to open another agent's terminal. An attached
-terminal opens read-only. Reply in the window where you started it. Use Models
-to save a choice for the next start or restart an eligible managed agent. To
+terminal opens read-only. Reply in the window where you started it. Use **Models**
+to choose a managed agent’s model and permission setting for the next start,
+or to restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
 
 If a managed agent finishes its first assigned turn without using Highbay's

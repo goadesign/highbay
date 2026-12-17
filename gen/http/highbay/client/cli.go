@@ -953,13 +953,13 @@ func BuildSetTeamAgentChoicePayload(highbaySetTeamAgentChoiceBody *string, highb
 		}
 		err = json.Unmarshal([]byte(*highbaySetTeamAgentChoiceBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"unattended\": true\n   }'")
 		}
 		if body.Choice == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("choice", "body"))
 		}
 		if body.Choice != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(body.Choice, "body.choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -980,9 +980,11 @@ func BuildSetTeamAgentChoicePayload(highbaySetTeamAgentChoiceBody *string, highb
 			return nil, err
 		}
 	}
-	v := &highbay.SetTeamAgentChoicePayload{}
+	v := &highbay.SetTeamAgentChoicePayload{
+		Unattended: body.Unattended,
+	}
 	if body.Choice != nil {
-		v.Choice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.Choice)
+		v.Choice = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.Choice)
 	}
 	v.Role = role
 
@@ -1556,6 +1558,143 @@ func BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpID *str
 	return v, nil
 }
 
+// BuildGetBaselineTestSourcePayload builds the payload for the highbay
+// get_baseline_test_source endpoint from CLI flags.
+func BuildGetBaselineTestSourcePayload(highbayGetBaselineTestSourceOpID *string, highbayGetBaselineTestSourcePackage *string, highbayGetBaselineTestSourceTest *string) (*highbay.GetBaselineTestSourcePayload, error) {
+	var err error
+	var opID string
+	{
+		if highbayGetBaselineTestSourceOpID == nil {
+			return nil, fmt.Errorf("missing required flag --op-id")
+		}
+		opID = *highbayGetBaselineTestSourceOpID
+		err = goa.MergeErrors(err, goa.ValidatePattern("op_id", opID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var package_ string
+	{
+		if highbayGetBaselineTestSourcePackage == nil {
+			return nil, fmt.Errorf("missing required flag --package")
+		}
+		package_ = *highbayGetBaselineTestSourcePackage
+		if utf8.RuneCountInString(package_) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("package", package_, utf8.RuneCountInString(package_), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var test string
+	{
+		if highbayGetBaselineTestSourceTest == nil {
+			return nil, fmt.Errorf("missing required flag --test")
+		}
+		test = *highbayGetBaselineTestSourceTest
+		if utf8.RuneCountInString(test) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("test", test, utf8.RuneCountInString(test), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetBaselineTestSourcePayload{}
+	v.OpID = opID
+	v.Package = package_
+	v.Test = test
+
+	return v, nil
+}
+
+// BuildListServiceImportFilesPayload builds the payload for the highbay
+// list_service_import_files endpoint from CLI flags.
+func BuildListServiceImportFilesPayload(highbayListServiceImportFilesOpID *string, highbayListServiceImportFilesCommit *string, highbayListServiceImportFilesCursor *string) (*highbay.ListServiceImportFilesPayload, error) {
+	var err error
+	var opID string
+	{
+		if highbayListServiceImportFilesOpID == nil {
+			return nil, fmt.Errorf("missing required flag --op-id")
+		}
+		opID = *highbayListServiceImportFilesOpID
+	}
+	var commit string
+	{
+		if highbayListServiceImportFilesCommit == nil {
+			return nil, fmt.Errorf("missing required flag --commit")
+		}
+		commit = *highbayListServiceImportFilesCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("commit", commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cursor *string
+	{
+		if highbayListServiceImportFilesCursor != nil {
+			cursor = highbayListServiceImportFilesCursor
+			if utf8.RuneCountInString(*highbayListServiceImportFilesCursor) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *highbayListServiceImportFilesCursor, utf8.RuneCountInString(*highbayListServiceImportFilesCursor), 512, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &highbay.ListServiceImportFilesPayload{}
+	v.OpID = opID
+	v.Commit = highbay.RepositoryCommit(commit)
+	v.Cursor = cursor
+
+	return v, nil
+}
+
+// BuildGetServiceImportFilePayload builds the payload for the highbay
+// get_service_import_file endpoint from CLI flags.
+func BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpID *string, highbayGetServiceImportFileCommit *string, highbayGetServiceImportFilePath *string) (*highbay.GetServiceImportFilePayload, error) {
+	var err error
+	var opID string
+	{
+		if highbayGetServiceImportFileOpID == nil {
+			return nil, fmt.Errorf("missing required flag --op-id")
+		}
+		opID = *highbayGetServiceImportFileOpID
+	}
+	var commit string
+	{
+		if highbayGetServiceImportFileCommit == nil {
+			return nil, fmt.Errorf("missing required flag --commit")
+		}
+		commit = *highbayGetServiceImportFileCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("commit", commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var path string
+	{
+		if highbayGetServiceImportFilePath == nil {
+			return nil, fmt.Errorf("missing required flag --path")
+		}
+		path = *highbayGetServiceImportFilePath
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetServiceImportFilePayload{}
+	v.OpID = opID
+	v.Commit = highbay.RepositoryCommit(commit)
+	v.Path = path
+
+	return v, nil
+}
+
 // BuildWaitForChangesPayload builds the payload for the highbay
 // wait_for_changes endpoint from CLI flags.
 func BuildWaitForChangesPayload(highbayWaitForChangesSince *string) (*highbay.WaitForChangesPayload, error) {
@@ -1593,7 +1732,7 @@ func BuildSubmitBriefPayload(highbaySubmitBriefBody *string) (*highbay.SubmitBri
 		}
 		err = json.Unmarshal([]byte(*highbaySubmitBriefBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
 		}
 		if body.Attachments == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
@@ -1611,12 +1750,12 @@ func BuildSubmitBriefPayload(highbaySubmitBriefBody *string) (*highbay.SubmitBri
 			}
 		}
 		if body.ArchitectChoice != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
 		if body.SkepticChoice != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -1641,10 +1780,10 @@ func BuildSubmitBriefPayload(highbaySubmitBriefBody *string) (*highbay.SubmitBri
 		v.Attachments = []*highbay.TeamMessageAttachment{}
 	}
 	if body.ArchitectChoice != nil {
-		v.ArchitectChoice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.ArchitectChoice)
+		v.ArchitectChoice = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.ArchitectChoice)
 	}
 	if body.SkepticChoice != nil {
-		v.SkepticChoice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.SkepticChoice)
+		v.SkepticChoice = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.SkepticChoice)
 	}
 
 	return v, nil
@@ -1661,7 +1800,7 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 		}
 		err = json.Unmarshal([]byte(*highbayStartRepositoryBriefBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"strategy\": \"leave_as_is\",\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"strategy\": \"leave_as_is\",\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
 		}
 		if body.Attachments == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
@@ -1679,12 +1818,12 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 			}
 		}
 		if body.ArchitectChoice != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
 		if body.SkepticChoice != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -1737,10 +1876,10 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 		v.Attachments = []*highbay.TeamMessageAttachment{}
 	}
 	if body.ArchitectChoice != nil {
-		v.ArchitectChoice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.ArchitectChoice)
+		v.ArchitectChoice = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.ArchitectChoice)
 	}
 	if body.SkepticChoice != nil {
-		v.SkepticChoice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.SkepticChoice)
+		v.SkepticChoice = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.SkepticChoice)
 	}
 	if body.Service != nil {
 		switch string(body.Service.Kind()) {
@@ -2298,6 +2437,56 @@ func BuildGetTestRepairDiffPayload(highbayGetTestRepairDiffRepairID *string, hig
 	v := &highbay.GetTestRepairDiffPayload{}
 	v.RepairID = highbay.TestRepairID(repairID)
 	v.Cursor = cursor
+
+	return v, nil
+}
+
+// BuildGetTestRepairFilePayload builds the payload for the highbay
+// get_test_repair_file endpoint from CLI flags.
+func BuildGetTestRepairFilePayload(highbayGetTestRepairFileRepairID *string, highbayGetTestRepairFileCandidateCommit *string, highbayGetTestRepairFilePath *string) (*highbay.GetTestRepairFilePayload, error) {
+	var err error
+	var repairID string
+	{
+		if highbayGetTestRepairFileRepairID == nil {
+			return nil, fmt.Errorf("missing required flag --repair-id")
+		}
+		repairID = *highbayGetTestRepairFileRepairID
+		err = goa.MergeErrors(err, goa.ValidatePattern("repair_id", repairID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var candidateCommit string
+	{
+		if highbayGetTestRepairFileCandidateCommit == nil {
+			return nil, fmt.Errorf("missing required flag --candidate-commit")
+		}
+		candidateCommit = *highbayGetTestRepairFileCandidateCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("candidate_commit", candidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var path string
+	{
+		if highbayGetTestRepairFilePath == nil {
+			return nil, fmt.Errorf("missing required flag --path")
+		}
+		path = *highbayGetTestRepairFilePath
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetTestRepairFilePayload{}
+	v.RepairID = highbay.TestRepairID(repairID)
+	v.CandidateCommit = highbay.RepositoryCommit(candidateCommit)
+	v.Path = path
 
 	return v, nil
 }

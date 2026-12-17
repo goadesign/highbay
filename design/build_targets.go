@@ -317,9 +317,9 @@ func buildTargetMethods() {
 				Meta("oneof:type:field", "kind")
 				Attribute("no_open_build", func() {
 					Description("The owner saw a project without an open build and chose to start one.")
-					Attribute("choices", MapOf(String, RoleAgentChoice, func() {
+					Attribute("choices", MapOf(String, RoleAgentModel, func() {
 						Key(func() { Enum("builder", "test_writer") })
-					}), "Worker choices for the new build. Omit to use saved preferences.")
+					}), "Worker executable, model, and effort for the new build. Omit to use saved preferences.")
 				})
 				Attribute("current_target", func() {
 					Description("The owner saw an open build and chose to add work to it.")

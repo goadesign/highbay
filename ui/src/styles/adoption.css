@@ -263,9 +263,34 @@
   white-space: normal;
 }
 
-.baseline-test-failure-list li > code:last-child {
+.baseline-test-failure-list li > code:nth-child(2) {
   color: var(--muted);
   font-size: 12px;
+}
+
+.baseline-source {
+  display: grid;
+  gap: var(--s3);
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.baseline-source-file {
+  display: grid;
+  gap: var(--s2);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.baseline-source-file h4 {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.baseline-source-file .source-code {
+  max-block-size: 45dvh;
+  overflow: auto;
 }
 
 .repair-card {
@@ -444,4 +469,58 @@
   .repair-card {
     padding: var(--s3) var(--s4);
   }
+}
+
+/* Files a check's service boundary findings name, and one opened beside the decision. */
+.service-import-files {
+  display: grid;
+  gap: var(--s2);
+  min-inline-size: 0;
+}
+
+.service-import-file-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service-import-file-list li {
+  border-block-start: 1px solid var(--border);
+}
+
+.service-import-file-list code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.service-import-file-list .ui-link-button {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-block: var(--s2);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.service-import-detail {
+  display: grid;
+  gap: var(--s4);
+  min-inline-size: 0;
+}
+
+.service-import-findings {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.service-import-findings p {
+  margin: var(--s1) 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }

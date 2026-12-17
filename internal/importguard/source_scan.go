@@ -170,6 +170,34 @@ func PartitionSourceFindings(findings []SourceFinding, known []SourceIssue) (mat
 	return matched, unmatched
 }
 
+// ImportLines returns the line of every import of imported in one file's
+// committed bytes, ascending. Lines are physical lines of data: a //line
+// directive does not move them, so each number is a line the person reads.
+// The caller passes the bytes the check read for a finding of an import rule;
+// a file that does not parse, or that no longer imports imported, is an error
+// because it cannot be the file the check judged.
+func ImportLines(name string, data []byte, imported string) ([]int, error) {
+	files := token.NewFileSet()
+	file, err := parser.ParseFile(files, name, data, parser.ImportsOnly|parser.SkipObjectResolution)
+	if err != nil {
+		return nil, fmt.Errorf("parse imports of %s: %w", name, err)
+	}
+	var lines []int
+	for _, spec := range file.Imports {
+		importPath, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			return nil, fmt.Errorf("read import path in %s: %w", name, err)
+		}
+		if importPath == imported {
+			lines = append(lines, files.PositionFor(spec.Path.Pos(), false).Line)
+		}
+	}
+	if len(lines) == 0 {
+		return nil, fmt.Errorf("%s does not import %s", name, imported)
+	}
+	return lines, nil
+}
+
 // RemainingSourceIssues intersects one changed file's reviewed occurrences
 // with its committed contents at the start of a later build. The caller groups
 // the evidence by file and supplies a nonempty group. The candidate check

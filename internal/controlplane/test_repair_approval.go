@@ -95,15 +95,16 @@ func (c *ControlPlane) GetTestRepairDiff(
 	return c.readRepositoryDiff(repair.Candidate.CandidateCheck.OpID, key, commit, p.Cursor)
 }
 
-// readRepositoryDiff reads a bounded page from the exact candidate's saved artifact.
+// readRepositoryDiff binds the offset to the check that captured the artifact.
 func (c *ControlPlane) readRepositoryDiff(
 	opID, key string, commit genhighbay.RepositoryCommit, cursor *string,
 ) (*genhighbay.RepairDiffPage, error) {
+	key += "-" + opID
 	var offset int64
 	if cursor != nil {
 		selectedKey, decoded, err := decodeCursor(*cursor)
 		if err != nil || selectedKey != key {
-			return nil, genhighbay.MakeUnprocessable(errors.New("open the current candidate's diff again; this cursor is invalid or names an earlier candidate"))
+			return nil, genhighbay.MakeUnprocessable(errors.New("open the current diff again; this cursor is invalid or belongs to an earlier candidate or check"))
 		}
 		offset = decoded
 	}

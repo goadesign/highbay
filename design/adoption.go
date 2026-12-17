@@ -161,6 +161,87 @@ var ServiceImportReview = Type("ServiceImportReview", func() {
 	Required("total", "groups", "migration")
 })
 
+// ServiceImportCategory names a family of service boundary rules the owner reviews together.
+var ServiceImportCategory = Type("ServiceImportCategory", String, func() {
+	Description("The family of service boundary rules a finding breaks. The server derives it from the rule each saved finding records, and the wording the owner reads comes from the same derivation.")
+	Enum("other_service", "shared_package", "direct_pulse", "outside_service", "ignored_source", "client_files")
+})
+
+// ServiceImportFileGroup lists the files with findings in one category on one page.
+var ServiceImportFileGroup = Type("ServiceImportFileGroup", func() {
+	Description("Files with findings in one category, in the order the check found them. A category can continue on the next page.")
+	Attribute("category", ServiceImportCategory, "The rule family these files break.")
+	Attribute("policy", String, "The rule family in the owner's words.")
+	Attribute("total", Int, "Number of files with findings in this category across every page.", func() { Minimum(1) })
+	Attribute("files", ArrayOf(String), "Module-relative paths of this page's files in the category.", func() { MinLength(1) })
+	Required("category", "policy", "total", "files")
+})
+
+// ServiceImportFilePage is one bounded page of the files a baseline check's findings name.
+var ServiceImportFilePage = Type("ServiceImportFilePage", func() {
+	Description("One page of the files that the service source findings of a passing baseline check name, grouped by rule family. Open a file with get_service_import_file.")
+	Attribute("op_id", String, "The baseline check whose findings name these files.")
+	Attribute("commit", RepositoryCommit, "The commit that check tested.")
+	Attribute("groups", ArrayOf(ServiceImportFileGroup), "This page's files by rule family.", func() { MinLength(1) })
+	Attribute("next_cursor", String, "Cursor for the next page of the same check's files. Absent on the last page.")
+	Required("op_id", "commit", "groups")
+})
+
+// RefusedImport names the import a service boundary rule refuses in a file.
+var RefusedImport = Type("RefusedImport", func() {
+	Description("The rule refuses one import of the file.")
+	Attribute("imported", String, "The refused import path.")
+	Required("imported")
+})
+
+// RefusedFile states that a service boundary rule refuses a whole file.
+var RefusedFile = Type("RefusedFile", func() {
+	Description("The rule refuses the file's location or layout, so no single line is at fault.")
+})
+
+// ServiceImportFinding is one saved finding in the file the owner opened.
+var ServiceImportFinding = Type("ServiceImportFinding", func() {
+	Description("One service source finding the baseline check recorded for this file.")
+	Attribute("category", ServiceImportCategory, "The rule family the finding breaks.")
+	Attribute("policy", String, "The rule family in the owner's words.")
+	Attribute("message", String, "The explanation the check recorded, naming the package involved.")
+	OneOf("refusal", "What in the file the rule refuses.", func() {
+		TypeName("ServiceImportRefusal")
+		Attribute("import", RefusedImport)
+		Attribute("whole_file", RefusedFile)
+	})
+	Required("category", "policy", "message", "refusal")
+})
+
+// CheckedSource is a file's text at a checked commit with the lines its findings refuse.
+var CheckedSource = Type("CheckedSource", func() {
+	Description("The complete text of the file at the checked commit.")
+	Attribute("text", String, "The file's text, byte for byte.")
+	Attribute("refused_lines", ArrayOf(Int, func() { Minimum(1) }), "1-based physical lines that hold a refused import, ascending. Line directives in the file do not change them. Empty when every finding refuses the whole file.")
+	Required("text", "refused_lines")
+})
+
+// SourceTextOmission says why a file's text is not returned.
+var SourceTextOmission = Type("SourceTextOmission", String, func() {
+	Description("Why Highbay returned the findings without the file's text.")
+	Enum("non_text", "too_large")
+})
+
+// ServiceImportFile is one file a baseline check's findings name, as that check read it.
+var ServiceImportFile = Type("ServiceImportFile", func() {
+	Description("A file with service source findings, read from the commit the baseline check tested.")
+	Attribute("op_id", String, "The baseline check whose findings name this file.")
+	Attribute("commit", RepositoryCommit, "The commit that check tested and the text comes from.")
+	Attribute("path", String, "Module-relative path of the file.")
+	Attribute("findings", ArrayOf(ServiceImportFinding), "Every finding the check recorded for this file, in the order it found them.", func() { MinLength(1) })
+	OneOf("content", "The file's text, or why it is not shown.", func() {
+		TypeName("CheckedSourceContent")
+		Attribute("source", CheckedSource)
+		Attribute("omitted", SourceTextOmission)
+	})
+	Required("op_id", "commit", "path", "findings", "content")
+})
+
 // WorkspaceAdoption supplies Discover with repository facts and the next available action.
 var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
 	Description("The repository inspection and baseline evidence before the project's first design.")
@@ -246,4 +327,57 @@ func adoptionMethods() {
 		})
 	})
 	baselineTestFailureMethods()
+	Method("list_service_import_files", func() {
+		Description("List the files that the service source findings of the current passing baseline check name, grouped by rule family, one bounded page at a time. The project owner opens one with get_service_import_file.")
+		Payload(func() {
+			Attribute("op_id", String, "The baseline check the owner is reviewing, from the workspace's adoption baseline.")
+			Attribute("commit", RepositoryCommit, "The commit that check tested.")
+			Attribute("cursor", String, "Next cursor from an earlier page of the same check. Omit for the first page.", func() { MaxLength(512) })
+			Required("op_id", "commit")
+		})
+		Result(ServiceImportFilePage)
+		Error("not_found", ErrorResult, "The workspace has no passing baseline check with service source findings.")
+		Error("conflict", ErrorResult, "A different baseline check replaced the one under review. Open the current review again.")
+		Error("unprocessable", ErrorResult, "The cursor is invalid or belongs to another check.")
+		Error("unavailable", ErrorResult, "The check's saved findings could not be read.")
+		HTTP(func() {
+			GET("/workspace/adoption/service-imports/files")
+			Param("op_id")
+			Param("commit")
+			Param("cursor")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("get_service_import_file", func() {
+		Description("Open one file named by the current baseline check's service source findings. Highbay reads it from the commit that check tested and returns its findings with the text when it fits the inline limit.")
+		Payload(func() {
+			Attribute("op_id", String, "The baseline check the owner is reviewing, from the workspace's adoption baseline.")
+			Attribute("commit", RepositoryCommit, "The commit that check tested.")
+			Attribute("path", String, "Exact module-relative path from list_service_import_files.", func() {
+				MinLength(1)
+				MaxLength(4096)
+			})
+			Required("op_id", "commit", "path")
+		})
+		Result(ServiceImportFile)
+		Error("not_found", ErrorResult, "The workspace has no passing baseline check with service source findings, or none of its findings names this path.")
+		Error("conflict", ErrorResult, "A different baseline check replaced the one under review. Open the current review again.")
+		Error("unprocessable", ErrorResult, "The path is not a valid module-relative file path.")
+		Error("unavailable", ErrorResult, "The file could not be read from the checked commit.")
+		HTTP(func() {
+			GET("/workspace/adoption/service-imports/file")
+			Param("op_id")
+			Param("commit")
+			Param("path")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
 }

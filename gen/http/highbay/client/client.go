@@ -216,6 +216,18 @@ type Client struct {
 	// get_baseline_test_failures endpoint.
 	GetBaselineTestFailuresDoer goahttp.Doer
 
+	// GetBaselineTestSource Doer is the HTTP client used to make requests to the
+	// get_baseline_test_source endpoint.
+	GetBaselineTestSourceDoer goahttp.Doer
+
+	// ListServiceImportFiles Doer is the HTTP client used to make requests to the
+	// list_service_import_files endpoint.
+	ListServiceImportFilesDoer goahttp.Doer
+
+	// GetServiceImportFile Doer is the HTTP client used to make requests to the
+	// get_service_import_file endpoint.
+	GetServiceImportFileDoer goahttp.Doer
+
 	// GetWorkspace Doer is the HTTP client used to make requests to the
 	// get_workspace endpoint.
 	GetWorkspaceDoer goahttp.Doer
@@ -311,6 +323,10 @@ type Client struct {
 	// GetTestRepairDiff Doer is the HTTP client used to make requests to the
 	// get_test_repair_diff endpoint.
 	GetTestRepairDiffDoer goahttp.Doer
+
+	// GetTestRepairFile Doer is the HTTP client used to make requests to the
+	// get_test_repair_file endpoint.
+	GetTestRepairFileDoer goahttp.Doer
 
 	// GetTestRepairAssignment Doer is the HTTP client used to make requests to the
 	// get_test_repair_assignment endpoint.
@@ -568,6 +584,9 @@ func NewClient(
 		ApproveAndMergeDoer:             doer,
 		RunBaselineCheckDoer:            doer,
 		GetBaselineTestFailuresDoer:     doer,
+		GetBaselineTestSourceDoer:       doer,
+		ListServiceImportFilesDoer:      doer,
+		GetServiceImportFileDoer:        doer,
 		GetWorkspaceDoer:                doer,
 		ListChangesDoer:                 doer,
 		WaitForChangesDoer:              doer,
@@ -592,6 +611,7 @@ func NewClient(
 		ApproveTestRepairDoer:           doer,
 		DiscardTestRepairDoer:           doer,
 		GetTestRepairDiffDoer:           doer,
+		GetTestRepairFileDoer:           doer,
 		GetTestRepairAssignmentDoer:     doer,
 		CheckTestRepairDoer:             doer,
 		DropBuildDoer:                   doer,
@@ -1767,6 +1787,78 @@ func (c *Client) GetBaselineTestFailures() goa.Endpoint {
 	}
 }
 
+// GetBaselineTestSource returns an endpoint that makes HTTP requests to the
+// highbay service get_baseline_test_source server.
+func (c *Client) GetBaselineTestSource() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetBaselineTestSourceRequest(c.encoder)
+		decodeResponse = DecodeGetBaselineTestSourceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetBaselineTestSourceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetBaselineTestSourceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_baseline_test_source", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListServiceImportFiles returns an endpoint that makes HTTP requests to the
+// highbay service list_service_import_files server.
+func (c *Client) ListServiceImportFiles() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListServiceImportFilesRequest(c.encoder)
+		decodeResponse = DecodeListServiceImportFilesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListServiceImportFilesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListServiceImportFilesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "list_service_import_files", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetServiceImportFile returns an endpoint that makes HTTP requests to the
+// highbay service get_service_import_file server.
+func (c *Client) GetServiceImportFile() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetServiceImportFileRequest(c.encoder)
+		decodeResponse = DecodeGetServiceImportFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetServiceImportFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetServiceImportFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_service_import_file", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // GetWorkspace returns an endpoint that makes HTTP requests to the highbay
 // service get_workspace server.
 func (c *Client) GetWorkspace() goa.Endpoint {
@@ -2278,6 +2370,30 @@ func (c *Client) GetTestRepairDiff() goa.Endpoint {
 		resp, err := c.GetTestRepairDiffDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "get_test_repair_diff", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetTestRepairFile returns an endpoint that makes HTTP requests to the
+// highbay service get_test_repair_file server.
+func (c *Client) GetTestRepairFile() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetTestRepairFileRequest(c.encoder)
+		decodeResponse = DecodeGetTestRepairFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetTestRepairFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetTestRepairFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_test_repair_file", err)
 		}
 		return decodeResponse(resp)
 	}

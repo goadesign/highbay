@@ -3715,6 +3715,19 @@ func EncodeSetTeamAgentChoiceError(encoder func(context.Context, http.ResponseWr
 			return encodeError(ctx, w, v)
 		}
 		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSetTeamAgentChoiceConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -5312,6 +5325,377 @@ func EncodeGetBaselineTestFailuresError(encoder func(context.Context, http.Respo
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetBaselineTestSourceResponse returns an encoder for responses
+// returned by the highbay get_baseline_test_source endpoint.
+func EncodeGetBaselineTestSourceResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.BaselineTestSource)
+		enc := encoder(ctx, w)
+		body := NewGetBaselineTestSourceResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetBaselineTestSourceRequest returns a decoder for requests sent to
+// the highbay get_baseline_test_source endpoint.
+func DecodeGetBaselineTestSourceRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetBaselineTestSourcePayload, error) {
+	return func(r *http.Request) (*highbay.GetBaselineTestSourcePayload, error) {
+		var payload *highbay.GetBaselineTestSourcePayload
+		var (
+			opID     string
+			package_ string
+			test     string
+			err      error
+
+			params = mux.Vars(r)
+		)
+		opID = params["op_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("op_id", opID, "^[0-9a-f]{32}$"))
+		qp := r.URL.Query()
+		package_ = qp.Get("package")
+		if package_ == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("package", "query string"))
+		}
+		if utf8.RuneCountInString(package_) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("package", package_, utf8.RuneCountInString(package_), 1, true))
+		}
+		test = qp.Get("test")
+		if test == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("test", "query string"))
+		}
+		if utf8.RuneCountInString(test) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("test", test, utf8.RuneCountInString(test), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetBaselineTestSourcePayload(opID, package_, test)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetBaselineTestSourceError returns an encoder for errors returned by
+// the get_baseline_test_source highbay endpoint.
+func EncodeGetBaselineTestSourceError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetBaselineTestSourceForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetBaselineTestSourceNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetBaselineTestSourceUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeListServiceImportFilesResponse returns an encoder for responses
+// returned by the highbay list_service_import_files endpoint.
+func EncodeListServiceImportFilesResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.ServiceImportFilePage)
+		enc := encoder(ctx, w)
+		body := NewListServiceImportFilesResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeListServiceImportFilesRequest returns a decoder for requests sent to
+// the highbay list_service_import_files endpoint.
+func DecodeListServiceImportFilesRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ListServiceImportFilesPayload, error) {
+	return func(r *http.Request) (*highbay.ListServiceImportFilesPayload, error) {
+		var payload *highbay.ListServiceImportFilesPayload
+		var (
+			opID   string
+			commit string
+			cursor *string
+			err    error
+		)
+		qp := r.URL.Query()
+		opID = qp.Get("op_id")
+		if opID == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "query string"))
+		}
+		commit = qp.Get("commit")
+		if commit == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("commit", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("commit", commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		cursorRaw := qp.Get("cursor")
+		if cursorRaw != "" {
+			cursor = &cursorRaw
+		}
+		if cursor != nil {
+			if utf8.RuneCountInString(*cursor) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *cursor, utf8.RuneCountInString(*cursor), 512, false))
+			}
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewListServiceImportFilesPayload(opID, commit, cursor)
+
+		return payload, nil
+	}
+}
+
+// EncodeListServiceImportFilesError returns an encoder for errors returned by
+// the list_service_import_files highbay endpoint.
+func EncodeListServiceImportFilesError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListServiceImportFilesNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListServiceImportFilesConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListServiceImportFilesUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListServiceImportFilesUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListServiceImportFilesForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetServiceImportFileResponse returns an encoder for responses returned
+// by the highbay get_service_import_file endpoint.
+func EncodeGetServiceImportFileResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.ServiceImportFile)
+		enc := encoder(ctx, w)
+		body := NewGetServiceImportFileResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetServiceImportFileRequest returns a decoder for requests sent to the
+// highbay get_service_import_file endpoint.
+func DecodeGetServiceImportFileRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetServiceImportFilePayload, error) {
+	return func(r *http.Request) (*highbay.GetServiceImportFilePayload, error) {
+		var payload *highbay.GetServiceImportFilePayload
+		var (
+			opID   string
+			commit string
+			path   string
+			err    error
+		)
+		qp := r.URL.Query()
+		opID = qp.Get("op_id")
+		if opID == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "query string"))
+		}
+		commit = qp.Get("commit")
+		if commit == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("commit", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("commit", commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		path = qp.Get("path")
+		if path == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("path", "query string"))
+		}
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetServiceImportFilePayload(opID, commit, path)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetServiceImportFileError returns an encoder for errors returned by
+// the get_service_import_file highbay endpoint.
+func EncodeGetServiceImportFileError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceImportFileNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceImportFileConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceImportFileUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceImportFileUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetServiceImportFileForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		default:
 			return encodeError(ctx, w, v)
@@ -7601,6 +7985,139 @@ func EncodeGetTestRepairDiffError(encoder func(context.Context, http.ResponseWri
 				body = formatter(ctx, res)
 			} else {
 				body = NewGetTestRepairDiffForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetTestRepairFileResponse returns an encoder for responses returned by
+// the highbay get_test_repair_file endpoint.
+func EncodeGetTestRepairFileResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.RepairFileComparison)
+		enc := encoder(ctx, w)
+		body := NewGetTestRepairFileResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetTestRepairFileRequest returns a decoder for requests sent to the
+// highbay get_test_repair_file endpoint.
+func DecodeGetTestRepairFileRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetTestRepairFilePayload, error) {
+	return func(r *http.Request) (*highbay.GetTestRepairFilePayload, error) {
+		var payload *highbay.GetTestRepairFilePayload
+		var (
+			repairID        string
+			candidateCommit string
+			path            string
+			err             error
+
+			params = mux.Vars(r)
+		)
+		repairID = params["repair_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("repair_id", repairID, "^[0-9a-f]{32}$"))
+		qp := r.URL.Query()
+		candidateCommit = qp.Get("candidate_commit")
+		if candidateCommit == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("candidate_commit", candidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		path = qp.Get("path")
+		if path == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("path", "query string"))
+		}
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetTestRepairFilePayload(repairID, candidateCommit, path)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetTestRepairFileError returns an encoder for errors returned by the
+// get_test_repair_file highbay endpoint.
+func EncodeGetTestRepairFileError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairFileNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairFileConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairFileUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairFileUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairFileForbiddenResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
@@ -14714,11 +15231,11 @@ func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleS
 // *highbay.RoleAgentChoice.
 func marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(v *highbay.RoleAgentChoice) *RoleAgentChoiceResponseBody {
 	res := &RoleAgentChoiceResponseBody{
+		Yolo:     v.Yolo,
 		Client:   v.Client,
 		Program:  v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     v.Yolo,
 	}
 
 	return res
@@ -14888,16 +15405,31 @@ func marshalHighbayNoRecipientToNoRecipientResponseBody(v *highbay.NoRecipient) 
 	return res
 }
 
+// marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody builds a value
+// of type *SavedAgentChoiceResponseBody from a value of type
+// *highbay.SavedAgentChoice.
+func marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(v *highbay.SavedAgentChoice) *SavedAgentChoiceResponseBody {
+	res := &SavedAgentChoiceResponseBody{
+		Yolo:     v.Yolo,
+		Client:   v.Client,
+		Program:  v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
+	}
+
+	return res
+}
+
 // unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice builds a value
 // of type *highbay.RoleAgentChoice from a value of type
 // *RoleAgentChoiceRequestBody.
 func unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(v *RoleAgentChoiceRequestBody) *highbay.RoleAgentChoice {
 	res := &highbay.RoleAgentChoice{
+		Yolo:     *v.Yolo,
 		Client:   *v.Client,
 		Program:  *v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     *v.Yolo,
 	}
 
 	return res
@@ -14997,6 +15529,19 @@ func marshalHighbayProjectTeamRoleToProjectTeamRoleResponseBody(v *highbay.Proje
 		Handle:      v.Handle,
 		HasTerminal: v.HasTerminal,
 		Running:     v.Running,
+	}
+
+	return res
+}
+
+// unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel builds a value of
+// type *highbay.RoleAgentModel from a value of type *RoleAgentModelRequestBody.
+func unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(v *RoleAgentModelRequestBody) *highbay.RoleAgentModel {
+	res := &highbay.RoleAgentModel{
+		Client:   *v.Client,
+		Program:  *v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
 	}
 
 	return res
@@ -15271,6 +15816,134 @@ func marshalHighbayBaselineTestFailureToBaselineTestFailureResponseBody(v *highb
 	return res
 }
 
+// marshalHighbayBaselineTestSourceFileToBaselineTestSourceFileResponseBody
+// builds a value of type *BaselineTestSourceFileResponseBody from a value of
+// type *highbay.BaselineTestSourceFile.
+func marshalHighbayBaselineTestSourceFileToBaselineTestSourceFileResponseBody(v *highbay.BaselineTestSourceFile) *BaselineTestSourceFileResponseBody {
+	res := &BaselineTestSourceFileResponseBody{
+		Path: v.Path,
+		Text: v.Text,
+	}
+	if v.Locations != nil {
+		res.Locations = make([]*BaselineSourceLocationResponseBody, len(v.Locations))
+		for i, val := range v.Locations {
+			if val == nil {
+				res.Locations[i] = nil
+				continue
+			}
+			res.Locations[i] = marshalHighbayBaselineSourceLocationToBaselineSourceLocationResponseBody(val)
+		}
+	} else {
+		res.Locations = []*BaselineSourceLocationResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayBaselineSourceLocationToBaselineSourceLocationResponseBody
+// builds a value of type *BaselineSourceLocationResponseBody from a value of
+// type *highbay.BaselineSourceLocation.
+func marshalHighbayBaselineSourceLocationToBaselineSourceLocationResponseBody(v *highbay.BaselineSourceLocation) *BaselineSourceLocationResponseBody {
+	res := &BaselineSourceLocationResponseBody{
+		Line: v.Line,
+		Kind: v.Kind,
+	}
+
+	return res
+}
+
+// marshalHighbayServiceImportFileGroupToServiceImportFileGroupResponseBody
+// builds a value of type *ServiceImportFileGroupResponseBody from a value of
+// type *highbay.ServiceImportFileGroup.
+func marshalHighbayServiceImportFileGroupToServiceImportFileGroupResponseBody(v *highbay.ServiceImportFileGroup) *ServiceImportFileGroupResponseBody {
+	res := &ServiceImportFileGroupResponseBody{
+		Category: string(v.Category),
+		Policy:   v.Policy,
+		Total:    v.Total,
+	}
+	if v.Files != nil {
+		res.Files = make([]string, len(v.Files))
+		for i, val := range v.Files {
+			res.Files[i] = val
+		}
+	} else {
+		res.Files = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayServiceImportFindingToServiceImportFindingResponseBody builds
+// a value of type *ServiceImportFindingResponseBody from a value of type
+// *highbay.ServiceImportFinding.
+func marshalHighbayServiceImportFindingToServiceImportFindingResponseBody(v *highbay.ServiceImportFinding) *ServiceImportFindingResponseBody {
+	res := &ServiceImportFindingResponseBody{
+		Category: string(v.Category),
+		Policy:   v.Policy,
+		Message:  v.Message,
+	}
+	if v.Refusal.Kind() != "" {
+		switch string(v.Refusal.Kind()) {
+		case "import":
+			actual, _ := v.Refusal.AsImport()
+			var obj *RefusedImportResponseBody
+			if actual != nil {
+				obj = marshalHighbayRefusedImportToRefusedImportResponseBody(actual)
+			}
+			u := res.Refusal
+			u.SetImport((*RefusedImportResponseBody)(obj))
+			res.Refusal = u
+		case "whole_file":
+			actual, _ := v.Refusal.AsWholeFile()
+			var obj *RefusedFileResponseBody
+			if actual != nil {
+				obj = marshalHighbayRefusedFileToRefusedFileResponseBody(actual)
+			}
+			u := res.Refusal
+			u.SetWholeFile((*RefusedFileResponseBody)(obj))
+			res.Refusal = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayRefusedImportToRefusedImportResponseBody builds a value of
+// type *RefusedImportResponseBody from a value of type *highbay.RefusedImport.
+func marshalHighbayRefusedImportToRefusedImportResponseBody(v *highbay.RefusedImport) *RefusedImportResponseBody {
+	res := &RefusedImportResponseBody{
+		Imported: v.Imported,
+	}
+
+	return res
+}
+
+// marshalHighbayRefusedFileToRefusedFileResponseBody builds a value of type
+// *RefusedFileResponseBody from a value of type *highbay.RefusedFile.
+func marshalHighbayRefusedFileToRefusedFileResponseBody(v *highbay.RefusedFile) *RefusedFileResponseBody {
+	res := &RefusedFileResponseBody{}
+
+	return res
+}
+
+// marshalHighbayCheckedSourceToCheckedSourceResponseBody builds a value of
+// type *CheckedSourceResponseBody from a value of type *highbay.CheckedSource.
+func marshalHighbayCheckedSourceToCheckedSourceResponseBody(v *highbay.CheckedSource) *CheckedSourceResponseBody {
+	res := &CheckedSourceResponseBody{
+		Text: v.Text,
+	}
+	if v.RefusedLines != nil {
+		res.RefusedLines = make([]int, len(v.RefusedLines))
+		for i, val := range v.RefusedLines {
+			res.RefusedLines[i] = val
+		}
+	} else {
+		res.RefusedLines = []int{}
+	}
+
+	return res
+}
+
 // marshalHighbayTeamSnapshotToTeamSnapshotResponseBody builds a value of type
 // *TeamSnapshotResponseBody from a value of type *highbay.TeamSnapshot.
 func marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(v *highbay.TeamSnapshot) *TeamSnapshotResponseBody {
@@ -15306,14 +15979,14 @@ func marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(v *highbay.TeamSnapsho
 		res.RecentMessages = []*TeamMessageResponseBody{}
 	}
 	if v.SavedChoices != nil {
-		res.SavedChoices = make(map[string]*RoleAgentChoiceResponseBody, len(v.SavedChoices))
+		res.SavedChoices = make(map[string]*SavedAgentChoiceResponseBody, len(v.SavedChoices))
 		for key, val := range v.SavedChoices {
 			tk := key
 			if val == nil {
 				res.SavedChoices[tk] = nil
 				continue
 			}
-			res.SavedChoices[tk] = marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(val)
+			res.SavedChoices[tk] = marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(val)
 		}
 	}
 	if v.DismissedNotices != nil {
@@ -18881,14 +19554,14 @@ func unmarshalBuildAgreementRequestBodyToHighbayBuildAgreement(v *BuildAgreement
 func unmarshalActiveBuildStateNoOpenBuildRequestBodyToHighbayActiveBuildStateNoOpenBuild(v *ActiveBuildStateNoOpenBuildRequestBody) *highbay.ActiveBuildStateBranchNoOpenBuild {
 	res := &highbay.ActiveBuildStateBranchNoOpenBuild{}
 	if v.Choices != nil {
-		res.Choices = make(map[string]*highbay.RoleAgentChoice, len(v.Choices))
+		res.Choices = make(map[string]*highbay.RoleAgentModel, len(v.Choices))
 		for key, val := range v.Choices {
 			tk := key
 			if val == nil {
 				res.Choices[tk] = nil
 				continue
 			}
-			res.Choices[tk] = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(val)
+			res.Choices[tk] = unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(val)
 		}
 	}
 

@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|get-baseline-test-failures|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -253,6 +253,21 @@ func ParseEndpoint(
 		highbayGetBaselineTestFailuresOpIDFlag   = new(cliStringFlag)
 		highbayGetBaselineTestFailuresCursorFlag = new(cliStringFlag)
 
+		highbayGetBaselineTestSourceFlags       = flag.NewFlagSet("get-baseline-test-source", flag.ExitOnError)
+		highbayGetBaselineTestSourceOpIDFlag    = new(cliStringFlag)
+		highbayGetBaselineTestSourcePackageFlag = new(cliStringFlag)
+		highbayGetBaselineTestSourceTestFlag    = new(cliStringFlag)
+
+		highbayListServiceImportFilesFlags      = flag.NewFlagSet("list-service-import-files", flag.ExitOnError)
+		highbayListServiceImportFilesOpIDFlag   = new(cliStringFlag)
+		highbayListServiceImportFilesCommitFlag = new(cliStringFlag)
+		highbayListServiceImportFilesCursorFlag = new(cliStringFlag)
+
+		highbayGetServiceImportFileFlags      = flag.NewFlagSet("get-service-import-file", flag.ExitOnError)
+		highbayGetServiceImportFileOpIDFlag   = new(cliStringFlag)
+		highbayGetServiceImportFileCommitFlag = new(cliStringFlag)
+		highbayGetServiceImportFilePathFlag   = new(cliStringFlag)
+
 		highbayGetWorkspaceFlags = flag.NewFlagSet("get-workspace", flag.ExitOnError)
 
 		highbayListChangesFlags = flag.NewFlagSet("list-changes", flag.ExitOnError)
@@ -326,6 +341,11 @@ func ParseEndpoint(
 		highbayGetTestRepairDiffFlags        = flag.NewFlagSet("get-test-repair-diff", flag.ExitOnError)
 		highbayGetTestRepairDiffRepairIDFlag = new(cliStringFlag)
 		highbayGetTestRepairDiffCursorFlag   = new(cliStringFlag)
+
+		highbayGetTestRepairFileFlags               = flag.NewFlagSet("get-test-repair-file", flag.ExitOnError)
+		highbayGetTestRepairFileRepairIDFlag        = new(cliStringFlag)
+		highbayGetTestRepairFileCandidateCommitFlag = new(cliStringFlag)
+		highbayGetTestRepairFilePathFlag            = new(cliStringFlag)
 
 		highbayGetTestRepairAssignmentFlags = flag.NewFlagSet("get-test-repair-assignment", flag.ExitOnError)
 
@@ -529,6 +549,15 @@ func ParseEndpoint(
 	highbayRunBaselineCheckFlags.Var(highbayRunBaselineCheckBodyFlag, "body", "")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresOpIDFlag, "op-id", "Operation ID from the selected baseline.")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresCursorFlag, "cursor", "")
+	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourceOpIDFlag, "op-id", "Operation ID from the selected starting check.")
+	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourcePackageFlag, "package", "")
+	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourceTestFlag, "test", "")
+	highbayListServiceImportFilesFlags.Var(highbayListServiceImportFilesOpIDFlag, "op-id", "")
+	highbayListServiceImportFilesFlags.Var(highbayListServiceImportFilesCommitFlag, "commit", "")
+	highbayListServiceImportFilesFlags.Var(highbayListServiceImportFilesCursorFlag, "cursor", "")
+	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileOpIDFlag, "op-id", "")
+	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileCommitFlag, "commit", "")
+	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFilePathFlag, "path", "")
 	highbayWaitForChangesFlags.Var(highbayWaitForChangesSinceFlag, "since", "")
 	highbaySubmitBriefFlags.Var(highbaySubmitBriefBodyFlag, "body", "")
 	highbayStartRepositoryBriefFlags.Var(highbayStartRepositoryBriefBodyFlag, "body", "")
@@ -555,6 +584,9 @@ func ParseEndpoint(
 	highbayDiscardTestRepairFlags.Var(highbayDiscardTestRepairRepairIDFlag, "repair-id", "The owner's attempt to discard.")
 	highbayGetTestRepairDiffFlags.Var(highbayGetTestRepairDiffRepairIDFlag, "repair-id", "The repair to inspect.")
 	highbayGetTestRepairDiffFlags.Var(highbayGetTestRepairDiffCursorFlag, "cursor", "")
+	highbayGetTestRepairFileFlags.Var(highbayGetTestRepairFileRepairIDFlag, "repair-id", "The repair whose file the owner selected.")
+	highbayGetTestRepairFileFlags.Var(highbayGetTestRepairFileCandidateCommitFlag, "candidate-commit", "")
+	highbayGetTestRepairFileFlags.Var(highbayGetTestRepairFilePathFlag, "path", "")
 	highbayDropBuildFlags.Var(highbayDropBuildBodyFlag, "body", "")
 	highbayDropBuildFlags.Var(highbayDropBuildChangeIDFlag, "change-id", "change_id of the open build the page showed.")
 	highbayGetBuildFlags.Var(highbayGetBuildChangeIDFlag, "change-id", "Change Card identifier.")
@@ -681,6 +713,9 @@ func ParseEndpoint(
 	highbayApproveAndMergeFlags.Usage = highbayApproveAndMergeUsage
 	highbayRunBaselineCheckFlags.Usage = highbayRunBaselineCheckUsage
 	highbayGetBaselineTestFailuresFlags.Usage = highbayGetBaselineTestFailuresUsage
+	highbayGetBaselineTestSourceFlags.Usage = highbayGetBaselineTestSourceUsage
+	highbayListServiceImportFilesFlags.Usage = highbayListServiceImportFilesUsage
+	highbayGetServiceImportFileFlags.Usage = highbayGetServiceImportFileUsage
 	highbayGetWorkspaceFlags.Usage = highbayGetWorkspaceUsage
 	highbayListChangesFlags.Usage = highbayListChangesUsage
 	highbayWaitForChangesFlags.Usage = highbayWaitForChangesUsage
@@ -705,6 +740,7 @@ func ParseEndpoint(
 	highbayApproveTestRepairFlags.Usage = highbayApproveTestRepairUsage
 	highbayDiscardTestRepairFlags.Usage = highbayDiscardTestRepairUsage
 	highbayGetTestRepairDiffFlags.Usage = highbayGetTestRepairDiffUsage
+	highbayGetTestRepairFileFlags.Usage = highbayGetTestRepairFileUsage
 	highbayGetTestRepairAssignmentFlags.Usage = highbayGetTestRepairAssignmentUsage
 	highbayCheckTestRepairFlags.Usage = highbayCheckTestRepairUsage
 	highbayDropBuildFlags.Usage = highbayDropBuildUsage
@@ -972,6 +1008,15 @@ func ParseEndpoint(
 			case "get-baseline-test-failures":
 				epf = highbayGetBaselineTestFailuresFlags
 
+			case "get-baseline-test-source":
+				epf = highbayGetBaselineTestSourceFlags
+
+			case "list-service-import-files":
+				epf = highbayListServiceImportFilesFlags
+
+			case "get-service-import-file":
+				epf = highbayGetServiceImportFileFlags
+
 			case "get-workspace":
 				epf = highbayGetWorkspaceFlags
 
@@ -1043,6 +1088,9 @@ func ParseEndpoint(
 
 			case "get-test-repair-diff":
 				epf = highbayGetTestRepairDiffFlags
+
+			case "get-test-repair-file":
+				epf = highbayGetTestRepairFileFlags
 
 			case "get-test-repair-assignment":
 				epf = highbayGetTestRepairAssignmentFlags
@@ -1365,6 +1413,15 @@ func ParseEndpoint(
 			case "get-baseline-test-failures":
 				endpoint = c.GetBaselineTestFailures()
 				data, err = highbayc.BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpIDFlag.value, highbayGetBaselineTestFailuresCursorFlag.value)
+			case "get-baseline-test-source":
+				endpoint = c.GetBaselineTestSource()
+				data, err = highbayc.BuildGetBaselineTestSourcePayload(highbayGetBaselineTestSourceOpIDFlag.value, highbayGetBaselineTestSourcePackageFlag.value, highbayGetBaselineTestSourceTestFlag.value)
+			case "list-service-import-files":
+				endpoint = c.ListServiceImportFiles()
+				data, err = highbayc.BuildListServiceImportFilesPayload(highbayListServiceImportFilesOpIDFlag.value, highbayListServiceImportFilesCommitFlag.value, highbayListServiceImportFilesCursorFlag.value)
+			case "get-service-import-file":
+				endpoint = c.GetServiceImportFile()
+				data, err = highbayc.BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpIDFlag.value, highbayGetServiceImportFileCommitFlag.value, highbayGetServiceImportFilePathFlag.value)
 			case "get-workspace":
 				endpoint = c.GetWorkspace()
 			case "list-changes":
@@ -1433,6 +1490,9 @@ func ParseEndpoint(
 			case "get-test-repair-diff":
 				endpoint = c.GetTestRepairDiff()
 				data, err = highbayc.BuildGetTestRepairDiffPayload(highbayGetTestRepairDiffRepairIDFlag.value, highbayGetTestRepairDiffCursorFlag.value)
+			case "get-test-repair-file":
+				endpoint = c.GetTestRepairFile()
+				data, err = highbayc.BuildGetTestRepairFilePayload(highbayGetTestRepairFileRepairIDFlag.value, highbayGetTestRepairFileCandidateCommitFlag.value, highbayGetTestRepairFilePathFlag.value)
 			case "get-test-repair-assignment":
 				endpoint = c.GetTestRepairAssignment()
 			case "check-test-repair":
@@ -1811,7 +1871,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    start-team-agents: Start missing project agents in herdr-core using explicit choices, otherwise saved choices and installed cross-family defaults. Never replaces a running guide. Only the user's browser session may call it.`)
 	fmt.Fprintln(os.Stderr, `    start-team-role: Start one eligible project role in a managed terminal. A Builder must name the service it is currently assigned. A running or attached role keeps its terminal and a stale request returns conflict.`)
 	fmt.Fprintln(os.Stderr, `    set-parallel-builder-limit: Save the maximum number of Builders for the next build. Already assigned workers continue on their current build.`)
-	fmt.Fprintln(os.Stderr, `    set-team-agent-choice: Save the coding client, model, and effort for a role's next launch. A currently running role keeps its terminal and settings.`)
+	fmt.Fprintln(os.Stderr, `    set-team-agent-choice: Save the role's client, model and effort, or explicitly edit permissions for its selected executable. A currently running role keeps its terminal and settings.`)
 	fmt.Fprintln(os.Stderr, `    restart-team-role: Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.`)
 	fmt.Fprintln(os.Stderr, `    create-terminal-ticket: Mint a single-use 30-second WebSocket upgrade ticket for the live terminal of the registered agent the project owner selected.`)
 	fmt.Fprintln(os.Stderr, `    attach-role-terminal: Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.`)
@@ -1825,6 +1885,9 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    approve-and-merge: The user's one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into target_branch exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge's refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build's workers stop, and Highbay prepares waiting agreements against the new project commit.`)
 	fmt.Fprintln(os.Stderr, `    run-baseline-check: Start or rejoin a baseline check for the selected module and observed commit. The server runs tests in Docker and reads any committed service inventory without evaluating the design. Read the workspace for progress and the outcome, even after disconnecting.`)
 	fmt.Fprintln(os.Stderr, `    get-baseline-test-failures: Read failed test names recorded by the baseline shown in Discover or the baseline pinned to the saved repair. A failure cursor opens retained output from that original operation. Old checks may have no named evidence. This read never runs tests.`)
+	fmt.Fprintln(os.Stderr, `    get-baseline-test-source: Open the reported failure location and outer test declaration for one named failure from the original starting check. Only uniquely located text from the tested commit is returned. This read never starts tests or reads a working copy.`)
+	fmt.Fprintln(os.Stderr, `    list-service-import-files: List the files that the service source findings of the current passing baseline check name, grouped by rule family, one bounded page at a time. The project owner opens one with get_service_import_file.`)
+	fmt.Fprintln(os.Stderr, `    get-service-import-file: Open one file named by the current baseline check's service source findings. Highbay reads it from the commit that check tested and returns its findings with the text when it fits the inline limit.`)
 	fmt.Fprintln(os.Stderr, `    get-workspace: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
 	fmt.Fprintln(os.Stderr, `    list-changes: List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. A card or pending brief that cannot be read is omitted from changes and designing and named in unreadable_changes instead of failing the list. Agents use it to find a change_id.`)
 	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
@@ -1848,7 +1911,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    start-test-repair: Start an isolated repair for failed baseline tests or incompatible dependencies. Highbay observes the reason at the selected commit and prepares a separate copy.`)
 	fmt.Fprintln(os.Stderr, `    approve-test-repair: Apply the exact inspected candidate to the original clean local branch. Highbay fast-forwards only from the saved starting commit, then records the candidate's passing baseline.`)
 	fmt.Fprintln(os.Stderr, `    discard-test-repair: Stop the repair worker and remove its isolated copy. The project branch and any saved feature request are preserved.`)
-	fmt.Fprintln(os.Stderr, `    get-test-repair-diff: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair and commit so a page from a replaced candidate is refused.`)
+	fmt.Fprintln(os.Stderr, `    get-test-repair-diff: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair, commit and check that captured the diff.`)
+	fmt.Fprintln(os.Stderr, `    get-test-repair-file: Open one changed file from the exact repair the project owner is reviewing. Highbay compares the recorded commits and returns text hunks when the file fits the inline limit.`)
 	fmt.Fprintln(os.Stderr, `    get-test-repair-assignment: Read the working copy, starting evidence, and check progress assigned to the authenticated repair worker. Highbay waits up to 30 seconds for active preparation or checking, then returns the latest saved progress.`)
 	fmt.Fprintln(os.Stderr, `    check-test-repair: Check the clean commit in the authenticated repair worker's copy. Highbay tests that candidate and, when it passes, tests it again with the starting commit's unmodified tests and fixtures.`)
 	fmt.Fprintln(os.Stderr, `    drop-build: The user drops the project's open build on the views page because the change will not be taken: Highbay builds nothing on it, and it no longer blocks starting another build. A change whose agreed revision was drafted before the drop is still refused with drafted_before_drop, which get_build's drafted_before_drop reports, until the guide refreshes the draft and revises the change and the user adopts the revision. The request names the build the page showed; a different open build (a second tab built or dropped meanwhile) is refused with its facts, and a build already dropped is refused. Drop writes one record, the start of the guide's made-from list naming the dropped build, by one rename: its only write. It changes no working copy, branch, draft or file of the user's: the build's commits stay on its branches, and the guide's next refresh_story makes the draft again from the project folder. From then on no role has work for the build, and the builder's and the test writer's tools tell them it was dropped. A merged build may be dropped too. The result is the dropped build as get_build reports it.`)
@@ -2541,7 +2605,7 @@ func highbaySetTeamAgentChoiceUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Save the coding client, model, and effort for a role's next launch. A currently running role keeps its terminal and settings.`)
+	fmt.Fprintln(os.Stderr, `Save the role's client, model and effort, or explicitly edit permissions for its selected executable. A currently running role keeps its terminal and settings.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -2549,7 +2613,7 @@ func highbaySetTeamAgentChoiceUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay set-team-agent-choice --body '{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }' --role \"skeptic\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay set-team-agent-choice --body '{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"unattended\": true\n   }' --role \"skeptic\"")
 }
 
 func highbayRestartTeamRoleUsage() {
@@ -2808,6 +2872,72 @@ func highbayGetBaselineTestFailuresUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-baseline-test-failures --op-id \"aaf633643b0a0568dcd9c2d4a007446d\" --cursor \"zjt\"")
 }
 
+func highbayGetBaselineTestSourceUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-baseline-test-source", os.Args[0])
+	fmt.Fprint(os.Stderr, " -op-id STRING")
+	fmt.Fprint(os.Stderr, " -package STRING")
+	fmt.Fprint(os.Stderr, " -test STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Open the reported failure location and outer test declaration for one named failure from the original starting check. Only uniquely located text from the tested commit is returned. This read never starts tests or reads a working copy.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -op-id STRING: Operation ID from the selected starting check.`)
+	fmt.Fprintln(os.Stderr, `    -package STRING: `)
+	fmt.Fprintln(os.Stderr, `    -test STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-baseline-test-source --op-id \"768a84f5f3de5d04b69d05de8d8984b9\" --package \"i\" --test \"p6\"")
+}
+
+func highbayListServiceImportFilesUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-service-import-files", os.Args[0])
+	fmt.Fprint(os.Stderr, " -op-id STRING")
+	fmt.Fprint(os.Stderr, " -commit STRING")
+	fmt.Fprint(os.Stderr, " -cursor STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `List the files that the service source findings of the current passing baseline check name, grouped by rule family, one bounded page at a time. The project owner opens one with get_service_import_file.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -op-id STRING: `)
+	fmt.Fprintln(os.Stderr, `    -commit STRING: `)
+	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-service-import-files --op-id \"Illo ad ut.\" --commit \"1250e7b3024e2ea7ae684fbe63ebf5c38fce3b0b\" --cursor \"rf8\"")
+}
+
+func highbayGetServiceImportFileUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-service-import-file", os.Args[0])
+	fmt.Fprint(os.Stderr, " -op-id STRING")
+	fmt.Fprint(os.Stderr, " -commit STRING")
+	fmt.Fprint(os.Stderr, " -path STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Open one file named by the current baseline check's service source findings. Highbay reads it from the commit that check tested and returns its findings with the text when it fits the inline limit.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -op-id STRING: `)
+	fmt.Fprintln(os.Stderr, `    -commit STRING: `)
+	fmt.Fprintln(os.Stderr, `    -path STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-service-import-file --op-id \"Fuga atque corporis quis omnis.\" --commit \"b4bb7ac9fa53112c8427a251b3dde371e34b3ce4\" --path \"3b1\"")
+}
+
 func highbayGetWorkspaceUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-workspace", os.Args[0])
@@ -2873,7 +3003,7 @@ func highbaySubmitBriefUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-brief --body '{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-brief --body '{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
 }
 
 func highbayStartRepositoryBriefUsage() {
@@ -2891,7 +3021,7 @@ func highbayStartRepositoryBriefUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-repository-brief --body '{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"strategy\": \"leave_as_is\",\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-repository-brief --body '{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"strategy\": \"leave_as_is\",\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
 }
 
 func highbayStartSavedRepositoryBriefUsage() {
@@ -3233,7 +3363,7 @@ func highbayGetTestRepairDiffUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair and commit so a page from a replaced candidate is refused.`)
+	fmt.Fprintln(os.Stderr, `Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair, commit and check that captured the diff.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -repair-id STRING: The repair to inspect.`)
@@ -3242,6 +3372,28 @@ func highbayGetTestRepairDiffUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-test-repair-diff --repair-id \"94b2ca046b6241be08311efac18c827c\" --cursor \"hu1\"")
+}
+
+func highbayGetTestRepairFileUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-test-repair-file", os.Args[0])
+	fmt.Fprint(os.Stderr, " -repair-id STRING")
+	fmt.Fprint(os.Stderr, " -candidate-commit STRING")
+	fmt.Fprint(os.Stderr, " -path STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Open one changed file from the exact repair the project owner is reviewing. Highbay compares the recorded commits and returns text hunks when the file fits the inline limit.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -repair-id STRING: The repair whose file the owner selected.`)
+	fmt.Fprintln(os.Stderr, `    -candidate-commit STRING: `)
+	fmt.Fprintln(os.Stderr, `    -path STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-test-repair-file --repair-id \"e382ce6a2e575d198e25622fb1c066d4\" --candidate-commit \"2f09816abb765babcf9e933bc8b33d69e4bf63b6\" --path \"mex\"")
 }
 
 func highbayGetTestRepairAssignmentUsage() {

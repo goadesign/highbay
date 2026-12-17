@@ -65,6 +65,9 @@ type Client struct {
 	ApproveAndMergeEndpoint             goa.Endpoint
 	RunBaselineCheckEndpoint            goa.Endpoint
 	GetBaselineTestFailuresEndpoint     goa.Endpoint
+	GetBaselineTestSourceEndpoint       goa.Endpoint
+	ListServiceImportFilesEndpoint      goa.Endpoint
+	GetServiceImportFileEndpoint        goa.Endpoint
 	GetWorkspaceEndpoint                goa.Endpoint
 	ListChangesEndpoint                 goa.Endpoint
 	WaitForChangesEndpoint              goa.Endpoint
@@ -89,6 +92,7 @@ type Client struct {
 	ApproveTestRepairEndpoint           goa.Endpoint
 	DiscardTestRepairEndpoint           goa.Endpoint
 	GetTestRepairDiffEndpoint           goa.Endpoint
+	GetTestRepairFileEndpoint           goa.Endpoint
 	GetTestRepairAssignmentEndpoint     goa.Endpoint
 	CheckTestRepairEndpoint             goa.Endpoint
 	DropBuildEndpoint                   goa.Endpoint
@@ -135,7 +139,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, getBaselineTestFailures, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -187,6 +191,9 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		ApproveAndMergeEndpoint:             approveAndMerge,
 		RunBaselineCheckEndpoint:            runBaselineCheck,
 		GetBaselineTestFailuresEndpoint:     getBaselineTestFailures,
+		GetBaselineTestSourceEndpoint:       getBaselineTestSource,
+		ListServiceImportFilesEndpoint:      listServiceImportFiles,
+		GetServiceImportFileEndpoint:        getServiceImportFile,
 		GetWorkspaceEndpoint:                getWorkspace,
 		ListChangesEndpoint:                 listChanges,
 		WaitForChangesEndpoint:              waitForChanges,
@@ -211,6 +218,7 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		ApproveTestRepairEndpoint:           approveTestRepair,
 		DiscardTestRepairEndpoint:           discardTestRepair,
 		GetTestRepairDiffEndpoint:           getTestRepairDiff,
+		GetTestRepairFileEndpoint:           getTestRepairFile,
 		GetTestRepairAssignmentEndpoint:     getTestRepairAssignment,
 		CheckTestRepairEndpoint:             checkTestRepair,
 		DropBuildEndpoint:                   dropBuild,
@@ -842,6 +850,7 @@ func (c *Client) SetParallelBuilderLimit(ctx context.Context, p *SetParallelBuil
 // SetTeamAgentChoice calls the "set_team_agent_choice" endpoint of the
 // "highbay" service.
 // SetTeamAgentChoice may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The role's saved executable changed before the permission edit was applied.
 //   - "unprocessable" (type *goa.ServiceError): The choice names an unavailable client or an unsupported option.
 //   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options or save the preference.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -1063,6 +1072,58 @@ func (c *Client) GetBaselineTestFailures(ctx context.Context, p *GetBaselineTest
 		return
 	}
 	return ires.(*BaselineTestFailurePage), nil
+}
+
+// GetBaselineTestSource calls the "get_baseline_test_source" endpoint of the
+// "highbay" service.
+// GetBaselineTestSource may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): Only the project owner may open starting-test source.
+//   - "not_found" (type *goa.ServiceError): The starting check or the selected failure is no longer available.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the checked commit.
+//   - error: internal error
+func (c *Client) GetBaselineTestSource(ctx context.Context, p *GetBaselineTestSourcePayload) (res *BaselineTestSource, err error) {
+	var ires any
+	ires, err = c.GetBaselineTestSourceEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BaselineTestSource), nil
+}
+
+// ListServiceImportFiles calls the "list_service_import_files" endpoint of the
+// "highbay" service.
+// ListServiceImportFiles may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The workspace has no passing baseline check with service source findings.
+//   - "conflict" (type *goa.ServiceError): A different baseline check replaced the one under review. Open the current review again.
+//   - "unprocessable" (type *goa.ServiceError): The cursor is invalid or belongs to another check.
+//   - "unavailable" (type *goa.ServiceError): The check's saved findings could not be read.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ListServiceImportFiles(ctx context.Context, p *ListServiceImportFilesPayload) (res *ServiceImportFilePage, err error) {
+	var ires any
+	ires, err = c.ListServiceImportFilesEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ServiceImportFilePage), nil
+}
+
+// GetServiceImportFile calls the "get_service_import_file" endpoint of the
+// "highbay" service.
+// GetServiceImportFile may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The workspace has no passing baseline check with service source findings, or none of its findings names this path.
+//   - "conflict" (type *goa.ServiceError): A different baseline check replaced the one under review. Open the current review again.
+//   - "unprocessable" (type *goa.ServiceError): The path is not a valid module-relative file path.
+//   - "unavailable" (type *goa.ServiceError): The file could not be read from the checked commit.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetServiceImportFile(ctx context.Context, p *GetServiceImportFilePayload) (res *ServiceImportFile, err error) {
+	var ires any
+	ires, err = c.GetServiceImportFileEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ServiceImportFile), nil
 }
 
 // GetWorkspace calls the "get_workspace" endpoint of the "highbay" service.
@@ -1333,7 +1394,7 @@ func (c *Client) DiscardLegacyCleanup(ctx context.Context, p *DiscardLegacyClean
 // "highbay" service.
 // GetLegacyCleanupDiff may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The cleanup has no candidate diff.
-//   - "unprocessable" (type *goa.ServiceError): The cursor belongs to an earlier candidate or is invalid.
+//   - "unprocessable" (type *goa.ServiceError): The cursor is invalid or belongs to an earlier check. Open the diff again.
 //   - "unavailable" (type *goa.ServiceError): The complete diff is unavailable.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -1434,7 +1495,7 @@ func (c *Client) DiscardTestRepair(ctx context.Context, p *DiscardTestRepairPayl
 // service.
 // GetTestRepairDiff may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The repair has no candidate diff.
-//   - "unprocessable" (type *goa.ServiceError): The cursor is invalid or belongs to an earlier candidate. Open the diff again.
+//   - "unprocessable" (type *goa.ServiceError): The cursor is invalid or belongs to an earlier check. Open the diff again.
 //   - "unavailable" (type *goa.ServiceError): The candidate's complete diff is still being recorded or needs to be checked again.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -1445,6 +1506,24 @@ func (c *Client) GetTestRepairDiff(ctx context.Context, p *GetTestRepairDiffPayl
 		return
 	}
 	return ires.(*RepairDiffPage), nil
+}
+
+// GetTestRepairFile calls the "get_test_repair_file" endpoint of the "highbay"
+// service.
+// GetTestRepairFile may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The project owner has no active review of this repair or the path is outside its changed files.
+//   - "conflict" (type *goa.ServiceError): The reviewed candidate or file changed. Open the current repair review again.
+//   - "unprocessable" (type *goa.ServiceError): The path is not a valid module-relative file path.
+//   - "unavailable" (type *goa.ServiceError): The recorded repository or file versions could not be read. Open the saved diff when available.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetTestRepairFile(ctx context.Context, p *GetTestRepairFilePayload) (res *RepairFileComparison, err error) {
+	var ires any
+	ires, err = c.GetTestRepairFileEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RepairFileComparison), nil
 }
 
 // GetTestRepairAssignment calls the "get_test_repair_assignment" endpoint of

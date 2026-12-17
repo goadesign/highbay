@@ -261,7 +261,7 @@ func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, 
 	capture := baselineTestCapture{output: op.out}
 	op.commandOutput = &capture
 	failure, ok, err := op.runGo(ctx, ".", "test", "none", false, []string{"GOPROXY=off"},
-		"test", "-count=1", "-json", "./...")
+		"test", "-count=1", "-json", "-fullpath", "./...")
 	op.commandOutput = nil
 	// Evidence capture does not decide whether the tests passed. A lost
 	// report leaves the original verdict and captured output available.

@@ -259,6 +259,21 @@ func GetBaselineTestFailuresHighbayPath(opID string) string {
 	return fmt.Sprintf("/workspace/adoption/baseline/%v/failures", opID)
 }
 
+// GetBaselineTestSourceHighbayPath returns the URL path to the highbay service get_baseline_test_source HTTP endpoint.
+func GetBaselineTestSourceHighbayPath(opID string) string {
+	return fmt.Sprintf("/workspace/adoption/baseline/%v/test-source", opID)
+}
+
+// ListServiceImportFilesHighbayPath returns the URL path to the highbay service list_service_import_files HTTP endpoint.
+func ListServiceImportFilesHighbayPath() string {
+	return "/workspace/adoption/service-imports/files"
+}
+
+// GetServiceImportFileHighbayPath returns the URL path to the highbay service get_service_import_file HTTP endpoint.
+func GetServiceImportFileHighbayPath() string {
+	return "/workspace/adoption/service-imports/file"
+}
+
 // GetWorkspaceHighbayPath returns the URL path to the highbay service get_workspace HTTP endpoint.
 func GetWorkspaceHighbayPath() string {
 	return "/workspace/overview"
@@ -377,6 +392,11 @@ func DiscardTestRepairHighbayPath(repairID string) string {
 // GetTestRepairDiffHighbayPath returns the URL path to the highbay service get_test_repair_diff HTTP endpoint.
 func GetTestRepairDiffHighbayPath(repairID string) string {
 	return fmt.Sprintf("/workspace/adoption/repairs/%v/diff", repairID)
+}
+
+// GetTestRepairFileHighbayPath returns the URL path to the highbay service get_test_repair_file HTTP endpoint.
+func GetTestRepairFileHighbayPath(repairID string) string {
+	return fmt.Sprintf("/workspace/adoption/repairs/%v/file", repairID)
 }
 
 // GetTestRepairAssignmentHighbayPath returns the URL path to the highbay service get_test_repair_assignment HTTP endpoint.

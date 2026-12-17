@@ -2,12 +2,14 @@
 import React, { useId } from "react";
 import { Button, LinkButton } from "../../ui";
 import type { BaselineFailureList } from "../../domain/adoption";
+import type { BaselineTestFailure } from "../../types";
 
-export function BaselineTestFailures({ evidence, disabled, onLoad, onRead }: {
+export function BaselineTestFailures({ evidence, disabled, onLoad, onRead, onSource }: {
   evidence: BaselineFailureList;
   disabled: boolean;
   onLoad: () => void;
   onRead: (cursor: string) => void;
+  onSource: (failure: BaselineTestFailure, opener: HTMLButtonElement) => void;
 }) {
   const heading = useId();
   const { page, loading, error } = evidence;
@@ -35,6 +37,11 @@ export function BaselineTestFailures({ evidence, disabled, onLoad, onRead }: {
                   </LinkButton>
                 )}
                 <code>{failure.package}</code>
+                <LinkButton variant="text" disabled={disabled}
+                  aria-label={`View source for ${failure.test} in ${failure.package}`}
+                  onClick={(event) => onSource(failure, event.currentTarget)}>
+                  View source
+                </LinkButton>
               </li>
             );
           })}

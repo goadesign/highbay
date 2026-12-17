@@ -100,6 +100,9 @@ var operationRoles = map[string][]CallerKind{
 	"wait_for_changes":              {CallerUser},
 	"run_baseline_check":            {CallerUser},
 	"get_baseline_test_failures":    {CallerUser},
+	"get_baseline_test_source":      {CallerUser},
+	"list_service_import_files":     {CallerUser},
+	"get_service_import_file":       {CallerUser},
 	"start_repository_brief":        {CallerUser},
 	"start_saved_repository_brief":  {CallerUser},
 	"skip_legacy_cleanup":           {CallerUser},
@@ -113,6 +116,7 @@ var operationRoles = map[string][]CallerKind{
 	"approve_test_repair":           {CallerUser},
 	"discard_test_repair":           {CallerUser},
 	"get_test_repair_diff":          {CallerUser},
+	"get_test_repair_file":          {CallerUser},
 	"get_test_repair_assignment":    {CallerTestRepair},
 	"check_test_repair":             {CallerTestRepair},
 	"get_team":                      {CallerUser}, "start_team_agents": {CallerUser},
@@ -261,6 +265,9 @@ func applyOperationPolicy(
 	e.WaitForChanges = wrap("wait_for_changes", e.WaitForChanges)
 	e.RunBaselineCheck = wrap("run_baseline_check", e.RunBaselineCheck)
 	e.GetBaselineTestFailures = wrap("get_baseline_test_failures", e.GetBaselineTestFailures)
+	e.GetBaselineTestSource = wrap("get_baseline_test_source", e.GetBaselineTestSource)
+	e.ListServiceImportFiles = wrap("list_service_import_files", e.ListServiceImportFiles)
+	e.GetServiceImportFile = wrap("get_service_import_file", e.GetServiceImportFile)
 	e.StartRepositoryBrief = wrap("start_repository_brief", e.StartRepositoryBrief)
 	e.StartSavedRepositoryBrief = wrap("start_saved_repository_brief", e.StartSavedRepositoryBrief)
 	e.SkipLegacyCleanup = wrap("skip_legacy_cleanup", e.SkipLegacyCleanup)
@@ -274,6 +281,7 @@ func applyOperationPolicy(
 	e.ApproveTestRepair = wrap("approve_test_repair", e.ApproveTestRepair)
 	e.DiscardTestRepair = wrap("discard_test_repair", e.DiscardTestRepair)
 	e.GetTestRepairDiff = wrap("get_test_repair_diff", e.GetTestRepairDiff)
+	e.GetTestRepairFile = wrap("get_test_repair_file", e.GetTestRepairFile)
 	e.GetTestRepairAssignment = wrap("get_test_repair_assignment", e.GetTestRepairAssignment)
 	e.CheckTestRepair = wrap("check_test_repair", e.CheckTestRepair)
 	e.GetTeam = wrap("get_team", e.GetTeam)

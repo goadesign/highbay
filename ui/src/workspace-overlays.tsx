@@ -248,6 +248,8 @@ export function WorkspaceOverlays({
         onLoadFailures={() => void adoption.loadBaselineFailures()}
         onReadFailure={adoption.readOutputFromFailure}
         onReadFullOutput={adoption.readFullOutput}
+        onViewSource={(failure) => void adoption.viewBaselineSource(failure)}
+        onReturnToOutput={adoption.returnToBaselineOutput}
       />
       <RepairDiffDialog
         diff={adoption.state.diff}
@@ -423,6 +425,7 @@ export function WorkspaceOverlays({
           onRefresh={() => void agents.refreshOptions()}
           onChoice={agents.setModelDraftChoice}
           onSave={agents.saveModelChoice}
+          onPermissions={agents.saveModelPermissions}
           onStart={agents.startModelRole}
           onRestart={(role, choice) => void agents.restartTerminal(role, choice)}
           onLimit={agents.setParallelBuilderLimit}

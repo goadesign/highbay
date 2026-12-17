@@ -65,6 +65,9 @@ type Endpoints struct {
 	ApproveAndMerge             goa.Endpoint
 	RunBaselineCheck            goa.Endpoint
 	GetBaselineTestFailures     goa.Endpoint
+	GetBaselineTestSource       goa.Endpoint
+	ListServiceImportFiles      goa.Endpoint
+	GetServiceImportFile        goa.Endpoint
 	GetWorkspace                goa.Endpoint
 	ListChanges                 goa.Endpoint
 	WaitForChanges              goa.Endpoint
@@ -89,6 +92,7 @@ type Endpoints struct {
 	ApproveTestRepair           goa.Endpoint
 	DiscardTestRepair           goa.Endpoint
 	GetTestRepairDiff           goa.Endpoint
+	GetTestRepairFile           goa.Endpoint
 	GetTestRepairAssignment     goa.Endpoint
 	CheckTestRepair             goa.Endpoint
 	DropBuild                   goa.Endpoint
@@ -197,6 +201,9 @@ func NewEndpoints(s Service) *Endpoints {
 		ApproveAndMerge:             NewApproveAndMergeEndpoint(s),
 		RunBaselineCheck:            NewRunBaselineCheckEndpoint(s),
 		GetBaselineTestFailures:     NewGetBaselineTestFailuresEndpoint(s),
+		GetBaselineTestSource:       NewGetBaselineTestSourceEndpoint(s),
+		ListServiceImportFiles:      NewListServiceImportFilesEndpoint(s),
+		GetServiceImportFile:        NewGetServiceImportFileEndpoint(s),
 		GetWorkspace:                NewGetWorkspaceEndpoint(s),
 		ListChanges:                 NewListChangesEndpoint(s),
 		WaitForChanges:              NewWaitForChangesEndpoint(s),
@@ -221,6 +228,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ApproveTestRepair:           NewApproveTestRepairEndpoint(s),
 		DiscardTestRepair:           NewDiscardTestRepairEndpoint(s),
 		GetTestRepairDiff:           NewGetTestRepairDiffEndpoint(s),
+		GetTestRepairFile:           NewGetTestRepairFileEndpoint(s),
 		GetTestRepairAssignment:     NewGetTestRepairAssignmentEndpoint(s),
 		CheckTestRepair:             NewCheckTestRepairEndpoint(s),
 		DropBuild:                   NewDropBuildEndpoint(s),
@@ -319,6 +327,9 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ApproveAndMerge = m(e.ApproveAndMerge)
 	e.RunBaselineCheck = m(e.RunBaselineCheck)
 	e.GetBaselineTestFailures = m(e.GetBaselineTestFailures)
+	e.GetBaselineTestSource = m(e.GetBaselineTestSource)
+	e.ListServiceImportFiles = m(e.ListServiceImportFiles)
+	e.GetServiceImportFile = m(e.GetServiceImportFile)
 	e.GetWorkspace = m(e.GetWorkspace)
 	e.ListChanges = m(e.ListChanges)
 	e.WaitForChanges = m(e.WaitForChanges)
@@ -343,6 +354,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ApproveTestRepair = m(e.ApproveTestRepair)
 	e.DiscardTestRepair = m(e.DiscardTestRepair)
 	e.GetTestRepairDiff = m(e.GetTestRepairDiff)
+	e.GetTestRepairFile = m(e.GetTestRepairFile)
 	e.GetTestRepairAssignment = m(e.GetTestRepairAssignment)
 	e.CheckTestRepair = m(e.CheckTestRepair)
 	e.DropBuild = m(e.DropBuild)
@@ -825,6 +837,33 @@ func NewGetBaselineTestFailuresEndpoint(s Service) goa.Endpoint {
 	}
 }
 
+// NewGetBaselineTestSourceEndpoint returns an endpoint function that calls the
+// method "get_baseline_test_source" of service "highbay".
+func NewGetBaselineTestSourceEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetBaselineTestSourcePayload)
+		return s.GetBaselineTestSource(ctx, p)
+	}
+}
+
+// NewListServiceImportFilesEndpoint returns an endpoint function that calls
+// the method "list_service_import_files" of service "highbay".
+func NewListServiceImportFilesEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListServiceImportFilesPayload)
+		return s.ListServiceImportFiles(ctx, p)
+	}
+}
+
+// NewGetServiceImportFileEndpoint returns an endpoint function that calls the
+// method "get_service_import_file" of service "highbay".
+func NewGetServiceImportFileEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetServiceImportFilePayload)
+		return s.GetServiceImportFile(ctx, p)
+	}
+}
+
 // NewGetWorkspaceEndpoint returns an endpoint function that calls the method
 // "get_workspace" of service "highbay".
 func NewGetWorkspaceEndpoint(s Service) goa.Endpoint {
@@ -1034,6 +1073,15 @@ func NewGetTestRepairDiffEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*GetTestRepairDiffPayload)
 		return s.GetTestRepairDiff(ctx, p)
+	}
+}
+
+// NewGetTestRepairFileEndpoint returns an endpoint function that calls the
+// method "get_test_repair_file" of service "highbay".
+func NewGetTestRepairFileEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetTestRepairFilePayload)
+		return s.GetTestRepairFile(ctx, p)
 	}
 }
 

@@ -412,10 +412,13 @@ func checkRepositoryAdoptionInBrowser(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(repo, "cmd/worker"), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "cmd/api/main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "cmd/worker/main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "cmd/worker/main_test.go"), []byte(
+		"package main\nimport \"testing\"\nfunc TestOrdersBaseline(t *testing.T) {\n\tt.Fatal(\"starting failure\")\n}\n",
+	), 0o600))
 	runBrowserGit(t, repo, "init", "--initial-branch=main")
 	runBrowserGit(t, repo, "config", "user.name", "Highbay Test")
 	runBrowserGit(t, repo, "config", "user.email", "test@example.com")
-	runBrowserGit(t, repo, "add", "go.mod", "cmd/api/main.go", "cmd/worker/main.go")
+	runBrowserGit(t, repo, "add", "go.mod", "cmd/api/main.go", "cmd/worker/main.go", "cmd/worker/main_test.go")
 	runBrowserGit(t, repo, "commit", "-m", "Initial Go module")
 
 	helperDir := t.TempDir()
@@ -448,14 +451,19 @@ rl.once("line", async (line) => {
   const beforeTest = "Running Go tests in the selected module\n";
   const output = passing
     ? "ok  example.com/orders/cmd/worker 0.01s\n"
-    : beforeTest + "--- FAIL: TestOrdersBaseline (0.00s)\nFAIL\texample.com/orders/cmd/worker\n";
+    : beforeTest + "--- FAIL: TestOrdersBaseline (0.00s)\n" +
+      "    /src/cmd/worker/main_test.go:4: starting failure\n" +
+      "    item checked\n".repeat(72) + "FAIL\texample.com/orders/cmd/worker\n";
   const raw = Buffer.from(output, "utf8");
   fs.writeFileSync(path.join(spec.dir, "output.log"), raw);
   fs.writeFileSync(path.join(spec.dir, "output.json"), JSON.stringify({ captured: raw.length, dropped: 0 }));
   if (!passing) {
     fs.writeFileSync(path.join(spec.dir, "baseline-test-failures.json"), JSON.stringify({
       complete: true,
-      failures: [{ package: "example.com/orders/cmd/worker", test: "TestOrdersBaseline", output_offset: Buffer.byteLength(beforeTest) }],
+      failures: [{
+        package: "example.com/orders/cmd/worker", test: "TestOrdersBaseline", output_offset: Buffer.byteLength(beforeTest),
+        reported_site: { path: "cmd/worker/main_test.go", line: 4 },
+      }],
     }));
   }
   const result = passing
@@ -757,17 +765,20 @@ func checkFirstBriefInBrowser(t *testing.T) {
 	discover := server.team.dependencies.DiscoverAgents
 	server.team.dependencies.DiscoverAgents = func(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
 		options, err := discover(ctx)
-		if err != nil || probeRecovered.Load() {
+		if err != nil {
 			return options, err
 		}
 		result := make([]*genhighbay.InstalledAgentOption, 0, len(options))
 		for _, option := range options {
 			work := *option
-			work.YoloSupported = false
-			work.YoloEffect = nil
 			if work.Client == "codex" {
-				work.LaunchOptionsStatus = "unavailable"
-				work.ModelSupported = false
+				if probeRecovered.Load() {
+					work.YoloSupported = true
+					work.YoloEffect = new("Disables approval prompts and runs commands without Codex sandboxing.")
+				} else {
+					work.LaunchOptionsStatus = "unavailable"
+					work.ModelSupported = false
+				}
 			}
 			result = append(result, &work)
 		}
@@ -830,6 +841,8 @@ func checkFirstBriefInBrowser(t *testing.T) {
 		"Restart Architect must replace the exact managed terminal")
 	assert.Equal(t, controlplane.ArchitectBrief, parseLaunchTaskKey(terminals[0].Labels[labelLaunchTask]).Kind,
 		"the replacement must receive the still-unopened request")
+	assert.Equal(t, "false", terminals[0].Labels[labelLaunchSkipPermissions],
+		"brief acceptance and restart must honor the Architect’s saved permission preference")
 	browser.stopAndCheck(t)
 }
 

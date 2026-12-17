@@ -24,9 +24,10 @@ func TestBaselineTestEvidenceAnchorsTheOriginalLog(t *testing.T) {
 {"Action":"start","Package":"example.com/b"}
 {"Action":"output","Package":"example.com/a","Test":"TestPass","Output":"a passing test's diagnostic\n"}
 {"Action":"pass","Package":"example.com/a","Test":"TestPass"}
-{"Action":"output","Package":"example.com/a","Test":"TestRun/one","Output":"first package failure\n"}
-{"Action":"output","Package":"example.com/b","Test":"TestRun/one","Output":"second package failure\n"}
-{"Action":"output","Package":"example.com/a","Test":"TestRun/one","Output":"first package summary\n"}
+{"Action":"output","Package":"example.com/a","Test":"TestRun/one","Output":"    /src/a/run_test.go:8: first failure\n","OutputType":"error"}
+{"Action":"output","Package":"example.com/b","Test":"TestRun/one","Output":"    /src/b/run_test.go:4: second failure\n","OutputType":"error"}
+{"Action":"output","Package":"example.com/a","Test":"TestRun/one","Output":"    /src/a/run_test.go:9: another failure\n","OutputType":"error"}
+{"Action":"output","Package":"example.com/b","Test":"TestRun/one","Output":"    /src/a/run_test.go:9: ordinary log\n"}
 {"Action":"fail","Package":"example.com/b","Test":"TestRun/one"}
 {"Action":"fail","Package":"example.com/a","Test":"TestRun/one"}
 {"Action":"fail","Package":"example.com/b"}
@@ -47,14 +48,17 @@ plain fallback diagnostic
 	log, err := os.ReadFile(filepath.Join(dir, outputFile))
 	require.NoError(t, err)
 	const passingOutput = "a passing test's diagnostic\n"
-	assert.Equal(t, passingOutput+"first package failure\nsecond package failure\nfirst package summary\n"+
+	const firstFailure = "    /src/a/run_test.go:8: first failure\n"
+	assert.Equal(t, passingOutput+firstFailure+"    /src/b/run_test.go:4: second failure\n"+
+		"    /src/a/run_test.go:9: another failure\n    /src/a/run_test.go:9: ordinary log\n"+
 		"cannot compile\nplain fallback diagnostic\n"+
 		`{"Action":"fail","Package":"example.com/a","Test":"TestIncomplete"`, string(log))
 	record, err := readBaselineTestFailures(dir)
 	require.NoError(t, err)
 	assert.False(t, record.Complete)
 	assert.Equal(t, []baselineTestFailure{
-		{Package: "example.com/b", Test: "TestRun/one", Offset: new(int64(len(passingOutput + "first package failure\n")))},
+		{Package: "example.com/b", Test: "TestRun/one", Offset: new(int64(len(passingOutput + firstFailure))),
+			Reported: &baselineTestSite{Path: "b/run_test.go", Line: 4}},
 		{Package: "example.com/a", Test: "TestRun/one", Offset: new(int64(len(passingOutput)))},
 	}, record.Failures)
 }

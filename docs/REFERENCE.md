@@ -1092,6 +1092,7 @@ all act for that owner.
 | [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_diff`](#get_test_repair_diff) | ✓ |  | | | | | HTTP |
+| [`get_test_repair_file`](#get_test_repair_file) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_assignment`](#get_test_repair_assignment) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
 | [`check_test_repair`](#check_test_repair) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
 | [`start_repository_brief`](#start_repository_brief) | ✓ |  | | | | | HTTP |
@@ -1274,8 +1275,9 @@ its named refusals. The types and every field's description are in
 
 `POST /changes/briefs`, the browser user. Input is a UUID `submission_key`,
 nonblank `brief`, an `attachments` array with up to five files, and optional
-`architect_choice` and `skeptic_choice`. On a new submission Highbay saves any
-supplied role preferences, commits the brief and files, then tries to wake the
+`architect_choice` and `skeptic_choice` with `client`, `program`, and optional
+`model` and `thinking`. On a new submission Highbay saves those model choices
+with the existing permissions, commits the brief and files, then tries to wake the
 Architect when repository setup allows design work. It returns the change ID,
 original words, file metadata, submission time, and server-computed `action`
 (`start`, `retry`, or `none`). A replay with the same UUID, words, and files
@@ -1335,9 +1337,10 @@ retained, pass its `output_cursor` as `cursor` to
 [`read_check_output`](#read_check_output) to open that part of the original
 chronological log.
 
-Checks that record this evidence run Go with `-json` and save the text from
-its output events. The log includes passing tests' output as well as failures
-and package summaries. Earlier checks used Go's quieter default output.
+Checks that record this evidence save the text from Go's JSON output events.
+The log includes passing tests' output as well as failures and package
+summaries. Older checks can still have readable output without named failures
+or full paths.
 Discover and the repair worker both read the saved log with
 `read_check_output`. In Discover, select a failed test to skip to its saved
 output.
@@ -1348,6 +1351,60 @@ An older check can still have readable output even when it saved no names.
 Use its original check ID to read the whole available log. Reading the
 evidence never starts another check. A different or inaccessible check
 returns `not_found`. An invalid continuation returns `unprocessable`.
+
+#### `get_baseline_test_source`
+
+`GET /workspace/adoption/baseline/{op_id}/test-source?package=...&test=...`,
+the project owner. Pass the exact package and test from
+[`get_baseline_test_failures`](#get_baseline_test_failures). Highbay reads the
+starting check's commit and returns each file with the physical lines it can
+locate. For example, a test can report a failure in a helper and declare the
+test in a separate file. When both locations share a line, Highbay marks it
+once.
+
+The reported location comes from the Go test error's full path within the
+tested module. Highbay also looks for a unique declaration of the outer test
+among that package's committed test files. A historical check may have a
+named test without a full diagnostic path. When a location is missing,
+ambiguous, or outside the checked source, it has no mark. The saved output is
+still available. An unknown check or failure returns `not_found` (`404`). An
+unreadable checked commit returns `unavailable` (`503`).
+
+#### `list_service_import_files`
+
+`GET /workspace/adoption/service-imports/files?op_id=...&commit=...`, the
+project owner. When a passing baseline check found existing service boundary
+exceptions, pass that check's `op_id` and full `commit` from the workspace
+baseline. Returns `ServiceImportFilePage` (`200 OK`): the files the check's
+findings name, grouped by rule family (for example `other_service` for imports
+of another service's packages), in the order the check found them. Each group
+gives its family's wording and how many files it holds in total. A long list
+continues: pass the page's `next_cursor` as `cursor` for the next page of the
+same check.
+
+A workspace with no such check returns `not_found` (`404`). A check that a newer
+baseline check replaced returns `conflict` (`409`); open the current review
+again. A cursor from another check, or past the end, returns `unprocessable`
+(`422`). If the check's saved findings cannot be read, it returns `unavailable`
+(`503`).
+
+#### `get_service_import_file`
+
+`GET /workspace/adoption/service-imports/file?op_id=...&commit=...&path=...`,
+the project owner. Pass the same check and an exact path from
+[`list_service_import_files`](#list_service_import_files). Highbay reads the file
+from the commit the check tested, not from the working tree, and returns
+`ServiceImportFile` (`200 OK`): every finding the check recorded for the file and
+the file's text with `refused_lines`, the lines that hold a refused import. For
+example, a shipping file that imports billing's rates package on line 6 returns
+`refused_lines: [6]`. A rule that refuses the whole file, such as a Go file
+outside every service, marks no line. A file over 1 MiB, or one that is not
+UTF-8 text, returns its findings with an omission reason instead of text.
+
+An invalid path returns `unprocessable` (`422`). A path none of the check's
+findings names returns `not_found` (`404`), as does a workspace with no such
+check. A replaced check returns `conflict` (`409`). If the file cannot be read
+from the checked commit, it returns `unavailable` (`503`).
 
 #### `start_test_repair`
 
@@ -1399,10 +1456,27 @@ request. Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict`
 `GET /workspace/adoption/repairs/{repair_id}/diff?cursor=...`, the browser user.
 Returns one bounded `RepairDiffPage` (`candidate_commit`, `text`, optional
 `next_cursor`) of the saved diff between `base_commit` and `candidate_commit`.
-Each cursor binds `repair_id` and `candidate_commit` so a page from a replaced
-candidate is refused with `unprocessable` (`422`). Returns `not_found` (`404`)
+Each cursor binds the repair, candidate commit, and check that saved the diff.
+If a retry replaces the diff, reopen it without a cursor. A cursor from the
+earlier check returns `unprocessable` (`422`). Returns `not_found` (`404`)
 when no candidate diff exists or `unavailable` (`503`) if the complete diff is
 not yet recorded.
+
+#### `get_test_repair_file`
+
+`GET /workspace/adoption/repairs/{repair_id}/file?candidate_commit=...&path=...`
+compares one file for the project owner. Pass the full candidate commit and the
+exact module-relative path from its changed-file list. Highbay reads the starting
+and candidate Git revisions and returns `RepairFileComparison` (`200 OK`) with
+both commits, the file's classification, the kind of entry on each side, and
+either complete inline text hunks or an omission reason. For example, a deleted
+file has an `absent` candidate entry. A permission-only change has no text hunks.
+Use the saved diff for changes that exceed the inline limit.
+
+An invalid path returns `unprocessable` (`422`), an unlisted file or missing
+repair returns `not_found` (`404`), and a stale candidate returns `conflict`
+(`409`). If Highbay cannot read the recorded revisions, it returns `unavailable`
+(`503`). The saved diff can still be available in that case.
 
 #### `get_test_repair_assignment`
 
@@ -1454,8 +1528,8 @@ must be `migrate_first` or `leave_as_is`. `migrate_first` requires
 some findings are in Go files that no service in the design owns, so a
 migration cannot assign them; the request returns `unprocessable` (`422`) and
 saves nothing. `unowned_files` gives the number of such files and the first
-one; move each into a declared service or delete it, commit, and run the
-baseline check again, or choose `leave_as_is`. Once the owner has reviewed the
+one. Follow the [service ownership remedy](#the-import-check) and check the new
+commit, or choose `leave_as_is`. Once the owner has reviewed the
 current commit (`service_imports` is present and `next_action` is
 `send_request`), omit `strategy`. A second choice returns `conflict` (409).
 For modules without a review, omit `strategy` on Golden Path repositories and
@@ -1581,7 +1655,8 @@ decision. Returns `LegacyCleanup` (`200 OK`), or `not_found` (`404`) or
 
 `GET /workspace/adoption/cleanups/{cleanup_id}/diff?cursor=...`, the browser
 user. Returns one bounded `RepairDiffPage` of the saved diff for the latest
-checked cleanup candidate; cursors bind `cleanup_id` and `candidate_commit`.
+checked cleanup candidate. Cursors bind the cleanup, candidate commit, and
+check that saved the diff. Reopen without a cursor if a retry replaces the diff.
 
 #### `get_legacy_cleanup_assignment`
 
@@ -3082,17 +3157,27 @@ assigned service. Before verification or live start of a build, Highbay
 checks all services and clients. It uses the base commit's
 `gen/highbay_imports.json` to identify the packages each service can import.
 
+When the checked commit contains a service inventory, Discover reads that
+file. If you change service ownership or add a client dependency in the
+design, regenerate with [`highbay gen`](#highbay-gen) and commit
+`gen/highbay_imports.json` with the design and generated code before choosing
+**Check commit**. For an active
+Build, revise and agree to the design so Highbay generates the updated
+inventory for the new build target.
+
 | Service code that | Finding |
 | --- | --- |
-| Belongs to no service of the design and sits outside a `services/<folder>/design/` folder | `package belongs to a service absent from the system design` |
-| Sits directly in `clients/` | `client source must belong to a declared client package` |
-| Sits in `clients/<pkg>/` for a client without a C4 relationship, or beside the client and its `mocks/` | `client package "<pkg>" has no declared C4 relationship`, `client packages may contain only the client and its generated mocks` |
-| Adds a hand-written file to a generated (non-external) client, or to a `mocks/` package | `internal client packages contain only generated source`, `the mocks package contains only its generated mock` |
+| Belongs to no service of the design and sits outside a `services/<folder>/design/` folder | `no declared service owns this package. Declare its service and location in the design and regenerate the service inventory, or move unrelated code out of services/.` |
+| Sits directly in `clients/` | `this Go file sits directly in clients/ without a client package. Use the generated package for a declared dependency. Put external client code in its declared package.` |
+| Sits in `clients/<pkg>/` for a client without a C4 relationship | `client package "<pkg>" has no matching dependency in the architecture model. Declare the call or how the service uses a stream or worker pool, then regenerate the service inventory.` |
+| Adds a client subpackage other than `mocks/` | `clients/<pkg> allows only the client and its mocks subpackage. Move helper packages outside clients/ into this service.` |
+| Adds a Go file other than `mock_gen.go` to `mocks/` | `mocks/ allows only mock_gen.go. Move custom test code to the calling service outside clients/.` |
+| Adds a hand-written Go file to a generated client | `internal client packages contain only generated Go files. Move custom logic into the calling service and use its generated client.` |
 | Imports another service's packages | `imports <package> from another service. Call it through services/<svc>/clients`; from a service design, `imports <package> from another service. A design can import another service's design package or a shared constants package`; from a design no service owns, `imports <package>, which is service code, not a design. A design can import a service's design package or a shared constants package` |
 | Imports a design package (`design/`, `diagram/`, `services/*/design/`) outside design code | `imports authored design package <package>. Runtime code uses the generated contract` |
 | Imports generated code outside the service's own contract and its shared types (the service's `cmd/<svc>` and its generated clients may) | `imports generated package <package> outside this service's contract. Use a declared client` |
-| Imports another main-module package outside the service that does not qualify for [shared constants](#shared-constants), except in a project-owned command | `imports module package <package> outside this service's directory and generated contract` |
-| Imports a service, design or generated package from a `testdata`, `vendor`, hidden or `_`-prefixed folder | `imports <package> from a directory intended for fixtures or ignored source` |
+| Imports another main-module package outside the service that does not qualify for [shared constants](#shared-constants), except in a project-owned command | `imports module package <package> outside this service's directory and generated contract. Keep service logic in the service that owns it. Share constants through a package that meets the shared constants rules.` |
+| Imports a service, design or generated package from a `testdata`, `vendor`, hidden or `_`-prefixed folder | `imports <package> from a fixture or ignored directory. Read fixture data from files. Put Go helpers in an ordinary source package in the service that owns them.` |
 | Imports `goa.design/pulse` directly (outside the generated wiring) | `imports <package> directly. Use the service's generated Pulse client` |
 | Has a client whose exported signatures use generated types | `exposes generated type <type>. Define the client-facing type in this package` |
 | Has an external client's mock that no longer matches its `client.go` | `external client mock is outdated. Run generate_code before checking again` |
@@ -4581,10 +4666,22 @@ returns `conflict` and leaves the current terminal alone.
 When Highbay cannot check the chosen client's launch options, it returns
 `503` (`team_unavailable`) with the client name and a retry message.
 
-`PUT /team/roles/{role}/choice` (`set_team_agent_choice`) saves `choice` for
-the next launch. `PUT /team/parallel-builders` (`set_parallel_builder_limit`)
+`PUT /team/roles/{role}/choice` (`set_team_agent_choice`) saves the executable,
+model, and effort in `choice` for the next launch. If `unattended` is present,
+it applies the explicit permission edit to the `client` and `program` in
+`choice`. The edit keeps the saved model and effort, even when the client no
+longer supports them. A changed saved executable returns
+`conflict`. `PUT /team/parallel-builders` (`set_parallel_builder_limit`)
 saves a `limit` between 1 and 4 for the next build. `GET /team` returns both
 preferences and the `launched` options Highbay observed on each managed terminal.
+
+In newly initialized projects, the first managed launch for an unconfigured
+role uses unattended mode if the installed client advertises support. Earlier
+projects use the client's normal permission settings until you make a
+choice. Explicitly turning off **Skip permission prompts** keeps those settings. An unconfigured role can
+use unattended mode on restart only if its previous managed session used
+it with the same executable and the executable still supports it. Use
+**Models** to change the preference for the next launch.
 
 `POST /team/roles/{role}/restart` (`restart_team_role`) stops and removes the
 existing Highbay-managed terminal for `role` (`guide`, `skeptic`, `builder`,

@@ -40,6 +40,8 @@ export type DetailPanePlace = "rail" | "side" | "overlay" | "sheet";
 //     diffs; the host owns the expanded layout and omits the callback
 //     while expanded so the control disappears until Collapse.
 //   - onClose: closes the pane (Back, ×, or Escape).
+//   - bodyRef: lets a host preserve the pane body's reading position when
+//     it swaps between related views inside the same pane.
 export interface DetailPaneProps {
   place: DetailPanePlace;
   title: string;
@@ -47,6 +49,7 @@ export interface DetailPaneProps {
   sub?: string;
   onExpand?: () => void;
   onClose: () => void;
+  bodyRef?: React.Ref<HTMLDivElement>;
   children: React.ReactNode;
 }
 
@@ -54,7 +57,7 @@ export interface DetailPaneProps {
 // it inside the column it replaces (rail) or anywhere (side, overlay,
 // sheet); a rail pane measures that host column's left edge so it runs
 // from the rail's left edge to the window's right edge and bottom.
-export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, children }: DetailPaneProps) {
+export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, bodyRef, children }: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -189,7 +192,7 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
         </div>
         {sub === undefined ? null : <p className="dp-sub">{sub}</p>}
       </header>
-      <div className="dp-body">{children}</div>
+      <div className="dp-body" ref={bodyRef}>{children}</div>
     </aside>
   );
 }

@@ -5,6 +5,7 @@ import type { CleanupStoryReportState } from "./domain/migration";
 import type { RepairDiffState } from "./domain/test-repair";
 import type { Outcome } from "./transport";
 import type { WorkspaceRequest } from "./workspace-route";
+import type { BaselineTestFailure } from "./types";
 
 export interface AdoptionControllerHost {
   request: WorkspaceRequest;
@@ -12,6 +13,9 @@ export interface AdoptionControllerHost {
   render: () => void;
   canAct: () => boolean;
   announceStatus: (text: string) => void;
+  // closeReference closes the Reference pane, which shares the side place
+  // with check output and import files; only one of them is open at a time.
+  closeReference: () => void;
 }
 
 const defaultOutputTitle = "Baseline check output";
@@ -65,6 +69,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   let diffSeq = 0;
   let outputSeq = 0;
   let reportSeq = 0;
+  let sourceRead: AbortController | undefined;
   const state = {
     baseline: actionState<"start">(),
     repair: actionState<"start" | "approve" | "discard">(),
@@ -72,6 +77,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
     confirmedCleanupKey: null as string | null,
     output: emptyOutput(),
+    // importFile is the service import file open beside the review. It and
+    // output share the one evidence place: opening either closes the other.
+    importFile: null as { opID: string; path: string } | null,
     diff: emptyDiff(),
     storyReport: emptyStoryReport(),
   };
@@ -80,18 +88,21 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     diffSeq += 1;
     outputSeq += 1;
     reportSeq += 1;
+    sourceRead?.abort();
     state.baseline = actionState();
     state.repair = actionState();
     state.confirmedRepairKey = null;
     state.cleanup = actionState();
     state.confirmedCleanupKey = null;
     state.output = emptyOutput();
+    state.importFile = null;
     state.diff = emptyDiff();
     state.storyReport = emptyStoryReport();
   }
 
   function closeOutput() {
     outputSeq += 1;
+    sourceRead?.abort();
     state.output = emptyOutput();
     host.render();
   }
@@ -175,7 +186,8 @@ export function createAdoptionController(host: AdoptionControllerHost) {
 
   function openOutput(opID: string, title = defaultOutputTitle) {
     if (!host.canAct()) return;
-    state.output = emptyOutput();
+    closeEvidence();
+    host.closeReference();
     void readOutputPage(opID, title, undefined, false);
   }
 
@@ -205,7 +217,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // Open the saved check and load its failure index independently of the log.
   function openBaselineOutput(opID: string, title: string) {
     if (!host.canAct()) return;
-    state.output = { ...emptyOutput(), failures: { page: null, loading: false, error: null } };
+    closeEvidence();
+    state.output.failures = { page: null, loading: false, error: null };
+    host.closeReference();
     void readOutputPage(opID, title, undefined, false);
     void loadBaselineFailures();
   }
@@ -218,6 +232,60 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   function readFullOutput() {
     const { opID, title } = state.output;
     if (opID !== null) void readOutputPage(opID, title, undefined, false);
+  }
+
+  // openImportFile shows one file a check's service import findings name in
+  // the evidence place, replacing any open check output.
+  function openImportFile(opID: string, path: string) {
+    closeEvidence();
+    state.importFile = { opID, path };
+    host.closeReference();
+    host.render();
+  }
+
+  function closeImportFile() {
+    state.importFile = null;
+    host.render();
+  }
+
+  // followAddress closes an import file when the workspace moves to another
+  // address: the file belongs to the review it was opened beside.
+  function followAddress(from: string, to: string) {
+    if (from !== to) state.importFile = null;
+  }
+
+  // closeEvidence empties the side place before another pane takes it.
+  function closeEvidence() {
+    outputSeq += 1;
+    sourceRead?.abort();
+    state.output = emptyOutput();
+    state.importFile = null;
+  }
+
+  // Read source for a recorded test without moving the saved output cursor.
+  async function viewBaselineSource(failure: Pick<BaselineTestFailure, "package" | "test">) {
+    const opID = state.output.opID;
+    if (!host.canAct() || opID === null) return;
+    sourceRead?.abort();
+    const controller = new AbortController();
+    sourceRead = controller;
+    const selected = { package: failure.package, test: failure.test };
+    state.output.source = { ...selected, state: "loading" };
+    host.render();
+    const read = await host.request("get_baseline_test_source", { op_id: opID, ...selected }, controller.signal);
+    if (controller.signal.aborted) return;
+    sourceRead = undefined;
+    state.output.source = read.ok
+      ? { ...selected, state: "ready", result: read.result }
+      : { ...selected, state: "unavailable", message: read.message };
+    host.render();
+  }
+
+  function returnToBaselineOutput() {
+    sourceRead?.abort();
+    sourceRead = undefined;
+    delete state.output.source;
+    host.render();
   }
 
   function loadMoreOutput() {
@@ -343,6 +411,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       state.diff = {
         ...state.diff,
         loading: false,
+        text: stale ? "" : state.diff.text,
         nextCursor: stale ? undefined : state.diff.nextCursor,
         staleCandidate: stale,
         error: result.message,
@@ -387,12 +456,18 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     state,
     resetSession,
     closeOutput,
+    openImportFile,
+    closeImportFile,
+    closeEvidence,
+    followAddress,
     runBaseline,
     openOutput,
     openBaselineOutput,
     loadBaselineFailures,
     readOutputFromFailure,
     readFullOutput,
+    viewBaselineSource,
+    returnToBaselineOutput,
     loadMoreOutput,
     startTestRepair,
     approveTestRepair,

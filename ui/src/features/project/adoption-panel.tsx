@@ -1,16 +1,19 @@
 // Discover summary, readiness findings, baseline test controls, per-request
 // service selector, and captured check-output pane for existing repositories.
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Badge, Button, DetailPane, PillSwitch, Select, WorkspaceLink } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
 import type { WorkspaceAddress } from "../../domain/journey";
-import type { DependencyFloorBlock, WorkspaceAdoption, WorkspaceChange } from "../../types";
+import type { BaselineTestFailure, DependencyFloorBlock, WorkspaceAdoption, WorkspaceChange } from "../../types";
 import {
   adoptionReadinessBadge, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
   repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
   type AdoptionService, type AdoptionStrategy, type BaselineOutputState, type BoundaryChoice, type BoundaryReview,
 } from "../../domain/adoption";
+import type { Transport } from "../../transport";
 import { BaselineTestFailures } from "./baseline-test-failures";
+import { BaselineTestSourceView } from "./baseline-test-source";
+import { ServiceImportFiles } from "./service-import-files";
 
 export interface ServiceCheckActionState {
   brief?: Pick<WorkspaceChange, "change_id" | "summary" | "action">;
@@ -290,13 +293,17 @@ export function AdoptionPanel({
 // ServiceBoundaryReview keeps the evidence and both explicit choices together
 // for a new request and for a saved request waiting on its baseline.
 export function ServiceBoundaryReview({
-  review, disabled, outputOpen, onChoose, onOpenOutput,
+  review, disabled, outputOpen, openFile, request, onChoose, onOpenOutput, onOpenFile, onCloseFile,
 }: {
   review: BoundaryReview;
   disabled: boolean;
   outputOpen: boolean;
+  openFile: string | undefined;
+  request: Transport;
   onChoose: (choice: BoundaryChoice) => void;
   onOpenOutput: (opID: string, title: string) => void;
+  onOpenFile: (opID: string, path: string) => void;
+  onCloseFile: () => void;
 }) {
   const { baseline, findings: { total, groups, migration } } = review;
   // A migration assigns each repair to the service that owns its file, so a
@@ -311,14 +318,9 @@ export function ServiceBoundaryReview({
       <p className="adoption-baseline-copy">
         Tests passed. Only these existing exceptions can be left as is. Highbay always blocks new violations.
       </p>
-      <ul className="adoption-findings">
-        {groups.map((group) => (
-          <li key={group.policy}>
-            <div className="adoption-finding-head"><strong>{group.policy} ({group.count})</strong></div>
-            <p className="adoption-finding-detail"><code>{group.file}</code> {group.detail}</p>
-          </li>
-        ))}
-      </ul>
+      <ServiceImportFiles key={`${baseline.op_id}:${baseline.commit}`} opID={baseline.op_id} commit={baseline.commit}
+        summary={groups} selected={openFile} disabled={disabled} request={request}
+        onOpen={(path) => onOpenFile(baseline.op_id, path)} onClose={onCloseFile} />
       <div className="adoption-actions">
         <Button variant="ghost" aria-pressed={outputOpen || undefined}
           onClick={() => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output")}>
@@ -489,6 +491,8 @@ interface BaselineOutputPaneProps {
   onLoadFailures: () => void;
   onReadFailure: (cursor: string) => void;
   onReadFullOutput: () => void;
+  onViewSource: (failure: Pick<BaselineTestFailure, "package" | "test">) => void;
+  onReturnToOutput: () => void;
 }
 
 // BaselineOutputPane displays bounded pages of captured baseline check
@@ -497,12 +501,32 @@ interface BaselineOutputPaneProps {
 // the full sheet place for long logs; Collapse returns it to the side.
 export function BaselineOutputPane({
   output, disabled, onClose, onLoadMore, onLoadFailures, onReadFailure, onReadFullOutput,
+  onViewSource, onReturnToOutput,
 }: BaselineOutputPaneProps) {
   const [expanded, setExpanded] = useState(false);
   const log = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const outputPosition = useRef<{ scrollTop: number; opener: HTMLButtonElement }>(null);
+  const showingSource = output.source !== undefined;
   useEffect(() => {
-    if (!output.open) setExpanded(false);
+    if (!output.open) {
+      setExpanded(false);
+      outputPosition.current = null;
+    }
   }, [output.open]);
+  useLayoutEffect(() => {
+    if (body.current === null) return;
+    if (showingSource) {
+      body.current.scrollTop = 0;
+      back.current?.focus({ preventScroll: true });
+    } else if (outputPosition.current !== null) {
+      const { scrollTop, opener } = outputPosition.current;
+      body.current.scrollTop = scrollTop;
+      opener.focus({ preventScroll: true });
+      outputPosition.current = null;
+    }
+  }, [showingSource]);
   if (!output.open) return null;
   return (
     <div data-baseline-output>
@@ -512,12 +536,18 @@ export function BaselineOutputPane({
         returnTo="your tests"
         onExpand={expanded ? undefined : () => setExpanded(true)}
         onClose={onClose}
+        bodyRef={body}
       >
         {expanded ? (
           <div className="adoption-actions">
             <Button variant="ghost" onClick={() => setExpanded(false)}>Collapse</Button>
           </div>
         ) : null}
+        {output.source === undefined ? null : (
+          <BaselineTestSourceView source={output.source} backRef={back} onBack={onReturnToOutput}
+            onRetry={() => { if (output.source !== undefined) onViewSource(output.source); }} />
+        )}
+        <div hidden={showingSource}>
         {output.failures === undefined ? null : (
           <BaselineTestFailures
             evidence={output.failures}
@@ -526,6 +556,10 @@ export function BaselineOutputPane({
             onRead={(cursor) => {
               onReadFailure(cursor);
               log.current?.focus();
+            }}
+            onSource={(failure, opener) => {
+              outputPosition.current = { scrollTop: body.current?.scrollTop ?? 0, opener };
+              onViewSource(failure);
             }}
           />
         )}
@@ -556,6 +590,7 @@ export function BaselineOutputPane({
               </Button>
             </div>
           ) : null}
+        </div>
         </div>
       </DetailPane>
     </div>

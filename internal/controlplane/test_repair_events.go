@@ -20,6 +20,7 @@ type (
 		Test        string
 		FailedBuild string
 		Output      *string
+		OutputType  string
 	}
 
 	// repairTestPackage tracks the package verdict and its failed test names.

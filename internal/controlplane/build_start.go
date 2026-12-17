@@ -28,7 +28,7 @@ const defaultBuildStartTimeout = 5 * time.Minute
 // turns before starting worker terminals.
 func (c *ControlPlane) startNumberedBuild(
 	ctx context.Context, team Team, principal Principal, agreements []buildAgreement,
-	choices map[string]*genhighbay.RoleAgentChoice,
+	choices map[string]*genhighbay.RoleAgentModel,
 ) (*genhighbay.BuildTargetProgress, error) {
 	lastAgreement := agreements[len(agreements)-1]
 	accepted, finish, err := c.admitBuildStart(ctx)

@@ -49,10 +49,23 @@ func TestScanServiceSourcesNamesEachRule(t *testing.T) {
 		{Rule: RuleModulePackage, Service: "orders", File: orders, Imported: "example.org/shop/shared/enums"},
 		{Rule: RuleDirectPulse, Service: "orders", File: orders, Imported: "goa.design/pulse"},
 	}
+	remedies := map[SourceRule]string{
+		RuleUnknownService:       "Declare its service and location in the design and regenerate the service inventory",
+		RuleLooseClientSource:    "Put external client code in its declared package",
+		RuleUndeclaredClient:     "Declare the call or how the service uses a stream or worker pool, then regenerate the service inventory",
+		RuleClientLayout:         "Move helper packages outside clients/ into this service",
+		RuleMockLayout:           "Move custom test code to the calling service outside clients/",
+		RuleInternalClientSource: "Move custom logic into the calling service and use its generated client",
+		RuleIgnoredSource:        "Read fixture data from files",
+		RuleModulePackage:        "Share constants through a package that meets the shared constants rules",
+	}
 	got := make([]SourceIssue, len(findings))
 	for i, f := range findings {
 		got[i] = f.SourceIssue
 		assert.NotEmpty(t, f.Message, "%+v", f.SourceIssue)
+		if remedy, ok := remedies[f.Rule]; ok {
+			assert.Contains(t, f.Message, remedy, "%+v", f.SourceIssue)
+		}
 	}
 	assert.Equal(t, want, got)
 
@@ -61,7 +74,8 @@ func TestScanServiceSourcesNamesEachRule(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []Finding{{
 		Package: "services/orders", File: orders,
-		Message: "imports module package example.org/shop/shared/enums outside this service's directory and generated contract",
+		Message: "imports module package example.org/shop/shared/enums outside this service's directory and generated contract. " +
+			"Keep service logic in the service that owns it. Share constants through a package that meets the shared constants rules.",
 	}}, checked)
 
 	bad := writeScanFixtureWithoutClients(t)
@@ -398,4 +412,41 @@ func writeScanFixtureWithoutClients(t *testing.T) string {
 func scanInventoryWithoutClients() Inventory {
 	return Inventory{"orders": {ServiceLocation: HighbayServiceLocation("orders"), ServicePackage: "gen/orders",
 		Generated: []string{}, Clients: []string{}}}
+}
+
+// TestImportLines checks that every import of the recorded path is located on
+// the physical line the person reads, and that bytes the check could not have
+// judged are refused.
+func TestImportLines(t *testing.T) {
+	t.Parallel()
+	const refused = "example.org/shop/services/billing/rates"
+	source := "package shipping\n\n" +
+		"import (\n" +
+		"\t\"fmt\"\n" +
+		"//line generated.go:500\n" +
+		"\t\"" + refused + "\"\n" +
+		"\tagain \"" + refused + "\"\n" +
+		")\n"
+	cases := []struct {
+		name, source string
+		lines        []int
+		err          string
+	}{
+		{name: "every occurrence on its physical line", source: source, lines: []int{6, 7}},
+		{name: "a single import", source: "package shipping\n\nimport \"" + refused + "\"\n", lines: []int{3}},
+		{name: "the import is gone", source: "package shipping\n\nimport \"fmt\"\n", err: "does not import"},
+		{name: "unparsable bytes", source: "package shipping\nimport (\n", err: "parse imports"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			lines, err := ImportLines("services/shipping/refunds.go", []byte(tc.source), refused)
+			if tc.err != "" {
+				assert.ErrorContains(t, err, tc.err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.lines, lines)
+		})
+	}
 }
