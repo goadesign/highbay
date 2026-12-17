@@ -4578,8 +4578,9 @@ When Highbay cannot check the chosen client's launch options, it returns
 
 `PUT /team/roles/{role}/choice` (`set_team_agent_choice`) saves the executable,
 model, and effort in `choice` for the next launch. If `unattended` is present,
-it applies the explicit permission edit to the executable in `choice` and
-keeps the saved model and effort. A changed saved executable returns
+it applies the explicit permission edit to the `client` and `program` in
+`choice`. The edit keeps the saved model and effort, even when the client no
+longer supports them. A changed saved executable returns
 `conflict`. `PUT /team/parallel-builders` (`set_parallel_builder_limit`)
 saves a `limit` between 1 and 4 for the next build. `GET /team` returns both
 preferences and the `launched` options Highbay observed on each managed terminal.

@@ -902,7 +902,8 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function saveModelPermissions(role: ConfigurableAgentRole, choice: RoleAgentChoice, unattended: boolean) {
-    return applyAgentChange("set_team_agent_choice", { role, choice: modelForSave(choice), unattended });
+    const { client, program } = choice;
+    return applyAgentChange("set_team_agent_choice", { role, choice: { client, program }, unattended });
   }
 
   async function startModelRole(role: ConfigurableAgentRole, serviceKey?: string, choice?: RoleAgentChoice) {

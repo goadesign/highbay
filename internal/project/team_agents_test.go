@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -181,6 +182,107 @@ func TestSavedPermissionsStayWithTheirExecutable(t *testing.T) {
 		assert.Equal(t, next.model.Program, launches["guide"].choice.Program)
 		assert.Equal(t, next.want, launches["guide"].choice.Yolo)
 	}
+}
+
+// TestPermissionEditWaitsForManagedStart exercises both orders through the
+// actual start and restart entry points while the launch probe is blocked.
+func TestPermissionEditWaitsForManagedStart(t *testing.T) {
+	for _, initial := range []string{"project default", "saved on"} {
+		t.Run(initial, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			t.Cleanup(func() { assert.NoError(t, server.Close()) })
+			ctx := userContext(server.state)
+			selection := &genhighbay.RoleAgentModel{Client: "codex", Program: "/bin/codex"}
+			option := genhighbay.InstalledAgentOption{
+				Client: selection.Client, Program: selection.Program, Title: "Codex",
+				LaunchOptionsStatus: "reported", YoloSupported: true,
+			}
+			server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+				return []InstalledAgent{{Option: &option}}, nil
+			}
+			if initial == "saved on" {
+				require.NoError(t, server.SetAgentPermissions(ctx, "guide", selection, true))
+			}
+
+			lookedUp := make(chan struct{}, 2)
+			server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+				current := option
+				current.LaunchOptionsStatus = "unavailable"
+				lookedUp <- struct{}{}
+				return []InstalledAgent{{Option: &current}}, nil
+			}
+			probeStarted := make(chan struct{})
+			probeGate, releaseProbe := context.WithCancel(t.Context())
+			defer releaseProbe()
+			var firstProbe sync.Once
+			server.team.dependencies.CheckAgentOptions = func(_ context.Context, agent InstalledAgent) (InstalledAgent, error) {
+				firstProbe.Do(func() {
+					close(probeStarted)
+					<-probeGate.Done()
+				})
+				agent.Option.LaunchOptionsStatus = "reported"
+				return agent, nil
+			}
+			start := make(chan error, 1)
+			go func() { start <- server.StartRole(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}) }()
+			select {
+			case <-probeStarted:
+			case err := <-start:
+				t.Fatalf("start returned before checking options: %v", err)
+			case <-time.After(2 * time.Second):
+				t.Fatal("start did not reach the blocked option probe")
+			}
+			<-lookedUp
+			edit := make(chan error, 1)
+			go func() { edit <- server.SetAgentPermissions(ctx, "guide", selection, false) }()
+			select {
+			case <-lookedUp:
+			case <-time.After(2 * time.Second):
+				t.Fatal("permission edit did not reach the executable lookup")
+			}
+			select {
+			case err := <-edit:
+				t.Fatalf("permission edit returned during the blocked start: %v", err)
+			case <-time.After(50 * time.Millisecond):
+			}
+			releaseProbe()
+			require.NoError(t, <-start)
+			require.NoError(t, <-edit)
+
+			require.NoError(t, server.RestartRole(ctx, "guide", nil))
+			require.Len(t, fakes.core.runs, 2)
+			assert.Equal(t, "true", fakes.core.runs[0].Labels[labelLaunchSkipPermissions])
+			assert.Equal(t, "false", fakes.core.runs[1].Labels[labelLaunchSkipPermissions])
+		})
+	}
+}
+
+// TestPermissionEditKeepsUnsupportedModel verifies that a client's obsolete
+// model and effort cannot prevent the person from keeping permission prompts.
+func TestPermissionEditKeepsUnsupportedModel(t *testing.T) {
+	server, _ := teamServer(t)
+	t.Cleanup(func() { assert.NoError(t, server.Close()) })
+	ctx := userContext(server.state)
+	selection := &genhighbay.RoleAgentModel{
+		Client: "claude", Program: "/bin/claude", Model: new("old-model"), Thinking: new("high"),
+	}
+	commit, err := server.PrepareAgentModels(ctx, map[string]*genhighbay.RoleAgentModel{"guide": selection})
+	require.NoError(t, err)
+	require.NoError(t, commit())
+	require.NoError(t, server.SetAgentPermissions(ctx, "guide", selection, true))
+	server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+		return []InstalledAgent{{Option: &genhighbay.InstalledAgentOption{
+			Client: selection.Client, Program: selection.Program, Title: "Claude Code",
+			LaunchOptionsStatus: "reported", YoloSupported: true,
+		}}}, nil
+	}
+	require.NoError(t, server.SetAgentPermissions(ctx, "guide", selection, false))
+	team, err := server.ReadTeam(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, &genhighbay.SavedAgentChoice{
+		Client: selection.Client, Program: selection.Program, Model: selection.Model,
+		Thinking: selection.Thinking, Yolo: new(false),
+	}, team.SavedChoices["guide"])
 }
 
 // errorName returns the generated error name of err, or "" when it has none.

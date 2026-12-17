@@ -116901,7 +116901,8 @@ let saved = await applyAgentChange("set_team_agent_choice", { role, choice: mode
 return saved && state.options?.suggested_choices[role]?.program !== choice.program && await refreshOptions(), saved && state.modelDraft[role] === choice && (delete state.modelDraft[role], host.render()), saved;
 }
 function saveModelPermissions(role, choice, unattended) {
-return applyAgentChange("set_team_agent_choice", { role, choice: modelForSave(choice), unattended });
+let { client, program } = choice;
+return applyAgentChange("set_team_agent_choice", { role, choice: { client, program }, unattended });
 }
 async function startModelRole(role, serviceKey, choice) {
 if (!(choice !== void 0 && !await saveModelChoice(role, choice)) && await applyAgentChange("start_team_role", { role, service_key: serviceKey })) {

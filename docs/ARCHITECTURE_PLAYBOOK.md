@@ -438,7 +438,10 @@ The project record owns the default permission policy for new managed roles
 and any preferences saved in **Models**. A Discover or Build request carries
 the chosen executable, model, and effort. The project server saves those
 fields under the same lock that protects explicit permission edits, so a
-draft cannot replace the current permission choice. The same resolver serves
+draft cannot replace the current permission choice. A permission edit and a
+managed start take the same team operation lock. A start already in progress
+finishes before the edit is saved. A later start reads the new permission.
+The same resolver serves
 **Models** and starts managed agents. The managed session record keeps the executable a
 role previously used in unattended mode so recovery cannot enable that mode
 for a different executable. The explicit preference still takes precedence.

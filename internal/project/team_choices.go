@@ -140,20 +140,29 @@ func (s *Server) PrepareAgentModels(
 }
 
 // SetAgentPermissions stores the user's explicit permission edit for the
-// role. An edit made against a different saved executable cannot authorize it.
+// role. It checks only the executable and permission switch. A stale edit
+// cannot authorize a different executable or overtake a managed start.
 func (s *Server) SetAgentPermissions(
-	ctx context.Context, role string, model *genhighbay.RoleAgentModel, unattended bool,
+	ctx context.Context, role string, selection *genhighbay.RoleAgentModel, unattended bool,
 ) error {
+	if selection == nil {
+		return invalidWorkerChoice()
+	}
 	agents, err := s.installedAgents(ctx)
 	if err != nil {
 		return err
 	}
-	choice := agentModelChoice(model)
-	if choice == nil {
-		return invalidWorkerChoice()
+	choice := &genhighbay.RoleAgentChoice{
+		Client: selection.Client, Program: selection.Program, Yolo: unattended,
 	}
-	choice.Yolo = unattended
 	if err := s.validateAgentChoices(ctx, map[string]*genhighbay.RoleAgentChoice{role: choice}, nil, nil, agents); err != nil {
+		return err
+	}
+	// A managed start holds this lock from resolution through its terminal
+	// request. The permission edit waits for any already authorized start.
+	s.team.Lock()
+	defer s.team.Unlock()
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return s.writeChoices(ctx, func(saved map[string]roleChoice) error {
@@ -161,11 +170,10 @@ func (s *Server) SetAgentPermissions(
 		if configured && (current.Client != choice.Client || current.Program != choice.Program) {
 			return genhighbay.MakeConflict(errors.New("The role's coding client changed. Review its settings and try again."))
 		}
-		permission := permissionFor(choice)
 		if !configured {
-			current = recordChoice(choice, permission)
+			current = recordChoice(choice, nil)
 		}
-		current.Permissions = permission
+		current.Permissions = permissionFor(choice)
 		current.LegacyYolo = nil
 		saved[role] = current
 		return nil
