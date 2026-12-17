@@ -152,7 +152,7 @@ export interface WorkspaceStageBodyProps {
   // onReplaceNavigate navigates by replacing the current history entry; only
   // the Current design landing resolution uses it.
   onReplaceNavigate?: (next: WorkspaceAddress) => void;
-  onRefresh: () => void;
+  onRefresh: () => Promise<boolean>;
   onRender: () => void;
   onUpdateBuild: (action: BuildOperation, before?: WorkspaceAddress) => void;
 }

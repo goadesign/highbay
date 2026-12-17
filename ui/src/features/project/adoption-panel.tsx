@@ -42,7 +42,9 @@ interface AdoptionPanelProps {
   onRunBaseline: (commit: string) => void;
   onStartRepair?: (commit: string) => void;
   onOpenOutput: (opID: string, title?: string) => void;
-  onRefresh: () => void;
+  // onRefresh reads the workspace again, which scans the repository again. It
+  // resolves true once that read is shown.
+  onRefresh: () => Promise<boolean>;
 }
 
 // DependencyUpdate shows the dependency versions that block design evaluation.
@@ -295,24 +297,40 @@ export function AdoptionPanel({
   );
 }
 
-// BlockerFix is the person's next step for a blocker whose fix is the same
-// every time. committed says the fix is a change to commit: the scan reads the
-// committed tree, so an uncommitted fix leaves the blocker in place.
+// BlockerFix is the person's next step for a blocker. note explains a step
+// whose words alone could mislead. committed says the fix is a change to
+// commit: with a first commit the scan reads only committed files, so an
+// uncommitted fix leaves the blocker in place.
 interface BlockerFix {
   action: string;
+  note?: string;
   committed: boolean;
 }
 
-// blockerFixes names the next step per blocker code. A code whose fix depends
-// on the case, such as where the enclosing module is, keeps the scan's title.
-const blockerFixes: Partial<Record<RepositoryFinding["code"], BlockerFix>> = {
-  go_work_present: { action: "Remove the Go workspace file", committed: true },
-  local_replace: { action: "Fix the local replacements in go.mod", committed: true },
-  custom_protoc_cmd: { action: "Remove the custom protoc command", committed: true },
-  unreadable_go_mod: { action: "Fix go.mod so Go can read it", committed: true },
-  unreadable_go_file: { action: "Fix the Go files Highbay could not read", committed: true },
-  no_git_head: { action: "Create a first commit", committed: false },
-};
+// goWorkNote says why a committed go.work or go.work.sum blocks, and that a
+// copy the person keeps uncommitted is theirs: neither the scan nor the
+// tests read it.
+const goWorkNote = "Highbay builds and tests this module on its own, from its go.mod. " +
+  "A committed workspace file makes Go build it with other local modules instead. An uncommitted copy can stay.";
+
+// blockerFix names the next step for a blocker. source is where the scan read
+// the files: the committed tree, or the folder before its first commit. A code
+// whose fix depends on the case, such as where the enclosing module is, has
+// none and keeps the scan's title.
+function blockerFix(code: RepositoryFinding["code"], source: WorkspaceAdoption["repository"]["source"]): BlockerFix | undefined {
+  switch (code) {
+    case "go_work_present":
+      return source === "committed_tree"
+        ? { action: "Stop committing Go workspace files", note: goWorkNote, committed: true }
+        : { action: "Leave Go workspace files out of the first commit", note: goWorkNote, committed: false };
+    case "local_replace": return { action: "Fix the local replacements in go.mod", committed: true };
+    case "custom_protoc_cmd": return { action: "Remove the custom protoc command", committed: true };
+    case "unreadable_go_mod": return { action: "Fix go.mod so Go can read it", committed: true };
+    case "unreadable_go_file": return { action: "Fix the Go files Highbay could not read", committed: true };
+    case "no_git_head": return { action: "Create a first commit", committed: false };
+    default: return undefined;
+  }
+}
 
 // RepositoryBlockers takes the place of the request form while the scan finds
 // blockers. It leads with what to change, keeps the scan's exact evidence (such
@@ -323,22 +341,24 @@ function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, onRe
   blockers: RepositoryFinding[];
   disabled: boolean;
   inFeatureBrief: boolean;
-  onRefresh: () => void;
+  onRefresh: () => Promise<boolean>;
 }) {
   const headingID = useId();
-  // checkedFrom is the repository state Check again was selected on. A newer
-  // state that still has blockers is the answer to that check.
-  const [checkedFrom, setCheckedFrom] = useState<WorkspaceAdoption>();
+  // check follows one Check again: the state it was selected on, and whether
+  // the read it started has been shown. Only a state shown after that read
+  // answers it, so a refresh that lands while it runs says nothing.
+  const [check, setCheck] = useState<{ from: WorkspaceAdoption; read: boolean }>();
   const { repository } = adoption;
   const commitShort = shortCommit(repository.commit);
-  const fixes = blockers.map((finding) => blockerFixes[finding.code]);
+  const fixes = blockers.map((finding) => blockerFix(finding.code, repository.source));
   const single = blockers.length === 1;
   const singleFix = fixes[0];
   const heading = !single ? "Fix these to continue"
     : singleFix === undefined ? blockers[0].title : `${singleFix.action} to continue`;
   const Heading = inFeatureBrief ? "h2" : "h1";
   const commitFixes = fixes.every((fix) => fix?.committed === true);
-  const stillBlocked = checkedFrom !== undefined && checkedFrom !== adoption;
+  const checking = check?.read === false;
+  const stillBlocked = check?.read === true && check.from !== adoption;
   return (
     <section className="adoption-blockers" aria-labelledby={headingID}>
       {repository.module_path === undefined && commitShort === undefined ? null : (
@@ -348,23 +368,31 @@ function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, onRe
         </div>
       )}
       <Heading id={headingID}>{heading}</Heading>
-      {single ? <p className="adoption-blocker-evidence">{blockers[0].detail}</p> : (
+      {single ? (
+        <>
+          <p className="adoption-blocker-evidence">{blockers[0].detail}</p>
+          {singleFix?.note === undefined ? null : <p>{singleFix.note}</p>}
+        </>
+      ) : (
         <ul className="adoption-blocker-list">
           {blockers.map((finding, index) => (
             <li key={finding.code}>
               <h3>{fixes[index]?.action ?? finding.title}</h3>
               <p className="adoption-blocker-evidence">{finding.detail}</p>
+              {fixes[index]?.note === undefined ? null : <p>{fixes[index]?.note}</p>}
             </li>
           ))}
         </ul>
       )}
       {commitFixes ? <p>{single ? "Commit the fix, then check again." : "Commit the fixes, then check again."}</p> : null}
       <div className="adoption-actions">
-        <Button variant="primary" disabled={disabled} onClick={() => {
-          setCheckedFrom(adoption);
-          onRefresh();
+        <Button variant="primary" disabled={disabled || checking} onClick={() => {
+          const from = adoption;
+          setCheck({ from, read: false });
+          void onRefresh().then((shown) => setCheck((current) =>
+            current?.from !== from ? current : shown ? { from, read: true } : undefined));
         }}>
-          Check again
+          {checking ? "Checking…" : "Check again"}
         </Button>
         <p className="adoption-blocker-status" role="status">
           {!stillBlocked ? null : commitShort === undefined ? "The repository still has no commit."

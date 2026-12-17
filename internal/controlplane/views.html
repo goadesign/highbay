@@ -118059,16 +118059,27 @@ next === "fix_tests" || next === "resolve_findings" ? /* @__PURE__ */ (0, import
 }
 );
 }
-var blockerFixes = {
-go_work_present: { action: "Remove the Go workspace file", committed: !0 },
-local_replace: { action: "Fix the local replacements in go.mod", committed: !0 },
-custom_protoc_cmd: { action: "Remove the custom protoc command", committed: !0 },
-unreadable_go_mod: { action: "Fix go.mod so Go can read it", committed: !0 },
-unreadable_go_file: { action: "Fix the Go files Highbay could not read", committed: !0 },
-no_git_head: { action: "Create a first commit", committed: !1 }
-};
+var goWorkNote = "Highbay builds and tests this module on its own, from its go.mod. A committed workspace file makes Go build it with other local modules instead. An uncommitted copy can stay.";
+function blockerFix(code, source) {
+switch (code) {
+case "go_work_present":
+return source === "committed_tree" ? { action: "Stop committing Go workspace files", note: goWorkNote, committed: !0 } : { action: "Leave Go workspace files out of the first commit", note: goWorkNote, committed: !1 };
+case "local_replace":
+return { action: "Fix the local replacements in go.mod", committed: !0 };
+case "custom_protoc_cmd":
+return { action: "Remove the custom protoc command", committed: !0 };
+case "unreadable_go_mod":
+return { action: "Fix go.mod so Go can read it", committed: !0 };
+case "unreadable_go_file":
+return { action: "Fix the Go files Highbay could not read", committed: !0 };
+case "no_git_head":
+return { action: "Create a first commit", committed: !1 };
+default:
+return;
+}
+}
 function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, onRefresh }) {
-let headingID2 = (0, import_react31.useId)(), [checkedFrom, setCheckedFrom] = (0, import_react31.useState)(), { repository } = adoption, commitShort = shortCommit(repository.commit), fixes = blockers.map((finding) => blockerFixes[finding.code]), single = blockers.length === 1, singleFix = fixes[0], heading = single ? singleFix === void 0 ? blockers[0].title : "".concat(singleFix.action, " to continue") : "Fix these to continue", Heading = inFeatureBrief ? "h2" : "h1", commitFixes = fixes.every((fix) => fix?.committed === !0), stillBlocked = checkedFrom !== void 0 && checkedFrom !== adoption;
+let headingID2 = (0, import_react31.useId)(), [check2, setCheck] = (0, import_react31.useState)(), { repository } = adoption, commitShort = shortCommit(repository.commit), fixes = blockers.map((finding) => blockerFix(finding.code, repository.source)), single = blockers.length === 1, singleFix = fixes[0], heading = single ? singleFix === void 0 ? blockers[0].title : "".concat(singleFix.action, " to continue") : "Fix these to continue", Heading = inFeatureBrief ? "h2" : "h1", commitFixes = fixes.every((fix) => fix?.committed === !0), checking = check2?.read === !1, stillBlocked = check2?.read === !0 && check2.from !== adoption;
 return /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("section", { className: "adoption-blockers", "aria-labelledby": headingID2, children: [
 repository.module_path === void 0 && commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { className: "adoption-meta", children: [
 repository.module_path === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("code", { children: repository.module_path }),
@@ -118078,15 +118089,20 @@ commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("
 ] })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(Heading, { id: headingID2, children: heading }),
-single ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { className: "adoption-blocker-evidence", children: blockers[0].detail }) : /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("ul", { className: "adoption-blocker-list", children: blockers.map((finding, index2) => /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("li", { children: [
+single ? /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)(import_jsx_runtime52.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { className: "adoption-blocker-evidence", children: blockers[0].detail }),
+singleFix?.note === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { children: singleFix.note })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("ul", { className: "adoption-blocker-list", children: blockers.map((finding, index2) => /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("h3", { children: fixes[index2]?.action ?? finding.title }),
-/* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { className: "adoption-blocker-evidence", children: finding.detail })
+/* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { className: "adoption-blocker-evidence", children: finding.detail }),
+fixes[index2]?.note === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { children: fixes[index2]?.note })
 ] }, finding.code)) }),
 commitFixes ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { children: single ? "Commit the fix, then check again." : "Commit the fixes, then check again." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { className: "adoption-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime52.jsx)(Button, { variant: "primary", disabled, onClick: () => {
-setCheckedFrom(adoption), onRefresh();
-}, children: "Check again" }),
+/* @__PURE__ */ (0, import_jsx_runtime52.jsx)(Button, { variant: "primary", disabled: disabled || checking, onClick: () => {
+let from = adoption;
+setCheck({ from, read: !1 }), onRefresh().then((shown) => setCheck((current) => current?.from !== from ? current : shown ? { from, read: !0 } : void 0));
+}, children: checking ? "Checking\u2026" : "Check again" }),
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { className: "adoption-blocker-status", role: "status", children: stillBlocked ? commitShort === void 0 ? "The repository still has no commit." : "Commit ".concat(commitShort, " still has ").concat(single ? "this problem" : "these problems", ".") : null })
 ] })
 ] });
@@ -130610,7 +130626,7 @@ serviceTitles,
 singleServiceKey,
 agents,
 onNavigate: navigate,
-onRefresh: () => void refresh()
+onRefresh: () => refresh()
 }
 ),
 showAgents,
@@ -130748,7 +130764,7 @@ singleServiceKey,
 agents,
 companion,
 onNavigate: navigate,
-onRefresh: () => void refresh(),
+onRefresh: () => refresh(),
 onRender: render,
 onUpdateBuild: (action, before) => void updateBuild(action, before)
 }

@@ -774,7 +774,7 @@ function openWorkspace(
               singleServiceKey={singleServiceKey}
               agents={agents}
               onNavigate={navigate}
-              onRefresh={() => void refresh()}
+              onRefresh={() => refresh()}
             />
           }
           showAgents={showAgents}
@@ -907,7 +907,7 @@ function openWorkspace(
           agents={agents}
           companion={companion}
           onNavigate={navigate}
-          onRefresh={() => void refresh()}
+          onRefresh={() => refresh()}
           onRender={render}
           onUpdateBuild={(action, before) => void updateBuild(action, before)}
         />

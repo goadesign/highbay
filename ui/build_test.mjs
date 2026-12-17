@@ -1478,7 +1478,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     detail: "Found ../go.work; Highbay Studio builds require module isolation without committed go.work files.",
   };
   const goWorkHtml = blockerPanel([goWork, { code: "legacy_goa", severity: "warning", title: "Legacy Goa", detail: "Upgrade later." }]);
-  assert.match(goWorkHtml, /<h1[^>]*>Remove the Go workspace file to continue<\/h1>/, goWorkHtml);
+  assert.match(goWorkHtml, /<h1[^>]*>Stop committing Go workspace files to continue<\/h1>/, goWorkHtml);
+  assert.ok(goWorkHtml.includes("An uncommitted copy can stay."), "the person's own uncommitted copy is not asked for");
   assert.ok(goWorkHtml.includes(goWork.detail), "the scan's evidence, with the enclosing path, stays verbatim");
   assert.ok(goWorkHtml.includes("Commit the fix, then check again."));
   assert.match(goWorkHtml, />Check again</);
@@ -1492,7 +1493,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   };
   const twoHtml = blockerPanel([goWork, replace]);
   assert.match(twoHtml, /<h1[^>]*>Fix these to continue<\/h1>/, twoHtml);
-  assert.match(twoHtml, /<h3>Remove the Go workspace file<\/h3>/);
+  assert.match(twoHtml, /<h3>Stop committing Go workspace files<\/h3>/);
   assert.match(twoHtml, /<h3>Fix the local replacements in go\.mod<\/h3>/);
   assert.ok(twoHtml.includes(goWork.detail) && twoHtml.includes(replace.detail), "every blocker keeps its evidence");
   assert.ok(twoHtml.includes("Commit the fixes, then check again."));
@@ -1503,8 +1504,29 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(enclosingHtml, /<h1[^>]*>Folder is inside an enclosing Go module<\/h1>/,
     "a fix that depends on the case keeps the scan's title");
   assert.equal(enclosingHtml.includes("Commit the fix"), false, "opening Highbay from another folder is not a commit");
-  assert.match(blockerPanel([goWork], { inFeatureBrief: true }), /<h2[^>]*>Remove the Go workspace file to continue<\/h2>/,
+  assert.match(blockerPanel([goWork], { inFeatureBrief: true }), /<h2[^>]*>Stop committing Go workspace files to continue<\/h2>/,
     "under a saved request's own heading the blocker is a section");
+  // Before a first commit the scan reads the folder, so a go.work found there
+  // has not been committed: the step is to leave it out of that commit.
+  const firstCommitHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: {
+      repository: {
+        class: "go", source: "working_tree", dirty: true, module_path: "example.com/orders", main_packages: [],
+        findings: [
+          { code: "no_git_head", severity: "blocker", title: "No commit", detail: "This folder has no commit yet." },
+          { ...goWork, detail: "Found go.work, go.work.sum; Highbay Studio builds require module isolation without committed go.work files." },
+        ],
+      },
+      next_action: "resolve_findings",
+    },
+    disabled: false, startingBaseline: false, baselineError: null,
+    onRunBaseline: () => {}, onOpenOutput: () => {}, onRefresh: () => Promise.resolve(true),
+  }));
+  assert.match(firstCommitHtml, /<h3>Create a first commit<\/h3>/, firstCommitHtml);
+  assert.match(firstCommitHtml, /<h3>Leave Go workspace files out of the first commit<\/h3>/);
+  assert.ok(firstCommitHtml.includes("Found go.work, go.work.sum;"), "every path the scan found stays verbatim");
+  assert.equal(firstCommitHtml.includes("Stop committing"), false, "nothing is committed yet");
+  assert.equal(firstCommitHtml.includes("Commit the fix"), false, "the first commit is itself the step");
 
   // The missing-assets finding reaches the Architect with its file paths, but
   // the person reads plain words this panel owns for that code.
@@ -3515,7 +3537,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   const blockedHome = homeWith(blockedHomeAdoption);
   assert.equal(blockedHome.includes("Start designing"), false, "a blocker takes the place of the request form");
-  assert.match(blockedHome, /<h1[^>]*>Remove the Go workspace file to continue<\/h1>/, blockedHome);
+  assert.match(blockedHome, /<h1[^>]*>Stop committing Go workspace files to continue<\/h1>/, blockedHome);
   assert.ok(homeWith({
     ...blockedHomeAdoption, repository: { ...blockedHomeAdoption.repository, findings: [] }, next_action: "run_baseline",
   }).includes("Start designing"), "the request form returns once no blocker remains");
@@ -15035,7 +15057,7 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
   assert.deepEqual([...running.lines], ["Highbay is checking the design…"]);
 });
 
-test("Check again on a blocked commit says so once the new check still finds the blocker", () => {
+test("Check again on a blocked commit says so once its own read still finds the blocker", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const ReactDOM = uiRequire("react-dom");
@@ -15058,7 +15080,8 @@ test("Check again on a blocked commit says so once the new check still finds the
   Object.assign(globalThis, Object.fromEntries(globals.map((name) => [name, name === "window" ? dom.window : dom.window[name]])));
   try {
     const root = createRoot(dom.window.document.getElementById("root"));
-    let refreshes = 0;
+    // Each Check again read stays open until the test settles it.
+    const reads = [];
     // Each workspace read returns a new adoption object, as a refresh does.
     const read = () => ({
       repository: {
@@ -15070,19 +15093,40 @@ test("Check again on a blocked commit says so once the new check still finds the
     });
     const show = (adoption) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
       adoption, disabled: false, startingBaseline: false, baselineError: null,
-      onRunBaseline: () => {}, onOpenOutput: () => {}, onRefresh: () => { refreshes += 1; },
+      onRunBaseline: () => {}, onOpenOutput: () => {},
+      onRefresh: () => new Promise((resolve) => { reads.push(resolve); }),
     })));
+    // settle answers one read and waits for React to apply the panel's update.
+    const settle = async (index, shown) => {
+      reads[index](shown);
+      for (let tries = 0; tries < 50 && button().textContent === "Checking…"; tries++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    };
+    const button = () => Array.from(dom.window.document.querySelectorAll("button"))
+      .find((item) => item.textContent === "Check again" || item.textContent === "Checking…");
     const status = () => dom.window.document.querySelector('[role="status"]')?.textContent;
     const shown = read();
     show(shown);
     assert.equal(status(), "", "the status region is in place and silent before any check");
-    const checkAgain = Array.from(dom.window.document.querySelectorAll("button")).find((button) => button.textContent === "Check again");
-    ReactDOM.flushSync(() => checkAgain.click());
-    assert.equal(refreshes, 1, "Check again reads the repository again");
-    show(shown);
-    assert.equal(status(), "", "no answer before a newer read arrives");
+    ReactDOM.flushSync(() => button().click());
+    assert.equal(reads.length, 1, "Check again reads the repository again");
+    assert.equal(button().textContent, "Checking…");
+    assert.equal(button().disabled, true, "one check at a time");
     show(read());
+    assert.equal(status(), "", "a refresh that lands while the check runs does not answer it");
+    await settle(0, true);
+    assert.equal(button().textContent, "Check again");
     assert.equal(status(), "Commit 1111111 still has this problem.");
+    show(read());
+    assert.equal(status(), "Commit 1111111 still has this problem.", "a later scan of the same blocked commit keeps the answer");
+
+    // A read that was replaced or failed answers nothing.
+    ReactDOM.flushSync(() => button().click());
+    await settle(1, false);
+    show(read());
+    assert.equal(button().textContent, "Check again");
+    assert.equal(status(), "", "a check whose read was not shown says nothing");
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);

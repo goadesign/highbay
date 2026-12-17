@@ -53,7 +53,7 @@ export interface WorkspaceAdoptionCardsProps {
   onRetryArchitect?: (featureChangeID: string) => void;
   onOpenTerminal: (role: TeamRoleState) => void;
   onNavigate: (address: WorkspaceAddress) => void;
-  onRefresh: () => void;
+  onRefresh: () => Promise<boolean>;
 }
 
 function workerAttentionTerminal(
@@ -261,7 +261,7 @@ export interface WorkspaceBriefStageProps {
   onSendNote: () => void;
   onOpenTerminal: (role: TeamRoleState) => void;
   onNavigate: (address: WorkspaceAddress) => void;
-  onRefresh: () => void;
+  onRefresh: () => Promise<boolean>;
   request: Transport;
 }
 
