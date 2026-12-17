@@ -136,7 +136,7 @@ function ServiceImportFileDetail({ open, onRetry }: { open: OpenFile; onRetry: (
       ) : (
         <p className="adoption-baseline-copy">
           {file.content.value === "too_large"
-            ? "This file is too large to show here. The findings above name each refused import."
+            ? "This file is too large to show here. The findings above say what the check refused."
             : "This file isn't text, so it can't be shown here."}
         </p>
       )}
