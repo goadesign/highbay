@@ -5,6 +5,7 @@ import { filePathGroups } from "../../domain/file-paths";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog } from "../../ui";
 import type { GetTestRepairFileRequest, RepairCheck, RepairFileChange, TestRepair } from "../../types";
 import { shortCommit, type AdoptionBadgeVariant } from "../../domain/adoption";
+import { SavedPatch } from "./saved-patch";
 import {
   canDiscardTestRepair, partitionRepairFiles,
   repairCheckSummary, repairConfirmationKey, repairConfirmationLabel,
@@ -445,7 +446,7 @@ export function RepairDiffDialog({
     latestCandidateCommit !== diff.candidateCommit;
   const stale = diff.staleCandidate || candidateMoved;
 
-  const title = diff.kind === "cleanup" ? "Legacy cleanup diff" : "Repair diff";
+  const title = diff.kind === "cleanup" ? "Changes in the cleanup" : "Changes in the fix";
 
   return (
     <ModalDialog
@@ -457,7 +458,7 @@ export function RepairDiffDialog({
     >
       {stale || commitShort === undefined ? null : (
         <p className="adoption-output-meta">
-          Candidate commit <code>{commitShort}</code>
+          {diff.kind === "cleanup" ? "Cleanup commit" : "Checked repair"} <code title={diff.candidateCommit ?? undefined}>{commitShort}</code>
         </p>
       )}
       {stale ? (
@@ -474,11 +475,12 @@ export function RepairDiffDialog({
         <p className="workspace-error" role="alert">{diff.error}</p>
       ) : null}
       {stale ? null : diff.loading && diff.text === "" ? (
-        <p role="status">Loading repair diff…</p>
+        <p role="status">Loading the changes…</p>
       ) : diff.text !== "" ? (
-        <pre className="adoption-output-pre">{diff.text}</pre>
+        <SavedPatch key={`${diff.kind}:${diff.subjectID}:${diff.candidateCommit}`} title={title}
+          text={diff.text} complete={diff.nextCursor === undefined} />
       ) : diff.error === null ? (
-        <p className="adoption-baseline-copy">No diff lines were returned for this candidate.</p>
+        <p className="adoption-baseline-copy">This commit changes no files.</p>
       ) : null}
       {!stale && diff.nextCursor !== undefined ? (
         <div className="adoption-actions">

@@ -167,7 +167,8 @@ observed repository class, module path, commit, and any readiness findings:
   runs the starting commit's unmodified tests and fixtures against the candidate
   production code. Discover shows both test results and lists changed files
   by category. Select a file path to compare that file with the starting commit
-  beside the review, or select **View diff** to read the full saved patch.
+  beside the review. Select **View diff** to read the full saved patch with a
+  heading for each file. Select **Raw** to read the loaded patch text.
   Approve the fix to fast-forward your local branch. Confirm that you reviewed
   the changes whenever tests or fixtures changed or original tests did not pass.
   Discover returns to your saved request and keeps the original test output
