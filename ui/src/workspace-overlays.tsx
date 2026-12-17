@@ -241,9 +241,9 @@ export function WorkspaceOverlays({
       {proposalArrival === undefined ? null : <ProposalArrivalFocus proposalArrival={proposalArrival} workspace={workspace} />}
       <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />
       <BaselineOutputPane
-        output={adoption.state.output}
+        output={adoption.state.evidence?.kind === "output" ? adoption.state.evidence.output : undefined}
         disabled={disabled}
-        onClose={adoption.closeOutput}
+        onClose={adoption.closeEvidence}
         onLoadMore={adoption.loadMoreOutput}
       />
       <RepairDiffDialog

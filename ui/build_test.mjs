@@ -165,7 +165,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     draftScope: "first",
     getTeam: () => team,
     getAdoption: () => undefined,
-    adoption: { state: { output: { opID: null }, importFile: null } },
+    adoption: { isOutputOpen: () => false, openImportPath: () => undefined },
     agents: { state: { options } },
     canAct: () => true,
     render() {},
@@ -1706,13 +1706,16 @@ test("Discover views derive manual actions strictly from server brief.action and
         confirmedRepairKey: null,
         cleanup: { pending: null, error: null },
         confirmedCleanupKey: null,
-        output: { open: false, title: "Baseline check output", opID: null, loading: false, text: "", nextCursor: undefined, capturedBytes: 0, droppedBytes: 0, error: null },
+        evidence: null,
         diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
       runBaseline: noop,
       openOutput: noop,
-      closeOutput: noop,
+      closeEvidence: noop,
+      isOutputOpen: () => false,
+      openImportFile: noop,
+      openImportPath: () => undefined,
       loadMoreOutput: noop,
       startTestRepair: noop,
       approveTestRepair: noop,
@@ -4151,16 +4154,16 @@ test("check-output paging sends only op_id on first page, only cursor on continu
   assert.equal(calls[0].op, "read_check_output");
   assert.deepEqual(calls[0].keys, ["op_id"]);
   assert.deepEqual(calls[0].payload, { op_id: opA });
-  assert.equal(ctrl.state.output.text, "page-1\n");
-  assert.equal(ctrl.state.output.nextCursor, "cur-a-2");
+  assert.equal(ctrl.state.evidence.output.text, "page-1\n");
+  assert.equal(ctrl.state.evidence.output.nextCursor, "cur-a-2");
 
   ctrl.loadMoreOutput();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls[1].op, "read_check_output");
   assert.deepEqual(calls[1].keys, ["cursor"], "Continuation must send only cursor without op_id");
   assert.deepEqual(calls[1].payload, { cursor: "cur-a-2" });
-  assert.equal(ctrl.state.output.text, "page-1\npage-2\n");
-  assert.equal(ctrl.state.output.nextCursor, "cur-a-3");
+  assert.equal(ctrl.state.evidence.output.text, "page-1\npage-2\n");
+  assert.equal(ctrl.state.evidence.output.nextCursor, "cur-a-3");
 
   // Start a slow continuation for opA, then switch to opB before it resolves.
   ctrl.loadMoreOutput();
@@ -4171,8 +4174,8 @@ test("check-output paging sends only op_id on first page, only cursor on continu
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(calls[3].keys, ["op_id"]);
   assert.deepEqual(calls[3].payload, { op_id: opB });
-  assert.equal(ctrl.state.output.opID, opB);
-  assert.equal(ctrl.state.output.text, "other-check\n");
+  assert.equal(ctrl.state.evidence.output.opID, opB);
+  assert.equal(ctrl.state.evidence.output.text, "other-check\n");
 
   // Delayed continuation from opA must never overwrite opB.
   resolveSlowContinuation({
@@ -4180,9 +4183,9 @@ test("check-output paging sends only op_id on first page, only cursor on continu
     result: { text: "stale-page-3\n", captured_bytes: 21, dropped_bytes: 0 },
   });
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(ctrl.state.output.opID, opB);
-  assert.equal(ctrl.state.output.text, "other-check\n");
-  assert.equal(ctrl.state.output.nextCursor, undefined);
+  assert.equal(ctrl.state.evidence.output.opID, opB);
+  assert.equal(ctrl.state.evidence.output.text, "other-check\n");
+  assert.equal(ctrl.state.evidence.output.nextCursor, undefined);
 });
 
 test("diagram legend, compact mode, terminal top bar, and clickable auto-advancing design answers", () => {
@@ -5580,7 +5583,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     buildStatus: undefined,
     serviceTitles: new Map([["alpha", "Alpha"], ["beta", "Beta"]]),
     singleServiceKey: undefined,
-    adoption: { state: { output: { open: false }, diff: { open: false }, storyReport: { open: false } }, closeOutput: () => {}, loadMoreOutput: () => {}, closeRepairDiff: () => {}, loadMoreRepairDiff: () => {}, reloadRepairDiff: () => {}, closeCleanupStoryReport: () => {} },
+    adoption: { state: { evidence: null, diff: { open: false }, storyReport: { open: false } }, closeEvidence: () => {}, loadMoreOutput: () => {}, closeRepairDiff: () => {}, loadMoreRepairDiff: () => {}, reloadRepairDiff: () => {}, closeCleanupStoryReport: () => {} },
     agents: {
       state: { open: true, tab: "activity", terminal: { role: "builder", handle: "builder-1", service_key: "alpha" }, channelDraft: { words: "", recipient: { to: "team" }, replyTo: undefined }, channelFiles: [], focusComposerSeq: 0, focusMessageID: null, focusMessageSeq: 0, quickMessageOpen: false, sendingMessage: false, dismissingMessageKeys: new Set(), dismissMessageError: null, channelError: null, channelReadError: null, channelReading: { firstVisibleID: null, following: true, scrollTop: 0 }, conversation: null, options: null, optionsChecked: true, refreshingOptions: false, optionsError: null, modelDraft: {}, teamActionPending: false, teamActionError: null, restartRole: false, terminalRevisions: new Map(), focusTerminalHandle: null },
       deliveryTracker: () => undefined,
@@ -5640,7 +5643,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const { BaselineOutputPane } = bundleModule("src/features/project/adoption-panel.tsx");
   const baselineHtml = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
     output: {
-      open: true, title: "Baseline check output", opID: "op-1", loading: false,
+      title: "Baseline check output", opID: "op-1", loading: false,
       text: "go test ok", capturedBytes: 10, droppedBytes: 0, error: null,
     },
     disabled: false, onClose: () => {}, onLoadMore: () => {},
@@ -6888,11 +6891,12 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
       state: {
         baseline: { pending: null, error: null }, repair: { pending: null, error: null }, confirmedRepairKey: null,
         cleanup: { pending: null, error: null }, confirmedCleanupKey: null,
-        output: { open: false, title: "", opID: null, loading: false, text: "", nextCursor: undefined, capturedBytes: 0, droppedBytes: 0, error: null },
+        evidence: null,
         diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
-      runBaseline: noop, openOutput: noop, closeOutput: noop, loadMoreOutput: noop,
+      runBaseline: noop, openOutput: noop, closeEvidence: noop, loadMoreOutput: noop,
+      isOutputOpen: () => false, openImportFile: noop, openImportPath: () => undefined,
       startTestRepair: noop, approveTestRepair: noop, discardTestRepair: noop, setRepairConfirmed: noop,
       startLegacyCleanup: noop, skipLegacyCleanup: noop, approveLegacyCleanup: noop, discardLegacyCleanup: noop, setCleanupConfirmed: noop,
       openCleanupStoryReport: noop, closeCleanupStoryReport: noop, openRepairDiff: noop, openCleanupDiff: noop,

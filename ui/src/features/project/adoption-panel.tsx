@@ -482,7 +482,7 @@ export function StrategyChoiceSection({
 }
 
 interface BaselineOutputPaneProps {
-  output: BaselineOutputState;
+  output: BaselineOutputState | undefined;
   disabled: boolean;
   onClose: () => void;
   onLoadMore: () => void;
@@ -494,10 +494,11 @@ interface BaselineOutputPaneProps {
 // the full sheet place for long logs; Collapse returns it to the side.
 export function BaselineOutputPane({ output, disabled, onClose, onLoadMore }: BaselineOutputPaneProps) {
   const [expanded, setExpanded] = useState(false);
+  const shown = output !== undefined;
   useEffect(() => {
-    if (!output.open) setExpanded(false);
-  }, [output.open]);
-  if (!output.open) return null;
+    if (!shown) setExpanded(false);
+  }, [shown]);
+  if (output === undefined) return null;
   return (
     <div data-baseline-output>
       <DetailPane

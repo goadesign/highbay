@@ -251,7 +251,6 @@ export function createBriefController(host: BriefControllerHost) {
   }
 
   function renderComposer(disabled: boolean): React.ReactElement {
-    const { output, importFile } = host.adoption.state;
     const saving = action !== null;
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
@@ -299,10 +298,10 @@ export function createBriefController(host: BriefControllerHost) {
         startNotice={startNotice}
         submitHint={submitHint}
         reviewActions={review === undefined ? undefined : (inactive) => (
-          <ServiceBoundaryReview review={review} disabled={inactive} outputOpen={output.opID === review.baseline.op_id}
+          <ServiceBoundaryReview review={review} disabled={inactive} outputOpen={host.adoption.isOutputOpen(review.baseline.op_id)}
             request={host.request} onOpenOutput={host.adoption.openOutput}
-            openFile={importFile?.opID === review.baseline.op_id ? importFile.path : undefined}
-            onOpenFile={host.adoption.openImportFile} onCloseFile={host.adoption.closeImportFile}
+            openFile={host.adoption.openImportPath(review.baseline.op_id)}
+            onOpenFile={host.adoption.openImportFile} onCloseFile={host.adoption.closeEvidence}
             onChoose={(strategy) => void submitDraft(adoption, strategy)} />
         )}
         strategySelector={showStrategyChoice ? (
