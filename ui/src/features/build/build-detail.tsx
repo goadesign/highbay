@@ -6,7 +6,7 @@ import React from "react";
 import { agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine } from "../../domain/activity";
 import type { WorkspaceAddress } from "../../domain/journey";
 import {
-  agentActivityIsWorking, formatRelativeTime, formatRoleModelBadge, formatSenderName,
+  agentActivityIsWorking, formatRelativeTime, formatSenderName,
 } from "../../domain/roles";
 import { startupAttention, type StartupChanges } from "../../domain/service-startup";
 import type {
@@ -229,7 +229,6 @@ export function BuildDetailPane({
     // Pin Builder attribution to this slice's own service key so a shared Builder moving
     // to another service never re-labels a completed slice.
     const workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey);
-    const modelBadge = role === undefined ? undefined : formatRoleModelBadge(role);
     const blockerText = service.blocker !== undefined
       ? describeWorkerBlocker(service.blocker, serviceTitles)
       : undefined;
@@ -272,7 +271,6 @@ export function BuildDetailPane({
           ) : (
             <LinkButton variant="quiet" onClick={() => onFocusAgent(role)}>{workerLabel}</LinkButton>
           )}
-          {modelBadge === undefined ? null : <span className="build-detail-model">{modelBadge}</span>}
           {!service.checked && role.availability === "connected" ? <span className="build-detail-model">in your session</span> : null}
         </div>
       )}
@@ -319,7 +317,6 @@ export function BuildDetailPane({
 
   if (selectedRow.kind === "tests" && testerStatus !== undefined) {
     const role = testerRole;
-    const modelBadge = role === undefined ? undefined : formatRoleModelBadge(role);
     const blockerText = testerBlocker !== undefined
       ? describeWorkerBlocker(testerBlocker, serviceTitles)
       : undefined;
@@ -341,7 +338,6 @@ export function BuildDetailPane({
           ) : (
             <LinkButton variant="quiet" onClick={() => onFocusAgent(role)}>Tester</LinkButton>
           )}
-          {modelBadge === undefined ? null : <span className="build-detail-model">{modelBadge}</span>}
           {!testerStatus.ready && role.availability === "connected" ? <span className="build-detail-model">in your session</span> : null}
         </div>
       )}
