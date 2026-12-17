@@ -1088,6 +1088,8 @@ all act for that owner.
 | [`get_change`](#get_change) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`submit_brief`](#submit_brief) | ✓ |  | | | | | HTTP |
 | [`run_baseline_check`](#run_baseline_check) | ✓ |  | | | | | HTTP |
+| [`get_baseline_test_failures`](#get_baseline_test_failures) | ✓ |  | | | | | HTTP |
+| [`get_baseline_test_source`](#get_baseline_test_source) | ✓ |  | | | | | HTTP |
 | [`start_test_repair`](#start_test_repair) | ✓ |  | | | | | HTTP |
 | [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
@@ -5022,7 +5024,9 @@ commit. **Check baseline tests** uses [`run_baseline_check`](#run_baseline_check
 [`read_check_output`](#read_check_output). **View test output** on a failed
 baseline and **View starting test output** in its repair also use
 [`get_baseline_test_failures`](#get_baseline_test_failures) to list saved
-failures and open their retained output. **Have Highbay fix tests first**
+failures and open their retained output. **View source** uses
+[`get_baseline_test_source`](#get_baseline_test_source) to open the reported
+line and test declaration from the checked commit. **Have Highbay fix tests first**
 starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
 diff** reads commit-bound diff pages via
 [`get_test_repair_diff`](#get_test_repair_diff), and **Approve and merge fix** /

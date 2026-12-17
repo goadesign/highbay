@@ -44,7 +44,10 @@ func TestGetBaselineTestSourceOpensOriginalFiles(t *testing.T) {
 	}
 	require.NoError(t, cp.cards.saveTestRepair(testRepairRecord{
 		ID: genhighbay.TestRepairID(newOperationID()), Repo: repo, Prefix: "backend",
-		Target:   adoptionTarget{Directory: module, Commit: commit, Module: check.ModulePath},
+		TargetRef: "refs/heads/main",
+		Target: adoptionTarget{
+			Directory: module, Device: 1, Inode: 1, Commit: commit, Module: check.ModulePath,
+		},
 		Baseline: check, State: "working",
 	}))
 	const pkg = "example.com/order/internal/calc"
