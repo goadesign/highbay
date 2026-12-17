@@ -741,6 +741,9 @@ export function BuildView({
           {copyReviews?.requests.map(({ review, title, role }) => (
             <Alert key={review.id} variant="warning" data-copy-review={review.id}>
               <strong>{title}</strong>
+              {role?.has_terminal && workerActions !== undefined ? (
+                <p>Save your work outside this copy before checking again.</p>
+              ) : null}
               <div className="workspace-actions">
                 <Button variant="primary" disabled={busy || offline} onClick={() => copyReviews.openFiles(review.id)}>
                   Review current files
@@ -763,9 +766,6 @@ export function BuildView({
               </div>
               {review.path_count > 0 ? (
                 <div className="build-copy-evidence">
-                  {role?.has_terminal && workerActions !== undefined ? (
-                    <p>Save your work outside this copy before checking again.</p>
-                  ) : null}
                   <p>The last check found {unexpectedCopyFiles(review.path_count)}.</p>
                   {review.paths.length > 0 ? <ul className="build-conflicts" aria-label="Files from the last check">
                     {review.paths.map((path, index) => (

@@ -120558,6 +120558,7 @@ selectedRow?.key
 ),
 copyReviews?.requests.map(({ review, title, role }) => /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(Alert, { variant: "warning", "data-copy-review": review.id, children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("strong", { children: title }),
+role?.has_terminal && workerActions !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "Save your work outside this copy before checking again." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "primary", disabled: busy || offline, onClick: () => copyReviews.openFiles(review.id), children: "Review current files" }),
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
@@ -120577,7 +120578,6 @@ role === void 0 || workerActions === void 0 ? null : /* @__PURE__ */ (0, import_
 role === void 0 || !role.has_terminal || workerActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "secondary", disabled: busy || offline, onClick: (event) => workerActions.terminal(role, event.currentTarget), children: workerActions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal" })
 ] }),
 review.path_count > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "build-copy-evidence", children: [
-role?.has_terminal && workerActions !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "Save your work outside this copy before checking again." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("p", { children: [
 "The last check found ",
 unexpectedCopyFiles(review.path_count),

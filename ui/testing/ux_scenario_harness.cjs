@@ -6444,12 +6444,18 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         await waitForRenderedVersion(phoneReader, origin, "open the phone from the project home");
         await openBuilderCopyReview(phoneReader, "", scenarioName, [phone], [primaryTheme]);
         const visible = await until(phoneReader, `(() => {
-          const button = document.querySelector('[data-copy-review] [data-primary-action="true"]');
-          if (button === null || document.activeElement !== button) return false;
+          const review = document.querySelector('[data-copy-review]');
+          const button = review?.querySelector('[data-primary-action="true"]');
+          const instruction = review?.querySelector(':scope > p');
+          if (!button || !instruction || document.activeElement !== button) return false;
+          if (instruction.textContent.trim() !== "Save your work outside this copy before checking again.") return false;
           const rect = button.getBoundingClientRect();
-          return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+          const note = instruction.getBoundingClientRect();
+          return note.bottom <= rect.top &&
+            instruction.contains(document.elementFromPoint(note.left + note.width / 2, note.top + note.height / 2)) &&
+            button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
         })()`);
-        if (visible.timed_out) throw new Error("The phone review opened with its primary action outside the viewport");
+        if (visible.timed_out) throw new Error("The phone review did not show the focused action below the save-work instruction");
         if (captureDir) {
           await capturePNG(phoneReader, path.join(captureDir, scenarioName, "copy-review-phone-opened-from-needs-you-light.png"));
         }
