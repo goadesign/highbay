@@ -34,11 +34,13 @@ func TestCommittedRepositoryFindingFiles(t *testing.T) {
 		"backend/go.work.sum":       "\x00",
 		"backend/large/go.work.sum": strings.Repeat("a", gitReadMaxOutput+1),
 	}
-	warnings := make([]genhighbay.RepositoryFindingFilePath, 0, 43)
+	warnings := make([]*genhighbay.RepositoryFindingPath, 0, 43)
 	for i := range 43 {
 		name := fmt.Sprintf("backend/gen/manual/source-%02d.go", i)
 		files[name] = "package manual\n"
-		warnings = append(warnings, genhighbay.RepositoryFindingFilePath(name))
+		warnings = append(warnings, &genhighbay.RepositoryFindingPath{
+			Path: genhighbay.RepositoryFindingFilePath(name), Regular: true,
+		})
 	}
 	writeTree(t, repo, files)
 	require.NoError(t, os.Mkdir(filepath.Join(module, "link"), 0o700))
@@ -69,10 +71,21 @@ func TestCommittedRepositoryFindingFiles(t *testing.T) {
 	view, err := client.GetWorkspace(owner)
 	require.NoError(t, err)
 	workspace := findingFileSummary(t, view, "go_work_present")
-	assert.Equal(t, []genhighbay.RepositoryFindingFilePath{
-		"backend/go.work", "backend/go.work.sum", "backend/large/go.work.sum", "go.work", "go.work.sum",
+	assert.Equal(t, []*genhighbay.RepositoryFindingPath{
+		{Path: "backend/go.work", Regular: true},
+		{Path: "backend/go.work.sum", Regular: true},
+		{Path: "backend/large/go.work.sum", Regular: true},
+		{Path: "backend/link/go.work", Regular: false},
+		{Path: "go.work", Regular: true},
 	}, workspace.Preview)
-	assert.Equal(t, len(workspace.Preview), workspace.Total)
+	assert.Equal(t, 6, workspace.Total)
+	fullWorkspace, err := client.ListRepositoryFindingFiles(owner, &genhighbay.ListRepositoryFindingFilesPayload{
+		Selection: workspace.Selection,
+	})
+	require.NoError(t, err)
+	require.Len(t, fullWorkspace.Files, 6)
+	assert.Equal(t, workspace.Preview, fullWorkspace.Files[:5])
+	assert.Equal(t, &genhighbay.RepositoryFindingPath{Path: "go.work.sum", Regular: true}, fullWorkspace.Files[5])
 	warning := findingFileSummary(t, view, "unmarked_gen_files")
 	assert.Equal(t, warnings[:5], warning.Preview)
 	assert.Equal(t, len(warnings), warning.Total)
@@ -91,7 +104,7 @@ func TestCommittedRepositoryFindingFiles(t *testing.T) {
 	assert.Equal(t, len(warnings), last.Total)
 	assert.Nil(t, last.NextCursor)
 	manual, err := client.GetRepositoryFindingFile(owner, &genhighbay.GetRepositoryFindingFilePayload{
-		Selection: warning.Selection, Path: last.Files[0],
+		Selection: warning.Selection, Path: last.Files[0].Path,
 	})
 	require.NoError(t, err)
 	manualText, ok := manual.Content.AsText()
@@ -127,7 +140,7 @@ func TestCommittedRepositoryFindingFiles(t *testing.T) {
 		assert.True(t, ok)
 		assert.Equal(t, reason, omitted)
 	}
-	for _, path := range []genhighbay.RepositoryFindingFilePath{"backend/link/go.work", warnings[0]} {
+	for _, path := range []genhighbay.RepositoryFindingFilePath{"backend/link/go.work", warnings[0].Path} {
 		_, err := client.GetRepositoryFindingFile(owner, &genhighbay.GetRepositoryFindingFilePayload{
 			Selection: workspace.Selection, Path: path,
 		})
@@ -183,7 +196,10 @@ func TestLocalRepositoryFindingFiles(t *testing.T) {
 	view, err := cp.GetWorkspace(owner)
 	require.NoError(t, err)
 	files := findingFileSummary(t, view, "go_work_present")
-	assert.Equal(t, []genhighbay.RepositoryFindingFilePath{"go.work", "go.work.sum", "nested/go.work"}, files.Preview)
+	assert.Equal(t, []*genhighbay.RepositoryFindingPath{
+		{Path: "go.work", Regular: true}, {Path: "go.work.sum", Regular: true},
+		{Path: "nested/go.work", Regular: true},
+	}, files.Preview)
 	writeTree(t, module, map[string]string{"go.work": "go 1.27\nuse .\n"})
 	read, err := cp.GetRepositoryFindingFile(owner, &genhighbay.GetRepositoryFindingFilePayload{
 		Selection: files.Selection, Path: "go.work",
@@ -203,7 +219,9 @@ func TestLocalRepositoryFindingFiles(t *testing.T) {
 	view, err = cp.GetWorkspace(owner)
 	require.NoError(t, err)
 	current := findingFileSummary(t, view, "go_work_present")
-	assert.Equal(t, []genhighbay.RepositoryFindingFilePath{"go.work", "go.work.sum"}, current.Preview)
+	assert.Equal(t, []*genhighbay.RepositoryFindingPath{
+		{Path: "go.work", Regular: true}, {Path: "go.work.sum", Regular: true},
+	}, current.Preview)
 	read, err = cp.GetRepositoryFindingFile(owner, &genhighbay.GetRepositoryFindingFilePayload{
 		Selection: current.Selection, Path: "go.work.sum",
 	})
@@ -211,6 +229,26 @@ func TestLocalRepositoryFindingFiles(t *testing.T) {
 	text, ok = read.Content.AsText()
 	assert.True(t, ok)
 	assert.Empty(t, text)
+
+	// A leaf changing kind invalidates its old selection and stays visible as text.
+	leaf := filepath.Join(module, "go.work")
+	require.NoError(t, os.Remove(leaf))
+	require.NoError(t, os.Symlink("go.work.sum", leaf))
+	_, err = cp.GetRepositoryFindingFile(owner, &genhighbay.GetRepositoryFindingFilePayload{
+		Selection: current.Selection, Path: "go.work",
+	})
+	require.ErrorContains(t, err, "select Check again")
+	view, err = cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	current = findingFileSummary(t, view, "go_work_present")
+	assert.Equal(t, []*genhighbay.RepositoryFindingPath{
+		{Path: "go.work", Regular: false}, {Path: "go.work.sum", Regular: true},
+	}, current.Preview)
+	_, err = cp.GetRepositoryFindingFile(owner, &genhighbay.GetRepositoryFindingFilePayload{
+		Selection: current.Selection, Path: "go.work",
+	})
+	require.ErrorContains(t, err, "does not name a regular file")
+
 	adoptionTestGit(t, repo, "add", ".")
 	adoptionTestGit(t, repo, "commit", "-m", "Record first commit")
 	_, err = cp.GetRepositoryFindingFile(owner, &genhighbay.GetRepositoryFindingFilePayload{

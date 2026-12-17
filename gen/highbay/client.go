@@ -1119,7 +1119,7 @@ func (c *Client) ListRepositoryFindingFiles(ctx context.Context, p *ListReposito
 // the "highbay" service.
 // GetRepositoryFindingFile may return the following errors:
 //   - "conflict" (type *goa.ServiceError): The finding changed. Select Check again to read the current files.
-//   - "not_found" (type *goa.ServiceError): The finding does not name this file.
+//   - "not_found" (type *goa.ServiceError): The finding does not name a regular file at that path.
 //   - "unprocessable" (type *goa.ServiceError): The path is invalid.
 //   - "unavailable" (type *goa.ServiceError): Highbay could not read the selected file.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

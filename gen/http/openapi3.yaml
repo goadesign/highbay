@@ -734,8 +734,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -746,8 +748,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -758,8 +762,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -1775,8 +1781,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -1787,8 +1795,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -1799,8 +1809,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -8791,8 +8803,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -8803,8 +8817,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -8815,8 +8831,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -12872,8 +12890,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -12884,8 +12904,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -12896,8 +12918,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -13277,8 +13301,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -13289,8 +13315,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -13301,8 +13329,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -16550,8 +16580,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -16562,8 +16594,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -16574,8 +16608,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -29658,12 +29694,12 @@ paths:
                   example: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                 - name: path
                   in: query
-                  description: An exact path from the finding preview or file list.
+                  description: The exact path of a regular file in the finding preview or list.
                   allowEmptyValue: true
                   required: true
                   schema:
                     type: string
-                    description: An exact path from the finding preview or file list.
+                    description: The exact path of a regular file in the finding preview or list.
                     example: qk
                     minLength: 1
                     maxLength: 4096
@@ -29697,7 +29733,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "404":
-                    description: 'not_found: The finding does not name this file.'
+                    description: 'not_found: The finding does not name a regular file at that path.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -29786,9 +29822,12 @@ paths:
                                 $ref: '#/components/schemas/RepositoryFindingFilePage'
                             example:
                                 files:
-                                    - qk
-                                    - qk
-                                    - qk
+                                    - path: qk
+                                      regular: true
+                                    - path: qk
+                                      regular: true
+                                    - path: qk
+                                      regular: true
                                 next_cursor: Iusto et.
                                 total: 4215425084734732597
                 "403":
@@ -30943,8 +30982,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -30955,8 +30996,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -30967,8 +31010,10 @@ paths:
                                                 type: listed
                                                 value:
                                                     preview:
-                                                        - qk
-                                                        - qk
+                                                        - path: qk
+                                                          regular: true
+                                                        - path: qk
+                                                          regular: true
                                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                                     total: 1130493473495954790
                                               severity: info
@@ -33390,8 +33435,10 @@ components:
                                 type: listed
                                 value:
                                     preview:
-                                        - qk
-                                        - qk
+                                        - path: qk
+                                          regular: true
+                                        - path: qk
+                                          regular: true
                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                     total: 1130493473495954790
                               severity: info
@@ -33402,8 +33449,10 @@ components:
                                 type: listed
                                 value:
                                     preview:
-                                        - qk
-                                        - qk
+                                        - path: qk
+                                          regular: true
+                                        - path: qk
+                                          regular: true
                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                     total: 1130493473495954790
                               severity: info
@@ -33414,8 +33463,10 @@ components:
                                 type: listed
                                 value:
                                     preview:
-                                        - qk
-                                        - qk
+                                        - path: qk
+                                          regular: true
+                                        - path: qk
+                                          regular: true
                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                     total: 1130493473495954790
                               severity: info
@@ -34321,8 +34372,10 @@ components:
                                 type: listed
                                 value:
                                     preview:
-                                        - qk
-                                        - qk
+                                        - path: qk
+                                          regular: true
+                                        - path: qk
+                                          regular: true
                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                     total: 1130493473495954790
                               severity: info
@@ -34333,8 +34386,10 @@ components:
                                 type: listed
                                 value:
                                     preview:
-                                        - qk
-                                        - qk
+                                        - path: qk
+                                          regular: true
+                                        - path: qk
+                                          regular: true
                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                     total: 1130493473495954790
                               severity: info
@@ -34345,8 +34400,10 @@ components:
                                 type: listed
                                 value:
                                     preview:
-                                        - qk
-                                        - qk
+                                        - path: qk
+                                          regular: true
+                                        - path: qk
+                                          regular: true
                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                     total: 1130493473495954790
                               severity: info
@@ -46158,7 +46215,7 @@ components:
             example: {}
         NoRepositoryFindingFiles:
             type: object
-            description: The finding names no regular file that the project owner can open.
+            description: The finding names no path to show to the project owner.
             example: {}
         NoSavedBrief:
             type: object
@@ -50344,13 +50401,15 @@ components:
                     example: Dolores dolorem nesciunt dicta.
                 files:
                     type: object
-                    description: The existing regular files this finding names.
+                    description: The paths this finding names, including paths that have no regular file to open.
                     example:
                         type: listed
                         value:
                             preview:
-                                - qk
-                                - qk
+                                - path: qk
+                                  regular: true
+                                - path: qk
+                                  regular: true
                             selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                             total: 1130493473495954790
                     anyOf:
@@ -50396,8 +50455,10 @@ components:
                     type: listed
                     value:
                         preview:
-                            - qk
-                            - qk
+                            - path: qk
+                              regular: true
+                            - path: qk
+                              regular: true
                         selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                         total: 1130493473495954790
                 severity: info
@@ -50504,16 +50565,15 @@ components:
                 files:
                     type: array
                     items:
-                        type: string
-                        description: Exact path relative to the Git root for a committed finding, or the selected folder before its first commit.
-                        example: qk
-                        minLength: 1
-                        maxLength: 4096
+                        $ref: '#/components/schemas/RepositoryFindingPath'
                     description: Paths in this page, in the same order as the finding preview.
                     example:
-                        - qk
-                        - qk
-                        - qk
+                        - path: qk
+                          regular: true
+                        - path: qk
+                          regular: true
+                        - path: qk
+                          regular: true
                     minItems: 1
                     maxItems: 40
                 next_cursor:
@@ -50522,16 +50582,19 @@ components:
                     example: Iusto et.
                 total:
                     type: integer
-                    description: Number of distinct regular files in the selected finding across all pages.
+                    description: Number of distinct paths in the selected finding across all pages.
                     example: 4215425084734732597
                     format: int64
                     minimum: 1
             description: A page of existing files the selected finding names, in ascending path order.
             example:
                 files:
-                    - qk
-                    - qk
-                    - qk
+                    - path: qk
+                      regular: true
+                    - path: qk
+                      regular: true
+                    - path: qk
+                      regular: true
                 next_cursor: Iusto et.
                 total: 4215425084734732597
             required:
@@ -50543,15 +50606,13 @@ components:
                 preview:
                     type: array
                     items:
-                        type: string
-                        description: Exact path relative to the Git root for a committed finding, or the selected folder before its first commit.
-                        example: qk
-                        minLength: 1
-                        maxLength: 4096
+                        $ref: '#/components/schemas/RepositoryFindingPath'
                     description: First paths in the same order as the full list.
                     example:
-                        - qk
-                        - qk
+                        - path: qk
+                          regular: true
+                        - path: qk
+                          regular: true
                     minItems: 1
                     maxItems: 5
                 selection:
@@ -50561,21 +50622,43 @@ components:
                     pattern: ^[0-9a-f]{64}$
                 total:
                     type: integer
-                    description: Number of distinct regular files named by the finding.
+                    description: Number of distinct paths named by the finding.
                     example: 1130493473495954790
                     format: int64
                     minimum: 1
-            description: The existing regular files a finding names, with the first paths in ascending order.
+            description: The paths a finding names, with the first paths in ascending order.
             example:
                 preview:
-                    - qk
-                    - qk
+                    - path: qk
+                      regular: true
+                    - path: qk
+                      regular: true
                 selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                 total: 1130493473495954790
             required:
                 - selection
                 - total
                 - preview
+        RepositoryFindingPath:
+            type: object
+            properties:
+                path:
+                    type: string
+                    description: The exact path named by the finding.
+                    example: qk
+                    minLength: 1
+                    maxLength: 4096
+                regular:
+                    type: boolean
+                    description: Whether the scanner found a regular file whose text the owner can request.
+                    example: true
+            description: A path the finding names and whether the scanner observed a regular file there.
+            example:
+                path: qk
+                regular: true
+            required:
+                - path
+                - regular
         RepositoryInspection:
             type: object
             properties:
@@ -50613,8 +50696,10 @@ components:
                             type: listed
                             value:
                                 preview:
-                                    - qk
-                                    - qk
+                                    - path: qk
+                                      regular: true
+                                    - path: qk
+                                      regular: true
                                 selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                 total: 1130493473495954790
                           severity: info
@@ -50625,8 +50710,10 @@ components:
                             type: listed
                             value:
                                 preview:
-                                    - qk
-                                    - qk
+                                    - path: qk
+                                      regular: true
+                                    - path: qk
+                                      regular: true
                                 selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                 total: 1130493473495954790
                           severity: info
@@ -50637,8 +50724,10 @@ components:
                             type: listed
                             value:
                                 preview:
-                                    - qk
-                                    - qk
+                                    - path: qk
+                                      regular: true
+                                    - path: qk
+                                      regular: true
                                 selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                 total: 1130493473495954790
                           severity: info
@@ -50688,8 +50777,10 @@ components:
                         type: listed
                         value:
                             preview:
-                                - qk
-                                - qk
+                                - path: qk
+                                  regular: true
+                                - path: qk
+                                  regular: true
                             selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                             total: 1130493473495954790
                       severity: info
@@ -50700,8 +50791,10 @@ components:
                         type: listed
                         value:
                             preview:
-                                - qk
-                                - qk
+                                - path: qk
+                                  regular: true
+                                - path: qk
+                                  regular: true
                             selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                             total: 1130493473495954790
                       severity: info
@@ -50712,8 +50805,10 @@ components:
                         type: listed
                         value:
                             preview:
-                                - qk
-                                - qk
+                                - path: qk
+                                  regular: true
+                                - path: qk
+                                  regular: true
                             selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                             total: 1130493473495954790
                       severity: info
@@ -77186,8 +77281,10 @@ components:
                             type: listed
                             value:
                                 preview:
-                                    - qk
-                                    - qk
+                                    - path: qk
+                                      regular: true
+                                    - path: qk
+                                      regular: true
                                 selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                 total: 1130493473495954790
                           severity: info
@@ -77198,8 +77295,10 @@ components:
                             type: listed
                             value:
                                 preview:
-                                    - qk
-                                    - qk
+                                    - path: qk
+                                      regular: true
+                                    - path: qk
+                                      regular: true
                                 selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                 total: 1130493473495954790
                           severity: info
@@ -77210,8 +77309,10 @@ components:
                             type: listed
                             value:
                                 preview:
-                                    - qk
-                                    - qk
+                                    - path: qk
+                                      regular: true
+                                    - path: qk
+                                      regular: true
                                 selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                 total: 1130493473495954790
                           severity: info
@@ -78329,8 +78430,10 @@ components:
                                 type: listed
                                 value:
                                     preview:
-                                        - qk
-                                        - qk
+                                        - path: qk
+                                          regular: true
+                                        - path: qk
+                                          regular: true
                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                     total: 1130493473495954790
                               severity: info
@@ -78341,8 +78444,10 @@ components:
                                 type: listed
                                 value:
                                     preview:
-                                        - qk
-                                        - qk
+                                        - path: qk
+                                          regular: true
+                                        - path: qk
+                                          regular: true
                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                     total: 1130493473495954790
                               severity: info
@@ -78353,8 +78458,10 @@ components:
                                 type: listed
                                 value:
                                     preview:
-                                        - qk
-                                        - qk
+                                        - path: qk
+                                          regular: true
+                                        - path: qk
+                                          regular: true
                                     selection: 51d2bf85190807811e64bb415080d7c82378f5dcb04b31738420fff4b0b869bd
                                     total: 1130493473495954790
                               severity: info

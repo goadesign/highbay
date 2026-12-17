@@ -5631,7 +5631,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files")},
 		JSONType:    "object",
-		Description: "The existing regular files this finding names.",
+		Description: "The paths this finding names, including paths that have no regular file to open.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
@@ -5644,7 +5644,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "This finding has no file to open.",
+		Description: "This finding names no path to display.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
@@ -5677,7 +5677,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value"), tools.FixedField("total")},
 		JSONType:    "integer",
-		Description: "Number of distinct regular files named by the finding.",
+		Description: "Number of distinct paths named by the finding.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
@@ -5698,8 +5698,30 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value"), tools.FixedField("preview"), tools.DynamicField{}},
-		JSONType:    "string",
+		JSONType:    "object",
 		Description: "First paths in the same order as the full list.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
+				Value:         "listed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value"), tools.FixedField("preview"), tools.DynamicField{}, tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "The exact path named by the finding.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
+				Value:         "listed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value"), tools.FixedField("preview"), tools.DynamicField{}, tools.FixedField("regular")},
+		JSONType:    "boolean",
+		Description: "Whether the scanner found a regular file whose text the owner can request.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
@@ -6129,7 +6151,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files")},
 		JSONType:    "object",
-		Description: "The existing regular files this finding names.",
+		Description: "The paths this finding names, including paths that have no regular file to open.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
@@ -6142,7 +6164,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "This finding has no file to open.",
+		Description: "This finding names no path to display.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
@@ -6175,7 +6197,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value"), tools.FixedField("total")},
 		JSONType:    "integer",
-		Description: "Number of distinct regular files named by the finding.",
+		Description: "Number of distinct paths named by the finding.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
@@ -6196,8 +6218,30 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value"), tools.FixedField("preview"), tools.DynamicField{}},
-		JSONType:    "string",
+		JSONType:    "object",
 		Description: "First paths in the same order as the full list.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
+				Value:         "listed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value"), tools.FixedField("preview"), tools.DynamicField{}, tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "The exact path named by the finding.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
+				Value:         "listed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value"), tools.FixedField("preview"), tools.DynamicField{}, tools.FixedField("regular")},
+		JSONType:    "boolean",
+		Description: "Whether the scanner found a regular file whose text the owner can request.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
@@ -13679,7 +13723,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files")},
 		JSONType:    "object",
-		Description: "The existing regular files this finding names.",
+		Description: "The paths this finding names, including paths that have no regular file to open.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
@@ -13692,7 +13736,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "This finding has no file to open.",
+		Description: "This finding names no path to display.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
@@ -13725,7 +13769,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value"), tools.FixedField("total")},
 		JSONType:    "integer",
-		Description: "Number of distinct regular files named by the finding.",
+		Description: "Number of distinct paths named by the finding.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
@@ -13746,8 +13790,30 @@ var getBriefResultFields = []tools.FieldMetadata{
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value"), tools.FixedField("preview"), tools.DynamicField{}},
-		JSONType:    "string",
+		JSONType:    "object",
 		Description: "First paths in the same order as the full list.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
+				Value:         "listed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value"), tools.FixedField("preview"), tools.DynamicField{}, tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "The exact path named by the finding.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
+				Value:         "listed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("value"), tools.FixedField("preview"), tools.DynamicField{}, tools.FixedField("regular")},
+		JSONType:    "boolean",
+		Description: "Whether the scanner found a regular file whose text the owner can request.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("files"), tools.FixedField("type")},
@@ -81074,7 +81140,7 @@ func validateBeginChangeResultRepositoryFindingTransportJSONValue(path string, v
 		case "files":
 			if err := validateBeginChangeResultRepositoryFindingTransportFilesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The existing regular files this finding names.",
+				typed[key], "The paths this finding names, including paths that have no regular file to open.",
 			); err != nil {
 				return err
 			}
@@ -81134,7 +81200,7 @@ func validateBeginChangeResultRepositoryFindingTransportFilesJSONValue(path stri
 	}
 	switch discriminator {
 	case "none":
-		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "This finding has no file to open.")
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "This finding names no path to display.")
 	case "listed":
 		return validateBeginChangeResultRepositoryFindingFileSummaryTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "A bounded preview and selection for the finding's files.")
 	default:
@@ -81163,7 +81229,7 @@ func validateBeginChangeResultRepositoryFindingFileSummaryTransportJSONValue(pat
 	for _, key := range keys {
 		switch key {
 		case "preview":
-			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+			if err := validateBeginChangeResultRepositoryFindingFileSummaryTransportPreviewJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "First paths in the same order as the full list.",
 			); err != nil {
@@ -81179,7 +81245,7 @@ func validateBeginChangeResultRepositoryFindingFileSummaryTransportJSONValue(pat
 		case "total":
 			if err := validateIntJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Number of distinct regular files named by the finding.",
+				typed[key], "Number of distinct paths named by the finding.",
 			); err != nil {
 				return err
 			}
@@ -81188,6 +81254,74 @@ func validateBeginChangeResultRepositoryFindingFileSummaryTransportJSONValue(pat
 				"preview",
 				"selection",
 				"total",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultRepositoryFindingFileSummaryTransportPreviewJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultRepositoryFindingFileSummaryTransportPreviewJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateBeginChangeResultRepositoryFindingPathTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultRepositoryFindingPathTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultRepositoryFindingPathTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact path named by the finding.",
+			); err != nil {
+				return err
+			}
+		case "regular":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the scanner found a regular file whose text the owner can request.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"path",
+				"regular",
 			})
 		}
 	}
@@ -96053,9 +96187,21 @@ func decodeRepositoryFindingFileSummaryTransportToRepositoryFindingFileSummary(v
 		Selection: RepositoryFindingFileSelection(*v.Selection),
 		Total:     *v.Total,
 	}
-	res.Preview = make([]RepositoryFindingFilePath, len(v.Preview))
+	res.Preview = make([]*RepositoryFindingPath, len(v.Preview))
 	for i, val := range v.Preview {
-		res.Preview[i] = RepositoryFindingFilePath(val)
+		if val == nil {
+			res.Preview[i] = nil
+			continue
+		}
+		res.Preview[i] = decodeRepositoryFindingPathTransportToRepositoryFindingPath(val)
+	}
+
+	return res
+}
+func decodeRepositoryFindingPathTransportToRepositoryFindingPath(v *toolhttp.RepositoryFindingPathTransport) *RepositoryFindingPath {
+	res := &RepositoryFindingPath{
+		Path:    RepositoryFindingFilePath(*v.Path),
+		Regular: *v.Regular,
 	}
 
 	return res
@@ -96346,10 +96492,23 @@ func encodeRepositoryFindingFileSummaryToRepositoryFindingFileSummaryTransport(v
 	}
 	selection := toolhttp.RepositoryFindingFileSelectionTransport(v.Selection)
 	res.Selection = &selection
-	res.Preview = make([]toolhttp.RepositoryFindingFilePathTransport, len(v.Preview))
+	res.Preview = make([]*toolhttp.RepositoryFindingPathTransport, len(v.Preview))
 	for i, val := range v.Preview {
-		res.Preview[i] = toolhttp.RepositoryFindingFilePathTransport(val)
+		if val == nil {
+			res.Preview[i] = nil
+			continue
+		}
+		res.Preview[i] = encodeRepositoryFindingPathToRepositoryFindingPathTransport(val)
 	}
+
+	return res
+}
+func encodeRepositoryFindingPathToRepositoryFindingPathTransport(v *RepositoryFindingPath) *toolhttp.RepositoryFindingPathTransport {
+	res := &toolhttp.RepositoryFindingPathTransport{
+		Regular: &v.Regular,
+	}
+	path := toolhttp.RepositoryFindingFilePathTransport(v.Path)
+	res.Path = &path
 
 	return res
 }

@@ -211,9 +211,17 @@ type (
 		Title string
 		// Detail explains the evidence and its operational impact.
 		Detail string
-		// Files lists the sorted regular paths named by this finding. They are
+		// Paths lists the sorted paths named by this finding. They are
 		// relative to GitRoot for a committed scan or Directory before HEAD.
-		Files []string
+		Paths []FindingPath
+	}
+
+	// FindingPath is one path the scanner names and whether it can be read.
+	FindingPath struct {
+		// Path is the exact spelling relative to the finding's root.
+		Path string
+		// Regular reports whether the scanner found a regular file at Path.
+		Regular bool
 	}
 )
 
@@ -367,8 +375,16 @@ func (insp Inspection) UnsupportedError() error {
 	case ClassScanIncomplete:
 		if f, ok := insp.FindingByCode(FindingUnreadableGoFile); ok {
 			fmt.Fprintf(&out, "could not finish inspecting %s: %s", insp.Directory, f.Detail)
-			if len(f.Files) > 0 {
-				fmt.Fprintf(&out, " Inspect %s.", formatBoundedList(f.Files, 5))
+			if len(f.Paths) > 0 {
+				sample := make([]string, 0, min(5, len(f.Paths)))
+				for _, entry := range f.Paths[:cap(sample)] {
+					sample = append(sample, entry.Path)
+				}
+				fmt.Fprintf(&out, " Inspect %s", strings.Join(sample, ", "))
+				if remaining := len(f.Paths) - len(sample); remaining > 0 {
+					fmt.Fprintf(&out, " and %d more", remaining)
+				}
+				out.WriteByte('.')
 			}
 		} else {
 			fmt.Fprintf(&out, "stopped inspecting %s before completing scan", insp.Directory)

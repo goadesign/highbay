@@ -1380,8 +1380,10 @@ output remains available. An unknown check or failure returns `not_found`
 The project owner passes a finding's `files.value.selection` from the workspace
 overview to `GET /workspace/adoption/repository-findings/files`. A finding with
 `files.type` equal to `listed` also includes the first five paths or fewer and the
-total. The response lists up to 40 paths in the same order as the preview. Pass
-`next_cursor` as `cursor` with the same selection to continue. Paths are relative
+total. The response lists up to 40 paths in the same order as the preview. Each
+row contains `path` and `regular`. Discover shows non-regular paths as text and
+offers to open regular files. Pass `next_cursor` as `cursor` with the same
+selection to continue. Paths are relative
 to the Git root for a committed inspection or to the selected folder before its
 first commit.
 
@@ -1400,9 +1402,10 @@ the first commit, Highbay opens the current regular file under the selected
 folder. The result identifies the source and includes its full text, or the
 reason Highbay omitted it when it exceeds 1 MiB or is not UTF-8 text.
 
-A changed selection returns `conflict` (`409`). A path outside the finding
-returns `not_found` (`404`), an invalid path returns `unprocessable` (`422`),
-and a file Highbay cannot safely read returns `unavailable` (`503`).
+A changed selection returns `conflict` (`409`). A non-regular path or a path
+outside the finding returns `not_found` (`404`). An invalid path returns
+`unprocessable` (`422`). A file Highbay cannot safely read returns `unavailable`
+(`503`).
 
 #### `list_service_import_files`
 

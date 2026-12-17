@@ -31,7 +31,7 @@ const (
 )
 
 // ListRepositoryFindingFiles returns one bounded page of a current finding's
-// regular files. Only the workspace owner can use a finding's selection.
+// paths and their entry kinds. Only the workspace owner can use a selection.
 func (c *ControlPlane) ListRepositoryFindingFiles(
 	ctx context.Context, p *genhighbay.ListRepositoryFindingFilesPayload,
 ) (*genhighbay.RepositoryFindingFilePage, error) {
@@ -54,15 +54,15 @@ func (c *ControlPlane) ListRepositoryFindingFiles(
 	if err != nil {
 		return nil, err
 	}
-	if offset >= int64(len(finding.Files)) {
+	if offset >= int64(len(finding.Paths)) {
 		return nil, genhighbay.MakeUnprocessable(errors.New("the cursor is past the end of this finding's files"))
 	}
-	end := min(int(offset)+repositoryFindingPageSize, len(finding.Files))
+	end := min(int(offset)+repositoryFindingPageSize, len(finding.Paths))
 	page := &genhighbay.RepositoryFindingFilePage{
-		Files: repositoryFindingFilePaths(finding.Files[offset:end]),
-		Total: len(finding.Files),
+		Files: repositoryFindingFilePaths(finding.Paths[offset:end]),
+		Total: len(finding.Paths),
 	}
-	if end < len(finding.Files) {
+	if end < len(finding.Paths) {
 		page.NextCursor = new(encodeCursor(string(p.Selection), int64(end)))
 	}
 	return page, nil
@@ -88,8 +88,11 @@ func (c *ControlPlane) GetRepositoryFindingFile(
 	if err != nil {
 		return nil, err
 	}
-	if _, found := slices.BinarySearch(finding.Files, name); !found {
-		return nil, genhighbay.MakeNotFound(errors.New("this finding does not name the selected file"))
+	index, found := slices.BinarySearchFunc(finding.Paths, name, func(entry repoclass.FindingPath, requested string) int {
+		return strings.Compare(entry.Path, requested)
+	})
+	if !found || !finding.Paths[index].Regular {
+		return nil, genhighbay.MakeNotFound(errors.New("this finding does not name a regular file at the selected path"))
 	}
 
 	result := &genhighbay.RepositoryFindingFile{Path: p.Path}
@@ -143,7 +146,7 @@ func (c *ControlPlane) currentRepositoryFinding(
 				repositoryFindingReadUnavailable(ctx, "Highbay could not check the current repository findings")
 		}
 		for _, finding := range insp.Findings {
-			if len(finding.Files) > 0 && repositoryFindingSelection(insp, target, finding) == selection {
+			if len(finding.Paths) > 0 && repositoryFindingSelection(insp, target, finding) == selection {
 				return insp, target, finding, nil
 			}
 		}
@@ -153,39 +156,42 @@ func (c *ControlPlane) currentRepositoryFinding(
 }
 
 // repositoryFindingFileSummary exposes a fixed-size preview and no file
-// selection when the finding names no regular file.
+// selection when the finding names no path.
 func repositoryFindingFileSummary(
 	insp repoclass.Inspection, target adoptionTarget, finding repoclass.ReadinessFinding,
 ) genhighbay.RepositoryFindingFiles {
-	if len(finding.Files) == 0 {
+	if len(finding.Paths) == 0 {
 		return genhighbay.NewRepositoryFindingFilesNone(&genhighbay.NoRepositoryFindingFiles{})
 	}
 	return genhighbay.NewRepositoryFindingFilesListed(&genhighbay.RepositoryFindingFileSummary{
 		Selection: repositoryFindingSelection(insp, target, finding),
-		Total:     len(finding.Files),
-		Preview:   repositoryFindingFilePaths(finding.Files[:min(repositoryFindingPreviewSize, len(finding.Files))]),
+		Total:     len(finding.Paths),
+		Preview:   repositoryFindingFilePaths(finding.Paths[:min(repositoryFindingPreviewSize, len(finding.Paths))]),
 	})
 }
 
-// repositoryFindingSelection binds a finding's exact ordered path set to its
-// workspace and source without retaining an inspection or trusting the client.
+// repositoryFindingSelection binds a finding's ordered paths and file kinds
+// to its workspace and source without retaining an inspection.
 func repositoryFindingSelection(
 	insp repoclass.Inspection, target adoptionTarget, finding repoclass.ReadinessFinding,
 ) genhighbay.RepositoryFindingFileSelection {
 	h := sha256.New()
 	fmt.Fprintf(h, "%q %d %d %q %q %q %q\n",
 		target.Directory, target.Device, target.Inode, insp.GitRoot, insp.Source, target.Commit, finding.Code)
-	for _, name := range finding.Files {
-		fmt.Fprintf(h, "%q\n", name)
+	for _, entry := range finding.Paths {
+		fmt.Fprintf(h, "%q %t\n", entry.Path, entry.Regular)
 	}
 	return genhighbay.RepositoryFindingFileSelection(hex.EncodeToString(h.Sum(nil)))
 }
 
 // repositoryFindingFilePaths converts only the bounded paths a caller returns.
-func repositoryFindingFilePaths(paths []string) []genhighbay.RepositoryFindingFilePath {
-	result := make([]genhighbay.RepositoryFindingFilePath, len(paths))
-	for i, name := range paths {
-		result[i] = genhighbay.RepositoryFindingFilePath(name)
+func repositoryFindingFilePaths(paths []repoclass.FindingPath) []*genhighbay.RepositoryFindingPath {
+	result := make([]*genhighbay.RepositoryFindingPath, len(paths))
+	for i, entry := range paths {
+		result[i] = &genhighbay.RepositoryFindingPath{
+			Path:    genhighbay.RepositoryFindingFilePath(entry.Path),
+			Regular: entry.Regular,
+		}
 	}
 	return result
 }

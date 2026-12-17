@@ -27,9 +27,9 @@ var RepositoryFinding = Type("RepositoryFinding", func() {
 	})
 	Attribute("title", String, "Short name of the condition.")
 	Attribute("detail", String, "Observed evidence and what the owner can do.")
-	OneOf("files", "The existing regular files this finding names.", func() {
+	OneOf("files", "The paths this finding names, including paths that have no regular file to open.", func() {
 		TypeName("RepositoryFindingFiles")
-		Attribute("none", NoRepositoryFindingFiles, "This finding has no file to open.")
+		Attribute("none", NoRepositoryFindingFiles, "This finding names no path to display.")
 		Attribute("listed", RepositoryFindingFileSummary, "A bounded preview and selection for the finding's files.")
 	})
 	Required("code", "severity", "title", "detail", "files")

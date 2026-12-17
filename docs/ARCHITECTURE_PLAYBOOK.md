@@ -1070,9 +1070,9 @@ One function, `testsChoice` in [`verification_plan.go`](../internal/controlplane
 
 In Discover, the project owner opens the files that the current repository
 inspection names. The [repository classifier](../internal/repoclass/inspect.go)
-records the regular paths while it observes each finding. The
+records the named paths and whether each is a regular file. The
 [control plane](../internal/controlplane/repository_finding_files.go) uses that
-same list for the preview, paging, and permission to open each file. It
+same list for previews, paging, and permission to open regular files. It
 rechecks the selection in the bound workspace, then reads the exact Git tree
 for a committed inspection or a regular file under the selected folder before
 its first commit. See [the file operations](REFERENCE.md#list_repository_finding_files).

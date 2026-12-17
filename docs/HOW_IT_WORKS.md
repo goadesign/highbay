@@ -67,8 +67,9 @@ observed repository class, module path, commit, and any readiness findings:
   `go.work.sum`, or a `replace` directive that points outside the selected Go
   module) take the place of the request form. Discover names what to change.
   Select a file listed under a finding to read the version from the displayed
-  commit. Before the first commit, the pane labels files it reads from the
-  selected folder **Current local file**. Longer lists offer **Show more
+  commit. Discover lists symlinks as plain paths so you can find them without
+  opening their targets. Before the first commit, the pane labels files it
+  reads from the selected folder **Current local file**. Longer lists offer **Show more
   files**. Commit the fix, then select **Check again**. You can keep an
   untracked copy of `go.work`. Words you already typed for a request come
   back once the blockers are gone.

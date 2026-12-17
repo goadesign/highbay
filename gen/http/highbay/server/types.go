@@ -2040,8 +2040,8 @@ type GetBaselineTestSourceResponseBody struct {
 // "list_repository_finding_files" endpoint HTTP response body.
 type ListRepositoryFindingFilesResponseBody struct {
 	// Paths in this page, in the same order as the finding preview.
-	Files []string `form:"files" json:"files" xml:"files"`
-	// Number of distinct regular files in the selected finding across all pages.
+	Files []*RepositoryFindingPathResponseBody `form:"files" json:"files" xml:"files"`
+	// Number of distinct paths in the selected finding across all pages.
 	Total int `form:"total" json:"total" xml:"total"`
 	// Cursor for the next page of the same finding. Absent after the last page.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
@@ -14583,6 +14583,15 @@ type BaselineSourceLocationResponseBody struct {
 	Kind string `form:"kind" json:"kind" xml:"kind"`
 }
 
+// RepositoryFindingPathResponseBody is used to define fields on response body
+// types.
+type RepositoryFindingPathResponseBody struct {
+	// The exact path named by the finding.
+	Path string `form:"path" json:"path" xml:"path"`
+	// Whether the scanner found a regular file whose text the owner can request.
+	Regular bool `form:"regular" json:"regular" xml:"regular"`
+}
+
 // CurrentLocalFileResponseBody is used to define fields on response body types.
 type CurrentLocalFileResponseBody struct {
 }
@@ -15405,7 +15414,8 @@ type RepositoryFindingResponseBody struct {
 	Title string `form:"title" json:"title" xml:"title"`
 	// Observed evidence and what the owner can do.
 	Detail string `form:"detail" json:"detail" xml:"detail"`
-	// The existing regular files this finding names.
+	// The paths this finding names, including paths that have no regular file to
+	// open.
 	Files RepositoryFindingFilesResponseBody `form:"files" json:"files" xml:"files"`
 }
 
@@ -15419,10 +15429,10 @@ type NoRepositoryFindingFilesResponseBody struct {
 type RepositoryFindingFileSummaryResponseBody struct {
 	// Use this selection to list or open the finding's files.
 	Selection string `form:"selection" json:"selection" xml:"selection"`
-	// Number of distinct regular files named by the finding.
+	// Number of distinct paths named by the finding.
 	Total int `form:"total" json:"total" xml:"total"`
 	// First paths in the same order as the full list.
-	Preview []string `form:"preview" json:"preview" xml:"preview"`
+	Preview []*RepositoryFindingPathResponseBody `form:"preview" json:"preview" xml:"preview"`
 }
 
 // OutsideServiceDesignPackagesResponseBody is used to define fields on
@@ -36397,12 +36407,16 @@ func NewListRepositoryFindingFilesResponseBody(res *highbay.RepositoryFindingFil
 		NextCursor: res.NextCursor,
 	}
 	if res.Files != nil {
-		body.Files = make([]string, len(res.Files))
+		body.Files = make([]*RepositoryFindingPathResponseBody, len(res.Files))
 		for i, val := range res.Files {
-			body.Files[i] = string(val)
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = marshalHighbayRepositoryFindingPathToRepositoryFindingPathResponseBody(val)
 		}
 	} else {
-		body.Files = []string{}
+		body.Files = []*RepositoryFindingPathResponseBody{}
 	}
 	return body
 }

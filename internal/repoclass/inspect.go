@@ -78,8 +78,8 @@ type (
 	goAnalysisResult struct {
 		// v3DesignPkgs maps package directories declaring Goa v3 API or Service.
 		v3DesignPkgs map[string]bool
-		// unreadableFiles holds the regular sources whose read or parse failed.
-		unreadableFiles []string
+		// unreadablePaths holds every source whose read or parse failed.
+		unreadablePaths []FindingPath
 		// unreadableExample preserves the first concrete failure.
 		unreadableExample string
 		// customProtocFiles names sources that set Meta("protoc:cmd").
@@ -629,13 +629,10 @@ func analyzeRootGoSources(
 		}
 		if res.unreadableExample == "" {
 			res.unreadableExample = findingFileError(err)
-			if !entry.Regular {
-				res.unreadableExample = fmt.Sprintf("%s: %s", entry.RelPath, res.unreadableExample)
-			}
 		}
-		if entry.Regular {
-			res.unreadableFiles = append(res.unreadableFiles, findingEntryPath(insp, entry))
-		}
+		res.unreadablePaths = append(res.unreadablePaths, FindingPath{
+			Path: findingPath(insp, entry.RelPath), Regular: entry.Regular,
+		})
 	}
 
 	fset := token.NewFileSet()
@@ -797,10 +794,10 @@ func populateFindings(insp *Inspection, idx workspaceIndex, analysis goAnalysisR
 		if insp.Source == SourceCommittedTree {
 			remedy = "Fix or remove the affected files and commit before checking again."
 		}
-		addFinding(insp, FindingUnreadableGoFile, SeverityBlocker,
+		addFindingWithPaths(insp, FindingUnreadableGoFile, SeverityBlocker,
 			"Go source files could not be read or parsed",
 			fmt.Sprintf("%s Highbay first reported %s.", remedy, analysis.unreadableExample),
-			analysis.unreadableFiles...)
+			analysis.unreadablePaths)
 	}
 	if !insp.ScanComplete && (analysis.limitHit || analysis.unreadableExample == "") {
 		addFinding(insp, FindingScanIncomplete, SeverityBlocker,
@@ -824,24 +821,17 @@ func populateFindings(insp *Inspection, idx workspaceIndex, analysis goAnalysisR
 		}
 	}
 	if insp.Module != nil && len(insp.Module.GoWorkPaths) > 0 {
-		var regular, other []string
+		paths := make([]FindingPath, 0, len(insp.Module.GoWorkPaths))
 		for _, name := range insp.Module.GoWorkPaths {
-			if idx.goWorkSet[name] {
-				regular = append(regular, name)
-			} else {
-				other = append(other, name)
-			}
+			paths = append(paths, FindingPath{Path: name, Regular: idx.goWorkSet[name]})
 		}
 		title := "Go workspace file present"
-		detail := "Highbay tests this module on its own. Move these files outside the selected folder before the first commit."
+		detail := "Highbay tests this module on its own. Leave these paths out of the first commit. You can keep local copies."
 		if insp.Source == SourceCommittedTree {
 			title = "Committed Go workspace file present"
 			detail = "Highbay tests this module on its own. Stop tracking these files in Git, then commit. You can keep local copies."
 		}
-		if len(other) > 0 {
-			detail += fmt.Sprintf(" These paths are not regular files: %s.", formatBoundedList(other, 5))
-		}
-		addFinding(insp, FindingGoWorkPresent, SeverityBlocker, title, detail, regular...)
+		addFindingWithPaths(insp, FindingGoWorkPresent, SeverityBlocker, title, detail, paths)
 	}
 	if insp.Module != nil && len(insp.Module.InvalidLocalReplacements) > 0 {
 		addFinding(insp, FindingLocalReplace, SeverityBlocker,
@@ -919,20 +909,34 @@ func populateFindings(insp *Inspection, idx workspaceIndex, analysis goAnalysisR
 	}
 }
 
-// addFinding records evidence with unique paths that can be carried by the API.
+// addFinding records a finding whose named paths are regular files.
 func addFinding(
 	insp *Inspection, code FindingCode, severity Severity, title, detail string, files ...string,
 ) {
-	files = slices.DeleteFunc(files, func(name string) bool {
-		return name == "" || len(name) > 4096 || !utf8.ValidString(name)
+	var paths []FindingPath
+	for _, name := range files {
+		paths = append(paths, FindingPath{Path: name, Regular: true})
+	}
+	addFindingWithPaths(insp, code, severity, title, detail, paths)
+}
+
+// addFindingWithPaths keeps the scanner's entry kind attached to each unique API path.
+func addFindingWithPaths(
+	insp *Inspection, code FindingCode, severity Severity, title, detail string, paths []FindingPath,
+) {
+	paths = slices.DeleteFunc(paths, func(item FindingPath) bool {
+		return item.Path == "" || len(item.Path) > 4096 || !utf8.ValidString(item.Path)
 	})
-	slices.Sort(files)
+	slices.SortFunc(paths, func(a, b FindingPath) int { return strings.Compare(a.Path, b.Path) })
+	paths = slices.CompactFunc(paths, func(a, b FindingPath) bool {
+		return a.Path == b.Path
+	})
 	insp.Findings = append(insp.Findings, ReadinessFinding{
 		Code:     code,
 		Severity: severity,
 		Title:    title,
 		Detail:   detail,
-		Files:    slices.Compact(files),
+		Paths:    paths,
 	})
 }
 
@@ -941,10 +945,15 @@ func findingEntryPath(insp *Inspection, entry fileEntry) string {
 	if !entry.Regular {
 		return ""
 	}
+	return findingPath(insp, entry.RelPath)
+}
+
+// findingPath expresses a scan entry relative to its committed or local root.
+func findingPath(insp *Inspection, name string) string {
 	if insp.Source == SourceCommittedTree {
-		return path.Join(insp.ModulePrefix, entry.RelPath)
+		return path.Join(insp.ModulePrefix, name)
 	}
-	return entry.RelPath
+	return name
 }
 
 // findingFileError keeps the diagnostic without repeating the file list.

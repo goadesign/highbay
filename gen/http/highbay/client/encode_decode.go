@@ -21736,6 +21736,18 @@ func unmarshalBaselineSourceLocationResponseBodyToHighbayBaselineSourceLocation(
 	return res
 }
 
+// unmarshalRepositoryFindingPathResponseBodyToHighbayRepositoryFindingPath
+// builds a value of type *highbay.RepositoryFindingPath from a value of type
+// *RepositoryFindingPathResponseBody.
+func unmarshalRepositoryFindingPathResponseBodyToHighbayRepositoryFindingPath(v *RepositoryFindingPathResponseBody) *highbay.RepositoryFindingPath {
+	res := &highbay.RepositoryFindingPath{
+		Path:    highbay.RepositoryFindingFilePath(*v.Path),
+		Regular: *v.Regular,
+	}
+
+	return res
+}
+
 // unmarshalCurrentLocalFileResponseBodyToHighbayCurrentLocalFile builds a
 // value of type *highbay.CurrentLocalFile from a value of type
 // *CurrentLocalFileResponseBody.
@@ -23368,9 +23380,13 @@ func unmarshalRepositoryFindingFileSummaryResponseBodyToHighbayRepositoryFinding
 		Selection: highbay.RepositoryFindingFileSelection(*v.Selection),
 		Total:     *v.Total,
 	}
-	res.Preview = make([]highbay.RepositoryFindingFilePath, len(v.Preview))
+	res.Preview = make([]*highbay.RepositoryFindingPath, len(v.Preview))
 	for i, val := range v.Preview {
-		res.Preview[i] = highbay.RepositoryFindingFilePath(val)
+		if val == nil {
+			res.Preview[i] = nil
+			continue
+		}
+		res.Preview[i] = unmarshalRepositoryFindingPathResponseBodyToHighbayRepositoryFindingPath(val)
 	}
 
 	return res

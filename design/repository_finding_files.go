@@ -16,31 +16,39 @@ var RepositoryFindingFilePath = Type("RepositoryFindingFilePath", String, func()
 	MaxLength(4096)
 })
 
-// RepositoryFindingFileSummary identifies and previews the existing files one finding names.
+// RepositoryFindingPath gives the path and entry kind the scanner recorded for a finding.
+var RepositoryFindingPath = Type("RepositoryFindingPath", func() {
+	Description("A path the finding names and whether the scanner observed a regular file there.")
+	Attribute("path", RepositoryFindingFilePath, "The exact path named by the finding.")
+	Attribute("regular", Boolean, "Whether the scanner found a regular file whose text the owner can request.")
+	Required("path", "regular")
+})
+
+// RepositoryFindingFileSummary identifies and previews the paths one finding names.
 var RepositoryFindingFileSummary = Type("RepositoryFindingFileSummary", func() {
-	Description("The existing regular files a finding names, with the first paths in ascending order.")
+	Description("The paths a finding names, with the first paths in ascending order.")
 	Attribute("selection", RepositoryFindingFileSelection, "Use this selection to list or open the finding's files.")
-	Attribute("total", Int, "Number of distinct regular files named by the finding.", func() { Minimum(1) })
-	Attribute("preview", ArrayOf(RepositoryFindingFilePath), "First paths in the same order as the full list.", func() {
+	Attribute("total", Int, "Number of distinct paths named by the finding.", func() { Minimum(1) })
+	Attribute("preview", ArrayOf(RepositoryFindingPath), "First paths in the same order as the full list.", func() {
 		MinLength(1)
 		MaxLength(5)
 	})
 	Required("selection", "total", "preview")
 })
 
-// NoRepositoryFindingFiles means the finding names no regular file to open.
+// NoRepositoryFindingFiles means the finding names no path to show.
 var NoRepositoryFindingFiles = Type("NoRepositoryFindingFiles", func() {
-	Description("The finding names no regular file that the project owner can open.")
+	Description("The finding names no path to show to the project owner.")
 })
 
 // RepositoryFindingFilePage lists a bounded page of one finding's files.
 var RepositoryFindingFilePage = Type("RepositoryFindingFilePage", func() {
 	Description("A page of existing files the selected finding names, in ascending path order.")
-	Attribute("files", ArrayOf(RepositoryFindingFilePath), "Paths in this page, in the same order as the finding preview.", func() {
+	Attribute("files", ArrayOf(RepositoryFindingPath), "Paths in this page, in the same order as the finding preview.", func() {
 		MinLength(1)
 		MaxLength(40)
 	})
-	Attribute("total", Int, "Number of distinct regular files in the selected finding across all pages.", func() { Minimum(1) })
+	Attribute("total", Int, "Number of distinct paths in the selected finding across all pages.", func() { Minimum(1) })
 	Attribute("next_cursor", String, "Cursor for the next page of the same finding. Absent after the last page.")
 	Required("files", "total")
 })
@@ -96,12 +104,12 @@ func repositoryFindingFileMethods() {
 		Description("Read an exact file named by the current repository finding. Return its text and source, or the reason its text cannot be shown.")
 		Payload(func() {
 			Attribute("selection", RepositoryFindingFileSelection, "The selection in the repository finding's file summary.")
-			Attribute("path", RepositoryFindingFilePath, "An exact path from the finding preview or file list.")
+			Attribute("path", RepositoryFindingFilePath, "The exact path of a regular file in the finding preview or list.")
 			Required("selection", "path")
 		})
 		Result(RepositoryFindingFile)
 		Error("conflict", ErrorResult, "The finding changed. Select Check again to read the current files.")
-		Error("not_found", ErrorResult, "The finding does not name this file.")
+		Error("not_found", ErrorResult, "The finding does not name a regular file at that path.")
 		Error("unprocessable", ErrorResult, "The path is invalid.")
 		Error("unavailable", ErrorResult, "Highbay could not read the selected file.")
 		HTTP(func() {

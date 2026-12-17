@@ -7635,11 +7635,29 @@ func ValidateRepositoryFindingFileSummaryTransport(body *RepositoryFindingFileSu
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview", body.Preview, len(body.Preview), 5, false))
 	}
 	for _, e := range body.Preview {
-		if utf8.RuneCountInString(string(e)) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview[*]", string(e), utf8.RuneCountInString(string(e)), 1, true))
+		if e != nil {
+			if err2 := ValidateRepositoryFindingPathTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
-		if utf8.RuneCountInString(string(e)) > 4096 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview[*]", string(e), utf8.RuneCountInString(string(e)), 4096, false))
+	}
+	return
+}
+
+// ValidateRepositoryFindingPathTransport runs the validations defined on RepositoryFindingPathTransport.
+func ValidateRepositoryFindingPathTransport(body *RepositoryFindingPathTransport) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Regular == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("regular", "body"))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(string(*body.Path)) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*body.Path), utf8.RuneCountInString(string(*body.Path)), 1, true))
+		}
+		if utf8.RuneCountInString(string(*body.Path)) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*body.Path), utf8.RuneCountInString(string(*body.Path)), 4096, false))
 		}
 	}
 	return

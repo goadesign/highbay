@@ -928,15 +928,20 @@ export interface RepositoryFindingFile {
 }
 
 export interface RepositoryFindingFilePage {
-  files: string[];
+  files: RepositoryFindingPath[];
   next_cursor?: string;
   total: number;
 }
 
 export interface RepositoryFindingFileSummary {
-  preview: string[];
+  preview: RepositoryFindingPath[];
   selection: string;
   total: number;
+}
+
+export interface RepositoryFindingPath {
+  path: string;
+  regular: boolean;
 }
 
 export interface RepositoryInspection {
@@ -9218,7 +9223,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "files": {
         "type": "array",
         "items": {
-          "type": "string"
+          "$ref": "#/$defs/RepositoryFindingPath"
         }
       },
       "next_cursor": {
@@ -9242,7 +9247,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "preview": {
         "type": "array",
         "items": {
-          "type": "string"
+          "$ref": "#/$defs/RepositoryFindingPath"
         }
       },
       "selection": {
@@ -9251,6 +9256,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "total": {
         "type": "integer",
         "minimum": 1
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepositoryFindingPath": {
+    "type": "object",
+    "required": [
+      "path",
+      "regular"
+    ],
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "regular": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false

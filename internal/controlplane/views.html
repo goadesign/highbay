@@ -11669,6 +11669,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     background: transparent;
     color: inherit;
   }
+  .adoption-file-list li > code {
+    display: block;
+    padding-block: var(--s2);
+    overflow-wrap: anywhere;
+  }
   .adoption-file-list .ui-link-button[aria-current] {
     padding-inline: var(--s2);
     background: var(--accent-soft);
@@ -107425,7 +107430,7 @@ properties: {
 files: {
 type: "array",
 items: {
-type: "string"
+$ref: "#/$defs/RepositoryFindingPath"
 }
 },
 next_cursor: {
@@ -107449,7 +107454,7 @@ properties: {
 preview: {
 type: "array",
 items: {
-type: "string"
+$ref: "#/$defs/RepositoryFindingPath"
 }
 },
 selection: {
@@ -107458,6 +107463,22 @@ type: "string"
 total: {
 type: "integer",
 minimum: 1
+}
+},
+additionalProperties: !1
+},
+RepositoryFindingPath: {
+type: "object",
+required: [
+"path",
+"regular"
+],
+properties: {
+path: {
+type: "string"
+},
+regular: {
+type: "boolean"
 }
 },
 additionalProperties: !1
@@ -119116,31 +119137,23 @@ next === "fix_tests" || next === "resolve_findings" ? /* @__PURE__ */ (0, import
 function blockerFix(code, source) {
 switch (code) {
 case "go_work_present":
-return source === "committed_tree" ? {
-action: "Take Go workspace files out of the commit",
-committed: !0,
-note: "Highbay tests this module on its own. Stop tracking these files in Git, then commit. You can keep local copies."
-} : {
-action: "Leave Go workspace files out of the first commit",
-committed: !1,
-note: "Highbay tests this module on its own. You can keep local copies."
-};
+return source === "committed_tree" ? { action: "Take Go workspace files out of the commit", needsCommitReminder: !1 } : { action: "Leave Go workspace files out of the first commit", needsCommitReminder: !1 };
 case "local_replace":
-return { action: "Fix the local replacements in go.mod", committed: !0 };
+return { action: "Fix the local replacements in go.mod", needsCommitReminder: !0 };
 case "custom_protoc_cmd":
-return { action: "Remove the custom protoc command", committed: !0 };
+return { action: "Remove the custom protoc command", needsCommitReminder: !0 };
 case "unreadable_go_mod":
-return { action: "Fix go.mod so Go can read it", committed: !0 };
+return { action: "Fix go.mod so Go can read it", needsCommitReminder: !0 };
 case "unreadable_go_file":
-return { action: "Fix the Go files Highbay could not read", committed: !0 };
+return { action: "Fix the Go files Highbay could not read", needsCommitReminder: !1 };
 case "no_git_head":
-return { action: "Create a first commit", committed: !1 };
+return { action: "Create a first commit", needsCommitReminder: !1 };
 default:
 return;
 }
 }
 function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, hasUnsavedRequest, onRefresh, renderFindingFiles }) {
-let headingID2 = (0, import_react33.useId)(), [check2, setCheck] = (0, import_react33.useState)(), { repository } = adoption, commitShort = shortCommit(repository.commit), fixes = blockers.map((finding) => blockerFix(finding.code, repository.source)), single = blockers.length === 1, singleFix = fixes[0], heading = single ? singleFix === void 0 ? blockers[0].title : "".concat(singleFix.action, " to continue") : "Fix these to continue", Heading = inFeatureBrief ? "h2" : "h1", commitFixes = fixes.every((fix) => fix?.committed === !0), hasGoWork = blockers.some(({ code }) => code === "go_work_present"), relatedFindings = repository.findings.filter(({ severity, files }) => severity === "warning" && files.type === "listed"), checking = check2?.read === !1, stillBlocked = check2?.read === !0 && check2.from !== adoption && check2.from.repository.commit === repository.commit;
+let headingID2 = (0, import_react33.useId)(), [check2, setCheck] = (0, import_react33.useState)(), { repository } = adoption, commitShort = shortCommit(repository.commit), fixes = blockers.map((finding) => blockerFix(finding.code, repository.source)), single = blockers.length === 1, singleFix = fixes[0], heading = single ? singleFix === void 0 ? blockers[0].title : "".concat(singleFix.action, " to continue") : "Fix these to continue", Heading = inFeatureBrief ? "h2" : "h1", needsCommitReminder = fixes.every((fix) => fix?.needsCommitReminder === !0), relatedFindings = repository.findings.filter(({ severity, files }) => severity === "warning" && files.type === "listed"), checking = check2?.read === !1, stillBlocked = check2?.read === !0 && check2.from !== adoption && check2.from.repository.commit === repository.commit;
 return /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("section", { className: "adoption-blockers", "aria-labelledby": headingID2, children: [
 repository.module_path === void 0 && commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-meta", children: [
 repository.module_path === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("code", { children: repository.module_path }),
@@ -119150,11 +119163,11 @@ commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("
 ] })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Heading, { id: headingID2, children: heading }),
-single ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(BlockerEvidence, { finding: blockers[0], note: singleFix?.note, renderFindingFiles }) : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("ul", { className: "adoption-blocker-list", children: blockers.map((finding, index2) => /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("li", { children: [
+single ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(BlockerEvidence, { finding: blockers[0], renderFindingFiles }) : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("ul", { className: "adoption-blocker-list", children: blockers.map((finding, index2) => /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("h3", { children: fixes[index2]?.action ?? finding.title }),
-/* @__PURE__ */ (0, import_jsx_runtime55.jsx)(BlockerEvidence, { finding, note: fixes[index2]?.note, renderFindingFiles })
+/* @__PURE__ */ (0, import_jsx_runtime55.jsx)(BlockerEvidence, { finding, renderFindingFiles })
 ] }, finding.code)) }),
-commitFixes && !hasGoWork ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { children: single ? "Commit the fix, then check again." : "Commit the fixes, then check again." }) : null,
+needsCommitReminder ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { children: single ? "Commit the fix, then check again." : "Commit the fixes, then check again." }) : null,
 hasUnsavedRequest ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { children: "Your draft will be here when you can continue." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Button, { variant: "primary", disabled: disabled || checking, onClick: () => {
@@ -119170,10 +119183,9 @@ finding.files.type === "listed" ? renderFindingFiles(finding.files.value) : null
 ] }, finding.code)) })
 ] });
 }
-function BlockerEvidence({ finding, note, renderFindingFiles }) {
+function BlockerEvidence({ finding, renderFindingFiles }) {
 return /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(import_jsx_runtime55.Fragment, { children: [
-note === void 0 || finding.files.type === "none" ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "adoption-blocker-evidence", children: finding.detail }) : null,
-note === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { children: note }),
+/* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "adoption-blocker-evidence", children: finding.detail }),
 finding.files.type === "listed" ? renderFindingFiles(finding.files.value) : null
 ] });
 }
@@ -121823,7 +121835,7 @@ read: { state: "failed", message: result.message, stale: result.status === 409 }
 }, [read, request, selection]);
 let paths2 = list2.page?.files ?? preview, total = list2.page?.total ?? files.total, hasMore = list2.page === void 0 ? paths2.length < total : list2.page.next_cursor !== void 0, failed = read?.state === "failed" ? read : void 0, loading = read?.state === "loading";
 return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-file-group", children: [
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("ul", { className: "adoption-file-list", "aria-label": "Affected files", children: paths2.map((path) => /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("ul", { className: "adoption-file-list", "aria-label": "Affected files", children: paths2.map(({ path, regular }) => /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("li", { children: regular ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
 LinkButton,
 {
 variant: "text",
@@ -121832,7 +121844,7 @@ disabled: disabled || failed?.stale === !0,
 onClick: () => onOpen({ selection, path }),
 children: /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("code", { children: path })
 }
-) }, path)) }),
+) : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("code", { children: path }) }, path)) }),
 failed === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "workspace-error", role: "alert", children: failed.stale ? "The repository changed since these files were listed." : failed.message }),
 hasMore ? /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "adoption-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("span", { className: "adoption-baseline-copy", children: [

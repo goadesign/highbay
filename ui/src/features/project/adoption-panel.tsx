@@ -315,14 +315,10 @@ export function AdoptionPanel({
   );
 }
 
-// BlockerFix is the person's next step for a blocker. note explains a step
-// whose words alone could mislead. committed says the fix is a change to
-// commit: with a first commit the scan reads only committed files, so an
-// uncommitted fix leaves the blocker in place.
+// BlockerFix names the next step and whether its guidance needs a commit reminder.
 interface BlockerFix {
   action: string;
-  note?: string;
-  committed: boolean;
+  needsCommitReminder: boolean;
 }
 
 // blockerFix names the next step for a blocker. source is where the scan read
@@ -333,15 +329,13 @@ function blockerFix(code: RepositoryFinding["code"], source: WorkspaceAdoption["
   switch (code) {
     case "go_work_present":
       return source === "committed_tree"
-        ? { action: "Take Go workspace files out of the commit", committed: true,
-          note: "Highbay tests this module on its own. Stop tracking these files in Git, then commit. You can keep local copies." }
-        : { action: "Leave Go workspace files out of the first commit", committed: false,
-          note: "Highbay tests this module on its own. You can keep local copies." };
-    case "local_replace": return { action: "Fix the local replacements in go.mod", committed: true };
-    case "custom_protoc_cmd": return { action: "Remove the custom protoc command", committed: true };
-    case "unreadable_go_mod": return { action: "Fix go.mod so Go can read it", committed: true };
-    case "unreadable_go_file": return { action: "Fix the Go files Highbay could not read", committed: true };
-    case "no_git_head": return { action: "Create a first commit", committed: false };
+        ? { action: "Take Go workspace files out of the commit", needsCommitReminder: false }
+        : { action: "Leave Go workspace files out of the first commit", needsCommitReminder: false };
+    case "local_replace": return { action: "Fix the local replacements in go.mod", needsCommitReminder: true };
+    case "custom_protoc_cmd": return { action: "Remove the custom protoc command", needsCommitReminder: true };
+    case "unreadable_go_mod": return { action: "Fix go.mod so Go can read it", needsCommitReminder: true };
+    case "unreadable_go_file": return { action: "Fix the Go files Highbay could not read", needsCommitReminder: false };
+    case "no_git_head": return { action: "Create a first commit", needsCommitReminder: false };
     default: return undefined;
   }
 }
@@ -375,8 +369,7 @@ function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, hasU
   const heading = !single ? "Fix these to continue"
     : singleFix === undefined ? blockers[0].title : `${singleFix.action} to continue`;
   const Heading = inFeatureBrief ? "h2" : "h1";
-  const commitFixes = fixes.every((fix) => fix?.committed === true);
-  const hasGoWork = blockers.some(({ code }) => code === "go_work_present");
+  const needsCommitReminder = fixes.every((fix) => fix?.needsCommitReminder === true);
   const relatedFindings = repository.findings.filter(({ severity, files }) => severity === "warning" && files.type === "listed");
   const checking = check?.read === false;
   const stillBlocked = check?.read === true && check.from !== adoption &&
@@ -391,18 +384,18 @@ function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, hasU
       )}
       <Heading id={headingID}>{heading}</Heading>
       {single ? (
-        <BlockerEvidence finding={blockers[0]} note={singleFix?.note} renderFindingFiles={renderFindingFiles} />
+        <BlockerEvidence finding={blockers[0]} renderFindingFiles={renderFindingFiles} />
       ) : (
         <ul className="adoption-blocker-list">
           {blockers.map((finding, index) => (
             <li key={finding.code}>
               <h3>{fixes[index]?.action ?? finding.title}</h3>
-              <BlockerEvidence finding={finding} note={fixes[index]?.note} renderFindingFiles={renderFindingFiles} />
+              <BlockerEvidence finding={finding} renderFindingFiles={renderFindingFiles} />
             </li>
           ))}
         </ul>
       )}
-      {commitFixes && !hasGoWork ? <p>{single ? "Commit the fix, then check again." : "Commit the fixes, then check again."}</p> : null}
+      {needsCommitReminder ? <p>{single ? "Commit the fix, then check again." : "Commit the fixes, then check again."}</p> : null}
       {hasUnsavedRequest ? <p>Your draft will be here when you can continue.</p> : null}
       <div className="adoption-actions">
         <Button variant="primary" disabled={disabled || checking} onClick={() => {
@@ -433,19 +426,14 @@ function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, hasU
   );
 }
 
-// BlockerEvidence explains the fix, then shows the files readers can open.
-// The Go workspace instruction already explains the scan's isolation rule.
-function BlockerEvidence({ finding, note, renderFindingFiles }: {
+// BlockerEvidence shows the scanner's guidance and the paths it names.
+function BlockerEvidence({ finding, renderFindingFiles }: {
   finding: RepositoryFinding;
-  note?: string;
   renderFindingFiles: FindingFilesRenderer;
 }) {
   return (
     <>
-      {note === undefined || finding.files.type === "none" ? (
-        <p className="adoption-blocker-evidence">{finding.detail}</p>
-      ) : null}
-      {note === undefined ? null : <p>{note}</p>}
+      <p className="adoption-blocker-evidence">{finding.detail}</p>
       {finding.files.type === "listed" ? renderFindingFiles(finding.files.value) : null}
     </>
   );

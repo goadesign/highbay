@@ -24,99 +24,99 @@ func ToolSchema(name tools.Ident) (*genregistry.ToolSchema, bool) {
 	case "highbay.begin_change":
 		return declarations.schema535(), true
 	case "highbay.begin_migration_change":
-		return declarations.schema614(), true
+		return declarations.schema616(), true
 	case "highbay.check_legacy_cleanup":
-		return declarations.schema693(), true
+		return declarations.schema697(), true
 	case "highbay.check_project":
-		return declarations.schema722(), true
+		return declarations.schema726(), true
 	case "highbay.check_test_repair":
-		return declarations.schema741(), true
+		return declarations.schema745(), true
 	case "highbay.configure_model":
-		return declarations.schema758(), true
+		return declarations.schema762(), true
 	case "highbay.confirm_intent":
-		return declarations.schema774(), true
+		return declarations.schema778(), true
 	case "highbay.decline_revision":
-		return declarations.schema1283(), true
+		return declarations.schema1287(), true
 	case "highbay.diff":
-		return declarations.schema1772(), true
+		return declarations.schema1776(), true
 	case "highbay.draft_override":
-		return declarations.schema1801(), true
+		return declarations.schema1805(), true
 	case "highbay.generate_code":
-		return declarations.schema1816(), true
+		return declarations.schema1820(), true
 	case "highbay.get_brief":
-		return declarations.schema1827(), true
+		return declarations.schema1831(), true
 	case "highbay.get_build":
-		return declarations.schema1943(), true
+		return declarations.schema1949(), true
 	case "highbay.get_builder_assignment":
-		return declarations.schema2591(), true
+		return declarations.schema2597(), true
 	case "highbay.get_change":
-		return declarations.schema2725(), true
+		return declarations.schema2731(), true
 	case "highbay.get_legacy_cleanup_assignment":
-		return declarations.schema3212(), true
+		return declarations.schema3218(), true
 	case "highbay.get_live_target":
-		return declarations.schema3241(), true
+		return declarations.schema3247(), true
 	case "highbay.get_skeptic_assignment":
-		return declarations.schema3289(), true
+		return declarations.schema3295(), true
 	case "highbay.get_story_refresh":
-		return declarations.schema3343(), true
+		return declarations.schema3349(), true
 	case "highbay.get_studio_snapshot":
-		return declarations.schema3475(), true
+		return declarations.schema3481(), true
 	case "highbay.get_test_repair_assignment":
-		return declarations.schema4486(), true
+		return declarations.schema4492(), true
 	case "highbay.get_test_writer_assignment":
-		return declarations.schema4521(), true
+		return declarations.schema4527(), true
 	case "highbay.get_verification":
-		return declarations.schema4748(), true
+		return declarations.schema4754(), true
 	case "highbay.init_project":
-		return declarations.schema4820(), true
+		return declarations.schema4826(), true
 	case "highbay.list_changes":
-		return declarations.schema4837(), true
+		return declarations.schema4843(), true
 	case "highbay.list_traces":
-		return declarations.schema4903(), true
+		return declarations.schema4909(), true
 	case "highbay.list_verifications":
-		return declarations.schema4932(), true
+		return declarations.schema4938(), true
 	case "highbay.open_views":
-		return declarations.schema5009(), true
+		return declarations.schema5015(), true
 	case "highbay.preview_architecture":
-		return declarations.schema5021(), true
+		return declarations.schema5027(), true
 	case "highbay.propose_change":
-		return declarations.schema5079(), true
+		return declarations.schema5085(), true
 	case "highbay.propose_service_startup":
-		return declarations.schema5602(), true
+		return declarations.schema5608(), true
 	case "highbay.read_check_output":
-		return declarations.schema5781(), true
+		return declarations.schema5787(), true
 	case "highbay.record_brief_outcomes":
-		return declarations.schema5796(), true
+		return declarations.schema5802(), true
 	case "highbay.record_dissent_response":
-		return declarations.schema5838(), true
+		return declarations.schema5844(), true
 	case "highbay.refresh_story":
-		return declarations.schema5869(), true
+		return declarations.schema5875(), true
 	case "highbay.report_design_update_attention":
-		return declarations.schema6001(), true
+		return declarations.schema6007(), true
 	case "highbay.report_progress":
-		return declarations.schema6027(), true
+		return declarations.schema6033(), true
 	case "highbay.report_tests_finished":
-		return declarations.schema6068(), true
+		return declarations.schema6074(), true
 	case "highbay.review_verification":
-		return declarations.schema6315(), true
+		return declarations.schema6321(), true
 	case "highbay.revise_change":
-		return declarations.schema6518(), true
+		return declarations.schema6524(), true
 	case "highbay.start_live_target":
-		return declarations.schema7087(), true
+		return declarations.schema7093(), true
 	case "highbay.stop_live_target":
-		return declarations.schema7101(), true
+		return declarations.schema7107(), true
 	case "highbay.submit_design_review":
-		return declarations.schema7112(), true
+		return declarations.schema7118(), true
 	case "highbay.take_design_update":
-		return declarations.schema7192(), true
+		return declarations.schema7198(), true
 	case "highbay.update_dependencies":
-		return declarations.schema7218(), true
+		return declarations.schema7224(), true
 	case "highbay.update_draft":
-		return declarations.schema7229(), true
+		return declarations.schema7235(), true
 	case "highbay.verify_change":
-		return declarations.schema7246(), true
+		return declarations.schema7252(), true
 	case "highbay.withdraw_question":
-		return declarations.schema7322(), true
+		return declarations.schema7328(), true
 	default:
 		return nil, false
 	}

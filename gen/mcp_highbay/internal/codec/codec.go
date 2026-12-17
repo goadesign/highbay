@@ -3342,10 +3342,10 @@ func ValidateBeginChangeResultRepositoryFindingFileSelectionTransport(value Begi
 type BeginChangeResultRepositoryFindingFileSummaryTransport struct {
 	// Use this selection to list or open the finding's files.
 	Selection *BeginChangeResultRepositoryFindingFileSelectionTransport `json:"selection"`
-	// Number of distinct regular files named by the finding.
+	// Number of distinct paths named by the finding.
 	Total *int `json:"total"`
 	// First paths in the same order as the full list.
-	Preview []BeginChangeResultRepositoryFindingFilePathTransport `json:"preview"`
+	Preview []*BeginChangeResultRepositoryFindingPathTransport `json:"preview"`
 }
 
 // ValidateBeginChangeResultRepositoryFindingFileSummaryTransport checks decoded JSON before it becomes a service value.
@@ -3377,11 +3377,40 @@ func ValidateBeginChangeResultRepositoryFindingFileSummaryTransport(value *Begin
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview", value.Preview, len(value.Preview), 5, false))
 	}
 	for _, e := range value.Preview {
-		if utf8.RuneCountInString(string(e)) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview[*]", string(e), utf8.RuneCountInString(string(e)), 1, true))
+		if e != nil {
+			if err2 := ValidateBeginChangeResultRepositoryFindingPathTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
-		if utf8.RuneCountInString(string(e)) > 4096 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview[*]", string(e), utf8.RuneCountInString(string(e)), 4096, false))
+	}
+	return err
+}
+
+// BeginChangeResultRepositoryFindingPathTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryFindingPathTransport struct {
+	// The exact path named by the finding.
+	Path *BeginChangeResultRepositoryFindingFilePathTransport `json:"path"`
+	// Whether the scanner found a regular file whose text the owner can request.
+	Regular *bool `json:"regular"`
+}
+
+// ValidateBeginChangeResultRepositoryFindingPathTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryFindingPathTransport(value *BeginChangeResultRepositoryFindingPathTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Regular == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("regular", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(string(*value.Path)) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*value.Path), utf8.RuneCountInString(string(*value.Path)), 1, true))
+		}
+		if utf8.RuneCountInString(string(*value.Path)) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*value.Path), utf8.RuneCountInString(string(*value.Path)), 4096, false))
 		}
 	}
 	return err
@@ -3397,7 +3426,8 @@ type BeginChangeResultRepositoryFindingTransport struct {
 	Title *string `json:"title"`
 	// Observed evidence and what the owner can do.
 	Detail *string `json:"detail"`
-	// The existing regular files this finding names.
+	// The paths this finding names, including paths that have no regular file to
+	// open.
 	Files *BeginChangeResultRepositoryFindingFilesTransport `json:"files"`
 }
 
@@ -4174,10 +4204,10 @@ func ValidateBeginMigrationChangeResultRepositoryFindingFileSelectionTransport(v
 type BeginMigrationChangeResultRepositoryFindingFileSummaryTransport struct {
 	// Use this selection to list or open the finding's files.
 	Selection *BeginMigrationChangeResultRepositoryFindingFileSelectionTransport `json:"selection"`
-	// Number of distinct regular files named by the finding.
+	// Number of distinct paths named by the finding.
 	Total *int `json:"total"`
 	// First paths in the same order as the full list.
-	Preview []BeginMigrationChangeResultRepositoryFindingFilePathTransport `json:"preview"`
+	Preview []*BeginMigrationChangeResultRepositoryFindingPathTransport `json:"preview"`
 }
 
 // ValidateBeginMigrationChangeResultRepositoryFindingFileSummaryTransport checks decoded JSON before it becomes a service value.
@@ -4209,11 +4239,40 @@ func ValidateBeginMigrationChangeResultRepositoryFindingFileSummaryTransport(val
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview", value.Preview, len(value.Preview), 5, false))
 	}
 	for _, e := range value.Preview {
-		if utf8.RuneCountInString(string(e)) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview[*]", string(e), utf8.RuneCountInString(string(e)), 1, true))
+		if e != nil {
+			if err2 := ValidateBeginMigrationChangeResultRepositoryFindingPathTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
-		if utf8.RuneCountInString(string(e)) > 4096 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview[*]", string(e), utf8.RuneCountInString(string(e)), 4096, false))
+	}
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryFindingPathTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryFindingPathTransport struct {
+	// The exact path named by the finding.
+	Path *BeginMigrationChangeResultRepositoryFindingFilePathTransport `json:"path"`
+	// Whether the scanner found a regular file whose text the owner can request.
+	Regular *bool `json:"regular"`
+}
+
+// ValidateBeginMigrationChangeResultRepositoryFindingPathTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryFindingPathTransport(value *BeginMigrationChangeResultRepositoryFindingPathTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Regular == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("regular", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(string(*value.Path)) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*value.Path), utf8.RuneCountInString(string(*value.Path)), 1, true))
+		}
+		if utf8.RuneCountInString(string(*value.Path)) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*value.Path), utf8.RuneCountInString(string(*value.Path)), 4096, false))
 		}
 	}
 	return err
@@ -4229,7 +4288,8 @@ type BeginMigrationChangeResultRepositoryFindingTransport struct {
 	Title *string `json:"title"`
 	// Observed evidence and what the owner can do.
 	Detail *string `json:"detail"`
-	// The existing regular files this finding names.
+	// The paths this finding names, including paths that have no regular file to
+	// open.
 	Files *BeginMigrationChangeResultRepositoryFindingFilesTransport `json:"files"`
 }
 
@@ -11314,10 +11374,10 @@ func ValidateGetBriefResultRepositoryFindingFileSelectionTransport(value GetBrie
 type GetBriefResultRepositoryFindingFileSummaryTransport struct {
 	// Use this selection to list or open the finding's files.
 	Selection *GetBriefResultRepositoryFindingFileSelectionTransport `json:"selection"`
-	// Number of distinct regular files named by the finding.
+	// Number of distinct paths named by the finding.
 	Total *int `json:"total"`
 	// First paths in the same order as the full list.
-	Preview []GetBriefResultRepositoryFindingFilePathTransport `json:"preview"`
+	Preview []*GetBriefResultRepositoryFindingPathTransport `json:"preview"`
 }
 
 // ValidateGetBriefResultRepositoryFindingFileSummaryTransport checks decoded JSON before it becomes a service value.
@@ -11349,11 +11409,40 @@ func ValidateGetBriefResultRepositoryFindingFileSummaryTransport(value *GetBrief
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview", value.Preview, len(value.Preview), 5, false))
 	}
 	for _, e := range value.Preview {
-		if utf8.RuneCountInString(string(e)) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview[*]", string(e), utf8.RuneCountInString(string(e)), 1, true))
+		if e != nil {
+			if err2 := ValidateGetBriefResultRepositoryFindingPathTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
-		if utf8.RuneCountInString(string(e)) > 4096 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview[*]", string(e), utf8.RuneCountInString(string(e)), 4096, false))
+	}
+	return err
+}
+
+// GetBriefResultRepositoryFindingPathTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryFindingPathTransport struct {
+	// The exact path named by the finding.
+	Path *GetBriefResultRepositoryFindingFilePathTransport `json:"path"`
+	// Whether the scanner found a regular file whose text the owner can request.
+	Regular *bool `json:"regular"`
+}
+
+// ValidateGetBriefResultRepositoryFindingPathTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryFindingPathTransport(value *GetBriefResultRepositoryFindingPathTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Regular == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("regular", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(string(*value.Path)) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*value.Path), utf8.RuneCountInString(string(*value.Path)), 1, true))
+		}
+		if utf8.RuneCountInString(string(*value.Path)) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", string(*value.Path), utf8.RuneCountInString(string(*value.Path)), 4096, false))
 		}
 	}
 	return err
@@ -11369,7 +11458,8 @@ type GetBriefResultRepositoryFindingTransport struct {
 	Title *string `json:"title"`
 	// Observed evidence and what the owner can do.
 	Detail *string `json:"detail"`
-	// The existing regular files this finding names.
+	// The paths this finding names, including paths that have no regular file to
+	// open.
 	Files *GetBriefResultRepositoryFindingFilesTransport `json:"files"`
 }
 
@@ -74407,9 +74497,13 @@ func encodeRepositoryFindingFileSummaryToBeginChangeResultRepositoryFindingFileS
 	}
 	selection := BeginChangeResultRepositoryFindingFileSelectionTransport(v.Selection)
 	res.Selection = &selection
-	res.Preview = make([]BeginChangeResultRepositoryFindingFilePathTransport, len(v.Preview))
+	res.Preview = make([]*BeginChangeResultRepositoryFindingPathTransport, len(v.Preview))
 	for i, val := range v.Preview {
-		res.Preview[i] = BeginChangeResultRepositoryFindingFilePathTransport(val)
+		if val == nil {
+			res.Preview[i] = nil
+			continue
+		}
+		res.Preview[i] = encodeRepositoryFindingPathToBeginChangeResultRepositoryFindingPathTransport(val)
 	}
 
 	return res
@@ -74421,9 +74515,13 @@ func encodeRepositoryFindingFileSummaryToBeginMigrationChangeResultRepositoryFin
 	}
 	selection := BeginMigrationChangeResultRepositoryFindingFileSelectionTransport(v.Selection)
 	res.Selection = &selection
-	res.Preview = make([]BeginMigrationChangeResultRepositoryFindingFilePathTransport, len(v.Preview))
+	res.Preview = make([]*BeginMigrationChangeResultRepositoryFindingPathTransport, len(v.Preview))
 	for i, val := range v.Preview {
-		res.Preview[i] = BeginMigrationChangeResultRepositoryFindingFilePathTransport(val)
+		if val == nil {
+			res.Preview[i] = nil
+			continue
+		}
+		res.Preview[i] = encodeRepositoryFindingPathToBeginMigrationChangeResultRepositoryFindingPathTransport(val)
 	}
 
 	return res
@@ -74435,10 +74533,44 @@ func encodeRepositoryFindingFileSummaryToGetBriefResultRepositoryFindingFileSumm
 	}
 	selection := GetBriefResultRepositoryFindingFileSelectionTransport(v.Selection)
 	res.Selection = &selection
-	res.Preview = make([]GetBriefResultRepositoryFindingFilePathTransport, len(v.Preview))
+	res.Preview = make([]*GetBriefResultRepositoryFindingPathTransport, len(v.Preview))
 	for i, val := range v.Preview {
-		res.Preview[i] = GetBriefResultRepositoryFindingFilePathTransport(val)
+		if val == nil {
+			res.Preview[i] = nil
+			continue
+		}
+		res.Preview[i] = encodeRepositoryFindingPathToGetBriefResultRepositoryFindingPathTransport(val)
 	}
+
+	return res
+}
+
+func encodeRepositoryFindingPathToBeginChangeResultRepositoryFindingPathTransport(v *highbay.RepositoryFindingPath) *BeginChangeResultRepositoryFindingPathTransport {
+	res := &BeginChangeResultRepositoryFindingPathTransport{
+		Regular: &v.Regular,
+	}
+	path := BeginChangeResultRepositoryFindingFilePathTransport(v.Path)
+	res.Path = &path
+
+	return res
+}
+
+func encodeRepositoryFindingPathToBeginMigrationChangeResultRepositoryFindingPathTransport(v *highbay.RepositoryFindingPath) *BeginMigrationChangeResultRepositoryFindingPathTransport {
+	res := &BeginMigrationChangeResultRepositoryFindingPathTransport{
+		Regular: &v.Regular,
+	}
+	path := BeginMigrationChangeResultRepositoryFindingFilePathTransport(v.Path)
+	res.Path = &path
+
+	return res
+}
+
+func encodeRepositoryFindingPathToGetBriefResultRepositoryFindingPathTransport(v *highbay.RepositoryFindingPath) *GetBriefResultRepositoryFindingPathTransport {
+	res := &GetBriefResultRepositoryFindingPathTransport{
+		Regular: &v.Regular,
+	}
+	path := GetBriefResultRepositoryFindingFilePathTransport(v.Path)
+	res.Path = &path
 
 	return res
 }

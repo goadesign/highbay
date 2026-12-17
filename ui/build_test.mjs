@@ -1521,13 +1521,13 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   const goWork = {
     code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present",
-    detail: "Found ../go.work; Highbay Studio builds require module isolation without committed go.work files.",
-    files: { type: "listed", value: { selection: "go-work-selection", total: 1, preview: ["go.work"] } },
+    detail: "Highbay tests this module on its own. Stop tracking these files in Git, then commit. You can keep local copies.",
+    files: { type: "listed", value: { selection: "go-work-selection", total: 1, preview: [{ path: "go.work", regular: true }] } },
   };
   const goWorkHtml = blockerPanel([goWork, { code: "legacy_goa", severity: "warning", title: "Legacy Goa", detail: "Upgrade later.", files: noFindingFiles }]);
   assert.match(goWorkHtml, /<h1[^>]*>Take Go workspace files out of the commit to continue<\/h1>/, goWorkHtml);
-  assert.match(goWorkHtml, /Highbay tests this module on its own\. Stop tracking these files in Git, then commit\. You can keep local copies\./);
-  assert.doesNotMatch(goWorkHtml, /Found \.\.\/go\.work|Commit the fix, then check again/);
+  assert.equal(goWorkHtml.split(goWork.detail).length, 2, "show the scanner's guidance once");
+  assert.doesNotMatch(goWorkHtml, /Commit the fix, then check again/);
   assert.match(goWorkHtml, />Check again</);
   assert.doesNotMatch(goWorkHtml, /Your draft will be here/);
   assert.match(blockerPanel([goWork], { hasUnsavedRequest: true }), /Your draft will be here when you can continue/);
@@ -1545,7 +1545,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(twoHtml, /<h3>Take Go workspace files out of the commit<\/h3>/);
   assert.match(twoHtml, /<h3>Fix the local replacements in go\.mod<\/h3>/);
   assert.ok(twoHtml.includes(replace.detail), "the replacement instructions remain readable alongside the workspace issue");
-  assert.doesNotMatch(twoHtml, /Found \.\.\/go\.work|Commit the fixes, then check again/);
+  assert.doesNotMatch(twoHtml, /Commit the fixes, then check again/);
   const enclosingHtml = blockerPanel([{
     code: "missing_go_mod", severity: "blocker", title: "Folder is inside an enclosing Go module",
     detail: "Found Go source files here without a local go.mod; open Highbay from the enclosing Go module root at /work/shop.",
@@ -1564,7 +1564,7 @@ test("Discover views derive manual actions strictly from server brief.action and
         class: "go", source: "working_tree", dirty: true, module_path: "example.com/orders", main_packages: [],
         findings: [
           { code: "no_git_head", severity: "blocker", title: "No commit", detail: "This folder has no commit yet.", files: noFindingFiles },
-          { ...goWork, detail: "Found go.work, go.work.sum; Highbay Studio builds require module isolation without committed go.work files." },
+          { ...goWork, detail: "Highbay tests this module on its own. Leave these paths out of the first commit. You can keep local copies." },
         ],
       },
       next_action: "resolve_findings",
@@ -1574,7 +1574,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.match(firstCommitHtml, /<h3>Create a first commit<\/h3>/, firstCommitHtml);
   assert.match(firstCommitHtml, /<h3>Leave Go workspace files out of the first commit<\/h3>/);
-  assert.doesNotMatch(firstCommitHtml, /Found go\.work, go\.work\.sum/);
+  assert.match(firstCommitHtml, /Leave these paths out of the first commit\. You can keep local copies\./);
   assert.equal(firstCommitHtml.includes("out of the commit"), false, "nothing is committed yet");
   assert.equal(firstCommitHtml.includes("Commit the fix"), false, "the first commit is itself the step");
 
@@ -3606,7 +3606,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       findings: [{
         code: "go_work_present", severity: "blocker", title: "Committed Go workspace file present",
         detail: "Highbay tests this module on its own.",
-        files: { type: "listed", value: { selection: "selected-commit", preview: ["go.work"], total: 1 } },
+        files: { type: "listed", value: { selection: "selected-commit", preview: [{ path: "go.work", regular: true }], total: 1 } },
       }],
     },
     next_action: "resolve_findings",
@@ -15435,20 +15435,21 @@ test("repository finding paths page from the selected finding and offer a rechec
   const root = createRoot(dom.window.document.getElementById("root"));
   try {
     const paths = Array.from({ length: 82 }, (_, index) => `gen/orders/hand-${String(index).padStart(2, "0")}.go`);
+    const entries = paths.map((path) => ({ path, regular: true }));
     const requests = [];
     const opened = [];
     let rechecked = false;
     const props = {
-      files: { selection: "warn-gen", preview: paths.slice(0, 5), total: paths.length },
+      files: { selection: "warn-gen", preview: entries.slice(0, 5), total: paths.length },
       selected: paths[0],
       disabled: false,
       request: async (operation, payload) => {
         requests.push({ operation, ...payload });
         if (payload.cursor === undefined) {
-          return { ok: true, result: { files: paths.slice(0, 40), total: paths.length, next_cursor: "page-two" } };
+          return { ok: true, result: { files: entries.slice(0, 40), total: paths.length, next_cursor: "page-two" } };
         }
         if (payload.cursor === "page-two") {
-          return { ok: true, result: { files: paths.slice(40, 80), total: paths.length, next_cursor: "page-three" } };
+          return { ok: true, result: { files: entries.slice(40, 80), total: paths.length, next_cursor: "page-three" } };
         }
         return { ok: false, status: 409, message: "stale selection" };
       },

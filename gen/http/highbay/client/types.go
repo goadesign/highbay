@@ -2040,8 +2040,8 @@ type GetBaselineTestSourceResponseBody struct {
 // "list_repository_finding_files" endpoint HTTP response body.
 type ListRepositoryFindingFilesResponseBody struct {
 	// Paths in this page, in the same order as the finding preview.
-	Files []string `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
-	// Number of distinct regular files in the selected finding across all pages.
+	Files []*RepositoryFindingPathResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
+	// Number of distinct paths in the selected finding across all pages.
 	Total *int `form:"total,omitempty" json:"total,omitempty" xml:"total,omitempty"`
 	// Cursor for the next page of the same finding. Absent after the last page.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
@@ -14583,6 +14583,15 @@ type BaselineSourceLocationResponseBody struct {
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
 }
 
+// RepositoryFindingPathResponseBody is used to define fields on response body
+// types.
+type RepositoryFindingPathResponseBody struct {
+	// The exact path named by the finding.
+	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
+	// Whether the scanner found a regular file whose text the owner can request.
+	Regular *bool `form:"regular,omitempty" json:"regular,omitempty" xml:"regular,omitempty"`
+}
+
 // CurrentLocalFileResponseBody is used to define fields on response body types.
 type CurrentLocalFileResponseBody struct {
 }
@@ -15405,7 +15414,8 @@ type RepositoryFindingResponseBody struct {
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
 	// Observed evidence and what the owner can do.
 	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
-	// The existing regular files this finding names.
+	// The paths this finding names, including paths that have no regular file to
+	// open.
 	Files *RepositoryFindingFilesResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
 }
 
@@ -15419,10 +15429,10 @@ type NoRepositoryFindingFilesResponseBody struct {
 type RepositoryFindingFileSummaryResponseBody struct {
 	// Use this selection to list or open the finding's files.
 	Selection *string `form:"selection,omitempty" json:"selection,omitempty" xml:"selection,omitempty"`
-	// Number of distinct regular files named by the finding.
+	// Number of distinct paths named by the finding.
 	Total *int `form:"total,omitempty" json:"total,omitempty" xml:"total,omitempty"`
 	// First paths in the same order as the full list.
-	Preview []string `form:"preview,omitempty" json:"preview,omitempty" xml:"preview,omitempty"`
+	Preview []*RepositoryFindingPathResponseBody `form:"preview,omitempty" json:"preview,omitempty" xml:"preview,omitempty"`
 }
 
 // OutsideServiceDesignPackagesResponseBody is used to define fields on
@@ -40236,9 +40246,13 @@ func NewListRepositoryFindingFilesRepositoryFindingFilePageOK(body *ListReposito
 		Total:      *body.Total,
 		NextCursor: body.NextCursor,
 	}
-	v.Files = make([]highbay.RepositoryFindingFilePath, len(body.Files))
+	v.Files = make([]*highbay.RepositoryFindingPath, len(body.Files))
 	for i, val := range body.Files {
-		v.Files[i] = highbay.RepositoryFindingFilePath(val)
+		if val == nil {
+			v.Files[i] = nil
+			continue
+		}
+		v.Files[i] = unmarshalRepositoryFindingPathResponseBodyToHighbayRepositoryFindingPath(val)
 	}
 
 	return v
@@ -50723,11 +50737,10 @@ func ValidateListRepositoryFindingFilesResponseBody(body *ListRepositoryFindingF
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", body.Files, len(body.Files), 40, false))
 	}
 	for _, e := range body.Files {
-		if utf8.RuneCountInString(e) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.files[*]", e, utf8.RuneCountInString(e), 1, true))
-		}
-		if utf8.RuneCountInString(e) > 4096 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.files[*]", e, utf8.RuneCountInString(e), 4096, false))
+		if e != nil {
+			if err2 := validateRepositoryFindingPathResponseBody(e, "body.files[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if body.Total != nil {
@@ -74016,6 +74029,46 @@ func validateBaselineSourceLocationResponseBody(body *BaselineSourceLocationResp
 	return
 }
 
+// ValidateRepositoryFindingPathResponseBody runs the validations defined on
+// RepositoryFindingPath
+func ValidateRepositoryFindingPathResponseBody(body *RepositoryFindingPathResponseBody) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Regular == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("regular", "body"))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 4096, false))
+		}
+	}
+	return
+}
+
+// validateRepositoryFindingPathResponseBody checks RepositoryFindingPath and
+// reports errors using the path supplied by its caller
+func validateRepositoryFindingPathResponseBody(body *RepositoryFindingPathResponseBody, path string) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", path))
+	}
+	if body.Regular == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("regular", path))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".path", *body.Path, utf8.RuneCountInString(*body.Path), 4096, false))
+		}
+	}
+	return
+}
+
 // ValidateServiceImportFileGroupResponseBody runs the validations defined on
 // ServiceImportFileGroup
 func ValidateServiceImportFileGroupResponseBody(body *ServiceImportFileGroupResponseBody) (err error) {
@@ -78158,11 +78211,10 @@ func ValidateRepositoryFindingFileSummaryResponseBody(body *RepositoryFindingFil
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview", body.Preview, len(body.Preview), 5, false))
 	}
 	for _, e := range body.Preview {
-		if utf8.RuneCountInString(e) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview[*]", e, utf8.RuneCountInString(e), 1, true))
-		}
-		if utf8.RuneCountInString(e) > 4096 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview[*]", e, utf8.RuneCountInString(e), 4096, false))
+		if e != nil {
+			if err2 := validateRepositoryFindingPathResponseBody(e, "body.preview[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -78196,11 +78248,10 @@ func validateRepositoryFindingFileSummaryResponseBody(body *RepositoryFindingFil
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".preview", body.Preview, len(body.Preview), 5, false))
 	}
 	for _, e := range body.Preview {
-		if utf8.RuneCountInString(e) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".preview[*]", e, utf8.RuneCountInString(e), 1, true))
-		}
-		if utf8.RuneCountInString(e) > 4096 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".preview[*]", e, utf8.RuneCountInString(e), 4096, false))
+		if e != nil {
+			if err2 := validateRepositoryFindingPathResponseBody(e, path+".preview[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return

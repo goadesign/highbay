@@ -13,7 +13,7 @@ type FindingFilePage = {
   read?: { state: "loading"; cursor?: string } | { state: "failed"; message: string; stale: boolean };
 };
 
-// RepositoryFindingFiles displays one finding's accessible paths. The host
+// RepositoryFindingFiles displays a finding's paths and opens regular files. The host
 // keys it by the server's selection and remounts it on an explicit recheck.
 export function RepositoryFindingFiles({ files, selected, request, disabled, onOpen, onRecheck }: {
   files: RepositoryFindingFileSummary;
@@ -52,12 +52,14 @@ export function RepositoryFindingFiles({ files, selected, request, disabled, onO
   return (
     <div className="adoption-file-group">
       <ul className="adoption-file-list" aria-label="Affected files">
-        {paths.map((path) => (
+        {paths.map(({ path, regular }) => (
           <li key={path}>
-            <LinkButton variant="text" disabled={disabled || failed?.stale === true} aria-current={selected === path || undefined}
-              onClick={() => onOpen({ selection, path })}>
-              <code>{path}</code>
-            </LinkButton>
+            {regular ? (
+              <LinkButton variant="text" disabled={disabled || failed?.stale === true} aria-current={selected === path || undefined}
+                onClick={() => onOpen({ selection, path })}>
+                <code>{path}</code>
+              </LinkButton>
+            ) : <code>{path}</code>}
           </li>
         ))}
       </ul>
