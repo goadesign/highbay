@@ -2637,6 +2637,18 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
   if (phoneActions.length !== 1 || phoneActions[0] !== "Back to output") {
     throw new Error("The phone source pane did not give its only header action to returning to output");
   }
+  if (mark === "both") {
+    await setViewport(tab, 320, 844, true);
+    const fits = await evaluate(tab, `(() => {
+      const marker = document.querySelector('.baseline-source-file .adoption-actions button');
+      if (!marker) return false;
+      const label = document.createRange();
+      label.selectNodeContents(marker);
+      const rows = new Set(Array.from(label.getClientRects(), (rect) => Math.round(rect.top)));
+      return rows.size === 1 && marker.getBoundingClientRect().right <= innerWidth;
+    })()`);
+    if (!fits) throw new Error("The combined source marker did not fit on one line at 320 px");
+  }
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
   if (!await evaluate(tab, `document.activeElement?.getAttribute("aria-label") === "Back to output"`)) {

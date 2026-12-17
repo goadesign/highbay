@@ -7,7 +7,7 @@ import type { BaselineSourceLocation, BaselineTestSourceFile } from "../../types
 const locationNames: Record<BaselineSourceLocation["kind"], string> = {
   reported_failure: "Reported failure",
   test_declaration: "Test declaration",
-  both: "Reported failure and test declaration",
+  both: "Failure and test declaration",
 };
 
 // BaselineTestSourceView shows exactly the files the original check can
