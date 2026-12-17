@@ -1423,7 +1423,16 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await wait(`(${browse})?.dataset.primaryAction === 'true' &&
     !document.querySelector('[data-copy-review-check]')?.dataset.primaryAction`,
     "Build did not make current file review the primary action");
-  await evaluate(tab, `(${browse}).scrollIntoView({ block: 'center' })`);
+  await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+  const reviewLink = `Array.from(document.querySelectorAll('#highbay-needs-you-tray a'))
+    .find(link => link.textContent.includes('Unexpected changes'))`;
+  await wait(`Boolean(${reviewLink})`, "Needs you did not offer the working copy review");
+  await evaluate(tab, `(${reviewLink}).focus(), (${reviewLink}).click()`);
+  const focus = await until(tab, `document.activeElement === (${browse})`);
+  if (focus.timed_out) {
+    const actual = await evaluate(tab, "document.activeElement?.textContent.trim()");
+    throw new Error(`Needs you focused "${actual}" instead of Review current files`);
+  }
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-review");
   await setViewport(tab, 1440, 900);
   await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
