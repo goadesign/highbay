@@ -8058,7 +8058,8 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   }));
   assert.ok(activeServiceHtml.includes('role="tablist"') && activeServiceHtml.includes('role="tabpanel"'),
     "BuildView renders accessible List-Detail tablist and tabpanel");
-  assert.ok(activeServiceHtml.includes("Claude Code · sonnet"), "selected service still identifies its assigned model");
+  assert.equal(activeServiceHtml.includes("Claude Code · sonnet"), false,
+    "selected service shows no model badge at rest; the model stays behind Agents");
   assert.equal(activeServiceHtml.includes("Wiring warehouse stock checks"), false);
   assert.ok(activeServiceHtml.includes('class="ui-link-button"') && activeServiceHtml.includes(">Builder · Catalog</button>"),
     "Builder attribution stays pinned to its slice service key instead of drifting to Builder · Loans");

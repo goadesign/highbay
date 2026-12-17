@@ -120154,7 +120154,7 @@ animate: !offline && !paused && !setupStopped
 if (selectedRow.kind === "service") {
 let service = services.find((item) => "service:".concat(item.id) === selectedRow.key);
 if (service === void 0) return null;
-let role = service.builder, serviceBadgeLabel = service.checked ? "Checked" : service.detail, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), modelBadge = role === void 0 ? void 0 : formatRoleModelBadge(role), blockerText = service.blocker !== void 0 ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, errorDetail = service.blocker?.blocker.kind === "needs_attention" && service.blocker.blocker.reason === "error" && role?.activity?.trim() || void 0, checkedStatusNote = phase === "review_ready" ? "Verification passed." : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.", serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
+let role = service.builder, serviceBadgeLabel = service.checked ? "Checked" : service.detail, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), blockerText = service.blocker !== void 0 ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, errorDetail = service.blocker?.blocker.kind === "needs_attention" && service.blocker.blocker.reason === "error" && role?.activity?.trim() || void 0, checkedStatusNote = phase === "review_ready" ? "Verification passed." : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.", serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
 ...activeFailureAttempt,
 failure_reasons: filterServiceFailureReasons(activeFailureAttempt.failure_reasons, service.id, flowServices)
 } : void 0;
@@ -120169,7 +120169,6 @@ return /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(import_jsx_runtime58.Fragm
 role === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "build-detail-worker", children: [
 /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(RoleAvatar, { role: "builder" }),
 onFocusAgent === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("span", { className: "build-detail-worker-name", children: workerLabel }) : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(LinkButton, { variant: "quiet", onClick: () => onFocusAgent(role), children: workerLabel }),
-modelBadge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("span", { className: "build-detail-model", children: modelBadge }),
 !service.checked && role.availability === "connected" ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("span", { className: "build-detail-model", children: "in your session" }) : null
 ] }),
 service.checked ? /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("p", { className: "build-detail-note", children: [
@@ -120212,7 +120211,7 @@ serviceTitles
 ] });
 }
 if (selectedRow.kind === "tests" && testerStatus !== void 0) {
-let role = testerRole, modelBadge = role === void 0 ? void 0 : formatRoleModelBadge(role), blockerText = testerBlocker !== void 0 ? describeWorkerBlocker(testerBlocker, serviceTitles) : void 0;
+let role = testerRole, blockerText = testerBlocker !== void 0 ? describeWorkerBlocker(testerBlocker, serviceTitles) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(import_jsx_runtime58.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "build-detail-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "build-detail-title", children: [
@@ -120224,7 +120223,6 @@ return /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(import_jsx_runtime58.Fragm
 role === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "build-detail-worker", children: [
 /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(RoleAvatar, { role: "test_writer" }),
 onFocusAgent === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("span", { className: "build-detail-worker-name", children: "Tester" }) : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(LinkButton, { variant: "quiet", onClick: () => onFocusAgent(role), children: "Tester" }),
-modelBadge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("span", { className: "build-detail-model", children: modelBadge }),
 !testerStatus.ready && role.availability === "connected" ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("span", { className: "build-detail-model", children: "in your session" }) : null
 ] }),
 testerStatus.ready ? /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("p", { className: "build-detail-note", children: [
