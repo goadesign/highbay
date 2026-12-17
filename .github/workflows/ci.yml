@@ -216,6 +216,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - uses: ./.github/actions/go-cache
+        id: compiler-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
@@ -229,6 +230,19 @@ jobs:
             go build -tags "$profile" ./... </dev/null
             go vet -tags "$profile" ./... </dev/null
           done
+      - name: Regenerate and compare Incidents modules
+        if: ${{ !cancelled() && steps.compiler-cache.outcome == 'success' }}
+        timeout-minutes: 5
+        # The ordinary product build already compiled Highbay's CLI packages.
+        run: |
+          mkdir -p "$RUNNER_TEMP/gen-bin"
+          go build -o "$RUNNER_TEMP/gen-bin/highbay" ./cmd/highbay </dev/null
+          "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents </dev/null
+          "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents/eval </dev/null
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "Generated Incidents files differ from the committed ones:"
+            git status --porcelain; git diff --stat; exit 1
+          fi
 
   generated:
     name: Linux / generated contracts
@@ -254,11 +268,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/gen-bin"
           go build -o "$RUNNER_TEMP/gen-bin/goa" goa.design/goa/v3/cmd/goa </dev/null
-          go build -o "$RUNNER_TEMP/gen-bin/highbay" ./cmd/highbay </dev/null
           "$RUNNER_TEMP/gen-bin/goa" gen github.com/goadesign/highbay/design </dev/null
           "$RUNNER_TEMP/gen-bin/goa" gen github.com/goadesign/highbay/design/targetprompt -o internal/targetprompt </dev/null
-          "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents </dev/null
-          "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents/eval </dev/null
           if [ -n "$(git status --porcelain)" ]; then
             echo "Generated files differ from the committed ones:"
             git status --porcelain; git diff --stat; exit 1
