@@ -358,7 +358,8 @@ export function RepositoryMigrationPanel({
             <div className="repair-file-group" data-tone="warning">
               <h3>Retired tests and fixtures</h3>
               <p className="repair-copy">
-                This cleanup removes pre-migration tests or fixtures. Review the diff and migration Story verification report before approving.
+                This cleanup removes pre-migration tests or fixtures. The migration Story verification report
+                records the checks that ran after their removal.
               </p>
               <RetiredFileList paths={partitionedRetired.tests} disabled={busy} onOpen={openRetiredSource} />
             </div>
@@ -368,7 +369,7 @@ export function RepositoryMigrationPanel({
             <div className="repair-file-group" data-tone="warning">
               <h3>Retired workflows and docs</h3>
               <p className="repair-copy">
-                This cleanup removes repository workflows or README files. Review the diff to confirm they only cover retired legacy code.
+                The removed workflows and README files should cover only retired legacy code.
               </p>
               <RetiredFileList paths={partitionedRetired.repoFiles} disabled={busy} onOpen={openRetiredSource} />
             </div>
@@ -378,7 +379,7 @@ export function RepositoryMigrationPanel({
             <div className="repair-file-group" data-tone="note">
               <h3>Retired legacy files</h3>
               <p className="repair-copy">
-                Only pre-migration files outside protected Golden Path paths can be removed. Review the list and diff before approving.
+                Only pre-migration files outside protected Golden Path paths can be removed.
               </p>
               <RetiredFileList paths={partitionedRetired.other} disabled={busy} onOpen={openRetiredSource} />
             </div>

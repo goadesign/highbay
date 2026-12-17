@@ -2842,6 +2842,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(unconfirmedCleanupHtml.includes("Retired tests and fixtures"));
   assert.ok(unconfirmedCleanupHtml.includes("Retired workflows and docs"));
   assert.ok(unconfirmedCleanupHtml.includes("Retired legacy files"));
+  assert.match(unconfirmedCleanupHtml, /Review the retired files and diff before applying the cleanup to main\./);
+  assert.equal(Array.from(unconfirmedCleanupHtml.matchAll(/\bReview the (?:retired files|list|diff)\b/g)).length, 1);
+  assert.doesNotMatch(unconfirmedCleanupHtml, /Both Go module tests and the accepted migration Story passed/);
+  assert.match(unconfirmedCleanupHtml, /removes pre-migration tests or fixtures/);
+  assert.match(unconfirmedCleanupHtml, /removed workflows and README files should cover only retired legacy code/);
+  assert.match(unconfirmedCleanupHtml, /Only pre-migration files outside protected Golden Path paths can be removed/);
   for (const file of sensitiveFiles) {
     assert.ok(unconfirmedCleanupHtml.includes(`aria-label="Open ${file}"`), `the listed deletion ${file} can open its saved source`);
   }

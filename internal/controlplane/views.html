@@ -116532,13 +116532,13 @@ case "verifying_story":
 return {
 badgeVariant: "accent",
 badgeLabel: "Verifying migration Story",
-detail: "Module tests passed on commit ".concat(candidateShort ?? "latest", ". Now replaying the accepted migration Story and test suite against the updated project.")
+detail: "Replaying the accepted migration Story and test suite against the updated project."
 };
 case "ready_for_approval":
 return cleanup.approval.type === "available" ? {
 badgeVariant: "success",
 badgeLabel: "Ready to review",
-detail: "Both Go module tests and the accepted migration Story passed. Review the retired files and diff before applying commit ".concat(candidateShort ?? "", " onto ").concat(targetBranch, ".")
+detail: "Review the retired files and diff before applying the cleanup to ".concat(targetBranch, ".")
 } : {
 badgeVariant: "warning",
 badgeLabel: "Cannot approve",
@@ -121873,17 +121873,17 @@ children: "View Story verification report"
 ] }),
 partitionedRetired !== null && partitionedRetired.tests.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("div", { className: "repair-file-group", "data-tone": "warning", children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("h3", { children: "Retired tests and fixtures" }),
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "repair-copy", children: "This cleanup removes pre-migration tests or fixtures. Review the diff and migration Story verification report before approving." }),
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "repair-copy", children: "This cleanup removes pre-migration tests or fixtures. The migration Story verification report records the checks that ran after their removal." }),
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(RetiredFileList, { paths: partitionedRetired.tests, disabled: busy, onOpen: openRetiredSource })
 ] }) : null,
 partitionedRetired !== null && partitionedRetired.repoFiles.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("div", { className: "repair-file-group", "data-tone": "warning", children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("h3", { children: "Retired workflows and docs" }),
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "repair-copy", children: "This cleanup removes repository workflows or README files. Review the diff to confirm they only cover retired legacy code." }),
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "repair-copy", children: "The removed workflows and README files should cover only retired legacy code." }),
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(RetiredFileList, { paths: partitionedRetired.repoFiles, disabled: busy, onOpen: openRetiredSource })
 ] }) : null,
 partitionedRetired !== null && partitionedRetired.other.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("div", { className: "repair-file-group", "data-tone": "note", children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("h3", { children: "Retired legacy files" }),
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "repair-copy", children: "Only pre-migration files outside protected Golden Path paths can be removed. Review the list and diff before approving." }),
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "repair-copy", children: "Only pre-migration files outside protected Golden Path paths can be removed." }),
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(RetiredFileList, { paths: partitionedRetired.other, disabled: busy, onOpen: openRetiredSource })
 ] }) : null
 ] }) : null,
