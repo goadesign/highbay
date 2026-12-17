@@ -247,10 +247,10 @@ export function TestRepairPanel({
             </Button>
           ) : null}
           {startingCheck === undefined ? null : (
-            <LinkButton variant="text" disabled={disabled}
+            <Button variant="secondary" disabled={disabled}
               onClick={() => onOpenBaselineOutput(startingCheck.op_id, "Starting test output")}>
               View starting test output
-            </LinkButton>
+            </Button>
           )}
           {showTopDiscard ? (
             <Button

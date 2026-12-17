@@ -2725,7 +2725,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await captureBriefScreens(tab, input.capture_directory, "adoption-test-failure");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
-  await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] button'))
+  await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] .ui-button[data-variant="secondary"]'))
     .find((b) => b.textContent.trim() === 'Read output from start')?.click(), true`);
   if ((await until(tab, `${log}?.startsWith('Running Go tests')`)).timed_out) {
     throw new Error("Reading from the start did not return to the full original log");
@@ -2928,7 +2928,7 @@ async function runTestRepairScenario(dt, input, facts) {
   await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);
 
   // The repair opens the baseline saved before either of the repair checks.
-  await evaluate(tab, `Array.from(document.querySelectorAll('.repair-card button'))
+  await evaluate(tab, `Array.from(document.querySelectorAll('.repair-card .ui-button[data-variant="secondary"]'))
     .find((b) => b.textContent.trim() === 'View starting test output')?.click(), true`);
   if ((await until(tab, `Boolean(document.querySelector('[data-baseline-output] pre')?.textContent.includes('FAIL: TestTotal') &&
       document.querySelector('[data-baseline-output] .baseline-test-failures')?.textContent.includes('saved output without a failed-test list'))`)).timed_out) {

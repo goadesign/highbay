@@ -41,7 +41,7 @@ export function BaselineTestFailures({ evidence, disabled, onLoad, onRead }: {
         </ul>
       )}
       {page?.next_cursor === undefined && error === null ? null : (
-        <Button variant="ghost" disabled={disabled || loading} onClick={onLoad}>
+        <Button variant="secondary" disabled={disabled || loading} onClick={onLoad}>
           {loading ? "Loading…" : error === null ? "Load more failed tests" : "Try again"}
         </Button>
       )}

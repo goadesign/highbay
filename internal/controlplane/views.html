@@ -117119,7 +117119,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("code", { children: fail
 /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("code", { children: failure2.package })
 ] }, JSON.stringify([failure2.package, failure2.test]));
 }) }),
-page?.next_cursor === void 0 && error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime50.jsx)(Button, { variant: "ghost", disabled: disabled || loading, onClick: onLoad, children: loading ? "Loading\u2026" : error62 === null ? "Load more failed tests" : "Try again" })
+page?.next_cursor === void 0 && error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime50.jsx)(Button, { variant: "secondary", disabled: disabled || loading, onClick: onLoad, children: loading ? "Loading\u2026" : error62 === null ? "Load more failed tests" : "Try again" })
 ] });
 }
 
@@ -117501,7 +117501,7 @@ onReadFailure(cursor), log.current?.focus();
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)("div", { ref: log, role: "region", "aria-label": "Check log", tabIndex: -1, children: [
-output2.fromFailure ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(Button, { variant: "ghost", disabled, onClick: onReadFullOutput, children: "Read output from start" }) }) : null,
+output2.fromFailure ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(Button, { variant: "secondary", disabled, onClick: onReadFullOutput, children: "Read output from start" }) }) : null,
 output2.error !== null ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { className: "workspace-error", role: "alert", children: output2.error }) : null,
 output2.capturedBytes > 0 || output2.droppedBytes > 0 ? /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)("p", { className: "adoption-output-meta", children: [
 "Captured ",
@@ -119246,9 +119246,9 @@ children: "View diff"
 }
 ) : null,
 startingCheck === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(
-LinkButton,
+Button,
 {
-variant: "text",
+variant: "secondary",
 disabled,
 onClick: () => onOpenBaselineOutput(startingCheck.op_id, "Starting test output"),
 children: "View starting test output"

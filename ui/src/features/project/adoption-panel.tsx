@@ -532,7 +532,7 @@ export function BaselineOutputPane({
         <div ref={log} role="region" aria-label="Check log" tabIndex={-1}>
           {output.fromFailure ? (
             <div className="adoption-actions">
-              <Button variant="ghost" disabled={disabled} onClick={onReadFullOutput}>Read output from start</Button>
+              <Button variant="secondary" disabled={disabled} onClick={onReadFullOutput}>Read output from start</Button>
             </div>
           ) : null}
           {output.error !== null ? <p className="workspace-error" role="alert">{output.error}</p> : null}
