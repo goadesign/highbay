@@ -11476,6 +11476,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .service-import-file-list li {
     border-block-start: 1px solid var(--border);
   }
+  .service-import-file-list code {
+    padding: 0;
+    background: transparent;
+    color: inherit;
+  }
   .service-import-file-list .ui-link-button {
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -117527,7 +117532,7 @@ return missing;
 
 var import_react31 = __toESM(require_react());
 
-var import_react30 = __toESM(require_react());
+var import_react30 = __toESM(require_react()), import_react_dom2 = __toESM(require_react_dom());
 var import_jsx_runtime51 = __toESM(require_jsx_runtime());
 function ServiceImportFiles({ opID, commit, summary, disabled, request }) {
 let [list2, setList] = (0, import_react30.useState)({ groups: [], loading: !0, error: null }), [cursor, setCursor] = (0, import_react30.useState)(), [attempt, setAttempt] = (0, import_react30.useState)(0), [open2, setOpen] = (0, import_react30.useState)(null), [fileAttempt, setFileAttempt] = (0, import_react30.useState)(0);
@@ -117580,10 +117585,16 @@ onClick: () => list2.error === null ? setCursor(list2.nextCursor) : setAttempt((
 children: list2.loading ? "Loading\u2026" : list2.error === null ? "Show more files" : "Try again"
 }
 ) }),
-open2 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(DetailPane, { place: "side", title: open2.path, returnTo: "the affected files", onClose: () => setOpen(null), children: /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(ServiceImportFileDetail, { open: open2, onRetry: () => {
+open2 === null ? null : besideTheStage(
+/* @__PURE__ */ (0, import_jsx_runtime51.jsx)(DetailPane, { place: "side", title: open2.path, returnTo: "the affected files", onClose: () => setOpen(null), children: /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(ServiceImportFileDetail, { open: open2, onRetry: () => {
 setOpen({ path: open2.path, error: null }), setFileAttempt((n2) => n2 + 1);
 } }) })
+)
 ] });
+}
+function besideTheStage(pane) {
+let view = typeof document > "u" ? null : document.getElementById("highbay-workspace-view");
+return view === null ? pane : (0, import_react_dom2.createPortal)(pane, view);
 }
 function ServiceImportFileDetail({ open: open2, onRetry }) {
 if (open2.error !== null)
@@ -118368,7 +118379,7 @@ readSupport
 
 var import_react49 = __toESM(require_react());
 
-var import_react33 = __toESM(require_react()), import_react_dom2 = __toESM(require_react_dom());
+var import_react33 = __toESM(require_react()), import_react_dom3 = __toESM(require_react_dom());
 
 var import_react32 = __toESM(require_react());
 var import_jsx_runtime54 = __toESM(require_jsx_runtime()), list = new Intl.ListFormat("en", { type: "conjunction" });
@@ -119568,7 +119579,7 @@ selection.hasDependentChanges ? " You\u2019ll review the requests that depend on
 ] })
 }
 );
-return typeof document > "u" ? dialog : (0, import_react_dom2.createPortal)(dialog, document.body);
+return typeof document > "u" ? dialog : (0, import_react_dom3.createPortal)(dialog, document.body);
 }
 function useCalmNow(active) {
 let [nowMs, setNowMs] = (0, import_react33.useState)(() => Date.now());

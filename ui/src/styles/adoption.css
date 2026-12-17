@@ -412,6 +412,12 @@
   border-block-start: 1px solid var(--border);
 }
 
+.service-import-file-list code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
 .service-import-file-list .ui-link-button {
   min-inline-size: 0;
   max-inline-size: 100%;
