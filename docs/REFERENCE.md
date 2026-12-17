@@ -3080,8 +3080,8 @@ checks all services and clients. It uses the base commit's
 | Service code that | Finding |
 | --- | --- |
 | Belongs to no service of the design and sits outside a `services/<folder>/design/` folder | `no declared service owns this package. Declare its service and location in the design, or move unrelated code out of services/.` |
-| Sits directly in `clients/` | `this Go file sits directly in clients/ without a client package. Use the generated package for an internal call. Put external client code in its declared package.` |
-| Sits in `clients/<pkg>/` for a client without a C4 relationship | `client package "<pkg>" has no call in the architecture model. Declare the call and its transport there.` |
+| Sits directly in `clients/` | `this Go file sits directly in clients/ without a client package. Use the generated package for a declared dependency. Put external client code in its declared package.` |
+| Sits in `clients/<pkg>/` for a client without a C4 relationship | `client package "<pkg>" has no matching dependency in the architecture model. Declare the call or how the service uses a stream or worker pool.` |
 | Adds a client subpackage other than `mocks/` | `clients/<pkg> allows only the client and its mocks subpackage. Move helper packages outside clients/ into this service.` |
 | Adds a Go file other than `mock_gen.go` to `mocks/` | `mocks/ allows only mock_gen.go. Move custom test code to the calling service outside clients/.` |
 | Adds a hand-written Go file to a generated client | `internal client packages contain only generated Go files. Move custom logic into the calling service and regenerate the client.` |

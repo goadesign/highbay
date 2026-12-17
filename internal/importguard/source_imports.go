@@ -326,15 +326,15 @@ func checkServiceSource(modules moduleImports, name string, data []byte, invento
 	}
 	if local == "clients" {
 		return whole(key, RuleLooseClientSource, "this Go file sits directly in clients/ without a client package. "+
-			"Use the generated package for an internal call. Put external client code in its declared package."), nil
+			"Use the generated package for a declared dependency. Put external client code in its declared package."), nil
 	}
 	wiring := false
 	if client, isClient := clientName(local); isClient {
 		clientRoot := "clients/" + client
 		switch {
 		case !slices.Contains(service.Clients, client):
-			return whole(key, RuleUndeclaredClient, fmt.Sprintf("client package %q has no call in the architecture model. "+
-				"Declare the call and its transport there.", client)), nil
+			return whole(key, RuleUndeclaredClient, fmt.Sprintf("client package %q has no matching dependency in the architecture model. "+
+				"Declare the call or how the service uses a stream or worker pool.", client)), nil
 		case local != clientRoot && local != clientRoot+"/mocks":
 			return whole(key, RuleClientLayout, fmt.Sprintf("%s allows only the client and its mocks subpackage. "+
 				"Move helper packages outside clients/ into this service.", clientRoot)), nil

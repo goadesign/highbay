@@ -52,7 +52,7 @@ func TestScanServiceSourcesNamesEachRule(t *testing.T) {
 	remedies := map[SourceRule]string{
 		RuleUnknownService:       "Declare its service and location in the design",
 		RuleLooseClientSource:    "Put external client code in its declared package",
-		RuleUndeclaredClient:     "Declare the call and its transport",
+		RuleUndeclaredClient:     "Declare the call or how the service uses a stream or worker pool",
 		RuleClientLayout:         "Move helper packages outside clients/ into this service",
 		RuleMockLayout:           "Move custom test code to the calling service outside clients/",
 		RuleInternalClientSource: "Move custom logic into the calling service and regenerate the client",

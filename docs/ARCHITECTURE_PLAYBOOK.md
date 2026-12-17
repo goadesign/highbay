@@ -697,7 +697,7 @@ messages and remedies. The guard reports a finding for each of these:
 | --- | --- |
 | A package under `services/`, outside a `services/<folder>/design/` folder, belongs to a service the design does not declare | `no declared service owns this package` |
 | Source sits directly in `services/<a>/clients/` | `this Go file sits directly in clients/ without a client package` |
-| A client package has no C4 relationship | `client package "<pkg>" has no call in the architecture model` |
+| A client package has no C4 relationship | `client package "<pkg>" has no matching dependency in the architecture model` |
 | A declared client package is missing | `declared client package is missing` |
 | A client package has a subpackage other than `mocks/` | `clients/<pkg> allows only the client and its mocks subpackage` |
 | `mocks/` contains a Go file other than `mock_gen.go` | `mocks/ allows only mock_gen.go` |

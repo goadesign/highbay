@@ -148,7 +148,8 @@ func Callback() func() (*embedded, error) { return nil }
 		{Package: "services/intake/clients/correlator", Symbol: "Generic", Message: "exposes generated type example.org/incident/gen/jsonrpc/correlator/client.Reply. Define the client-facing type in this package"},
 		{Package: "services/intake/clients/correlator", File: "services/intake/clients/correlator/leak_gen.go", Message: "imports authored design package example.org/incident/design/shared. Runtime code uses the generated contract"},
 		{Package: "services/intake/clients/undeclared", File: "services/intake/clients/undeclared/client.go",
-			Message: "client package \"undeclared\" has no call in the architecture model. Declare the call and its transport there."},
+			Message: "client package \"undeclared\" has no matching dependency in the architecture model. " +
+				"Declare the call or how the service uses a stream or worker pool."},
 		{Package: "services/intake/cmd/intake", File: "services/intake/cmd/intake/leak.go", Message: "imports authored design package example.org/incident/diagram/model. Runtime code uses the generated contract"},
 	}, findings)
 	for _, name := range []string{"go.mod", "go.sum", "services/intake/service.go"} {
@@ -636,7 +637,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, err)
 	require.Len(t, dotFindings, 3)
 	for _, f := range dotFindings {
-		assert.Contains(t, f.Message, "ignored source")
+		assert.Contains(t, f.Message, "from a fixture or ignored directory")
 	}
 
 	// Rejected symlink categories inside compatRoot.
