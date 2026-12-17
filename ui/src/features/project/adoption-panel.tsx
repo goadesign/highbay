@@ -532,10 +532,11 @@ export function BaselineOutputPane({
     <div data-baseline-output>
       <DetailPane
         place={expanded ? "sheet" : "side"}
-        title={output.title}
-        returnTo="your tests"
+        title={showingSource ? "Starting test source" : output.title}
+        returnTo={showingSource ? "output" : "your tests"}
         onExpand={expanded ? undefined : () => setExpanded(true)}
         onClose={onClose}
+        back={showingSource ? { onClick: onReturnToOutput, ref: back } : undefined}
         bodyRef={body}
       >
         {expanded ? (
@@ -544,7 +545,7 @@ export function BaselineOutputPane({
           </div>
         ) : null}
         {output.source === undefined ? null : (
-          <BaselineTestSourceView source={output.source} backRef={back} onBack={onReturnToOutput}
+          <BaselineTestSourceView source={output.source}
             onRetry={() => { if (output.source !== undefined) onViewSource(output.source); }} />
         )}
         <div hidden={showingSource}>

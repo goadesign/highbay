@@ -6198,8 +6198,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-left: 0;
   }
   @media (width > 600px) {
-    .dp[data-place=side] .dp-back,
-    .dp[data-place=overlay] .dp-back,
+    .dp[data-place=side]:not([data-has-parent]) .dp-back,
+    .dp[data-place=overlay]:not([data-has-parent]) .dp-back,
     .dp[data-place=rail] .dp-close,
     .dp[data-place=sheet] .dp-close {
       display: none;
@@ -6457,7 +6457,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .dp[data-place=overlay] {
       position: fixed;
     }
-    .dp .dp-close {
+    .dp .dp-close,
+    .dp .dp-expand {
       display: none;
     }
     .dp .dp-head {
@@ -92065,7 +92066,7 @@ step.key
 
 var import_react23 = __toESM(require_react());
 var import_jsx_runtime41 = __toESM(require_jsx_runtime());
-function DetailPane({ place, title, returnTo, sub, onExpand, onClose, bodyRef, children }) {
+function DetailPane({ place, title, returnTo, sub, onExpand, onClose, back, bodyRef, children }) {
 let asideRef = (0, import_react23.useRef)(null), headingRef = (0, import_react23.useRef)(null), openerRef = (0, import_react23.useRef)(null), onCloseRef = (0, import_react23.useRef)(onClose);
 onCloseRef.current = onClose;
 let headingID2 = "dp-h-" + import_react23.default.useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -92114,6 +92115,7 @@ ref: asideRef,
 className: "dp",
 "data-place": place,
 "data-detail-pane": "",
+"data-has-parent": back === void 0 ? void 0 : !0,
 "aria-labelledby": headingID2,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("header", { className: "dp-head", children: [
@@ -92123,7 +92125,8 @@ children: [
 type: "button",
 className: "dp-back",
 "aria-label": "Back to " + returnTo,
-onClick: () => onClose(),
+ref: back?.ref,
+onClick: () => (back?.onClick ?? onClose)(),
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
 "svg",
@@ -118053,9 +118056,8 @@ reported_failure: "Reported failure",
 test_declaration: "Test declaration",
 both: "Reported failure and test declaration"
 };
-function BaselineTestSourceView({ source, backRef, onBack, onRetry }) {
+function BaselineTestSourceView({ source, onRetry }) {
 return /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { className: "baseline-source", children: [
-/* @__PURE__ */ (0, import_jsx_runtime52.jsx)(LinkButton, { variant: "text", ref: backRef, onClick: onBack, children: "\u2190 Back to output" }),
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("code", { children: source.test }) }),
 source.state === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { role: "status", children: "Loading source from the starting commit\u2026" }) : null,
 source.state === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { children: [
@@ -118603,10 +118605,11 @@ body.current.scrollTop = scrollTop, opener.focus({ preventScroll: !0 }), outputP
 DetailPane,
 {
 place: expanded ? "sheet" : "side",
-title: output2.title,
-returnTo: "your tests",
+title: showingSource ? "Starting test source" : output2.title,
+returnTo: showingSource ? "output" : "your tests",
 onExpand: expanded ? void 0 : () => setExpanded(!0),
 onClose,
+back: showingSource ? { onClick: onReturnToOutput, ref: back } : void 0,
 bodyRef: body,
 children: [
 expanded ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(Button, { variant: "ghost", onClick: () => setExpanded(!1), children: "Collapse" }) }) : null,
@@ -118614,8 +118617,6 @@ output2.source === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime54.jsx)
 BaselineTestSourceView,
 {
 source: output2.source,
-backRef: back,
-onBack: onReturnToOutput,
 onRetry: () => {
 output2.source !== void 0 && onViewSource(output2.source);
 }

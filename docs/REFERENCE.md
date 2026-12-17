@@ -1343,18 +1343,15 @@ chronological log.
 
 Checks that record this evidence save the text from Go's JSON output events.
 The log includes passing tests' output as well as failures and package
-summaries. Older checks can still have readable output without named failures
-or full paths.
-Discover and the repair worker both read the saved log with
-`read_check_output`. In Discover, select a failed test to skip to its saved
-output.
+summaries. Discover and the repair worker both read it with `read_check_output`.
 
 `capture` reports whether the named evidence is complete, partial, or
 unavailable. A package may fail to build without any named test failures.
 An older check can still have readable output even when it saved no names.
 Use its original check ID to read the whole available log. Reading the
-evidence never starts another check. A different or inaccessible check
-returns `not_found`. An invalid continuation returns `unprocessable`.
+evidence never starts another check. An unknown check returns `not_found`,
+a caller outside the project owner session gets `forbidden`, and an invalid
+continuation returns `unprocessable`.
 
 #### `get_baseline_test_source`
 

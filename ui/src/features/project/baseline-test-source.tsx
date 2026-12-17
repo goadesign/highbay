@@ -11,16 +11,13 @@ const locationNames: Record<BaselineSourceLocation["kind"], string> = {
 };
 
 // BaselineTestSourceView shows exactly the files the original check can
-// identify. The back action returns the reader to the existing output.
-export function BaselineTestSourceView({ source, backRef, onBack, onRetry }: {
+// identify.
+export function BaselineTestSourceView({ source, onRetry }: {
   source: BaselineSourceRead;
-  backRef: React.Ref<HTMLButtonElement>;
-  onBack: () => void;
   onRetry: () => void;
 }) {
   return (
     <div className="baseline-source">
-      <LinkButton variant="text" ref={backRef} onClick={onBack}>← Back to output</LinkButton>
       <h3><code>{source.test}</code></h3>
       {source.state === "loading" ? <p role="status">Loading source from the starting commit…</p> : null}
       {source.state === "unavailable" ? (

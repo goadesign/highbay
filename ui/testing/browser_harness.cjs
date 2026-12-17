@@ -2591,10 +2591,6 @@ async function checkFirstManagedTurnRecovery(tab, input) {
   await setViewport(tab, 1440, 900);
 }
 
-// runRepositoryAdoptionScenario drives Discover on an existing Go repository
-// with two main packages through Radix service selection, standalone baseline
-// failure + output inspection, scoped request submission, commit-change
-// re-start, automatic server-side Architect notification, and Architect read.
 // Verify the source drill-down uses the same pane and restores the exact log
 // and opener instead of reopening the check from the beginning.
 async function checkStartingTestSource(tab, input, { test, pkg, path, expected, line, mark, capture }) {
@@ -2621,23 +2617,32 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
     return document.querySelectorAll('[data-baseline-output] [data-detail-pane]').length === 1 &&
       source?.getAttribute("aria-label") === ${JSON.stringify(path)} &&
       marked?.textContent.includes(${JSON.stringify(expected)}) &&
-      document.activeElement?.textContent.includes("Back to output");
+      document.activeElement?.getAttribute("aria-label") === "Back to output";
   })()`);
   if (shown.timed_out) {
     throw new Error("The pane did not show the expected starting source and marked line: " +
       await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
   }
   await captureBriefScreens(tab, input.capture_directory, capture);
+  await setViewport(tab, 390, 844);
+  const phoneActions = await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] .dp-head button'))
+    .filter((b) => b.offsetWidth > 0).map((b) => b.getAttribute("aria-label") || b.textContent.trim())`);
+  if (phoneActions.length !== 1 || phoneActions[0] !== "Back to output") {
+    throw new Error("The phone source pane did not give its only header action to returning to output");
+  }
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
-  await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] .baseline-source button'))
-    .find((b) => b.textContent.includes("Back to output"))?.click(), true`);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
   const returned = await until(tab, `Boolean(document.activeElement === (${button}) &&
     ${output}.textContent === ${JSON.stringify(before.output)} &&
     ${output}.scrollTop === ${before.inner} && ${body}.scrollTop === ${before.outer})`);
   if (returned.timed_out) throw new Error("Back did not restore the original focus, output and reading position");
 }
 
+// runRepositoryAdoptionScenario drives Discover on an existing Go repository
+// with two main packages through Radix service selection, baseline evidence,
+// scoped request submission, commit-change re-start, and Architect read.
 async function runRepositoryAdoptionScenario(dt, input, facts) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
