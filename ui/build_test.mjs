@@ -3026,8 +3026,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(reviewHtml, /Add refund alerts/);
   assert.match(reviewHtml, /services\/orders\/service.go/);
   assert.match(reviewHtml, /View all 2 exceptions/);
-  assert.match(reviewHtml, /Migrate boundaries first/);
-  assert.match(reviewHtml, /Leave existing as is and start design/);
+  assert.match(reviewHtml, /Fix imports first/);
+  assert.match(reviewHtml, /Keep and start design/);
   assert.doesNotMatch(reviewHtml, />Start designing<|>Start migration<|Adopt with my request/);
   // A file no service owns leaves only Leave as is, names the file and says
   // what makes a migration possible.
@@ -3037,8 +3037,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       migration: { type: "unowned_files", value: { count: 3, file: "services/stray/helper.go" } },
     } },
   }));
-  assert.doesNotMatch(unownedHtml, /Migrate boundaries first/);
-  assert.match(unownedHtml, /Leave existing as is and start design/);
+  assert.doesNotMatch(unownedHtml, /Fix imports first/);
+  assert.match(unownedHtml, /Keep and start design/);
   assert.match(unownedHtml, /3 Go files are outside every service in your design, so a migration can&#x27;t fix them/);
   assert.match(unownedHtml, /Choose how to handle the existing service boundaries/);
   assert.match(unownedHtml, /move each one into a service or delete it, commit your changes,[\s\S]*Check commit/);
@@ -3211,8 +3211,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(heldHtml, /Give every Go file a service before migrating/);
   assert.doesNotMatch(heldHtml, /Migrate to Golden Path first/);
   assert.match(heldHtml, /Your request is saved\.[\s\S]*Service boundary exceptions/);
-  assert.doesNotMatch(heldHtml, /Migrate boundaries first|Restart migration|Start migration/);
-  assert.match(heldHtml, /Leave existing as is and start design/);
+  assert.doesNotMatch(heldHtml, /Fix imports first|Restart migration|Start migration/);
+  assert.match(heldHtml, /Keep and start design/);
   assert.match(heldHtml, /One Go file is outside every service in your design, so a migration can&#x27;t fix it\. To migrate instead, move it into a service or delete it/);
   assert.match(heldHtml, /Go files outside a declared service[\s\S]*services\/stray\/helper\.go/);
   heldElement.props.importReview.props.onChoose("leave_as_is");

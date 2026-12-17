@@ -4984,8 +4984,8 @@ diff** reads commit-bound diff pages via
 `review_service_imports`, **Service boundary exceptions** opens the recorded
 list and logs with **View 1 exception** / **View all _N_ exceptions** via
 [`read_check_output`](#read_check_output) and submits the owner's explicit
-choice with **Migrate boundaries first** (`strategy: "migrate_first"`) or
-**Leave existing as is and start design** (`strategy: "leave_as_is"`) via
+choice with **Fix imports first** (`strategy: "migrate_first"`) or
+**Keep and start design** (`strategy: "leave_as_is"`) via
 [`start_repository_brief`](#start_repository_brief) or
 [`start_saved_repository_brief`](#start_saved_repository_brief). When adopting
 an off-path Go module with **Migrate first**, **Start migration** saves the

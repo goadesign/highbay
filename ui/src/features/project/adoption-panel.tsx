@@ -322,21 +322,26 @@ export function ServiceBoundaryReview({
         <a className="adoption-policies" href="https://github.com/goadesign/highbay/blob/main/docs/POLICIES.md#service-imports-and-clients"
           target="_blank" rel="noopener noreferrer">See which policies Highbay enforces</a>
       </div>
-      <div className="adoption-actions">
-        {unowned === undefined ? (
-          <Button variant="primary" disabled={disabled} onClick={() => onChoose("migrate_first")}>
-            Migrate boundaries first
+      <div className="adoption-boundary-outcomes">
+        <div className="adoption-boundary-outcome">
+          <Button variant="primary" disabled={disabled} onClick={() => onChoose("leave_as_is")}>
+            Keep and start design
           </Button>
+          <p>
+            Design your request now. Only {total === 1 ? "this existing exception" : `these ${total} existing exceptions`} may
+            stay.
+          </p>
+        </div>
+        {unowned === undefined ? (
+          <div className="adoption-boundary-outcome">
+            <Button variant="secondary" disabled={disabled} onClick={() => onChoose("migrate_first")}>
+              Fix imports first
+            </Button>
+            <p>Highbay opens a separate migration change for your review. Your request waits until it merges.</p>
+          </div>
         ) : null}
-        <Button variant={unowned === undefined ? "secondary" : "primary"} disabled={disabled} onClick={() => onChoose("leave_as_is")}>
-          Leave existing as is and start design
-        </Button>
       </div>
-      {unowned === undefined ? (
-        <p className="adoption-baseline-copy">
-          Migrating first keeps your request queued while Highbay opens a separate migration change for your review.
-        </p>
-      ) : (
+      {unowned === undefined ? null : (
         <p className="adoption-baseline-copy">
           {unowned.count === 1 ? "One Go file is" : `${unowned.count} Go files are`} outside every service in your
           design, so a migration can&apos;t fix {unowned.count === 1 ? "it" : "them"}. To migrate instead,

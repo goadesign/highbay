@@ -453,3 +453,27 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+
+/* The two decisions on existing service boundary exceptions, each with its effect. */
+.adoption-boundary-outcomes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--s2);
+}
+
+.adoption-boundary-outcome {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.adoption-boundary-outcome p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
