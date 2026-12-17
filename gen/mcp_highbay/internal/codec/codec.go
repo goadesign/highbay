@@ -3260,6 +3260,39 @@ func ValidateBeginChangeResultModuleFloorBlockTransport(value *BeginChangeResult
 	return err
 }
 
+// BeginChangeResultOutsideServiceDesignPackagesTransport stores JSON fields until they have been validated.
+type BeginChangeResultOutsideServiceDesignPackagesTransport struct {
+	// Number of package directories the inspection found.
+	Count *int `json:"count"`
+	// First directory in path order, relative to the Go module. A dot denotes the
+	// module root.
+	ExampleDir *string `json:"example_dir"`
+}
+
+// ValidateBeginChangeResultOutsideServiceDesignPackagesTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultOutsideServiceDesignPackagesTransport(value *BeginChangeResultOutsideServiceDesignPackagesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if value.ExampleDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_dir", "body"))
+	}
+	if value.Count != nil {
+		if *value.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *value.Count, 1, true))
+		}
+	}
+	if value.ExampleDir != nil {
+		if utf8.RuneCountInString(*value.ExampleDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_dir", *value.ExampleDir, utf8.RuneCountInString(*value.ExampleDir), 1, true))
+		}
+	}
+	return err
+}
+
 // BeginChangeResultRepositoryCommitTransport stores JSON fields until they have been validated.
 type BeginChangeResultRepositoryCommitTransport string
 
@@ -3328,6 +3361,9 @@ type BeginChangeResultRepositoryInspectionTransport struct {
 	MainPackages []string `json:"main_packages"`
 	// Observed findings that affect the next step, in inspection order.
 	Findings []*BeginChangeResultRepositoryFindingTransport `json:"findings"`
+	// Observed service design packages outside the service layout, when a complete
+	// inspection finds any.
+	OutsideServiceDesignPackages *BeginChangeResultOutsideServiceDesignPackagesTransport `json:"outside_service_design_packages,omitempty"`
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *BeginChangeResultDependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
@@ -3371,6 +3407,11 @@ func ValidateBeginChangeResultRepositoryInspectionTransport(value *BeginChangeRe
 			if err2 := ValidateBeginChangeResultRepositoryFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.OutsideServiceDesignPackages != nil {
+		if err2 := ValidateBeginChangeResultOutsideServiceDesignPackagesTransport(value.OutsideServiceDesignPackages); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.DependencyFloorBlock != nil {
@@ -3944,6 +3985,39 @@ func ValidateBeginMigrationChangeResultModuleFloorBlockTransport(value *BeginMig
 	return err
 }
 
+// BeginMigrationChangeResultOutsideServiceDesignPackagesTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultOutsideServiceDesignPackagesTransport struct {
+	// Number of package directories the inspection found.
+	Count *int `json:"count"`
+	// First directory in path order, relative to the Go module. A dot denotes the
+	// module root.
+	ExampleDir *string `json:"example_dir"`
+}
+
+// ValidateBeginMigrationChangeResultOutsideServiceDesignPackagesTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultOutsideServiceDesignPackagesTransport(value *BeginMigrationChangeResultOutsideServiceDesignPackagesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if value.ExampleDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_dir", "body"))
+	}
+	if value.Count != nil {
+		if *value.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *value.Count, 1, true))
+		}
+	}
+	if value.ExampleDir != nil {
+		if utf8.RuneCountInString(*value.ExampleDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_dir", *value.ExampleDir, utf8.RuneCountInString(*value.ExampleDir), 1, true))
+		}
+	}
+	return err
+}
+
 // BeginMigrationChangeResultRepositoryCommitTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultRepositoryCommitTransport string
 
@@ -4012,6 +4086,9 @@ type BeginMigrationChangeResultRepositoryInspectionTransport struct {
 	MainPackages []string `json:"main_packages"`
 	// Observed findings that affect the next step, in inspection order.
 	Findings []*BeginMigrationChangeResultRepositoryFindingTransport `json:"findings"`
+	// Observed service design packages outside the service layout, when a complete
+	// inspection finds any.
+	OutsideServiceDesignPackages *BeginMigrationChangeResultOutsideServiceDesignPackagesTransport `json:"outside_service_design_packages,omitempty"`
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *BeginMigrationChangeResultDependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
@@ -4055,6 +4132,11 @@ func ValidateBeginMigrationChangeResultRepositoryInspectionTransport(value *Begi
 			if err2 := ValidateBeginMigrationChangeResultRepositoryFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.OutsideServiceDesignPackages != nil {
+		if err2 := ValidateBeginMigrationChangeResultOutsideServiceDesignPackagesTransport(value.OutsideServiceDesignPackages); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.DependencyFloorBlock != nil {
@@ -10821,6 +10903,39 @@ func ValidateGetBriefResultNewServiceTransport(value *GetBriefResultNewServiceTr
 	return err
 }
 
+// GetBriefResultOutsideServiceDesignPackagesTransport stores JSON fields until they have been validated.
+type GetBriefResultOutsideServiceDesignPackagesTransport struct {
+	// Number of package directories the inspection found.
+	Count *int `json:"count"`
+	// First directory in path order, relative to the Go module. A dot denotes the
+	// module root.
+	ExampleDir *string `json:"example_dir"`
+}
+
+// ValidateGetBriefResultOutsideServiceDesignPackagesTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultOutsideServiceDesignPackagesTransport(value *GetBriefResultOutsideServiceDesignPackagesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if value.ExampleDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_dir", "body"))
+	}
+	if value.Count != nil {
+		if *value.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *value.Count, 1, true))
+		}
+	}
+	if value.ExampleDir != nil {
+		if utf8.RuneCountInString(*value.ExampleDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_dir", *value.ExampleDir, utf8.RuneCountInString(*value.ExampleDir), 1, true))
+		}
+	}
+	return err
+}
+
 // GetBriefResultRepositoryCommitTransport stores JSON fields until they have been validated.
 type GetBriefResultRepositoryCommitTransport string
 
@@ -11004,6 +11119,9 @@ type GetBriefResultRepositoryInspectionTransport struct {
 	MainPackages []string `json:"main_packages"`
 	// Observed findings that affect the next step, in inspection order.
 	Findings []*GetBriefResultRepositoryFindingTransport `json:"findings"`
+	// Observed service design packages outside the service layout, when a complete
+	// inspection finds any.
+	OutsideServiceDesignPackages *GetBriefResultOutsideServiceDesignPackagesTransport `json:"outside_service_design_packages,omitempty"`
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *GetBriefResultDependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
@@ -11047,6 +11165,11 @@ func ValidateGetBriefResultRepositoryInspectionTransport(value *GetBriefResultRe
 			if err2 := ValidateGetBriefResultRepositoryFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.OutsideServiceDesignPackages != nil {
+		if err2 := ValidateGetBriefResultOutsideServiceDesignPackagesTransport(value.OutsideServiceDesignPackages); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.DependencyFloorBlock != nil {
@@ -70167,6 +70290,33 @@ func encodeOriginalBriefToSubmitDesignReviewResultOriginalBriefTransport3(v *hig
 	return res
 }
 
+func encodeOutsideServiceDesignPackagesToBeginChangeResultOutsideServiceDesignPackagesTransport(v *highbay.OutsideServiceDesignPackages) *BeginChangeResultOutsideServiceDesignPackagesTransport {
+	res := &BeginChangeResultOutsideServiceDesignPackagesTransport{
+		Count:      &v.Count,
+		ExampleDir: &v.ExampleDir,
+	}
+
+	return res
+}
+
+func encodeOutsideServiceDesignPackagesToBeginMigrationChangeResultOutsideServiceDesignPackagesTransport(v *highbay.OutsideServiceDesignPackages) *BeginMigrationChangeResultOutsideServiceDesignPackagesTransport {
+	res := &BeginMigrationChangeResultOutsideServiceDesignPackagesTransport{
+		Count:      &v.Count,
+		ExampleDir: &v.ExampleDir,
+	}
+
+	return res
+}
+
+func encodeOutsideServiceDesignPackagesToGetBriefResultOutsideServiceDesignPackagesTransport(v *highbay.OutsideServiceDesignPackages) *GetBriefResultOutsideServiceDesignPackagesTransport {
+	res := &GetBriefResultOutsideServiceDesignPackagesTransport{
+		Count:      &v.Count,
+		ExampleDir: &v.ExampleDir,
+	}
+
+	return res
+}
+
 func encodePersonQuestionAnswerToAskPersonResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *AskPersonResultPersonQuestionAnswerTransport {
 	res := &AskPersonResultPersonQuestionAnswerTransport{
 		QuestionID: &v.QuestionID,
@@ -73674,6 +73824,9 @@ func encodeRepositoryInspectionToBeginChangeResultRepositoryInspectionTransport(
 		}
 		res.Findings[i] = encodeRepositoryFindingToBeginChangeResultRepositoryFindingTransport(val)
 	}
+	if v.OutsideServiceDesignPackages != nil {
+		res.OutsideServiceDesignPackages = encodeOutsideServiceDesignPackagesToBeginChangeResultOutsideServiceDesignPackagesTransport(v.OutsideServiceDesignPackages)
+	}
 	if v.DependencyFloorBlock != nil {
 		res.DependencyFloorBlock = encodeDependencyFloorBlockToBeginChangeResultDependencyFloorBlockTransport(v.DependencyFloorBlock)
 	}
@@ -73704,6 +73857,9 @@ func encodeRepositoryInspectionToBeginMigrationChangeResultRepositoryInspectionT
 		}
 		res.Findings[i] = encodeRepositoryFindingToBeginMigrationChangeResultRepositoryFindingTransport(val)
 	}
+	if v.OutsideServiceDesignPackages != nil {
+		res.OutsideServiceDesignPackages = encodeOutsideServiceDesignPackagesToBeginMigrationChangeResultOutsideServiceDesignPackagesTransport(v.OutsideServiceDesignPackages)
+	}
 	if v.DependencyFloorBlock != nil {
 		res.DependencyFloorBlock = encodeDependencyFloorBlockToBeginMigrationChangeResultDependencyFloorBlockTransport(v.DependencyFloorBlock)
 	}
@@ -73733,6 +73889,9 @@ func encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v *
 			continue
 		}
 		res.Findings[i] = encodeRepositoryFindingToGetBriefResultRepositoryFindingTransport(val)
+	}
+	if v.OutsideServiceDesignPackages != nil {
+		res.OutsideServiceDesignPackages = encodeOutsideServiceDesignPackagesToGetBriefResultOutsideServiceDesignPackagesTransport(v.OutsideServiceDesignPackages)
 	}
 	if v.DependencyFloorBlock != nil {
 		res.DependencyFloorBlock = encodeDependencyFloorBlockToGetBriefResultDependencyFloorBlockTransport(v.DependencyFloorBlock)

@@ -11224,6 +11224,49 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
     font-size: 13.5px;
   }
+  .adoption-service-head code {
+    display: inline-block;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  .adoption-strategy-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: var(--s2);
+  }
+  .adoption-strategy-options .ui-button {
+    display: grid;
+    align-content: start;
+    gap: var(--s1);
+    padding: var(--s3);
+    white-space: normal;
+    text-align: start;
+  }
+  .adoption-strategy-options .ui-button span {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .adoption-strategy-options .ui-button strong {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s1);
+  }
+  .adoption-strategy-options .ui-button strong:before {
+    content: "";
+    flex: none;
+    inline-size: .8em;
+    block-size: .8em;
+    box-sizing: border-box;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+  }
+  .adoption-strategy-options .ui-button[aria-pressed=true] strong:before {
+    border-width: .4em;
+  }
+  .adoption-strategy-options .ui-button[aria-pressed=true] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
   .adoption-service-picker {
     display: grid;
     gap: var(--s1);
@@ -105579,6 +105622,23 @@ type: "string"
 },
 additionalProperties: !1
 },
+OutsideServiceDesignPackages: {
+type: "object",
+required: [
+"count",
+"example_dir"
+],
+properties: {
+count: {
+type: "integer",
+minimum: 1
+},
+example_dir: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
 PersonQuestionRequest: {
 type: "object",
 required: [
@@ -106561,6 +106621,9 @@ type: "string"
 },
 module_path: {
 type: "string"
+},
+outside_service_design_packages: {
+$ref: "#/$defs/OutsideServiceDesignPackages"
 },
 source: {
 type: "string",
@@ -117441,41 +117504,61 @@ onValueChange: (packageDir) => onChange({ type: "existing", value: { package_dir
 ] });
 }
 function StrategyChoiceSection({
+outsideServiceDesignPackages,
 value,
 disabled,
 embedded = !1,
 onChange
 }) {
-let selected = resolveStrategySelection(value);
-return /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "adoption-service", "data-embedded": embedded || void 0, role: "region", "aria-label": "Adoption approach", children: [
+let choiceID = (0, import_react29.useId)(), selected = resolveStrategySelection(value);
+return /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "adoption-service", "data-embedded": embedded || void 0, role: "group", "aria-labelledby": choiceID, children: [
 /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "adoption-service-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime50.jsx)("strong", { children: "How should Highbay adopt this repository?" }),
-/* @__PURE__ */ (0, import_jsx_runtime50.jsx)("p", { children: selected === "migrate_first" ? "Highbay keeps this request queued, migrates the existing behavior to the Golden Path first, and lets you review optional legacy cleanup before starting." : "Highbay adapts this module onto the Golden Path while designing your request." })
+/* @__PURE__ */ (0, import_jsx_runtime50.jsx)("strong", { id: choiceID, children: "Where should Highbay start?" }),
+outsideServiceDesignPackages === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("p", { children: [
+outsideServiceDesignPackages.count === 1 ? "Your Goa service design is in " : "Highbay found Goa service designs in ".concat(outsideServiceDesignPackages.count, " folders outside the service layout, including "),
+outsideServiceDesignPackages.example_dir === "." ? "the module root" : /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("code", { children: [
+outsideServiceDesignPackages.example_dir,
+"/"
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime50.jsx)(
-PillSwitch,
+".",
+" ",
+"Highbay looks for each service design in ",
+/* @__PURE__ */ (0, import_jsx_runtime50.jsx)("code", { children: "services/<service>/design/" }),
+"."
+] })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "adoption-strategy-options", children: [
+/* @__PURE__ */ (0, import_jsx_runtime50.jsxs)(
+Button,
 {
-label: "Adoption approach",
-options: [
+variant: "secondary",
+"aria-pressed": selected === "adopt_with_request",
+disabled,
+"aria-labelledby": "".concat(choiceID, "-design"),
+"aria-describedby": "".concat(choiceID, "-design-effect"),
+onClick: () => onChange("adopt_with_request"),
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime50.jsx)("strong", { id: "".concat(choiceID, "-design"), children: "Design my change" }),
+/* @__PURE__ */ (0, import_jsx_runtime50.jsx)("span", { id: "".concat(choiceID, "-design-effect"), children: "Review your feature and any repository changes it needs together." })
+]
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime50.jsxs)(
+Button,
 {
-key: "adopt_with_request",
-label: "Adopt with my request",
-selected: selected === "adopt_with_request",
-onSelect: () => {
-disabled || onChange("adopt_with_request");
-}
-},
-{
-key: "migrate_first",
-label: "Migrate first",
-selected: selected === "migrate_first",
-onSelect: () => {
-disabled || onChange("migrate_first");
-}
-}
+variant: "secondary",
+"aria-pressed": selected === "migrate_first",
+disabled,
+"aria-labelledby": "".concat(choiceID, "-migration"),
+"aria-describedby": "".concat(choiceID, "-migration-effect"),
+onClick: () => onChange("migrate_first"),
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime50.jsx)("strong", { id: "".concat(choiceID, "-migration"), children: "Plan a separate migration first" }),
+/* @__PURE__ */ (0, import_jsx_runtime50.jsx)("span", { id: "".concat(choiceID, "-migration-effect"), children: "Review a migration that preserves existing behavior. Your request waits until it\u2019s merged." })
 ]
 }
 )
+] })
 ] });
 }
 function BaselineOutputPane({ output: output2, disabled, onClose, onLoadMore }) {
@@ -117641,6 +117724,7 @@ onChoose: (strategy) => void submitDraft(adoption, strategy)
 strategySelector: showStrategyChoice ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
 StrategyChoiceSection,
 {
+outsideServiceDesignPackages: adoption?.repository.outside_service_design_packages,
 value: state.draft.strategy,
 disabled: disabled || saving || state.draft.attempted,
 onChange: (strategy) => editDraft({ ...state.draft, strategy })
@@ -124249,7 +124333,7 @@ delivery !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { cl
 "Commit ",
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("code", { children: shortCommit(delivery.commit) })
 ] }),
-delivery.strategy === "migrate_first" ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("span", { children: "Migrate first" }) : null,
+delivery.strategy === "migrate_first" ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("span", { children: "Separate migration first" }) : null,
 kept === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("span", { children: [
 kept,
 " boundary ",
@@ -127181,6 +127265,7 @@ onChoose: (strategy) => onStartSavedBrief(changeID, review.baseline.commit, reso
 savedStrategySelector: showSavedStrategy ? /* @__PURE__ */ (0, import_jsx_runtime83.jsx)(
 StrategyChoiceSection,
 {
+outsideServiceDesignPackages: workspaceAdoption?.repository.outside_service_design_packages,
 value: chosenSavedStrategy,
 disabled: disabled || startingSavedBrief,
 embedded: !0,

@@ -16956,6 +16956,9 @@ func marshalHighbayRepositoryInspectionToRepositoryInspectionResponseBody(v *hig
 	} else {
 		res.Findings = []*RepositoryFindingResponseBody{}
 	}
+	if v.OutsideServiceDesignPackages != nil {
+		res.OutsideServiceDesignPackages = marshalHighbayOutsideServiceDesignPackagesToOutsideServiceDesignPackagesResponseBody(v.OutsideServiceDesignPackages)
+	}
 	if v.DependencyFloorBlock != nil {
 		res.DependencyFloorBlock = marshalHighbayDependencyFloorBlockToDependencyFloorBlockResponseBody(v.DependencyFloorBlock)
 	}
@@ -16972,6 +16975,18 @@ func marshalHighbayRepositoryFindingToRepositoryFindingResponseBody(v *highbay.R
 		Severity: v.Severity,
 		Title:    v.Title,
 		Detail:   v.Detail,
+	}
+
+	return res
+}
+
+// marshalHighbayOutsideServiceDesignPackagesToOutsideServiceDesignPackagesResponseBody
+// builds a value of type *OutsideServiceDesignPackagesResponseBody from a
+// value of type *highbay.OutsideServiceDesignPackages.
+func marshalHighbayOutsideServiceDesignPackagesToOutsideServiceDesignPackagesResponseBody(v *highbay.OutsideServiceDesignPackages) *OutsideServiceDesignPackagesResponseBody {
+	res := &OutsideServiceDesignPackagesResponseBody{
+		Count:      v.Count,
+		ExampleDir: v.ExampleDir,
 	}
 
 	return res

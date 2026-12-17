@@ -3133,6 +3133,14 @@ type (
 		// Where the original request for this change lives.
 		Origin OriginalBriefOrigin
 	}
+	// OutsideServiceDesignPackages is a nested type used by the generated JSON contract.
+	OutsideServiceDesignPackages = struct {
+		// Number of package directories the inspection found.
+		Count int
+		// First directory in path order, relative to the Go module. A dot denotes the
+		// module root.
+		ExampleDir string
+	}
 	// PersonQuestionAnswer is a nested type used by the generated JSON contract.
 	PersonQuestionAnswer = struct {
 		// Saved person question this answer settles.
@@ -3550,6 +3558,9 @@ type (
 		MainPackages []string
 		// Observed findings that affect the next step, in inspection order.
 		Findings []*RepositoryFinding
+		// Observed service design packages outside the service layout, when a complete
+		// inspection finds any.
+		OutsideServiceDesignPackages *OutsideServiceDesignPackages
 		// Selected versions that block design evaluation, when a committed Go module
 		// has them.
 		DependencyFloorBlock *DependencyFloorBlock

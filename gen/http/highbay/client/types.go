@@ -14505,6 +14505,9 @@ type RepositoryInspectionResponseBody struct {
 	MainPackages []string `form:"main_packages,omitempty" json:"main_packages,omitempty" xml:"main_packages,omitempty"`
 	// Observed findings that affect the next step, in inspection order.
 	Findings []*RepositoryFindingResponseBody `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
+	// Observed service design packages outside the service layout, when a complete
+	// inspection finds any.
+	OutsideServiceDesignPackages *OutsideServiceDesignPackagesResponseBody `form:"outside_service_design_packages,omitempty" json:"outside_service_design_packages,omitempty" xml:"outside_service_design_packages,omitempty"`
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
@@ -14521,6 +14524,16 @@ type RepositoryFindingResponseBody struct {
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
 	// Observed evidence and what the owner can do.
 	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
+}
+
+// OutsideServiceDesignPackagesResponseBody is used to define fields on
+// response body types.
+type OutsideServiceDesignPackagesResponseBody struct {
+	// Number of package directories the inspection found.
+	Count *int `form:"count,omitempty" json:"count,omitempty" xml:"count,omitempty"`
+	// First directory in path order, relative to the Go module. A dot denotes the
+	// module root.
+	ExampleDir *string `form:"example_dir,omitempty" json:"example_dir,omitempty" xml:"example_dir,omitempty"`
 }
 
 // DependencyFloorBlockResponseBody is used to define fields on response body
@@ -73541,6 +73554,11 @@ func ValidateRepositoryInspectionResponseBody(body *RepositoryInspectionResponse
 			}
 		}
 	}
+	if body.OutsideServiceDesignPackages != nil {
+		if err2 := validateOutsideServiceDesignPackagesResponseBody(body.OutsideServiceDesignPackages, "body.outside_service_design_packages"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.DependencyFloorBlock != nil {
 		if err2 := validateDependencyFloorBlockResponseBody(body.DependencyFloorBlock, "body.dependency_floor_block"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -73585,6 +73603,11 @@ func validateRepositoryInspectionResponseBody(body *RepositoryInspectionResponse
 			if err2 := validateRepositoryFindingResponseBody(e, path+".findings[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.OutsideServiceDesignPackages != nil {
+		if err2 := validateOutsideServiceDesignPackagesResponseBody(body.OutsideServiceDesignPackages, path+".outside_service_design_packages"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.DependencyFloorBlock != nil {
@@ -73646,6 +73669,51 @@ func validateRepositoryFindingResponseBody(body *RepositoryFindingResponseBody, 
 	if body.Severity != nil {
 		if !(*body.Severity == "blocker" || *body.Severity == "warning" || *body.Severity == "info") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".severity", *body.Severity, []any{"blocker", "warning", "info"}))
+		}
+	}
+	return
+}
+
+// ValidateOutsideServiceDesignPackagesResponseBody runs the validations
+// defined on OutsideServiceDesignPackages
+func ValidateOutsideServiceDesignPackagesResponseBody(body *OutsideServiceDesignPackagesResponseBody) (err error) {
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if body.ExampleDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_dir", "body"))
+	}
+	if body.Count != nil {
+		if *body.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *body.Count, 1, true))
+		}
+	}
+	if body.ExampleDir != nil {
+		if utf8.RuneCountInString(*body.ExampleDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_dir", *body.ExampleDir, utf8.RuneCountInString(*body.ExampleDir), 1, true))
+		}
+	}
+	return
+}
+
+// validateOutsideServiceDesignPackagesResponseBody checks
+// OutsideServiceDesignPackages and reports errors using the path supplied by
+// its caller
+func validateOutsideServiceDesignPackagesResponseBody(body *OutsideServiceDesignPackagesResponseBody, path string) (err error) {
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", path))
+	}
+	if body.ExampleDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_dir", path))
+	}
+	if body.Count != nil {
+		if *body.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".count", *body.Count, 1, true))
+		}
+	}
+	if body.ExampleDir != nil {
+		if utf8.RuneCountInString(*body.ExampleDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".example_dir", *body.ExampleDir, utf8.RuneCountInString(*body.ExampleDir), 1, true))
 		}
 	}
 	return
