@@ -745,6 +745,9 @@ paths:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
                                         module_path: Aut eos porro magni ullam suscipit.
+                                        outside_service_design_packages:
+                                            count: 3204172623371764624
+                                            example_dir: i
                                         source: committed_tree
                                     service_imports:
                                         groups:
@@ -1759,6 +1762,9 @@ paths:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
                                         module_path: Aut eos porro magni ullam suscipit.
+                                        outside_service_design_packages:
+                                            count: 3204172623371764624
+                                            example_dir: i
                                         source: committed_tree
                                     service_imports:
                                         groups:
@@ -8423,6 +8429,9 @@ paths:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
                                         module_path: Aut eos porro magni ullam suscipit.
+                                        outside_service_design_packages:
+                                            count: 3204172623371764624
+                                            example_dir: i
                                         source: committed_tree
                                     service_imports:
                                         groups:
@@ -12477,6 +12486,9 @@ paths:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
                                         module_path: Aut eos porro magni ullam suscipit.
+                                        outside_service_design_packages:
+                                            count: 3204172623371764624
+                                            example_dir: i
                                         source: committed_tree
                                     service_imports:
                                         groups:
@@ -12855,6 +12867,9 @@ paths:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
                                         module_path: Aut eos porro magni ullam suscipit.
+                                        outside_service_design_packages:
+                                            count: 3204172623371764624
+                                            example_dir: i
                                         source: committed_tree
                                     service_imports:
                                         groups:
@@ -16101,6 +16116,9 @@ paths:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
                                         module_path: Aut eos porro magni ullam suscipit.
+                                        outside_service_design_packages:
+                                            count: 3204172623371764624
+                                            example_dir: i
                                         source: committed_tree
                                     service_imports:
                                         groups:
@@ -30074,6 +30092,9 @@ paths:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
                                         module_path: Aut eos porro magni ullam suscipit.
+                                        outside_service_design_packages:
+                                            count: 3204172623371764624
+                                            example_dir: i
                                         source: committed_tree
                                     service_imports:
                                         groups:
@@ -32469,6 +32490,9 @@ components:
                             - Ex ea molestiae.
                             - Ducimus non quis.
                         module_path: Aut eos porro magni ullam suscipit.
+                        outside_service_design_packages:
+                            count: 3204172623371764624
+                            example_dir: i
                         source: committed_tree
                     service_imports:
                         groups:
@@ -33191,6 +33215,9 @@ components:
                             - Ex ea molestiae.
                             - Ducimus non quis.
                         module_path: Aut eos porro magni ullam suscipit.
+                        outside_service_design_packages:
+                            count: 3204172623371764624
+                            example_dir: i
                         source: committed_tree
                     service_imports:
                         groups:
@@ -45418,6 +45445,27 @@ components:
                     state: no_saved_brief
                     value:
                         change_id: Optio consequuntur.
+        OutsideServiceDesignPackages:
+            type: object
+            properties:
+                count:
+                    type: integer
+                    description: Number of package directories the inspection found.
+                    example: 3204172623371764624
+                    format: int64
+                    minimum: 1
+                example_dir:
+                    type: string
+                    description: First directory in path order, relative to the Go module. A dot denotes the module root.
+                    example: i
+                    minLength: 1
+            description: Service design package directories outside the service layout in the inspected Go module.
+            example:
+                count: 3204172623371764624
+                example_dir: i
+            required:
+                - count
+                - example_dir
         PersonQuestionAnswer:
             type: object
             properties:
@@ -49100,6 +49148,8 @@ components:
                     type: string
                     description: Go module import path when the observed workspace has a readable go.mod.
                     example: Aut eos porro magni ullam suscipit.
+                outside_service_design_packages:
+                    $ref: '#/components/schemas/OutsideServiceDesignPackages'
                 source:
                     type: string
                     description: Tree from which the observed class was determined.
@@ -49140,6 +49190,9 @@ components:
                     - Ex ea molestiae.
                     - Ducimus non quis.
                 module_path: Aut eos porro magni ullam suscipit.
+                outside_service_design_packages:
+                    count: 3204172623371764624
+                    example_dir: i
                 source: committed_tree
             required:
                 - class
@@ -75157,6 +75210,9 @@ components:
                         - Ex ea molestiae.
                         - Ducimus non quis.
                     module_path: Aut eos porro magni ullam suscipit.
+                    outside_service_design_packages:
+                        count: 3204172623371764624
+                        example_dir: i
                     source: committed_tree
                 service_imports:
                     groups:
@@ -76294,6 +76350,9 @@ components:
                             - Ex ea molestiae.
                             - Ducimus non quis.
                         module_path: Aut eos porro magni ullam suscipit.
+                        outside_service_design_packages:
+                            count: 3204172623371764624
+                            example_dir: i
                         source: committed_tree
                     service_imports:
                         groups:

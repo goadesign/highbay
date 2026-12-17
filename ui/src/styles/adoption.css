@@ -184,6 +184,58 @@
   font-size: 13.5px;
 }
 
+.adoption-service-head code {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.adoption-strategy-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--s2);
+}
+
+.adoption-strategy-options .ui-button {
+  display: grid;
+  align-content: start;
+  gap: var(--s1);
+  padding: var(--s3);
+  white-space: normal;
+  text-align: start;
+}
+
+.adoption-strategy-options .ui-button span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.adoption-strategy-options .ui-button strong {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s1);
+}
+
+/* The selection uses a filled circle even when the browser replaces colors. */
+.adoption-strategy-options .ui-button strong::before {
+  content: "";
+  flex: none;
+  inline-size: .8em;
+  block-size: .8em;
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+.adoption-strategy-options .ui-button[aria-pressed="true"] strong::before {
+  border-width: .4em;
+}
+
+.adoption-strategy-options .ui-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .adoption-service-picker {
   display: grid;
   gap: var(--s1);
@@ -485,4 +537,3 @@
   color: var(--muted);
   font-size: 14px;
 }
-

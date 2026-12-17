@@ -683,6 +683,11 @@ export interface OpenDesignDocumentRequestBody {
   request_revision: string;
 }
 
+export interface OutsideServiceDesignPackages {
+  count: number;
+  example_dir: string;
+}
+
 export interface PersonQuestionRequest {
   asked_at: string;
   handle: string;
@@ -887,6 +892,7 @@ export interface RepositoryInspection {
   findings: RepositoryFinding[];
   main_packages: string[];
   module_path?: string;
+  outside_service_design_packages?: OutsideServiceDesignPackages;
   source: "committed_tree" | "working_tree";
 }
 
@@ -7736,6 +7742,23 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "OutsideServiceDesignPackages": {
+    "type": "object",
+    "required": [
+      "count",
+      "example_dir"
+    ],
+    "properties": {
+      "count": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "example_dir": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "PersonQuestionRequest": {
     "type": "object",
     "required": [
@@ -8734,6 +8757,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "module_path": {
         "type": "string"
+      },
+      "outside_service_design_packages": {
+        "$ref": "#/$defs/OutsideServiceDesignPackages"
       },
       "source": {
         "type": "string",

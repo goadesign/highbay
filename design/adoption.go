@@ -46,6 +46,17 @@ var DependencyFloorBlock = Type("DependencyFloorBlock", func() {
 	Required("modules")
 })
 
+// OutsideServiceDesignPackages describes service declarations that the
+// inspection found outside the service design layout.
+var OutsideServiceDesignPackages = Type("OutsideServiceDesignPackages", func() {
+	Description("Service design package directories outside the service layout in the inspected Go module.")
+	Attribute("count", Int, "Number of package directories the inspection found.", func() { Minimum(1) })
+	Attribute("example_dir", String, "First directory in path order, relative to the Go module. A dot denotes the module root.", func() {
+		MinLength(1)
+	})
+	Required("count", "example_dir")
+})
+
 // RepositoryInspection describes the first-use target as the server observed it.
 var RepositoryInspection = Type("RepositoryInspection", func() {
 	Description("Repository facts Highbay read from the workspace before making any adoption decision.")
@@ -60,6 +71,7 @@ var RepositoryInspection = Type("RepositoryInspection", func() {
 	Attribute("module_path", String, "Go module import path when the observed workspace has a readable go.mod.")
 	Attribute("main_packages", ArrayOf(String), "Directories of main packages in this module that the owner can select, relative to the module.")
 	Attribute("findings", ArrayOf(RepositoryFinding), "Observed findings that affect the next step, in inspection order.")
+	Attribute("outside_service_design_packages", OutsideServiceDesignPackages, "Observed service design packages outside the service layout, when a complete inspection finds any.")
 	Attribute("dependency_floor_block", DependencyFloorBlock, "Selected versions that block design evaluation, when a committed Go module has them.")
 	Required("class", "source", "dirty", "main_packages", "findings")
 })

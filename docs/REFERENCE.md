@@ -4988,7 +4988,7 @@ choice with **Fix imports first** (`strategy: "migrate_first"`) or
 **Keep and start design** (`strategy: "leave_as_is"`) via
 [`start_repository_brief`](#start_repository_brief) or
 [`start_saved_repository_brief`](#start_saved_repository_brief). When adopting
-an off-path Go module with **Migrate first**, **Start migration** saves the
+an off-path Go module with **Plan a separate migration first**, **Start migration** saves the
 request with `strategy: "migrate_first"`, **Clean up legacy code** / **Keep
 legacy code**
 call [`start_legacy_cleanup`](#start_legacy_cleanup) /
