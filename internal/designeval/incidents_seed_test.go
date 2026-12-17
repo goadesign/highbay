@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/testmodule"
 )
 
 func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
@@ -27,7 +26,7 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
 
-	authored, _, err := ReadSystemDesignFromRoot(root)
+	authored, manifests, err := ReadSystemDesignFromRoot(root)
 	require.NoError(t, err)
 	assert.Contains(t, authored, "design/design.go")
 	assert.Contains(t, authored, "design/events.go")
@@ -42,11 +41,7 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	assert.Contains(t, authored, "docs/design/commander.md")
 	assert.Contains(t, authored, "docs/design/decisions/rollback_gate.md")
 
-	files := make(map[string]string, len(authored)+1)
-	for k, v := range authored {
-		files[k] = v
-	}
-	// Keep the example's pins independent of the evaluator's minimums so
+	// Check the saved pins independently of the evaluator's minimums so
 	// raising one would catch a compatibility regression after update.
 	const (
 		storyVersion = "v0.0.0-20261206235228-f92b7124876d"
@@ -54,18 +49,6 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 		goaAIVersion = "v0.91.0"
 		modelVersion = "v1.16.12-0.20261202183701-121f780f5bae"
 	)
-	files["go.mod"] = "module example.com/incidents\n\ngo 1.24\n\nrequire (\n" +
-		"\tgithub.com/goadesign/highbay/story " + storyVersion + "\n" +
-		"\tgoa.design/goa-ai " + goaAIVersion + "\n" +
-		"\tgoa.design/goa/v3 " + goaVersion + "\n" +
-		"\tgoa.design/model " + modelVersion + "\n" +
-		")\n"
-	tidied := testmodule.Tidy(t, files)
-	manifests := map[string]string{
-		"go.mod": tidied["go.mod"],
-		"go.sum": tidied["go.sum"],
-	}
-
 	updates, err := testEvaluator.InspectModuleFloors(t.Context(), manifests, nil)
 	require.NoError(t, err)
 	require.Empty(t, updates, "the project is compatible at its selected versions")
