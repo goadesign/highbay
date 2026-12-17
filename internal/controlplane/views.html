@@ -115788,6 +115788,7 @@ let stale = append && result.status === 422;
 state.diff = {
 ...state.diff,
 loading: !1,
+text: stale ? "" : state.diff.text,
 nextCursor: stale ? void 0 : state.diff.nextCursor,
 staleCandidate: stale,
 error: result.message
@@ -119309,16 +119310,16 @@ title,
 variant: "sheet",
 onClose,
 children: [
-commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("p", { className: "adoption-output-meta", children: [
+stale || commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("p", { className: "adoption-output-meta", children: [
 "Candidate commit ",
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("code", { children: commitShort })
 ] }),
 stale ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Alert, { variant: "warning", children: /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "repair-alert-row", children: [
-/* @__PURE__ */ (0, import_jsx_runtime55.jsx)("span", { children: "A newer candidate commit was checked. Reload to inspect the current diff." }),
+/* @__PURE__ */ (0, import_jsx_runtime55.jsx)("span", { children: "This saved diff is out of date. Reload to review the current diff." }),
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: onReload, children: "Reload current diff" })
 ] }) }) : null,
 diff.error !== null && !stale ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "workspace-error", role: "alert", children: diff.error }) : null,
-diff.loading && diff.text === "" ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { role: "status", children: "Loading repair diff\u2026" }) : diff.text !== "" ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("pre", { className: "adoption-output-pre", children: diff.text }) : diff.error === null ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "adoption-baseline-copy", children: "No diff lines were returned for this candidate." }) : null,
+stale ? null : diff.loading && diff.text === "" ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { role: "status", children: "Loading repair diff\u2026" }) : diff.text !== "" ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("pre", { className: "adoption-output-pre", children: diff.text }) : diff.error === null ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "adoption-baseline-copy", children: "No diff lines were returned for this candidate." }) : null,
 !stale && diff.nextCursor !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: onLoadMore, children: diff.loading ? "Loading\u2026" : "Load more diff" }) }) : null
 ]
 }

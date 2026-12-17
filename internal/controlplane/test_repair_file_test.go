@@ -4,9 +4,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayclient "github.com/goadesign/highbay/gen/http/highbay/client"
@@ -144,6 +146,30 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	assert.Nil(t, result)
 	assert.Equal(t, "forbidden", goaErrorName(err))
 
+	t.Run("timeout before metadata", func(t *testing.T) {
+		ready := blockRepairFileGit(t, "rev-parse")
+		result, err := cp.readSavedRepairFile(owner, &genhighbay.GetTestRepairFilePayload{
+			RepairID: repair.ID, CandidateCommit: candidate, Path: "replaced",
+		}, 2*time.Second)
+		require.FileExists(t, ready, "the repository lookup must begin before the deadline")
+		assert.Nil(t, result)
+		assert.Equal(t, "unavailable", goaErrorName(err))
+		require.ErrorContains(t, err, "lookup timed out; open the saved diff")
+	})
+	t.Run("timeout after metadata", func(t *testing.T) {
+		ready := blockRepairFileGit(t, "cat-file")
+		result, err := cp.readSavedRepairFile(owner, &genhighbay.GetTestRepairFilePayload{
+			RepairID: repair.ID, CandidateCommit: candidate, Path: "replaced",
+		}, 2*time.Second)
+		require.FileExists(t, ready, "the content read must begin after resolving both file versions")
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.RepairFileKind("regular"), result.BeforeKind)
+		assert.Equal(t, genhighbay.RepairFileKind("absent"), result.AfterKind)
+		omission, ok := result.Content.AsOmitted()
+		require.True(t, ok)
+		assert.Equal(t, genhighbay.RepairDiffOmission("timed_out"), omission)
+	})
+
 	// Losing the repository prevents direct access while the check's saved
 	// output is still readable. The checkout was already absent on success.
 	checkDir := filepath.Join(cp.checkWorkDir, repair.Candidate.CandidateCheck.OpID)
@@ -159,6 +185,31 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, candidate, diff.CandidateCommit)
 	assert.NotEmpty(t, diff.Text)
+}
+
+// blockRepairFileGit stalls only the given Git subcommand so the read reaches
+// the chosen phase before its operation deadline stops the process.
+func blockRepairFileGit(t *testing.T, subcommand string) string {
+	t.Helper()
+	realGit, err := exec.LookPath("git")
+	require.NoError(t, err)
+	stub := t.TempDir()
+	ready := filepath.Join(stub, "started")
+	script := `#!/bin/sh
+for arg in "$@"; do
+  if [ "$arg" = "$HIGHBAY_TEST_REPAIR_GIT_SUBCOMMAND" ]; then
+    : > "$HIGHBAY_TEST_REPAIR_GIT_STARTED"
+    exec sleep 30
+  fi
+done
+exec "$HIGHBAY_TEST_REPAIR_REAL_GIT" "$@"
+`
+	require.NoError(t, os.WriteFile(filepath.Join(stub, "git"), []byte(script), 0o700))
+	t.Setenv("HIGHBAY_TEST_REPAIR_REAL_GIT", realGit)
+	t.Setenv("HIGHBAY_TEST_REPAIR_GIT_SUBCOMMAND", subcommand)
+	t.Setenv("HIGHBAY_TEST_REPAIR_GIT_STARTED", ready)
+	t.Setenv("PATH", stub+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return ready
 }
 
 // TestRepositoryDiffRefusesCursorFromReplacedCheck keeps a retry of the same

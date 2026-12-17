@@ -2294,10 +2294,17 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
 
   controller.loadMoreRepairDiff();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(controller.state.diff.text, "diff page 1\ndiff page 2\n", "422 stale cursor must never corrupt diff text");
+  assert.equal(controller.state.diff.text, "", "retrying the same commit must clear the earlier check's diff");
   assert.equal(controller.state.diff.staleCandidate, true);
   assert.equal(controller.state.diff.nextCursor, undefined);
   assert.equal(refreshes, 1);
+
+  responses.push({ ok: true, result: { candidate_commit: candCommitA, text: "replacement page 1\n" } });
+  controller.reloadRepairDiff();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls.at(-1).payload.cursor, undefined);
+  assert.equal(controller.state.diff.text, "replacement page 1\n");
+  assert.equal(controller.state.diff.staleCandidate, false);
 
   // RepairDiffDialog hides Load more diff and offers Reload current diff when stale.
   const staleDiffHtml = renderToStaticMarkup(React.createElement(RepairDiffDialog, {
@@ -2310,15 +2317,17 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       text: "diff page 1\n",
       nextCursor: "cur-1",
       error: null,
-      staleCandidate: false,
+      staleCandidate: true,
     },
-    latestCandidateCommit: candCommitB,
+    latestCandidateCommit: candCommitA,
     disabled: false,
     onClose: () => {},
     onLoadMore: () => {},
     onReload: () => {},
   }));
   assert.ok(staleDiffHtml.includes("Reload current diff"));
+  assert.ok(staleDiffHtml.includes("This saved diff is out of date"));
+  assert.equal(staleDiffHtml.includes("diff page 1"), false);
   assert.equal(staleDiffHtml.includes("Load more diff"), false);
 
   // Discover links to the Test repair terminal only when the worker needs attention.
@@ -3574,6 +3583,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   ctrl.loadMoreRepairDiff();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(ctrl.state.diff.staleCandidate, true);
+  assert.equal(ctrl.state.diff.text, "");
+  assert.equal(ctrl.state.diff.nextCursor, undefined);
 
   await ctrl.openCleanupStoryReport(storyRunID);
   assert.equal(ctrlCalls[2].op, "get_verification");
