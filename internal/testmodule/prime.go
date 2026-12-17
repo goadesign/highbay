@@ -81,6 +81,12 @@ func PrimeCache() (err error) {
 			return fmt.Errorf("download %s: %w", rel, err)
 		}
 	}
+	// Download the modules listed by the Incidents seed's complete go.mod.
+	// Downloading the entire graph would add sums for unused modules to the fixture.
+	const incidentsSeed = "internal/designeval/testdata/incidents_v2"
+	if err := runGoMod(filepath.Join(root, incidentsSeed), "", "mod", "download"); err != nil {
+		return fmt.Errorf("download %s: %w", incidentsSeed, err)
+	}
 	profiles, err := PrimeProfiles()
 	if err != nil {
 		return err

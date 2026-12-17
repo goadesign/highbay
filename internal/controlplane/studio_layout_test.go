@@ -1035,7 +1035,7 @@ func copyIncidentsRepo(t *testing.T) string {
 	t.Helper()
 	source := filepath.Join("..", "designeval", "testdata", "incidents_v2")
 	repo := filepath.Join(t.TempDir(), "incidents")
-	require.NoError(t, copyDirContents(source, repo))
+	require.NoError(t, copyIncidentsSources(source, repo))
 	files := map[string]string{
 		"go.mod": "module example.com/incidents\n\ngo 1.24\n\nrequire (\n" +
 			"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
@@ -1069,8 +1069,9 @@ func copyIncidentsRepo(t *testing.T) string {
 	return repo
 }
 
-// copyDirContents recursively copies regular files from src to dst.
-func copyDirContents(src, dst string) error {
+// copyIncidentsSources copies the design and docs so the layout fixture can
+// resolve its own current evaluator versions.
+func copyIncidentsSources(src, dst string) error {
 	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -1078,6 +1079,9 @@ func copyDirContents(src, dst string) error {
 		rel, err := filepath.Rel(src, path)
 		if err != nil {
 			return err
+		}
+		if rel == "go.mod" || rel == "go.sum" {
+			return nil
 		}
 		target := filepath.Join(dst, rel)
 		if d.IsDir() {
