@@ -460,6 +460,7 @@
   margin-block-start: var(--s4);
   padding-block-start: var(--s4);
   border-block-start: 1px solid var(--border);
+  border-radius: 0;
 }
 
 /* The two decisions on existing service boundary exceptions, each with its effect. */
