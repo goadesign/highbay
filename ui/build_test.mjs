@@ -3096,10 +3096,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(reviewHtml, /Review existing service boundaries/);
   assert.match(reviewHtml, /Add refund alerts/);
   assert.match(reviewHtml, /services\/orders\/service.go/);
-  assert.match(reviewHtml, /View all 2 exceptions/);
+  assert.match(reviewHtml, /View check output/);
   assert.match(reviewHtml, /Fix imports first/);
   assert.match(reviewHtml, /Keep and start design/);
-  assert.doesNotMatch(reviewHtml, />Start designing<|>Start migration<|Adopt with my request|Design my change/);
+  assert.doesNotMatch(reviewHtml, />Start designing<|>Start migration<|Design my change/);
   // A file no service owns leaves only Leave as is, names the file and says
   // what makes a migration possible.
   const unownedHtml = renderToStaticMarkup(WorkspaceBriefStage({

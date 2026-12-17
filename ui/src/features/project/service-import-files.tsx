@@ -129,7 +129,7 @@ function ServiceImportFileDetail({ read, onRetry }: { read: FileRead; onRetry: (
         {file.findings.map((finding, index) => (
           <li key={index}>
             <strong>{finding.policy}</strong>
-            <p>{finding.message}</p>
+            <p>{asSentence(finding.message)}</p>
           </li>
         ))}
       </ul>
@@ -145,6 +145,13 @@ function ServiceImportFileDetail({ read, onRetry }: { read: FileRead; onRetry: (
       )}
     </div>
   );
+}
+
+// asSentence starts a check's recorded explanation with a capital letter. The
+// check writes it to follow a file name ("refunds.go: imports …"); beside a
+// heading it reads as its own sentence.
+function asSentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 // shownGroups lists the families read from the check, then each family the

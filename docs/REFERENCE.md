@@ -1088,6 +1088,8 @@ all act for that owner.
 | [`get_change`](#get_change) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`submit_brief`](#submit_brief) | ✓ |  | | | | | HTTP |
 | [`run_baseline_check`](#run_baseline_check) | ✓ |  | | | | | HTTP |
+| [`list_service_import_files`](#list_service_import_files) | ✓ |  | | | | | HTTP |
+| [`get_service_import_file`](#get_service_import_file) | ✓ |  | | | | | HTTP |
 | [`start_test_repair`](#start_test_repair) | ✓ |  | | | | | HTTP |
 | [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
@@ -4982,7 +4984,7 @@ diff** reads commit-bound diff pages via
 **Discard repair** use [`approve_test_repair`](#approve_test_repair) and
 [`discard_test_repair`](#discard_test_repair). When `adoption.next_action` is
 `review_service_imports`, **Service boundary exceptions** opens the recorded
-list and logs with **View 1 exception** / **View all _N_ exceptions** via
+list and logs with **View check output** via
 [`read_check_output`](#read_check_output) and submits the owner's explicit
 choice with **Fix imports first** (`strategy: "migrate_first"`) or
 **Keep and start design** (`strategy: "leave_as_is"`) via
