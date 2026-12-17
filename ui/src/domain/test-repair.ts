@@ -48,6 +48,26 @@ export function isActiveTestRepair(repair: TestRepair | undefined): repair is Te
   return repair !== undefined && repair.state !== "merged" && repair.state !== "discarded";
 }
 
+// baselineRepairUnderway identifies the repair that is still fixing this checkout's failed tests.
+export function baselineRepairUnderway(
+  repair: TestRepair | undefined, adoption: WorkspaceAdoption | undefined,
+): TestRepair | undefined {
+  return repair?.reason.type === "failed_baseline" && adoption?.next_action === "fix_tests" &&
+    repair.base_commit === adoption.repository.commit &&
+    repair.worker_action === "none" && repair.message === undefined &&
+    (repair.state === "preparing" || repair.state === "working" || repair.state === "checking") ? repair : undefined;
+}
+
+// settledRepairForRequest matches the saved request's starting revision and the current checkout.
+export function settledRepairForRequest(
+  repair: TestRepair | undefined, currentCommit: string | undefined, savedCommit: string | undefined,
+): TestRepair | undefined {
+  if (repair === undefined || savedCommit !== repair.base_commit || currentCommit === undefined) return undefined;
+  if (repair.state === "merged" && currentCommit === repair.candidate?.commit) return repair;
+  if (repair.state === "discarded" && currentCommit === repair.base_commit) return repair;
+  return undefined;
+}
+
 // canStartTestRepair reports whether Discover should offer starting a new
 // baseline test repair against the current failed commit.
 export function canStartTestRepair(
@@ -158,10 +178,10 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
         badgeVariant: "accent",
         badgeLabel: dependencyUpdate ? "Checking update" : "Checking fix",
         detail: repair.candidate?.original_test_proof?.state === "running"
-          ? `Candidate tests passed on commit ${candidateShort ?? "latest"}. Now running the starting commit’s unmodified tests and fixtures against the fix.`
+          ? `Tests in the fix passed on commit ${candidateShort ?? "latest"}. Highbay is now running the original tests and fixtures against the fix.`
           : dependencyUpdate
             ? `Highbay checks the design and generated files before running the tests on commit ${candidateShort ?? "latest"}.`
-            : `Running candidate tests on isolated commit ${candidateShort ?? "latest"} and capturing the full diff.`,
+            : `Running the tests in the fix on isolated commit ${candidateShort ?? "latest"} and saving the full diff.`,
       };
     case "ready_for_approval":
       if (repair.approval.type === "available") {
@@ -220,14 +240,12 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
 export function repairCheckSummary(
   check: RepairCheck,
   kind: "candidate" | "original",
-  baseCommit?: string,
+  commit: string,
 ): RepairCheckSummary {
-  const baseShort = shortCommit(baseCommit);
+  const checked = shortCommit(commit);
   const subject = kind === "candidate"
-    ? "Candidate tests"
-    : baseShort === undefined
-      ? "Original tests and fixtures"
-      : `Unmodified tests and fixtures from commit ${baseShort}`;
+    ? `Tests on commit ${checked}`
+    : `The original tests from commit ${checked}`;
   switch (check.state) {
     case "running":
       return {
@@ -240,32 +258,23 @@ export function repairCheckSummary(
         badgeVariant: "success",
         badgeLabel: "Passed",
         detail: kind === "candidate"
-          ? "All tests in the candidate commit passed."
-          : `${subject} all passed unchanged against the candidate production code.`,
+          ? `${subject} passed.`
+          : `${subject} passed against the fix.`,
       };
     case "failed":
-      return {
-        badgeVariant: kind === "original" ? "warning" : "destructive",
-        badgeLabel: "Tests failed",
-        detail: check.message ?? (kind === "original"
-          ? `${subject} failed against the candidate production code. Review why existing expectations changed.`
-          : "Some tests in the candidate commit still failed."),
-      };
     case "build_failed":
       return {
         badgeVariant: kind === "original" ? "warning" : "destructive",
-        badgeLabel: "Does not build",
-        detail: check.message ?? (kind === "original"
-          ? `${subject} do not build against the candidate production code (for example, after an exported signature change).`
-          : "Some packages in the candidate commit did not build."),
+        badgeLabel: check.state === "failed" ? "Tests failed" : "Build failed",
+        detail: kind === "original"
+          ? `Used the original tests from commit ${checked}.`
+          : `Tested commit ${checked}.`,
       };
     case "setup_failed":
       return {
         badgeVariant: "destructive",
         badgeLabel: kind === "original" ? "Incomplete proof" : "Setup failed",
-        detail: check.message ?? (kind === "original"
-          ? "Original tests could not complete their proof. This candidate cannot be approved until the proof finishes."
-          : "Candidate tests could not run because the check environment failed."),
+        detail: check.message ?? `${subject} could not run because the check could not be set up.`,
       };
     case "interrupted":
       return {

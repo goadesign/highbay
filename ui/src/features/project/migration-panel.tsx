@@ -321,7 +321,7 @@ export function RepositoryMigrationPanel({
               heading="Module tests"
               kind="candidate"
               check={candidate.module_check}
-              baseCommit={retainedCleanup.base_commit}
+              commit={candidate.commit}
               outputButtonLabel="View module test output"
               outputTitle="Cleanup module test output"
               disabled={disabled}

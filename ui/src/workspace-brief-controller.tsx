@@ -1,5 +1,6 @@
 // Brief draft persistence, recovery, submission, and composer rendering for /views.
 import React from "react";
+import { flushSync } from "react-dom";
 import { draftKey } from "./browser-storage";
 import { type BriefDraft, briefSubmission, clearBriefDraft, newBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
@@ -88,15 +89,21 @@ export function createBriefController(host: BriefControllerHost) {
     state.draftMessage = null;
     const adoption = host.getAdoption();
     host.announceStatus(
-      brief.delivery?.strategy === "migrate_first"
+      adoption?.next_action === "fix_tests" ? "Request saved."
+        : brief.delivery?.strategy === "migrate_first"
         ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
         : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
-          ? adoption?.next_action === "fix_tests"
-            ? "Request saved — fix the failing baseline tests and commit before starting design."
-            : "Request saved. Highbay checks this commit before notifying the Architect."
+          ? "Request saved. Highbay checks this commit before notifying the Architect."
           : "Request saved.",
     );
-    host.onBriefAccepted(brief);
+    if (adoption?.next_action !== "fix_tests") {
+      host.onBriefAccepted(brief);
+      return;
+    }
+    // The saved request must be mounted before moving focus out of its composer.
+    flushSync(() => host.onBriefAccepted(brief));
+    const heading = document.getElementById("highbay-saved-repair-request");
+    if (heading?.dataset.changeId === brief.change_id) heading.focus();
   }
 
   function launchPlan() {
@@ -250,7 +257,7 @@ export function createBriefController(host: BriefControllerHost) {
     void host.refresh();
   }
 
-  function renderComposer(disabled: boolean): React.ReactElement {
+  function renderComposer(disabled: boolean, savingForRepair = false): React.ReactElement {
     const saving = action !== null;
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
@@ -262,6 +269,7 @@ export function createBriefController(host: BriefControllerHost) {
       ? currentServiceImports(adoption) : undefined;
     const showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption);
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
+    const saveOnly = adoption?.next_action === "fix_tests";
     const selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : undefined;
     const repoCommitShort = shortCommit(adoption?.repository.commit);
     const startNotice = state.draft.attempted
@@ -274,19 +282,19 @@ export function createBriefController(host: BriefControllerHost) {
       ? adoption?.next_action === "resolve_findings"
         ? "Resolve the repository blocker above, then select Check again to start."
         : undefined
-      : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== undefined
-        ? selectedStrategy === "migrate_first"
-          ? adoption?.next_action === "fix_tests"
-            ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it."
-            : startNotice === undefined
+      : unavailableChoice ?? (saveOnly
+        ? savingForRepair
+          ? "After you merge the fix, start your request here."
+          : "After you commit a fix for the failing tests, start your saved request."
+        : canStartRepositoryBrief(adoption) && repoCommitShort !== undefined
+          ? selectedStrategy === "migrate_first"
+            ? startNotice === undefined
               ? `Saves your request, checks commit ${repoCommitShort}, and migrates existing behavior to the Golden Path first.`
               : undefined
-          : adoption?.next_action === "run_baseline" && startNotice === undefined
-            ? "Highbay runs your existing tests first."
-            : adoption?.next_action === "fix_tests"
-              ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit."
+            : adoption?.next_action === "run_baseline" && startNotice === undefined
+              ? "Highbay runs your existing tests first."
               : undefined
-        : undefined);
+          : undefined);
     return (
       <BriefComposer
         draft={state.draft}
@@ -294,7 +302,9 @@ export function createBriefController(host: BriefControllerHost) {
         saving={saving}
         disabled={disabled || (!state.draft.attempted && (launch.unavailableRole !== undefined || blocked || reviewPermissions))}
         architect={architect}
-        submitLabel={selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
+        savingForRepair={savingForRepair}
+        submitLabel={saveOnly ? "Save request" : selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
+        submittingLabel={saveOnly ? "Saving…" : "Starting…"}
         startNotice={startNotice}
         submitHint={submitHint}
         reviewActions={review === undefined ? undefined : (inactive) => (

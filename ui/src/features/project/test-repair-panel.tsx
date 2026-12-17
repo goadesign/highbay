@@ -18,6 +18,7 @@ export interface RepairAttentionTerminal {
 
 export interface TestRepairPanelProps {
   repair: TestRepair;
+  underway?: boolean;
   disabled: boolean;
   pending: "start" | "approve" | "discard" | null;
   error: string | null;
@@ -86,7 +87,7 @@ export function RepairCheckCard({
   heading,
   kind,
   check,
-  baseCommit,
+  commit,
   outputButtonLabel,
   outputTitle,
   disabled,
@@ -95,17 +96,14 @@ export function RepairCheckCard({
   heading: string;
   kind: "candidate" | "original";
   check: RepairCheck;
-  baseCommit: string;
+  commit: string;
   outputButtonLabel: string;
   outputTitle: string;
   disabled: boolean;
   onOpenOutput: (opID: string, title: string) => void;
 }) {
-  const summary = repairCheckSummary(check, kind, baseCommit);
+  const summary = repairCheckSummary(check, kind, commit);
   const canViewOutput = check.state !== "running" && check.op_id !== "";
-  const buildFailedLabel = kind === "original"
-    ? "does not build against the fix"
-    : "did not build";
   return (
     <div className="repair-check" data-kind={kind} data-state={check.state}>
       <div className="repair-check-head">
@@ -114,25 +112,25 @@ export function RepairCheckCard({
       </div>
       <p className="repair-copy">{summary.detail}</p>
       {check.build_failed_packages.length > 0 ? (
-        <ul className="repair-failure-list">
-          {check.build_failed_packages.map((pkg) => (
-            <li key={`build:${pkg}`}>
-              <code>{pkg}</code> — {buildFailedLabel}
-            </li>
-          ))}
-        </ul>
+        <>
+          {check.state === "build_failed" ? null : <p className="repair-copy"><strong>Build failures</strong></p>}
+          <ul className="repair-failure-list" aria-label="Packages that could not build">
+            {check.build_failed_packages.map((pkg) => <li key={pkg}><code>{pkg}</code></li>)}
+          </ul>
+        </>
       ) : null}
       {check.failed_packages.length > 0 ? (
-        <ul className="repair-failure-list">
-          {check.failed_packages.map((entry) => (
-            <li key={`fail:${entry.package}`}>
-              <code>{entry.package}</code>
-              {entry.failed_tests.length > 0
-                ? `: ${entry.failed_tests.join(", ")}`
-                : " — package failed"}
-            </li>
-          ))}
-        </ul>
+        <>
+          {check.state === "failed" ? null : <p className="repair-copy"><strong>Test failures</strong></p>}
+          <ul className="repair-failure-list" aria-label="Packages with failing tests">
+            {check.failed_packages.map((entry) => (
+              <li key={entry.package}>
+                <code>{entry.package}</code>
+                {entry.failed_tests.length > 0 ? `: ${entry.failed_tests.join(", ")}` : null}
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
       {canViewOutput ? (
         <div className="repair-check-actions">
@@ -153,6 +151,7 @@ export function RepairCheckCard({
 // verdicts, and server-gated owner approval controls for one baseline repair.
 export function TestRepairPanel({
   repair,
+  underway = false,
   disabled,
   pending,
   error,
@@ -194,9 +193,10 @@ export function TestRepairPanel({
   const checkingCandidate = candidate?.candidate_check.state === "running";
   const canOpenDiff = candidate !== undefined && !checkingCandidate &&
     candidate.design_check?.state !== "failed";
+  const baseline = underway && repair.reason.type === "failed_baseline" ? repair.reason.value : undefined;
   const showTopResume = !canApproveNow && showResume;
   const showTopDiscard = !canApproveNow && showDiscard;
-  const showTopActions = showTopResume || canOpenDiff || showTopDiscard;
+  const showTopActions = baseline !== undefined || showTopResume || canOpenDiff || showTopDiscard;
   const totalChangedFiles = candidate?.changed_files.length ?? 0;
   const openFile = (path: string) => {
     if (candidate !== undefined) {
@@ -211,22 +211,29 @@ export function TestRepairPanel({
       data-state={repair.state}
       aria-labelledby={headingID}
     >
-      <header className="adoption-head">
-        <div className="adoption-title">
-          <h2 id={headingID}>{dependencyUpdate ? "Dependency update" : "Baseline test repair"}</h2>
-          <div className="adoption-meta">
-            <span>Branch <code>{repair.target_branch}</code></span>
-            {baseShort === undefined ? null : <span>Base <code>{baseShort}</code></span>}
-            {candidateShort === undefined ? null : <span>Candidate <code>{candidateShort}</code></span>}
-            {totalChangedFiles > 0 ? (
-              <span>{totalChangedFiles === 1 ? "1 changed file" : `${totalChangedFiles} changed files`}</span>
-            ) : null}
+      {baseline === undefined ? (
+        <header className="adoption-head">
+          <div className="adoption-title">
+            <h2 id={headingID}>{dependencyUpdate ? "Dependency update" : "Baseline test repair"}</h2>
+            <div className="adoption-meta">
+              <span>Branch <code>{repair.target_branch}</code></span>
+              {baseShort === undefined ? null : <span>Base <code>{baseShort}</code></span>}
+              {candidateShort === undefined ? null : <span>Candidate <code>{candidateShort}</code></span>}
+              {totalChangedFiles > 0 ? (
+                <span>{totalChangedFiles === 1 ? "1 changed file" : `${totalChangedFiles} changed files`}</span>
+              ) : null}
+            </div>
           </div>
-        </div>
-        <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>
-      </header>
+          <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>
+        </header>
+      ) : (
+        <h2 id={headingID}>{baseline.module_path === "." ? "Failing baseline tests"
+          : <>Failing tests in <code>{baseline.module_path}</code></>}</h2>
+      )}
 
-      <p className="repair-copy">{status.detail}</p>
+      {baseline === undefined ? <p className="repair-copy">{status.detail}</p> : (
+        <p className="repair-copy">Highbay works in a separate copy. Changes reach <code>{repair.target_branch}</code> only if you approve the fix.</p>
+      )}
 
       {showUnavailableReason && repair.approval.type === "unavailable" ? (
         <Alert variant="warning">
@@ -252,6 +259,11 @@ export function TestRepairPanel({
 
       {showTopActions ? (
         <div className="adoption-actions">
+          {baseline === undefined ? null : (
+            <Button variant="secondary" disabled={disabled} onClick={() => onOpenOutput(baseline.op_id, "Baseline test output")}>
+              View test output
+            </Button>
+          )}
           {showTopResume ? (
             <Button
               variant="secondary"
@@ -276,7 +288,7 @@ export function TestRepairPanel({
           ) : null}
           {showTopDiscard ? (
             <Button
-              variant="ghost"
+              variant="secondary"
               disabled={busy}
               onClick={() => onDiscard(repair.repair_id)}
             >
@@ -311,21 +323,21 @@ export function TestRepairPanel({
                 </section>
               )}
               {candidate.design_check?.state === "failed" ? null : <RepairCheckCard
-                heading="Candidate tests"
+                heading={dependencyUpdate ? "Tests in the update" : "Tests in the fix"}
                 kind="candidate"
                 check={candidate.candidate_check}
-                baseCommit={repair.base_commit}
-                outputButtonLabel="View candidate test output"
-                outputTitle="Candidate test output"
+                commit={candidate.commit}
+                outputButtonLabel={dependencyUpdate ? "View update test output" : "View fix test output"}
+                outputTitle={dependencyUpdate ? "Test output for the update" : "Test output for the fix"}
                 disabled={disabled}
                 onOpenOutput={onOpenOutput}
               />}
               {candidate.original_test_proof === undefined ? null : (
                 <RepairCheckCard
-                  heading="Original tests"
+                  heading="Original tests against the fix"
                   kind="original"
                   check={candidate.original_test_proof}
-                  baseCommit={repair.base_commit}
+                  commit={repair.base_commit}
                   outputButtonLabel="View original test output"
                   outputTitle="Original test output"
                   disabled={disabled}
@@ -396,7 +408,7 @@ export function TestRepairPanel({
           </Button>
           {showDiscard ? (
             <Button
-              variant="ghost"
+              variant="secondary"
               disabled={busy}
               onClick={() => onDiscard(repair.repair_id)}
             >

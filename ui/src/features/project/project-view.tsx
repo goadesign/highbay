@@ -1,8 +1,9 @@
 // This view presents the project changes and workspace reference.
 import React from "react";
-import { Button, Icon, WorkspaceLink, WorkspaceStage } from "../../ui";
+import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
+import { baselineRepairUnderway } from "../../domain/test-repair";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview } from "../../types";
 
 // WorkspaceReference explains the design stages and when the agents need the user.
@@ -137,10 +138,17 @@ export function ProjectHome({
   workspace, mergeNotice, adoptionPanel, adoptionFirst = true,
   composer, build, setAside, mergeChecks, onNavigate, onRetry,
 }: ProjectHomeProps) {
+  const repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption);
+  const request = composer === null ? null : <section className="project-composer-card">{composer}</section>;
   return (
     <WorkspaceStage layout="project" view="project">
-      {adoptionFirst ? adoptionPanel : null}
-      {composer === null ? null : <section className="project-composer-card">{composer}</section>}
+      {repair === undefined ? <>{adoptionFirst ? adoptionPanel : null}{request}</> : (
+        <StageLead>
+          <h1>Highbay is fixing the failing tests</h1>
+          {request}
+          {adoptionPanel}
+        </StageLead>
+      )}
       {workspace.initializing_phase === undefined ? null : <p role="status">{workspace.initializing_phase}</p>}
       {mergeNotice === undefined ? null : (
         <section className="project-merge-notice" role="status" aria-label="Merge confirmation">
@@ -204,7 +212,7 @@ export function ProjectHome({
         </div>}
       </section>}
       {setAside}
-      {adoptionFirst ? null : adoptionPanel}
+      {repair === undefined && !adoptionFirst ? adoptionPanel : null}
     </WorkspaceStage>
   );
 }

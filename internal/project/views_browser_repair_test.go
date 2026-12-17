@@ -101,7 +101,7 @@ func checkTestRepairInBrowser(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "internal/calc/calc.go"), []byte("package calc\nfunc Total(a, b int) int { return a - b }\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "internal/calc/calc_test.go"), []byte("package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"wrong\") } }\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "internal/calc/testdata/case.json"), []byte("{\"expected\":5}\n"), 0o600))
-	runBrowserGit(t, repo, "init", "--initial-branch=main")
+	runBrowserGit(t, repo, "init", "--initial-branch=work/preserve-exact-order-total-and-existing-tax-rounding")
 	runBrowserGit(t, repo, "config", "user.name", "Highbay Test")
 	runBrowserGit(t, repo, "config", "user.email", "test@example.com")
 	runBrowserGit(t, repo, "add", "go.mod", "cmd/orders/main.go", "internal/calc/calc.go", "internal/calc/calc_test.go", "internal/calc/testdata/case.json")
@@ -206,6 +206,7 @@ rl.once("line", (line) => {
       repair: {
         OpID: spec.op_id,
         State: "build_failed",
+        Message: "1 test package(s) could not build.",
         FailedPackages: [{ Package: "example.com/orders/internal/calc", FailedTests: ["TestOriginalContract"] }],
         BuildFailedPackages: ["example.com/orders/internal/legacy"],
       },

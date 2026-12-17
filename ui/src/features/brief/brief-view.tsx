@@ -10,7 +10,9 @@ import {
   adoptionReadinessBadge, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace, needsServiceChoice, shortCommit,
 } from "../../domain/adoption";
 import { migrationHeadingForBrief } from "../../domain/migration";
-import { isActiveTestRepair, repairHeadingForBrief } from "../../domain/test-repair";
+import {
+  baselineRepairUnderway, isActiveTestRepair, repairHeadingForBrief, settledRepairForRequest,
+} from "../../domain/test-repair";
 import { agentIsRunning } from "../../domain/launch-choices";
 import { formatShortDateTime } from "../../domain/roles";
 import type {
@@ -27,6 +29,7 @@ interface BriefViewProps {
   testRepair?: TestRepair;
   migration?: RepositoryMigration;
   adoptionPanel?: React.ReactNode;
+  originalRepairEvidence?: React.ReactNode;
   importReview?: React.ReactNode;
   savedStrategySelector?: React.ReactNode;
   savedServiceSelector?: React.ReactNode;
@@ -59,6 +62,7 @@ export function BriefView({
   testRepair,
   migration,
   adoptionPanel,
+  originalRepairEvidence,
   importReview,
   savedStrategySelector,
   savedServiceSelector,
@@ -81,6 +85,9 @@ export function BriefView({
 }: BriefViewProps) {
   const direction = brief.outcomes?.direction;
   const read = brief.architect_read_at !== undefined || direction !== undefined;
+  const hasDesign = designAddress !== undefined;
+  const requestLeads = direction === undefined && !hasDesign;
+  const blockedByTests = requestLeads && adoption?.next_action === "fix_tests";
   const delivery = brief.delivery;
   const heldByMigration = migration !== undefined && migration.feature_change_id === brief.change_id;
   const postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== undefined;
@@ -107,6 +114,7 @@ export function BriefView({
     check !== undefined ||
     canStartSaved ||
     heldByMigration ||
+    blockedByTests ||
     (!read && (
       isActiveTestRepair(testRepair) ||
       delivery === undefined ||
@@ -119,16 +127,20 @@ export function BriefView({
   const offline = team?.chorus_status === "unavailable";
   const running = agentIsRunning(architect);
   const sent = delivery?.state === "sent" && !staleDelivery;
-  const hasDesign = designAddress !== undefined;
   const architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery &&
     architect?.availability === "stopped" &&
     (architect.state === "ended" || architect.state === "error" || sent);
   const showManualRetry = !architectStopped && brief.action === "retry" &&
     (waitingOnAdoption || !running);
-  const requestLeads = direction === undefined && !hasDesign;
-  const original = <OriginalBrief brief={brief} stale={staleDelivery} />;
+  const underway = requestLeads && waitingOnAdoption
+    ? baselineRepairUnderway(testRepair, adoption) : undefined;
+  const settledRepair = requestLeads && !read && waitingOnAdoption
+    ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : undefined;
+  const original = <OriginalBrief brief={brief} stale={staleDelivery}
+    repairView={underway !== undefined || settledRepair !== undefined} />;
   const showSavedStatus = check !== undefined || heldImportReview || (canStartSaved && notice !== undefined);
-  const requestStatus = architectWork ?? (showSavedStatus ? (
+  const requestStatus = blockedByTests || settledRepair !== undefined
+    ? null : architectWork ?? (showSavedStatus ? (
     <p className="stage-subtitle">Your request is saved.</p>
   ) : heldByMigration ? null :
     <p className="stage-subtitle">{read ? "The Architect read this request."
@@ -141,7 +153,12 @@ export function BriefView({
               : "Saved. Waiting to reach the Architect."}</p>
   );
 
-  const heading = check !== undefined ? adoptionReadinessBadge(check).label
+  const heading = underway !== undefined ? "Highbay is fixing the failing tests"
+    : settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor"
+      ? "Dependency update merged" : "Fix merged"
+    : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor"
+      ? "Dependency update discarded" : "Test repair discarded"
+    : check !== undefined ? adoptionReadinessBadge(check).label
     : heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
     ? migrationHeadingForBrief(migration, brief.action, adoption?.next_action === "fix_tests")
     : canStartSaved
@@ -201,15 +218,19 @@ export function BriefView({
     <WorkspaceStage layout={requestLeads ? "solo" : "split"} view="brief">
       <StageLead>
         <h1>{heading}</h1>
+        {settledRepair?.state === "merged" ? (
+          <p className="stage-subtitle">On branch <code>{settledRepair.target_branch}</code>.</p>
+        ) : null}
         {requestLeads ? <>{original}{requestStatus}</> : null}
         {requestLeads && adoption?.repository.class === "new" ? (
           <p className="stage-subtitle">The Architect adds the starter files after opening your request.</p>
         ) : null}
-        {staleDelivery && check === undefined && !migrationRestart && !migrationCheckoutChanged &&
-          !heldImportReview && delivery !== undefined && currentCommitShort !== undefined ? (
+        {staleDelivery && (!blockedByTests || underway !== undefined) && settledRepair === undefined &&
+          check === undefined && !migrationRestart && !migrationCheckoutChanged && !heldImportReview &&
+          delivery !== undefined && currentCommitShort !== undefined ? (
           <p className="stage-subtitle">
-            This request was started on commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
-            <code>{currentCommitShort}</code>. Your original words and files stay saved under Your request.
+            This request was saved for commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
+            <code>{currentCommitShort}</code>.
           </p>
         ) : null}
         {check?.import_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.import_check_failure.message}</p>}
@@ -257,6 +278,7 @@ export function BriefView({
             {startSavedMessage !== null ? <p className="workspace-error" role="alert">{startSavedMessage}</p> : null}
           </div>
         ) : null}
+        {settledRepair?.state === "merged" ? originalRepairEvidence : null}
         {waitingOnAdoption && canStartSaved ? adoptionPanel : null}
         {offline || waitingOnAdoption || hasDesign ? null : <Stage current={direction === undefined ? "Outcomes" : "Flows"} />}
         {hasDesign && onNavigate !== undefined ? (
@@ -331,11 +353,18 @@ export function BriefView({
 }
 
 // OriginalBrief keeps the submitted words and files available while the design changes around them.
-export function OriginalBrief({ brief, stale }: { brief: SubmittedBrief; stale?: boolean }) {
+export function OriginalBrief({ brief, stale, repairView = false }: {
+  brief: SubmittedBrief;
+  stale?: boolean;
+  repairView?: boolean;
+}) {
   const delivery = brief.delivery;
   const kept = stale ? undefined : delivery?.kept_service_imports;
   return (
     <section className="brief-original" aria-label="Submitted request">
+      {repairView ? (
+        <h2 id="highbay-saved-repair-request" data-change-id={brief.change_id} tabIndex={-1}>Your request</h2>
+      ) : null}
       <p>{brief.brief}</p>
       {brief.attachments.length > 0 ? (
         <ul className="brief-files" aria-label="Submitted files">
@@ -346,9 +375,10 @@ export function OriginalBrief({ brief, stale }: { brief: SubmittedBrief; stale?:
           ))}
         </ul>
       ) : null}
-      {delivery !== undefined ? (
+      {delivery !== undefined && (!repairView || delivery.strategy === "migrate_first" || kept !== undefined ||
+        delivery.service !== undefined) ? (
         <div className="brief-scope">
-          <span>Commit <code>{shortCommit(delivery.commit)}</code></span>
+          {repairView ? null : <span>Commit <code>{shortCommit(delivery.commit)}</code></span>}
           {delivery.strategy === "migrate_first" ? <span>Separate migration first</span> : null}
           {kept === undefined ? null : <span>{kept} boundary {kept === 1 ? "exception" : "exceptions"} kept at start</span>}
           {delivery.service?.type === "existing" ? (

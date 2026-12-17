@@ -286,6 +286,24 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.match(composer().startNotice, /Starting migration may also run committed design code/);
   assert.equal(composer().submitHint, undefined);
 
+  // Saving on a failed commit keeps the chosen strategy. The service check
+  // notice belongs to starting on a later commit, where checks can run.
+  host.getAdoption = () => ({
+    ...adoption,
+    next_action: "fix_tests",
+    baseline: { ...adoption.baseline, state: "tests_failed" },
+  });
+  assert.equal(composer().submitLabel, "Save request");
+  assert.match(composer().submitHint, /After you commit a fix/);
+  assert.equal(composer().startNotice, undefined);
+  const repairComposer = controller.renderComposer(false, true).props;
+  assert.equal(repairComposer.submitLabel, "Save request");
+  assert.equal(repairComposer.submittingLabel, "Saving…");
+  assert.match(repairComposer.submitHint, /After you merge the fix/);
+  await submit();
+  assert.equal(calls.at(-1).operation, "start_repository_brief");
+  assert.equal(calls.at(-1).payload.strategy, "migrate_first", "the saved request carries the choice the owner saw");
+
   const [draftKey] = stored.keys();
   stored.set(draftKey, JSON.stringify({ ...controller.state.draft, skipPermissions: false }));
   host.getAdoption = () => undefined;
@@ -1459,6 +1477,32 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.ok(staleHtml.includes("Start designing"), "start action on newer commit must show Start designing");
   assert.equal(staleHtml.includes("Send to Architect"), false);
 
+  const failedCommit = {
+    ...passingAdoption,
+    repository: { ...passingAdoption.repository, commit: commitB },
+    baseline: { ...passingAdoption.baseline, commit: commitB, state: "tests_failed" },
+    next_action: "fix_tests",
+  };
+  const olderRequest = {
+    ...baseBriefProps,
+    adoption: failedCommit,
+    brief: { ...sentBrief, architect_read_at: "2026-12-08T12:01:00Z" },
+    adoptionPanel: React.createElement("p", null, "Current test output"),
+  };
+  const failedHtml = renderToStaticMarkup(React.createElement(BriefView, olderRequest));
+  assert.match(failedHtml, /Fix failing baseline tests before starting/);
+  assert.match(failedHtml, /Add refund webhooks\.[\s\S]*Current test output/);
+  assert.doesNotMatch(failedHtml, /Start designing|Send to Architect/);
+  const fixingCurrent = renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    testRepair: {
+      repair_id: "current-repair", base_commit: commitB, state: "working", worker_action: "none",
+      reason: { type: "failed_baseline", value: failedCommit.baseline },
+    },
+  }));
+  assert.match(fixingCurrent, /Highbay is fixing the failing tests/);
+  assert.match(fixingCurrent, /Add refund webhooks\.[\s\S]*Current test output/);
+
   // Pure library with zero main packages shows direct new-service copy and zero dropdown.
   const libHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
     mainPackages: [],
@@ -1801,14 +1845,14 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     return module.exports;
   };
   const {
-    canStartTestRepair, isActiveTestRepair, partitionRepairFiles,
+    baselineRepairUnderway, canStartTestRepair, isActiveTestRepair, partitionRepairFiles,
     repairConfirmationKey, repairHeadingForBrief, repairRowLabel,
-    requiresDeliberateRepairConfirmation,
+    requiresDeliberateRepairConfirmation, settledRepairForRequest,
   } = bundleModule("src/domain/test-repair.ts");
   const { deliveryRowLabel } = bundleModule("src/domain/adoption.ts");
   const { createAdoptionController } = bundleModule("src/workspace-adoption-controller.ts");
   const { AdoptionPanel } = bundleModule("src/features/project/adoption-panel.tsx");
-  const { TestRepairPanel, RepairDiffDialog } = bundleModule("src/features/project/test-repair-panel.tsx");
+  const { TestRepairPanel, RepairCheckCard, RepairDiffDialog } = bundleModule("src/features/project/test-repair-panel.tsx");
   const { RepairFilePane } = bundleModule("src/features/project/repair-file-pane.tsx");
   const { JSDOM } = uiRequire("jsdom");
 
@@ -1872,6 +1916,17 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(canStartTestRepair(failedAdoption, undefined), true);
   assert.equal(canStartTestRepair(failedAdoption, readyRepair), false);
   assert.equal(canStartTestRepair(failedAdoption, { ...readyRepair, state: "discarded" }), true);
+
+  const workingRepair = { ...readyRepair, state: "working" };
+  assert.equal(baselineRepairUnderway(workingRepair, failedAdoption), workingRepair);
+  assert.equal(baselineRepairUnderway(readyRepair, failedAdoption), undefined, "review keeps its own actions");
+  assert.equal(baselineRepairUnderway({ ...workingRepair, worker_action: "resume" }, failedAdoption), undefined);
+  const mergedRepair = { ...readyRepair, state: "merged", candidate: pureProdCandidate };
+  const discardedRepair = { ...readyRepair, state: "discarded" };
+  assert.equal(settledRepairForRequest(mergedRepair, candCommitA, baseCommit), mergedRepair);
+  assert.equal(settledRepairForRequest(mergedRepair, candCommitB, baseCommit), undefined, "a later checkout has its own result");
+  assert.equal(settledRepairForRequest(mergedRepair, candCommitA, candCommitB), undefined, "another request keeps its own status");
+  assert.equal(settledRepairForRequest(discardedRepair, baseCommit, baseCommit), discardedRepair);
 
   const grouped = partitionRepairFiles(editedTestsCandidate.changed_files);
   assert.equal(grouped.production.length, 1);
@@ -1944,10 +1999,10 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       candidate_check: { ...pureProdCandidate.candidate_check, state: "running" },
     },
   };
-  assert.match(renderRepair(checkingRepair), /Candidate tests are running/);
+  assert.match(renderRepair(checkingRepair), /Tests on commit \w+ are running/);
   const checkingUpdate = { ...checkingRepair, reason: { type: "dependency_floor", value: { modules: [] } } };
   const updateHtml = renderRepair(checkingUpdate);
-  assert.doesNotMatch(updateHtml, /Candidate tests|View candidate test output/);
+  assert.doesNotMatch(updateHtml, /Tests in the update|View update test output/);
   assert.match(updateHtml, /checks the design and generated files before running the tests/);
   assert.match(updateHtml, /go\.mod/);
 
@@ -1962,28 +2017,40 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     },
   });
   assert.match(proofHtml, /Design check passed/);
-  assert.match(proofHtml, /Candidate tests passed/);
-  assert.match(proofHtml, /View candidate test output/);
-  assert.match(proofHtml, /Unmodified tests and fixtures from commit \w+ are running/);
+  assert.match(proofHtml, /Tests in the fix passed/);
+  assert.match(proofHtml, /View update test output/);
+  assert.match(proofHtml, /The original tests from commit \w+ are running/);
 
   // TestRepairPanel keeps Original tests, Changed tests and fixtures, and
   // Module dependencies changed distinct, labels build failures clearly, and
   // gates Approve on explicit confirmation bound to the exact candidate commit.
   const unconfirmedHtml = renderRepair(readyRepair);
-  assert.ok(unconfirmedHtml.includes("Candidate tests"));
-  assert.ok(unconfirmedHtml.includes("Original tests"));
+  assert.ok(unconfirmedHtml.includes("Tests in the fix"));
+  assert.ok(unconfirmedHtml.includes("Original tests against the fix"));
   assert.ok(unconfirmedHtml.includes("Changed tests and fixtures"));
   assert.ok(unconfirmedHtml.includes("Module dependencies changed"));
   assert.ok(unconfirmedHtml.includes("Changed production files"));
-  assert.ok(unconfirmedHtml.includes("does not build against the fix"));
-  assert.ok(unconfirmedHtml.includes("TestDiscount"));
-  assert.ok(unconfirmedHtml.includes("View candidate test output"));
+  const originalCheck = new JSDOM(unconfirmedHtml).window.document.querySelector('[data-kind="original"]');
+  assert.equal(originalCheck.querySelector(".repair-copy").textContent, "Used the original tests from commit aaaaaaa.");
+  assert.equal(originalCheck.querySelector('[aria-label="Packages that could not build"] li').textContent,
+    "example.com/orders/internal/billing");
+  assert.equal(originalCheck.querySelector('[aria-label="Packages with failing tests"] li').textContent,
+    "example.com/orders/internal/orders: TestDiscount");
+  const failedCheckHtml = renderToStaticMarkup(React.createElement(RepairCheckCard, {
+    heading: "Tests in the fix", kind: "candidate", commit: candCommitA,
+    check: { ...editedTestsCandidate.original_test_proof, state: "failed", build_failed_packages: [] },
+    disabled: false, outputButtonLabel: "View fix test output", outputTitle: "Test output for the fix",
+    onOpenOutput: () => {},
+  }));
+  assert.match(failedCheckHtml, /Tests failed<\/span>.*Tested commit bbbbbbb\./);
+  assert.match(failedCheckHtml, /aria-label="Packages with failing tests".*TestDiscount/);
+  assert.ok(unconfirmedHtml.includes("View fix test output"));
   assert.ok(unconfirmedHtml.includes("View original test output"));
   assert.ok(unconfirmedHtml.includes("View diff"));
   assertAppearsBefore(
     unconfirmedHtml,
     "View diff",
-    "Candidate tests",
+    "Tests in the fix",
     "View diff must appear immediately after the review status, before the evidence blocks",
   );
   assertAppearsBefore(
@@ -2144,19 +2211,19 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assertAppearsBefore(
     unavailableHtml,
     unavailableReason,
-    "Candidate tests",
+    "Tests in the fix",
     "the specific unavailable-approval reason must appear with the status before the evidence blocks",
   );
   assertAppearsBefore(
     unavailableHtml,
     "View diff",
-    "Candidate tests",
+    "Tests in the fix",
     "View diff must appear before retained evidence when approval is unavailable",
   );
   assertAppearsBefore(
     unavailableHtml,
     "Discard repair",
-    "Candidate tests",
+    "Tests in the fix",
     "Discard repair must appear alongside View diff before retained evidence when Approve is unavailable",
   );
 
@@ -2185,19 +2252,19 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assertAppearsBefore(
     interruptedWithCandidateHtml,
     "Resume repair",
-    "Candidate tests",
+    "Tests in the fix",
     "Resume repair must appear alongside the interrupted status before retained evidence",
   );
   assertAppearsBefore(
     interruptedWithCandidateHtml,
     "View diff",
-    "Candidate tests",
+    "Tests in the fix",
     "View diff must appear alongside Resume repair before retained evidence",
   );
   assertAppearsBefore(
     interruptedWithCandidateHtml,
     "Discard repair",
-    "Candidate tests",
+    "Tests in the fix",
     "Discard repair must appear alongside Resume repair before retained evidence",
   );
 
@@ -3069,7 +3136,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.match(markup, />Check again</);
     assert.doesNotMatch(markup, /Check service boundaries|Retry boundary check|your file and network access/);
   }
-  assert.doesNotMatch(wrongBranchBrief, /This request was started on commit/);
+  assert.doesNotMatch(wrongBranchBrief, /This request was saved for commit/);
   assert.equal(deliveryRowLabel(
     { ...blockedBrief, state: "brief_saved" }, checkedCommit.workspaceAdoption, undefined, wrongBranch,
   ), "Branch moved");
@@ -12597,6 +12664,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         composer: React.createElement(BriefComposer, {
           draft: { words, attempted: false, fileNames: [] },
           files: [], saving: false, disabled: false, message: null,
+          submitLabel: "Start designing", submittingLabel: "Starting…",
           launchOptions: null, onWords: () => {}, onFiles: () => {}, onSubmit: () => {},
         }),
       })));
