@@ -1448,8 +1448,8 @@ must be `migrate_first` or `leave_as_is`. `migrate_first` requires
 some findings are in Go files that no service in the design owns, so a
 migration cannot assign them; the request returns `unprocessable` (`422`) and
 saves nothing. `unowned_files` gives the number of such files and the first
-one; move each into a declared service or delete it, commit, and run the
-baseline check again, or choose `leave_as_is`. Once the owner has reviewed the
+one. Follow the [service ownership remedy](#the-import-check) and check the new
+commit, or choose `leave_as_is`. Once the owner has reviewed the
 current commit (`service_imports` is present and `next_action` is
 `send_request`), omit `strategy`. A second choice returns `conflict` (409).
 For modules without a review, omit `strategy` on Golden Path repositories and
@@ -3077,17 +3077,27 @@ assigned service. Before verification or live start of a build, Highbay
 checks all services and clients. It uses the base commit's
 `gen/highbay_imports.json` to identify the packages each service can import.
 
+When the checked commit contains a service inventory, Discover reads that
+file. If you change service ownership or add a client dependency in the
+design, regenerate with [`highbay gen`](#highbay-gen) and commit
+`gen/highbay_imports.json` with the design and generated code before choosing
+**Check commit**. For an active
+Build, revise and agree to the design so Highbay generates the updated
+inventory for the new build target.
+
 | Service code that | Finding |
 | --- | --- |
-| Belongs to no service of the design and sits outside a `services/<folder>/design/` folder | `package belongs to a service absent from the system design` |
-| Sits directly in `clients/` | `client source must belong to a declared client package` |
-| Sits in `clients/<pkg>/` for a client without a C4 relationship, or beside the client and its `mocks/` | `client package "<pkg>" has no declared C4 relationship`, `client packages may contain only the client and its generated mocks` |
-| Adds a hand-written file to a generated (non-external) client, or to a `mocks/` package | `internal client packages contain only generated source`, `the mocks package contains only its generated mock` |
+| Belongs to no service of the design and sits outside a `services/<folder>/design/` folder | `no declared service owns this package. Declare its service and location in the design and regenerate the service inventory, or move unrelated code out of services/.` |
+| Sits directly in `clients/` | `this Go file sits directly in clients/ without a client package. Use the generated package for a declared dependency. Put external client code in its declared package.` |
+| Sits in `clients/<pkg>/` for a client without a C4 relationship | `client package "<pkg>" has no matching dependency in the architecture model. Declare the call or how the service uses a stream or worker pool, then regenerate the service inventory.` |
+| Adds a client subpackage other than `mocks/` | `clients/<pkg> allows only the client and its mocks subpackage. Move helper packages outside clients/ into this service.` |
+| Adds a Go file other than `mock_gen.go` to `mocks/` | `mocks/ allows only mock_gen.go. Move custom test code to the calling service outside clients/.` |
+| Adds a hand-written Go file to a generated client | `internal client packages contain only generated Go files. Move custom logic into the calling service and use its generated client.` |
 | Imports another service's packages | `imports <package> from another service. Call it through services/<svc>/clients`; from a service design, `imports <package> from another service. A design can import another service's design package or a shared constants package`; from a design no service owns, `imports <package>, which is service code, not a design. A design can import a service's design package or a shared constants package` |
 | Imports a design package (`design/`, `diagram/`, `services/*/design/`) outside design code | `imports authored design package <package>. Runtime code uses the generated contract` |
 | Imports generated code outside the service's own contract and its shared types (the service's `cmd/<svc>` and its generated clients may) | `imports generated package <package> outside this service's contract. Use a declared client` |
-| Imports another main-module package outside the service that does not qualify for [shared constants](#shared-constants), except in a project-owned command | `imports module package <package> outside this service's directory and generated contract` |
-| Imports a service, design or generated package from a `testdata`, `vendor`, hidden or `_`-prefixed folder | `imports <package> from a directory intended for fixtures or ignored source` |
+| Imports another main-module package outside the service that does not qualify for [shared constants](#shared-constants), except in a project-owned command | `imports module package <package> outside this service's directory and generated contract. Keep service logic in the service that owns it. Share constants through a package that meets the shared constants rules.` |
+| Imports a service, design or generated package from a `testdata`, `vendor`, hidden or `_`-prefixed folder | `imports <package> from a fixture or ignored directory. Read fixture data from files. Put Go helpers in an ordinary source package in the service that owns them.` |
 | Imports `goa.design/pulse` directly (outside the generated wiring) | `imports <package> directly. Use the service's generated Pulse client` |
 | Has a client whose exported signatures use generated types | `exposes generated type <type>. Define the client-facing type in this package` |
 | Has an external client's mock that no longer matches its `client.go` | `external client mock is outdated. Run generate_code before checking again` |

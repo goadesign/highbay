@@ -23,7 +23,7 @@ clients before it verifies the assembled result or starts a live copy of it.
 
 | Where | What stops the check | How to proceed |
 | --- | --- | --- |
-| Service source | Go code under `services/` that belongs to no declared service | Declare the service and its location in the design, or move unrelated code out of `services/`. |
+| Service source | Go code under `services/` that belongs to no declared service | Declare the service and its location in the design and regenerate the service inventory, or move unrelated code out of `services/`. |
 | Service implementation and tests | Importing another service’s packages or using its generated types directly | Declare the call and transport in the model. Use the caller’s generated client. |
 | Business logic | Importing design or diagram code, unrelated project code or `goa.design/pulse` directly | Use the service’s own packages, its generated contract and shared constants. Use the generated Pulse client for streams and worker pools. |
 | Client packages | Missing or undeclared clients, hand-written internal clients or extra files in generated mocks | Match each client to a model relationship. Regenerate internal clients. Implement external clients in their declared packages. |
@@ -72,8 +72,11 @@ open the module root and commit the code you want to check.
   **Migrate boundaries first** keeps your request queued
   and opens a separate migration change for your review. Discover offers this
   when each affected file has a service owner. Otherwise it shows the first
-  unowned file in the findings. Move each unowned file into a service or
-  delete it, commit the changes, and choose **Check commit** in Discover.
+  unowned file in the findings. To give it a service owner, declare the
+  service and its location in the design and [regenerate the service
+  inventory](REFERENCE.md#highbay-gen). Commit the design and generated files,
+  then choose **Check commit** in Discover. If the file is unrelated, move it
+  out of `services/`, commit the move, and choose **Check commit**.
   **Leave existing as is
   and start design** admits only those exact reviewed service-source findings
   that are still present at the start of the build in the same checkout.
