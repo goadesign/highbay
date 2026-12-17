@@ -5629,6 +5629,21 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Observed evidence and what the owner can do.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("outside_service_design_packages")},
+		JSONType:    "object",
+		Description: "Observed service design packages outside the service layout, when a complete inspection finds any.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("outside_service_design_packages"), tools.FixedField("count")},
+		JSONType:    "integer",
+		Description: "Number of package directories the inspection found.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("outside_service_design_packages"), tools.FixedField("example_dir")},
+		JSONType:    "string",
+		Description: "First directory in path order, relative to the Go module. A dot denotes the module root.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block")},
 		JSONType:    "object",
 		Description: "Selected versions that block design evaluation, when a committed Go module has them.",
@@ -6031,6 +6046,21 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("detail")},
 		JSONType:    "string",
 		Description: "Observed evidence and what the owner can do.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("outside_service_design_packages")},
+		JSONType:    "object",
+		Description: "Observed service design packages outside the service layout, when a complete inspection finds any.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("outside_service_design_packages"), tools.FixedField("count")},
+		JSONType:    "integer",
+		Description: "Number of package directories the inspection found.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("outside_service_design_packages"), tools.FixedField("example_dir")},
+		JSONType:    "string",
+		Description: "First directory in path order, relative to the Go module. A dot denotes the module root.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block")},
@@ -13487,6 +13517,21 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("detail")},
 		JSONType:    "string",
 		Description: "Observed evidence and what the owner can do.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("outside_service_design_packages")},
+		JSONType:    "object",
+		Description: "Observed service design packages outside the service layout, when a complete inspection finds any.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("outside_service_design_packages"), tools.FixedField("count")},
+		JSONType:    "integer",
+		Description: "Number of package directories the inspection found.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("outside_service_design_packages"), tools.FixedField("example_dir")},
+		JSONType:    "string",
+		Description: "First directory in path order, relative to the Go module. A dot denotes the module root.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block")},
@@ -80588,6 +80633,13 @@ func validateBeginChangeResultRepositoryInspectionTransportJSONValue(path string
 			); err != nil {
 				return err
 			}
+		case "outside_service_design_packages":
+			if err := validateBeginChangeResultOutsideServiceDesignPackagesTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Observed service design packages outside the service layout, when a complete inspection finds any.",
+			); err != nil {
+				return err
+			}
 		case "source":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -80604,6 +80656,7 @@ func validateBeginChangeResultRepositoryInspectionTransportJSONValue(path string
 				"findings",
 				"main_packages",
 				"module_path",
+				"outside_service_design_packages",
 				"source",
 			})
 		}
@@ -80801,6 +80854,50 @@ func validateBeginChangeResultRepositoryFindingTransportJSONValue(path string, v
 				"detail",
 				"severity",
 				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultOutsideServiceDesignPackagesTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultOutsideServiceDesignPackagesTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "count":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of package directories the inspection found.",
+			); err != nil {
+				return err
+			}
+		case "example_dir":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "First directory in path order, relative to the Go module. A dot denotes the module root.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"count",
+				"example_dir",
 			})
 		}
 	}
@@ -95573,6 +95670,9 @@ func decodeRepositoryInspectionTransportToRepositoryInspection(v *toolhttp.Repos
 		}
 		res.Findings[i] = decodeRepositoryFindingTransportToRepositoryFinding(val)
 	}
+	if v.OutsideServiceDesignPackages != nil {
+		res.OutsideServiceDesignPackages = decodeOutsideServiceDesignPackagesTransportToOutsideServiceDesignPackages(v.OutsideServiceDesignPackages)
+	}
 	if v.DependencyFloorBlock != nil {
 		res.DependencyFloorBlock = decodeDependencyFloorBlockTransportToDependencyFloorBlock(v.DependencyFloorBlock)
 	}
@@ -95585,6 +95685,14 @@ func decodeRepositoryFindingTransportToRepositoryFinding(v *toolhttp.RepositoryF
 		Severity: *v.Severity,
 		Title:    *v.Title,
 		Detail:   *v.Detail,
+	}
+
+	return res
+}
+func decodeOutsideServiceDesignPackagesTransportToOutsideServiceDesignPackages(v *toolhttp.OutsideServiceDesignPackagesTransport) *OutsideServiceDesignPackages {
+	res := &OutsideServiceDesignPackages{
+		Count:      *v.Count,
+		ExampleDir: *v.ExampleDir,
 	}
 
 	return res
@@ -95815,6 +95923,9 @@ func encodeRepositoryInspectionToRepositoryInspectionTransport(v *RepositoryInsp
 		}
 		res.Findings[i] = encodeRepositoryFindingToRepositoryFindingTransport(val)
 	}
+	if v.OutsideServiceDesignPackages != nil {
+		res.OutsideServiceDesignPackages = encodeOutsideServiceDesignPackagesToOutsideServiceDesignPackagesTransport(v.OutsideServiceDesignPackages)
+	}
 	if v.DependencyFloorBlock != nil {
 		res.DependencyFloorBlock = encodeDependencyFloorBlockToDependencyFloorBlockTransport(v.DependencyFloorBlock)
 	}
@@ -95827,6 +95938,14 @@ func encodeRepositoryFindingToRepositoryFindingTransport(v *RepositoryFinding) *
 		Severity: &v.Severity,
 		Title:    &v.Title,
 		Detail:   &v.Detail,
+	}
+
+	return res
+}
+func encodeOutsideServiceDesignPackagesToOutsideServiceDesignPackagesTransport(v *OutsideServiceDesignPackages) *toolhttp.OutsideServiceDesignPackagesTransport {
+	res := &toolhttp.OutsideServiceDesignPackagesTransport{
+		Count:      &v.Count,
+		ExampleDir: &v.ExampleDir,
 	}
 
 	return res

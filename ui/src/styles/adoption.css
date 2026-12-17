@@ -184,6 +184,37 @@
   font-size: 13.5px;
 }
 
+.adoption-service-head code {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.adoption-strategy-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--s2);
+}
+
+.adoption-strategy-options .ui-button {
+  display: grid;
+  align-content: start;
+  gap: var(--s1);
+  padding: var(--s3);
+  white-space: normal;
+  text-align: start;
+}
+
+.adoption-strategy-options .ui-button span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.adoption-strategy-options .ui-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .adoption-service-picker {
   display: grid;
   gap: var(--s1);

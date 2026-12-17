@@ -345,6 +345,7 @@ export function WorkspaceBriefStage({
       )}
       savedStrategySelector={showSavedStrategy ? (
         <StrategyChoiceSection
+          outsideServiceDesignPackages={workspaceAdoption?.repository.outside_service_design_packages}
           value={chosenSavedStrategy}
           disabled={disabled || startingSavedBrief}
           embedded

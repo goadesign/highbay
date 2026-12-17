@@ -304,6 +304,11 @@ func workspaceAdoption(
 		Dirty: insp.Git.Dirty, MainPackages: adoptionPackages(insp),
 		Findings: make([]*genhighbay.RepositoryFinding, 0, len(insp.Findings)),
 	}
+	if packages := insp.Goa.OutsideServiceDesignPackages; insp.Class == repoclass.ClassGoaOffPath && len(packages) > 0 {
+		repo.OutsideServiceDesignPackages = &genhighbay.OutsideServiceDesignPackages{
+			Count: len(packages), ExampleDir: packages[0],
+		}
+	}
 	var uncommittedDraftFiles []string
 	for _, path := range insp.Git.ChangedPaths {
 		if path == "go.mod" || path == "go.sum" || path == "diagram/layout.json" ||

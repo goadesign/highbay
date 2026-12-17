@@ -6604,6 +6604,27 @@ func ValidateOriginalBriefTransport(body *OriginalBriefTransport) (err error) {
 	return
 }
 
+// ValidateOutsideServiceDesignPackagesTransport runs the validations defined on OutsideServiceDesignPackagesTransport.
+func ValidateOutsideServiceDesignPackagesTransport(body *OutsideServiceDesignPackagesTransport) (err error) {
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if body.ExampleDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_dir", "body"))
+	}
+	if body.Count != nil {
+		if *body.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *body.Count, 1, true))
+		}
+	}
+	if body.ExampleDir != nil {
+		if utf8.RuneCountInString(*body.ExampleDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_dir", *body.ExampleDir, utf8.RuneCountInString(*body.ExampleDir), 1, true))
+		}
+	}
+	return
+}
+
 // ValidatePersonQuestionAnswerTransport runs the validations defined on PersonQuestionAnswerTransport.
 func ValidatePersonQuestionAnswerTransport(body *PersonQuestionAnswerTransport) (err error) {
 	if body.QuestionID == nil {
@@ -7633,6 +7654,11 @@ func ValidateRepositoryInspectionTransport(body *RepositoryInspectionTransport) 
 			if err2 := ValidateRepositoryFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.OutsideServiceDesignPackages != nil {
+		if err2 := ValidateOutsideServiceDesignPackagesTransport(body.OutsideServiceDesignPackages); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.DependencyFloorBlock != nil {

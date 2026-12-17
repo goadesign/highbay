@@ -22,6 +22,57 @@ import (
 	goahttp "goa.design/goa/v3/http"
 )
 
+// TestWorkspaceReportsOutsideServiceDesignPackages verifies the HTTP workspace
+// read on an existing Go module before and after it acquires off-layout Goa designs.
+func TestWorkspaceReportsOutsideServiceDesignPackages(t *testing.T) {
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod":  "module example.com/shop\n\ngo 1.27\n",
+		"go.sum":  "",
+		"main.go": "package main\n\nfunc main() {}\n",
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "go.mod", "go.sum", "main.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Existing Go module")
+
+	team := testTeamBinding()
+	owner := Principal{ID: team.Owner, Kind: CallerUser}
+	cp := newControlPlane(t, Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+	})
+	server := httptest.NewServer(NewHTTPHandler(cp, func(*http.Request) (Principal, error) {
+		return owner, nil
+	}))
+	defer server.Close()
+	transport := genhttpclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
+		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+	client := &genhighbay.Client{GetWorkspaceEndpoint: transport.GetWorkspace()}
+	ctx := WithPrincipal(t.Context(), owner)
+	plain, err := client.GetWorkspace(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, plain.Adoption)
+	assert.Nil(t, plain.Adoption.Repository.OutsideServiceDesignPackages)
+
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"legacy/pricing/design.go": "package pricing\nimport . \"goa.design/goa/v3/dsl\"\n" +
+			"var _ = Service(\"pricing\", func() {})\n",
+		"design/design.go": "package design\nimport . \"goa.design/goa/v3/dsl\"\n" +
+			"var _ = Service(\"orders\", func() {})\n",
+	})
+	adoptionTestGit(t, repo, "add", "design/design.go", "legacy/pricing/design.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Existing Goa designs")
+
+	current, err := client.GetWorkspace(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, current.Adoption)
+	observed := current.Adoption.Repository
+	assert.Equal(t, "goa_off_path", observed.Class)
+	assert.NotEqual(t, plain.Adoption.Repository.Commit, observed.Commit)
+	assert.Equal(t, &genhighbay.OutsideServiceDesignPackages{Count: 2, ExampleDir: "design"},
+		observed.OutsideServiceDesignPackages)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), current.Adoption.NextAction)
+}
+
 // TestAdoptionBaselineFollowsTheInspectedCommit exercises both Discover
 // mutations, concurrent branch advancement, brief recovery, and the actual
 // child-helper and container command boundary.

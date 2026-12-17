@@ -349,7 +349,7 @@ export function OriginalBrief({ brief, stale }: { brief: SubmittedBrief; stale?:
       {delivery !== undefined ? (
         <div className="brief-scope">
           <span>Commit <code>{shortCommit(delivery.commit)}</code></span>
-          {delivery.strategy === "migrate_first" ? <span>Migrate first</span> : null}
+          {delivery.strategy === "migrate_first" ? <span>Separate migration first</span> : null}
           {kept === undefined ? null : <span>{kept} boundary {kept === 1 ? "exception" : "exceptions"} kept at start</span>}
           {delivery.service?.type === "existing" ? (
             <span>Adopting <code>{delivery.service.value.package_dir}</code></span>

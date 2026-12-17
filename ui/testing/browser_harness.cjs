@@ -2957,13 +2957,20 @@ async function runMigrationScenario(dt, input, facts) {
   await navigate(tab, input.origin + "/views#link=" + input.link);
 
   const strategyShown = await until(tab,
-    `Boolean(document.body.textContent.includes('How should Highbay adopt this repository?') &&
-      Array.from(document.querySelectorAll('button')).some((b) => b.textContent.trim() === 'Migrate first') &&
-      Array.from(document.querySelectorAll('button[type="submit"]')).some((b) => b.textContent.trim() === 'Start designing'))`);
+    `(() => {
+      const choice = document.querySelector('.adoption-service:has(.adoption-strategy-options)');
+      const paths = Array.from(choice?.querySelectorAll('.adoption-service-head code') ?? [], (path) => path.textContent);
+      const labels = Array.from(choice?.querySelectorAll('.adoption-strategy-options button strong') ?? [], (label) => label.textContent);
+      return paths.includes('design/') && paths.includes('services/<service>/design/') &&
+        labels.includes('Design my change') && labels.includes('Plan a separate migration first') &&
+        Array.from(document.querySelectorAll('button[type="submit"]')).some((b) => b.textContent.trim() === 'Start designing');
+    })()`);
   if (strategyShown.timed_out) {
-    throw new Error("Discover did not render the Migrate first strategy picker: " +
+    throw new Error("Discover did not show the observed design folder and both choices: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
+  await captureBriefScreens(tab, input.capture_directory, "discover-repository-layout");
+  await setViewport(tab, 1440, 900, false);
 
   await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
     .find(button => button.textContent.trim() === 'Check baseline tests').click()`);
@@ -2971,13 +2978,14 @@ async function runMigrationScenario(dt, input, facts) {
   if (baseline.timed_out) throw new Error("The migration fixture did not save a passing baseline: " +
     await evaluate(tab, "document.querySelector('main')?.innerText"));
 
-  // Select Migrate first and confirm the composer button switches to Start migration.
+  // Choose a separate migration and confirm the composer offers Start migration.
   await evaluate(tab,
-    `Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Migrate first')?.click(), true`);
+    `Array.from(document.querySelectorAll('.adoption-strategy-options button')).find((button) =>
+      button.querySelector('strong')?.textContent === 'Plan a separate migration first')?.click(), true`);
   const startMigrationLabel = await until(tab,
     `Boolean(Array.from(document.querySelectorAll('button[type="submit"]')).some((b) => b.textContent.trim() === 'Start migration'))`);
   if (startMigrationLabel.timed_out) {
-    throw new Error("Selecting Migrate first did not change submit label to Start migration: " +
+    throw new Error("Planning a separate migration did not change the submit label to Start migration: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
 

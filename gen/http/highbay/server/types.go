@@ -14505,6 +14505,9 @@ type RepositoryInspectionResponseBody struct {
 	MainPackages []string `form:"main_packages" json:"main_packages" xml:"main_packages"`
 	// Observed findings that affect the next step, in inspection order.
 	Findings []*RepositoryFindingResponseBody `form:"findings" json:"findings" xml:"findings"`
+	// Observed service design packages outside the service layout, when a complete
+	// inspection finds any.
+	OutsideServiceDesignPackages *OutsideServiceDesignPackagesResponseBody `form:"outside_service_design_packages,omitempty" json:"outside_service_design_packages,omitempty" xml:"outside_service_design_packages,omitempty"`
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
@@ -14521,6 +14524,16 @@ type RepositoryFindingResponseBody struct {
 	Title string `form:"title" json:"title" xml:"title"`
 	// Observed evidence and what the owner can do.
 	Detail string `form:"detail" json:"detail" xml:"detail"`
+}
+
+// OutsideServiceDesignPackagesResponseBody is used to define fields on
+// response body types.
+type OutsideServiceDesignPackagesResponseBody struct {
+	// Number of package directories the inspection found.
+	Count int `form:"count" json:"count" xml:"count"`
+	// First directory in path order, relative to the Go module. A dot denotes the
+	// module root.
+	ExampleDir string `form:"example_dir" json:"example_dir" xml:"example_dir"`
 }
 
 // DependencyFloorBlockResponseBody is used to define fields on response body
