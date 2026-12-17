@@ -19,7 +19,7 @@ import {
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
 import {
-  Alert, Badge, BuildScopeCard, Button, DropdownItem, DropdownMenu, Icon, ModalDialog,
+  Alert, Badge, BuildScopeCard, Button, DropdownItem, DropdownMenu, Icon, LinkButton, ModalDialog,
   StageLead, StageRail, WorkspaceLink, WorkspaceStage,
   animateLiveLayout, renderMessageMarkdown,
 } from "../../ui";
@@ -110,7 +110,7 @@ interface BuildViewProps {
   copyReviews?: {
     requests: readonly { review: WorkingCopyReview; title: string; handle: string; serviceKey?: string; role?: TeamRoleState }[];
     filePane: React.ReactNode;
-    openFiles: (reviewID: WorkingCopyReview["id"]) => void;
+    openFiles: (reviewID: WorkingCopyReview["id"], lastCheckPath?: string) => void;
     recheck: (reviewID: WorkingCopyReview["id"]) => void;
   };
   verdict?: WorkspaceAddress;
@@ -741,29 +741,28 @@ export function BuildView({
           {copyReviews?.requests.map(({ review, title, role }) => (
             <Alert key={review.id} variant="warning" data-copy-review={review.id}>
               <strong>{title}</strong>
-              {review.path_count === 1 ? (
-                <p>The last check found 1 unexpected file. Highbay kept it.</p>
-              ) : review.path_count > 1 ? (
-                <p>The last check found {unexpectedCopyFiles(review.path_count)}. Highbay kept them.</p>
-              ) : <p>The Builder’s copy still needs your attention.</p>}
-              <p>
-                {review.path_count > 0 && role?.has_terminal && workerActions !== undefined
-                  ? review.path_count === 1
-                    ? "If the file is yours, open the terminal and save it outside this copy. "
-                    : "If the files are yours, open the terminal and save them outside this copy. "
-                  : ""}
-                {review.path_count > 0 && role !== undefined && workerActions !== undefined
-                  ? review.path_count === 1
-                    ? "If it belongs in the build, message the Builder to keep it. "
-                    : "If they belong in the build, message the Builder to keep them. "
-                  : ""}
-                Check the copy again after you review the changes.
-              </p>
+              {review.path_count > 0 ? (
+                <p>The last check found {unexpectedCopyFiles(review.path_count)}.</p>
+              ) : null}
+              {review.paths.length > 0 ? <ul className="build-conflicts" aria-label="Files from the last check">
+                {review.paths.map((path, index) => (
+                  <li key={index}>
+                    <LinkButton variant="text" disabled={busy || offline}
+                      onClick={() => copyReviews.openFiles(review.id, path)}>
+                      <code>{path}</code>
+                    </LinkButton>
+                  </li>
+                ))}
+                {review.path_count > review.paths.length ? <li>and {review.path_count - review.paths.length} more</li> : null}
+              </ul> : null}
+              {review.path_count > 0 && role?.has_terminal && workerActions !== undefined ? (
+                <p>Save your work outside this copy before checking again.</p>
+              ) : null}
               <div className="workspace-actions">
-                <Button variant="secondary" disabled={busy || offline} onClick={() => copyReviews.openFiles(review.id)}>
+                <Button variant="primary" disabled={busy || offline} onClick={() => copyReviews.openFiles(review.id)}>
                   Review current files
                 </Button>
-                <Button variant="primary" disabled={busy || offline} aria-busy={checkingCopy === review.id || undefined}
+                <Button variant="secondary" disabled={busy || offline} aria-busy={checkingCopy === review.id || undefined}
                   data-copy-review-check="" onClick={() => {
                     setCheckingCopy(review.id);
                     copyReviews.recheck(review.id);
@@ -779,10 +778,6 @@ export function BuildView({
                   </Button>
                 )}
               </div>
-              {review.paths.length > 0 ? <ul className="build-conflicts" aria-label="Unexpected files">
-                {review.paths.map((path, index) => <li key={index}><code>{path}</code></li>)}
-                {review.path_count > review.paths.length ? <li>and {review.path_count - review.paths.length} more</li> : null}
-              </ul> : null}
             </Alert>
           ))}
           {recovery === undefined ? null : (

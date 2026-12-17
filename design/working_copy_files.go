@@ -27,6 +27,14 @@ var WorkingCopyFile = Type("WorkingCopyFile", func() {
 	Required("key", "name", "index_status", "worktree_status")
 })
 
+// WorkingCopyPathMatch links one saved last-check path to an exact current file.
+var WorkingCopyPathMatch = Type("WorkingCopyPathMatch", func() {
+	Description("A path named in the last check that still appears in the current changes with the same exact path bytes.")
+	Attribute("name", String, "The full, printable path saved by the last check.", func() { MinLength(1) })
+	Attribute("key", WorkingCopyFileKey, "The same identity the current list uses to open this file.")
+	Required("name", "key")
+})
+
 // WorkingCopyFiles contains a bounded part of one current status listing.
 var WorkingCopyFiles = Type("WorkingCopyFiles", func() {
 	Description("A page of affected files for an unresolved working-copy review, in repository path order.")
@@ -34,7 +42,10 @@ var WorkingCopyFiles = Type("WorkingCopyFiles", func() {
 	Attribute("files", ArrayOf(WorkingCopyFile), "Matching paths in this page.")
 	Attribute("total", Int, "Number of paths in the current listing that match the search.", func() { Minimum(0) })
 	Attribute("next_cursor", String, "Continuation for the same listing and search when more paths match.", func() { MaxLength(256) })
-	Required("revision", "files", "total")
+	Attribute("last_check_matches", ArrayOf(WorkingCopyPathMatch), "Exact matches for paths named by the last check. This is an empty array on search results and continuation pages. Ambiguous display names have no match.", func() {
+		MaxLength(5)
+	})
+	Required("revision", "files", "total", "last_check_matches")
 })
 
 // WorkingCopyTextOmission names why a version or patch has no displayable text.

@@ -2,8 +2,7 @@
 // show one file's current text and its two Git comparisons in the same pane.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
-  WorkingCopyFile, WorkingCopyFileDetail, WorkingCopyFiles,
-  WorkingCopyPatch,
+  WorkingCopyFile, WorkingCopyFileDetail, WorkingCopyFiles, WorkingCopyPatch,
 } from "../../types";
 import { Button, DetailPane, LinkButton, SourceCode, TextInput, patchLines } from "../../ui";
 import { filePathGroups } from "../../domain/file-paths";
@@ -18,7 +17,7 @@ interface WorkingCopyFilesPaneProps {
 
 // copyStatus names the two status columns without exposing Git's one-character syntax.
 const copyStatus: Record<WorkingCopyFile["index_status"], string> = {
-  " ": "", M: "modified", T: "type changed", A: "added", D: "deleted", U: "unresolved", "?": "untracked",
+  " ": "", M: "Modified", T: "Type changed", A: "Added", D: "Deleted", U: "Unresolved", "?": "Untracked",
 };
 
 // omissionMessage explains an unavailable current text or comparison.
@@ -36,13 +35,14 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState<WorkingCopyFiles>();
-  const [selection, setSelection] = useState<WorkingCopyFile>();
+  const [selection, setSelection] = useState<string>();
+  const [missingPath, setMissingPath] = useState<string>();
   const [file, setFile] = useState<WorkingCopyFileDetail>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string>();
   const [stale, setStale] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
-  const opener = useRef<HTMLButtonElement | null>(null);
+  const opener = useRef<HTMLButtonElement | HTMLInputElement | null>(null);
   const searchInput = useRef<HTMLInputElement | null>(null);
   const body = useRef<HTMLDivElement | null>(null);
   const back = useRef<HTMLButtonElement | null>(null);
@@ -58,9 +58,35 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
     return controller.signal;
   }, []);
 
-  const loadPage = useCallback(async (searchText: string, cursor?: string) => {
+  const openFile = useCallback(async (
+    name: string,
+    key: WorkingCopyFile["key"],
+    revision: WorkingCopyFiles["revision"],
+    trigger: HTMLButtonElement | HTMLInputElement | null,
+  ) => {
+    opener.current = trigger;
+    listScrollTop.current = body.current?.scrollTop ?? 0;
     const signal = beginRead();
-    if (cursor === undefined) setPage(undefined);
+    setFile(undefined);
+    setSelection(name);
+    const outcome = await request("get_build_working_copy_file", {
+      target_id: review.target_id, review_id: review.review_id, revision, file: key,
+    }, signal);
+    if (signal.aborted) return;
+    setBusy(false);
+    if (outcome.ok) setFile(outcome.result);
+    else {
+      setError(outcome.message);
+      setStale(outcome.status === 403 || outcome.status === 404 || outcome.status === 409);
+    }
+  }, [beginRead, request, review.target_id, review.review_id]);
+
+  const loadPage = useCallback(async (searchText: string, cursor?: string, lastCheckPath?: string) => {
+    const signal = beginRead();
+    if (cursor === undefined) {
+      setPage(undefined);
+      setMissingPath(undefined);
+    }
     const outcome = await request("list_build_working_copy_files", {
       target_id: review.target_id, review_id: review.review_id, query: searchText, cursor,
     }, signal);
@@ -74,12 +100,23 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
     setPage((previous) => cursor === undefined || previous === undefined ? outcome.result : {
       ...outcome.result, files: [...previous.files, ...outcome.result.files],
     });
-  }, [beginRead, request, review.target_id, review.review_id]);
+    if (lastCheckPath !== undefined) {
+      const match = outcome.result.last_check_matches.find((item) => item.name === lastCheckPath);
+      if (match === undefined) setMissingPath(lastCheckPath);
+      else void openFile(match.name, match.key, outcome.result.revision, searchInput.current);
+    }
+  }, [beginRead, openFile, request, review.target_id, review.review_id]);
 
   useEffect(() => {
-    void loadPage("");
+    // A person can reopen the same last-check link from the Build page.
+    opener.current = null;
+    setSelection(undefined);
+    setFile(undefined);
+    setSearch("");
+    setQuery("");
+    void loadPage("", undefined, review.lastCheckPath);
     return () => requestRef.current?.abort();
-  }, [loadPage]);
+  }, [loadPage, review]);
 
   useLayoutEffect(() => {
     if (selection !== undefined) {
@@ -93,25 +130,6 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
       opener.current = null;
     }
   }, [selection]);
-
-  async function openFile(item: WorkingCopyFile, trigger: HTMLButtonElement) {
-    if (page === undefined) return;
-    opener.current = trigger;
-    listScrollTop.current = body.current?.scrollTop ?? 0;
-    const signal = beginRead();
-    setFile(undefined);
-    setSelection(item);
-    const outcome = await request("get_build_working_copy_file", {
-      ...review, revision: page.revision, file: item.key,
-    }, signal);
-    if (signal.aborted) return;
-    setBusy(false);
-    if (outcome.ok) setFile(outcome.result);
-    else {
-      setError(outcome.message);
-      setStale(outcome.status === 403 || outcome.status === 404 || outcome.status === 409);
-    }
-  }
 
   function backToFiles(reopen: boolean) {
     requestRef.current?.abort();
@@ -128,6 +146,9 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
       bodyRef={body} back={selection === undefined ? undefined : { onClick: () => backToFiles(stale), ref: back }}
       onClose={onClose}>
       <div hidden={selection !== undefined}>
+        {missingPath === undefined ? null : (
+          <p role="status">No exact match for <code>{missingPath}</code> in the current changes.</p>
+        )}
         <form className="build-copy-search" onSubmit={(event) => {
           event.preventDefault();
           setQuery(search);
@@ -148,7 +169,7 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
                 ...siblings.map((item) => (
                   <li key={item.key} className="build-copy-file-row">
                     <LinkButton variant="text" aria-label={`Open ${item.name}`} disabled={busy || stale}
-                      onClick={(event) => void openFile(item, event.currentTarget)}>
+                      onClick={(event) => void openFile(item.name, item.key, page.revision, event.currentTarget)}>
                       <code>{grouped ? item.name.slice(directory.length) : item.name}</code>
                     </LinkButton>
                     <span>{workingCopyStatus(item)}</span>
@@ -166,7 +187,7 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
       </div>
       {selection === undefined ? null : (
         <section className="build-copy-file-detail">
-          <h3><code>{selection.name}</code></h3>
+          <h3><code>{selection}</code></h3>
           {file === undefined ? null : <WorkingCopyFileRead file={file} />}
         </section>
       )}
@@ -182,9 +203,10 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
 // workingCopyStatus keeps staged and unstaged changes distinguishable in a path list.
 function workingCopyStatus(file: WorkingCopyFile): string {
   if (file.index_status === "?") return "Untracked";
+  if (file.index_status === "M" && file.worktree_status === "M") return "Staged and unstaged changes";
   return [
-    file.index_status === " " ? "" : `Staged ${copyStatus[file.index_status]}`,
-    file.worktree_status === " " ? "" : `Unstaged ${copyStatus[file.worktree_status]}`,
+    file.index_status === " " ? "" : `${copyStatus[file.index_status]} in staging`,
+    file.worktree_status === " " ? "" : `${copyStatus[file.worktree_status]} in the working copy`,
   ].filter((status) => status !== "").join(" · ");
 }
 

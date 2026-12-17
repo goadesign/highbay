@@ -105,7 +105,8 @@ export function WorkspaceBuildStage({
   const review = evidence?.kind === "working_copy" ? evidence.review : undefined;
   const copyFilePane = review !== undefined && review.target_id === activeTarget.id &&
     copyReviews.some((item) => item.review.id === review.review_id) ? (
-      <WorkingCopyFilesPane key={review.review_id} review={review} request={request} onClose={adoption.closeEvidence} />
+      <WorkingCopyFilesPane key={JSON.stringify([review.review_id, review.lastCheckPath])}
+        review={review} request={request} onClose={adoption.closeEvidence} />
     ) : null;
   const unavailableNames = new Intl.ListFormat("en").format(
     startableBlockers.map(({ worker }) => buildWorkerName(worker, serviceTitles)),
@@ -291,7 +292,9 @@ export function WorkspaceBuildStage({
       copyReviews={{
         requests: copyReviews,
         filePane: copyFilePane,
-        openFiles: (reviewID) => adoption.openWorkingCopyFiles({ target_id: activeTarget.id, review_id: reviewID }),
+        openFiles: (reviewID, lastCheckPath) => adoption.openWorkingCopyFiles({
+          target_id: activeTarget.id, review_id: reviewID, lastCheckPath,
+        }),
         recheck: (reviewID) => onUpdateBuild({
           operation: "check_build_working_copy",
           payload: { target_id: activeTarget.id, review_id: reviewID },

@@ -3012,6 +3012,9 @@ type ListBuildWorkingCopyFilesResponseBody struct {
 	Total int `form:"total" json:"total" xml:"total"`
 	// Continuation for the same listing and search when more paths match.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+	// Exact matches for paths named by the last check. This is an empty array on
+	// search results and continuation pages. Ambiguous display names have no match.
+	LastCheckMatches []*WorkingCopyPathMatchResponseBody `form:"last_check_matches" json:"last_check_matches" xml:"last_check_matches"`
 }
 
 // GetBuildWorkingCopyFileResponseBody is the type of the "highbay" service
@@ -16347,6 +16350,15 @@ type WorkingCopyFileResponseBody struct {
 	// Git's second status column, describing the file in the working copy or a
 	// merge conflict.
 	WorktreeStatus string `form:"worktree_status" json:"worktree_status" xml:"worktree_status"`
+}
+
+// WorkingCopyPathMatchResponseBody is used to define fields on response body
+// types.
+type WorkingCopyPathMatchResponseBody struct {
+	// The full, printable path saved by the last check.
+	Name string `form:"name" json:"name" xml:"name"`
+	// The same identity the current list uses to open this file.
+	Key string `form:"key" json:"key" xml:"key"`
 }
 
 // AbsentWorkingCopyFileResponseBody is used to define fields on response body
@@ -37636,6 +37648,18 @@ func NewListBuildWorkingCopyFilesResponseBody(res *highbay.WorkingCopyFiles) *Li
 		}
 	} else {
 		body.Files = []*WorkingCopyFileResponseBody{}
+	}
+	if res.LastCheckMatches != nil {
+		body.LastCheckMatches = make([]*WorkingCopyPathMatchResponseBody, len(res.LastCheckMatches))
+		for i, val := range res.LastCheckMatches {
+			if val == nil {
+				body.LastCheckMatches[i] = nil
+				continue
+			}
+			body.LastCheckMatches[i] = marshalHighbayWorkingCopyPathMatchToWorkingCopyPathMatchResponseBody(val)
+		}
+	} else {
+		body.LastCheckMatches = []*WorkingCopyPathMatchResponseBody{}
 	}
 	return body
 }

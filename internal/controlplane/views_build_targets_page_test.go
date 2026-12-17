@@ -58,7 +58,7 @@ func newWorkingCopyPageFixture(t *testing.T) (*buildOperationsPageFixture, *genh
 		Checkout:       genhighbay.NewWorkingCopyCheckoutOnBranch(&genhighbay.WorkingCopyBranch{Name: "topic"}),
 		Commit:         genhighbay.RepositoryCommit(strings.Repeat("a", 40)),
 		ExpectedBranch: "highbay/build-1-shipments", ExpectedBase: genhighbay.RepositoryCommit(strings.Repeat("b", 40)),
-		Paths: []string{"draft.txt", "notes.txt"}, PathCount: 2, ObservedAt: time.Now().UTC().Format(time.RFC3339),
+		Paths: []string{"rate.txt", "prior/notes.txt"}, PathCount: 2, ObservedAt: time.Now().UTC().Format(time.RFC3339),
 	}
 	progress.WorkerBlockers = []*genhighbay.BuildWorkerBlocker{{
 		Worker:  &genhighbay.BuildWorker{Role: "builder", Handle: "shipment-builder", ServiceKey: new("shipments")},
@@ -99,6 +99,29 @@ page = await openBuild(input.link + "-1");
 await openReview(page);
 const route = "/build/target/" + input.target + "/working-copy-reviews/" + input.review + "/check";
 expect(page.sent("POST", route).length === 0, "opening the review modified it");
+const lastCheck = name => page.$$(selector + ' [aria-label="Files from the last check"] button')
+  .find(item => item.textContent.trim() === name);
+const closeFiles = () => page.$('.dp button[aria-label="Close Working copy files"]').click();
+const gone = lastCheck("prior/notes.txt");
+expect(gone !== undefined, "the notice lost the name saved by the last check");
+gone.focus();
+gone.click();
+await until(() => page.text(".dp").includes("No exact match for prior/notes.txt in the current changes."),
+  "the old path opened a file with the same basename in a different directory");
+expect(!page.$(".build-copy-file-detail"), "the old path guessed a current file");
+closeFiles();
+await until(() => page.$(":focus") === gone, "closing a missing match did not return to its last-check link");
+const saved = lastCheck("rate.txt");
+saved.focus();
+saved.click();
+await until(() => page.text(".build-copy-file-detail").includes("Current file in this working copy"),
+  "the exact last-check match did not open its current file");
+expect(page.text(".build-copy-file-detail h3") === "rate.txt", "the last-check link opened a different file");
+page.$('.dp-head button[aria-label="Back to files"]').click();
+await until(() => page.$(":focus") === page.$('.dp input[aria-label="Search current files"]'),
+  "Back from a last-check link did not focus the current list");
+closeFiles();
+await until(() => page.$(":focus") === saved, "closing the current list did not return to its last-check link");
 const browse = page.$$(selector + " button").find(item => item.textContent.trim() === "Review current files");
 expect(browse !== undefined && !browse.disabled, "the review had no way to open its current files");
 browse.focus();
@@ -564,7 +587,10 @@ func (fixture *buildOperationsPageFixture) ListBuildWorkingCopyFiles(
 	if !ok || review.ID != p.ReviewID {
 		return nil, genhighbay.MakeNotFound(errors.New("the fixture review changed"))
 	}
-	files := []*genhighbay.WorkingCopyFile{{Key: "cmF0ZS50eHQ", Name: "rate.txt", IndexStatus: "M", WorktreeStatus: "M"}}
+	files := []*genhighbay.WorkingCopyFile{
+		{Key: "cmF0ZS50eHQ", Name: "rate.txt", IndexStatus: "M", WorktreeStatus: "M"},
+		{Key: workingCopyFileKey("other/notes.txt"), Name: "other/notes.txt", IndexStatus: "?", WorktreeStatus: "?"},
+	}
 	for n := range 16 {
 		path := fmt.Sprintf("services/shipments/testdata/sample%02d.txt", n)
 		files = append(files, &genhighbay.WorkingCopyFile{
@@ -572,8 +598,13 @@ func (fixture *buildOperationsPageFixture) ListBuildWorkingCopyFiles(
 			IndexStatus: "?", WorktreeStatus: "?",
 		})
 	}
+	matches := []*genhighbay.WorkingCopyPathMatch{}
+	if (p.Query == nil || *p.Query == "") && p.Cursor == nil {
+		matches = append(matches, &genhighbay.WorkingCopyPathMatch{Name: files[0].Name, Key: files[0].Key})
+	}
 	return &genhighbay.WorkingCopyFiles{
-		Revision: genhighbay.WorkingCopyListingRevision(strings.Repeat("d", 64)), Total: len(files), Files: files,
+		Revision: genhighbay.WorkingCopyListingRevision(strings.Repeat("d", 64)), Total: len(files),
+		Files: files, LastCheckMatches: matches,
 	}, nil
 }
 

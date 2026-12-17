@@ -36,13 +36,10 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	productionBuildGit(t, dir, "commit", "-m", "Record original rate")
 	writeWorkspaceFiles(t, dir, map[string]string{"rate.txt": "8\n"})
 	productionBuildGit(t, dir, "add", "--", "rate.txt")
-	writeWorkspaceFiles(t, dir, map[string]string{"rate.txt": "7\n", "untracked.txt": "current version\n"})
-	filesToSave := []string{"rate.txt", "renamed.txt", "link.txt", "removed.txt"}
-	for i := range workingCopyPageSize {
-		name := fmt.Sprintf("entry%02d.txt", i)
-		filesToSave = append(filesToSave, name)
-		writeWorkspaceFiles(t, dir, map[string]string{name: "current\n"})
-	}
+	writeWorkspaceFiles(t, dir, map[string]string{
+		"rate.txt": "7\n", "untracked.txt": "current version\n",
+		"gone.txt": "previous change\n", testwriter.UnshownName: "a literal name\n",
+	})
 	target := genhighbay.BuildTargetID(saved.AttemptID)
 	_, err = getBuilderMaterial(cp, builder)
 	var blocked *genhighbay.CopyOffBranch
@@ -56,6 +53,25 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	list := &genhighbay.ListBuildWorkingCopyFilesPayload{TargetID: target, ReviewID: review.ID}
 	_, err = cp.ListBuildWorkingCopyFiles(builder, list)
 	assertRefused(t, err, "forbidden")
+	// Last-check matches use exact path bytes even when search would find a
+	// case variant, the same basename in another directory, or the placeholder.
+	require.NoError(t, os.Remove(filepath.Join(dir, "gone.txt")))
+	writeWorkspaceFiles(t, dir, map[string]string{"GONE.txt": "a different path\n", "other/gone.txt": "same basename\n"})
+	lastCheck, err := cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	assert.Equal(t, []*genhighbay.WorkingCopyPathMatch{
+		{Name: "rate.txt", Key: workingCopyFileKey("rate.txt")},
+		{Name: "untracked.txt", Key: workingCopyFileKey("untracked.txt")},
+	}, lastCheck.LastCheckMatches)
+	for _, path := range []string{"GONE.txt", "other/gone.txt", testwriter.UnshownName} {
+		require.NoError(t, os.Remove(filepath.Join(dir, path)))
+	}
+	filesToSave := []string{"rate.txt", "renamed.txt", "link.txt", "removed.txt"}
+	for i := range workingCopyPageSize {
+		name := fmt.Sprintf("entry%02d.txt", i)
+		filesToSave = append(filesToSave, name)
+		writeWorkspaceFiles(t, dir, map[string]string{name: "current\n"})
+	}
 	first, err := cp.ListBuildWorkingCopyFiles(user, list)
 	require.NoError(t, err)
 	assert.Equal(t, workingCopyPageSize+2, first.Total)
@@ -66,6 +82,9 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	require.Len(t, second.Files, 2)
 	assert.Nil(t, second.NextCursor)
 	assert.Equal(t, first.Revision, second.Revision)
+	assert.Empty(t, second.LastCheckMatches)
+	require.Len(t, first.LastCheckMatches, 2)
+	assert.Equal(t, second.Files[0].Key, first.LastCheckMatches[0].Key)
 	assert.Equal(t, "rate.txt", second.Files[0].Name)
 	assert.Equal(t, "M", second.Files[0].IndexStatus)
 	assert.Equal(t, "M", second.Files[0].WorktreeStatus)

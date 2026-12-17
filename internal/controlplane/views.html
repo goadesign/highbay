@@ -113670,13 +113670,20 @@ type: "object",
 required: [
 "revision",
 "files",
-"total"
+"total",
+"last_check_matches"
 ],
 properties: {
 files: {
 type: "array",
 items: {
 $ref: "#/$defs/WorkingCopyFile"
+}
+},
+last_check_matches: {
+type: "array",
+items: {
+$ref: "#/$defs/WorkingCopyPathMatch"
 }
 },
 next_cursor: {
@@ -113766,6 +113773,22 @@ enum: [
 additionalProperties: !1
 }
 ]
+}
+},
+additionalProperties: !1
+},
+WorkingCopyPathMatch: {
+type: "object",
+required: [
+"name",
+"key"
+],
+properties: {
+key: {
+type: "string"
+},
+name: {
+type: "string"
 }
 },
 additionalProperties: !1
@@ -120527,22 +120550,34 @@ selectedRow?.key
 ),
 copyReviews?.requests.map(({ review, title, role }) => /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(Alert, { variant: "warning", "data-copy-review": review.id, children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("strong", { children: title }),
-review.path_count === 1 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "The last check found 1 unexpected file. Highbay kept it." }) : review.path_count > 1 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("p", { children: [
+review.path_count > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("p", { children: [
 "The last check found ",
 unexpectedCopyFiles(review.path_count),
-". Highbay kept them."
-] }) : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "The Builder\u2019s copy still needs your attention." }),
-/* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("p", { children: [
-review.path_count > 0 && role?.has_terminal && workerActions !== void 0 ? review.path_count === 1 ? "If the file is yours, open the terminal and save it outside this copy. " : "If the files are yours, open the terminal and save them outside this copy. " : "",
-review.path_count > 0 && role !== void 0 && workerActions !== void 0 ? review.path_count === 1 ? "If it belongs in the build, message the Builder to keep it. " : "If they belong in the build, message the Builder to keep them. " : "",
-"Check the copy again after you review the changes."
-] }),
+"."
+] }) : null,
+review.paths.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("ul", { className: "build-conflicts", "aria-label": "Files from the last check", children: [
+review.paths.map((path, index2) => /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
+LinkButton,
+{
+variant: "text",
+disabled: busy || offline,
+onClick: () => copyReviews.openFiles(review.id, path),
+children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("code", { children: path })
+}
+) }, index2)),
+review.path_count > review.paths.length ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("li", { children: [
+"and ",
+review.path_count - review.paths.length,
+" more"
+] }) : null
+] }) : null,
+review.path_count > 0 && role?.has_terminal && workerActions !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: "Save your work outside this copy before checking again." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "workspace-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "secondary", disabled: busy || offline, onClick: () => copyReviews.openFiles(review.id), children: "Review current files" }),
+/* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "primary", disabled: busy || offline, onClick: () => copyReviews.openFiles(review.id), children: "Review current files" }),
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
 Button,
 {
-variant: "primary",
+variant: "secondary",
 disabled: busy || offline,
 "aria-busy": checkingCopy === review.id || void 0,
 "data-copy-review-check": "",
@@ -120554,15 +120589,7 @@ children: checkingCopy === review.id ? "Checking the copy\u2026" : "Check the co
 ),
 role === void 0 || workerActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "secondary", disabled: busy || offline, onClick: () => workerActions.message(role), children: "Message Builder" }),
 role === void 0 || !role.has_terminal || workerActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "secondary", disabled: busy || offline, onClick: (event) => workerActions.terminal(role, event.currentTarget), children: workerActions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal" })
-] }),
-review.paths.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("ul", { className: "build-conflicts", "aria-label": "Unexpected files", children: [
-review.paths.map((path, index2) => /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("code", { children: path }) }, index2)),
-review.path_count > review.paths.length ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("li", { children: [
-"and ",
-review.path_count - review.paths.length,
-" more"
-] }) : null
-] }) : null
+] })
 ] }, review.id)),
 recovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(Alert, { variant: "warning", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: recovery.reason }),
@@ -126036,12 +126063,12 @@ return step.title ?? "Working";
 var import_react53 = __toESM(require_react());
 var import_jsx_runtime80 = __toESM(require_jsx_runtime()), copyStatus = {
 " ": "",
-M: "modified",
-T: "type changed",
-A: "added",
-D: "deleted",
-U: "unresolved",
-"?": "untracked"
+M: "Modified",
+T: "Type changed",
+A: "Added",
+D: "Deleted",
+U: "Unresolved",
+"?": "Untracked"
 }, omissionMessage2 = {
 non_regular: "Highbay can show text from regular files only.",
 non_text: "This change has no text that Highbay can show here.",
@@ -126050,13 +126077,24 @@ conflict: "The index has unresolved entries for this file.",
 metadata_only: "The file\u2019s metadata changed. Its text is unchanged."
 };
 function WorkingCopyFilesPane({ review, request, onClose }) {
-let [search, setSearch] = (0, import_react53.useState)(""), [query, setQuery] = (0, import_react53.useState)(""), [page, setPage] = (0, import_react53.useState)(), [selection, setSelection] = (0, import_react53.useState)(), [file2, setFile] = (0, import_react53.useState)(), [busy, setBusy] = (0, import_react53.useState)(!0), [error62, setError] = (0, import_react53.useState)(), [stale, setStale] = (0, import_react53.useState)(!1), requestRef = (0, import_react53.useRef)(null), opener = (0, import_react53.useRef)(null), searchInput = (0, import_react53.useRef)(null), body = (0, import_react53.useRef)(null), back = (0, import_react53.useRef)(null), listScrollTop = (0, import_react53.useRef)(0), beginRead = (0, import_react53.useCallback)(() => {
+let [search, setSearch] = (0, import_react53.useState)(""), [query, setQuery] = (0, import_react53.useState)(""), [page, setPage] = (0, import_react53.useState)(), [selection, setSelection] = (0, import_react53.useState)(), [missingPath, setMissingPath] = (0, import_react53.useState)(), [file2, setFile] = (0, import_react53.useState)(), [busy, setBusy] = (0, import_react53.useState)(!0), [error62, setError] = (0, import_react53.useState)(), [stale, setStale] = (0, import_react53.useState)(!1), requestRef = (0, import_react53.useRef)(null), opener = (0, import_react53.useRef)(null), searchInput = (0, import_react53.useRef)(null), body = (0, import_react53.useRef)(null), back = (0, import_react53.useRef)(null), listScrollTop = (0, import_react53.useRef)(0), beginRead = (0, import_react53.useCallback)(() => {
 requestRef.current?.abort();
 let controller = new AbortController();
 return requestRef.current = controller, setError(void 0), setStale(!1), setBusy(!0), controller.signal;
-}, []), loadPage = (0, import_react53.useCallback)(async (searchText, cursor) => {
+}, []), openFile = (0, import_react53.useCallback)(async (name, key, revision, trigger) => {
+opener.current = trigger, listScrollTop.current = body.current?.scrollTop ?? 0;
 let signal = beginRead();
-cursor === void 0 && setPage(void 0);
+setFile(void 0), setSelection(name);
+let outcome = await request("get_build_working_copy_file", {
+target_id: review.target_id,
+review_id: review.review_id,
+revision,
+file: key
+}, signal);
+signal.aborted || (setBusy(!1), outcome.ok ? setFile(outcome.result) : (setError(outcome.message), setStale(outcome.status === 403 || outcome.status === 404 || outcome.status === 409)));
+}, [beginRead, request, review.target_id, review.review_id]), loadPage = (0, import_react53.useCallback)(async (searchText, cursor, lastCheckPath) => {
+let signal = beginRead();
+cursor === void 0 && (setPage(void 0), setMissingPath(void 0));
 let outcome = await request("list_build_working_copy_files", {
 target_id: review.target_id,
 review_id: review.review_id,
@@ -126068,13 +126106,16 @@ if (setBusy(!1), !outcome.ok) {
 setError(outcome.message), setStale(outcome.status === 403 || outcome.status === 404 || outcome.status === 409);
 return;
 }
-setPage((previous) => cursor === void 0 || previous === void 0 ? outcome.result : {
+if (setPage((previous) => cursor === void 0 || previous === void 0 ? outcome.result : {
 ...outcome.result,
 files: [...previous.files, ...outcome.result.files]
-});
+}), lastCheckPath !== void 0) {
+let match = outcome.result.last_check_matches.find((item) => item.name === lastCheckPath);
+match === void 0 ? setMissingPath(lastCheckPath) : openFile(match.name, match.key, outcome.result.revision, searchInput.current);
 }
-}, [beginRead, request, review.target_id, review.review_id]);
-(0, import_react53.useEffect)(() => (loadPage(""), () => requestRef.current?.abort()), [loadPage]), (0, import_react53.useLayoutEffect)(() => {
+}
+}, [beginRead, openFile, request, review.target_id, review.review_id]);
+(0, import_react53.useEffect)(() => (opener.current = null, setSelection(void 0), setFile(void 0), setSearch(""), setQuery(""), loadPage("", void 0, review.lastCheckPath), () => requestRef.current?.abort()), [loadPage, review]), (0, import_react53.useLayoutEffect)(() => {
 if (selection !== void 0)
 back.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0);
 else if (opener.current !== null) {
@@ -126082,18 +126123,6 @@ let rowAvailable = opener.current.isConnected && !opener.current.disabled;
 (rowAvailable ? opener.current : searchInput.current)?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = rowAvailable ? listScrollTop.current : 0), opener.current = null;
 }
 }, [selection]);
-async function openFile(item, trigger) {
-if (page === void 0) return;
-opener.current = trigger, listScrollTop.current = body.current?.scrollTop ?? 0;
-let signal = beginRead();
-setFile(void 0), setSelection(item);
-let outcome = await request("get_build_working_copy_file", {
-...review,
-revision: page.revision,
-file: item.key
-}, signal);
-signal.aborted || (setBusy(!1), outcome.ok ? setFile(outcome.result) : (setError(outcome.message), setStale(outcome.status === 403 || outcome.status === 404 || outcome.status === 409)));
-}
 function backToFiles(reopen) {
 requestRef.current?.abort(), setBusy(!1), setError(void 0), setSelection(void 0), setFile(void 0), setStale(!1), reopen && loadPage(query);
 }
@@ -126108,6 +126137,11 @@ back: selection === void 0 ? void 0 : { onClick: () => backToFiles(stale), ref: 
 onClose,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("div", { hidden: selection !== void 0, children: [
+missingPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("p", { role: "status", children: [
+"No exact match for ",
+/* @__PURE__ */ (0, import_jsx_runtime80.jsx)("code", { children: missingPath }),
+" in the current changes."
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("form", { className: "build-copy-search", onSubmit: (event) => {
 event.preventDefault(), setQuery(search), loadPage(search);
 }, children: [
@@ -126135,7 +126169,7 @@ LinkButton,
 variant: "text",
 "aria-label": "Open ".concat(item.name),
 disabled: busy || stale,
-onClick: (event) => void openFile(item, event.currentTarget),
+onClick: (event) => void openFile(item.name, item.key, page.revision, event.currentTarget),
 children: /* @__PURE__ */ (0, import_jsx_runtime80.jsx)("code", { children: grouped ? item.name.slice(directory.length) : item.name })
 }
 ),
@@ -126146,7 +126180,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime80.jsx)("code", { children: grou
 page?.next_cursor === void 0 || stale ? null : /* @__PURE__ */ (0, import_jsx_runtime80.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => void loadPage(query, page.next_cursor), children: "Load more files" })
 ] }),
 selection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("section", { className: "build-copy-file-detail", children: [
-/* @__PURE__ */ (0, import_jsx_runtime80.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime80.jsx)("code", { children: selection.name }) }),
+/* @__PURE__ */ (0, import_jsx_runtime80.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime80.jsx)("code", { children: selection }) }),
 file2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime80.jsx)(WorkingCopyFileRead, { file: file2 })
 ] }),
 busy ? /* @__PURE__ */ (0, import_jsx_runtime80.jsx)("p", { role: "status", children: selection === void 0 ? "Reading current files\u2026" : "Reading this file\u2026" }) : null,
@@ -126157,9 +126191,9 @@ error62 !== void 0 && selection === void 0 ? /* @__PURE__ */ (0, import_jsx_runt
 );
 }
 function workingCopyStatus(file2) {
-return file2.index_status === "?" ? "Untracked" : [
-file2.index_status === " " ? "" : "Staged ".concat(copyStatus[file2.index_status]),
-file2.worktree_status === " " ? "" : "Unstaged ".concat(copyStatus[file2.worktree_status])
+return file2.index_status === "?" ? "Untracked" : file2.index_status === "M" && file2.worktree_status === "M" ? "Staged and unstaged changes" : [
+file2.index_status === " " ? "" : "".concat(copyStatus[file2.index_status], " in staging"),
+file2.worktree_status === " " ? "" : "".concat(copyStatus[file2.worktree_status], " in the working copy")
 ].filter((status) => status !== "").join(" \xB7 ");
 }
 function WorkingCopyFileRead({ file: file2 }) {
@@ -126244,7 +126278,15 @@ title: copyReviewTitle(worker.service_key, serviceTitles, singleServiceKey),
 handle: worker.handle,
 serviceKey: worker.service_key,
 role: team.roles.find(({ handle }) => handle === worker.handle)
-}] : []), evidence = adoption.state.evidence, review = evidence?.kind === "working_copy" ? evidence.review : void 0, copyFilePane = review !== void 0 && review.target_id === activeTarget.id && copyReviews.some((item) => item.review.id === review.review_id) ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(WorkingCopyFilesPane, { review, request, onClose: adoption.closeEvidence }, review.review_id) : null, unavailableNames = new Intl.ListFormat("en").format(
+}] : []), evidence = adoption.state.evidence, review = evidence?.kind === "working_copy" ? evidence.review : void 0, copyFilePane = review !== void 0 && review.target_id === activeTarget.id && copyReviews.some((item) => item.review.id === review.review_id) ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
+WorkingCopyFilesPane,
+{
+review,
+request,
+onClose: adoption.closeEvidence
+},
+JSON.stringify([review.review_id, review.lastCheckPath])
+) : null, unavailableNames = new Intl.ListFormat("en").format(
 startableBlockers.map(({ worker }) => buildWorkerName(worker, serviceTitles))
 ), autoVerifyFailure = activeAutoVerifyFailure(targetProgress), startWorkers = () => onUpdateBuild({ operation: "start_build_workers", payload: { target_id: activeTarget.id } }), verifyNow = () => onUpdateBuild({ operation: "verify_build_target", payload: { target_id: activeTarget.id } }), verificationUnreadable = phase === "verification_unreadable", recovery = verificationUnreadable ? {
 reason: work.currentDetails?.approval === "evidence_unreadable" ? "Approved, but the verification run behind this approval can't be read. Verify again, then approve the new run." : "Highbay couldn\u2019t read the latest verification result.",
@@ -126380,7 +126422,11 @@ onMessageTester: () => agents.openQuickMessage({ to: "test_writer" }),
 copyReviews: {
 requests: copyReviews,
 filePane: copyFilePane,
-openFiles: (reviewID) => adoption.openWorkingCopyFiles({ target_id: activeTarget.id, review_id: reviewID }),
+openFiles: (reviewID, lastCheckPath) => adoption.openWorkingCopyFiles({
+target_id: activeTarget.id,
+review_id: reviewID,
+lastCheckPath
+}),
 recheck: (reviewID) => onUpdateBuild({
 operation: "check_build_working_copy",
 payload: { target_id: activeTarget.id, review_id: reviewID }

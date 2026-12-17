@@ -19907,6 +19907,18 @@ func marshalHighbayWorkingCopyFileToWorkingCopyFileResponseBody(v *highbay.Worki
 	return res
 }
 
+// marshalHighbayWorkingCopyPathMatchToWorkingCopyPathMatchResponseBody builds
+// a value of type *WorkingCopyPathMatchResponseBody from a value of type
+// *highbay.WorkingCopyPathMatch.
+func marshalHighbayWorkingCopyPathMatchToWorkingCopyPathMatchResponseBody(v *highbay.WorkingCopyPathMatch) *WorkingCopyPathMatchResponseBody {
+	res := &WorkingCopyPathMatchResponseBody{
+		Name: v.Name,
+		Key:  string(v.Key),
+	}
+
+	return res
+}
+
 // marshalHighbayAbsentWorkingCopyFileToAbsentWorkingCopyFileResponseBody
 // builds a value of type *AbsentWorkingCopyFileResponseBody from a value of
 // type *highbay.AbsentWorkingCopyFile.

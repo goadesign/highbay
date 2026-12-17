@@ -1408,6 +1408,7 @@ paths:
                             - revision
                             - files
                             - total
+                            - last_check_matches
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -71734,6 +71735,19 @@ definitions:
                       key: wb7
                       name: 4s
                       worktree_status: U
+            last_check_matches:
+                type: array
+                items:
+                    $ref: '#/definitions/WorkingCopyPathMatch'
+                description: Exact matches for paths named by the last check. This is an empty array on search results and continuation pages. Ambiguous display names have no match.
+                example:
+                    - key: wb7
+                      name: b
+                    - key: wb7
+                      name: b
+                    - key: wb7
+                      name: b
+                maxItems: 5
             next_cursor:
                 type: string
                 description: Continuation for the same listing and search when more paths match.
@@ -71765,6 +71779,13 @@ definitions:
                   key: wb7
                   name: 4s
                   worktree_status: U
+            last_check_matches:
+                - key: wb7
+                  name: b
+                - key: wb7
+                  name: b
+                - key: wb7
+                  name: b
             next_cursor: faj
             revision: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
             total: 2871590921448408146
@@ -71772,6 +71793,7 @@ definitions:
             - revision
             - files
             - total
+            - last_check_matches
     WorkingCopyPatch:
         title: WorkingCopyPatch
         type: object
@@ -71829,6 +71851,28 @@ definitions:
                 value: metadata_only
         required:
             - content
+    WorkingCopyPathMatch:
+        title: WorkingCopyPathMatch
+        type: object
+        properties:
+            key:
+                type: string
+                description: The same identity the current list uses to open this file.
+                example: wb7
+                pattern: ^[A-Za-z0-9_-]+$
+                maxLength: 8192
+            name:
+                type: string
+                description: The full, printable path saved by the last check.
+                example: b
+                minLength: 1
+        description: A path named in the last check that still appears in the current changes with the same exact path bytes.
+        example:
+            key: wb7
+            name: b
+        required:
+            - name
+            - key
     WorkspaceActivity:
         title: WorkspaceActivity
         type: object

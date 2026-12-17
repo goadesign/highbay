@@ -119,6 +119,9 @@ const (
 	emptyBlobOID = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
 )
 
+// UnshownName is the saved label when a path cannot be displayed safely.
+const UnshownName = "a name that is not shown"
+
 // testsGeneratedPaths are individual files that preparation replaces outside
 // gen/. The mixed gen/ directory belongs in the normal Tester snapshot.
 var testsGeneratedPaths = []string{
@@ -131,7 +134,7 @@ var testsGeneratedPaths = []string{
 // shown" when it contains a line break, control character, or invalid UTF-8.
 func CleanName(name string) string {
 	if !printableName(name) {
-		return "a name that is not shown"
+		return UnshownName
 	}
 	return name
 }

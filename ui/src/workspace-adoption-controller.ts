@@ -28,7 +28,8 @@ function actionState<Step>(): ActionState<Step> {
 }
 
 // WorkingCopySelection identifies the review and target that own the open pane.
-export type WorkingCopySelection = Pick<Operations["list_build_working_copy_files"]["request"], "target_id" | "review_id">;
+export type WorkingCopySelection =
+  Pick<Operations["list_build_working_copy_files"]["request"], "target_id" | "review_id"> & { lastCheckPath?: string };
 
 // Evidence is the one item open beside the work: check output or files from
 // a service import finding, checked repair, or Builder working-copy review.

@@ -24983,6 +24983,18 @@ func unmarshalWorkingCopyFileResponseBodyToHighbayWorkingCopyFile(v *WorkingCopy
 	return res
 }
 
+// unmarshalWorkingCopyPathMatchResponseBodyToHighbayWorkingCopyPathMatch
+// builds a value of type *highbay.WorkingCopyPathMatch from a value of type
+// *WorkingCopyPathMatchResponseBody.
+func unmarshalWorkingCopyPathMatchResponseBodyToHighbayWorkingCopyPathMatch(v *WorkingCopyPathMatchResponseBody) *highbay.WorkingCopyPathMatch {
+	res := &highbay.WorkingCopyPathMatch{
+		Name: *v.Name,
+		Key:  highbay.WorkingCopyFileKey(*v.Key),
+	}
+
+	return res
+}
+
 // unmarshalAbsentWorkingCopyFileResponseBodyToHighbayAbsentWorkingCopyFile
 // builds a value of type *highbay.AbsentWorkingCopyFile from a value of type
 // *AbsentWorkingCopyFileResponseBody.

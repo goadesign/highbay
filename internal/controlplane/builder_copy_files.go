@@ -242,8 +242,17 @@ func (read workingCopyFilesRead) page(query, cursor *string) (*genhighbay.Workin
 			return nil, genhighbay.MakeConflict(errors.New("The current list or search changed. Reopen the working-copy list."))
 		}
 	}
-	page := &genhighbay.WorkingCopyFiles{Revision: read.revision, Files: []*genhighbay.WorkingCopyFile{}}
+	page := &genhighbay.WorkingCopyFiles{
+		Revision: read.revision, Files: []*genhighbay.WorkingCopyFile{},
+		LastCheckMatches: []*genhighbay.WorkingCopyPathMatch{},
+	}
 	for _, path := range read.paths {
+		if search == "" && cursor == nil && path.Path != testwriter.UnshownName &&
+			slices.Contains(read.review.Evidence.Paths, path.Path) && validWorkingCopyPath(path.Path) {
+			page.LastCheckMatches = append(page.LastCheckMatches, &genhighbay.WorkingCopyPathMatch{
+				Name: path.Path, Key: workingCopyFileKey(path.Path),
+			})
+		}
 		name := workingCopyDisplayName(path.Path)
 		if !strings.Contains(strings.ToLower(name), search) {
 			continue
@@ -282,10 +291,15 @@ func workingCopyDisplayName(name string) string {
 	return strconv.QuoteToGraphic(name)
 }
 
+// workingCopyFileKey preserves the exact path bytes in browser selections.
+func workingCopyFileKey(path string) genhighbay.WorkingCopyFileKey {
+	return genhighbay.WorkingCopyFileKey(base64.RawURLEncoding.EncodeToString([]byte(path)))
+}
+
 // describeWorkingCopyPath keeps the exact path key independent from its display label.
 func describeWorkingCopyPath(path testwriter.CopyPathChange, name string) *genhighbay.WorkingCopyFile {
 	return &genhighbay.WorkingCopyFile{
-		Key:            genhighbay.WorkingCopyFileKey(base64.RawURLEncoding.EncodeToString([]byte(path.Path))),
+		Key:            workingCopyFileKey(path.Path),
 		Name:           name,
 		IndexStatus:    string(path.Index),
 		WorktreeStatus: string(path.Worktree),

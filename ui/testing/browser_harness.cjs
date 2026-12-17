@@ -1420,13 +1420,15 @@ async function runWorkingCopyReviewScenario(dt, input) {
   const wait = async (condition, message) => {
     if ((await until(tab, condition)).timed_out) throw new Error(message + ": " + await evaluate(tab, "document.body.innerText"));
   };
-  await wait(`Boolean(${browse})`, "Build did not offer the current files");
+  await wait(`(${browse})?.dataset.primaryAction === 'true' &&
+    !document.querySelector('[data-copy-review-check]')?.dataset.primaryAction`,
+    "Build did not make current file review the primary action");
   await evaluate(tab, `(${browse}).scrollIntoView({ block: 'center' })`);
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-review");
   await setViewport(tab, 1440, 900);
   await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
   const row = `Array.from(document.querySelectorAll('.dp li button')).find(button => button.textContent.trim() === 'rate.txt')`;
-  await wait(`document.querySelectorAll('.dp li button').length === 17 && Boolean(${row})`, "The live list did not show all affected paths");
+  await wait(`document.querySelectorAll('.dp li button').length === 18 && Boolean(${row})`, "The live list did not show all affected paths");
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-files");
   await setViewport(tab, 1440, 900);
   await evaluate(tab, `(${row}).focus(), (${row}).click()`);
@@ -1448,6 +1450,30 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await wait(`document.activeElement === (${backToFiles})`, "The reopened file did not focus Back to files");
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   await wait(`!document.querySelector('.dp') && document.activeElement === (${browse})`, "Escape did not restore focus to the review");
+
+  await setViewport(tab, 390, 844, true);
+  const lastCheck = name => `Array.from(document.querySelectorAll('[data-copy-review] [aria-label="Files from the last check"] button'))
+    .find(button => button.textContent.trim() === ${JSON.stringify(name)})`;
+  const gone = lastCheck("prior/notes.txt");
+  const saved = lastCheck("rate.txt");
+  const backToBuild = `document.querySelector('.dp-head button[aria-label="Back to Build"]')`;
+  await evaluate(tab, `(${gone}).focus(), (${gone}).click()`);
+  await wait(`document.querySelector('.dp [role="status"]')?.textContent
+    .includes('No exact match for prior/notes.txt in the current changes.') &&
+    !document.querySelector('.build-copy-file-detail')`, "A last-check link opened an unrelated current file");
+  await captureBriefScreens(tab, input.capture_directory, "build-working-copy-missing-match");
+  await setViewport(tab, 390, 844, true);
+  await evaluate(tab, `(${backToBuild}).click()`);
+  await wait(`document.activeElement === (${gone})`, "Closing a missing match did not return to the last-check link");
+  await evaluate(tab, `(${saved}).focus(), (${saved}).click()`);
+  await wait(`document.querySelector('.build-copy-file-detail h3')?.textContent === 'rate.txt' &&
+    document.querySelector('.build-copy-file-detail pre code')?.textContent === '7\\n' &&
+    document.activeElement === (${backToFiles})`, "The exact last-check link did not open the live version");
+  await evaluate(tab, `(${backToFiles}).click()`);
+  await wait(`document.activeElement?.getAttribute('aria-label') === 'Search current files'`,
+    "Back to files did not focus the current list");
+  await evaluate(tab, `(${backToBuild}).click()`);
+  await wait(`document.activeElement === (${saved})`, "Closing the pane did not return to the exact last-check link");
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 

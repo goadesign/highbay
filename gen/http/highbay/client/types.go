@@ -3012,6 +3012,9 @@ type ListBuildWorkingCopyFilesResponseBody struct {
 	Total *int `form:"total,omitempty" json:"total,omitempty" xml:"total,omitempty"`
 	// Continuation for the same listing and search when more paths match.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+	// Exact matches for paths named by the last check. This is an empty array on
+	// search results and continuation pages. Ambiguous display names have no match.
+	LastCheckMatches []*WorkingCopyPathMatchResponseBody `form:"last_check_matches,omitempty" json:"last_check_matches,omitempty" xml:"last_check_matches,omitempty"`
 }
 
 // GetBuildWorkingCopyFileResponseBody is the type of the "highbay" service
@@ -16347,6 +16350,15 @@ type WorkingCopyFileResponseBody struct {
 	// Git's second status column, describing the file in the working copy or a
 	// merge conflict.
 	WorktreeStatus *string `form:"worktree_status,omitempty" json:"worktree_status,omitempty" xml:"worktree_status,omitempty"`
+}
+
+// WorkingCopyPathMatchResponseBody is used to define fields on response body
+// types.
+type WorkingCopyPathMatchResponseBody struct {
+	// The full, printable path saved by the last check.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// The same identity the current list uses to open this file.
+	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
 }
 
 // AbsentWorkingCopyFileResponseBody is used to define fields on response body
@@ -43697,6 +43709,14 @@ func NewListBuildWorkingCopyFilesWorkingCopyFilesOK(body *ListBuildWorkingCopyFi
 		}
 		v.Files[i] = unmarshalWorkingCopyFileResponseBodyToHighbayWorkingCopyFile(val)
 	}
+	v.LastCheckMatches = make([]*highbay.WorkingCopyPathMatch, len(body.LastCheckMatches))
+	for i, val := range body.LastCheckMatches {
+		if val == nil {
+			v.LastCheckMatches[i] = nil
+			continue
+		}
+		v.LastCheckMatches[i] = unmarshalWorkingCopyPathMatchResponseBodyToHighbayWorkingCopyPathMatch(val)
+	}
 
 	return v
 }
@@ -52231,6 +52251,9 @@ func ValidateListBuildWorkingCopyFilesResponseBody(body *ListBuildWorkingCopyFil
 	if body.Total == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
 	}
+	if body.LastCheckMatches == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("last_check_matches", "body"))
+	}
 	if body.Revision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.revision", *body.Revision, "^[0-9a-f]{64}$"))
 	}
@@ -52249,6 +52272,16 @@ func ValidateListBuildWorkingCopyFilesResponseBody(body *ListBuildWorkingCopyFil
 	if body.NextCursor != nil {
 		if utf8.RuneCountInString(*body.NextCursor) > 256 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_cursor", *body.NextCursor, utf8.RuneCountInString(*body.NextCursor), 256, false))
+		}
+	}
+	if len(body.LastCheckMatches) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.last_check_matches", body.LastCheckMatches, len(body.LastCheckMatches), 5, false))
+	}
+	for _, e := range body.LastCheckMatches {
+		if e != nil {
+			if err2 := validateWorkingCopyPathMatchResponseBody(e, "body.last_check_matches[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -81636,6 +81669,52 @@ func validateWorkingCopyFileResponseBody(body *WorkingCopyFileResponseBody, path
 	if body.WorktreeStatus != nil {
 		if !(*body.WorktreeStatus == " " || *body.WorktreeStatus == "M" || *body.WorktreeStatus == "T" || *body.WorktreeStatus == "A" || *body.WorktreeStatus == "D" || *body.WorktreeStatus == "U" || *body.WorktreeStatus == "?") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".worktree_status", *body.WorktreeStatus, []any{" ", "M", "T", "A", "D", "U", "?"}))
+		}
+	}
+	return
+}
+
+// ValidateWorkingCopyPathMatchResponseBody runs the validations defined on
+// WorkingCopyPathMatch
+func ValidateWorkingCopyPathMatchResponseBody(body *WorkingCopyPathMatchResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Key != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.key", *body.Key, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(*body.Key) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 8192, false))
+		}
+	}
+	return
+}
+
+// validateWorkingCopyPathMatchResponseBody checks WorkingCopyPathMatch and
+// reports errors using the path supplied by its caller
+func validateWorkingCopyPathMatchResponseBody(body *WorkingCopyPathMatchResponseBody, path string) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", path))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Key != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".key", *body.Key, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(*body.Key) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".key", *body.Key, utf8.RuneCountInString(*body.Key), 8192, false))
 		}
 	}
 	return

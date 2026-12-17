@@ -444,8 +444,10 @@ the new assignment.
 
 If a Builder's copy holds changes that need your review, **Build** and **Needs
 you** show how many unexpected files Highbay found. In Build, select **Review
-current files** to find an affected path and read its current text. The pane
-shows staged changes, which Git has prepared for the next commit, separately
+current files** to find an affected path and read its current text. A path
+from the last check opens that exact file if it still appears in the current
+changes. Otherwise the list opens with a message about the missing match.
+The pane shows staged changes, which Git has prepared for the next commit, separately
 from changes in the working file. If the changes are yours, open the Builder's
 terminal and save them outside the copy. If they belong in the build, message
 the Builder about the files to keep.

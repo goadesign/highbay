@@ -5224,6 +5224,13 @@ paths:
                                       key: wb7
                                       name: 4s
                                       worktree_status: U
+                                last_check_matches:
+                                    - key: wb7
+                                      name: b
+                                    - key: wb7
+                                      name: b
+                                    - key: wb7
+                                      name: b
                                 next_cursor: faj
                                 revision: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
                                 total: 2871590921448408146
@@ -75709,6 +75716,19 @@ components:
                           key: wb7
                           name: 4s
                           worktree_status: U
+                last_check_matches:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/WorkingCopyPathMatch'
+                    description: Exact matches for paths named by the last check. This is an empty array on search results and continuation pages. Ambiguous display names have no match.
+                    example:
+                        - key: wb7
+                          name: b
+                        - key: wb7
+                          name: b
+                        - key: wb7
+                          name: b
+                    maxItems: 5
                 next_cursor:
                     type: string
                     description: Continuation for the same listing and search when more paths match.
@@ -75737,6 +75757,13 @@ components:
                       key: wb7
                       name: 4s
                       worktree_status: U
+                last_check_matches:
+                    - key: wb7
+                      name: b
+                    - key: wb7
+                      name: b
+                    - key: wb7
+                      name: b
                 next_cursor: faj
                 revision: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
                 total: 2871590921448408146
@@ -75744,6 +75771,7 @@ components:
                 - revision
                 - files
                 - total
+                - last_check_matches
         WorkingCopyListingRevision:
             type: string
             description: Identity of a registered working copy and its current Git status. A changed listing requires the owner to reopen it before selecting another file.
@@ -75799,6 +75827,23 @@ components:
                     value: metadata_only
             required:
                 - content
+        WorkingCopyPathMatch:
+            type: object
+            properties:
+                key:
+                    $ref: '#/components/schemas/WorkingCopyFileKey'
+                name:
+                    type: string
+                    description: The full, printable path saved by the last check.
+                    example: b
+                    minLength: 1
+            description: A path named in the last check that still appears in the current changes with the same exact path bytes.
+            example:
+                key: wb7
+                name: b
+            required:
+                - name
+                - key
         WorkingCopyReviewID:
             type: string
             description: Identity of the same working copy review while Highbay rechecks it.

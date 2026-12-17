@@ -2063,6 +2063,7 @@ export interface WorkingCopyFileDetail {
 
 export interface WorkingCopyFiles {
   files: WorkingCopyFile[];
+  last_check_matches: WorkingCopyPathMatch[];
   next_cursor?: string;
   revision: string;
   total: number;
@@ -2070,6 +2071,11 @@ export interface WorkingCopyFiles {
 
 export interface WorkingCopyPatch {
   content: ({ "type": "patch"; "value": string } | { "type": "unchanged"; "value": UnchangedWorkingCopyFile } | { "type": "omitted"; "value": "non_regular" | "non_text" | "too_large" | "conflict" | "metadata_only" });
+}
+
+export interface WorkingCopyPathMatch {
+  key: string;
+  name: string;
 }
 
 export interface WorkspaceActivity {
@@ -15448,13 +15454,20 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "revision",
       "files",
-      "total"
+      "total",
+      "last_check_matches"
     ],
     "properties": {
       "files": {
         "type": "array",
         "items": {
           "$ref": "#/$defs/WorkingCopyFile"
+        }
+      },
+      "last_check_matches": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/WorkingCopyPathMatch"
         }
       },
       "next_cursor": {
@@ -15544,6 +15557,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "additionalProperties": false
           }
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkingCopyPathMatch": {
+    "type": "object",
+    "required": [
+      "name",
+      "key"
+    ],
+    "properties": {
+      "key": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
       }
     },
     "additionalProperties": false

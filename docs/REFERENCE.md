@@ -3761,6 +3761,9 @@ The project owner calls `GET /build/target/{target_id}/working-copy-reviews/{rev
 to list paths currently affected in an unresolved review. Use `query` to
 search or `cursor` to continue the same listing and search. The result carries
 the listing `revision`, file keys and the current Git status for each path.
+The first unfiltered page also returns exact current matches for the paths
+named by the last check. Each match carries its current file key. A name
+the check could not display safely has no match.
 Reopen the list if the copy or listing changed (`409`). A cleared review
 returns `not_found` (`404`).
 

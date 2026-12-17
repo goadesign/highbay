@@ -8199,6 +8199,9 @@ type WorkingCopyFiles struct {
 	Total int
 	// Continuation for the same listing and search when more paths match.
 	NextCursor *string
+	// Exact matches for paths named by the last check. This is an empty array on
+	// search results and continuation pages. Ambiguous display names have no match.
+	LastCheckMatches []*WorkingCopyPathMatch
 }
 
 // Identity of a registered working copy and its current Git status. A changed
@@ -8215,6 +8218,15 @@ type WorkingCopyPatch struct {
 // The complete unified diff hunks for this file only, with original diff signs
 // and line endings.
 type WorkingCopyPatchContentBranchPatch string
+
+// A path named in the last check that still appears in the current changes
+// with the same exact path bytes.
+type WorkingCopyPathMatch struct {
+	// The full, printable path saved by the last check.
+	Name string
+	// The same identity the current list uses to open this file.
+	Key WorkingCopyFileKey
+}
 
 // A Builder stopped at a Git check because the copy holds changes that need
 // the owner's review. The evidence records what the check observed. Check the
@@ -29944,6 +29956,9 @@ type jsonWorkingCopyFilesTransport struct {
 	Total *workingCopyFilesIntTransport `json:"total"`
 	// Continuation for the same listing and search when more paths match.
 	NextCursor *string `json:"next_cursor,omitempty"`
+	// Exact matches for paths named by the last check. This is an empty array on
+	// search results and continuation pages. Ambiguous display names have no match.
+	LastCheckMatches []*jsonWorkingCopyPathMatchTransport `json:"last_check_matches"`
 }
 
 // validatejsonWorkingCopyFilesTransport checks decoded JSON before it becomes a service value.
@@ -29959,6 +29974,9 @@ func validatejsonWorkingCopyFilesTransport(value *jsonWorkingCopyFilesTransport)
 	}
 	if value.Total == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if value.LastCheckMatches == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("last_check_matches", "body"))
 	}
 	if value.Revision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.revision", string(*value.Revision), "^[0-9a-f]{64}$"))
@@ -29978,6 +29996,16 @@ func validatejsonWorkingCopyFilesTransport(value *jsonWorkingCopyFilesTransport)
 	if value.NextCursor != nil {
 		if utf8.RuneCountInString(*value.NextCursor) > 256 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_cursor", *value.NextCursor, utf8.RuneCountInString(*value.NextCursor), 256, false))
+		}
+	}
+	if len(value.LastCheckMatches) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.last_check_matches", value.LastCheckMatches, len(value.LastCheckMatches), 5, false))
+	}
+	for _, e := range value.LastCheckMatches {
+		if e != nil {
+			if err2 := validatejsonWorkingCopyPathMatchTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -30029,6 +30057,39 @@ func validatejsonWorkingCopyPatchTransport(value *jsonWorkingCopyPatchTransport)
 			}
 		}
 
+	}
+	return err
+}
+
+// jsonWorkingCopyPathMatchTransport stores JSON fields until they have been validated.
+type jsonWorkingCopyPathMatchTransport struct {
+	// The full, printable path saved by the last check.
+	Name *string `json:"name"`
+	// The same identity the current list uses to open this file.
+	Key *jsonWorkingCopyFileKeyTransport `json:"key"`
+}
+
+// validatejsonWorkingCopyPathMatchTransport checks decoded JSON before it becomes a service value.
+func validatejsonWorkingCopyPathMatchTransport(value *jsonWorkingCopyPathMatchTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Key != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.key", string(*value.Key), "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(string(*value.Key)) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", string(*value.Key), utf8.RuneCountInString(string(*value.Key)), 8192, false))
+		}
 	}
 	return err
 }
@@ -40316,6 +40377,9 @@ func validateWorkingCopyFilesOriginal(value *WorkingCopyFiles) (err error) {
 	if value.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
 	}
+	if value.LastCheckMatches == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("last_check_matches", "value"))
+	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.revision", string(value.Revision), "^[0-9a-f]{64}$"))
 	for _, e := range value.Files {
 		if e != nil {
@@ -40331,6 +40395,28 @@ func validateWorkingCopyFilesOriginal(value *WorkingCopyFiles) (err error) {
 		if utf8.RuneCountInString(*value.NextCursor) > 256 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.next_cursor", *value.NextCursor, utf8.RuneCountInString(*value.NextCursor), 256, false))
 		}
+	}
+	if len(value.LastCheckMatches) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.last_check_matches", value.LastCheckMatches, len(value.LastCheckMatches), 5, false))
+	}
+	for _, e := range value.LastCheckMatches {
+		if e != nil {
+			if err2 := validateWorkingCopyPathMatchOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// validateWorkingCopyPathMatchOriginal checks the original typed value before JSON conversion.
+func validateWorkingCopyPathMatchOriginal(value *WorkingCopyPathMatch) (err error) {
+	if utf8.RuneCountInString(value.Name) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.name", value.Name, utf8.RuneCountInString(value.Name), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.key", string(value.Key), "^[A-Za-z0-9_-]+$"))
+	if utf8.RuneCountInString(string(value.Key)) > 8192 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.key", string(value.Key), utf8.RuneCountInString(string(value.Key)), 8192, false))
 	}
 	return err
 }
@@ -105186,6 +105272,14 @@ func EncodeWorkingCopyFiles(in *WorkingCopyFiles) ([]byte, error) {
 			}
 			body.Files[i] = encodeWorkingCopyFileToWorkingCopyFileTransport2(val)
 		}
+		body.LastCheckMatches = make([]*jsonWorkingCopyPathMatchTransport, len(in.LastCheckMatches))
+		for i, val := range in.LastCheckMatches {
+			if val == nil {
+				body.LastCheckMatches[i] = nil
+				continue
+			}
+			body.LastCheckMatches[i] = encodeWorkingCopyPathMatchToWorkingCopyPathMatchTransport(val)
+		}
 	}
 	if err := validatejsonWorkingCopyFilesTransport(body); err != nil {
 		return nil, fmt.Errorf("validate WorkingCopyFiles JSON: %w", err)
@@ -105228,6 +105322,14 @@ func ValidateWorkingCopyFilesValue(in *WorkingCopyFiles) error {
 				continue
 			}
 			body.Files[i] = encodeWorkingCopyFileToWorkingCopyFileTransport2(val)
+		}
+		body.LastCheckMatches = make([]*jsonWorkingCopyPathMatchTransport, len(in.LastCheckMatches))
+		for i, val := range in.LastCheckMatches {
+			if val == nil {
+				body.LastCheckMatches[i] = nil
+				continue
+			}
+			body.LastCheckMatches[i] = encodeWorkingCopyPathMatchToWorkingCopyPathMatchTransport(val)
 		}
 	}
 	if err := validatejsonWorkingCopyFilesTransport(body); err != nil {
@@ -105273,6 +105375,14 @@ func DecodeWorkingCopyFiles(data []byte) (out *WorkingCopyFiles, err error) {
 				continue
 			}
 			out.Files[i] = decodeWorkingCopyFileTransportToWorkingCopyFile(val)
+		}
+		out.LastCheckMatches = make([]*WorkingCopyPathMatch, len(body.LastCheckMatches))
+		for i, val := range body.LastCheckMatches {
+			if val == nil {
+				out.LastCheckMatches[i] = nil
+				continue
+			}
+			out.LastCheckMatches[i] = decodeWorkingCopyPathMatchTransportToWorkingCopyPathMatch(val)
 		}
 	}
 	return out, nil
@@ -105502,6 +105612,94 @@ func DecodeWorkingCopyPatch(data []byte) (out *WorkingCopyPatch, err error) {
 			u := out.Content
 			u.SetOmitted((WorkingCopyTextOmission)(obj))
 			out.Content = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeWorkingCopyPathMatch turns a service value into JSON using the field names in the Goa design.
+func EncodeWorkingCopyPathMatch(in *WorkingCopyPathMatch) ([]byte, error) {
+	if err := checkWorkingCopyPathMatchValue(in); err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyPathMatch JSON: %w", err)
+	}
+	if err := validateWorkingCopyPathMatchOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyPathMatch value: %w", err)
+	}
+	var body *jsonWorkingCopyPathMatchTransport
+	{
+		body = &jsonWorkingCopyPathMatchTransport{
+			Name: &in.Name,
+		}
+		key := jsonWorkingCopyFileKeyTransport(in.Key)
+		body.Key = &key
+	}
+	if err := validatejsonWorkingCopyPathMatchTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyPathMatch JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyPathMatch JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWorkingCopyPathMatchValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWorkingCopyPathMatchValue(in *WorkingCopyPathMatch) error {
+	if err := checkWorkingCopyPathMatchValue(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyPathMatch value: %w", err)
+	}
+	if err := validateWorkingCopyPathMatchOriginal(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyPathMatch value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "WorkingCopyPathMatch")
+	}
+
+	var body *jsonWorkingCopyPathMatchTransport
+	{
+		body = &jsonWorkingCopyPathMatchTransport{
+			Name: &in.Name,
+		}
+		key := jsonWorkingCopyFileKeyTransport(in.Key)
+		body.Key = &key
+	}
+	if err := validatejsonWorkingCopyPathMatchTransport(body); err != nil {
+		return fmt.Errorf("validate WorkingCopyPathMatch value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWorkingCopyPathMatch checks JSON field names from the Goa design and returns a service value.
+func DecodeWorkingCopyPathMatch(data []byte) (out *WorkingCopyPathMatch, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WorkingCopyPathMatch JSON: %w", err)
+	}
+	if err := validateWorkingCopyFilesJSONValue4("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyPathMatch JSON: %w", err)
+	}
+	var body *jsonWorkingCopyPathMatchTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyPathMatch JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WorkingCopyPathMatch JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WorkingCopyPathMatch JSON after first value: %w", err)
+	}
+	if err := validatejsonWorkingCopyPathMatchTransport(body); err != nil {
+		return out, fmt.Errorf("validate WorkingCopyPathMatch JSON: %w", err)
+	}
+	{
+		out = &WorkingCopyPathMatch{
+			Name: *body.Name,
+			Key:  WorkingCopyFileKey(*body.Key),
 		}
 	}
 	return out, nil
@@ -114564,6 +114762,15 @@ func decodeWorkingCopyPatchTransportToWorkingCopyPatch(v *jsonWorkingCopyPatchTr
 		u := res.Content
 		u.SetOmitted((WorkingCopyTextOmission)(obj))
 		res.Content = u
+	}
+
+	return res
+}
+
+func decodeWorkingCopyPathMatchTransportToWorkingCopyPathMatch(v *jsonWorkingCopyPathMatchTransport) *WorkingCopyPathMatch {
+	res := &WorkingCopyPathMatch{
+		Name: *v.Name,
+		Key:  WorkingCopyFileKey(*v.Key),
 	}
 
 	return res
@@ -123962,6 +124169,16 @@ func encodeWorkingCopyPatchToWorkingCopyPatchTransport2(v *WorkingCopyPatch) *js
 		contentValue = u
 	}
 	res.Content = &contentValue
+
+	return res
+}
+
+func encodeWorkingCopyPathMatchToWorkingCopyPathMatchTransport(v *WorkingCopyPathMatch) *jsonWorkingCopyPathMatchTransport {
+	res := &jsonWorkingCopyPathMatchTransport{
+		Name: &v.Name,
+	}
+	key := jsonWorkingCopyFileKeyTransport(v.Key)
+	res.Key = &key
 
 	return res
 }
@@ -160080,6 +160297,13 @@ func validateWorkingCopyFilesJSONValue(path string, value any, description strin
 			); err != nil {
 				return err
 			}
+		case "last_check_matches":
+			if err := validateWorkingCopyFilesJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact matches for paths named by the last check. This is an empty array on search results and continuation pages. Ambiguous display names have no match.",
+			); err != nil {
+				return err
+			}
 		case "next_cursor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -160104,6 +160328,7 @@ func validateWorkingCopyFilesJSONValue(path string, value any, description strin
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"files",
+				"last_check_matches",
 				"next_cursor",
 				"revision",
 				"total",
@@ -160135,6 +160360,77 @@ func validateWorkingCopyFilesJSONValue2(path string, value any, description stri
 			item, description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateWorkingCopyFilesJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWorkingCopyFilesJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateWorkingCopyFilesJSONValue4(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateWorkingCopyFilesJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWorkingCopyFilesJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The same identity the current list uses to open this file.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The full, printable path saved by the last check.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"key",
+				"name",
+			})
 		}
 	}
 	return nil
@@ -181876,6 +182172,13 @@ func checkWorkingCopyFilesWorkingCopyFilesValue(in *WorkingCopyFiles, active map
 				return generatedJSONChildPath("", "next_cursor", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
+		for index1, item1 := range in.LastCheckMatches {
+			_ = index1
+			_ = item1
+			if suffix, err := checkWorkingCopyFilesWorkingCopyPathMatchValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "last_check_matches", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
 	}
 	return "", nil
 }
@@ -181884,6 +182187,27 @@ func checkWorkingCopyFilesWorkingCopyFilesValue(in *WorkingCopyFiles, active map
 func checkWorkingCopyFilesWorkingCopyListingRevisionValue(in WorkingCopyListingRevision, active map[any]bool) (string, error) {
 	if !utf8.ValidString(string(in)) {
 		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkWorkingCopyFilesWorkingCopyPathMatchValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkWorkingCopyFilesWorkingCopyPathMatchValue(in *WorkingCopyPathMatch, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Name)) {
+			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkWorkingCopyFileWorkingCopyFileKeyValue(in.Key, active); err != nil {
+			return generatedJSONChildPath("", "key", false) + suffix, err
+		}
 	}
 	return "", nil
 }
@@ -181904,6 +182228,18 @@ func checkWorkingCopyPatchValue(in *WorkingCopyPatch) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkWorkingCopyFileDetailWorkingCopyPatchValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkWorkingCopyPathMatchValue checks text and cycles before conversion.
+func checkWorkingCopyPathMatchValue(in *WorkingCopyPathMatch) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkWorkingCopyFilesWorkingCopyPathMatchValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
