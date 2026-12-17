@@ -113,8 +113,8 @@ type (
 		engine *candidate.Engine
 		// out captures every container's output.
 		out *capWriter
-		// inspectOutput observes the active test command before the raw log cap.
-		inspectOutput io.Writer
+		// commandOutput overrides the log writer for the current container only.
+		commandOutput io.Writer
 		// toolsImage is the exact prepared image used by this offline check.
 		toolsImage string
 		// toolSetup holds literal package declarations in the accepted source.
@@ -555,11 +555,14 @@ func (op *checkOperation) runOwnedContainer(
 		return -1, err
 	}
 	runCtx, span := checkTracer(ctx).Start(ctx, "highbay.check.container.run")
-	var output io.Writer = op.out
-	if op.inspectOutput != nil {
-		output = io.MultiWriter(output, op.inspectOutput)
+	output := op.commandOutput
+	if output == nil {
+		output = op.out
 	}
 	code, err := op.engine.Start(runCtx, name, output)
+	if buffered, ok := output.(interface{ Flush() error }); ok {
+		err = errors.Join(err, buffered.Flush())
+	}
 	span.SetAttributes(attribute.Int("highbay.check.exit_code", code))
 	endCheckSpan(span, err)
 	return code, err
@@ -727,7 +730,7 @@ func removeOperationScratch(dir string) error {
 	}
 	var errs []error
 	for _, e := range entries {
-		if slices.Contains([]string{outputFile, outputMetaFile, ownerFile, testRepairDiffFile, serviceImportsFile, importReportFile}, e.Name()) {
+		if slices.Contains([]string{outputFile, outputMetaFile, ownerFile, testRepairDiffFile, serviceImportsFile, importReportFile, baselineTestFailuresFile}, e.Name()) {
 			continue
 		}
 		p := filepath.Join(dir, e.Name())

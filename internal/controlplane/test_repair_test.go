@@ -216,10 +216,15 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 			return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service","TestGoFiles":["starting_test.go"]}`,
 				container.WorkDir) + "\n", "", 0
 		case "test":
-			if !slices.Contains(container.Args, "-json") {
-				return "the original baseline failed", "", 1
-			}
 			const begin = "{\"Action\":\"start\",\"Package\":\"example.com/service\"}\n"
+			assert.Contains(t, container.Args, "-json")
+			if container.WorkDir == containerSource {
+				const original = `{"Action":"output","Package":"example.com/service","Test":"TestStartingBehavior","Output":"the original baseline failed\n"}
+{"Action":"fail","Package":"example.com/service","Test":"TestStartingBehavior"}
+{"Action":"fail","Package":"example.com/service"}
+`
+				return begin + original, "", 1
+			}
 			module, err := filepath.Rel(containerSource, container.WorkDir)
 			if err != nil || !filepath.IsLocal(module) {
 				return "test working directory is outside the mounted source", "", 1
@@ -314,6 +319,19 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.ErrorContains(t, err, "no check with the requested operation ID")
 	baselinePage, err := cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{OpID: new(assignedBaseline.OpID)})
 	require.NoError(t, err)
+	assert.Contains(t, baselinePage.Text, "the original baseline failed")
+	assert.NotContains(t, baselinePage.Text, `"Action":"fail"`)
+	evidenceRequest := &genhighbay.GetBaselineTestFailuresPayload{OpID: assignedBaseline.OpID}
+	evidence, err := cp.GetBaselineTestFailures(user, evidenceRequest)
+	require.NoError(t, err)
+	assert.Equal(t, base, evidence.Commit)
+	assert.Equal(t, "complete", evidence.Capture)
+	require.Len(t, evidence.Failures, 1)
+	assert.Equal(t, "TestStartingBehavior", evidence.Failures[0].Test)
+	require.NotNil(t, evidence.Failures[0].OutputCursor)
+	anchored, err := cp.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{Cursor: evidence.Failures[0].OutputCursor})
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(anchored.Text, "the original baseline failed\n"))
 	const issue = "imports module package example.com/service"
 	assert.Contains(t, baselinePage.Text, serviceFile)
 	assert.Equal(t, 1, strings.Count(baselinePage.Text, issue))

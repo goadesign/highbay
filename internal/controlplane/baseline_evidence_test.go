@@ -1,0 +1,170 @@
+package controlplane
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestBaselineTestEvidenceAnchorsTheOriginalLog distinguishes interlaced
+// subtests with the same name, and preserves ordinary non-event output.
+func TestBaselineTestEvidenceAnchorsTheOriginalLog(t *testing.T) {
+	dir := t.TempDir()
+	output, err := newCapWriter(filepath.Join(dir, outputFile))
+	require.NoError(t, err)
+	capture := baselineTestCapture{output: output}
+	const stream = `{"Action":"start","Package":"example.com/a"}
+{"Action":"start","Package":"example.com/b"}
+{"Action":"output","Package":"example.com/a","Test":"TestRun/one","Output":"first package failure\n"}
+{"Action":"output","Package":"example.com/b","Test":"TestRun/one","Output":"second package failure\n"}
+{"Action":"output","Package":"example.com/a","Test":"TestRun/one","Output":"first package summary\n"}
+{"Action":"fail","Package":"example.com/b","Test":"TestRun/one"}
+{"Action":"fail","Package":"example.com/a","Test":"TestRun/one"}
+{"Action":"fail","Package":"example.com/b"}
+{"Action":"fail","Package":"example.com/a"}
+{"Action":"build-output","ImportPath":"example.com/compile","Output":"cannot compile\n"}
+{"Action":"fail","Package":"example.com/compile","FailedBuild":"example.com/compile"}
+plain fallback diagnostic
+{"Action":"fail","Package":"example.com/a","Test":"TestIncomplete"`
+	for index := 0; index < len(stream); index += 27 {
+		part := stream[index:min(index+27, len(stream))]
+		written, err := capture.Write([]byte(part))
+		require.NoError(t, err)
+		require.Equal(t, len(part), written)
+	}
+	require.NoError(t, capture.Flush())
+	require.NoError(t, capture.save(filepath.Join(dir, baselineTestFailuresFile), true))
+	require.NoError(t, output.close())
+	log, err := os.ReadFile(filepath.Join(dir, outputFile))
+	require.NoError(t, err)
+	assert.Equal(t, "first package failure\nsecond package failure\nfirst package summary\n"+
+		"cannot compile\nplain fallback diagnostic\n"+
+		`{"Action":"fail","Package":"example.com/a","Test":"TestIncomplete"`, string(log))
+	record, err := readBaselineTestFailures(dir)
+	require.NoError(t, err)
+	assert.False(t, record.Complete)
+	assert.Equal(t, []baselineTestFailure{
+		{Package: "example.com/b", Test: "TestRun/one", Offset: new(int64(len("first package failure\n")))},
+		{Package: "example.com/a", Test: "TestRun/one", Offset: new(int64(0))},
+	}, record.Failures)
+}
+
+// TestBaselineTestEvidenceKeepsOnlyRetainedAnchors proves that a real
+// failure beyond the saved output limit still has a name but no cursor.
+func TestBaselineTestEvidenceKeepsOnlyRetainedAnchors(t *testing.T) {
+	dir := t.TempDir()
+	output, err := newCapWriter(filepath.Join(dir, outputFile))
+	require.NoError(t, err)
+	output.limit = int64(len("retained\n") + 3)
+	capture := baselineTestCapture{output: output}
+	const stream = `{"Action":"start","Package":"example.com/a"}
+{"Action":"output","Package":"example.com/a","Test":"TestRetained","Output":"retained\n"}
+{"Action":"fail","Package":"example.com/a","Test":"TestRetained"}
+{"Action":"output","Package":"example.com/a","Test":"TestCut","Output":"clipped\n"}
+{"Action":"fail","Package":"example.com/a","Test":"TestCut"}
+{"Action":"fail","Package":"example.com/a"}
+`
+	_, err = capture.Write([]byte(stream))
+	require.NoError(t, err)
+	require.NoError(t, capture.Flush())
+	require.NoError(t, capture.save(filepath.Join(dir, baselineTestFailuresFile), true))
+	require.NoError(t, output.close())
+	record, err := readBaselineTestFailures(dir)
+	require.NoError(t, err)
+	assert.True(t, record.Complete)
+	assert.Equal(t, []baselineTestFailure{
+		{Package: "example.com/a", Test: "TestRetained", Offset: new(int64(0))},
+		{Package: "example.com/a", Test: "TestCut"},
+	}, record.Failures)
+}
+
+// TestBaselineTestEvidenceReadsAnOldCheck opens the original output even
+// when an earlier build saved no named-evidence file.
+func TestBaselineTestEvidenceReadsAnOldCheck(t *testing.T) {
+	team := testTeamBinding()
+	cp := newControlPlane(t, Options{CardsDir: t.TempDir(), Team: team})
+	owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	opID := strings.Repeat("a", 32)
+	commit := genhighbay.RepositoryCommit(strings.Repeat("b", 40))
+	baseline := &genhighbay.BaselineCheck{OpID: opID, Commit: commit, State: "tests_failed"}
+	require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: baseline}))
+	cp.checkWorkDir = t.TempDir()
+	writeTree(t, filepath.Join(cp.checkWorkDir, opID), map[string]string{
+		outputFile:     "old output",
+		outputMetaFile: `{"captured":10,"dropped":0}`,
+	})
+
+	page, err := cp.GetBaselineTestFailures(owner, &genhighbay.GetBaselineTestFailuresPayload{OpID: opID})
+	require.NoError(t, err)
+	assert.Equal(t, "unavailable", page.Capture)
+	assert.Equal(t, commit, page.Commit)
+	assert.Empty(t, page.Failures)
+	output, err := cp.ReadCheckOutput(owner, &genhighbay.ReadCheckOutputPayload{OpID: &opID})
+	require.NoError(t, err)
+	assert.Equal(t, "old output", output.Text)
+
+	_, err = cp.GetBaselineTestFailures(owner, &genhighbay.GetBaselineTestFailuresPayload{
+		OpID: opID, Cursor: new(encodeCursor(opID, 1)),
+	})
+	require.ErrorContains(t, err, "cursor does not address this baseline")
+	_, err = cp.GetBaselineTestFailures(owner, &genhighbay.GetBaselineTestFailuresPayload{OpID: strings.Repeat("c", 32)})
+	require.ErrorContains(t, err, "do not address this baseline")
+	outsider := WithPrincipal(t.Context(), Principal{ID: "not-owner", Kind: CallerUser})
+	_, err = cp.GetBaselineTestFailures(outsider, &genhighbay.GetBaselineTestFailuresPayload{OpID: opID})
+	require.ErrorContains(t, err, "only the project owner")
+}
+
+// TestBaselineTestEvidenceContinuesFromTheSavedCheck verifies cursors stay
+// with the originating check and only link to retained text.
+func TestBaselineTestEvidenceContinuesFromTheSavedCheck(t *testing.T) {
+	team := testTeamBinding()
+	cp := newControlPlane(t, Options{CardsDir: t.TempDir(), Team: team})
+	owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	opID := strings.Repeat("a", 32)
+	commit := genhighbay.RepositoryCommit(strings.Repeat("b", 40))
+	baseline := &genhighbay.BaselineCheck{OpID: opID, Commit: commit, State: "tests_failed"}
+	require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: baseline}))
+	cp.checkWorkDir = t.TempDir()
+	dir := filepath.Join(cp.checkWorkDir, opID)
+	record := baselineTestFailures{Complete: true}
+	for index := range baselineTestFailurePageSize + 1 {
+		record.Failures = append(record.Failures, baselineTestFailure{
+			Package: "example.com/service", Test: fmt.Sprintf("TestBehavior/case-%d", index),
+			Offset: new(int64(0)),
+		})
+	}
+	raw, err := json.Marshal(record)
+	require.NoError(t, err)
+	writeTree(t, dir, map[string]string{
+		baselineTestFailuresFile: string(raw),
+		outputFile:               "failure",
+		outputMetaFile:           `{"captured":7,"dropped":0}`,
+	})
+
+	request := &genhighbay.GetBaselineTestFailuresPayload{OpID: opID}
+	first, err := cp.GetBaselineTestFailures(owner, request)
+	require.NoError(t, err)
+	require.Len(t, first.Failures, baselineTestFailurePageSize)
+	require.NotNil(t, first.NextCursor)
+	require.NotNil(t, first.Failures[0].OutputCursor)
+
+	require.NoError(t, os.Remove(filepath.Join(dir, outputFile)))
+	request.Cursor = first.NextCursor
+	second, err := cp.GetBaselineTestFailures(owner, request)
+	require.NoError(t, err)
+	require.Len(t, second.Failures, 1)
+	assert.Equal(t, record.Failures[baselineTestFailurePageSize].Test, second.Failures[0].Test)
+	assert.Nil(t, second.Failures[0].OutputCursor)
+	assert.Nil(t, second.NextCursor)
+
+	request.Cursor = new(baselineTestCursorPrefix + encodeCursor(strings.Repeat("c", 32), 1))
+	_, err = cp.GetBaselineTestFailures(owner, request)
+	require.ErrorContains(t, err, "cursor does not address this baseline")
+}

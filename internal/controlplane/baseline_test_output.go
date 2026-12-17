@@ -1,0 +1,200 @@
+// This file keeps the original Go test output readable and records where its
+// named failures appear in that same saved output.
+package controlplane
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"sync"
+)
+
+const (
+	// baselineTestFailuresFile belongs to the original check operation.
+	baselineTestFailuresFile = "baseline-test-failures.json"
+	// baselineTestEvidenceBytes bounds this operation's evidence file on disk.
+	baselineTestEvidenceBytes = 1 << 20
+)
+
+type (
+	// baselineTestFailures describes the original Go command's named failures.
+	// A partial stream can still contain a complete named failure.
+	baselineTestFailures struct {
+		Complete bool                  `json:"complete"`
+		Failures []baselineTestFailure `json:"failures"`
+	}
+
+	// baselineTestFailure is one Go-reported failure and where its output
+	// starts, when that output was retained in the original log.
+	baselineTestFailure struct {
+		Package string `json:"package"`
+		Test    string `json:"test"`
+		Offset  *int64 `json:"output_offset,omitempty"`
+	}
+
+	// baselineTestCapture consumes only the original test container's stream.
+	// It tracks retained offsets for tests in packages that have not finished.
+	baselineTestCapture struct {
+		mu            sync.Mutex
+		output        *capWriter
+		line          []byte
+		unframed      bool
+		packages      map[string]map[string]int64
+		finished      bool
+		incomplete    bool
+		evidenceBytes int
+		failures      []baselineTestFailure
+	}
+)
+
+// Write accepts partial and complete Go event lines without impeding capture.
+// A line larger than parser scratch is preserved as text, with no named evidence.
+func (capture *baselineTestCapture) Write(p []byte) (int, error) {
+	capture.mu.Lock()
+	defer capture.mu.Unlock()
+	n := len(p)
+	for len(p) != 0 {
+		end := bytes.IndexByte(p, '\n')
+		part := p
+		if end >= 0 {
+			part = p[:end+1]
+		}
+		if capture.unframed || len(capture.line)+len(part) > maxGoTestEventLine {
+			if !capture.unframed {
+				if _, err := capture.output.Write(capture.line); err != nil {
+					return 0, err
+				}
+				capture.line = nil
+				capture.incomplete = true
+			}
+			if _, err := capture.output.Write(part); err != nil {
+				return 0, err
+			}
+			capture.unframed = end < 0
+		} else {
+			capture.line = append(capture.line, part...)
+			if end >= 0 {
+				if err := capture.record(capture.line); err != nil {
+					return 0, err
+				}
+				capture.line = capture.line[:0]
+			}
+		}
+		p = p[len(part):]
+	}
+	return n, nil
+}
+
+// record writes Go's Output text verbatim. Plain command diagnostics and
+// unrecognized frames remain in the log without inventing test associations.
+func (capture *baselineTestCapture) record(line []byte) error {
+	var event goTestEvent
+	if err := json.Unmarshal(line, &event); err != nil {
+		capture.incomplete = true
+		_, err = capture.output.Write(line)
+		return err
+	}
+	switch event.Action {
+	case "output", "build-output":
+		if event.Output == nil {
+			break
+		}
+		start := capture.output.size()
+		if _, err := capture.output.Write([]byte(*event.Output)); err != nil {
+			return err
+		}
+		if tests := capture.packages[event.Package]; tests != nil && event.Test != "" && *event.Output != "" {
+			if capture.output.size()-start == int64(len(*event.Output)) {
+				if _, found := tests[event.Test]; !found {
+					tests[event.Test] = start
+				}
+			} else {
+				delete(tests, event.Test)
+			}
+		}
+		return nil
+	case "start":
+		if event.Package == "" || event.Test != "" {
+			break
+		}
+		if capture.packages == nil {
+			capture.packages = make(map[string]map[string]int64)
+		}
+		capture.packages[event.Package] = make(map[string]int64)
+		return nil
+	case "pass", "fail", "skip":
+		tests := capture.packages[event.Package]
+		if event.Package == "" {
+			break
+		}
+		if event.Test == "" {
+			delete(capture.packages, event.Package)
+			capture.finished = true
+			return nil
+		}
+		if tests == nil {
+			break
+		}
+		if event.Action == "fail" && event.FailedBuild == "" {
+			failure := baselineTestFailure{Package: event.Package, Test: event.Test}
+			if start, found := tests[event.Test]; found {
+				failure.Offset = &start
+			}
+			if err := capture.keepFailure(failure); err != nil {
+				return err
+			}
+		}
+		delete(tests, event.Test)
+		return nil
+	case "run", "pause", "cont", "bench", "build-fail":
+		return nil
+	}
+	capture.incomplete = true
+	_, err := capture.output.Write(line)
+	return err
+}
+
+// keepFailure accounts for the serialized entry before retaining it. Leave
+// room for the enclosing record and mark any omitted entries explicitly.
+func (capture *baselineTestCapture) keepFailure(failure baselineTestFailure) error {
+	raw, err := json.Marshal(failure)
+	if err != nil {
+		return err
+	}
+	if capture.evidenceBytes+len(raw)+1 > baselineTestEvidenceBytes-128 {
+		capture.incomplete = true
+		return nil
+	}
+	capture.evidenceBytes += len(raw) + 1
+	capture.failures = append(capture.failures, failure)
+	return nil
+}
+
+// Flush keeps an unfinished line before the command's exit line in the log.
+// An incomplete event cannot establish a failure or an output anchor.
+func (capture *baselineTestCapture) Flush() error {
+	if len(capture.line) != 0 {
+		capture.incomplete = true
+		_, err := capture.output.Write(capture.line)
+		capture.line = nil
+		return err
+	}
+	return nil
+}
+
+// save records evidence after the output stream and container have settled.
+func (capture *baselineTestCapture) save(path string, exited bool) error {
+	if !capture.finished && len(capture.packages) == 0 {
+		return nil
+	}
+	record := baselineTestFailures{
+		Complete: exited && capture.finished && !capture.incomplete && len(capture.packages) == 0,
+		Failures: capture.failures,
+	}
+	raw, err := json.Marshal(record)
+	if err != nil {
+		return fmt.Errorf("encode test evidence: %w", err)
+	}
+	return os.WriteFile(path, raw, 0o600)
+}

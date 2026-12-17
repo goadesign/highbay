@@ -27048,6 +27048,99 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /workspace/adoption/baseline/{op_id}/failures:
+        get:
+            tags:
+                - highbay
+            summary: get_baseline_test_failures highbay
+            description: Read failed test names recorded by the baseline shown in Discover or the baseline pinned to the saved repair. A failure cursor opens retained output from that original operation. Old checks may have no named evidence. This read never runs tests.
+            operationId: highbay#get_baseline_test_failures
+            parameters:
+                - name: op_id
+                  in: path
+                  description: Operation ID from the selected baseline.
+                  required: true
+                  schema:
+                    type: string
+                    description: Operation ID from the selected baseline.
+                    example: aaf633643b0a0568dcd9c2d4a007446d
+                    pattern: ^[0-9a-f]{32}$
+                  example: aaf633643b0a0568dcd9c2d4a007446d
+                - name: cursor
+                  in: query
+                  description: Continuation returned by the previous page of this same baseline.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Continuation returned by the previous page of this same baseline.
+                    example: zjt
+                    minLength: 1
+                    maxLength: 128
+                  example: zjt
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BaselineTestFailurePage'
+                            example:
+                                capture: complete
+                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                failures:
+                                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                                      package: o
+                                      test: w
+                                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                                      package: o
+                                      test: w
+                                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                                      package: o
+                                      test: w
+                                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                                      package: o
+                                      test: w
+                                next_cursor: Facilis ab assumenda.
+                                op_id: In suscipit sed sunt.
+                "403":
+                    description: 'forbidden: Only the project owner may open starting-test evidence.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: Discover and the saved test repair do not address this baseline.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The continuation is invalid for this baseline.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
     /workspace/adoption/briefs:
         post:
             tags:
@@ -32727,6 +32820,94 @@ components:
                 - commit
                 - module_path
                 - state
+        BaselineTestFailure:
+            type: object
+            properties:
+                output_cursor:
+                    type: string
+                    description: Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.
+                    example: Harum autem consectetur non unde aut ullam.
+                package:
+                    type: string
+                    description: Go import path of the package that ran the test.
+                    example: o
+                    minLength: 1
+                test:
+                    type: string
+                    description: Full Go test name, including any subtest.
+                    example: w
+                    minLength: 1
+            description: One named failure Go reported while testing the baseline. An output cursor opens the retained output for this test in the original chronological check log.
+            example:
+                output_cursor: Harum autem consectetur non unde aut ullam.
+                package: o
+                test: w
+            required:
+                - package
+                - test
+        BaselineTestFailurePage:
+            type: object
+            properties:
+                capture:
+                    type: string
+                    description: Whether the named failure report is complete, partial, or unavailable for this check.
+                    example: complete
+                    enum:
+                        - complete
+                        - partial
+                        - unavailable
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                failures:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BaselineTestFailure'
+                    description: Named failures recorded on this page. A package or setup failure may have no named failed tests.
+                    example:
+                        - output_cursor: Harum autem consectetur non unde aut ullam.
+                          package: o
+                          test: w
+                        - output_cursor: Harum autem consectetur non unde aut ullam.
+                          package: o
+                          test: w
+                        - output_cursor: Harum autem consectetur non unde aut ullam.
+                          package: o
+                          test: w
+                        - output_cursor: Harum autem consectetur non unde aut ullam.
+                          package: o
+                          test: w
+                next_cursor:
+                    type: string
+                    description: Continuation of this check's failure list, absent on its last page.
+                    example: Facilis ab assumenda.
+                op_id:
+                    type: string
+                    description: Identifier of the original starting check.
+                    example: In suscipit sed sunt.
+            description: One page of named failures from the selected baseline at its tested commit. A partial or unavailable report does not alter the check verdict.
+            example:
+                capture: complete
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                failures:
+                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                      package: o
+                      test: w
+                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                      package: o
+                      test: w
+                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                      package: o
+                      test: w
+                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                      package: o
+                      test: w
+                next_cursor: Facilis ab assumenda.
+                op_id: In suscipit sed sunt.
+            required:
+                - op_id
+                - commit
+                - capture
+                - failures
         BeginChangeRequestBody:
             type: object
             properties:

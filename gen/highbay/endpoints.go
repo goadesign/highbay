@@ -64,6 +64,7 @@ type Endpoints struct {
 	MergeChange                 goa.Endpoint
 	ApproveAndMerge             goa.Endpoint
 	RunBaselineCheck            goa.Endpoint
+	GetBaselineTestFailures     goa.Endpoint
 	GetWorkspace                goa.Endpoint
 	ListChanges                 goa.Endpoint
 	WaitForChanges              goa.Endpoint
@@ -195,6 +196,7 @@ func NewEndpoints(s Service) *Endpoints {
 		MergeChange:                 NewMergeChangeEndpoint(s),
 		ApproveAndMerge:             NewApproveAndMergeEndpoint(s),
 		RunBaselineCheck:            NewRunBaselineCheckEndpoint(s),
+		GetBaselineTestFailures:     NewGetBaselineTestFailuresEndpoint(s),
 		GetWorkspace:                NewGetWorkspaceEndpoint(s),
 		ListChanges:                 NewListChangesEndpoint(s),
 		WaitForChanges:              NewWaitForChangesEndpoint(s),
@@ -316,6 +318,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.MergeChange = m(e.MergeChange)
 	e.ApproveAndMerge = m(e.ApproveAndMerge)
 	e.RunBaselineCheck = m(e.RunBaselineCheck)
+	e.GetBaselineTestFailures = m(e.GetBaselineTestFailures)
 	e.GetWorkspace = m(e.GetWorkspace)
 	e.ListChanges = m(e.ListChanges)
 	e.WaitForChanges = m(e.WaitForChanges)
@@ -810,6 +813,15 @@ func NewRunBaselineCheckEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RunBaselineCheckPayload)
 		return s.RunBaselineCheck(ctx, p)
+	}
+}
+
+// NewGetBaselineTestFailuresEndpoint returns an endpoint function that calls
+// the method "get_baseline_test_failures" of service "highbay".
+func NewGetBaselineTestFailuresEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetBaselineTestFailuresPayload)
+		return s.GetBaselineTestFailures(ctx, p)
 	}
 }
 

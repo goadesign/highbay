@@ -2005,6 +2005,23 @@ type RunBaselineCheckResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetBaselineTestFailuresResponseBody is the type of the "highbay" service
+// "get_baseline_test_failures" endpoint HTTP response body.
+type GetBaselineTestFailuresResponseBody struct {
+	// Identifier of the original starting check.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// Commit from which the original check copied the selected module.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Whether the named failure report is complete, partial, or unavailable for
+	// this check.
+	Capture *string `form:"capture,omitempty" json:"capture,omitempty" xml:"capture,omitempty"`
+	// Named failures recorded on this page. A package or setup failure may have no
+	// named failed tests.
+	Failures []*BaselineTestFailureResponseBody `form:"failures,omitempty" json:"failures,omitempty" xml:"failures,omitempty"`
+	// Continuation of this check's failure list, absent on its last page.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
 // GetWorkspaceResponseBody is the type of the "highbay" service
 // "get_workspace" endpoint HTTP response body.
 type GetWorkspaceResponseBody struct {
@@ -7340,6 +7357,63 @@ type RunBaselineCheckUnavailableResponseBody struct {
 // RunBaselineCheckForbiddenResponseBody is the type of the "highbay" service
 // "run_baseline_check" endpoint HTTP response body for the "forbidden" error.
 type RunBaselineCheckForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetBaselineTestFailuresForbiddenResponseBody is the type of the "highbay"
+// service "get_baseline_test_failures" endpoint HTTP response body for the
+// "forbidden" error.
+type GetBaselineTestFailuresForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetBaselineTestFailuresNotFoundResponseBody is the type of the "highbay"
+// service "get_baseline_test_failures" endpoint HTTP response body for the
+// "not_found" error.
+type GetBaselineTestFailuresNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetBaselineTestFailuresUnprocessableResponseBody is the type of the
+// "highbay" service "get_baseline_test_failures" endpoint HTTP response body
+// for the "unprocessable" error.
+type GetBaselineTestFailuresUnprocessableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -13597,6 +13671,18 @@ type PersonQuestionAnswerResponseBody struct {
 	Answer *string `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
 	// When the person sent the answer.
 	AnsweredAt *string `form:"answered_at,omitempty" json:"answered_at,omitempty" xml:"answered_at,omitempty"`
+}
+
+// BaselineTestFailureResponseBody is used to define fields on response body
+// types.
+type BaselineTestFailureResponseBody struct {
+	// Go import path of the package that ran the test.
+	Package *string `form:"package,omitempty" json:"package,omitempty" xml:"package,omitempty"`
+	// Full Go test name, including any subtest.
+	Test *string `form:"test,omitempty" json:"test,omitempty" xml:"test,omitempty"`
+	// Pass as cursor to read_check_output to start at this test's output. Absent
+	// when that output was not retained.
+	OutputCursor *string `form:"output_cursor,omitempty" json:"output_cursor,omitempty" xml:"output_cursor,omitempty"`
 }
 
 // TeamSnapshotResponseBody is used to define fields on response body types.
@@ -37649,6 +37735,73 @@ func NewRunBaselineCheckForbidden(body *RunBaselineCheckForbiddenResponseBody) *
 	return v
 }
 
+// NewGetBaselineTestFailuresBaselineTestFailurePageOK builds a "highbay"
+// service "get_baseline_test_failures" endpoint result from a HTTP "OK"
+// response.
+func NewGetBaselineTestFailuresBaselineTestFailurePageOK(body *GetBaselineTestFailuresResponseBody) *highbay.BaselineTestFailurePage {
+	v := &highbay.BaselineTestFailurePage{
+		OpID:       *body.OpID,
+		Commit:     highbay.RepositoryCommit(*body.Commit),
+		Capture:    *body.Capture,
+		NextCursor: body.NextCursor,
+	}
+	v.Failures = make([]*highbay.BaselineTestFailure, len(body.Failures))
+	for i, val := range body.Failures {
+		if val == nil {
+			v.Failures[i] = nil
+			continue
+		}
+		v.Failures[i] = unmarshalBaselineTestFailureResponseBodyToHighbayBaselineTestFailure(val)
+	}
+
+	return v
+}
+
+// NewGetBaselineTestFailuresForbidden builds a highbay service
+// get_baseline_test_failures endpoint forbidden error.
+func NewGetBaselineTestFailuresForbidden(body *GetBaselineTestFailuresForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetBaselineTestFailuresNotFound builds a highbay service
+// get_baseline_test_failures endpoint not_found error.
+func NewGetBaselineTestFailuresNotFound(body *GetBaselineTestFailuresNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetBaselineTestFailuresUnprocessable builds a highbay service
+// get_baseline_test_failures endpoint unprocessable error.
+func NewGetBaselineTestFailuresUnprocessable(body *GetBaselineTestFailuresUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetWorkspaceWorkspaceOverviewOK builds a "highbay" service
 // "get_workspace" endpoint result from a HTTP "OK" response.
 func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay.WorkspaceOverview {
@@ -47314,6 +47467,39 @@ func ValidateRunBaselineCheckResponseBody(body *RunBaselineCheckResponseBody) (e
 	return
 }
 
+// ValidateGetBaselineTestFailuresResponseBody runs the validations defined on
+// GetBaselineTestFailuresResponseBody
+func ValidateGetBaselineTestFailuresResponseBody(body *GetBaselineTestFailuresResponseBody) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Capture == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("capture", "body"))
+	}
+	if body.Failures == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failures", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Capture != nil {
+		if !(*body.Capture == "complete" || *body.Capture == "partial" || *body.Capture == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.capture", *body.Capture, []any{"complete", "partial", "unavailable"}))
+		}
+	}
+	for _, e := range body.Failures {
+		if e != nil {
+			if err2 := validateBaselineTestFailureResponseBody(e, "body.failures[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
 // ValidateGetWorkspaceResponseBody runs the validations defined on
 // GetWorkspaceResponseBody
 func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error) {
@@ -56685,6 +56871,78 @@ func ValidateRunBaselineCheckUnavailableResponseBody(body *RunBaselineCheckUnava
 // ValidateRunBaselineCheckForbiddenResponseBody runs the validations defined
 // on RunBaselineCheckForbiddenResponseBody
 func ValidateRunBaselineCheckForbiddenResponseBody(body *RunBaselineCheckForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetBaselineTestFailuresForbiddenResponseBody runs the validations
+// defined on GetBaselineTestFailuresForbiddenResponseBody
+func ValidateGetBaselineTestFailuresForbiddenResponseBody(body *GetBaselineTestFailuresForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetBaselineTestFailuresNotFoundResponseBody runs the validations
+// defined on GetBaselineTestFailuresNotFoundResponseBody
+func ValidateGetBaselineTestFailuresNotFoundResponseBody(body *GetBaselineTestFailuresNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetBaselineTestFailuresUnprocessableResponseBody runs the
+// validations defined on GetBaselineTestFailuresUnprocessableResponseBody
+func ValidateGetBaselineTestFailuresUnprocessableResponseBody(body *GetBaselineTestFailuresUnprocessableResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -69063,6 +69321,50 @@ func validatePersonQuestionAnswerResponseBody(body *PersonQuestionAnswerResponse
 	}
 	if body.AnsweredAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".answered_at", *body.AnsweredAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateBaselineTestFailureResponseBody runs the validations defined on
+// BaselineTestFailure
+func ValidateBaselineTestFailureResponseBody(body *BaselineTestFailureResponseBody) (err error) {
+	if body.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", "body"))
+	}
+	if body.Test == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("test", "body"))
+	}
+	if body.Package != nil {
+		if utf8.RuneCountInString(*body.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package", *body.Package, utf8.RuneCountInString(*body.Package), 1, true))
+		}
+	}
+	if body.Test != nil {
+		if utf8.RuneCountInString(*body.Test) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.test", *body.Test, utf8.RuneCountInString(*body.Test), 1, true))
+		}
+	}
+	return
+}
+
+// validateBaselineTestFailureResponseBody checks BaselineTestFailure and
+// reports errors using the path supplied by its caller
+func validateBaselineTestFailureResponseBody(body *BaselineTestFailureResponseBody, path string) (err error) {
+	if body.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", path))
+	}
+	if body.Test == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("test", path))
+	}
+	if body.Package != nil {
+		if utf8.RuneCountInString(*body.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".package", *body.Package, utf8.RuneCountInString(*body.Package), 1, true))
+		}
+	}
+	if body.Test != nil {
+		if utf8.RuneCountInString(*body.Test) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".test", *body.Test, utf8.RuneCountInString(*body.Test), 1, true))
+		}
 	}
 	return
 }

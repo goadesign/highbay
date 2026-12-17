@@ -1324,6 +1324,24 @@ or `unavailable` (`503`) during shutdown.
 If setup fails because Docker cannot fetch a private module, see
 [Using a local Go module proxy](#local-go-proxy).
 
+#### `get_baseline_test_failures`
+
+`GET /workspace/adoption/baseline/{op_id}/failures`, the project owner.
+Pass the starting check's `op_id` from Discover or the saved repair. For
+another page, also pass the previous page's `next_cursor`. The server reads
+the failures Go reported during that original check. Each row names the
+package and the test, including any subtest. When the test's output was
+retained, pass its `output_cursor` as `cursor` to
+[`read_check_output`](#read_check_output) to open that part of the original
+chronological log.
+
+`capture` reports whether the named evidence is complete, partial, or
+unavailable. A package may fail to build without any named test failures.
+An older check can still have readable output even when it saved no names.
+Use its original check ID to read the whole available log. Reading the
+evidence never starts another check. A different or inaccessible check
+returns `not_found`. An invalid continuation returns `unprocessable`.
+
 #### `start_test_repair`
 
 `POST /workspace/adoption/repairs`, the browser user. Input is the current

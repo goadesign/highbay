@@ -245,4 +245,5 @@ func adoptionMethods() {
 			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
+	baselineTestFailureMethods()
 }

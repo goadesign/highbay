@@ -7184,6 +7184,151 @@ func DecodeRunBaselineCheckResponse(decoder func(*http.Response) goahttp.Decoder
 	}
 }
 
+// BuildGetBaselineTestFailuresRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "get_baseline_test_failures" endpoint
+func (c *Client) BuildGetBaselineTestFailuresRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		opID string
+	)
+	{
+		p, ok := v.(*highbay.GetBaselineTestFailuresPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "get_baseline_test_failures", "*highbay.GetBaselineTestFailuresPayload", v)
+		}
+		opID = p.OpID
+	}
+
+	rawPath := fmt.Sprintf("/workspace/adoption/baseline/%v/failures", url.PathEscape(fmt.Sprint(opID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetBaselineTestFailuresHighbayPath(opID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_baseline_test_failures", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetBaselineTestFailuresRequest returns an encoder for requests sent to
+// the highbay get_baseline_test_failures server.
+func EncodeGetBaselineTestFailuresRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetBaselineTestFailuresPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_baseline_test_failures", "*highbay.GetBaselineTestFailuresPayload", v)
+		}
+		values := req.URL.Query()
+		if p.Cursor != nil {
+			values.Add("cursor", *p.Cursor)
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetBaselineTestFailuresResponse returns a decoder for responses
+// returned by the highbay get_baseline_test_failures endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeGetBaselineTestFailuresResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - error: internal error
+func DecodeGetBaselineTestFailuresResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_baseline_test_failures", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_baseline_test_failures", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetBaselineTestFailuresResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_baseline_test_failures", err)
+			}
+			err = ValidateGetBaselineTestFailuresResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_baseline_test_failures", err)
+			}
+			res := NewGetBaselineTestFailuresBaselineTestFailurePageOK(&body)
+			return res, nil
+		case http.StatusForbidden:
+			var (
+				body GetBaselineTestFailuresForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_baseline_test_failures", err)
+			}
+			err = ValidateGetBaselineTestFailuresForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_baseline_test_failures", err)
+			}
+			return nil, NewGetBaselineTestFailuresForbidden(&body)
+		case http.StatusNotFound:
+			var (
+				body GetBaselineTestFailuresNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_baseline_test_failures", err)
+			}
+			err = ValidateGetBaselineTestFailuresNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_baseline_test_failures", err)
+			}
+			return nil, NewGetBaselineTestFailuresNotFound(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body GetBaselineTestFailuresUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_baseline_test_failures", err)
+			}
+			err = ValidateGetBaselineTestFailuresUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_baseline_test_failures", err)
+			}
+			return nil, NewGetBaselineTestFailuresUnprocessable(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_baseline_test_failures", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_baseline_test_failures", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetWorkspaceRequest instantiates a HTTP request object with method and
 // path set to call the "highbay" service "get_workspace" endpoint
 func (c *Client) BuildGetWorkspaceRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -20127,6 +20272,19 @@ func unmarshalPersonQuestionAnswerResponseBodyToHighbayPersonQuestionAnswer(v *P
 		Question:   *v.Question,
 		Answer:     *v.Answer,
 		AnsweredAt: *v.AnsweredAt,
+	}
+
+	return res
+}
+
+// unmarshalBaselineTestFailureResponseBodyToHighbayBaselineTestFailure builds
+// a value of type *highbay.BaselineTestFailure from a value of type
+// *BaselineTestFailureResponseBody.
+func unmarshalBaselineTestFailureResponseBodyToHighbayBaselineTestFailure(v *BaselineTestFailureResponseBody) *highbay.BaselineTestFailure {
+	res := &highbay.BaselineTestFailure{
+		Package:      *v.Package,
+		Test:         *v.Test,
+		OutputCursor: v.OutputCursor,
 	}
 
 	return res
