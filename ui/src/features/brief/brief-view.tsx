@@ -139,7 +139,7 @@ export function BriefView({
   const original = <OriginalBrief brief={brief} stale={staleDelivery}
     repairView={underway !== undefined || settledRepair !== undefined} />;
   const showSavedStatus = check !== undefined || heldImportReview || (canStartSaved && notice !== undefined);
-  const requestStatus = blockedByTests || settledRepair !== undefined || (staleDelivery && canStartSaved)
+  const requestStatus = blockedByTests || settledRepair !== undefined
     ? null : architectWork ?? (showSavedStatus ? (
     <p className="stage-subtitle">Your request is saved.</p>
   ) : heldByMigration ? null :
