@@ -4994,6 +4994,331 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /build/target/{target_id}/working-copy-reviews/{review_id}/file:
+        get:
+            tags:
+                - highbay
+            summary: get_build_working_copy_file highbay
+            description: Open one currently affected file for the owner of an unresolved working-copy review. Return its current text and the staged and unstaged comparisons, when available.
+            operationId: highbay#get_build_working_copy_file
+            parameters:
+                - name: revision
+                  in: query
+                  description: Current working-copy listing from which the owner selected the file.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Current working-copy listing from which the owner selected the file.
+                    example: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
+                    pattern: ^[0-9a-f]{64}$
+                  example: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
+                - name: file
+                  in: query
+                  description: File identity from that listing.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: File identity from that listing.
+                    example: wb7
+                    pattern: ^[A-Za-z0-9_-]+$
+                    maxLength: 8192
+                  example: wb7
+                - name: target_id
+                  in: path
+                  description: Current build target containing the review.
+                  required: true
+                  schema:
+                    type: string
+                    description: Current build target containing the review.
+                    example: 592dfbd056af2253afdd30b581624d0a
+                    pattern: ^[0-9a-f]{32}$
+                  example: 592dfbd056af2253afdd30b581624d0a
+                - name: review_id
+                  in: path
+                  description: Unresolved review that authorized the listing.
+                  required: true
+                  schema:
+                    type: string
+                    description: Unresolved review that authorized the listing.
+                    example: 6fad45e3eaa8244c5dbc48e4091d2e07
+                    pattern: ^[0-9a-f]{32}$
+                  example: 6fad45e3eaa8244c5dbc48e4091d2e07
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WorkingCopyFileDetail'
+                            example:
+                                current:
+                                    type: omitted
+                                    value: metadata_only
+                                file:
+                                    index_status: T
+                                    key: wb7
+                                    name: 4s
+                                    worktree_status: U
+                                head: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                staged:
+                                    content:
+                                        type: omitted
+                                        value: metadata_only
+                                unstaged:
+                                    content:
+                                        type: omitted
+                                        value: metadata_only
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The review or the listed file is no longer available.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: |-
+                        target_changed: The build changed while the owner opened the file.
+
+                        conflict: The copy is busy or the listing or selected file changed. The owner can reopen the current list.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BuildTargetChanged'
+                            example:
+                                message: Voluptatum voluptatem neque deserunt quas esse.
+                                name: Perferendis quia.
+                                target:
+                                    agreements:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    id: 592dfbd056af2253afdd30b581624d0a
+                                    project_branch: o
+                                    project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The supplied file identity does not address a working-copy file.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the current file or Git entries.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /build/target/{target_id}/working-copy-reviews/{review_id}/files:
+        get:
+            tags:
+                - highbay
+            summary: list_build_working_copy_files highbay
+            description: List the files currently affected in the Builder's working copy for the owner of an unresolved review. More files can be read from the same listing and search.
+            operationId: highbay#list_build_working_copy_files
+            parameters:
+                - name: query
+                  in: query
+                  description: Case-insensitive text to find in the displayed path.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Case-insensitive text to find in the displayed path.
+                    example: frq
+                    maxLength: 512
+                  example: frq
+                - name: cursor
+                  in: query
+                  description: Continuation if the owner is reading more matches from this listing.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Continuation if the owner is reading more matches from this listing.
+                    example: z0k
+                    maxLength: 256
+                  example: z0k
+                - name: target_id
+                  in: path
+                  description: Current build target containing the review.
+                  required: true
+                  schema:
+                    type: string
+                    description: Current build target containing the review.
+                    example: 592dfbd056af2253afdd30b581624d0a
+                    pattern: ^[0-9a-f]{32}$
+                  example: 592dfbd056af2253afdd30b581624d0a
+                - name: review_id
+                  in: path
+                  description: Unresolved review whose working copy the owner needs to inspect.
+                  required: true
+                  schema:
+                    type: string
+                    description: Unresolved review whose working copy the owner needs to inspect.
+                    example: 6fad45e3eaa8244c5dbc48e4091d2e07
+                    pattern: ^[0-9a-f]{32}$
+                  example: 6fad45e3eaa8244c5dbc48e4091d2e07
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WorkingCopyFiles'
+                            example:
+                                files:
+                                    - index_status: T
+                                      key: wb7
+                                      name: 4s
+                                      worktree_status: U
+                                    - index_status: T
+                                      key: wb7
+                                      name: 4s
+                                      worktree_status: U
+                                    - index_status: T
+                                      key: wb7
+                                      name: 4s
+                                      worktree_status: U
+                                last_check_matches:
+                                    - key: wb7
+                                      name: b
+                                    - key: wb7
+                                      name: b
+                                    - key: wb7
+                                      name: b
+                                next_cursor: faj
+                                revision: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
+                                total: 2871590921448408146
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The build no longer has this unresolved working-copy review.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: |-
+                        target_changed: The build changed while the owner opened the listing.
+
+                        conflict: The copy is busy or the listing changed. The owner can reopen the current list.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BuildTargetChanged'
+                            example:
+                                message: Autem nulla eos aut est fuga hic.
+                                name: Tempora ratione qui nihil voluptatem.
+                                target:
+                                    agreements:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    id: 592dfbd056af2253afdd30b581624d0a
+                                    project_branch: o
+                                    project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The continuation does not apply to this search or review.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the working copy status.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /change-updates:
         get:
             tags:
@@ -31809,6 +32134,10 @@ paths:
                                 timeout: false
 components:
     schemas:
+        AbsentWorkingCopyFile:
+            type: object
+            description: The currently listed path has no file in the working tree. An authorized deletion can still have a comparison.
+            example: {}
         AcceptanceExample:
             type: object
             properties:
@@ -72267,6 +72596,10 @@ components:
                 - flow_key
                 - tick_index
                 - steps
+        UnchangedWorkingCopyFile:
+            type: object
+            description: There are no changes to display for this pair of versions. An untracked file is read as current text and has no index comparison.
+            example: {}
         UndoDesignUpdateRequestBody:
             type: object
             properties:
@@ -75235,11 +75568,297 @@ components:
             required:
                 - question_id
                 - answers
+        WorkingCopyFile:
+            type: object
+            properties:
+                index_status:
+                    type: string
+                    description: Git's first status column, describing the index or a merge conflict.
+                    example: T
+                    enum:
+                        - ' '
+                        - M
+                        - T
+                        - A
+                        - D
+                        - U
+                        - '?'
+                key:
+                    $ref: '#/components/schemas/WorkingCopyFileKey'
+                name:
+                    type: string
+                    description: Repository-relative display name with unusual bytes escaped.
+                    example: 4s
+                    minLength: 1
+                worktree_status:
+                    type: string
+                    description: Git's second status column, describing the file in the working copy or a merge conflict.
+                    example: U
+                    enum:
+                        - ' '
+                        - M
+                        - T
+                        - A
+                        - D
+                        - U
+                        - '?'
+            description: A path currently affected in the reviewed Builder working copy.
+            example:
+                index_status: T
+                key: wb7
+                name: 4s
+                worktree_status: U
+            required:
+                - key
+                - name
+                - index_status
+                - worktree_status
+        WorkingCopyFileDetail:
+            type: object
+            properties:
+                current:
+                    type: object
+                    description: Text of the current working file, or the reason no text is available.
+                    example:
+                        type: omitted
+                        value: metadata_only
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - text
+                            value:
+                                $ref: '#/components/schemas/StartupValueSourceLiteral'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - absent
+                            value:
+                                $ref: '#/components/schemas/AbsentWorkingCopyFile'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - omitted
+                            value:
+                                $ref: '#/components/schemas/WorkingCopyTextOmission'
+                          required:
+                            - type
+                            - value
+                file:
+                    $ref: '#/components/schemas/WorkingCopyFile'
+                head:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                staged:
+                    $ref: '#/components/schemas/WorkingCopyPatch'
+                unstaged:
+                    $ref: '#/components/schemas/WorkingCopyPatch'
+            description: One affected path read from the current Builder working copy and its exact Git entries. These versions describe a live read, not a historical snapshot.
+            example:
+                current:
+                    type: omitted
+                    value: metadata_only
+                file:
+                    index_status: T
+                    key: wb7
+                    name: 4s
+                    worktree_status: U
+                head: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                staged:
+                    content:
+                        type: omitted
+                        value: metadata_only
+                unstaged:
+                    content:
+                        type: omitted
+                        value: metadata_only
+            required:
+                - file
+                - head
+                - current
+                - staged
+                - unstaged
+        WorkingCopyFileKey:
+            type: string
+            description: File identity returned by a current working-copy listing. The browser uses it to select the file without copying or normalizing the display name.
+            example: wb7
+            pattern: ^[A-Za-z0-9_-]+$
+            maxLength: 8192
+        WorkingCopyFiles:
+            type: object
+            properties:
+                files:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/WorkingCopyFile'
+                    description: Matching paths in this page.
+                    example:
+                        - index_status: T
+                          key: wb7
+                          name: 4s
+                          worktree_status: U
+                        - index_status: T
+                          key: wb7
+                          name: 4s
+                          worktree_status: U
+                        - index_status: T
+                          key: wb7
+                          name: 4s
+                          worktree_status: U
+                last_check_matches:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/WorkingCopyPathMatch'
+                    description: Exact matches for paths named by the last check. This is an empty array on search results and continuation pages. Ambiguous display names have no match.
+                    example:
+                        - key: wb7
+                          name: b
+                        - key: wb7
+                          name: b
+                        - key: wb7
+                          name: b
+                    maxItems: 5
+                next_cursor:
+                    type: string
+                    description: Continuation for the same listing and search when more paths match.
+                    example: faj
+                    maxLength: 256
+                revision:
+                    $ref: '#/components/schemas/WorkingCopyListingRevision'
+                total:
+                    type: integer
+                    description: Number of paths in the current listing that match the search.
+                    example: 2871590921448408146
+                    format: int64
+                    minimum: 0
+            description: A page of affected files for an unresolved working-copy review, in repository path order.
+            example:
+                files:
+                    - index_status: T
+                      key: wb7
+                      name: 4s
+                      worktree_status: U
+                    - index_status: T
+                      key: wb7
+                      name: 4s
+                      worktree_status: U
+                    - index_status: T
+                      key: wb7
+                      name: 4s
+                      worktree_status: U
+                last_check_matches:
+                    - key: wb7
+                      name: b
+                    - key: wb7
+                      name: b
+                    - key: wb7
+                      name: b
+                next_cursor: faj
+                revision: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
+                total: 2871590921448408146
+            required:
+                - revision
+                - files
+                - total
+                - last_check_matches
+        WorkingCopyListingRevision:
+            type: string
+            description: Identity of a registered working copy and its current Git status. A changed listing requires the owner to reopen it before selecting another file.
+            example: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
+            pattern: ^[0-9a-f]{64}$
+        WorkingCopyPatch:
+            type: object
+            properties:
+                content:
+                    type: object
+                    description: Text hunks, no changes, or a reason the comparison has no displayable text.
+                    example:
+                        type: omitted
+                        value: metadata_only
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - patch
+                            value:
+                                $ref: '#/components/schemas/StartupValueSourceLiteral'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - unchanged
+                            value:
+                                $ref: '#/components/schemas/UnchangedWorkingCopyFile'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - omitted
+                            value:
+                                $ref: '#/components/schemas/WorkingCopyTextOmission'
+                          required:
+                            - type
+                            - value
+            description: The unified hunks for one comparison of current working-copy versions, or its explicit outcome without hunks.
+            example:
+                content:
+                    type: omitted
+                    value: metadata_only
+            required:
+                - content
+        WorkingCopyPathMatch:
+            type: object
+            properties:
+                key:
+                    $ref: '#/components/schemas/WorkingCopyFileKey'
+                name:
+                    type: string
+                    description: The full, printable path saved by the last check.
+                    example: b
+                    minLength: 1
+            description: A path named in the last check that still appears in the current changes with the same exact path bytes.
+            example:
+                key: wb7
+                name: b
+            required:
+                - name
+                - key
         WorkingCopyReviewID:
             type: string
             description: Identity of the same working copy review while Highbay rechecks it.
             example: 6fad45e3eaa8244c5dbc48e4091d2e07
             pattern: ^[0-9a-f]{32}$
+        WorkingCopyTextOmission:
+            type: string
+            description: A file or patch whose text was omitted due to kind, size, content or unresolved index entries.
+            example: metadata_only
+            enum:
+                - non_regular
+                - non_text
+                - too_large
+                - conflict
+                - metadata_only
         WorkspaceActivity:
             type: object
             properties:

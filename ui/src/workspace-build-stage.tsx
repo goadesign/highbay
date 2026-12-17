@@ -12,11 +12,13 @@ import {
 import {
   AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow,
 } from "./features/build/build-view";
+import { WorkingCopyFilesPane } from "./features/build/working-copy-files";
 import type {
   BuildAgreement, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
 import type { AgentsController } from "./workspace-agents-controller";
-import type { BuildOperation, ProposalArrival } from "./workspace-route";
+import type { AdoptionController } from "./workspace-adoption-controller";
+import type { BuildOperation, ProposalArrival, WorkspaceRequest } from "./workspace-route";
 import { WorkspaceLink, WorkspaceStage } from "./ui";
 
 export interface WorkspaceBuildStageProps {
@@ -45,6 +47,8 @@ export interface WorkspaceBuildStageProps {
   onPauseBuild?: () => void;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
+  adoption: AdoptionController;
+  request: WorkspaceRequest;
   onUpdateBuild: (operation: BuildOperation) => void;
 }
 
@@ -52,7 +56,7 @@ export function WorkspaceBuildStage({
   workspace, focusStartupReview, proposalArrival, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, buildBusy, disconnected, agents,
-  serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, onUpdateBuild,
+  serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
   const openBuild = workspace.open_build;
@@ -97,6 +101,13 @@ export function WorkspaceBuildStage({
       serviceKey: worker.service_key,
       role: team.roles.find(({ handle }) => handle === worker.handle),
     }] : []);
+  const evidence = adoption.state.evidence;
+  const review = evidence?.kind === "working_copy" ? evidence.review : undefined;
+  const copyFilePane = review !== undefined && review.target_id === activeTarget.id &&
+    copyReviews.some((item) => item.review.id === review.review_id) ? (
+      <WorkingCopyFilesPane key={JSON.stringify([review.review_id, review.lastCheckPath])}
+        review={review} request={request} onClose={adoption.closeEvidence} />
+    ) : null;
   const unavailableNames = new Intl.ListFormat("en").format(
     startableBlockers.map(({ worker }) => buildWorkerName(worker, serviceTitles)),
   );
@@ -280,6 +291,10 @@ export function WorkspaceBuildStage({
       onMessageTester={() => agents.openQuickMessage({ to: "test_writer" })}
       copyReviews={{
         requests: copyReviews,
+        filePane: copyFilePane,
+        openFiles: (reviewID, lastCheckPath) => adoption.openWorkingCopyFiles({
+          target_id: activeTarget.id, review_id: reviewID, lastCheckPath,
+        }),
         recheck: (reviewID) => onUpdateBuild({
           operation: "check_build_working_copy",
           payload: { target_id: activeTarget.id, review_id: reviewID },

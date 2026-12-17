@@ -2895,6 +2895,125 @@ func BuildCheckBuildWorkingCopyPayload(highbayCheckBuildWorkingCopyTargetID *str
 	return v, nil
 }
 
+// BuildListBuildWorkingCopyFilesPayload builds the payload for the highbay
+// list_build_working_copy_files endpoint from CLI flags.
+func BuildListBuildWorkingCopyFilesPayload(highbayListBuildWorkingCopyFilesTargetID *string, highbayListBuildWorkingCopyFilesReviewID *string, highbayListBuildWorkingCopyFilesQuery *string, highbayListBuildWorkingCopyFilesCursor *string) (*highbay.ListBuildWorkingCopyFilesPayload, error) {
+	var err error
+	var targetID string
+	{
+		if highbayListBuildWorkingCopyFilesTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayListBuildWorkingCopyFilesTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var reviewID string
+	{
+		if highbayListBuildWorkingCopyFilesReviewID == nil {
+			return nil, fmt.Errorf("missing required flag --review-id")
+		}
+		reviewID = *highbayListBuildWorkingCopyFilesReviewID
+		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var query *string
+	{
+		if highbayListBuildWorkingCopyFilesQuery != nil {
+			query = highbayListBuildWorkingCopyFilesQuery
+			if utf8.RuneCountInString(*highbayListBuildWorkingCopyFilesQuery) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *highbayListBuildWorkingCopyFilesQuery, utf8.RuneCountInString(*highbayListBuildWorkingCopyFilesQuery), 512, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var cursor *string
+	{
+		if highbayListBuildWorkingCopyFilesCursor != nil {
+			cursor = highbayListBuildWorkingCopyFilesCursor
+			if utf8.RuneCountInString(*highbayListBuildWorkingCopyFilesCursor) > 256 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *highbayListBuildWorkingCopyFilesCursor, utf8.RuneCountInString(*highbayListBuildWorkingCopyFilesCursor), 256, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &highbay.ListBuildWorkingCopyFilesPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+	v.ReviewID = highbay.WorkingCopyReviewID(reviewID)
+	v.Query = query
+	v.Cursor = cursor
+
+	return v, nil
+}
+
+// BuildGetBuildWorkingCopyFilePayload builds the payload for the highbay
+// get_build_working_copy_file endpoint from CLI flags.
+func BuildGetBuildWorkingCopyFilePayload(highbayGetBuildWorkingCopyFileTargetID *string, highbayGetBuildWorkingCopyFileReviewID *string, highbayGetBuildWorkingCopyFileRevision *string, highbayGetBuildWorkingCopyFileFile *string) (*highbay.GetBuildWorkingCopyFilePayload, error) {
+	var err error
+	var targetID string
+	{
+		if highbayGetBuildWorkingCopyFileTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayGetBuildWorkingCopyFileTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var reviewID string
+	{
+		if highbayGetBuildWorkingCopyFileReviewID == nil {
+			return nil, fmt.Errorf("missing required flag --review-id")
+		}
+		reviewID = *highbayGetBuildWorkingCopyFileReviewID
+		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var revision string
+	{
+		if highbayGetBuildWorkingCopyFileRevision == nil {
+			return nil, fmt.Errorf("missing required flag --revision")
+		}
+		revision = *highbayGetBuildWorkingCopyFileRevision
+		err = goa.MergeErrors(err, goa.ValidatePattern("revision", revision, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var file string
+	{
+		if highbayGetBuildWorkingCopyFileFile == nil {
+			return nil, fmt.Errorf("missing required flag --file")
+		}
+		file = *highbayGetBuildWorkingCopyFileFile
+		err = goa.MergeErrors(err, goa.ValidatePattern("file", file, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(file) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("file", file, utf8.RuneCountInString(file), 8192, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetBuildWorkingCopyFilePayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+	v.ReviewID = highbay.WorkingCopyReviewID(reviewID)
+	v.Revision = highbay.WorkingCopyListingRevision(revision)
+	v.File = highbay.WorkingCopyFileKey(file)
+
+	return v, nil
+}
+
 // BuildSetAsideChangePayload builds the payload for the highbay
 // set_aside_change endpoint from CLI flags.
 func BuildSetAsideChangePayload(highbaySetAsideChangeBody *string) (*highbay.SetAsideChangePayload, error) {

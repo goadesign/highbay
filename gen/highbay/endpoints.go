@@ -108,6 +108,8 @@ type Endpoints struct {
 	FinishBuildSetup            goa.Endpoint
 	StartBuildWorkers           goa.Endpoint
 	CheckBuildWorkingCopy       goa.Endpoint
+	ListBuildWorkingCopyFiles   goa.Endpoint
+	GetBuildWorkingCopyFile     goa.Endpoint
 	SetAsideChange              goa.Endpoint
 	RestoreSetAsideChange       goa.Endpoint
 	RebuildFromScratch          goa.Endpoint
@@ -244,6 +246,8 @@ func NewEndpoints(s Service) *Endpoints {
 		FinishBuildSetup:            NewFinishBuildSetupEndpoint(s),
 		StartBuildWorkers:           NewStartBuildWorkersEndpoint(s),
 		CheckBuildWorkingCopy:       NewCheckBuildWorkingCopyEndpoint(s),
+		ListBuildWorkingCopyFiles:   NewListBuildWorkingCopyFilesEndpoint(s),
+		GetBuildWorkingCopyFile:     NewGetBuildWorkingCopyFileEndpoint(s),
 		SetAsideChange:              NewSetAsideChangeEndpoint(s),
 		RestoreSetAsideChange:       NewRestoreSetAsideChangeEndpoint(s),
 		RebuildFromScratch:          NewRebuildFromScratchEndpoint(s),
@@ -370,6 +374,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.FinishBuildSetup = m(e.FinishBuildSetup)
 	e.StartBuildWorkers = m(e.StartBuildWorkers)
 	e.CheckBuildWorkingCopy = m(e.CheckBuildWorkingCopy)
+	e.ListBuildWorkingCopyFiles = m(e.ListBuildWorkingCopyFiles)
+	e.GetBuildWorkingCopyFile = m(e.GetBuildWorkingCopyFile)
 	e.SetAsideChange = m(e.SetAsideChange)
 	e.RestoreSetAsideChange = m(e.RestoreSetAsideChange)
 	e.RebuildFromScratch = m(e.RebuildFromScratch)
@@ -1213,6 +1219,24 @@ func NewCheckBuildWorkingCopyEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*CheckBuildWorkingCopyPayload)
 		return s.CheckBuildWorkingCopy(ctx, p)
+	}
+}
+
+// NewListBuildWorkingCopyFilesEndpoint returns an endpoint function that calls
+// the method "list_build_working_copy_files" of service "highbay".
+func NewListBuildWorkingCopyFilesEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListBuildWorkingCopyFilesPayload)
+		return s.ListBuildWorkingCopyFiles(ctx, p)
+	}
+}
+
+// NewGetBuildWorkingCopyFileEndpoint returns an endpoint function that calls
+// the method "get_build_working_copy_file" of service "highbay".
+func NewGetBuildWorkingCopyFileEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetBuildWorkingCopyFilePayload)
+		return s.GetBuildWorkingCopyFile(ctx, p)
 	}
 }
 

@@ -1,6 +1,7 @@
 // Isolated baseline test repair status, candidate review evidence, owner
 // approval gate, and paged candidate diff sheet for Discover.
 import React, { useId } from "react";
+import { filePathGroups } from "../../domain/file-paths";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog } from "../../ui";
 import type { GetTestRepairFileRequest, RepairCheck, RepairFileChange, TestRepair } from "../../types";
 import { shortCommit, type AdoptionBadgeVariant } from "../../domain/adoption";
@@ -53,13 +54,7 @@ function RepairFileList({ files, disabled, onOpen }: {
   disabled: boolean;
   onOpen: (path: string) => void;
 }) {
-  const byDirectory = new Map<string, RepairFileChange[]>();
-  for (const file of files) {
-    const directory = file.path.slice(0, file.path.lastIndexOf("/") + 1);
-    const siblings = byDirectory.get(directory);
-    if (siblings === undefined) byDirectory.set(directory, [file]);
-    else siblings.push(file);
-  }
+  const byDirectory = filePathGroups(files, (file) => file.path);
   return (
     <ul className="repair-file-list">
       {Array.from(byDirectory).flatMap(([directory, siblings]) => {

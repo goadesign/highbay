@@ -119,6 +119,14 @@ func TestFactsReadsBranchOperationsAndUncommitted(t *testing.T) {
 		"e.txt":        "5\n",
 		"f.txt":        "6\n",
 	})
+	runGit(t, wc.Dir(), "add", "--", "a.txt")
+	writeFiles(t, wc.Dir(), map[string]string{"a.txt": "working version\n"})
+	changes, err := wc.ChangedPaths(t.Context())
+	require.NoError(t, err)
+	require.Len(t, changes, 6)
+	assert.Equal(t, CopyPathChange{Path: "a.txt", Index: 'A', Worktree: 'M'}, changes[0])
+	assert.Equal(t, CopyPathChange{Path: "b\nbreak.txt", Index: '?', Worktree: '?'}, changes[1])
+	assert.Equal(t, CopyPathChange{Path: "f.txt", Index: '?', Worktree: '?'}, changes[5])
 	facts, err = wc.Facts(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, 6, facts.UncommittedCount)

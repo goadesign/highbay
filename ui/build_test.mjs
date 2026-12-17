@@ -9256,6 +9256,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WorkspaceBuildStage renders blocked service and Tester detail cards with attention (not Being built / Writing tests).
   const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
   const blockedBuildHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+    adoption: { state: { evidence: null } },
     heading: "Building the service",
     buildTitle: "Checkout order",
     buildAddress: { kind: "change", id: "chg-orders" },
@@ -9905,6 +9906,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
     },
     heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
+    adoption: { state: { evidence: null } },
     buildTitle: "Orders",
     buildAddress: { kind: "change", id: "chg-orders" },
     missingAgreementTitle: false,
@@ -10352,6 +10354,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
           waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
         },
         heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
+        adoption: { state: { evidence: null } },
         buildTitle: "Orders",
         buildAddress: { kind: "change", id: "chg-orders" },
         missingAgreementTitle: false,
@@ -13523,6 +13526,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const renderBuildStage = ({ buildDetails, workspace, ...props }) =>
     renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
       ...props,
+      adoption: { state: { evidence: null } },
       workspace,
       work: buildStageWork(workspace.open_build?.target_progress, buildDetails, workspace.team.roles, workspace.activity ?? []),
     }));
@@ -14492,6 +14496,35 @@ function bundleForTest(entry) {
   });
   return module.exports;
 }
+
+test("patch lines are read by their hunk's counts, so hunk text never becomes a file header", () => {
+  const { patchLines } = bundleForTest("src/ui/patch-lines.ts");
+  const read = (text) => JSON.parse(JSON.stringify(patchLines(text)));
+  // A whole patch: the removed and added lines inside the first hunk read
+  // like file headers, and the second file starts after the hunk ends.
+  const whole = [
+    "diff --git a/x.go b/x.go", "index 1111111..2222222 100644", "--- a/x.go", "+++ b/x.go",
+    "@@ -1,3 +1,3 @@ func x()", " keep", "--- a/x.go", "+++ b/x.go", " keep",
+    "\\ No newline at end of file",
+    "diff --git a/y.go b/y.go", "--- a/y.go", "+++ b/y.go", "@@ -1 +1 @@", "-old", "+new", "",
+  ].join("\n");
+  const patch = read(whole);
+  assert.deepEqual(patch.lines.map(({ kind }) => kind), [
+    "header", "header", "header", "header",
+    "hunk", "context", "removed", "added", "context",
+    "note",
+    "header", "header", "header", "hunk", "removed", "added",
+  ]);
+  assert.deepEqual(patch.lines.map(({ mark }) => mark ?? null), [
+    null, null, null, null, "hunk", null, "removed", "added", null, null, null, null, null, "hunk", "removed", "added",
+  ]);
+  assert.equal(patch.finalNewline, true);
+  assert.equal(patch.lines.map(({ text }) => text).join("\n") + "\n", whole, "every byte comes back");
+  // One file's hunks alone, as Build and the repair file pane receive them.
+  const hunks = read("@@ -2,2 +2,2 @@\n-a\n+++b\n c");
+  assert.deepEqual(hunks.lines.map(({ kind }) => kind), ["hunk", "removed", "added", "context"]);
+  assert.equal(hunks.finalNewline, false);
+});
 
 test("current design landing carries no tab and round-trips through the URL", () => {
   const { workspaceURL, addressFromURL } = bundleForTest("src/domain/journey.ts");

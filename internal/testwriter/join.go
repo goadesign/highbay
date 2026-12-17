@@ -5,6 +5,7 @@
 package testwriter
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -54,6 +55,16 @@ type (
 		// StagedOnly lists, in Git's order, the paths whose staged entries
 		// a reset or branch switch would discard. Highbay left them intact.
 		StagedOnly []string
+	}
+
+	// CopyPathChange is one affected repository-relative path from Git status.
+	CopyPathChange struct {
+		// Path preserves Git's original bytes, including whitespace and invalid UTF-8.
+		Path string
+		// Index is the first Git porcelain status column.
+		Index byte
+		// Worktree is the second Git porcelain status column.
+		Worktree byte
 	}
 
 	// JoinOutcome is the result of WorkingCopy.Join.
@@ -108,6 +119,9 @@ const (
 	emptyBlobOID = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
 )
 
+// UnshownName is the saved label when a path cannot be displayed safely.
+const UnshownName = "a name that is not shown"
+
 // testsGeneratedPaths are individual files that preparation replaces outside
 // gen/. The mixed gen/ directory belongs in the normal Tester snapshot.
 var testsGeneratedPaths = []string{
@@ -120,7 +134,7 @@ var testsGeneratedPaths = []string{
 // shown" when it contains a line break, control character, or invalid UTF-8.
 func CleanName(name string) string {
 	if !printableName(name) {
-		return "a name that is not shown"
+		return UnshownName
 	}
 	return name
 }
@@ -471,31 +485,36 @@ func (w WorkingCopy) readOperation() (string, error) {
 // paths in byte order, each formatted via CleanName, and the total count of
 // uncommitted or untracked paths in w.
 func (w WorkingCopy) readUncommitted(ctx context.Context) ([]string, int, error) {
-	paths, err := w.uncommittedPaths(ctx)
+	changes, err := w.ChangedPaths(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
-	shown := make([]string, 0, min(len(paths), maxWorkFiles))
-	for _, p := range paths[:min(len(paths), maxWorkFiles)] {
-		shown = append(shown, CleanName(p))
+	shown := make([]string, 0, min(len(changes), maxWorkFiles))
+	for _, change := range changes[:min(len(changes), maxWorkFiles)] {
+		shown = append(shown, CleanName(change.Path))
 	}
-	return shown, len(paths), nil
+	return shown, len(changes), nil
 }
 
-// uncommittedPaths returns every changed path with its original spelling.
-func (w WorkingCopy) uncommittedPaths(ctx context.Context) ([]string, error) {
+// ChangedPaths reads bounded, NUL-delimited status from the registered copy's
+// Git index and tree. A rename appears as a deletion and an addition.
+func (w WorkingCopy) ChangedPaths(ctx context.Context) ([]CopyPathChange, error) {
 	out, err := w.git(ctx, w.dir, nil, copyStatusArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("read the working copy's status: %w", err)
 	}
-	var paths []string
-	for _, entry := range strings.Split(out, "\x00") {
-		if len(entry) > 3 {
-			paths = append(paths, entry[3:])
+	var changes []CopyPathChange
+	for entry := range strings.SplitSeq(strings.TrimSuffix(out, "\x00"), "\x00") {
+		if entry == "" {
+			continue
 		}
+		if len(entry) < 4 || entry[2] != ' ' {
+			return nil, errors.New("Git returned an invalid working copy status entry")
+		}
+		changes = append(changes, CopyPathChange{Path: entry[3:], Index: entry[0], Worktree: entry[1]})
 	}
-	slices.Sort(paths)
-	return slices.Compact(paths), nil
+	slices.SortFunc(changes, func(a, b CopyPathChange) int { return cmp.Compare(a.Path, b.Path) })
+	return slices.Compact(changes), nil
 }
 
 // prepareEarlierBranch uses one commit for switch recovery, generated

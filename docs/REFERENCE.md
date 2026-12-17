@@ -1097,6 +1097,8 @@ all act for that owner.
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_diff`](#get_test_repair_diff) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_file`](#get_test_repair_file) | ✓ |  | | | | | HTTP |
+| [`list_build_working_copy_files`](#list_build_working_copy_files) | ✓ |  | | | | | HTTP |
+| [`get_build_working_copy_file`](#get_build_working_copy_file) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_assignment`](#get_test_repair_assignment) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
 | [`check_test_repair`](#check_test_repair) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
 | [`start_repository_brief`](#start_repository_brief) | ✓ |  | | | | | HTTP |
@@ -3752,6 +3754,27 @@ including runs of earlier revisions, each as `get_verification` returns it.
 The Tester may list only the runs of a change it has an assignment for;
 any other change is refused as `forbidden` (`403`). `not_found` (`404`) means
 no card has this `change_id`.
+
+#### `list_build_working_copy_files`
+
+The project owner calls `GET /build/target/{target_id}/working-copy-reviews/{review_id}/files`
+to list paths currently affected in an unresolved review. Use `query` to
+search or `cursor` to continue the same listing and search. The result carries
+the listing `revision`, file keys and the current Git status for each path.
+The first unfiltered page also returns exact current matches for the paths
+named by the last check. Each match carries its current file key. A name
+the check could not display safely has no match.
+Reopen the list if the copy or listing changed (`409`). A cleared review
+returns `not_found` (`404`).
+
+#### `get_build_working_copy_file`
+
+The project owner calls `GET /build/target/{target_id}/working-copy-reviews/{review_id}/file`
+with the listing `revision` and selected `file` key. The result shows the current
+working-file text when available, with separate HEAD-to-index and index-to-working-file
+comparisons. Highbay refuses to return the result if the review, copy or selected
+versions change during the read. This operation preserves the review and Git
+state. The response describes a live read.
 
 #### `check_build_working_copy`
 

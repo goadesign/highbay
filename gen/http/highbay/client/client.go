@@ -388,6 +388,14 @@ type Client struct {
 	// check_build_working_copy endpoint.
 	CheckBuildWorkingCopyDoer goahttp.Doer
 
+	// ListBuildWorkingCopyFiles Doer is the HTTP client used to make requests to
+	// the list_build_working_copy_files endpoint.
+	ListBuildWorkingCopyFilesDoer goahttp.Doer
+
+	// GetBuildWorkingCopyFile Doer is the HTTP client used to make requests to the
+	// get_build_working_copy_file endpoint.
+	GetBuildWorkingCopyFileDoer goahttp.Doer
+
 	// SetAsideChange Doer is the HTTP client used to make requests to the
 	// set_aside_change endpoint.
 	SetAsideChangeDoer goahttp.Doer
@@ -627,6 +635,8 @@ func NewClient(
 		FinishBuildSetupDoer:            doer,
 		StartBuildWorkersDoer:           doer,
 		CheckBuildWorkingCopyDoer:       doer,
+		ListBuildWorkingCopyFilesDoer:   doer,
+		GetBuildWorkingCopyFileDoer:     doer,
 		SetAsideChangeDoer:              doer,
 		RestoreSetAsideChangeDoer:       doer,
 		RebuildFromScratchDoer:          doer,
@@ -2699,6 +2709,54 @@ func (c *Client) CheckBuildWorkingCopy() goa.Endpoint {
 		resp, err := c.CheckBuildWorkingCopyDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "check_build_working_copy", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListBuildWorkingCopyFiles returns an endpoint that makes HTTP requests to
+// the highbay service list_build_working_copy_files server.
+func (c *Client) ListBuildWorkingCopyFiles() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListBuildWorkingCopyFilesRequest(c.encoder)
+		decodeResponse = DecodeListBuildWorkingCopyFilesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListBuildWorkingCopyFilesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListBuildWorkingCopyFilesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "list_build_working_copy_files", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetBuildWorkingCopyFile returns an endpoint that makes HTTP requests to the
+// highbay service get_build_working_copy_file server.
+func (c *Client) GetBuildWorkingCopyFile() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetBuildWorkingCopyFileRequest(c.encoder)
+		decodeResponse = DecodeGetBuildWorkingCopyFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetBuildWorkingCopyFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetBuildWorkingCopyFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_build_working_copy_file", err)
 		}
 		return decodeResponse(resp)
 	}

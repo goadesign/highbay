@@ -3,7 +3,7 @@ import React from "react";
 import type { RepairFileComparison } from "../../types";
 import { shortCommit } from "../../domain/adoption";
 import { repairFileChangeLabel, type RepairFileState } from "../../domain/test-repair";
-import { Button, DetailPane, SourceCode } from "../../ui";
+import { Button, DetailPane, SourceCode, patchLines } from "../../ui";
 
 // File kinds matter to the review when either version differs from a plain file.
 const fileKindLabel: Record<Exclude<RepairFileComparison["before_kind"], "regular">, string> = {
@@ -67,16 +67,6 @@ export function RepairFilePane({ file, disabled, onClose, onReopen, onOpenSavedD
 
 // RepairPatch keeps the original diff signs, text and final newline available for copying.
 function RepairPatch({ path, patch }: { path: string; patch: string }) {
-  const finalNewline = patch.endsWith("\n");
-  const lines = patch.split("\n");
-  if (finalNewline) lines.pop();
-  return <SourceCode label={`Diff for ${path}`} lines={lines.map(repairPatchLine)} finalNewline={finalNewline} />;
-}
-
-// repairPatchLine marks a unified hunk or changed line without changing its text.
-function repairPatchLine(text: string): React.ComponentProps<typeof SourceCode>["lines"][number] {
-  if (text.startsWith("+")) return { text, mark: "added" };
-  if (text.startsWith("-")) return { text, mark: "removed" };
-  if (text.startsWith("@@ ")) return { text, mark: "hunk" };
-  return { text };
+  const { lines, finalNewline } = patchLines(patch);
+  return <SourceCode label={`Diff for ${path}`} lines={lines} finalNewline={finalNewline} />;
 }

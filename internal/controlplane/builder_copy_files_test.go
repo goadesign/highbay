@@ -1,0 +1,171 @@
+// This test opens the owner's live copy review through the same reads as Build.
+package controlplane
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testwriter"
+)
+
+// TestBuilderWorkingCopyFileReads proves that paths beyond the saved summary
+// open, staged and unstaged changes both survive, and stale reads are refused.
+func TestBuilderWorkingCopyFileReads(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{CardsDir: t.TempDir()})
+	const owner = "alice@example.com"
+	user, builder := asCaller(owner, CallerUser), asCaller(owner, CallerBuilder)
+	change := buildableChange(t, cp, "refunds")
+	saved := numberedTargetFixture(t, cp, change, 1)
+	base := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
+	saved.BaseCommits[0], saved.Targets[0].BaseCommit = base, base
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+	copy, err := testwriter.MakeCopy(user, cp.currentWorkspaceDir(), testwriter.BuilderSlotRole(0),
+		testwriter.SliceBranch(1, "shop"), base)
+	require.NoError(t, err)
+	dir := copy.Dir()
+	productionBuildGit(t, dir, "switch", "-c", "keep-local-work")
+	writeWorkspaceFiles(t, dir, map[string]string{"rate.txt": "7\n", "removed.txt": "previous text\n"})
+	productionBuildGit(t, dir, "add", "--", "rate.txt", "removed.txt")
+	productionBuildGit(t, dir, "commit", "-m", "Record original rate")
+	writeWorkspaceFiles(t, dir, map[string]string{"rate.txt": "8\n"})
+	productionBuildGit(t, dir, "add", "--", "rate.txt")
+	writeWorkspaceFiles(t, dir, map[string]string{
+		"rate.txt": "7\n", "untracked.txt": "current version\n",
+		"gone.txt": "previous change\n", testwriter.UnshownName: "a literal name\n",
+	})
+	target := genhighbay.BuildTargetID(saved.AttemptID)
+	_, err = getBuilderMaterial(cp, builder)
+	var blocked *genhighbay.CopyOffBranch
+	require.ErrorAs(t, err, &blocked)
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, workspace.OpenBuild.TargetProgress.WorkerBlockers, 1)
+	review, ok := workspace.OpenBuild.TargetProgress.WorkerBlockers[0].Blocker.AsWorkingCopyReview()
+	require.True(t, ok)
+
+	list := &genhighbay.ListBuildWorkingCopyFilesPayload{TargetID: target, ReviewID: review.ID}
+	_, err = cp.ListBuildWorkingCopyFiles(builder, list)
+	assertRefused(t, err, "forbidden")
+	// Last-check matches use exact path bytes even when search would find a
+	// case variant, the same basename in another directory, or the placeholder.
+	require.NoError(t, os.Remove(filepath.Join(dir, "gone.txt")))
+	writeWorkspaceFiles(t, dir, map[string]string{"GONE.txt": "a different path\n", "other/gone.txt": "same basename\n"})
+	lastCheck, err := cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	assert.Equal(t, []*genhighbay.WorkingCopyPathMatch{
+		{Name: "rate.txt", Key: workingCopyFileKey("rate.txt")},
+		{Name: "untracked.txt", Key: workingCopyFileKey("untracked.txt")},
+	}, lastCheck.LastCheckMatches)
+	for _, path := range []string{"GONE.txt", "other/gone.txt", testwriter.UnshownName} {
+		require.NoError(t, os.Remove(filepath.Join(dir, path)))
+	}
+	filesToSave := []string{"rate.txt", "renamed.txt", "link.txt", "removed.txt"}
+	for i := range workingCopyPageSize {
+		name := fmt.Sprintf("entry%02d.txt", i)
+		filesToSave = append(filesToSave, name)
+		writeWorkspaceFiles(t, dir, map[string]string{name: "current\n"})
+	}
+	first, err := cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	assert.Equal(t, workingCopyPageSize+2, first.Total)
+	require.NotNil(t, first.NextCursor)
+	list.Cursor = first.NextCursor
+	second, err := cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	require.Len(t, second.Files, 2)
+	assert.Nil(t, second.NextCursor)
+	assert.Equal(t, first.Revision, second.Revision)
+	assert.Empty(t, second.LastCheckMatches)
+	require.Len(t, first.LastCheckMatches, 2)
+	assert.Equal(t, second.Files[0].Key, first.LastCheckMatches[0].Key)
+	assert.Equal(t, "rate.txt", second.Files[0].Name)
+	assert.Equal(t, "M", second.Files[0].IndexStatus)
+	assert.Equal(t, "M", second.Files[0].WorktreeStatus)
+	open := &genhighbay.GetBuildWorkingCopyFilePayload{
+		TargetID: target, ReviewID: review.ID, Revision: second.Revision, File: second.Files[0].Key,
+	}
+	file, err := cp.GetBuildWorkingCopyFile(user, open)
+	require.NoError(t, err)
+	current, ok := file.Current.AsText()
+	require.True(t, ok)
+	assert.Equal(t, "7\n", string(current))
+	staged, ok := file.Staged.Content.AsPatch()
+	require.True(t, ok)
+	assert.Contains(t, string(staged), "-7\n+8\n")
+	unstaged, ok := file.Unstaged.Content.AsPatch()
+	require.True(t, ok)
+	assert.Contains(t, string(unstaged), "-8\n+7\n")
+	assert.Equal(t, "8", productionBuildGit(t, dir, "show", ":rate.txt"))
+	scratchFiles, err := filepath.Glob(filepath.Join(cp.cards.dir, "working-copy-diff-*"))
+	require.NoError(t, err)
+	assert.Empty(t, scratchFiles)
+
+	open.File = second.Files[1].Key
+	writeWorkspaceFiles(t, dir, map[string]string{"untracked.txt": "new current text\n"})
+	file, err = cp.GetBuildWorkingCopyFile(user, open)
+	require.NoError(t, err)
+	current, ok = file.Current.AsText()
+	require.True(t, ok)
+	assert.Equal(t, "new current text\n", string(current))
+
+	require.NoError(t, os.Rename(filepath.Join(dir, "untracked.txt"), filepath.Join(dir, "renamed.txt")))
+	_, err = cp.GetBuildWorkingCopyFile(user, open)
+	assertRefused(t, err, "conflict")
+	_, err = cp.ListBuildWorkingCopyFiles(user, list)
+	assertRefused(t, err, "conflict")
+	list.Cursor = nil
+	search := "renamed"
+	list.Query = &search
+	updated, err := cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	assert.Equal(t, 1, updated.Total)
+	require.Len(t, updated.Files, 1)
+	assert.NotEqual(t, open.File, updated.Files[0].Key)
+	open.Revision = updated.Revision
+	_, err = cp.GetBuildWorkingCopyFile(user, open)
+	assertRefused(t, err, "not_found")
+	_, err = cp.ListBuildWorkingCopyFiles(asCaller("other@example.com", CallerUser), list)
+	assertRefused(t, err, "forbidden")
+
+	require.NoError(t, os.Symlink(t.TempDir(), filepath.Join(dir, "link.txt")))
+	search = "link.txt"
+	listed, err := cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	require.Len(t, listed.Files, 1)
+	open.Revision, open.File = listed.Revision, listed.Files[0].Key
+	file, err = cp.GetBuildWorkingCopyFile(user, open)
+	require.NoError(t, err)
+	why, ok := file.Current.AsOmitted()
+	require.True(t, ok)
+	assert.Equal(t, genhighbay.WorkingCopyTextOmission("non_regular"), why)
+
+	require.NoError(t, os.Remove(filepath.Join(dir, "removed.txt")))
+	search = "removed.txt"
+	listed, err = cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	require.Len(t, listed.Files, 1)
+	open.Revision, open.File = listed.Revision, listed.Files[0].Key
+	file, err = cp.GetBuildWorkingCopyFile(user, open)
+	require.NoError(t, err)
+	_, ok = file.Current.AsAbsent()
+	assert.True(t, ok)
+	unstaged, ok = file.Unstaged.Content.AsPatch()
+	require.True(t, ok)
+	assert.Contains(t, string(unstaged), "-previous text\n")
+
+	productionBuildGit(t, dir, append([]string{"add", "--"}, filesToSave...)...)
+	productionBuildGit(t, dir, "commit", "-m", "Preserve the person's files")
+	_, err = cp.CheckBuildWorkingCopy(user, &genhighbay.CheckBuildWorkingCopyPayload{TargetID: target, ReviewID: review.ID})
+	require.NoError(t, err)
+	_, err = cp.GetBuildWorkingCopyFile(user, open)
+	assertRefused(t, err, "not_found")
+	_, err = cp.ListBuildWorkingCopyFiles(user, list)
+	assertRefused(t, err, "not_found")
+}

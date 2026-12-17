@@ -3001,6 +3001,37 @@ type CheckBuildWorkingCopyResponseBody struct {
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
 }
 
+// ListBuildWorkingCopyFilesResponseBody is the type of the "highbay" service
+// "list_build_working_copy_files" endpoint HTTP response body.
+type ListBuildWorkingCopyFilesResponseBody struct {
+	// Listing identity to send when the owner opens a selected file.
+	Revision string `form:"revision" json:"revision" xml:"revision"`
+	// Matching paths in this page.
+	Files []*WorkingCopyFileResponseBody `form:"files" json:"files" xml:"files"`
+	// Number of paths in the current listing that match the search.
+	Total int `form:"total" json:"total" xml:"total"`
+	// Continuation for the same listing and search when more paths match.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+	// Exact matches for paths named by the last check. This is an empty array on
+	// search results and continuation pages. Ambiguous display names have no match.
+	LastCheckMatches []*WorkingCopyPathMatchResponseBody `form:"last_check_matches" json:"last_check_matches" xml:"last_check_matches"`
+}
+
+// GetBuildWorkingCopyFileResponseBody is the type of the "highbay" service
+// "get_build_working_copy_file" endpoint HTTP response body.
+type GetBuildWorkingCopyFileResponseBody struct {
+	// The selected path and the current status used to read it.
+	File *WorkingCopyFileResponseBody `form:"file" json:"file" xml:"file"`
+	// The current checked-out commit used for the staged comparison.
+	Head string `form:"head" json:"head" xml:"head"`
+	// Text of the current working file, or the reason no text is available.
+	Current WorkingCopyFileTextResponseBody `form:"current" json:"current" xml:"current"`
+	// Changes from the current HEAD entry to the current stage-zero index entry.
+	Staged *WorkingCopyPatchResponseBody `form:"staged" json:"staged" xml:"staged"`
+	// Changes from the current stage-zero index entry to the working file.
+	Unstaged *WorkingCopyPatchResponseBody `form:"unstaged" json:"unstaged" xml:"unstaged"`
+}
+
 // SetAsideChangeResponseBody is the type of the "highbay" service
 // "set_aside_change" endpoint HTTP response body.
 type SetAsideChangeResponseBody struct {
@@ -10590,6 +10621,222 @@ type CheckBuildWorkingCopyForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// ListBuildWorkingCopyFilesNotFoundResponseBody is the type of the "highbay"
+// service "list_build_working_copy_files" endpoint HTTP response body for the
+// "not_found" error.
+type ListBuildWorkingCopyFilesNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListBuildWorkingCopyFilesConflictResponseBody is the type of the "highbay"
+// service "list_build_working_copy_files" endpoint HTTP response body for the
+// "conflict" error.
+type ListBuildWorkingCopyFilesConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListBuildWorkingCopyFilesTargetChangedResponseBody is the type of the
+// "highbay" service "list_build_working_copy_files" endpoint HTTP response
+// body for the "target_changed" error.
+type ListBuildWorkingCopyFilesTargetChangedResponseBody struct {
+	// Error name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// What the owner can review before trying the action again.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Newest target already accepted into the open build, including a target whose
+	// setup is still underway.
+	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
+// ListBuildWorkingCopyFilesUnprocessableResponseBody is the type of the
+// "highbay" service "list_build_working_copy_files" endpoint HTTP response
+// body for the "unprocessable" error.
+type ListBuildWorkingCopyFilesUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListBuildWorkingCopyFilesUnavailableResponseBody is the type of the
+// "highbay" service "list_build_working_copy_files" endpoint HTTP response
+// body for the "unavailable" error.
+type ListBuildWorkingCopyFilesUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListBuildWorkingCopyFilesForbiddenResponseBody is the type of the "highbay"
+// service "list_build_working_copy_files" endpoint HTTP response body for the
+// "forbidden" error.
+type ListBuildWorkingCopyFilesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBuildWorkingCopyFileNotFoundResponseBody is the type of the "highbay"
+// service "get_build_working_copy_file" endpoint HTTP response body for the
+// "not_found" error.
+type GetBuildWorkingCopyFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBuildWorkingCopyFileConflictResponseBody is the type of the "highbay"
+// service "get_build_working_copy_file" endpoint HTTP response body for the
+// "conflict" error.
+type GetBuildWorkingCopyFileConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBuildWorkingCopyFileTargetChangedResponseBody is the type of the
+// "highbay" service "get_build_working_copy_file" endpoint HTTP response body
+// for the "target_changed" error.
+type GetBuildWorkingCopyFileTargetChangedResponseBody struct {
+	// Error name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// What the owner can review before trying the action again.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Newest target already accepted into the open build, including a target whose
+	// setup is still underway.
+	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
+// GetBuildWorkingCopyFileUnprocessableResponseBody is the type of the
+// "highbay" service "get_build_working_copy_file" endpoint HTTP response body
+// for the "unprocessable" error.
+type GetBuildWorkingCopyFileUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBuildWorkingCopyFileUnavailableResponseBody is the type of the "highbay"
+// service "get_build_working_copy_file" endpoint HTTP response body for the
+// "unavailable" error.
+type GetBuildWorkingCopyFileUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBuildWorkingCopyFileForbiddenResponseBody is the type of the "highbay"
+// service "get_build_working_copy_file" endpoint HTTP response body for the
+// "forbidden" error.
+type GetBuildWorkingCopyFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // SetAsideChangeNotFoundResponseBody is the type of the "highbay" service
 // "set_aside_change" endpoint HTTP response body for the "not_found" error.
 type SetAsideChangeNotFoundResponseBody struct {
@@ -16090,6 +16337,44 @@ type TestWriterWaitingResponseBody struct {
 type TestWriterNoWorkResponseBody struct {
 	// Why there is no work.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
+}
+
+// WorkingCopyFileResponseBody is used to define fields on response body types.
+type WorkingCopyFileResponseBody struct {
+	// Identity to send when the owner opens this file.
+	Key string `form:"key" json:"key" xml:"key"`
+	// Repository-relative display name with unusual bytes escaped.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Git's first status column, describing the index or a merge conflict.
+	IndexStatus string `form:"index_status" json:"index_status" xml:"index_status"`
+	// Git's second status column, describing the file in the working copy or a
+	// merge conflict.
+	WorktreeStatus string `form:"worktree_status" json:"worktree_status" xml:"worktree_status"`
+}
+
+// WorkingCopyPathMatchResponseBody is used to define fields on response body
+// types.
+type WorkingCopyPathMatchResponseBody struct {
+	// The full, printable path saved by the last check.
+	Name string `form:"name" json:"name" xml:"name"`
+	// The same identity the current list uses to open this file.
+	Key string `form:"key" json:"key" xml:"key"`
+}
+
+// AbsentWorkingCopyFileResponseBody is used to define fields on response body
+// types.
+type AbsentWorkingCopyFileResponseBody struct {
+}
+
+// WorkingCopyPatchResponseBody is used to define fields on response body types.
+type WorkingCopyPatchResponseBody struct {
+	// Text hunks, no changes, or a reason the comparison has no displayable text.
+	Content WorkingCopyPatchContentResponseBody `form:"content" json:"content" xml:"content"`
+}
+
+// UnchangedWorkingCopyFileResponseBody is used to define fields on response
+// body types.
+type UnchangedWorkingCopyFileResponseBody struct {
 }
 
 // VerifiedBuildTargetResponseBody is used to define fields on response body
@@ -31631,6 +31916,392 @@ func (u *WorkingCopyCheckoutResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// WorkingCopyFileTextResponseBody holds exactly one of its branch values.
+type WorkingCopyFileTextResponseBody struct {
+	kind    WorkingCopyFileTextResponseBodyKind
+	text    string
+	absent  *AbsentWorkingCopyFileResponseBody
+	omitted string
+}
+
+// WorkingCopyFileTextResponseBodyKind records which WorkingCopyFileTextResponseBody branch is selected.
+type WorkingCopyFileTextResponseBodyKind string
+
+const (
+	// WorkingCopyFileTextResponseBodyKindText identifies the text branch.
+	WorkingCopyFileTextResponseBodyKindText WorkingCopyFileTextResponseBodyKind = "text"
+	// WorkingCopyFileTextResponseBodyKindAbsent identifies the absent branch.
+	WorkingCopyFileTextResponseBodyKindAbsent WorkingCopyFileTextResponseBodyKind = "absent"
+	// WorkingCopyFileTextResponseBodyKindOmitted identifies the omitted branch.
+	WorkingCopyFileTextResponseBodyKindOmitted WorkingCopyFileTextResponseBodyKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u WorkingCopyFileTextResponseBody) Kind() WorkingCopyFileTextResponseBodyKind {
+	return u.kind
+}
+
+// NewWorkingCopyFileTextResponseBodyText constructs WorkingCopyFileTextResponseBody with the text branch set.
+func NewWorkingCopyFileTextResponseBodyText(v string) WorkingCopyFileTextResponseBody {
+	return WorkingCopyFileTextResponseBody{
+		kind: WorkingCopyFileTextResponseBodyKindText,
+		text: v,
+	}
+}
+
+// AsText returns the value when the text branch is selected.
+func (u WorkingCopyFileTextResponseBody) AsText() (_ string, ok bool) {
+	if u.kind != WorkingCopyFileTextResponseBodyKindText {
+		return
+	}
+	return u.text, true
+}
+
+// SetText selects the text branch and stores v.
+func (u *WorkingCopyFileTextResponseBody) SetText(v string) {
+	*u = WorkingCopyFileTextResponseBody{
+		kind: WorkingCopyFileTextResponseBodyKindText,
+		text: v,
+	}
+}
+
+// NewWorkingCopyFileTextResponseBodyAbsent constructs WorkingCopyFileTextResponseBody with the absent branch set.
+func NewWorkingCopyFileTextResponseBodyAbsent(v *AbsentWorkingCopyFileResponseBody) WorkingCopyFileTextResponseBody {
+	return WorkingCopyFileTextResponseBody{
+		kind:   WorkingCopyFileTextResponseBodyKindAbsent,
+		absent: v,
+	}
+}
+
+// AsAbsent returns the value when the absent branch is selected.
+func (u WorkingCopyFileTextResponseBody) AsAbsent() (_ *AbsentWorkingCopyFileResponseBody, ok bool) {
+	if u.kind != WorkingCopyFileTextResponseBodyKindAbsent {
+		return
+	}
+	return u.absent, true
+}
+
+// SetAbsent selects the absent branch and stores v.
+func (u *WorkingCopyFileTextResponseBody) SetAbsent(v *AbsentWorkingCopyFileResponseBody) {
+	*u = WorkingCopyFileTextResponseBody{
+		kind:   WorkingCopyFileTextResponseBodyKindAbsent,
+		absent: v,
+	}
+}
+
+// NewWorkingCopyFileTextResponseBodyOmitted constructs WorkingCopyFileTextResponseBody with the omitted branch set.
+func NewWorkingCopyFileTextResponseBodyOmitted(v string) WorkingCopyFileTextResponseBody {
+	return WorkingCopyFileTextResponseBody{
+		kind:    WorkingCopyFileTextResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u WorkingCopyFileTextResponseBody) AsOmitted() (_ string, ok bool) {
+	if u.kind != WorkingCopyFileTextResponseBodyKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *WorkingCopyFileTextResponseBody) SetOmitted(v string) {
+	*u = WorkingCopyFileTextResponseBody{
+		kind:    WorkingCopyFileTextResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkingCopyFileTextResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkingCopyFileTextResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(WorkingCopyFileTextResponseBodyKindText),
+			string(WorkingCopyFileTextResponseBodyKindAbsent),
+			string(WorkingCopyFileTextResponseBodyKindOmitted),
+		})
+	case WorkingCopyFileTextResponseBodyKindText:
+		return u.text, nil
+	case WorkingCopyFileTextResponseBodyKindAbsent:
+		if u.absent == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyFileTextResponseBody")
+		}
+		return u.absent, nil
+	case WorkingCopyFileTextResponseBodyKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(WorkingCopyFileTextResponseBodyKindText),
+			string(WorkingCopyFileTextResponseBodyKindAbsent),
+			string(WorkingCopyFileTextResponseBodyKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u WorkingCopyFileTextResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *WorkingCopyFileTextResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "WorkingCopyFileTextResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(WorkingCopyFileTextResponseBodyKindText):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetText(v)
+	case string(WorkingCopyFileTextResponseBodyKindAbsent):
+		var v *AbsentWorkingCopyFileResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAbsent(v)
+	case string(WorkingCopyFileTextResponseBodyKindOmitted):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "WorkingCopyFileTextResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(WorkingCopyFileTextResponseBodyKindText),
+			string(WorkingCopyFileTextResponseBodyKindAbsent),
+			string(WorkingCopyFileTextResponseBodyKindOmitted),
+		})
+	}
+	return nil
+}
+
+// WorkingCopyPatchContentResponseBody holds exactly one of its branch values.
+type WorkingCopyPatchContentResponseBody struct {
+	kind      WorkingCopyPatchContentResponseBodyKind
+	patch     string
+	unchanged *UnchangedWorkingCopyFileResponseBody
+	omitted   string
+}
+
+// WorkingCopyPatchContentResponseBodyKind records which WorkingCopyPatchContentResponseBody branch is selected.
+type WorkingCopyPatchContentResponseBodyKind string
+
+const (
+	// WorkingCopyPatchContentResponseBodyKindPatch identifies the patch branch.
+	WorkingCopyPatchContentResponseBodyKindPatch WorkingCopyPatchContentResponseBodyKind = "patch"
+	// WorkingCopyPatchContentResponseBodyKindUnchanged identifies the unchanged branch.
+	WorkingCopyPatchContentResponseBodyKindUnchanged WorkingCopyPatchContentResponseBodyKind = "unchanged"
+	// WorkingCopyPatchContentResponseBodyKindOmitted identifies the omitted branch.
+	WorkingCopyPatchContentResponseBodyKindOmitted WorkingCopyPatchContentResponseBodyKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u WorkingCopyPatchContentResponseBody) Kind() WorkingCopyPatchContentResponseBodyKind {
+	return u.kind
+}
+
+// NewWorkingCopyPatchContentResponseBodyPatch constructs WorkingCopyPatchContentResponseBody with the patch branch set.
+func NewWorkingCopyPatchContentResponseBodyPatch(v string) WorkingCopyPatchContentResponseBody {
+	return WorkingCopyPatchContentResponseBody{
+		kind:  WorkingCopyPatchContentResponseBodyKindPatch,
+		patch: v,
+	}
+}
+
+// AsPatch returns the value when the patch branch is selected.
+func (u WorkingCopyPatchContentResponseBody) AsPatch() (_ string, ok bool) {
+	if u.kind != WorkingCopyPatchContentResponseBodyKindPatch {
+		return
+	}
+	return u.patch, true
+}
+
+// SetPatch selects the patch branch and stores v.
+func (u *WorkingCopyPatchContentResponseBody) SetPatch(v string) {
+	*u = WorkingCopyPatchContentResponseBody{
+		kind:  WorkingCopyPatchContentResponseBodyKindPatch,
+		patch: v,
+	}
+}
+
+// NewWorkingCopyPatchContentResponseBodyUnchanged constructs WorkingCopyPatchContentResponseBody with the unchanged branch set.
+func NewWorkingCopyPatchContentResponseBodyUnchanged(v *UnchangedWorkingCopyFileResponseBody) WorkingCopyPatchContentResponseBody {
+	return WorkingCopyPatchContentResponseBody{
+		kind:      WorkingCopyPatchContentResponseBodyKindUnchanged,
+		unchanged: v,
+	}
+}
+
+// AsUnchanged returns the value when the unchanged branch is selected.
+func (u WorkingCopyPatchContentResponseBody) AsUnchanged() (_ *UnchangedWorkingCopyFileResponseBody, ok bool) {
+	if u.kind != WorkingCopyPatchContentResponseBodyKindUnchanged {
+		return
+	}
+	return u.unchanged, true
+}
+
+// SetUnchanged selects the unchanged branch and stores v.
+func (u *WorkingCopyPatchContentResponseBody) SetUnchanged(v *UnchangedWorkingCopyFileResponseBody) {
+	*u = WorkingCopyPatchContentResponseBody{
+		kind:      WorkingCopyPatchContentResponseBodyKindUnchanged,
+		unchanged: v,
+	}
+}
+
+// NewWorkingCopyPatchContentResponseBodyOmitted constructs WorkingCopyPatchContentResponseBody with the omitted branch set.
+func NewWorkingCopyPatchContentResponseBodyOmitted(v string) WorkingCopyPatchContentResponseBody {
+	return WorkingCopyPatchContentResponseBody{
+		kind:    WorkingCopyPatchContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u WorkingCopyPatchContentResponseBody) AsOmitted() (_ string, ok bool) {
+	if u.kind != WorkingCopyPatchContentResponseBodyKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *WorkingCopyPatchContentResponseBody) SetOmitted(v string) {
+	*u = WorkingCopyPatchContentResponseBody{
+		kind:    WorkingCopyPatchContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkingCopyPatchContentResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkingCopyPatchContentResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(WorkingCopyPatchContentResponseBodyKindPatch),
+			string(WorkingCopyPatchContentResponseBodyKindUnchanged),
+			string(WorkingCopyPatchContentResponseBodyKindOmitted),
+		})
+	case WorkingCopyPatchContentResponseBodyKindPatch:
+		return u.patch, nil
+	case WorkingCopyPatchContentResponseBodyKindUnchanged:
+		if u.unchanged == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyPatchContentResponseBody")
+		}
+		return u.unchanged, nil
+	case WorkingCopyPatchContentResponseBodyKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(WorkingCopyPatchContentResponseBodyKindPatch),
+			string(WorkingCopyPatchContentResponseBodyKindUnchanged),
+			string(WorkingCopyPatchContentResponseBodyKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u WorkingCopyPatchContentResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *WorkingCopyPatchContentResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "WorkingCopyPatchContentResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(WorkingCopyPatchContentResponseBodyKindPatch):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPatch(v)
+	case string(WorkingCopyPatchContentResponseBodyKindUnchanged):
+		var v *UnchangedWorkingCopyFileResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnchanged(v)
+	case string(WorkingCopyPatchContentResponseBodyKindOmitted):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "WorkingCopyPatchContentResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(WorkingCopyPatchContentResponseBodyKindPatch),
+			string(WorkingCopyPatchContentResponseBodyKindUnchanged),
+			string(WorkingCopyPatchContentResponseBodyKindOmitted),
+		})
+	}
+	return nil
+}
+
 // WorkspaceActivityActorResponseBody holds exactly one of its branch values.
 type WorkspaceActivityActorResponseBody struct {
 	kind         WorkspaceActivityActorResponseBodyKind
@@ -36953,6 +37624,88 @@ func NewCheckBuildWorkingCopyResponseBody(res *highbay.BuildTargetProgress) *Che
 	}
 	if res.ServiceStartup != nil {
 		body.ServiceStartup = marshalHighbayServiceStartupStatusToServiceStartupStatusResponseBody(res.ServiceStartup)
+	}
+	return body
+}
+
+// NewListBuildWorkingCopyFilesResponseBody builds the HTTP response body from
+// the result of the "list_build_working_copy_files" endpoint of the "highbay"
+// service.
+func NewListBuildWorkingCopyFilesResponseBody(res *highbay.WorkingCopyFiles) *ListBuildWorkingCopyFilesResponseBody {
+	body := &ListBuildWorkingCopyFilesResponseBody{
+		Revision:   string(res.Revision),
+		Total:      res.Total,
+		NextCursor: res.NextCursor,
+	}
+	if res.Files != nil {
+		body.Files = make([]*WorkingCopyFileResponseBody, len(res.Files))
+		for i, val := range res.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = marshalHighbayWorkingCopyFileToWorkingCopyFileResponseBody(val)
+		}
+	} else {
+		body.Files = []*WorkingCopyFileResponseBody{}
+	}
+	if res.LastCheckMatches != nil {
+		body.LastCheckMatches = make([]*WorkingCopyPathMatchResponseBody, len(res.LastCheckMatches))
+		for i, val := range res.LastCheckMatches {
+			if val == nil {
+				body.LastCheckMatches[i] = nil
+				continue
+			}
+			body.LastCheckMatches[i] = marshalHighbayWorkingCopyPathMatchToWorkingCopyPathMatchResponseBody(val)
+		}
+	} else {
+		body.LastCheckMatches = []*WorkingCopyPathMatchResponseBody{}
+	}
+	return body
+}
+
+// NewGetBuildWorkingCopyFileResponseBody builds the HTTP response body from
+// the result of the "get_build_working_copy_file" endpoint of the "highbay"
+// service.
+func NewGetBuildWorkingCopyFileResponseBody(res *highbay.WorkingCopyFileDetail) *GetBuildWorkingCopyFileResponseBody {
+	body := &GetBuildWorkingCopyFileResponseBody{
+		Head: string(res.Head),
+	}
+	if res.File != nil {
+		body.File = marshalHighbayWorkingCopyFileToWorkingCopyFileResponseBody(res.File)
+	}
+	if res.Current.Kind() != "" {
+		switch string(res.Current.Kind()) {
+		case "text":
+			actual, _ := res.Current.AsText()
+			obj := string(actual)
+
+			u := body.Current
+			u.SetText((string)(obj))
+			body.Current = u
+		case "absent":
+			actual, _ := res.Current.AsAbsent()
+			var obj *AbsentWorkingCopyFileResponseBody
+			if actual != nil {
+				obj = marshalHighbayAbsentWorkingCopyFileToAbsentWorkingCopyFileResponseBody(actual)
+			}
+			u := body.Current
+			u.SetAbsent((*AbsentWorkingCopyFileResponseBody)(obj))
+			body.Current = u
+		case "omitted":
+			actual, _ := res.Current.AsOmitted()
+			obj := string(actual)
+
+			u := body.Current
+			u.SetOmitted((string)(obj))
+			body.Current = u
+		}
+	}
+	if res.Staged != nil {
+		body.Staged = marshalHighbayWorkingCopyPatchToWorkingCopyPatchResponseBody(res.Staged)
+	}
+	if res.Unstaged != nil {
+		body.Unstaged = marshalHighbayWorkingCopyPatchToWorkingCopyPatchResponseBody(res.Unstaged)
 	}
 	return body
 }
@@ -44614,6 +45367,184 @@ func NewCheckBuildWorkingCopyForbiddenResponseBody(res *goa.ServiceError) *Check
 	return body
 }
 
+// NewListBuildWorkingCopyFilesNotFoundResponseBody builds the HTTP response
+// body from the result of the "list_build_working_copy_files" endpoint of the
+// "highbay" service.
+func NewListBuildWorkingCopyFilesNotFoundResponseBody(res *goa.ServiceError) *ListBuildWorkingCopyFilesNotFoundResponseBody {
+	body := &ListBuildWorkingCopyFilesNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListBuildWorkingCopyFilesConflictResponseBody builds the HTTP response
+// body from the result of the "list_build_working_copy_files" endpoint of the
+// "highbay" service.
+func NewListBuildWorkingCopyFilesConflictResponseBody(res *goa.ServiceError) *ListBuildWorkingCopyFilesConflictResponseBody {
+	body := &ListBuildWorkingCopyFilesConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListBuildWorkingCopyFilesTargetChangedResponseBody builds the HTTP
+// response body from the result of the "list_build_working_copy_files"
+// endpoint of the "highbay" service.
+func NewListBuildWorkingCopyFilesTargetChangedResponseBody(res *highbay.BuildTargetChanged) *ListBuildWorkingCopyFilesTargetChangedResponseBody {
+	body := &ListBuildWorkingCopyFilesTargetChangedResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	if res.Target != nil {
+		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
+	}
+	return body
+}
+
+// NewListBuildWorkingCopyFilesUnprocessableResponseBody builds the HTTP
+// response body from the result of the "list_build_working_copy_files"
+// endpoint of the "highbay" service.
+func NewListBuildWorkingCopyFilesUnprocessableResponseBody(res *goa.ServiceError) *ListBuildWorkingCopyFilesUnprocessableResponseBody {
+	body := &ListBuildWorkingCopyFilesUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListBuildWorkingCopyFilesUnavailableResponseBody builds the HTTP response
+// body from the result of the "list_build_working_copy_files" endpoint of the
+// "highbay" service.
+func NewListBuildWorkingCopyFilesUnavailableResponseBody(res *goa.ServiceError) *ListBuildWorkingCopyFilesUnavailableResponseBody {
+	body := &ListBuildWorkingCopyFilesUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListBuildWorkingCopyFilesForbiddenResponseBody builds the HTTP response
+// body from the result of the "list_build_working_copy_files" endpoint of the
+// "highbay" service.
+func NewListBuildWorkingCopyFilesForbiddenResponseBody(res *goa.ServiceError) *ListBuildWorkingCopyFilesForbiddenResponseBody {
+	body := &ListBuildWorkingCopyFilesForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetBuildWorkingCopyFileNotFoundResponseBody builds the HTTP response body
+// from the result of the "get_build_working_copy_file" endpoint of the
+// "highbay" service.
+func NewGetBuildWorkingCopyFileNotFoundResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileNotFoundResponseBody {
+	body := &GetBuildWorkingCopyFileNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetBuildWorkingCopyFileConflictResponseBody builds the HTTP response body
+// from the result of the "get_build_working_copy_file" endpoint of the
+// "highbay" service.
+func NewGetBuildWorkingCopyFileConflictResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileConflictResponseBody {
+	body := &GetBuildWorkingCopyFileConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetBuildWorkingCopyFileTargetChangedResponseBody builds the HTTP response
+// body from the result of the "get_build_working_copy_file" endpoint of the
+// "highbay" service.
+func NewGetBuildWorkingCopyFileTargetChangedResponseBody(res *highbay.BuildTargetChanged) *GetBuildWorkingCopyFileTargetChangedResponseBody {
+	body := &GetBuildWorkingCopyFileTargetChangedResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	if res.Target != nil {
+		body.Target = marshalHighbayBuildTargetToBuildTargetResponseBody(res.Target)
+	}
+	return body
+}
+
+// NewGetBuildWorkingCopyFileUnprocessableResponseBody builds the HTTP response
+// body from the result of the "get_build_working_copy_file" endpoint of the
+// "highbay" service.
+func NewGetBuildWorkingCopyFileUnprocessableResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileUnprocessableResponseBody {
+	body := &GetBuildWorkingCopyFileUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetBuildWorkingCopyFileUnavailableResponseBody builds the HTTP response
+// body from the result of the "get_build_working_copy_file" endpoint of the
+// "highbay" service.
+func NewGetBuildWorkingCopyFileUnavailableResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileUnavailableResponseBody {
+	body := &GetBuildWorkingCopyFileUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetBuildWorkingCopyFileForbiddenResponseBody builds the HTTP response
+// body from the result of the "get_build_working_copy_file" endpoint of the
+// "highbay" service.
+func NewGetBuildWorkingCopyFileForbiddenResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileForbiddenResponseBody {
+	body := &GetBuildWorkingCopyFileForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewSetAsideChangeNotFoundResponseBody builds the HTTP response body from the
 // result of the "set_aside_change" endpoint of the "highbay" service.
 func NewSetAsideChangeNotFoundResponseBody(res *goa.ServiceError) *SetAsideChangeNotFoundResponseBody {
@@ -47217,6 +48148,30 @@ func NewCheckBuildWorkingCopyPayload(targetID string, reviewID string) *highbay.
 	v := &highbay.CheckBuildWorkingCopyPayload{}
 	v.TargetID = highbay.BuildTargetID(targetID)
 	v.ReviewID = highbay.WorkingCopyReviewID(reviewID)
+
+	return v
+}
+
+// NewListBuildWorkingCopyFilesPayload builds a highbay service
+// list_build_working_copy_files endpoint payload.
+func NewListBuildWorkingCopyFilesPayload(targetID string, reviewID string, query *string, cursor *string) *highbay.ListBuildWorkingCopyFilesPayload {
+	v := &highbay.ListBuildWorkingCopyFilesPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+	v.ReviewID = highbay.WorkingCopyReviewID(reviewID)
+	v.Query = query
+	v.Cursor = cursor
+
+	return v
+}
+
+// NewGetBuildWorkingCopyFilePayload builds a highbay service
+// get_build_working_copy_file endpoint payload.
+func NewGetBuildWorkingCopyFilePayload(targetID string, reviewID string, revision string, file string) *highbay.GetBuildWorkingCopyFilePayload {
+	v := &highbay.GetBuildWorkingCopyFilePayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+	v.ReviewID = highbay.WorkingCopyReviewID(reviewID)
+	v.Revision = highbay.WorkingCopyListingRevision(revision)
+	v.File = highbay.WorkingCopyFileKey(file)
 
 	return v
 }

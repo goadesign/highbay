@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -392,6 +392,18 @@ func ParseEndpoint(
 		highbayCheckBuildWorkingCopyTargetIDFlag = new(cliStringFlag)
 		highbayCheckBuildWorkingCopyReviewIDFlag = new(cliStringFlag)
 
+		highbayListBuildWorkingCopyFilesFlags        = flag.NewFlagSet("list-build-working-copy-files", flag.ExitOnError)
+		highbayListBuildWorkingCopyFilesTargetIDFlag = new(cliStringFlag)
+		highbayListBuildWorkingCopyFilesReviewIDFlag = new(cliStringFlag)
+		highbayListBuildWorkingCopyFilesQueryFlag    = new(cliStringFlag)
+		highbayListBuildWorkingCopyFilesCursorFlag   = new(cliStringFlag)
+
+		highbayGetBuildWorkingCopyFileFlags        = flag.NewFlagSet("get-build-working-copy-file", flag.ExitOnError)
+		highbayGetBuildWorkingCopyFileTargetIDFlag = new(cliStringFlag)
+		highbayGetBuildWorkingCopyFileReviewIDFlag = new(cliStringFlag)
+		highbayGetBuildWorkingCopyFileRevisionFlag = new(cliStringFlag)
+		highbayGetBuildWorkingCopyFileFileFlag     = new(cliStringFlag)
+
 		highbaySetAsideChangeFlags    = flag.NewFlagSet("set-aside-change", flag.ExitOnError)
 		highbaySetAsideChangeBodyFlag = new(cliStringFlag)
 
@@ -602,6 +614,14 @@ func ParseEndpoint(
 	highbayStartBuildWorkersFlags.Var(highbayStartBuildWorkersTargetIDFlag, "target-id", "Target whose missing agents the owner chose to start.")
 	highbayCheckBuildWorkingCopyFlags.Var(highbayCheckBuildWorkingCopyTargetIDFlag, "target-id", "The build target displayed when the owner opened the review.")
 	highbayCheckBuildWorkingCopyFlags.Var(highbayCheckBuildWorkingCopyReviewIDFlag, "review-id", "The working copy review the owner chose to recheck.")
+	highbayListBuildWorkingCopyFilesFlags.Var(highbayListBuildWorkingCopyFilesTargetIDFlag, "target-id", "Current build target containing the review.")
+	highbayListBuildWorkingCopyFilesFlags.Var(highbayListBuildWorkingCopyFilesReviewIDFlag, "review-id", "Unresolved review whose working copy the owner needs to inspect.")
+	highbayListBuildWorkingCopyFilesFlags.Var(highbayListBuildWorkingCopyFilesQueryFlag, "query", "")
+	highbayListBuildWorkingCopyFilesFlags.Var(highbayListBuildWorkingCopyFilesCursorFlag, "cursor", "")
+	highbayGetBuildWorkingCopyFileFlags.Var(highbayGetBuildWorkingCopyFileTargetIDFlag, "target-id", "Current build target containing the review.")
+	highbayGetBuildWorkingCopyFileFlags.Var(highbayGetBuildWorkingCopyFileReviewIDFlag, "review-id", "Unresolved review that authorized the listing.")
+	highbayGetBuildWorkingCopyFileFlags.Var(highbayGetBuildWorkingCopyFileRevisionFlag, "revision", "")
+	highbayGetBuildWorkingCopyFileFlags.Var(highbayGetBuildWorkingCopyFileFileFlag, "file", "")
 	highbaySetAsideChangeFlags.Var(highbaySetAsideChangeBodyFlag, "body", "")
 	highbayRestoreSetAsideChangeFlags.Var(highbayRestoreSetAsideChangeBodyFlag, "body", "")
 	highbayRebuildFromScratchFlags.Var(highbayRebuildFromScratchTargetIDFlag, "target-id", "Target named in the owner's rebuild confirmation.")
@@ -756,6 +776,8 @@ func ParseEndpoint(
 	highbayFinishBuildSetupFlags.Usage = highbayFinishBuildSetupUsage
 	highbayStartBuildWorkersFlags.Usage = highbayStartBuildWorkersUsage
 	highbayCheckBuildWorkingCopyFlags.Usage = highbayCheckBuildWorkingCopyUsage
+	highbayListBuildWorkingCopyFilesFlags.Usage = highbayListBuildWorkingCopyFilesUsage
+	highbayGetBuildWorkingCopyFileFlags.Usage = highbayGetBuildWorkingCopyFileUsage
 	highbaySetAsideChangeFlags.Usage = highbaySetAsideChangeUsage
 	highbayRestoreSetAsideChangeFlags.Usage = highbayRestoreSetAsideChangeUsage
 	highbayRebuildFromScratchFlags.Usage = highbayRebuildFromScratchUsage
@@ -1136,6 +1158,12 @@ func ParseEndpoint(
 
 			case "check-build-working-copy":
 				epf = highbayCheckBuildWorkingCopyFlags
+
+			case "list-build-working-copy-files":
+				epf = highbayListBuildWorkingCopyFilesFlags
+
+			case "get-build-working-copy-file":
+				epf = highbayGetBuildWorkingCopyFileFlags
 
 			case "set-aside-change":
 				epf = highbaySetAsideChangeFlags
@@ -1534,6 +1562,12 @@ func ParseEndpoint(
 			case "check-build-working-copy":
 				endpoint = c.CheckBuildWorkingCopy()
 				data, err = highbayc.BuildCheckBuildWorkingCopyPayload(highbayCheckBuildWorkingCopyTargetIDFlag.value, highbayCheckBuildWorkingCopyReviewIDFlag.value)
+			case "list-build-working-copy-files":
+				endpoint = c.ListBuildWorkingCopyFiles()
+				data, err = highbayc.BuildListBuildWorkingCopyFilesPayload(highbayListBuildWorkingCopyFilesTargetIDFlag.value, highbayListBuildWorkingCopyFilesReviewIDFlag.value, highbayListBuildWorkingCopyFilesQueryFlag.value, highbayListBuildWorkingCopyFilesCursorFlag.value)
+			case "get-build-working-copy-file":
+				endpoint = c.GetBuildWorkingCopyFile()
+				data, err = highbayc.BuildGetBuildWorkingCopyFilePayload(highbayGetBuildWorkingCopyFileTargetIDFlag.value, highbayGetBuildWorkingCopyFileReviewIDFlag.value, highbayGetBuildWorkingCopyFileRevisionFlag.value, highbayGetBuildWorkingCopyFileFileFlag.value)
 			case "set-aside-change":
 				endpoint = c.SetAsideChange()
 				data, err = highbayc.BuildSetAsideChangePayload(highbaySetAsideChangeBodyFlag.value)
@@ -1928,6 +1962,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    finish-build-setup: Continue the saved setup of the named target from the step that stopped. The target keeps the same agreement membership and working copies.`)
 	fmt.Fprintln(os.Stderr, `    start-build-workers: Start missing assigned Builders and Tester for the exact ready target the owner saw. Running and attached workers keep their terminals.`)
 	fmt.Fprintln(os.Stderr, `    check-build-working-copy: Recheck the working copy the project owner reviewed without modifying its files, index or refs. If the obstruction cleared, retire the request and notify the assigned Builder. Otherwise return the current evidence on the same build.`)
+	fmt.Fprintln(os.Stderr, `    list-build-working-copy-files: List the files currently affected in the Builder's working copy for the owner of an unresolved review. More files can be read from the same listing and search.`)
+	fmt.Fprintln(os.Stderr, `    get-build-working-copy-file: Open one currently affected file for the owner of an unresolved working-copy review. Return its current text and the staged and unstaged comparisons, when available.`)
 	fmt.Fprintln(os.Stderr, `    set-aside-change: Keep the agreement and take it out of build work. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.`)
 	fmt.Fprintln(os.Stderr, `    restore-set-aside-change: Return an agreement that was set aside to the waiting designs. The Architect checks it with earlier changes before it becomes eligible to enter a build.`)
 	fmt.Fprintln(os.Stderr, `    rebuild-from-scratch: Start fresh working copies for the exact target the owner chose to rebuild. The saved agreements and earlier Git commits remain available.`)
@@ -3664,6 +3700,54 @@ func highbayCheckBuildWorkingCopyUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay check-build-working-copy --target-id \"49184dd433605d55a5349df264123f16\" --review-id \"6435a391a63141c934814625af1c01b1\"")
+}
+
+func highbayListBuildWorkingCopyFilesUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-build-working-copy-files", os.Args[0])
+	fmt.Fprint(os.Stderr, " -target-id STRING")
+	fmt.Fprint(os.Stderr, " -review-id STRING")
+	fmt.Fprint(os.Stderr, " -query STRING")
+	fmt.Fprint(os.Stderr, " -cursor STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `List the files currently affected in the Builder's working copy for the owner of an unresolved review. More files can be read from the same listing and search.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -target-id STRING: Current build target containing the review.`)
+	fmt.Fprintln(os.Stderr, `    -review-id STRING: Unresolved review whose working copy the owner needs to inspect.`)
+	fmt.Fprintln(os.Stderr, `    -query STRING: `)
+	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-build-working-copy-files --target-id \"ab5b6e075a7af72488b3da689cb5e39f\" --review-id \"501783d54c805b33e735083fcb8c32ee\" --query \"frq\" --cursor \"z0k\"")
+}
+
+func highbayGetBuildWorkingCopyFileUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-build-working-copy-file", os.Args[0])
+	fmt.Fprint(os.Stderr, " -target-id STRING")
+	fmt.Fprint(os.Stderr, " -review-id STRING")
+	fmt.Fprint(os.Stderr, " -revision STRING")
+	fmt.Fprint(os.Stderr, " -file STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Open one currently affected file for the owner of an unresolved working-copy review. Return its current text and the staged and unstaged comparisons, when available.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -target-id STRING: Current build target containing the review.`)
+	fmt.Fprintln(os.Stderr, `    -review-id STRING: Unresolved review that authorized the listing.`)
+	fmt.Fprintln(os.Stderr, `    -revision STRING: `)
+	fmt.Fprintln(os.Stderr, `    -file STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-build-working-copy-file --target-id \"97d2b630979109b958a857bb9d72d379\" --review-id \"0bfdad4f58daabb1f303dcabee107a73\" --revision \"2cc7828935724ab6b2cca5ec7f80bc985c2e45a03dae41d6b0a2d6970f740525\" --file \"f97\"")
 }
 
 func highbaySetAsideChangeUsage() {
