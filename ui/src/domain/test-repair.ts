@@ -1,6 +1,7 @@
 // Pure presentation helpers for isolated baseline test repairs in Discover.
 import type {
-  RepairCandidate, RepairCheck, RepairFileChange, TestRepair, WorkspaceAdoption,
+  GetTestRepairFileRequest, RepairCandidate, RepairCheck, RepairFileChange,
+  RepairFileComparison, TestRepair, WorkspaceAdoption,
 } from "../types";
 import { shortCommit, type AdoptionBadgeVariant } from "./adoption";
 
@@ -15,6 +16,13 @@ export interface RepairDiffState {
   error: string | null;
   staleCandidate: boolean;
 }
+
+// RepairFileState keeps each response attached to the exact file the owner selected.
+export type RepairFileState = { selected: GetTestRepairFileRequest } & (
+  | { status: "loading" | "stale" }
+  | { status: "ready"; comparison: RepairFileComparison }
+  | { status: "unavailable"; message: string }
+);
 
 export interface RepairStatusSummary {
   badgeVariant: AdoptionBadgeVariant;

@@ -1788,6 +1788,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       module,
       exports: module.exports,
       URLSearchParams,
+      TextEncoder,
       document: { activeElement: null },
       HTMLElement: class {},
       require: (id) => {
@@ -1808,6 +1809,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const { createAdoptionController } = bundleModule("src/workspace-adoption-controller.ts");
   const { AdoptionPanel } = bundleModule("src/features/project/adoption-panel.tsx");
   const { TestRepairPanel, RepairDiffDialog } = bundleModule("src/features/project/test-repair-panel.tsx");
+  const { RepairFilePane } = bundleModule("src/features/project/repair-file-pane.tsx");
+  const { JSDOM } = uiRequire("jsdom");
 
   const repairID = "11111111111111111111111111111111";
   const baseCommit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -1926,6 +1929,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onDiscard: () => {},
     onConfirmChange: () => {},
     onOpenDiff: () => {},
+    onOpenFile: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -1990,6 +1994,17 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   );
   assert.match(unconfirmedHtml, /<button[^>]*disabled=""[^>]*>Approve and merge fix<\/button>/,
     "Approve must stay disabled until the owner checks deliberate confirmation");
+
+  const groupedReview = JSDOM.fragment(renderRepair({
+    ...readyRepair,
+    candidate: { ...editedTestsCandidate, changed_files: [
+      ...editedTestsCandidate.changed_files,
+      { path: "internal/orders/discount.go", change: "added", category: "production" },
+    ] },
+  }));
+  assert.equal(groupedReview.querySelector(".repair-file-directory").textContent, "internal/orders/");
+  assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/price.go"]').textContent, "price.go");
+  assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/discount.go"]').textContent, "discount.go");
 
   const confirmedHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
     repair: readyRepair,
@@ -2335,6 +2350,56 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.ok(staleDiffHtml.includes("This saved diff is out of date"));
   assert.equal(staleDiffHtml.includes("diff page 1"), false);
   assert.equal(staleDiffHtml.includes("Load more diff"), false);
+
+  // The selected file opens against the checked commit. The latest review or
+  // selection may invalidate an in-flight split-file read.
+  const selectedFile = { repair_id: repairID, candidate_commit: candCommitA, path: "internal/orders/price.go" };
+  const secondFile = { ...selectedFile, path: "internal/orders/price_test.go" };
+  const repairFileReads = [];
+  const files = createAdoptionController({
+    closeReference: () => {},
+    request: (op, payload) => new Promise((resolve) => repairFileReads.push({ op, payload, resolve })),
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    announceStatus: () => {},
+  });
+  const firstRead = files.openRepairFile(selectedFile);
+  assert.equal(repairFileReads[0].op, "get_test_repair_file");
+  assert.deepEqual(repairFileReads[0].payload, selectedFile);
+  const secondRead = files.openRepairFile(secondFile);
+  repairFileReads[1].resolve({ ok: false, status: 409, message: "Open the current checked candidate." });
+  await secondRead;
+  const patch = "@@ -1 +1 @@\n-\treturn old()\n+\treturn new()";
+  const comparison = {
+    ...selectedFile, base_commit: baseCommit, change: "modified", category: "production",
+    before_kind: "regular", after_kind: "regular", content: { type: "patch", value: patch },
+  };
+  repairFileReads[0].resolve({ ok: true, result: comparison });
+  await firstRead;
+  assert.equal(files.state.evidence.file.selected, secondFile);
+  assert.equal(files.state.evidence.file.status, "stale");
+
+  const currentRead = files.openRepairFile(selectedFile);
+  repairFileReads[2].resolve({ ok: true, result: comparison });
+  await currentRead;
+  const paneMarkup = (file) => renderToStaticMarkup(React.createElement(RepairFilePane, {
+    file, disabled: false, onClose: () => {}, onReopen: () => {}, onOpenSavedDiff: () => {},
+  }));
+  const pane = JSDOM.fragment(paneMarkup(files.state.evidence.file));
+  assert.equal(pane.querySelector("pre code").textContent, patch);
+  assert.deepEqual(Array.from(pane.querySelectorAll("[data-mark]"), (line) => line.dataset.mark),
+    ["hunk", "removed", "added"]);
+  assert.match(paneMarkup({ selected: selectedFile, status: "ready", comparison: {
+    ...comparison, content: { type: "omitted", value: "too_large" },
+  } }), /This file is too large to compare here\..*Open saved diff/);
+
+  files.reconcileRepairReview({ ...readyRepair, candidate: { ...editedTestsCandidate, commit: candCommitB } });
+  const staleFileMarkup = paneMarkup(files.state.evidence.file);
+  assert.match(staleFileMarkup, /Reopen current review/);
+  assert.doesNotMatch(staleFileMarkup, /Open saved diff|return new/);
+  await files.reopenRepairReview();
+  assert.equal(files.state.evidence, null);
 
   // Discover links to the Test repair terminal only when the worker needs attention.
   assert.equal(unconfirmedHtml.includes("Open Test repair terminal"), false,
