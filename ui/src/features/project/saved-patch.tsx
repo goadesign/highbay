@@ -19,6 +19,16 @@ interface SavedPatchFile {
 // hunk counts, so an added line with the same text never starts a file.
 const fileHeader = "diff --git ";
 
+// A heading keeps the exact Git tokens so only matching text markers can be omitted.
+interface SavedPatchHeading {
+  name: string;
+  before: string;
+  after: string;
+}
+
+// Ordinary index lines show blob hashes with at most the default regular mode.
+const ordinaryIndexHeader = /^index [0-9a-f]{4,64}\.\.[0-9a-f]{4,64}(?: 100644)?$/;
+
 // SavedPatch renders the loaded pages of one saved patch. title names the
 // whole patch for assistive technology; complete says no page remains.
 export function SavedPatch({ title, text, complete }: { title: string; text: string; complete: boolean }) {
@@ -53,11 +63,15 @@ export function SavedPatch({ title, text, complete }: { title: string; text: str
 function patchFiles(text: string): SavedPatchFile[] {
   const { lines, finalNewline } = patchLines(text);
   const files: SavedPatchFile[] = [];
+  let preamble: SavedPatchHeading | undefined;
   for (const line of lines) {
     if (line.kind === "header" && line.text.startsWith(fileHeader)) {
-      files.push({ header: line.text, path: patchFilePath(line.text.slice(fileHeader.length)), lines: [], finalNewline: true });
+      preamble = patchFileHeading(line.text.slice(fileHeader.length));
+      files.push({ header: line.text, path: preamble?.name, lines: [], finalNewline: true });
       continue;
     }
+    if (line.kind !== "header" || line.text === "GIT binary patch") preamble = undefined;
+    if (preamble !== undefined && redundantFileHeader(line.text, preamble)) continue;
     if (files.length === 0) files.push({ header: undefined, path: undefined, lines: [], finalNewline: true });
     files[files.length - 1].lines.push(line);
   }
@@ -65,32 +79,44 @@ function patchFiles(text: string): SavedPatchFile[] {
   return files.filter((file) => file.header !== undefined || file.lines.length > 0);
 }
 
-// patchFilePath reads the path from the rest of a "diff --git" line. Highbay
-// saves patches without rename detection, so both sides name the same file.
-// Each side carries Git's one-letter prefix ("a/", "b/") unless the
-// repository's settings drop it, and C-style quotes when the name needs them.
-// It returns undefined when the line does not name one file twice, or names
-// it ambiguously, and the section then shows the line itself.
-function patchFilePath(sides: string): string | undefined {
-  const pairs: [string, string][] = [];
+// redundantFileHeader omits only ordinary hashes and the markers that
+// repeat the path in a known heading. Git can add a separator tab to a marker.
+function redundantFileHeader(text: string, heading: SavedPatchHeading): boolean {
+  const marker = text.endsWith("\t") ? text.slice(0, -1) : text;
+  return ordinaryIndexHeader.test(text) ||
+    (heading.before !== "/dev/null" && marker === "--- " + heading.before) ||
+    (heading.after !== "/dev/null" && marker === "+++ " + heading.after);
+}
+
+// patchFileHeading reads one unambiguous path from a "diff --git" line.
+// Highbay captures saved patches without rename detection. Git can use
+// one-letter prefixes or no prefixes, and quote file names with unusual bytes.
+function patchFileHeading(sides: string): SavedPatchHeading | undefined {
+  const pairs: { left: string; right: string; before: string; after: string }[] = [];
   if (sides.startsWith("\"")) {
     const left = unquoteGitPath(sides);
     if (left === undefined || sides[left.end] !== " ") return undefined;
-    const right = unquoteGitPath(sides.slice(left.end + 1));
-    if (right === undefined || left.end + 1 + right.end !== sides.length) return undefined;
-    pairs.push([left.path, right.path]);
+    const after = sides.slice(left.end + 1);
+    const right = unquoteGitPath(after);
+    if (right === undefined || right.end !== after.length) return undefined;
+    pairs.push({ left: left.path, right: right.path, before: sides.slice(0, left.end), after });
   } else {
     for (let at = sides.indexOf(" "); at >= 0; at = sides.indexOf(" ", at + 1)) {
-      pairs.push([sides.slice(0, at), sides.slice(at + 1)]);
+      const before = sides.slice(0, at);
+      const after = sides.slice(at + 1);
+      pairs.push({ left: before, right: after, before, after });
     }
   }
   const prefixed = /^[a-z]\//;
-  const found = new Set<string>();
-  for (const [left, right] of pairs) {
-    if (prefixed.test(left) && prefixed.test(right) && left.slice(2) === right.slice(2)) found.add(left.slice(2));
-    if (left === right) found.add(left);
+  const found = new Map<string, SavedPatchHeading>();
+  for (const { left, right, before, after } of pairs) {
+    if (prefixed.test(left) && prefixed.test(right) && left.length > 2 && left.slice(2) === right.slice(2)) {
+      const name = left.slice(2);
+      found.set(name, { name, before, after });
+    }
+    if (left !== "" && left === right) found.set(left, { name: left, before, after });
   }
-  return found.size === 1 ? [...found][0] : undefined;
+  return found.size === 1 ? found.values().next().value : undefined;
 }
 
 // unquoteGitPath reads one C-style quoted path at the start of text, as Git

@@ -2473,8 +2473,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   }));
   const firstPage = [
     "diff --git a/internal/orders/price.go b/internal/orders/price.go",
-    "--- a/internal/orders/price.go", "+++ b/internal/orders/price.go",
-    "@@ -1,2 +1,2 @@", "-\treturn old()", "+++ b/kept-as-an-added-line", " }",
+    "index 1111111..2222222 100644", "--- a/internal/orders/price.go", "+++ b/internal/orders/price.go",
+    "@@ -1,3 +1,3 @@", "-\treturn old()", "--- a/kept-as-a-removed-line",
+    "+++ b/kept-as-an-added-line", "+\treturn next()", " }",
     "diff --git \"a/internal/orders/caf\\303\\251.go\" \"b/internal/orders/caf\\303\\251.go\"",
     "@@ -1 +1 @@", "-old", "+new half",
   ].join("\n");
@@ -2485,7 +2486,11 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.deepEqual(Array.from(page.querySelectorAll(".saved-patch-path"), (heading) => heading.textContent),
     ["internal/orders/price.go", "internal/orders/café.go"]);
   assert.deepEqual(Array.from(page.querySelectorAll(".saved-patch-file")[0].querySelectorAll("[data-mark]"),
-    (line) => line.dataset.mark), ["hunk", "removed", "added"], "a hunk line that reads like a header keeps its mark");
+    (line) => line.dataset.mark), ["hunk", "removed", "removed", "added", "added"],
+    "hunk lines that read like headers keep their marks");
+  const listedFileText = page.querySelector(".saved-patch-file pre code")?.textContent ?? "";
+  assert.ok(listedFileText.includes("--- a/kept-as-a-removed-line") && listedFileText.includes("+++ b/kept-as-an-added-line"));
+  assert.doesNotMatch(listedFileText, /index 1111111|--- a\/internal\/orders\/price\.go|\+\+\+ b\/internal\/orders\/price\.go/);
   assert.equal(pageHtml.includes("new half"), false, "the line the page cut waits for the next page");
   assert.ok(pageHtml.includes("Load more diff"));
   const lastPage = diffDialog("repair", firstPage + " done\n", undefined);
@@ -2497,6 +2502,22 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const quotedEmoji = 'diff --git "a/total-😀\\t.go" "b/total-😀\\t.go"\n';
   const quotedPage = JSDOM.fragment(diffDialog("repair", quotedEmoji, undefined));
   assert.equal(quotedPage.querySelector(".saved-patch-path")?.textContent, "total-😀\t.go");
+  const metadataPatch = [
+    "diff --git a/data.bin b/data.bin", "new file mode 100644", "index 0000000..2222222",
+    "--- /dev/null", "+++ b/data.bin", "Binary files /dev/null and b/data.bin differ",
+    "diff --git a/run b/run", "old mode 100644", "new mode 100755",
+    "diff --git a/link b/link", "index 1111111..2222222 120000",
+    "diff --git a/old.go b/new.go", "similarity index 100%", "rename from old.go", "rename to new.go",
+    "--- a/old.go", "+++ b/new.go",
+  ].join("\n") + "\n";
+  const metadataPage = JSDOM.fragment(diffDialog("repair", metadataPatch, undefined));
+  const [binary, mode, link, rename] = Array.from(metadataPage.querySelectorAll(".saved-patch-file pre code"),
+    (code) => code.textContent);
+  assert.match(binary, /new file mode 100644\n--- \/dev\/null\nBinary files \/dev\/null and b\/data\.bin differ/);
+  assert.equal(mode, "old mode 100644\nnew mode 100755\n");
+  assert.equal(link, "index 1111111..2222222 120000\n");
+  assert.match(rename, /similarity index 100%\nrename from old\.go\nrename to new\.go\n--- a\/old\.go\n\+\+\+ b\/new\.go/);
+
 
 
   // The selected file opens against the checked commit. The latest review or
@@ -14631,7 +14652,7 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
   try {
     const root = createRoot(dom.window.document.getElementById("root"));
     // A page that ends inside a line: Files waits for the rest, Raw shows it.
-    const text = "diff --git a/go.mod b/go.mod\n@@ -1 +1 @@\n-go 1.24\n+go 1.2";
+    const text = "diff --git a/go.mod b/go.mod\nindex 1111111..2222222 100644\n--- a/go.mod\n+++ b/go.mod\n@@ -1 +1 @@\n-go 1.24\n+go 1.2";
     ReactDOM.flushSync(() => root.render(React.createElement(patchModule.exports.SavedPatch, {
       title: "Changes in the fix", text, complete: false,
     })));
