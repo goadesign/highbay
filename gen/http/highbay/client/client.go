@@ -212,6 +212,14 @@ type Client struct {
 	// run_baseline_check endpoint.
 	RunBaselineCheckDoer goahttp.Doer
 
+	// ListServiceImportFiles Doer is the HTTP client used to make requests to the
+	// list_service_import_files endpoint.
+	ListServiceImportFilesDoer goahttp.Doer
+
+	// GetServiceImportFile Doer is the HTTP client used to make requests to the
+	// get_service_import_file endpoint.
+	GetServiceImportFileDoer goahttp.Doer
+
 	// GetWorkspace Doer is the HTTP client used to make requests to the
 	// get_workspace endpoint.
 	GetWorkspaceDoer goahttp.Doer
@@ -567,6 +575,8 @@ func NewClient(
 		MergeChangeDoer:                 doer,
 		ApproveAndMergeDoer:             doer,
 		RunBaselineCheckDoer:            doer,
+		ListServiceImportFilesDoer:      doer,
+		GetServiceImportFileDoer:        doer,
 		GetWorkspaceDoer:                doer,
 		ListChangesDoer:                 doer,
 		WaitForChangesDoer:              doer,
@@ -1738,6 +1748,54 @@ func (c *Client) RunBaselineCheck() goa.Endpoint {
 		resp, err := c.RunBaselineCheckDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "run_baseline_check", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListServiceImportFiles returns an endpoint that makes HTTP requests to the
+// highbay service list_service_import_files server.
+func (c *Client) ListServiceImportFiles() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListServiceImportFilesRequest(c.encoder)
+		decodeResponse = DecodeListServiceImportFilesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListServiceImportFilesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListServiceImportFilesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "list_service_import_files", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetServiceImportFile returns an endpoint that makes HTTP requests to the
+// highbay service get_service_import_file server.
+func (c *Client) GetServiceImportFile() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetServiceImportFileRequest(c.encoder)
+		decodeResponse = DecodeGetServiceImportFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetServiceImportFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetServiceImportFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_service_import_file", err)
 		}
 		return decodeResponse(resp)
 	}

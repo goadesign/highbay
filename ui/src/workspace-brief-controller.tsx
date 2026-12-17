@@ -13,6 +13,7 @@ import {
 import { agentIsRunning, displayedAgentChoice, installedClient, modelForSave, type AgentChoices, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
 import type { SubmittedBrief, TeamSnapshot, WorkspaceAdoption } from "./types";
+import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { WorkspaceRequest } from "./workspace-route";
 
@@ -27,7 +28,7 @@ export interface BriefControllerHost {
   onBriefUpdated: (brief: SubmittedBrief) => void;
   getTeam: () => TeamSnapshot | undefined;
   getAdoption: () => WorkspaceAdoption | undefined;
-  openOutput: (opID: string, title: string) => void;
+  adoption: AdoptionController;
   agents: AgentsController;
 }
 
@@ -249,7 +250,7 @@ export function createBriefController(host: BriefControllerHost) {
     void host.refresh();
   }
 
-  function renderComposer(disabled: boolean, openOutputID: string | null): React.ReactElement {
+  function renderComposer(disabled: boolean): React.ReactElement {
     const saving = action !== null;
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
@@ -297,8 +298,10 @@ export function createBriefController(host: BriefControllerHost) {
         startNotice={startNotice}
         submitHint={submitHint}
         reviewActions={review === undefined ? undefined : (inactive) => (
-          <ServiceBoundaryReview review={review} disabled={inactive} outputOpen={openOutputID === review.baseline.op_id}
-            onOpenOutput={host.openOutput}
+          <ServiceBoundaryReview review={review} disabled={inactive} outputOpen={host.adoption.isOutputOpen(review.baseline.op_id)}
+            request={host.request} onOpenOutput={host.adoption.openOutput}
+            openFile={host.adoption.openImportPath(review.baseline.op_id)}
+            onOpenFile={host.adoption.openImportFile} onCloseFile={host.adoption.closeEvidence}
             onChoose={(strategy) => void submitDraft(adoption, strategy)} />
         )}
         strategySelector={showStrategyChoice ? (
