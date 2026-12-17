@@ -71,7 +71,7 @@ const marked = page.$$('.source-code-line[data-mark="finding"]');
 expect(marked.length === 1 && marked[0].dataset.line === "3" && marked[0].textContent.includes(input.rates),
   "the marked line is not the refused import on line 3");
 expect(page.text(".source-code") === input.refunds, "the shown source differs from the committed file");
-expect(page.text(".service-import-findings").includes("imports billing's rates package"),
+expect(page.text(".service-import-findings").includes("Imports billing's rates package from another service"),
   "the pane does not say why the check refused the file");
 
 // Opening a second file while one is open replaces it, and closing returns
@@ -88,7 +88,7 @@ expect(page.doc.activeElement === row(input.quotePath), "focus did not return to
 // closes the other, so one pane answers Escape.
 open(row(input.refundsPath));
 await until(() => page.$(".source-code"), "the file did not reopen");
-const output = page.$$(".adoption-service button").find((button) => button.textContent.trim().startsWith("View all"));
+const output = page.$$(".adoption-service button").find((button) => button.textContent.trim() === "View check output");
 expect(output, "the review has no check output action");
 open(output);
 await until(() => page.$("[data-baseline-output] .dp") && !page.$(".source-code"),

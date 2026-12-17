@@ -583,6 +583,15 @@
   overflow-wrap: anywhere;
 }
 
+/* The boundary review is its own section of the request, set apart from the
+   composer controls above it. */
+.adoption-service.adoption-boundary-review {
+  margin-block-start: var(--s4);
+  padding-block-start: var(--s4);
+  border-block-start: 1px solid var(--border);
+  border-radius: 0;
+}
+
 /* The two decisions on existing service boundary exceptions, each with its effect. */
 .adoption-boundary-outcomes {
   display: grid;

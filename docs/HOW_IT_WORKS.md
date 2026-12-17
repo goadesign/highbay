@@ -113,8 +113,9 @@ observed repository class, module path, commit, and any readiness findings:
   the migration opens, Discover offers **Restart migration** on the new commit
   while keeping your request queued). If the boundary check finds Go files that no
   service in your design owns, the migration waits. Your request stays saved,
-  and Discover shows an example file and offers **Keep and start design**. To continue with migration, move each file into a service or
-  delete it, commit, and select **Check commit**. If the passing commit needs
+  and Discover shows an example file and offers **Keep and start design**. To
+  continue with migration, move each file into a service or delete it, commit,
+  and select **Check commit**. If the passing commit needs
   a service inventory, check out the branch where you chose migration, then
   select **Check service boundaries** on the saved request. Highbay keeps
   the request saved while you decide what to do with the result. On a
@@ -145,7 +146,9 @@ observed repository class, module path, commit, and any readiness findings:
   tests yourself, commit, and select **Start designing** on the open request for
   the new commit without re-entering your words or files, or select **Have
   Highbay fix tests first** to start a dedicated repair worker in an isolated
-  branch and worktree without touching your checkout. The repair may change
+  branch and worktree without touching your checkout. Discover opens **Agents**
+  on desktop when it sees the repair worker. Closing the panel saves your
+  preference. On a phone, select **Agents** to see the worker. The repair may change
   only the selected module. It can use a nested module with its own `go.mod`,
   such as a local `replace` target, but not change it, because the selected
   module's tests never run that module's tests. When the repair worker
@@ -166,9 +169,8 @@ observed repository class, module path, commit, and any readiness findings:
   request). Each policy group lists the files its findings name. Select a file
   to open it beside the decision: Highbay shows why each finding refuses it and
   the file as the check read it at that commit, with the line of each refused
-  import highlighted. Select **View all _N_ exceptions** (**View 1
-  exception** for a single finding, or **View check output**) to read every
-  `Service import` line in the check output, or **See which
+  import highlighted. Select **View check output** to read every
+  `Service import` line and the test output the check recorded, or **See which
   policies Highbay enforces** to open
   [Policies Highbay enforces](POLICIES.md#service-imports-and-clients). Choose
   **Fix imports first** to keep your feature request queued while the

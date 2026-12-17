@@ -878,6 +878,13 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 		case "get_test_repair_file":
 			query.Set("candidate_commit", strings.Repeat("a", 40))
 			query.Set("path", "go.mod")
+		case "list_service_import_files":
+			query.Set("op_id", strings.Repeat("a", 32))
+			query.Set("commit", strings.Repeat("a", 40))
+		case "get_service_import_file":
+			query.Set("op_id", strings.Repeat("a", 32))
+			query.Set("commit", strings.Repeat("a", 40))
+			query.Set("path", "go.mod")
 		}
 		status, body := httpCall(t, srv.URL, "user", http.MethodGet, path+"?"+query.Encode(), "")
 		assert.NotEqual(t, http.StatusBadRequest, status, "%s did not run: %s", operation, body)
