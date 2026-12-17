@@ -1,10 +1,13 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { architectureViews, compileFailureRow, designChangePosition, designCheckFactRows, designCheckLeadLine, designChecked, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
+import {
+  architectureViews, compileFailureRow, designChangePosition, designCheckFactRows, designCheckLeadLine, designChecked, designPath,
+  diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent, type DesignCheckRow,
+} from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
-  Badge, Button, DesignDiagram, DesignStudioHeader, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
+  Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
   renderMessageMarkdown, type AgreedDiagramExport,
 } from "../../ui";
 import type { Transport } from "../../transport";
@@ -52,12 +55,6 @@ interface LayoutEditor {
   error: string | null;
 }
 
-// checkRow renders one Design checks fact row with its source context
-// when the row describes a single diagnostic. The diagnostic's own
-// message is the Architect's text and never prints.
-function checkRow(row: { fact: string; source: string | null }) {
-  return <>{row.fact}{row.source === null ? null : ` (${row.source})`}</>;
-}
 
 const changeLabels: Record<StudioChange["change"], { label: string; variant: "success" | "accent" | "destructive" }> = {
   added: { label: "Added", variant: "success" },
@@ -118,6 +115,15 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
   const evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts";
   const hasSourceFiles = tabHasContent(snapshot, "source");
   const hasDesignDocs = tabHasContent(snapshot, "document");
+
+  // checkRow renders one Design checks fact with where the check found it,
+  // opening that place in this design when it holds the document. The
+  // diagnostic's own message is the Architect's text and never prints.
+  const checkRow = (row: DesignCheckRow) => <>{row.fact}{row.source === null ? null : (
+    <DesignCheckLocation file={row.source.file} line={row.source.line} snapshot={snapshot} address={address}
+      onNavigate={onNavigate} />
+  )}</>;
+
   return (
     <WorkspaceStage layout="inspect" view="inspect" section={resolved.kind} motionKey={resolved.kind}>
       {subject === undefined ? (

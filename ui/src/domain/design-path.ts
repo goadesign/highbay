@@ -118,11 +118,24 @@ export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, snapsh
   }
 }
 
-// diagnosticSource returns the diagnostic's file and line as plain
-// context ("docs/design/index.md:3"), or null when it carries neither.
-function diagnosticSource(diagnostic: StudioDesignDiagnostic): string | null {
-  return diagnostic.file === undefined ? null :
-    `${diagnostic.file}${diagnostic.line === undefined ? "" : `:${diagnostic.line}`}`;
+// DesignCheckSource is where a design check found its problem: a design
+// document and, when the check recorded one, the line in it.
+export interface DesignCheckSource {
+  file: string;
+  line?: number;
+}
+
+// DesignCheckRow is one fact a design check states, with its location when
+// the row describes a single diagnostic that recorded one.
+export interface DesignCheckRow {
+  fact: string;
+  source: DesignCheckSource | null;
+}
+
+// diagnosticSource returns the diagnostic's file and line, or null when it
+// carries no file.
+function diagnosticSource(diagnostic: StudioDesignDiagnostic): DesignCheckSource | null {
+  return diagnostic.file === undefined ? null : { file: diagnostic.file, line: diagnostic.line };
 }
 
 // groupedCheckKey returns the grouping key for a diagnostic whose rows
@@ -158,7 +171,7 @@ function groupedCheckSentence(code: string, diagnostics: readonly StudioDesignDi
 // index of the diagnostic it starts at, so the pane can place rows among
 // its non-diagnostic blockers.
 function factRowsWithSpans(diagnostics: readonly StudioDesignDiagnostic[], snapshot: StudioSnapshot):
-    { fact: string; source: string | null; start: number }[] {
+    (DesignCheckRow & { start: number })[] {
   const grouped = new Map<string, StudioDesignDiagnostic[]>();
   for (const diagnostic of diagnostics) {
     const key = groupedCheckKey(diagnostic);
@@ -168,7 +181,7 @@ function factRowsWithSpans(diagnostics: readonly StudioDesignDiagnostic[], snaps
     grouped.set(key, group);
   }
   const emitted = new Set<string>();
-  const rows: { fact: string; source: string | null; start: number }[] = [];
+  const rows: (DesignCheckRow & { start: number })[] = [];
   diagnostics.forEach((diagnostic, index) => {
     const key = groupedCheckKey(diagnostic);
     const group = key === null ? undefined : grouped.get(key);
@@ -191,7 +204,7 @@ function factRowsWithSpans(diagnostics: readonly StudioDesignDiagnostic[], snaps
 // matched diagnostics. Both screens therefore state the same facts, and
 // only their lead lines differ.
 export function designCheckFactRows(diagnostics: readonly StudioDesignDiagnostic[], snapshot: StudioSnapshot):
-    { fact: string; source: string | null }[] {
+    DesignCheckRow[] {
   return factRowsWithSpans(diagnostics, snapshot).map((row) => ({ fact: row.fact, source: row.source }));
 }
 
@@ -200,7 +213,7 @@ export function designCheckFactRows(diagnostics: readonly StudioDesignDiagnostic
 // card carries no lead line and no per-diagnostic list; the compile
 // location stays as plain context beside the fact.
 export function compileFailureRow(diagnostics: readonly StudioDesignDiagnostic[], snapshot: StudioSnapshot):
-    { fact: string; source: string | null } | null {
+    DesignCheckRow | null {
   const diagnostic = diagnostics.find((item) => item.code === "compile_error");
   if (diagnostic === undefined) return null;
   return { fact: designCheckPersonText(diagnostic, snapshot), source: diagnosticSource(diagnostic) };
@@ -216,11 +229,11 @@ export function compileFailureRow(diagnostics: readonly StudioDesignDiagnostic[]
 // list. Every other kind goes through agreementBlockerPersonText, so no
 // pane line is a blocker's raw message.
 export function designCheckLines(blockers: readonly StudioAgreementBlocker[], snapshot: StudioSnapshot):
-    { lead: string | null; lines: string[] } {
+    { lead: string | null; lines: DesignCheckRow[] } {
   const evaluation = blockers.find((blocker) =>
     blocker.kind === "evaluation_failed" || blocker.kind === "evaluation_not_run" || blocker.kind === "evaluation_running");
   if (evaluation !== undefined) {
-    return { lead: null, lines: [agreementBlockerPersonText(evaluation)] };
+    return { lead: null, lines: [{ fact: agreementBlockerPersonText(evaluation), source: null }] };
   }
   const used = new Set<number>();
   const match = (blocker: StudioAgreementBlocker, inFamily: (diagnostic: StudioDesignDiagnostic) => boolean) => {
@@ -238,25 +251,25 @@ export function designCheckLines(blockers: readonly StudioAgreementBlocker[], sn
     return undefined;
   });
   const matchedDiagnostics = matched.filter((diagnostic): diagnostic is StudioDesignDiagnostic => diagnostic !== undefined);
-  const rowByStart = new Map(factRowsWithSpans(matchedDiagnostics, snapshot).map((row) => [row.start, row.fact]));
-  const lines: string[] = [];
+  const rowByStart = new Map(factRowsWithSpans(matchedDiagnostics, snapshot).map((row) => [row.start, row]));
+  const lines: DesignCheckRow[] = [];
   let matchedIndex = -1;
   blockers.forEach((blocker, index) => {
     if (blocker.kind === "missing_flow_or_example") {
-      lines.push("No finished flow covers this change yet.");
+      lines.push({ fact: "No finished flow covers this change yet.", source: null });
       return;
     }
     if (blocker.kind === "diagnostic" || blocker.kind === "missing_specification") {
       if (matched[index] === undefined) {
-        lines.push(unknownCheckSentence);
+        lines.push({ fact: unknownCheckSentence, source: null });
         return;
       }
       matchedIndex += 1;
-      const fact = rowByStart.get(matchedIndex);
-      if (fact !== undefined) lines.push(fact);
+      const row = rowByStart.get(matchedIndex);
+      if (row !== undefined) lines.push({ fact: row.fact, source: row.source });
       return;
     }
-    lines.push(agreementBlockerPersonText(blocker));
+    lines.push({ fact: agreementBlockerPersonText(blocker), source: null });
   });
   return { lead: lines.length === 0 ? null : designCheckLeadLine("agreement"), lines };
 }

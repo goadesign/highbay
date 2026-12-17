@@ -2,7 +2,7 @@
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
 import React, { useRef, useState } from "react";
 import {
-  Badge, Button, DesignDiagram, DesignStudioHeader, DetailPane, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
+  Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
 } from "../../ui";
 import { saveStoredValue } from "../../browser-storage";
@@ -592,8 +592,13 @@ export function ProposalView({
           {designChecks.length === 0 ? <p className="dp-lead">The design checks have passed.</p> : (
             <>
               {checks.lead === null ? null : <p className="dp-lead">{checks.lead}</p>}
-              {checks.lines.map((line, index) => (
-                <article className="dp-entry" key={`${index}-${line}`}><p>{line}</p></article>
+              {checks.lines.map((row, index) => (
+                <article className="dp-entry" key={`${index}-${row.fact}`}>
+                  <p>{row.fact}{row.source === null ? null : (
+                    <DesignCheckLocation file={row.source.file} line={row.source.line} snapshot={snapshot}
+                      address={designAddress} onNavigate={onNavigate} />
+                  )}</p>
+                </article>
               ))}
             </>
           )}

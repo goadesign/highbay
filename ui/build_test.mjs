@@ -13918,7 +13918,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       assert.ok(tabHtml.includes("Design checks") && tabHtml.includes("This design could not be evaluated."),
         `InspectView failed-eval renders Design checks consistently on ${tab.kind}`);
       const tabPlain = tabHtml.replaceAll("&#x27;", "'");
-      assert.ok(tabPlain.includes("The design's Goa source doesn't compile.") && tabPlain.includes("(design/orders.go:12)"),
+      assert.ok(tabPlain.includes("The design's Goa source doesn't compile.") && tabPlain.includes("(design/orders.go, line 12)"),
         `InspectView failed-eval shows one compile fact row with its source on ${tab.kind}`);
       assert.equal(tabPlain.includes("The Architect fixes these in your next change."), false,
         `InspectView failed-eval stands alone with no lead line on ${tab.kind}`);
@@ -14623,14 +14623,15 @@ test("card and pane build the same fact rows from one diagnostic list", () => {
     "The specification documents for Orders and Refunds are missing.",
   ]);
   assert.equal(rows[0].source, null, "a grouped row carries no single source");
-  assert.equal(rows[1].source, "docs/design/index.md:3", "a single-diagnostic row keeps its source");
+  assert.deepEqual({ ...rows[1].source }, { file: "docs/design/index.md", line: 3 }, "a single-diagnostic row keeps its location");
   assert.equal(rows[2].source, null, "a grouped row carries no single source");
   const blockers = snapshot.diagnostics.map((diagnostic) => ({
     kind: diagnostic.code === "missing_service_doc" ? "missing_specification" : "diagnostic",
     target_key: diagnostic.target_key, message: diagnostic.message,
   }));
-  assert.deepEqual([...designCheckLines(blockers, snapshot).lines], [...rows.map((row) => row.fact)],
-    "the pane shows the same rows as the card for the same diagnostics");
+  const plain = (row) => ({ fact: row.fact, source: row.source === null ? null : { ...row.source } });
+  assert.deepEqual([...designCheckLines(blockers, snapshot).lines.map(plain)], [...rows.map(plain)],
+    "the pane shows the same rows, with the same locations, as the card for the same diagnostics");
 });
 
 test("design checks card shows above every tab, not only All flows", async () => {
@@ -14794,7 +14795,7 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
   ];
   const checks = designCheckLines(blockers, snapshot);
   assert.equal(checks.lead, "The Architect fixes these before you can agree.");
-  assert.deepEqual([...checks.lines], [
+  assert.deepEqual([...checks.lines.map((row) => row.fact)], [
     "The client package for Payments isn't named yet.",
     "The specification documents for Orders and Refunds are missing.",
     "A design document links to a section of Orders that doesn't exist yet.",
@@ -14803,17 +14804,43 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
     "The Architect must repair it.",
     "This design has a check that needs attention.",
   ]);
-  for (const line of checks.lines) {
+  for (const { fact: line } of checks.lines) {
     assert.doesNotMatch(line, /RAW|system design|Studio Flow|base design|@|evaluated|is fixing|fixes it in your next change/,
       "no pane line carries server text or an actor claim");
   }
   const failed = designCheckLines([{ kind: "evaluation_failed", message: "system design evaluation failed: compile output" }], snapshot);
   assert.equal(failed.lead, null);
-  assert.deepEqual([...failed.lines], ["Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it."]);
+  assert.deepEqual([...failed.lines.map((row) => row.fact)], ["Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it."]);
   const notRun = designCheckLines([{ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }], snapshot);
   assert.equal(notRun.lead, null);
-  assert.deepEqual([...notRun.lines], ["Highbay hasn't checked the design yet."]);
+  assert.deepEqual([...notRun.lines.map((row) => row.fact)], ["Highbay hasn't checked the design yet."]);
   const running = designCheckLines([{ kind: "evaluation_running", message: "system design evaluation is currently running" }], snapshot);
   assert.equal(running.lead, null);
-  assert.deepEqual([...running.lines], ["Highbay is checking the design…"]);
+  assert.deepEqual([...running.lines.map((row) => row.fact)], ["Highbay is checking the design…"]);
+});
+
+test("a design check location opens its document at the section the view shows for that line", () => {
+  const { sectionAtLine } = bundleForTest("src/ui/document-sections.ts");
+  const markdown = "Intro line\n\n# Orders\n\nText\n\n## Refunds\n\nMore\n\n## Refunds\n\nAgain\n";
+  assert.equal(sectionAtLine(markdown, 1), undefined, "a line before the first heading opens the document itself");
+  assert.equal(sectionAtLine(markdown, 5), "orders");
+  assert.equal(sectionAtLine(markdown, 9), "refunds");
+  assert.equal(sectionAtLine(markdown, 13), "refunds-1", "a repeated heading takes the view's numeric suffix");
+  assert.equal(sectionAtLine(markdown, 99), undefined, "a line past the end names no section");
+  const generated = "# Orders\n\n<!-- highbay:generated -->\n## Flows\n<!-- /highbay:generated -->\n\nText\n";
+  assert.equal(sectionAtLine(generated, 7), undefined, "generated blocks can render other headings, so no section is named");
+
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { DesignCheckLocation } = bundleForTest("src/ui/design-check-location.tsx");
+  const snapshot = { design_docs: { markdown_files: { "docs/design/orders.md": markdown } } };
+  const address = (position) => ({ kind: "change", id: "c1", proposal: { revision: "r1", design: position } });
+  const render = (file, line) => renderToStaticMarkup(React.createElement(DesignCheckLocation,
+    { file, line, snapshot, address, onNavigate: () => {} }));
+  const linked = render("docs/design/orders.md", 13);
+  assert.match(linked, /<a [^>]*>docs\/design\/orders\.md<\/a>, line 13\)/, linked);
+  assert.match(linked, /section=refunds-1/, "the link lands on the section that holds the line, in the same revision");
+  assert.equal(render("docs/design/missing.md", 3), " (docs/design/missing.md, line 3)",
+    "a file this design does not hold stays plain text");
 });
