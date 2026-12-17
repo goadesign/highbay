@@ -2912,7 +2912,12 @@ async function runTestRepairScenario(dt, input, facts) {
   await setViewport(tab, 1440, 900);
 
   // A file without text keeps its path visible and opens the same saved diff.
-  await evaluate(tab, `document.querySelector('.repair-file-row button[aria-label="Open internal/calc/snapshot.bin"]').click()`);
+  const binaryFile = '.repair-file-row button[aria-label="Open internal/calc/snapshot.bin"]';
+  await evaluate(tab, `(() => {
+    const opener = document.querySelector(${JSON.stringify(binaryFile)});
+    opener.focus();
+    opener.click();
+  })()`);
   const omittedFile = await until(tab,
     `document.querySelector('.dp h2')?.textContent === 'internal/calc/snapshot.bin' &&
       document.querySelector('.dp')?.textContent.includes('no text that Highbay can show here')`);
@@ -2920,12 +2925,22 @@ async function runTestRepairScenario(dt, input, facts) {
   await captureBriefScreens(tab, input.capture_directory, "repair-file-without-text");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
-  await evaluate(tab, `Array.from(document.querySelectorAll('.dp button')).find((button) => button.textContent === 'Open saved diff').click()`);
-  const fileFallback = await until(tab, `!document.querySelector('.dp') &&
+  await evaluate(tab, `(() => {
+    const opener = Array.from(document.querySelectorAll('.dp button')).find((button) => button.textContent === 'Open saved diff');
+    opener.focus();
+    opener.click();
+  })()`);
+  const fileFallback = await until(tab, `document.querySelector('.dp h2')?.textContent === 'internal/calc/snapshot.bin' &&
     document.querySelector('#workspace-repair-diff[open]')?.textContent.includes('internal/calc/snapshot.bin')`);
   if (fileFallback.timed_out) throw new Error("Opening the saved diff from the binary file did not open the same repair patch.");
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
-  await until(tab, `!document.querySelector('#workspace-repair-diff[open]')`);
+  const fallbackClosed = await until(tab, `!document.querySelector('#workspace-repair-diff[open]') &&
+    document.activeElement?.closest('.dp') && document.activeElement.textContent === 'Open saved diff'`);
+  if (fallbackClosed.timed_out) throw new Error("Escape did not return from the saved diff to the binary file.");
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  const binaryRowFocused = await until(tab, `!document.querySelector('.dp') &&
+    document.activeElement?.matches(${JSON.stringify(binaryFile)})`);
+  if (binaryRowFocused.timed_out) throw new Error("Closing the binary file did not restore focus to its row.");
 
   // Inspect original test output sheet.
   await evaluate(tab,

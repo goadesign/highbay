@@ -255,10 +255,7 @@ export function WorkspaceOverlays({
           disabled={disabled}
           onClose={adoption.closeEvidence}
           onReopen={adoption.reopenRepairReview}
-          onOpenSavedDiff={() => {
-            adoption.closeEvidence();
-            adoption.openRepairDiff(evidence.file.selected.repair_id);
-          }}
+          onOpenSavedDiff={() => adoption.openRepairDiff(evidence.file.selected.repair_id)}
         />
       ) : null}
       <RepairDiffDialog

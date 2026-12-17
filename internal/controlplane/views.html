@@ -124270,9 +124270,7 @@ file: evidence.file,
 disabled,
 onClose: adoption.closeEvidence,
 onReopen: adoption.reopenRepairReview,
-onOpenSavedDiff: () => {
-adoption.closeEvidence(), adoption.openRepairDiff(evidence.file.selected.repair_id);
-}
+onOpenSavedDiff: () => adoption.openRepairDiff(evidence.file.selected.repair_id)
 },
 JSON.stringify(evidence.file.selected)
 ) : null,
