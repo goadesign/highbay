@@ -32,7 +32,8 @@ func TestServiceImportSummaryOffersMigrationOnlyForOwnedFiles(t *testing.T) {
 		}, Message: "package belongs to a service absent from the system design"}
 	}
 
-	review := serviceImportSummary([]importguard.SourceFinding{owned, owned})
+	review, err := serviceImportSummary([]importguard.SourceFinding{owned, owned})
+	require.NoError(t, err)
 	_, available := review.Migration.AsAvailable()
 	assert.True(t, available)
 
@@ -42,10 +43,11 @@ func TestServiceImportSummaryOffersMigrationOnlyForOwnedFiles(t *testing.T) {
 			Rule: importguard.RuleOtherService, File: "services/stray/design/design.go", Imported: imported,
 		}, Message: "imports another service"}
 	}
-	review = serviceImportSummary([]importguard.SourceFinding{
+	review, err = serviceImportSummary([]importguard.SourceFinding{
 		owned, stray("services/stray/helper.go"), design("example.com/shop/apps/a"),
 		stray("services/stray/util.go"), design("example.com/shop/apps/b"),
 	})
+	require.NoError(t, err)
 	unowned, blocked := review.Migration.AsUnownedFiles()
 	require.True(t, blocked)
 	assert.Equal(t, &genhighbay.ServiceFilesWithoutOwner{Count: 3, File: "services/stray/helper.go"}, unowned)

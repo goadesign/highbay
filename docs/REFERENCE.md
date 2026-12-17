@@ -1088,6 +1088,8 @@ all act for that owner.
 | [`get_change`](#get_change) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`submit_brief`](#submit_brief) | ✓ |  | | | | | HTTP |
 | [`run_baseline_check`](#run_baseline_check) | ✓ |  | | | | | HTTP |
+| [`list_service_import_files`](#list_service_import_files) | ✓ |  | | | | | HTTP |
+| [`get_service_import_file`](#get_service_import_file) | ✓ |  | | | | | HTTP |
 | [`start_test_repair`](#start_test_repair) | ✓ |  | | | | | HTTP |
 | [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
@@ -1325,6 +1327,42 @@ be resolved first, `not_implemented` (`501`) when no check runner is configured,
 or `unavailable` (`503`) during shutdown.
 If setup fails because Docker cannot fetch a private module, see
 [Using a local Go module proxy](#local-go-proxy).
+
+#### `list_service_import_files`
+
+`GET /workspace/adoption/service-imports/files?op_id=...&commit=...`, the
+project owner. When a passing baseline check found existing service boundary
+exceptions, pass that check's `op_id` and full `commit` from the workspace
+baseline. Returns `ServiceImportFilePage` (`200 OK`): the files the check's
+findings name, grouped by rule family (for example `other_service` for imports
+of another service's packages), in the order the check found them. Each group
+gives its family's wording and how many files it holds in total. A long list
+continues: pass the page's `next_cursor` as `cursor` for the next page of the
+same check.
+
+A workspace with no such check returns `not_found` (`404`). A check that a newer
+baseline check replaced returns `conflict` (`409`); open the current review
+again. A cursor from another check, or past the end, returns `unprocessable`
+(`422`). If the check's saved findings cannot be read, it returns `unavailable`
+(`503`).
+
+#### `get_service_import_file`
+
+`GET /workspace/adoption/service-imports/file?op_id=...&commit=...&path=...`,
+the project owner. Pass the same check and an exact path from
+[`list_service_import_files`](#list_service_import_files). Highbay reads the file
+from the commit the check tested, not from the working tree, and returns
+`ServiceImportFile` (`200 OK`): every finding the check recorded for the file and
+the file's text with `refused_lines`, the lines that hold a refused import. For
+example, a shipping file that imports billing's rates package on line 6 returns
+`refused_lines: [6]`. A rule that refuses the whole file, such as a Go file
+outside every service, marks no line. A file over 1 MiB, or one that is not
+UTF-8 text, returns its findings with an omission reason instead of text.
+
+An invalid path returns `unprocessable` (`422`). A path none of the check's
+findings names returns `not_found` (`404`), as does a workspace with no such
+check. A replaced check returns `conflict` (`409`). If the file cannot be read
+from the checked commit, it returns `unavailable` (`503`).
 
 #### `start_test_repair`
 
@@ -4946,10 +4984,10 @@ diff** reads commit-bound diff pages via
 **Discard repair** use [`approve_test_repair`](#approve_test_repair) and
 [`discard_test_repair`](#discard_test_repair). When `adoption.next_action` is
 `review_service_imports`, **Service boundary exceptions** opens the recorded
-list and logs with **View 1 exception** / **View all _N_ exceptions** via
+list and logs with **View check output** via
 [`read_check_output`](#read_check_output) and submits the owner's explicit
-choice with **Migrate boundaries first** (`strategy: "migrate_first"`) or
-**Leave existing as is and start design** (`strategy: "leave_as_is"`) via
+choice with **Fix imports first** (`strategy: "migrate_first"`) or
+**Keep and start design** (`strategy: "leave_as_is"`) via
 [`start_repository_brief`](#start_repository_brief) or
 [`start_saved_repository_brief`](#start_saved_repository_brief). When adopting
 an off-path Go module with **Plan a separate migration first**, **Start migration** saves the

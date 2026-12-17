@@ -138,6 +138,7 @@ function openWorkspace(
     render,
     canAct,
     announceStatus: (text) => { status.textContent = text; },
+    closeReference: () => { companion.state.referenceOpen = false; },
   });
   const agents = createAgentsController({
     draftScope,
@@ -163,7 +164,7 @@ function openWorkspace(
     },
     getTeam: () => workspace?.team,
     getAdoption: () => workspace?.adoption,
-    openOutput: adoption.openOutput,
+    adoption,
     agents,
   });
   const companion = createCompanionController({
@@ -194,7 +195,7 @@ function openWorkspace(
 
   const { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
     getAddress: () => address,
-    setAddress: (next) => { address = next; review.syncAddress(next); },
+    setAddress: (next) => { adoption.followAddress(workspaceURL(address), workspaceURL(next)); address = next; review.syncAddress(next); },
     getSelected: () => selected,
     setSelected: (content) => { selected = content; },
     getMergedDesign: () => mergedDesign,
@@ -691,7 +692,7 @@ function openWorkspace(
     );
     const verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null;
     const hasCurrentDesign = workspace.has_current_design;
-    const composer = brief.renderComposer(disabled, adoption.state.output.opID,
+    const composer = brief.renderComposer(disabled,
       baselineRepairUnderway(workspace.test_repair, workspace.adoption) !== undefined);
     const missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles);
     const {
@@ -798,7 +799,7 @@ function openWorkspace(
             });
           }}
           onSupport={companion.openSupport}
-          onReference={() => { companion.state.referenceOpen = true; render(); }}
+          onReference={() => { adoption.closeEvidence(); companion.state.referenceOpen = true; render(); }}
           onAgents={agents.toggle}
         />
         {!showChangeHeader || stage === undefined ? null : (
