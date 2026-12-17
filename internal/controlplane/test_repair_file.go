@@ -10,6 +10,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -36,6 +37,14 @@ func (c *ControlPlane) GetTestRepairFile(
 	if !fs.ValidPath(p.Path) || p.Path == "." || strings.ContainsRune(p.Path, 0) {
 		return nil, genhighbay.MakeUnprocessable(errors.New("select a valid module-relative file path"))
 	}
+	return c.readSavedRepairFile(ctx, p, layoutReadTimeout)
+}
+
+// readSavedRepairFile bounds Git work and confirms the saved selection again
+// before returning any comparison, including one with omitted content.
+func (c *ControlPlane) readSavedRepairFile(
+	ctx context.Context, p *genhighbay.GetTestRepairFilePayload, timeout time.Duration,
+) (*genhighbay.RepairFileComparison, error) {
 	repair, file, err := c.repairFileSelection(p)
 	if err != nil {
 		return nil, err
@@ -45,7 +54,7 @@ func (c *ControlPlane) GetTestRepairFile(
 	// the original nested module or private working copy to still exist.
 	work, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.get_test_repair_file")
 	defer span.End()
-	work, cancel := context.WithTimeout(work, layoutReadTimeout)
+	work, cancel := context.WithTimeout(work, timeout)
 	defer cancel()
 	result, err := compareRepairFile(work, repair, file)
 	if ctx.Err() != nil {
@@ -55,7 +64,11 @@ func (c *ControlPlane) GetTestRepairFile(
 		if expectedRequestRefusal(err) {
 			return nil, err
 		}
-		refusal := errors.New("the checked file versions are unavailable; open the saved diff when available")
+		message := "the checked file versions are unavailable; open the saved diff when available"
+		if errors.Is(work.Err(), context.DeadlineExceeded) {
+			message = "the checked file lookup timed out; open the saved diff when available"
+		}
+		refusal := errors.New(message)
 		span.RecordError(refusal)
 		span.SetStatus(codes.Error, "read checked file versions")
 		return nil, genhighbay.MakeUnavailable(refusal)
