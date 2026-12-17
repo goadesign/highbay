@@ -159,9 +159,8 @@ observed repository class, module path, commit, and any readiness findings:
   request). Each policy group lists the files its findings name. Select a file
   to open it beside the decision: Highbay shows why each finding refuses it and
   the file as the check read it at that commit, with the line of each refused
-  import highlighted. Select **View all _N_ exceptions** (**View 1
-  exception** for a single finding, or **View check output**) to read every
-  `Service import` line in the check output, or **See which
+  import highlighted. Select **View check output** to read every
+  `Service import` line and the test output the check recorded, or **See which
   policies Highbay enforces** to open
   [Policies Highbay enforces](POLICIES.md#service-imports-and-clients). Choose
   **Fix imports first** to keep your feature request queued while the

@@ -11500,6 +11500,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
     overflow-wrap: anywhere;
   }
+  .adoption-service.adoption-boundary-review {
+    margin-block-start: var(--s4);
+    padding-block-start: var(--s4);
+    border-block-start: 1px solid var(--border);
+  }
   .adoption-boundary-outcomes {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
@@ -117695,7 +117700,7 @@ let { file: file2 } = read;
 return /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)("div", { className: "service-import-detail", children: [
 /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("ul", { className: "service-import-findings", children: file2.findings.map((finding, index2) => /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("strong", { children: finding.policy }),
-/* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { children: finding.message })
+/* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { children: asSentence(finding.message) })
 ] }, index2)) }),
 file2.content.type === "source" ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
 SourceCode,
@@ -117706,6 +117711,9 @@ finalNewline: file2.content.value.text.endsWith("\n")
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { className: "adoption-baseline-copy", children: file2.content.value === "too_large" ? "This file is too large to show here. The findings above say what the check refused." : "This file isn't text, so it can't be shown here." })
 ] });
+}
+function asSentence(text) {
+return text.charAt(0).toUpperCase() + text.slice(1);
 }
 function shownGroups(read, summary) {
 let reached = new Set(read.map((group) => group.policy));
@@ -117911,7 +117919,7 @@ onOpenFile,
 onCloseFile
 }) {
 let { baseline, findings: { total, groups, migration } } = review, unowned = migration.type === "unowned_files" ? migration.value : void 0;
-return /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("section", { className: "adoption-service", "data-embedded": "true", "aria-label": "Service boundary exceptions", children: [
+return /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("section", { className: "adoption-service adoption-boundary-review", "data-embedded": "true", "aria-label": "Service boundary exceptions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("div", { className: "adoption-baseline-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("strong", { children: "Service boundary exceptions" }),
 /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)(Badge, { variant: "warning", children: [
@@ -117939,10 +117947,10 @@ onClose: onCloseFile
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(
 Button,
 {
-variant: "ghost",
+variant: "secondary",
 "aria-pressed": outputOpen || void 0,
 onClick: () => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output"),
-children: total === 1 ? "View 1 exception" : "View all ".concat(total, " exceptions")
+children: "View check output"
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(

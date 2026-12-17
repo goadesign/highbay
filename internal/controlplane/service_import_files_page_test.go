@@ -88,7 +88,7 @@ expect(page.doc.activeElement === row(input.quotePath), "focus did not return to
 // closes the other, so one pane answers Escape.
 open(row(input.refundsPath));
 await until(() => page.$(".source-code"), "the file did not reopen");
-const output = page.$$(".adoption-service button").find((button) => button.textContent.trim().startsWith("View all"));
+const output = page.$$(".adoption-service button").find((button) => button.textContent.trim() === "View check output");
 expect(output, "the review has no check output action");
 open(output);
 await until(() => page.$("[data-baseline-output] .dp") && !page.$(".source-code"),

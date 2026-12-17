@@ -303,7 +303,7 @@ export function ServiceBoundaryReview({
   // file no service owns leaves only Leave as is until that file moves.
   const unowned = migration.type === "unowned_files" ? migration.value : undefined;
   return (
-    <section className="adoption-service" data-embedded="true" aria-label="Service boundary exceptions">
+    <section className="adoption-service adoption-boundary-review" data-embedded="true" aria-label="Service boundary exceptions">
       <div className="adoption-baseline-head">
         <strong>Service boundary exceptions</strong>
         <Badge variant="warning">{total} in commit {shortCommit(baseline.commit)}</Badge>
@@ -317,7 +317,7 @@ export function ServiceBoundaryReview({
       <div className="adoption-actions">
         <Button variant="secondary" aria-pressed={outputOpen || undefined}
           onClick={() => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output")}>
-          {total === 1 ? "View 1 exception" : `View all ${total} exceptions`}
+          View check output
         </Button>
         <a className="adoption-policies" href="https://github.com/goadesign/highbay/blob/main/docs/POLICIES.md#service-imports-and-clients"
           target="_blank" rel="noopener noreferrer">See which policies Highbay enforces</a>
