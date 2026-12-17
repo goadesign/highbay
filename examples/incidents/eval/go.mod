@@ -6,7 +6,7 @@ require (
 	github.com/goadesign/highbay v0.0.0-20261201101518-b38f95fd223b
 	github.com/goadesign/highbay/examples/incidents v0.0.0
 	github.com/stretchr/testify v1.12.1
-	goa.design/goa-ai v0.92.4
+	goa.design/goa-ai v0.92.7
 	goa.design/goa/v3 v3.37.2-0.20261214233037-fa6fb2f7120b
 	google.golang.org/grpc v1.86.0
 )
@@ -86,7 +86,7 @@ require (
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	goa.design/clue v1.3.1-0.20261109061747-50e17733ab62 // indirect
-	goa.design/model v1.16.12-0.20261214060932-e084941a9c44 // indirect
+	goa.design/model v1.16.12-0.20261217003226-68941433c780 // indirect
 	goa.design/pulse v1.11.2-0.20261123230349-30f952eba62c // indirect
 	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/image v0.48.0 // indirect
