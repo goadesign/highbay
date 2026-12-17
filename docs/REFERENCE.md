@@ -1088,6 +1088,8 @@ all act for that owner.
 | [`get_change`](#get_change) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`submit_brief`](#submit_brief) | ✓ |  | | | | | HTTP |
 | [`run_baseline_check`](#run_baseline_check) | ✓ |  | | | | | HTTP |
+| [`list_service_import_files`](#list_service_import_files) | ✓ |  | | | | | HTTP |
+| [`get_service_import_file`](#get_service_import_file) | ✓ |  | | | | | HTTP |
 | [`start_test_repair`](#start_test_repair) | ✓ |  | | | | | HTTP |
 | [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
