@@ -32,6 +32,7 @@ export interface TestRepairPanelProps {
   onOpenDiff: (repairID: string) => void;
   onOpenFile: (selected: GetTestRepairFileRequest) => void;
   onOpenOutput: (opID: string, title: string) => void;
+  onOpenBaselineOutput: (opID: string, title: string) => void;
   onRefresh: () => void;
 }
 
@@ -165,12 +166,15 @@ export function TestRepairPanel({
   onOpenDiff,
   onOpenFile,
   onOpenOutput,
+  onOpenBaselineOutput,
   onRefresh,
 }: TestRepairPanelProps) {
   const headingID = useId();
   const confirmID = useId();
   const status = repairStatusSummary(repair);
   const dependencyUpdate = repair.reason.type === "dependency_floor";
+  const startingCheck = repair.reason.type === "failed_baseline" ? repair.reason.value : undefined;
+  const underwayCheck = underway ? startingCheck : undefined;
   const baseShort = shortCommit(repair.base_commit);
   const candidate = repair.candidate;
   const candidateShort = shortCommit(candidate?.commit);
@@ -193,10 +197,9 @@ export function TestRepairPanel({
   const checkingCandidate = candidate?.candidate_check.state === "running";
   const canOpenDiff = candidate !== undefined && !checkingCandidate &&
     candidate.design_check?.state !== "failed";
-  const baseline = underway && repair.reason.type === "failed_baseline" ? repair.reason.value : undefined;
   const showTopResume = !canApproveNow && showResume;
   const showTopDiscard = !canApproveNow && showDiscard;
-  const showTopActions = baseline !== undefined || showTopResume || canOpenDiff || showTopDiscard;
+  const showTopActions = startingCheck !== undefined || showTopResume || canOpenDiff || showTopDiscard;
   const totalChangedFiles = candidate?.changed_files.length ?? 0;
   const openFile = (path: string) => {
     if (candidate !== undefined) {
@@ -211,7 +214,7 @@ export function TestRepairPanel({
       data-state={repair.state}
       aria-labelledby={headingID}
     >
-      {baseline === undefined ? (
+      {underwayCheck === undefined ? (
         <header className="adoption-head">
           <div className="adoption-title">
             <h2 id={headingID}>{dependencyUpdate ? "Dependency update" : "Baseline test repair"}</h2>
@@ -227,11 +230,11 @@ export function TestRepairPanel({
           <Badge variant={status.badgeVariant}>{status.badgeLabel}</Badge>
         </header>
       ) : (
-        <h2 id={headingID}>{baseline.module_path === "." ? "Failing baseline tests"
-          : <>Failing tests in <code>{baseline.module_path}</code></>}</h2>
+        <h2 id={headingID}>{underwayCheck.module_path === "." ? "Failing baseline tests"
+          : <>Failing tests in <code>{underwayCheck.module_path}</code></>}</h2>
       )}
 
-      {baseline === undefined ? <p className="repair-copy">{status.detail}</p> : (
+      {underwayCheck === undefined ? <p className="repair-copy">{status.detail}</p> : (
         <p className="repair-copy">Highbay works in a separate copy. Changes reach <code>{repair.target_branch}</code> only if you approve the fix.</p>
       )}
 
@@ -259,9 +262,10 @@ export function TestRepairPanel({
 
       {showTopActions ? (
         <div className="adoption-actions">
-          {baseline === undefined ? null : (
-            <Button variant="secondary" disabled={disabled} onClick={() => onOpenOutput(baseline.op_id, "Baseline test output")}>
-              View test output
+          {startingCheck === undefined ? null : (
+            <Button variant="secondary" disabled={disabled}
+              onClick={() => onOpenBaselineOutput(startingCheck.op_id, underway ? "Baseline test output" : "Starting test output")}>
+              {underway ? "View test output" : "View starting test output"}
             </Button>
           )}
           {showTopResume ? (

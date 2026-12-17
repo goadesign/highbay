@@ -161,7 +161,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(module, "testdata"), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "go.mod"), []byte("module example.com/service\n\ngo 1.27\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "service.go"), []byte("package service\n"), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(module, "starting_test.go"), []byte("package service\n"), 0o600))
+	const startingTest = "package service\nimport \"testing\"\nfunc TestStartingBehavior(t *testing.T) {}\n"
+	require.NoError(t, os.WriteFile(filepath.Join(module, "starting_test.go"), []byte(startingTest), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "testdata", "starting.txt"), []byte("starting fixture"), 0o700))
 	writeTree(t, module, map[string]string{"tools/go.mod": "module example.com/tools\n\ngo 1.27\n", "tools/tool.go": "package tools\n"})
 	const serviceFile = "services/orders/orders.go"
@@ -216,10 +217,15 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 			return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service","TestGoFiles":["starting_test.go"]}`,
 				container.WorkDir) + "\n", "", 0
 		case "test":
-			if !slices.Contains(container.Args, "-json") {
-				return "the original baseline failed", "", 1
-			}
 			const begin = "{\"Action\":\"start\",\"Package\":\"example.com/service\"}\n"
+			assert.Contains(t, container.Args, "-json")
+			if container.WorkDir == containerSource {
+				const original = `{"Action":"output","Package":"example.com/service","Test":"TestStartingBehavior","Output":"the original baseline failed\n"}
+{"Action":"fail","Package":"example.com/service","Test":"TestStartingBehavior"}
+{"Action":"fail","Package":"example.com/service"}
+`
+				return begin + original, "", 1
+			}
 			module, err := filepath.Rel(containerSource, container.WorkDir)
 			if err != nil || !filepath.IsLocal(module) {
 				return "test working directory is outside the mounted source", "", 1
@@ -314,6 +320,25 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.ErrorContains(t, err, "no check with the requested operation ID")
 	baselinePage, err := cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{OpID: new(assignedBaseline.OpID)})
 	require.NoError(t, err)
+	assert.Contains(t, baselinePage.Text, "the original baseline failed")
+	assert.NotContains(t, baselinePage.Text, `"Action":"fail"`)
+	evidenceRequest := &genhighbay.GetBaselineTestFailuresPayload{OpID: assignedBaseline.OpID}
+	evidence, err := cp.GetBaselineTestFailures(user, evidenceRequest)
+	require.NoError(t, err)
+	assert.Equal(t, base, evidence.Commit)
+	assert.Equal(t, "complete", evidence.Capture)
+	require.Len(t, evidence.Failures, 1)
+	assert.Equal(t, "TestStartingBehavior", evidence.Failures[0].Test)
+	require.NotNil(t, evidence.Failures[0].OutputCursor)
+	anchored, err := cp.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{Cursor: evidence.Failures[0].OutputCursor})
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(anchored.Text, "the original baseline failed\n"))
+	sourceEvidence, err := cp.GetBaselineTestSource(user, &genhighbay.GetBaselineTestSourcePayload{
+		OpID: assignedBaseline.OpID, Package: evidence.Failures[0].Package, Test: evidence.Failures[0].Test,
+	})
+	require.NoError(t, err)
+	require.Len(t, sourceEvidence.Files, 1)
+	assert.Equal(t, startingTest, sourceEvidence.Files[0].Text)
 	const issue = "imports module package example.com/service"
 	assert.Contains(t, baselinePage.Text, serviceFile)
 	assert.Equal(t, 1, strings.Count(baselinePage.Text, issue))
@@ -589,6 +614,9 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NotNil(t, workspace.Adoption)
 	assert.Equal(t, "passed", workspace.Adoption.Baseline.State)
 	assert.Equal(t, merged.Candidate.CandidateCheck.OpID, workspace.Adoption.Baseline.OpID)
+	startingEvidence, err := cp.GetBaselineTestFailures(user, evidenceRequest)
+	require.NoError(t, err)
+	assert.Equal(t, evidence, startingEvidence)
 	require.NotNil(t, workspace.Migration)
 	assert.Equal(t, "restart", workspace.Migration.State)
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")

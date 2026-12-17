@@ -2591,10 +2591,91 @@ async function checkFirstManagedTurnRecovery(tab, input) {
   await setViewport(tab, 1440, 900);
 }
 
+// Verify the source drill-down uses the same pane and restores the exact log
+// and opener instead of reopening the check from the beginning.
+async function checkStartingTestSource(tab, input, { test, pkg, path, expected, line, mark, capture }) {
+  const button = `Array.from(document.querySelectorAll("[data-baseline-output] button"))
+    .find((b) => b.getAttribute("aria-label") === ${JSON.stringify(`View source for ${test} in ${pkg}`)})`;
+  if ((await until(tab, `Boolean(${button})`)).timed_out) {
+    throw new Error("The saved failure did not offer source");
+  }
+  const output = `document.querySelector('[data-baseline-output] .adoption-output-pre')`;
+  const body = `document.querySelector('[data-baseline-output] .dp-body')`;
+  const before = await evaluate(tab, `(() => {
+    const opener = ${button};
+    opener.focus({ preventScroll: true });
+    ${output}.scrollTop = 120;
+    ${body}.scrollTop = 60;
+    const before = { output: ${output}.textContent, inner: ${output}.scrollTop, outer: ${body}.scrollTop };
+    opener.click();
+    return before;
+  })()`);
+  const shown = await until(tab, `(() => {
+    const pane = document.querySelector('[data-baseline-output] .dp');
+    const source = pane?.querySelector('.baseline-source .source-code');
+    const marked = source?.querySelector('[data-line="${line}"][data-mark="${mark}"]');
+    return document.querySelectorAll('[data-baseline-output] [data-detail-pane]').length === 1 &&
+      source?.getAttribute("aria-label") === ${JSON.stringify(path)} &&
+      marked?.textContent.includes(${JSON.stringify(expected)}) &&
+      document.activeElement?.getAttribute("aria-label") === "Back to output";
+  })()`);
+  if (shown.timed_out) {
+    throw new Error("The pane did not show the expected starting source and marked line: " +
+      await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
+  }
+  await captureBriefScreens(tab, input.capture_directory, capture);
+  await setViewport(tab, 390, 844);
+  const shownCommit = await evaluate(tab, `(() => {
+    const commit = document.querySelector('.baseline-source .adoption-output-meta code');
+    if (!commit?.offsetWidth || !/^[a-f0-9]{7}$/.test(commit.textContent)) return false;
+    const bounds = commit.getBoundingClientRect();
+    return bounds.left >= 0 && bounds.right <= innerWidth && commit.title.startsWith(commit.textContent);
+  })()`);
+  if (!shownCommit) throw new Error("The phone source pane hid its checked commit");
+  const phoneActions = await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] .dp-head button'))
+    .filter((b) => b.offsetWidth > 0).map((b) => b.getAttribute("aria-label") || b.textContent.trim())`);
+  if (phoneActions.length !== 1 || phoneActions[0] !== "Back to output") {
+    throw new Error("The phone source pane did not give its only header action to returning to output");
+  }
+  if (mark === "both") {
+    await setViewport(tab, 320, 844, true);
+    const fits = await evaluate(tab, `(() => {
+      const marker = document.querySelector('.baseline-source-file .adoption-actions button');
+      if (!marker) return false;
+      const label = document.createRange();
+      label.selectNodeContents(marker);
+      const rows = new Set(Array.from(label.getClientRects(), (rect) => Math.round(rect.top)));
+      return rows.size === 1 && marker.getBoundingClientRect().right <= innerWidth;
+    })()`);
+    if (!fits) throw new Error("The combined source marker did not fit on one line at 320 px");
+  }
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  if (!await evaluate(tab, `document.activeElement?.getAttribute("aria-label") === "Back to output"`)) {
+    throw new Error("Back lost keyboard focus while the source stayed open across viewport changes");
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r",
+  }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
+  const returned = await until(tab, `Boolean(document.activeElement === (${button}) &&
+    ${output}.textContent === ${JSON.stringify(before.output)} &&
+    ${output}.scrollTop === ${before.inner} && ${body}.scrollTop === ${before.outer})`);
+  if (returned.timed_out) {
+    const actual = await evaluate(tab, `({
+      focus: document.activeElement?.getAttribute("aria-label"),
+      sourceOpen: document.querySelector(".baseline-source") !== null,
+      outputMatches: ${output}?.textContent === ${JSON.stringify(before.output)},
+      inner: ${output}?.scrollTop, outer: ${body}?.scrollTop,
+    })`);
+    throw new Error(`Back did not restore the original focus, output and reading position. ` +
+      `Expected scroll ${before.inner}/${before.outer}, saw ${JSON.stringify(actual)}`);
+  }
+}
+
 // runRepositoryAdoptionScenario drives Discover on an existing Go repository
-// with two main packages through Radix service selection, standalone baseline
-// failure + output inspection, scoped request submission, commit-change
-// re-start, automatic server-side Architect notification, and Architect read.
+// with two main packages through Radix service selection, baseline evidence,
+// scoped request submission, commit-change re-start, and Architect read.
 async function runRepositoryAdoptionScenario(dt, input, facts) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
@@ -2682,6 +2763,28 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   if (dialog.timed_out) {
     throw new Error("View test output pane did not show failure output: " +
       await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
+  }
+  const failureLink = `document.querySelector('[data-baseline-output] button[aria-label="Read output for TestOrdersBaseline in example.com/orders/cmd/worker"]')`;
+  if ((await until(tab, `Boolean(${failureLink})`)).timed_out) {
+    throw new Error("The starting check did not show its recorded failed test");
+  }
+  await evaluate(tab, `${failureLink}.click(), true`);
+  const log = `document.querySelector('[data-baseline-output] pre')?.textContent`;
+  if ((await until(tab, `${log}?.startsWith('--- FAIL: TestOrdersBaseline')`)).timed_out) {
+    throw new Error("The failed test did not open the original log at that test");
+  }
+  await checkStartingTestSource(tab, input, {
+    test: "TestOrdersBaseline", pkg: "example.com/orders/cmd/worker",
+    path: "cmd/worker/main_test.go", expected: 't.Fatal("starting failure")',
+    line: 4, mark: "reported_failure", capture: "adoption-test-source",
+  });
+  await captureBriefScreens(tab, input.capture_directory, "adoption-test-failure");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] .ui-button[data-variant="secondary"]'))
+    .find((b) => b.textContent.trim() === 'Read output from start')?.click(), true`);
+  if ((await until(tab, `${log}?.startsWith('Running Go tests')`)).timed_out) {
+    throw new Error("Reading from the start did not return to the full original log");
   }
   const outputOpened = true;
   const outputPressed = await evaluate(tab,
@@ -3060,6 +3163,25 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("Original test output pane did not open: " +
       await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
   }
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);
+
+  // After reload, the repair opens the baseline saved before both repair checks.
+  await reload(tab);
+  const startingOutput = `Array.from(document.querySelectorAll('.repair-card button'))
+    .find((b) => b.textContent.trim() === 'View starting test output')`;
+  if ((await until(tab, `Boolean(${startingOutput})`)).timed_out) {
+    throw new Error("The reopened repair lost its starting check");
+  }
+  await evaluate(tab, `(${startingOutput}).click(), true`);
+  if ((await until(tab, `Boolean(document.querySelector('[data-baseline-output] pre')?.textContent.includes('FAIL: TestTotal'))`)).timed_out) {
+    throw new Error("The repair did not reopen its starting check and saved log");
+  }
+  await checkStartingTestSource(tab, input, {
+    test: "TestTotal", pkg: "example.com/orders/internal/calc",
+    path: "internal/calc/calc_test.go", expected: 't.Fatal("wrong")',
+    line: 3, mark: "both", capture: "repair-starting-test-source",
+  });
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);
 

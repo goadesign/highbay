@@ -6947,6 +6947,147 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /workspace/adoption/baseline/{op_id}/failures:
+        get:
+            tags:
+                - highbay
+            summary: get_baseline_test_failures highbay
+            description: Read failed test names recorded by the baseline shown in Discover or the baseline pinned to the saved repair. A failure cursor opens retained output from that original operation. Old checks may have no named evidence. This read never runs tests.
+            operationId: highbay#get_baseline_test_failures
+            parameters:
+                - name: op_id
+                  in: path
+                  description: Operation ID from the selected baseline.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: cursor
+                  in: query
+                  description: Continuation returned by the previous page of this same baseline.
+                  required: false
+                  type: string
+                  maxLength: 128
+                  minLength: 1
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/BaselineTestFailurePage'
+                        required:
+                            - op_id
+                            - commit
+                            - capture
+                            - failures
+                "403":
+                    description: 'forbidden: Only the project owner may open starting-test evidence.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBaselineTestFailuresForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: Discover and the saved test repair do not address this baseline.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBaselineTestFailuresNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The continuation is invalid for this baseline.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBaselineTestFailuresUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/adoption/baseline/{op_id}/test-source:
+        get:
+            tags:
+                - highbay
+            summary: get_baseline_test_source highbay
+            description: Open the reported failure location and outer test declaration for one named failure from the original starting check. Only uniquely located text from the tested commit is returned. This read never starts tests or reads a working copy.
+            operationId: highbay#get_baseline_test_source
+            parameters:
+                - name: package
+                  in: query
+                  description: Exact Go package from an entry returned by get_baseline_test_failures.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: test
+                  in: query
+                  description: Exact failed test name from that entry, including any subtest.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: op_id
+                  in: path
+                  description: Operation ID from the selected starting check.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/BaselineTestSource'
+                        required:
+                            - commit
+                            - files
+                "403":
+                    description: 'forbidden: Only the project owner may open starting-test source.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBaselineTestSourceForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The starting check or the selected failure is no longer available.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBaselineTestSourceNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the checked commit.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetBaselineTestSourceUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /workspace/adoption/briefs:
         post:
             tags:
@@ -10206,6 +10347,190 @@ definitions:
             - commit
             - module_path
             - state
+    BaselineSourceLocation:
+        title: BaselineSourceLocation
+        type: object
+        properties:
+            kind:
+                type: string
+                description: How Highbay found this line for the selected test.
+                example: test_declaration
+                enum:
+                    - reported_failure
+                    - test_declaration
+                    - both
+            line:
+                type: integer
+                description: One-based physical line in the file returned with this location.
+                example: 7656943127914860796
+                format: int64
+                minimum: 1
+        description: One physical line in a file from the original check, showing the reported failure, the test declaration, or both when they share a line.
+        example:
+            kind: test_declaration
+            line: 7656943127914860796
+        required:
+            - line
+            - kind
+    BaselineTestFailure:
+        title: BaselineTestFailure
+        type: object
+        properties:
+            output_cursor:
+                type: string
+                description: Pass as cursor to read_check_output to start at this test's output. Absent when that output was not retained.
+                example: Harum autem consectetur non unde aut ullam.
+            package:
+                type: string
+                description: Go import path of the package that ran the test.
+                example: o
+                minLength: 1
+            test:
+                type: string
+                description: Full Go test name, including any subtest.
+                example: w
+                minLength: 1
+        description: One named failure Go reported while testing the baseline. An output cursor opens the retained output for this test in the original chronological check log.
+        example:
+            output_cursor: Harum autem consectetur non unde aut ullam.
+            package: o
+            test: w
+        required:
+            - package
+            - test
+    BaselineTestFailurePage:
+        title: BaselineTestFailurePage
+        type: object
+        properties:
+            capture:
+                type: string
+                description: Whether the named failure report is complete, partial, or unavailable for this check.
+                example: complete
+                enum:
+                    - complete
+                    - partial
+                    - unavailable
+            commit:
+                type: string
+                description: Commit from which the original check copied the selected module.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            failures:
+                type: array
+                items:
+                    $ref: '#/definitions/BaselineTestFailure'
+                description: Named failures recorded on this page. A package or setup failure may have no named failed tests.
+                example:
+                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                      package: o
+                      test: w
+                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                      package: o
+                      test: w
+                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                      package: o
+                      test: w
+                    - output_cursor: Harum autem consectetur non unde aut ullam.
+                      package: o
+                      test: w
+            next_cursor:
+                type: string
+                description: Continuation of this check's failure list, absent on its last page.
+                example: Facilis ab assumenda.
+            op_id:
+                type: string
+                description: Identifier of the original starting check.
+                example: In suscipit sed sunt.
+        description: One page of named failures from the selected baseline at its tested commit. A partial or unavailable report does not alter the check verdict.
+        example:
+            capture: complete
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            failures:
+                - output_cursor: Harum autem consectetur non unde aut ullam.
+                  package: o
+                  test: w
+                - output_cursor: Harum autem consectetur non unde aut ullam.
+                  package: o
+                  test: w
+                - output_cursor: Harum autem consectetur non unde aut ullam.
+                  package: o
+                  test: w
+                - output_cursor: Harum autem consectetur non unde aut ullam.
+                  package: o
+                  test: w
+            next_cursor: Facilis ab assumenda.
+            op_id: In suscipit sed sunt.
+        required:
+            - op_id
+            - commit
+            - capture
+            - failures
+    BaselineTestSource:
+        title: BaselineTestSource
+        type: object
+        properties:
+            commit:
+                type: string
+                description: The commit the starting check read.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            files:
+                type: array
+                items:
+                    $ref: '#/definitions/BaselineTestSourceFile'
+                description: Files in that commit with a supported location, starting with the reported failure when available.
+                example:
+                    - locations:
+                        - kind: test_declaration
+                          line: 7656943127914860796
+                      path: Et pariatur odit praesentium laboriosam.
+                      text: Iusto explicabo et et praesentium et cumque.
+                maxItems: 2
+        description: Source resolved for the selected failed test in the original baseline. An empty file list leaves the saved output as the evidence.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            files:
+                - locations:
+                    - kind: test_declaration
+                      line: 7656943127914860796
+                  path: Et pariatur odit praesentium laboriosam.
+                  text: Iusto explicabo et et praesentium et cumque.
+        required:
+            - commit
+            - files
+    BaselineTestSourceFile:
+        title: BaselineTestSourceFile
+        type: object
+        properties:
+            locations:
+                type: array
+                items:
+                    $ref: '#/definitions/BaselineSourceLocation'
+                description: Verified physical lines to mark in this file.
+                example:
+                    - kind: test_declaration
+                      line: 7656943127914860796
+                minItems: 1
+                maxItems: 2
+            path:
+                type: string
+                description: Path of the file relative to the module that the baseline checked.
+                example: Et pariatur odit praesentium laboriosam.
+            text:
+                type: string
+                description: Exact UTF-8 contents of the file at the tested commit.
+                example: Iusto explicabo et et praesentium et cumque.
+        description: Original committed source with the reported failure and test declaration lines that could be resolved in this file.
+        example:
+            locations:
+                - kind: test_declaration
+                  line: 7656943127914860796
+            path: Et pariatur odit praesentium laboriosam.
+            text: Iusto explicabo et et praesentium et cumque.
+        required:
+            - path
+            - text
+            - locations
     BegunChange:
         title: BegunChange
         type: object
@@ -26031,6 +26356,264 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetBaselineTestFailuresForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetBaselineTestFailuresNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetBaselineTestFailuresUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetBaselineTestSourceForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetBaselineTestSourceNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetBaselineTestSourceUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
             timeout: true
         required:
             - name

@@ -212,6 +212,14 @@ type Client struct {
 	// run_baseline_check endpoint.
 	RunBaselineCheckDoer goahttp.Doer
 
+	// GetBaselineTestFailures Doer is the HTTP client used to make requests to the
+	// get_baseline_test_failures endpoint.
+	GetBaselineTestFailuresDoer goahttp.Doer
+
+	// GetBaselineTestSource Doer is the HTTP client used to make requests to the
+	// get_baseline_test_source endpoint.
+	GetBaselineTestSourceDoer goahttp.Doer
+
 	// ListServiceImportFiles Doer is the HTTP client used to make requests to the
 	// list_service_import_files endpoint.
 	ListServiceImportFilesDoer goahttp.Doer
@@ -575,6 +583,8 @@ func NewClient(
 		MergeChangeDoer:                 doer,
 		ApproveAndMergeDoer:             doer,
 		RunBaselineCheckDoer:            doer,
+		GetBaselineTestFailuresDoer:     doer,
+		GetBaselineTestSourceDoer:       doer,
 		ListServiceImportFilesDoer:      doer,
 		GetServiceImportFileDoer:        doer,
 		GetWorkspaceDoer:                doer,
@@ -1748,6 +1758,54 @@ func (c *Client) RunBaselineCheck() goa.Endpoint {
 		resp, err := c.RunBaselineCheckDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "run_baseline_check", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetBaselineTestFailures returns an endpoint that makes HTTP requests to the
+// highbay service get_baseline_test_failures server.
+func (c *Client) GetBaselineTestFailures() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetBaselineTestFailuresRequest(c.encoder)
+		decodeResponse = DecodeGetBaselineTestFailuresResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetBaselineTestFailuresRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetBaselineTestFailuresDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_baseline_test_failures", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetBaselineTestSource returns an endpoint that makes HTTP requests to the
+// highbay service get_baseline_test_source server.
+func (c *Client) GetBaselineTestSource() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetBaselineTestSourceRequest(c.encoder)
+		decodeResponse = DecodeGetBaselineTestSourceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetBaselineTestSourceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetBaselineTestSourceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_baseline_test_source", err)
 		}
 		return decodeResponse(resp)
 	}

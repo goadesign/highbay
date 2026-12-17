@@ -1088,6 +1088,8 @@ all act for that owner.
 | [`get_change`](#get_change) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`submit_brief`](#submit_brief) | ✓ |  | | | | | HTTP |
 | [`run_baseline_check`](#run_baseline_check) | ✓ |  | | | | | HTTP |
+| [`get_baseline_test_failures`](#get_baseline_test_failures) | ✓ |  | | | | | HTTP |
+| [`get_baseline_test_source`](#get_baseline_test_source) | ✓ |  | | | | | HTTP |
 | [`list_service_import_files`](#list_service_import_files) | ✓ |  | | | | | HTTP |
 | [`get_service_import_file`](#get_service_import_file) | ✓ |  | | | | | HTTP |
 | [`start_test_repair`](#start_test_repair) | ✓ |  | | | | | HTTP |
@@ -1327,6 +1329,47 @@ be resolved first, `not_implemented` (`501`) when no check runner is configured,
 or `unavailable` (`503`) during shutdown.
 If setup fails because Docker cannot fetch a private module, see
 [Using a local Go module proxy](#local-go-proxy).
+
+#### `get_baseline_test_failures`
+
+`GET /workspace/adoption/baseline/{op_id}/failures`, the project owner.
+Pass the starting check's `op_id` from Discover or the saved repair. For
+another page, also pass the previous page's `next_cursor`. The server reads
+the failures Go reported during that original check. Each row names the
+package and the test, including any subtest. When the test's output was
+retained, pass its `output_cursor` as `cursor` to
+[`read_check_output`](#read_check_output) to open that part of the original
+chronological log.
+
+Checks that record this evidence save the text from Go's JSON output events.
+The log includes passing tests' output as well as failures and package
+summaries. Discover and the repair worker both read it with `read_check_output`.
+
+`capture` reports whether the named evidence is complete, partial, or
+unavailable. A package may fail to build without any named test failures.
+An older check can still have readable output even when it saved no names.
+Use its original check ID to read the whole available log. Reading the
+evidence never starts another check. An unknown check returns `not_found`,
+a caller outside the project owner session gets `forbidden`, and an invalid
+continuation returns `unprocessable`.
+
+#### `get_baseline_test_source`
+
+`GET /workspace/adoption/baseline/{op_id}/test-source?package=...&test=...`,
+the project owner. Pass the exact package and test from
+[`get_baseline_test_failures`](#get_baseline_test_failures). Highbay reads the
+commit from the repository and module selected when the starting check ran.
+It returns each file with the physical lines it can locate. For example, a
+test can report a failure in a helper and declare the test in a separate
+file. When both locations share a line, Highbay marks it once.
+
+The reported location comes from the Go test error's full path within the
+tested module. Highbay also looks for a unique declaration of the outer test
+among that package's committed test files. When a location is missing,
+ambiguous, or outside the checked source, it has no mark. A historical check
+that has no saved module location returns an empty file list. Its saved
+output remains available. An unknown check or failure returns `not_found`
+(`404`). An unreadable checked commit returns `unavailable` (`503`).
 
 #### `list_service_import_files`
 
@@ -4977,7 +5020,12 @@ newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief)
 commit. **Check baseline tests** uses [`run_baseline_check`](#run_baseline_check),
 **View check output** / **View baseline test output** / **View test output** /
 **View candidate test output** / **View original test output** read pages via
-[`read_check_output`](#read_check_output), **Have Highbay fix tests first**
+[`read_check_output`](#read_check_output). **View test output** on a failed
+baseline and **View starting test output** in its repair also use
+[`get_baseline_test_failures`](#get_baseline_test_failures) to list saved
+failures and open their retained output. **View source** uses
+[`get_baseline_test_source`](#get_baseline_test_source) to open the reported
+line and test declaration from the checked commit. **Have Highbay fix tests first**
 starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
 diff** reads commit-bound diff pages via
 [`get_test_repair_diff`](#get_test_repair_diff), and **Approve and merge fix** /
@@ -5103,8 +5151,8 @@ operating system version.
 | --- | --- |
 | Root test groups | Control-plane page, lifecycle, build and review groups, compiler and generated service tests, the full CLI test package, and the complementary package groups. For each package split across groups, one runner checks Go's test list to ensure every test, example and fuzz target has exactly one owner. The plain root group also checks formatting and structural ownership. |
 | Story and Incidents | Separate steps run all ordinary tests in `story`, `examples/incidents/eval` and `examples/incidents` with each module's own Go toolchain. |
-| Build profiles | Ordinary product linking, then build and full vet for `e2e`, `scaffold`, `herdr`, `browser` and `e2e,docker`. The combined Docker profile includes its container tests; `docker` alone adds none. |
-| Generated contracts | Regenerates the root and target-prompt Goa contracts and both Incidents modules, then checks for differences. |
+| Build profiles | Ordinary product linking, then build and full vet for `e2e`, `scaffold`, `herdr`, `browser` and `e2e,docker`. The combined Docker profile includes its container tests. The `docker` tag alone adds none. The same runner uses the compiled Highbay packages to regenerate both Incidents modules and check for differences. |
+| Generated contracts | Regenerates the root and target-prompt Goa contracts and rejects changed or untracked files. |
 | Generated page and npm launcher | Checks TypeScript and page freshness, tests the page against the committed API, and exercises the npm launcher. This job runs independently of Go setup and compiler archives. |
 
 [The root selector](../.github/scripts/test-root.sh) owns the complete Linux

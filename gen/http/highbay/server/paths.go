@@ -254,6 +254,16 @@ func RunBaselineCheckHighbayPath() string {
 	return "/workspace/adoption/baseline"
 }
 
+// GetBaselineTestFailuresHighbayPath returns the URL path to the highbay service get_baseline_test_failures HTTP endpoint.
+func GetBaselineTestFailuresHighbayPath(opID string) string {
+	return fmt.Sprintf("/workspace/adoption/baseline/%v/failures", opID)
+}
+
+// GetBaselineTestSourceHighbayPath returns the URL path to the highbay service get_baseline_test_source HTTP endpoint.
+func GetBaselineTestSourceHighbayPath(opID string) string {
+	return fmt.Sprintf("/workspace/adoption/baseline/%v/test-source", opID)
+}
+
 // ListServiceImportFilesHighbayPath returns the URL path to the highbay service list_service_import_files HTTP endpoint.
 func ListServiceImportFilesHighbayPath() string {
 	return "/workspace/adoption/service-imports/files"

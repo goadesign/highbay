@@ -19,6 +19,8 @@ type (
 		Package     string
 		Test        string
 		FailedBuild string
+		Output      *string
+		OutputType  string
 	}
 
 	// repairTestPackage tracks the package verdict and its failed test names.
@@ -46,8 +48,8 @@ type (
 )
 
 const (
-	// maxRepairTestEventLine bounds parser scratch independently of log retention.
-	maxRepairTestEventLine = 1 << 20
+	// maxGoTestEventLine bounds parser scratch independently of log retention.
+	maxGoTestEventLine = 1 << 20
 	// maxRepairTestNameBytes bounds names sent through the check helper result.
 	maxRepairTestNameBytes = 128 << 10
 )
@@ -63,7 +65,7 @@ func (events *repairTestEvents) Write(p []byte) (int, error) {
 		if i < 0 {
 			i = len(p)
 		}
-		if len(events.line)+i > maxRepairTestEventLine {
+		if len(events.line)+i > maxGoTestEventLine {
 			events.invalid = true
 			break
 		}

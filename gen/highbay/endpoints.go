@@ -64,6 +64,8 @@ type Endpoints struct {
 	MergeChange                 goa.Endpoint
 	ApproveAndMerge             goa.Endpoint
 	RunBaselineCheck            goa.Endpoint
+	GetBaselineTestFailures     goa.Endpoint
+	GetBaselineTestSource       goa.Endpoint
 	ListServiceImportFiles      goa.Endpoint
 	GetServiceImportFile        goa.Endpoint
 	GetWorkspace                goa.Endpoint
@@ -198,6 +200,8 @@ func NewEndpoints(s Service) *Endpoints {
 		MergeChange:                 NewMergeChangeEndpoint(s),
 		ApproveAndMerge:             NewApproveAndMergeEndpoint(s),
 		RunBaselineCheck:            NewRunBaselineCheckEndpoint(s),
+		GetBaselineTestFailures:     NewGetBaselineTestFailuresEndpoint(s),
+		GetBaselineTestSource:       NewGetBaselineTestSourceEndpoint(s),
 		ListServiceImportFiles:      NewListServiceImportFilesEndpoint(s),
 		GetServiceImportFile:        NewGetServiceImportFileEndpoint(s),
 		GetWorkspace:                NewGetWorkspaceEndpoint(s),
@@ -322,6 +326,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.MergeChange = m(e.MergeChange)
 	e.ApproveAndMerge = m(e.ApproveAndMerge)
 	e.RunBaselineCheck = m(e.RunBaselineCheck)
+	e.GetBaselineTestFailures = m(e.GetBaselineTestFailures)
+	e.GetBaselineTestSource = m(e.GetBaselineTestSource)
 	e.ListServiceImportFiles = m(e.ListServiceImportFiles)
 	e.GetServiceImportFile = m(e.GetServiceImportFile)
 	e.GetWorkspace = m(e.GetWorkspace)
@@ -819,6 +825,24 @@ func NewRunBaselineCheckEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RunBaselineCheckPayload)
 		return s.RunBaselineCheck(ctx, p)
+	}
+}
+
+// NewGetBaselineTestFailuresEndpoint returns an endpoint function that calls
+// the method "get_baseline_test_failures" of service "highbay".
+func NewGetBaselineTestFailuresEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetBaselineTestFailuresPayload)
+		return s.GetBaselineTestFailures(ctx, p)
+	}
+}
+
+// NewGetBaselineTestSourceEndpoint returns an endpoint function that calls the
+// method "get_baseline_test_source" of service "highbay".
+func NewGetBaselineTestSourceEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetBaselineTestSourcePayload)
+		return s.GetBaselineTestSource(ctx, p)
 	}
 }
 

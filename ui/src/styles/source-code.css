@@ -33,9 +33,14 @@
   user-select: none;
 }
 
-.source-code-line[data-mark="finding"] {
+.source-code-line:is([data-mark="finding"], [data-mark="reported_failure"], [data-mark="both"]) {
   background: var(--warning-soft);
   box-shadow: inset 3px 0 0 var(--warning);
+}
+
+.source-code-line[data-mark="test_declaration"] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .source-code:where(:has(> code > [data-mark="hunk"])) .source-code-line {

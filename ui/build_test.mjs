@@ -4323,6 +4323,54 @@ test("check-output paging sends only op_id on first page, only cursor on continu
   assert.equal(ctrl.state.evidence.output.nextCursor, undefined);
 });
 
+test("starting test source cancels when the check is replaced, but a repair can keep its original evidence", async () => {
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-adoption-controller.ts")],
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, { module, exports: module.exports, AbortController });
+  const { createAdoptionController } = module.exports;
+  const oldCheck = "a".repeat(32);
+  const newCheck = "b".repeat(32);
+  const failure = { package: "example.com/project", test: "TestBehavior" };
+  let sourceSignal;
+  let resolveSource;
+  const controller = createAdoptionController({
+    request: (op, payload, signal) => {
+      if (op === "get_baseline_test_source") {
+        assert.deepEqual({ ...payload }, { op_id: oldCheck, ...failure });
+        sourceSignal = signal;
+        return new Promise((resolve) => { resolveSource = resolve; });
+      }
+      if (op === "read_check_output") {
+        return Promise.resolve({ ok: true, result: { text: "saved output", captured_bytes: 12, dropped_bytes: 0 } });
+      }
+      assert.equal(op, "get_baseline_test_failures");
+      return Promise.resolve({ ok: true, result: { capture: "complete", failures: [failure] } });
+    },
+    refresh: async () => true,
+    render() {},
+    canAct: () => true,
+    announceStatus() {},
+    closeReference() {},
+  });
+  controller.openBaselineOutput(oldCheck, "Starting test output");
+  const source = controller.viewBaselineSource(failure);
+  controller.followStartingChecks(newCheck, oldCheck);
+  assert.equal(sourceSignal.aborted, false);
+  assert.equal(controller.state.evidence.output.source.state, "loading");
+
+  controller.followStartingChecks(newCheck, undefined);
+  assert.equal(sourceSignal.aborted, true);
+  resolveSource({ ok: true, result: { files: [] } });
+  await source;
+  assert.equal(controller.state.evidence, null);
+});
+
 test("diagram legend, compact mode, terminal top bar, and clickable auto-advancing design answers", () => {
   const entry = `
     export { DesignDiagram } from "./src/ui/design-diagram.tsx";
@@ -11537,10 +11585,8 @@ test("DetailPane places derive the desktop close control from the place and alwa
   const render = (props) => renderToStaticMarkup(
     React.createElement(DetailPane, props, React.createElement("p", null, "Body")));
 
-  // Every pane carries both names in the DOM; CSS keyed by data-place shows
-  // Back on desktop for rail/sheet and × for side/overlay, and the phone
-  // sheet bar always uses the Back name. No combination lets a host pass a
-  // place with a label and get the other control.
+  // A root view derives its close control from its place. A view with a
+  // parent in the same pane offers Back at desktop and phone widths.
   const rail = render({ place: "rail", title: "Your answers", returnTo: "Search the catalog", onClose: () => {} });
   assert.ok(rail.includes('data-place="rail"'), "rail pane declares its place");
   assert.ok(rail.includes("Back to Search the catalog"), "rail pane renders Back to {returnTo}");
@@ -11554,20 +11600,34 @@ test("DetailPane places derive the desktop close control from the place and alwa
     "side pane still carries returnTo for its phone-width back button");
   assert.ok(side.includes(">Expand<"), "Expand renders when onExpand is present");
 
+  const nested = render({
+    place: "side", title: "Starting test source", returnTo: "output",
+    onClose: () => {}, back: { onClick: () => {}, ref: React.createRef() },
+  });
+  assert.ok(nested.includes('aria-label="Back to output"'), "Back names the parent view");
+
   const sheet = render({ place: "sheet", title: "Your answers", returnTo: "Question 1 of 2", onClose: () => {} });
   assert.ok(sheet.includes('data-place="sheet"'), "sheet pane declares its place");
   assert.ok(sheet.includes('aria-label="Back to Question 1 of 2"'), "sheet back button is named from returnTo");
 
   const page = fs.readFileSync(path.join(dirname, "../internal/controlplane/views.html"), "utf8");
   const css = postcss.parse(page.match(/<style>([\s\S]*?)<\/style>/)[1]);
-  const hiddenBackAt = [];
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM(side + nested);
+  const backButtons = Array.from(dom.window.document.querySelectorAll(".dp-back"));
+  const hiddenBackAt = backButtons.map(() => []);
   css.walkRules((rule) => {
-    if (rule.selectors.some((selector) => /\.dp\[data-place=(?:"side"|side)\] \.dp-back$/.test(selector)) &&
-        rule.nodes.some((node) => node.type === "decl" && node.prop === "display" && node.value === "none")) {
-      hiddenBackAt.push(rule.parent.type === "atrule" && rule.parent.name === "media" ? rule.parent.params.replaceAll(" ", "") : "all widths");
+    if (!rule.nodes.some((node) => node.type === "decl" && node.prop === "display" && node.value === "none")) return;
+    for (const [index, button] of backButtons.entries()) {
+      if (rule.selectors.some((selector) => selector.endsWith(" .dp-back") && button.matches(selector))) {
+        hiddenBackAt[index].push(rule.parent.type === "atrule" && rule.parent.name === "media"
+          ? rule.parent.params.replaceAll(" ", "") : "all widths");
+      }
     }
   });
-  assert.deepEqual(hiddenBackAt, ["(width>600px)"], "the side pane hides Back only above the phone breakpoint");
+  assert.deepEqual(hiddenBackAt, [["(width>600px)"], []],
+    "the side pane always shows Back for a parent view and shows the root Back on a phone");
+  dom.window.close();
 
   // A rail pane starts at the stage body's top edge, not the app bar: it
   // measures its host column's resting top, and a pane hosted over the
