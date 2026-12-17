@@ -4,7 +4,9 @@ import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { Badge, Button, DetailPane, PillSwitch, Select, WorkspaceLink } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
 import type { WorkspaceAddress } from "../../domain/journey";
-import type { BaselineTestFailure, DependencyFloorBlock, WorkspaceAdoption, WorkspaceChange } from "../../types";
+import type {
+  BaselineTestFailure, DependencyFloorBlock, OutsideServiceDesignPackages, WorkspaceAdoption, WorkspaceChange,
+} from "../../types";
 import {
   adoptionReadinessBadge, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
   repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
@@ -440,50 +442,50 @@ export function ServiceChoiceSection({
 }
 
 interface StrategyChoiceSectionProps {
+  outsideServiceDesignPackages: OutsideServiceDesignPackages | undefined;
   value: AdoptionStrategy | undefined;
   disabled: boolean;
   embedded?: boolean;
   onChange: (next: AdoptionStrategy) => void;
 }
 
-// StrategyChoiceSection lets the owner choose between designing their request
-// while adopting an off-path Go module or migrating existing behavior to the
-// Golden Path first and holding the request until cleanup settles.
+// StrategyChoiceSection shows observed layout differences beside the choice
+// to design the request now or review a separate migration first.
 export function StrategyChoiceSection({
-  value, disabled, embedded = false, onChange,
+  outsideServiceDesignPackages, value, disabled, embedded = false, onChange,
 }: StrategyChoiceSectionProps) {
+  const choiceID = useId();
   const selected = resolveStrategySelection(value);
   return (
-    <div className="adoption-service" data-embedded={embedded || undefined} role="region" aria-label="Adoption approach">
+    <div className="adoption-service" data-embedded={embedded || undefined} role="group" aria-labelledby={choiceID}>
       <div className="adoption-service-head">
-        <strong>How should Highbay adopt this repository?</strong>
-        <p>
-          {selected === "migrate_first"
-            ? "Highbay keeps this request queued, migrates the existing behavior to the Golden Path first, and lets you review optional legacy cleanup before starting."
-            : "Highbay adapts this module onto the Golden Path while designing your request."}
-        </p>
+        <strong id={choiceID}>Where should Highbay start?</strong>
+        {outsideServiceDesignPackages === undefined ? null : (
+          <p>
+            {outsideServiceDesignPackages.count === 1
+              ? "Your Goa service design is in "
+              : `Highbay found Goa service designs in ${outsideServiceDesignPackages.count} folders outside the service layout, including `}
+            {outsideServiceDesignPackages.example_dir === "."
+              ? "the module root"
+              : <code>{outsideServiceDesignPackages.example_dir}/</code>}.
+            {" "}Highbay looks for each service design in <code>services/&lt;service&gt;/design/</code>.
+          </p>
+        )}
       </div>
-      <PillSwitch
-        label="Adoption approach"
-        options={[
-          {
-            key: "adopt_with_request",
-            label: "Adopt with my request",
-            selected: selected === "adopt_with_request",
-            onSelect: () => {
-              if (!disabled) onChange("adopt_with_request");
-            },
-          },
-          {
-            key: "migrate_first",
-            label: "Migrate first",
-            selected: selected === "migrate_first",
-            onSelect: () => {
-              if (!disabled) onChange("migrate_first");
-            },
-          },
-        ]}
-      />
+      <div className="adoption-strategy-options">
+        <Button variant="secondary" aria-pressed={selected === "adopt_with_request"} disabled={disabled}
+          aria-labelledby={`${choiceID}-design`} aria-describedby={`${choiceID}-design-effect`}
+          onClick={() => onChange("adopt_with_request")}>
+          <strong id={`${choiceID}-design`}>Design my change</strong>
+          <span id={`${choiceID}-design-effect`}>Review your feature and any repository changes it needs together.</span>
+        </Button>
+        <Button variant="secondary" aria-pressed={selected === "migrate_first"} disabled={disabled}
+          aria-labelledby={`${choiceID}-migration`} aria-describedby={`${choiceID}-migration-effect`}
+          onClick={() => onChange("migrate_first")}>
+          <strong id={`${choiceID}-migration`}>Plan a separate migration first</strong>
+          <span id={`${choiceID}-migration-effect`}>Review a migration that preserves existing behavior. Your request waits until it’s merged.</span>
+        </Button>
+      </div>
     </div>
   );
 }

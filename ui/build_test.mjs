@@ -2449,12 +2449,15 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(needsAdoptionStrategy({ repository: { class: "new", source: "working_tree", dirty: false, main_packages: [], findings: [] }, next_action: "write_request" }), false);
 
   const strategyHtml = renderToStaticMarkup(React.createElement(StrategyChoiceSection, {
+    outsideServiceDesignPackages: { count: 2, example_dir: "design" },
     value: "migrate_first",
     disabled: false,
     onChange: () => {},
   }));
-  assert.ok(strategyHtml.includes("Adopt with my request"));
-  assert.ok(strategyHtml.includes("Migrate first"));
+  assert.ok(strategyHtml.includes("Design my change"));
+  assert.ok(strategyHtml.includes("Plan a separate migration first"));
+  assert.match(strategyHtml, /2 folders outside the service layout, including <code>design\/<\/code>/);
+  assert.ok(strategyHtml.includes("Your request waits until it’s merged."));
 
   const migrateComposerHtml = renderToStaticMarkup(React.createElement(BriefComposer, {
     draft: { key: "k", words: "Add refund alerts", fileNames: [], attempted: false, strategy: "migrate_first" },
@@ -2892,7 +2895,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   };
   const prepare = renderToStaticMarkup(WorkspaceBriefStage(checkedCommit));
   assert.match(prepare, /your file and network access[\s\S]*>Start designing</);
-  assert.doesNotMatch(prepare, /Adopt with my request|send it to the Architect/);
+  assert.doesNotMatch(prepare, /Design my change|send it to the Architect/);
   const checking = {
     ...checkedCommit, brief: { ...checkedCommit.brief, action: "none" },
     workspaceAdoption: { ...checkedCommit.workspaceAdoption, next_action: "checking_service_imports" },
@@ -2915,7 +2918,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(retryMarkup, /refund.csv/);
   assert.match(retryMarkup, /your file and network access[\s\S]*>Retry boundary check<[\s\S]*>Check again</);
   assert.match(retryMarkup, />View baseline test output</);
-  assert.doesNotMatch(retryMarkup, />View check output<|Adopt with my request|Send to Architect/);
+  assert.doesNotMatch(retryMarkup, />View check output<|Design my change|Send to Architect/);
   retry.props.onStartSaved();
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "adopt_with_request"]);
 
@@ -3031,7 +3034,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(reviewHtml, /View all 2 exceptions/);
   assert.match(reviewHtml, /Fix imports first/);
   assert.match(reviewHtml, /Keep and start design/);
-  assert.doesNotMatch(reviewHtml, />Start designing<|>Start migration<|Adopt with my request/);
+  assert.doesNotMatch(reviewHtml, />Start designing<|>Start migration<|Adopt with my request|Design my change/);
   // A file no service owns leaves only Leave as is, names the file and says
   // what makes a migration possible.
   const unownedHtml = renderToStaticMarkup(WorkspaceBriefStage({
@@ -3074,7 +3077,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       ...pending, workspaceAdoption: kept.workspaceAdoption, brief: { ...pending.brief, delivery },
     }));
     assert.match(another, /Start designing/);
-    assert.doesNotMatch(another, /to run baseline checks|to check its baseline|Adopt with my request/);
+    assert.doesNotMatch(another, /to run baseline checks|to check its baseline|Design my change/);
   }
   kept.workspaceAdoption.repository.commit = cleanupCommitA;
   assert.doesNotMatch(renderToStaticMarkup(WorkspaceBriefStage(kept)), /boundary exceptions kept/);

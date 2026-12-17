@@ -3826,6 +3826,17 @@ type (
 		// Where the original request for this change lives.
 		Origin *OriginalBriefOrigin `json:"origin,omitempty"`
 	}
+	// OutsideServiceDesignPackagesTransport is the internal JSON transport type for OutsideServiceDesignPackagesTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	OutsideServiceDesignPackagesTransport struct {
+		// Number of package directories the inspection found.
+		Count *int `json:"count"`
+		// First directory in path order, relative to the Go module. A dot denotes the
+		// module root.
+		ExampleDir *string `json:"example_dir"`
+	}
 	// PersonQuestionAnswerTransport is the internal JSON transport type for PersonQuestionAnswerTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4345,6 +4356,9 @@ type (
 		MainPackages []string `json:"main_packages"`
 		// Observed findings that affect the next step, in inspection order.
 		Findings []*RepositoryFindingTransport `json:"findings"`
+		// Observed service design packages outside the service layout, when a complete
+		// inspection finds any.
+		OutsideServiceDesignPackages *OutsideServiceDesignPackagesTransport `json:"outside_service_design_packages,omitempty"`
 		// Selected versions that block design evaluation, when a committed Go module
 		// has them.
 		DependencyFloorBlock *DependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`

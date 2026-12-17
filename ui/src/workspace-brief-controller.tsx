@@ -306,6 +306,7 @@ export function createBriefController(host: BriefControllerHost) {
         )}
         strategySelector={showStrategyChoice ? (
           <StrategyChoiceSection
+            outsideServiceDesignPackages={adoption?.repository.outside_service_design_packages}
             value={state.draft.strategy}
             disabled={disabled || saving || state.draft.attempted}
             onChange={(strategy) => editDraft({ ...state.draft, strategy })}

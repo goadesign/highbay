@@ -101,10 +101,12 @@ observed repository class, module path, commit, and any readiness findings:
   first Build takes that module from the agreed revision. A Build keeps an existing
   Highbay test module. If another package already occupies `eval/`, move it
   and commit the change, or configure an evaluator before starting design.
-- **Adoption approach (`Adopt with my request` vs. `Migrate first`):** For an
+- **Adoption approach (`Design my change` vs. `Plan a separate migration first`):** For an
   existing Go module or custom-layout Goa repository outside the Golden Path,
   Discover lets you either adopt the module while designing your request or
-  choose **Migrate first** (**Start migration**). With **Migrate first**,
+  choose **Plan a separate migration first** (**Start migration**). If Highbay finds Goa service
+  definitions outside the service layout, Discover names an example folder
+  beside this choice. If you migrate separately,
   Highbay holds your feature request safely queued while the Architect frames a
   separate migration preserving existing behavior on the Golden Path
   (if a baseline test repair lands a newer passing commit on that branch before
