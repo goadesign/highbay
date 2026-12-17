@@ -143,7 +143,7 @@ export function BriefView({
     </p>
   ) : settledRepair?.state === "discarded" ? (
     <p className="stage-subtitle">Your request is saved.</p>
-  ) : architectWork ?? (showSavedStatus ? (
+  ) : settledRepair?.state === "merged" ? null : architectWork ?? (showSavedStatus ? (
     <p className="stage-subtitle">Your request is saved.</p>
   ) : heldByMigration ? null :
     <p className="stage-subtitle">{read ? "The Architect read this request."
