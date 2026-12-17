@@ -1806,6 +1806,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       module,
       exports: module.exports,
       URLSearchParams,
+      TextEncoder,
       document: { activeElement: null },
       HTMLElement: class {},
       require: (id) => {
@@ -1826,6 +1827,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const { createAdoptionController } = bundleModule("src/workspace-adoption-controller.ts");
   const { AdoptionPanel } = bundleModule("src/features/project/adoption-panel.tsx");
   const { TestRepairPanel, RepairDiffDialog } = bundleModule("src/features/project/test-repair-panel.tsx");
+  const { RepairFilePane } = bundleModule("src/features/project/repair-file-pane.tsx");
+  const { JSDOM } = uiRequire("jsdom");
 
   const repairID = "11111111111111111111111111111111";
   const baseCommit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -1955,6 +1958,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onDiscard: () => {},
     onConfirmChange: () => {},
     onOpenDiff: () => {},
+    onOpenFile: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
@@ -1969,10 +1973,10 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       candidate_check: { ...pureProdCandidate.candidate_check, state: "running" },
     },
   };
-  assert.match(renderRepair(checkingRepair), /Candidate tests are running/);
+  assert.match(renderRepair(checkingRepair), /Tests on commit \w+ are running/);
   const checkingUpdate = { ...checkingRepair, reason: { type: "dependency_floor", value: { modules: [] } } };
   const updateHtml = renderRepair(checkingUpdate);
-  assert.doesNotMatch(updateHtml, /Candidate tests|View candidate test output/);
+  assert.doesNotMatch(updateHtml, /Tests in the update|View update test output/);
   assert.match(updateHtml, /checks the design and generated files before running the tests/);
   assert.match(updateHtml, /go\.mod/);
 
@@ -1987,28 +1991,28 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     },
   });
   assert.match(proofHtml, /Design check passed/);
-  assert.match(proofHtml, /Candidate tests passed/);
-  assert.match(proofHtml, /View candidate test output/);
+  assert.match(proofHtml, /Tests in the fix passed/);
+  assert.match(proofHtml, /View update test output/);
   assert.match(proofHtml, /The original tests from commit \w+ are running/);
 
   // TestRepairPanel keeps Original tests, Changed tests and fixtures, and
   // Module dependencies changed distinct, labels build failures clearly, and
   // gates Approve on explicit confirmation bound to the exact candidate commit.
   const unconfirmedHtml = renderRepair(readyRepair);
-  assert.ok(unconfirmedHtml.includes("Candidate tests"));
-  assert.ok(unconfirmedHtml.includes("Original tests"));
+  assert.ok(unconfirmedHtml.includes("Tests in the fix"));
+  assert.ok(unconfirmedHtml.includes("Original tests against the fix"));
   assert.ok(unconfirmedHtml.includes("Changed tests and fixtures"));
   assert.ok(unconfirmedHtml.includes("Module dependencies changed"));
   assert.ok(unconfirmedHtml.includes("Changed production files"));
-  assert.ok(unconfirmedHtml.includes("does not build against the fix"));
+  assert.ok(unconfirmedHtml.includes("could not build against the fix"));
   assert.ok(unconfirmedHtml.includes("TestDiscount"));
-  assert.ok(unconfirmedHtml.includes("View candidate test output"));
+  assert.ok(unconfirmedHtml.includes("View fix test output"));
   assert.ok(unconfirmedHtml.includes("View original test output"));
   assert.ok(unconfirmedHtml.includes("View diff"));
   assertAppearsBefore(
     unconfirmedHtml,
     "View diff",
-    "Candidate tests",
+    "Tests in the fix",
     "View diff must appear immediately after the review status, before the evidence blocks",
   );
   assertAppearsBefore(
@@ -2019,6 +2023,17 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   );
   assert.match(unconfirmedHtml, /<button[^>]*disabled=""[^>]*>Approve and merge fix<\/button>/,
     "Approve must stay disabled until the owner checks deliberate confirmation");
+
+  const groupedReview = JSDOM.fragment(renderRepair({
+    ...readyRepair,
+    candidate: { ...editedTestsCandidate, changed_files: [
+      ...editedTestsCandidate.changed_files,
+      { path: "internal/orders/discount.go", change: "added", category: "production" },
+    ] },
+  }));
+  assert.equal(groupedReview.querySelector(".repair-file-directory").textContent, "internal/orders/");
+  assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/price.go"]').textContent, "price.go");
+  assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/discount.go"]').textContent, "discount.go");
 
   const confirmedHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
     repair: readyRepair,
@@ -2158,19 +2173,19 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assertAppearsBefore(
     unavailableHtml,
     unavailableReason,
-    "Candidate tests",
+    "Tests in the fix",
     "the specific unavailable-approval reason must appear with the status before the evidence blocks",
   );
   assertAppearsBefore(
     unavailableHtml,
     "View diff",
-    "Candidate tests",
+    "Tests in the fix",
     "View diff must appear before retained evidence when approval is unavailable",
   );
   assertAppearsBefore(
     unavailableHtml,
     "Discard repair",
-    "Candidate tests",
+    "Tests in the fix",
     "Discard repair must appear alongside View diff before retained evidence when Approve is unavailable",
   );
 
@@ -2199,19 +2214,19 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assertAppearsBefore(
     interruptedWithCandidateHtml,
     "Resume repair",
-    "Candidate tests",
+    "Tests in the fix",
     "Resume repair must appear alongside the interrupted status before retained evidence",
   );
   assertAppearsBefore(
     interruptedWithCandidateHtml,
     "View diff",
-    "Candidate tests",
+    "Tests in the fix",
     "View diff must appear alongside Resume repair before retained evidence",
   );
   assertAppearsBefore(
     interruptedWithCandidateHtml,
     "Discard repair",
-    "Candidate tests",
+    "Tests in the fix",
     "Discard repair must appear alongside Resume repair before retained evidence",
   );
 
@@ -2364,6 +2379,56 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.ok(staleDiffHtml.includes("This saved diff is out of date"));
   assert.equal(staleDiffHtml.includes("diff page 1"), false);
   assert.equal(staleDiffHtml.includes("Load more diff"), false);
+
+  // The selected file opens against the checked commit. The latest review or
+  // selection may invalidate an in-flight split-file read.
+  const selectedFile = { repair_id: repairID, candidate_commit: candCommitA, path: "internal/orders/price.go" };
+  const secondFile = { ...selectedFile, path: "internal/orders/price_test.go" };
+  const repairFileReads = [];
+  const files = createAdoptionController({
+    closeReference: () => {},
+    request: (op, payload) => new Promise((resolve) => repairFileReads.push({ op, payload, resolve })),
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    announceStatus: () => {},
+  });
+  const firstRead = files.openRepairFile(selectedFile);
+  assert.equal(repairFileReads[0].op, "get_test_repair_file");
+  assert.deepEqual(repairFileReads[0].payload, selectedFile);
+  const secondRead = files.openRepairFile(secondFile);
+  repairFileReads[1].resolve({ ok: false, status: 409, message: "Open the current checked candidate." });
+  await secondRead;
+  const patch = "@@ -1 +1 @@\n-\treturn old()\n+\treturn new()";
+  const comparison = {
+    ...selectedFile, base_commit: baseCommit, change: "modified", category: "production",
+    before_kind: "regular", after_kind: "regular", content: { type: "patch", value: patch },
+  };
+  repairFileReads[0].resolve({ ok: true, result: comparison });
+  await firstRead;
+  assert.equal(files.state.evidence.file.selected, secondFile);
+  assert.equal(files.state.evidence.file.status, "stale");
+
+  const currentRead = files.openRepairFile(selectedFile);
+  repairFileReads[2].resolve({ ok: true, result: comparison });
+  await currentRead;
+  const paneMarkup = (file) => renderToStaticMarkup(React.createElement(RepairFilePane, {
+    file, disabled: false, onClose: () => {}, onReopen: () => {}, onOpenSavedDiff: () => {},
+  }));
+  const pane = JSDOM.fragment(paneMarkup(files.state.evidence.file));
+  assert.equal(pane.querySelector("pre code").textContent, patch);
+  assert.deepEqual(Array.from(pane.querySelectorAll("[data-mark]"), (line) => line.dataset.mark),
+    ["hunk", "removed", "added"]);
+  assert.match(paneMarkup({ selected: selectedFile, status: "ready", comparison: {
+    ...comparison, content: { type: "omitted", value: "too_large" },
+  } }), /This file is too large to compare here\..*Open saved diff/);
+
+  files.reconcileRepairReview({ ...readyRepair, candidate: { ...editedTestsCandidate, commit: candCommitB } });
+  const staleFileMarkup = paneMarkup(files.state.evidence.file);
+  assert.match(staleFileMarkup, /Reopen current review/);
+  assert.doesNotMatch(staleFileMarkup, /Open saved diff|return new/);
+  await files.reopenRepairReview();
+  assert.equal(files.state.evidence, null);
 
   // Discover links to the Test repair terminal only when the worker needs attention.
   assert.equal(unconfirmedHtml.includes("Open Test repair terminal"), false,

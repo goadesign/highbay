@@ -161,6 +161,7 @@ export function WorkspaceAdoptionCards({
           onDiscard={(repairID) => void adoption.discardTestRepair(repairID)}
           onConfirmChange={adoption.setRepairConfirmed}
           onOpenDiff={adoption.openRepairDiff}
+          onOpenFile={adoption.openRepairFile}
           onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
           onRefresh={onRefresh}
         />
@@ -343,7 +344,7 @@ export function WorkspaceBriefStage({
       migration={migrationForBrief}
       adoptionPanel={adoptionPanel}
       originalRepairEvidence={testRepair !== undefined && originalProof !== undefined && originalProofDiverged(originalProof) ? (
-        <RepairCheckCard heading="Original tests" kind="original" check={originalProof} baseCommit={testRepair.base_commit}
+        <RepairCheckCard heading="Original tests against the fix" kind="original" check={originalProof} commit={testRepair.base_commit}
           outputButtonLabel="View original test output" outputTitle="Original test output"
           disabled={disabled || disconnected} onOpenOutput={adoption.openOutput} />
       ) : undefined}

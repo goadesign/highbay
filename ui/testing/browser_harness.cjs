@@ -2898,12 +2898,14 @@ async function runTestRepairScenario(dt, input, facts) {
     if (!card) return false;
     const text = card.textContent || "";
     return text.includes('Ready to review') &&
-      text.includes('Candidate tests') &&
-      text.includes('Original tests') &&
+      text.includes('Tests in the fix') &&
+      text.includes('Original tests against the fix') &&
       text.includes('Changed tests and fixtures') &&
       text.includes('Module dependencies changed') &&
       text.includes('Changed production files') &&
-      text.includes('does not build against the fix') &&
+      card.querySelector('.repair-file-directory')?.textContent === 'internal/calc/' &&
+      /The original tests from commit [a-f0-9]+ could not build against the fix[.]/.test(text) &&
+      !text.includes('test package(s)') &&
       text.includes('TestOriginalContract');
   })()`);
   if (reviewShown.timed_out) {
@@ -2911,19 +2913,92 @@ async function runTestRepairScenario(dt, input, facts) {
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
   const targetBranch = await evaluate(tab, "document.querySelector('.repair-card .adoption-meta span:first-child code').textContent");
+  const repairFinished = await until(tab,
+    `!document.querySelector('#highbay-activity-toggle')?.textContent.includes('Starting')`);
+  if (repairFinished.timed_out) throw new Error("The repair terminal still shows Starting after submitting its checked result.");
 
-  // Inspect candidate test output sheet.
+  // Inspect the output from running the tests in the fix.
   await evaluate(tab,
-    `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'View candidate test output')?.click(), true`);
+    `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'View fix test output')?.click(), true`);
   const candOutput = await until(tab,
-    `Boolean(document.querySelector('[data-baseline-output] .dp')?.textContent.includes('Candidate test output') &&
+    `Boolean(document.querySelector('[data-baseline-output] .dp')?.textContent.includes('Test output for the fix') &&
       document.querySelector('[data-baseline-output] .dp')?.textContent.includes('example.com/orders/internal/calc'))`);
   if (candOutput.timed_out) {
-    throw new Error("Candidate test output pane did not open: " +
+    throw new Error("Fix test output pane did not open: " +
       await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
   }
+  // A file replaces the open output pane and returns focus to its path when closed.
+  const changedFile = '.repair-file-row button[aria-label="Open internal/calc/calc.go"]';
+  const openChangedFile = `(() => {
+    const row = document.querySelector(${JSON.stringify(changedFile)});
+    if (!row) throw new Error('The repair did not offer its changed production file.');
+    row.focus();
+    row.click();
+  })()`;
+  await evaluate(tab, openChangedFile);
+  const fileOpened = await until(tab, `(() => {
+    const pane = document.querySelector('.dp');
+    const code = pane?.querySelector('pre.source-code code');
+    return document.querySelectorAll('.dp').length === 1 &&
+      !document.querySelector('[data-baseline-output] .dp') &&
+      pane?.querySelector('h2')?.textContent === 'internal/calc/calc.go' &&
+      document.activeElement === pane.querySelector('h2') &&
+      code?.querySelector('[data-mark="removed"]')?.textContent.includes('-func Total(a, b int) int { return a - b }') &&
+      code?.querySelector('[data-mark="added"]')?.textContent.includes('+func Total(a, b int) int { return a + b }') &&
+      !code?.textContent.includes('calc_test.go') &&
+      !code?.textContent.includes('snapshot.bin');
+  })()`);
+  if (fileOpened.timed_out) {
+    throw new Error("Repair detail did not replace output with the selected patch: " +
+      await evaluate(tab, "document.querySelector('.dp')?.innerText"));
+  }
+  await captureBriefScreens(tab, input.capture_directory, "repair-file-comparison");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  const closeFile = `!document.querySelector('.dp') && document.activeElement?.matches(${JSON.stringify(changedFile)})`;
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
-  await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);
+  const rowFocused = await until(tab, closeFile);
+  if (rowFocused.timed_out) throw new Error("Escape did not return focus to the selected file.");
+
+  await setViewport(tab, 390, 844, true);
+  await evaluate(tab, openChangedFile);
+  const phonePane = await until(tab, `document.querySelector('.dp pre.source-code')?.textContent.includes('+func Total')`);
+  if (phonePane.timed_out) throw new Error("The selected file did not reopen on a phone.");
+  await evaluate(tab, `document.querySelector('.dp button[aria-label="Back to repair review"]').click()`);
+  const phoneRowFocused = await until(tab, closeFile);
+  if (phoneRowFocused.timed_out) throw new Error("Back did not return focus to the selected file on a phone.");
+  await setViewport(tab, 1440, 900);
+
+  // A file without text keeps its path visible and opens the same saved diff.
+  const binaryFile = '.repair-file-row button[aria-label="Open internal/calc/snapshot.bin"]';
+  await evaluate(tab, `(() => {
+    const opener = document.querySelector(${JSON.stringify(binaryFile)});
+    opener.focus();
+    opener.click();
+  })()`);
+  const omittedFile = await until(tab,
+    `document.querySelector('.dp h2')?.textContent === 'internal/calc/snapshot.bin' &&
+      document.querySelector('.dp')?.textContent.includes('no text that Highbay can show here')`);
+  if (omittedFile.timed_out) throw new Error("The binary repair file did not explain why its text was unavailable.");
+  await captureBriefScreens(tab, input.capture_directory, "repair-file-without-text");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  await evaluate(tab, `(() => {
+    const opener = Array.from(document.querySelectorAll('.dp button')).find((button) => button.textContent === 'Open saved diff');
+    opener.focus();
+    opener.click();
+  })()`);
+  const fileFallback = await until(tab, `document.querySelector('.dp h2')?.textContent === 'internal/calc/snapshot.bin' &&
+    document.querySelector('#workspace-repair-diff[open]')?.textContent.includes('internal/calc/snapshot.bin')`);
+  if (fileFallback.timed_out) throw new Error("Opening the saved diff from the binary file did not open the same repair patch.");
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  const fallbackClosed = await until(tab, `!document.querySelector('#workspace-repair-diff[open]') &&
+    document.activeElement?.closest('.dp') && document.activeElement.textContent === 'Open saved diff'`);
+  if (fallbackClosed.timed_out) throw new Error("Escape did not return from the saved diff to the binary file.");
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  const binaryRowFocused = await until(tab, `!document.querySelector('.dp') &&
+    document.activeElement?.matches(${JSON.stringify(binaryFile)})`);
+  if (binaryRowFocused.timed_out) throw new Error("Closing the binary file did not restore focus to its row.");
 
   // Inspect original test output sheet.
   await evaluate(tab,

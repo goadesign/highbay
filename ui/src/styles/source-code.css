@@ -38,6 +38,25 @@
   box-shadow: inset 3px 0 0 var(--warning);
 }
 
+.source-code:where(:has(> code > [data-mark="hunk"])) .source-code-line {
+  border-inline-start: 3px solid transparent;
+}
+
+.source-code-line[data-mark="added"] {
+  background: var(--success-soft);
+  border-inline-start-color: var(--success);
+}
+
+.source-code-line[data-mark="removed"] {
+  background: var(--danger-soft);
+  border-inline-start-color: var(--danger);
+}
+
+.source-code-line[data-mark="hunk"] {
+  background: var(--accent-soft);
+  border-inline-start-color: var(--accent);
+}
+
 .source-code [data-token="comment"] { color: var(--source-gutter); }
 .source-code [data-token="keyword"] { color: var(--source-keyword); }
 .source-code [data-token="string"] { color: var(--source-string); }

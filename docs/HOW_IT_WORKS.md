@@ -152,14 +152,15 @@ observed repository class, module path, commit, and any readiness findings:
   module's tests never run that module's tests. When the repair worker
   checks a candidate commit, Highbay runs the candidate's own tests and then
   runs the starting commit's unmodified tests and fixtures against the candidate
-  production code. Discover shows the diff, both test results, and any changed
-  tests, fixtures, or module manifests separately so you can review and approve
-  a fast-forward merge onto your local branch (requiring explicit confirmation
-  whenever tests or fixtures changed or original tests did not pass). After
-  merging, Discover returns to your saved request. It keeps the original test
-  output accessible if those tests did not pass against the fix. Select
-  **Start designing** when the request is ready. Discarding the repair removes
-  its separate working copy and keeps the request saved.
+  production code. Discover shows both test results and lists changed files
+  by category. Select a file path to compare that file with the starting commit
+  beside the review, or select **View diff** to read the full saved patch.
+  Approve the fix to fast-forward your local branch. Confirm that you reviewed
+  the changes whenever tests or fixtures changed or original tests did not pass.
+  Discover returns to your saved request and keeps the original test output
+  available if those tests did not pass against the fix. Start the saved design
+  or migration from there. Discarding the repair removes its separate working
+  copy and keeps the request saved on your current branch.
   If a repair check stops during testing, Discover shows the package failures
   Go confirmed and keeps the saved output. Approval stays unavailable until
   both checks finish.

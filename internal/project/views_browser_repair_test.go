@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/verify/candidate"
 )
@@ -123,11 +124,12 @@ func checkTestRepairInBrowser(t *testing.T) {
 	// The project observes a fresh launch until the repair program reports its status.
 	terminalCore.now = time.Now
 	terminalCore.mu.Unlock()
-	installWorkerSubmitRepairRoute(t, vp, func(folder string) error {
+	installWorkerSubmitRepairRoute(t, vp, terminalCore, func(folder string) error {
 		// Edit production code, test, fixture, and manifest inside the isolated worktree.
 		edits := map[string]string{
 			"internal/calc/calc.go":            "package calc\nfunc Total(a, b int) int { return a + b }\n",
 			"internal/calc/calc_test.go":       "package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"sum mismatch\") } }\n",
+			"internal/calc/snapshot.bin":       "fixture\x00data",
 			"internal/calc/testdata/case.json": "{\"expected\":5,\"checked\":true}\n",
 			"go.mod":                           "module example.com/orders\n\n// repaired\ngo 1.27\n",
 		}
@@ -204,6 +206,7 @@ rl.once("line", (line) => {
       repair: {
         OpID: spec.op_id,
         State: "build_failed",
+        Message: "1 test package(s) could not build.",
         FailedPackages: [{ Package: "example.com/orders/internal/calc", FailedTests: ["TestOriginalContract"] }],
         BuildFailedPackages: ["example.com/orders/internal/legacy"],
       },
@@ -224,9 +227,11 @@ rl.once("line", (line) => {
 // installWorkerSubmitRepairRoute routes POST /__test/worker-submit-repair to
 // the real repair worker credential: it reads the worker assignment, applies
 // the check's edits inside the isolated worktree, commits them, asks the
-// server to check the candidate, and answers with the candidate commit. The
-// route exists only in browser checks; production handlers never see it.
-func installWorkerSubmitRepairRoute(t *testing.T, vp *viewsProject, applyEdits func(folder string) error) {
+// server to check the candidate, reports that the terminal is done, and
+// answers with the candidate commit. The route exists only in browser checks.
+func installWorkerSubmitRepairRoute(
+	t *testing.T, vp *viewsProject, terminalCore *fakeCore, applyEdits func(folder string) error,
+) {
 	t.Helper()
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -317,6 +322,15 @@ func installWorkerSubmitRepairRoute(t *testing.T, vp *viewsProject, applyEdits f
 				http.Error(w, "check failed: "+string(checkBody), http.StatusInternalServerError)
 				return
 			}
+			terminals, err := vp.server.Load().listWorkerTerminals(r.Context(), terminalCore,
+				teamRole{Role: string(controlplane.CallerTestRepair), Handle: handle})
+			if err != nil || len(terminals) != 1 {
+				http.Error(w, "expected one managed repair terminal", http.StatusConflict)
+				return
+			}
+			terminal := terminals[0]
+			terminal.Status, terminal.Reported = &hc.Status{State: "done"}, true
+			terminalCore.change(terminal, hc.StatusChanged{Status: terminal.Status, Reported: true})
 			w.Header().Set("Content-Type", "application/json")
 			if err := json.NewEncoder(w).Encode(map[string]string{"candidate_commit": candidateCommit}); err != nil {
 				t.Errorf("encode candidate commit: %v", err)

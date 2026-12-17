@@ -312,7 +312,7 @@ func (c *ControlPlane) applyTestRepair(
 		BaselineTarget: target,
 		Baseline: &genhighbay.BaselineCheck{
 			OpID: repair.Candidate.CandidateCheck.OpID, Commit: commit, ModulePath: target.Module, State: "passed",
-			Message: new("The selected Go module passed the candidate tests during repair."),
+			Message: new("Tests passed in the selected Go module on the repair commit."),
 		},
 	})
 	c.mu.Unlock()
