@@ -5190,8 +5190,11 @@ profile and archive key before sharing compiled inputs across image builds.
 Each job summary reports module and build archive hits separately. Missing
 inputs, dependency/toolchain/template/image changes, expiry or eviction can
 cause a cold or partial restore; those durations are reported separately.
-Cache restoration never skips a check. Both pull-request Linux checks and
-full suites use `-count=1`, while retaining Go's compiled-package cache.
+Every scheduled check runs even when an archive restores successfully. Both
+pull-request Linux checks and full suites use `-count=1` and keep a local Go
+compiler cache for the job. During warm runs, the Linux Goa contract checks
+and Pulse Redis checks restore the module archive when available and compile
+their Go packages on the runner.
 
 Race instrumentation follows
 [the production concurrency owners](../.github/race-packages.txt).
