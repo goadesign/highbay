@@ -268,7 +268,7 @@ function CopyTechnicalDetails({ result }: { result: VerificationReviewResult }) 
   const copyTechnicalDetails = async () => {
     const lines = [
       `Check: ${result.run_id}`,
-      `Candidate commit: ${result.candidate_commit}`,
+      `Build commit: ${result.candidate_commit}`,
       `${result.test_source.source === "written_tests" ? "Tests commit" : "Evaluator commit"}: ${result.test_source.source === "written_tests" ? result.test_source.commit : result.suite_commit}`,
     ];
     if (completed !== undefined) {
