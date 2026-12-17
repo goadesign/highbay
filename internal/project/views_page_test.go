@@ -662,7 +662,7 @@ func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighb
 				Assignment:      "nothing_owed",
 			},
 		},
-		SavedChoices:     map[string]*genhighbay.RoleAgentChoice{},
+		SavedChoices:     map[string]*genhighbay.SavedAgentChoice{},
 		DismissedNotices: []string{},
 	}
 	overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{

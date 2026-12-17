@@ -782,6 +782,8 @@ type RoleStatusResponseBody struct {
 
 // RoleAgentChoiceResponseBody is used to define fields on response body types.
 type RoleAgentChoiceResponseBody struct {
+	// Whether to enable this client's advertised unattended permission mode.
+	Yolo bool `form:"yolo" json:"yolo" xml:"yolo"`
 	// Installed coding-agent client family.
 	Client string `form:"client" json:"client" xml:"client"`
 	// Installed executable selected from list_team_agent_options.
@@ -790,8 +792,6 @@ type RoleAgentChoiceResponseBody struct {
 	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
 	// Optional client-supported reasoning effort.
 	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
-	// Whether to enable this client's advertised unattended permission mode.
-	Yolo bool `form:"yolo" json:"yolo" xml:"yolo"`
 }
 
 // ManagedAgentLaunchResponseBody is used to define fields on response body

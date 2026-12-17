@@ -3715,6 +3715,19 @@ func EncodeSetTeamAgentChoiceError(encoder func(context.Context, http.ResponseWr
 			return encodeError(ctx, w, v)
 		}
 		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSetTeamAgentChoiceConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -7497,6 +7510,139 @@ func EncodeGetTestRepairDiffError(encoder func(context.Context, http.ResponseWri
 				body = formatter(ctx, res)
 			} else {
 				body = NewGetTestRepairDiffForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetTestRepairFileResponse returns an encoder for responses returned by
+// the highbay get_test_repair_file endpoint.
+func EncodeGetTestRepairFileResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.RepairFileComparison)
+		enc := encoder(ctx, w)
+		body := NewGetTestRepairFileResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetTestRepairFileRequest returns a decoder for requests sent to the
+// highbay get_test_repair_file endpoint.
+func DecodeGetTestRepairFileRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetTestRepairFilePayload, error) {
+	return func(r *http.Request) (*highbay.GetTestRepairFilePayload, error) {
+		var payload *highbay.GetTestRepairFilePayload
+		var (
+			repairID        string
+			candidateCommit string
+			path            string
+			err             error
+
+			params = mux.Vars(r)
+		)
+		repairID = params["repair_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("repair_id", repairID, "^[0-9a-f]{32}$"))
+		qp := r.URL.Query()
+		candidateCommit = qp.Get("candidate_commit")
+		if candidateCommit == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("candidate_commit", candidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		path = qp.Get("path")
+		if path == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("path", "query string"))
+		}
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetTestRepairFilePayload(repairID, candidateCommit, path)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetTestRepairFileError returns an encoder for errors returned by the
+// get_test_repair_file highbay endpoint.
+func EncodeGetTestRepairFileError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairFileNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairFileConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairFileUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairFileUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetTestRepairFileForbiddenResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
@@ -14610,11 +14756,11 @@ func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleS
 // *highbay.RoleAgentChoice.
 func marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(v *highbay.RoleAgentChoice) *RoleAgentChoiceResponseBody {
 	res := &RoleAgentChoiceResponseBody{
+		Yolo:     v.Yolo,
 		Client:   v.Client,
 		Program:  v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     v.Yolo,
 	}
 
 	return res
@@ -14784,16 +14930,31 @@ func marshalHighbayNoRecipientToNoRecipientResponseBody(v *highbay.NoRecipient) 
 	return res
 }
 
+// marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody builds a value
+// of type *SavedAgentChoiceResponseBody from a value of type
+// *highbay.SavedAgentChoice.
+func marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(v *highbay.SavedAgentChoice) *SavedAgentChoiceResponseBody {
+	res := &SavedAgentChoiceResponseBody{
+		Yolo:     v.Yolo,
+		Client:   v.Client,
+		Program:  v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
+	}
+
+	return res
+}
+
 // unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice builds a value
 // of type *highbay.RoleAgentChoice from a value of type
 // *RoleAgentChoiceRequestBody.
 func unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(v *RoleAgentChoiceRequestBody) *highbay.RoleAgentChoice {
 	res := &highbay.RoleAgentChoice{
+		Yolo:     *v.Yolo,
 		Client:   *v.Client,
 		Program:  *v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     *v.Yolo,
 	}
 
 	return res
@@ -14893,6 +15054,19 @@ func marshalHighbayProjectTeamRoleToProjectTeamRoleResponseBody(v *highbay.Proje
 		Handle:      v.Handle,
 		HasTerminal: v.HasTerminal,
 		Running:     v.Running,
+	}
+
+	return res
+}
+
+// unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel builds a value of
+// type *highbay.RoleAgentModel from a value of type *RoleAgentModelRequestBody.
+func unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(v *RoleAgentModelRequestBody) *highbay.RoleAgentModel {
+	res := &highbay.RoleAgentModel{
+		Client:   *v.Client,
+		Program:  *v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
 	}
 
 	return res
@@ -15189,14 +15363,14 @@ func marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(v *highbay.TeamSnapsho
 		res.RecentMessages = []*TeamMessageResponseBody{}
 	}
 	if v.SavedChoices != nil {
-		res.SavedChoices = make(map[string]*RoleAgentChoiceResponseBody, len(v.SavedChoices))
+		res.SavedChoices = make(map[string]*SavedAgentChoiceResponseBody, len(v.SavedChoices))
 		for key, val := range v.SavedChoices {
 			tk := key
 			if val == nil {
 				res.SavedChoices[tk] = nil
 				continue
 			}
-			res.SavedChoices[tk] = marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(val)
+			res.SavedChoices[tk] = marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(val)
 		}
 	}
 	if v.DismissedNotices != nil {
@@ -16782,6 +16956,9 @@ func marshalHighbayRepositoryInspectionToRepositoryInspectionResponseBody(v *hig
 	} else {
 		res.Findings = []*RepositoryFindingResponseBody{}
 	}
+	if v.OutsideServiceDesignPackages != nil {
+		res.OutsideServiceDesignPackages = marshalHighbayOutsideServiceDesignPackagesToOutsideServiceDesignPackagesResponseBody(v.OutsideServiceDesignPackages)
+	}
 	if v.DependencyFloorBlock != nil {
 		res.DependencyFloorBlock = marshalHighbayDependencyFloorBlockToDependencyFloorBlockResponseBody(v.DependencyFloorBlock)
 	}
@@ -16798,6 +16975,18 @@ func marshalHighbayRepositoryFindingToRepositoryFindingResponseBody(v *highbay.R
 		Severity: v.Severity,
 		Title:    v.Title,
 		Detail:   v.Detail,
+	}
+
+	return res
+}
+
+// marshalHighbayOutsideServiceDesignPackagesToOutsideServiceDesignPackagesResponseBody
+// builds a value of type *OutsideServiceDesignPackagesResponseBody from a
+// value of type *highbay.OutsideServiceDesignPackages.
+func marshalHighbayOutsideServiceDesignPackagesToOutsideServiceDesignPackagesResponseBody(v *highbay.OutsideServiceDesignPackages) *OutsideServiceDesignPackagesResponseBody {
+	res := &OutsideServiceDesignPackagesResponseBody{
+		Count:      v.Count,
+		ExampleDir: v.ExampleDir,
 	}
 
 	return res
@@ -18764,14 +18953,14 @@ func unmarshalBuildAgreementRequestBodyToHighbayBuildAgreement(v *BuildAgreement
 func unmarshalActiveBuildStateNoOpenBuildRequestBodyToHighbayActiveBuildStateNoOpenBuild(v *ActiveBuildStateNoOpenBuildRequestBody) *highbay.ActiveBuildStateBranchNoOpenBuild {
 	res := &highbay.ActiveBuildStateBranchNoOpenBuild{}
 	if v.Choices != nil {
-		res.Choices = make(map[string]*highbay.RoleAgentChoice, len(v.Choices))
+		res.Choices = make(map[string]*highbay.RoleAgentModel, len(v.Choices))
 		for key, val := range v.Choices {
 			tk := key
 			if val == nil {
 				res.Choices[tk] = nil
 				continue
 			}
-			res.Choices[tk] = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(val)
+			res.Choices[tk] = unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(val)
 		}
 	}
 

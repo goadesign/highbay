@@ -129,6 +129,11 @@ happening, whether they need to do anything, and what they can do if they want t
    multi-paragraph messages (>450 chars, word-safe wrapping with zero mid-word
    chops), multi-item queues, and Day-2 states in `uxplayer`.
 10. **One primary action per view,** placed next to the content that justifies it.
+    Use the shared secondary button for standalone actions such as Attach files
+    and Dismiss in the merge confirmation. Keep the label and outline visible
+    before hover or focus, including on a phone. Keep Dismiss quiet in the inline
+    design update notice beside Undo and links to changed content. Use links
+    for destinations and disclosures for expandable content.
 11. **Same kind, same place, same look** across Discover, Design, Build, and
     Validate for status, decisions, and agent activity.
 12. **The person's words, no internal plumbing.** No revision hashes, IDs, raw
@@ -248,5 +253,8 @@ To review the real UI interactively without LLMs or Docker, run:
 
 Run the build to enforce these boundaries and regenerate the embedded page.
 For a journey change, check the rendered widescreen, desktop, and phone layouts
-in both themes. Use the tagged browser test for focus, navigation, and session
-recovery.
+in both themes. Inspect each final screen at reading size before hovering.
+Check which actions are recognizable, how real values read in headings, and
+whether source and its heading are legible together. Repeat in sibling views
+that compose the same controls or content. Then use the tagged browser test to
+check focus, navigation, and session recovery.

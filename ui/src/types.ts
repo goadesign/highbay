@@ -16,7 +16,7 @@ export interface AcceptanceExample {
 
 export interface AddToBuildRequestBody {
   agreements: BuildAgreement[];
-  base: ({ "choices"?: Record<string, RoleAgentChoice>; "kind": "no_open_build" } | { "kind": "current_target"; "target_id": string });
+  base: ({ "choices"?: Record<string, RoleAgentModel>; "kind": "no_open_build" } | { "kind": "current_target"; "target_id": string });
 }
 
 export interface AgentBuildReportSubject {
@@ -678,6 +678,11 @@ export interface OpenDesignDocumentRequestBody {
   request_revision: string;
 }
 
+export interface OutsideServiceDesignPackages {
+  count: number;
+  example_dir: string;
+}
+
 export interface PersonQuestionRequest {
   asked_at: string;
   handle: string;
@@ -839,6 +844,18 @@ export interface RepairFileChange {
   path: string;
 }
 
+export interface RepairFileComparison {
+  after_kind: "absent" | "regular" | "executable" | "symlink" | "submodule";
+  base_commit: string;
+  before_kind: "absent" | "regular" | "executable" | "symlink" | "submodule";
+  candidate_commit: string;
+  category: "production" | "test" | "manifest";
+  change: "added" | "modified" | "deleted";
+  content: ({ "type": "patch"; "value": string } | { "type": "omitted"; "value": "metadata_only" | "non_text" | "too_large" | "timed_out" });
+  path: string;
+  repair_id: string;
+}
+
 export interface ReportedAgentActivity {
   last_report: AgentReport;
 }
@@ -864,6 +881,7 @@ export interface RepositoryInspection {
   findings: RepositoryFinding[];
   main_packages: string[];
   module_path?: string;
+  outside_service_design_packages?: OutsideServiceDesignPackages;
   source: "committed_tree" | "working_tree";
 }
 
@@ -928,6 +946,13 @@ export interface RoleAgentChoice {
   yolo: boolean;
 }
 
+export interface RoleAgentModel {
+  client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
+  model?: string;
+  program: string;
+  thinking?: string;
+}
+
 export interface RunBaselineCheckRequestBody {
   commit: string;
 }
@@ -941,6 +966,14 @@ export interface SaveDiagramLayoutPayload {
 export interface SaveDiagramLayoutResult {
   baseline_layout_dirty: boolean;
   layout_json: string;
+}
+
+export interface SavedAgentChoice {
+  client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
+  model?: string;
+  program: string;
+  thinking?: string;
+  yolo?: boolean;
 }
 
 export interface SendTeamMessagePayload {
@@ -1028,7 +1061,8 @@ export interface SetParallelBuilderLimitRequestBody {
 }
 
 export interface SetTeamAgentChoiceRequestBody {
-  choice: RoleAgentChoice;
+  choice: RoleAgentModel;
+  unattended?: boolean;
 }
 
 export type SeveralRecipients = Record<string, never>;
@@ -1058,12 +1092,12 @@ export interface SkepticRecheck {
 }
 
 export interface StartRepositoryBriefRequestBody {
-  architect_choice?: RoleAgentChoice;
+  architect_choice?: RoleAgentModel;
   attachments: TeamMessageAttachment[];
   brief: string;
   commit: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
-  skeptic_choice?: RoleAgentChoice;
+  skeptic_choice?: RoleAgentModel;
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
   submission_key: string;
 }
@@ -1556,10 +1590,10 @@ export interface StudioWireResponse {
 }
 
 export interface SubmitBriefRequestBody {
-  architect_choice?: RoleAgentChoice;
+  architect_choice?: RoleAgentModel;
   attachments: TeamMessageAttachment[];
   brief: string;
-  skeptic_choice?: RoleAgentChoice;
+  skeptic_choice?: RoleAgentModel;
   submission_key: string;
 }
 
@@ -1663,7 +1697,7 @@ export interface TeamSnapshot {
   max_parallel_builders: number;
   recent_messages: TeamMessage[];
   roles: TeamRoleState[];
-  saved_choices: Record<string, RoleAgentChoice>;
+  saved_choices: Record<string, SavedAgentChoice>;
   team: string;
 }
 
@@ -2117,6 +2151,12 @@ export interface GetTestRepairDiffRequest {
   "repair_id": string;
 }
 
+export interface GetTestRepairFileRequest {
+  "candidate_commit": string;
+  "path": string;
+  "repair_id": string;
+}
+
 export interface WaitForChangesRequest {
   "since": string;
 }
@@ -2317,6 +2357,7 @@ export interface Operations {
   approve_test_repair: { request: ApproveTestRepairRequest; result: TestRepair; failure: ServerError };
   discard_test_repair: { request: DiscardTestRepairRequest; result: TestRepair; failure: ServerError };
   get_test_repair_diff: { request: GetTestRepairDiffRequest; result: RepairDiffPage; failure: ServerError };
+  get_test_repair_file: { request: GetTestRepairFileRequest; result: RepairFileComparison; failure: ServerError };
   wait_for_changes: { request: WaitForChangesRequest; result: ChangeListVersion; failure: ServerError };
   submit_brief: { request: SubmitBriefRequest; result: SubmittedBrief; failure: ServerError };
   recover_brief_submission: { request: RecoverBriefSubmissionRequest; result: BriefSubmissionRecord; failure: ServerError };
@@ -2507,6 +2548,14 @@ function encodeGetTestRepairDiff(request: GetTestRepairDiffRequest): EncodedRequ
   }
   const search = query.toString();
   return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/diff" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetTestRepairFile(request: GetTestRepairFileRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("candidate_commit", String(request.candidate_commit));
+  query.set("path", String(request.path));
+  const search = query.toString();
+  return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/file" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeWaitForChanges(request: WaitForChangesRequest): EncodedRequest {
@@ -2883,6 +2932,10 @@ function decodeGetTestRepairDiffFailure(_status: number, value: unknown): value 
   return isServerError(value);
 }
 
+function decodeGetTestRepairFileFailure(_status: number, value: unknown): value is Operations["get_test_repair_file"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeWaitForChangesFailure(_status: number, value: unknown): value is Operations["wait_for_changes"]["failure"] {
   return isServerError(value);
 }
@@ -3149,6 +3202,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   approve_test_repair: { method: "POST", success: 200, encode: encodeApproveTestRepair, decode: isTestRepair, decodeFailure: decodeApproveTestRepairFailure },
   discard_test_repair: { method: "POST", success: 200, encode: encodeDiscardTestRepair, decode: isTestRepair, decodeFailure: decodeDiscardTestRepairFailure },
   get_test_repair_diff: { method: "GET", success: 200, encode: encodeGetTestRepairDiff, decode: isRepairDiffPage, decodeFailure: decodeGetTestRepairDiffFailure },
+  get_test_repair_file: { method: "GET", success: 200, encode: encodeGetTestRepairFile, decode: isRepairFileComparison, decodeFailure: decodeGetTestRepairFileFailure },
   wait_for_changes: { method: "GET", success: 200, encode: encodeWaitForChanges, decode: isChangeListVersion, decodeFailure: decodeWaitForChangesFailure },
   submit_brief: { method: "POST", success: 201, encode: encodeSubmitBrief, decode: isSubmittedBrief, decodeFailure: decodeSubmitBriefFailure },
   recover_brief_submission: { method: "GET", success: 200, encode: encodeRecoverBriefSubmission, decode: isBriefSubmissionRecord, decodeFailure: decodeRecoverBriefSubmissionFailure },
@@ -3284,7 +3338,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "choices": {
                 "type": "object",
                 "additionalProperties": {
-                  "$ref": "#/$defs/RoleAgentChoice"
+                  "$ref": "#/$defs/RoleAgentModel"
                 }
               },
               "kind": {
@@ -7584,6 +7638,23 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "OutsideServiceDesignPackages": {
+    "type": "object",
+    "required": [
+      "count",
+      "example_dir"
+    ],
+    "properties": {
+      "count": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "example_dir": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "PersonQuestionRequest": {
     "type": "object",
     "required": [
@@ -8320,6 +8391,120 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RepairFileComparison": {
+    "type": "object",
+    "required": [
+      "repair_id",
+      "base_commit",
+      "candidate_commit",
+      "before_kind",
+      "after_kind",
+      "content",
+      "path",
+      "change",
+      "category"
+    ],
+    "properties": {
+      "after_kind": {
+        "type": "string",
+        "enum": [
+          "absent",
+          "regular",
+          "executable",
+          "symlink",
+          "submodule"
+        ]
+      },
+      "base_commit": {
+        "type": "string"
+      },
+      "before_kind": {
+        "type": "string",
+        "enum": [
+          "absent",
+          "regular",
+          "executable",
+          "symlink",
+          "submodule"
+        ]
+      },
+      "candidate_commit": {
+        "type": "string"
+      },
+      "category": {
+        "type": "string",
+        "enum": [
+          "production",
+          "test",
+          "manifest"
+        ]
+      },
+      "change": {
+        "type": "string",
+        "enum": [
+          "added",
+          "modified",
+          "deleted"
+        ]
+      },
+      "content": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "patch"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omitted"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "metadata_only",
+                  "non_text",
+                  "too_large",
+                  "timed_out"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "path": {
+        "type": "string"
+      },
+      "repair_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ReportedAgentActivity": {
     "type": "object",
     "required": [
@@ -8452,6 +8637,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "module_path": {
         "type": "string"
+      },
+      "outside_service_design_packages": {
+        "$ref": "#/$defs/OutsideServiceDesignPackages"
       },
       "source": {
         "type": "string",
@@ -8673,9 +8861,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "RoleAgentChoice": {
     "type": "object",
     "required": [
+      "yolo",
       "client",
-      "program",
-      "yolo"
+      "program"
     ],
     "properties": {
       "client": {
@@ -8699,6 +8887,35 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "yolo": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RoleAgentModel": {
+    "type": "object",
+    "required": [
+      "client",
+      "program"
+    ],
+    "properties": {
+      "client": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "cursor",
+          "opencode"
+        ]
+      },
+      "model": {
+        "type": "string"
+      },
+      "program": {
+        "type": "string"
+      },
+      "thinking": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -8746,6 +8963,38 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "layout_json": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "SavedAgentChoice": {
+    "type": "object",
+    "required": [
+      "client",
+      "program"
+    ],
+    "properties": {
+      "client": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "cursor",
+          "opencode"
+        ]
+      },
+      "model": {
+        "type": "string"
+      },
+      "program": {
+        "type": "string"
+      },
+      "thinking": {
+        "type": "string"
+      },
+      "yolo": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -9353,7 +9602,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
+      },
+      "unattended": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -9467,7 +9719,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "architect_choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
       },
       "attachments": {
         "type": "array",
@@ -9525,7 +9777,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         ]
       },
       "skeptic_choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
       },
       "strategy": {
         "type": "string",
@@ -11861,7 +12113,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "architect_choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
       },
       "attachments": {
         "type": "array",
@@ -11873,7 +12125,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "skeptic_choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
       },
       "submission_key": {
         "type": "string",
@@ -12417,7 +12669,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "saved_choices": {
         "type": "object",
         "additionalProperties": {
-          "$ref": "#/$defs/RoleAgentChoice"
+          "$ref": "#/$defs/SavedAgentChoice"
         }
       },
       "team": {
@@ -15544,6 +15796,11 @@ export function isModelConnection(value: unknown): value is ModelConnection {
 // isRepairDiffPage validates a parsed answer against the generated RepairDiffPage schema.
 export function isRepairDiffPage(value: unknown): value is RepairDiffPage {
   return matchesSchema(value, { $ref: "#/$defs/RepairDiffPage" });
+}
+
+// isRepairFileComparison validates a parsed answer against the generated RepairFileComparison schema.
+export function isRepairFileComparison(value: unknown): value is RepairFileComparison {
+  return matchesSchema(value, { $ref: "#/$defs/RepairFileComparison" });
 }
 
 // isRepositoryMigration validates a parsed answer against the generated RepositoryMigration schema.

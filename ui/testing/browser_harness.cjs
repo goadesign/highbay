@@ -1942,7 +1942,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   for (const theme of ["light", "dark"]) {
     await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
     const contrast = await evaluate(tab, `(() => {
-      const style = getComputedStyle(document.querySelector(".brief-submit button"));
+      const style = getComputedStyle(document.querySelector('.brief-submit button[type="submit"]'));
       const luminance = (rgb) => rgb.match(/\\d+/g).map((byte, index) => {
         const channel = Number(byte) / 255;
         const linear = channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
@@ -1951,8 +1951,9 @@ async function runFirstBriefScenario(dt, input, facts) {
       const values = [luminance(style.color), luminance(style.backgroundColor)];
       return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
     })()`);
-    if (contrast < 4.5) throw new Error("The disabled brief action had low contrast in " + theme + " mode: " + contrast);
+    if (!(contrast >= 4.5)) throw new Error("The disabled brief action had low contrast in " + theme + " mode: " + contrast);
   }
+  await checkAttachmentButtonAtRest(tab, "[data-brief-form]");
   for (const [width, height] of BRIEF_VIEWPORTS) {
     await setViewport(tab, width, height, width <= 390);
     const fits = await evaluate(tab, `(() => {
@@ -1972,11 +1973,11 @@ async function runFirstBriefScenario(dt, input, facts) {
     button.textContent.trim() === "Design agents")`;
   if ((await until(tab, designAgentsButton + " != null")).timed_out) throw new Error("Design agent settings were not available");
   await evaluate(tab, `(${designAgentsButton}).focus(), (${designAgentsButton}).click(), true`);
-  if ((await until(tab, `document.querySelector('[role=dialog][aria-label="Design agents"] input[type=checkbox]') !== null`)).timed_out) {
-    throw new Error("Design agent settings did not show the permission choice");
-  }
-  if ((await until(tab, `document.querySelector(".model-launch")?.textContent.includes("Permission settings need a check")`)).timed_out) {
-    throw new Error("A saved permission choice must explain its pending check");
+  const designAgentsMenu = `document.querySelector('[role=dialog][aria-label="Design agents"]')`;
+  if ((await until(tab, `(${designAgentsMenu}) !== null`)).timed_out) throw new Error("Design agent settings did not open");
+  if (await evaluate(tab, `!!(${designAgentsMenu})?.querySelector('.model-permissions') ||
+    /Permission (prompts|settings)/.test(document.querySelector('.model-launch')?.textContent ?? '')`)) {
+    throw new Error("Discover showed permission settings outside Models");
   }
   await captureBriefScreens(tab, input.capture_directory, "brief-design-agents");
   await evaluate(tab, `(${designAgentsButton}).click(), true`);
@@ -1984,16 +1985,12 @@ async function runFirstBriefScenario(dt, input, facts) {
     document.activeElement === (${designAgentsButton})`)).timed_out) {
     throw new Error("Design agent settings did not close and retain focus on their button");
   }
-  const launchPermissions = `document.querySelector('[role=dialog][aria-label="Design agents"] input[type=checkbox]')`;
   await evaluate(tab, `(${designAgentsButton}).click(), true`);
-  await until(tab, `${launchPermissions} !== null`);
-  const initialPermissions = await evaluate(tab, `${launchPermissions}.checked`);
-  await evaluate(tab, `${launchPermissions}.click(), true`);
   const launchModels = `Array.from(document.querySelectorAll('[aria-label="Design agents"] button'))
     .find((button) => button.textContent.trim() === "Models")`;
   if ((await until(tab, launchModels + " != null")).timed_out) throw new Error("Design agent settings did not link to Models");
   await evaluate(tab, `(${launchModels}).focus(), (${launchModels}).click(), true`);
-  const modelsFocused = `document.querySelector('#highbay-agents-models[open]')?.contains(document.activeElement) && !(${launchPermissions})`;
+  const modelsFocused = `document.querySelector('#highbay-agents-models[open]')?.contains(document.activeElement) && !(${designAgentsMenu})`;
   if ((await until(tab, modelsFocused)).timed_out) {
     throw new Error("The Models shortcut did not close launch settings and focus the Models dialog");
   }
@@ -2005,8 +2002,12 @@ async function runFirstBriefScenario(dt, input, facts) {
     .find(button => button.textContent.trim() === "Refresh installed")`;
   const hasCodex = `${architectChoice}?.textContent.includes("Codex")`;
   const unchecked = `${modelsPanel}?.textContent.includes("Couldn’t check launch options for Codex.")`;
+  const architectPermissions = `${modelsPanel}?.querySelector('[aria-label="Architect: Skip permission prompts"]')`;
   if ((await until(tab, `(${hasCodex}) && (${unchecked}) && !(${startArchitect})?.disabled && !!(${startArchitect})`)).timed_out) {
     throw new Error("Models must keep Codex selected and explain the unavailable options");
+  }
+  if (!(await evaluate(tab, `(${architectPermissions})?.checked === true`))) {
+    throw new Error("Models hid the saved choice when its launch options could not be read");
   }
   await evaluate(tab, `(${startArchitect}).click(), true`);
   const retryMessage = `${modelsPanel}?.querySelector('[role="alert"]')?.textContent
@@ -2038,9 +2039,6 @@ async function runFirstBriefScenario(dt, input, facts) {
     throw new Error("Closing Models did not return to the launch settings trigger");
   }
   await evaluate(tab, `(${designAgentsButton}).click(), true`);
-  if ((await until(tab, `${launchPermissions}?.checked === ${!initialPermissions}`)).timed_out) {
-    throw new Error("Opening Models discarded the unsent launch settings");
-  }
   const briefArchitect = `document.querySelector('[role=dialog][aria-label="Design agents"] .model-control-row[aria-label="Architect"] .model-picker')`;
   const inherited = await until(tab, `${briefArchitect}?.textContent.includes("Claude Code")`);
   await captureBriefScreens(tab, input.capture_directory, "brief-saved-architect");
@@ -2048,6 +2046,29 @@ async function runFirstBriefScenario(dt, input, facts) {
   await evaluate(tab, `(${launchModels}).focus(), (${launchModels}).click(), true`);
   if ((await until(tab, modelsFocused)).timed_out) throw new Error("Models did not reopen");
   await saveArchitectChoice("Codex");
+  const savesPermissions = (request) => request.method === "PUT" && request.url.endsWith("/team/roles/guide/choice");
+  for (const skip of [false, true, false]) {
+    const count = tab.requests.filter(savesPermissions).length;
+    if ((await until(tab, `(${architectPermissions})?.disabled === false && (${architectPermissions})?.checked === ${!skip}`)).timed_out) {
+      throw new Error("The Architect’s permission preference was unavailable");
+    }
+    if (skip && !(await evaluate(tab, `(() => {
+      const checkbox = (${architectPermissions});
+      const effect = document.getElementById(checkbox?.getAttribute("aria-describedby"));
+      return effect?.getBoundingClientRect().height > 0 &&
+        effect.textContent.includes("runs commands without Codex sandboxing");
+    })()`))) {
+      throw new Error("Models did not disclose the effect of enabling Codex permissions before the edit");
+    }
+    await evaluate(tab, `(${architectPermissions}).click(), true`);
+    if (!await settle(tab, savesPermissions, count + 1) || tab.requests.filter(savesPermissions).at(-1).status !== 204) {
+      throw new Error("Models did not save the Architect’s permission preference");
+    }
+    if ((await until(tab, `(${architectPermissions})?.checked === ${skip}`)).timed_out) {
+      throw new Error("Models did not reflect the saved permission preference");
+    }
+    await captureBriefScreens(tab, input.capture_directory, `models-permission-${skip ? "on" : "off"}`);
+  }
   await evaluate(tab, closeModels);
   if ((await until(tab, `document.activeElement === (${designAgentsButton})`)).timed_out) {
     throw new Error("Closing Models after restoring the Architect did not return focus");
@@ -2056,61 +2077,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   if ((await until(tab, `${briefArchitect}?.textContent.includes("Codex")`)).timed_out) {
     throw new Error("Design agents did not show the restored Architect choice");
   }
-  // The permission summary states only what Highbay itself will do. With the
-  // launch options checked, it is absent while skipping is off (each agent's
-  // own settings decide the rest) and reads ...skipped while skipping is on.
-  const permissionSummaryOf = `document.querySelector(".model-launch")?.textContent ?? ""`;
-  const captureLaunchPermissions = async (name) => {
-    // Captures are local evidence only; in CI (no capture directory) this is
-    // a no-op so the scenario pays no viewport or theme switching for them.
-    if (!input.capture_directory) return;
-    const priorTheme = await evaluate(tab, "matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'");
-    await captureBriefScreens(tab, input.capture_directory, name);
-    await setViewport(tab, 390, 844, true);
-    for (const theme of ["light", "dark"]) {
-      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
-      await captureScreenshot(tab, input.capture_directory + "/" + name + "-phone390-" + theme + ".png");
-    }
-    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: priorTheme }] }, tab.sessionId);
-    await setViewport(tab, 1440, 900);
-  };
-  if (await evaluate(tab, `${launchPermissions}.checked`)) {
-    await evaluate(tab, `${launchPermissions}.click(), true`);
-    await until(tab, `!(${launchPermissions}.checked)`);
-  }
-  await captureLaunchPermissions("launch-permissions-skip-off");
-  await evaluate(tab, `${launchPermissions}.click(), true`);
-  if ((await until(tab, `${launchPermissions}.checked`)).timed_out) {
-    throw new Error("The permission choice did not turn skipping on");
-  }
-  await captureLaunchPermissions("launch-permissions-skip-on");
-  await evaluate(tab, `${launchPermissions}.click(), true`);
-  if ((await until(tab, `!(${launchPermissions}.checked)`)).timed_out) {
-    throw new Error("The permission choice did not turn skipping off");
-  }
-  const summaryWhenNotSkipping = await evaluate(tab, permissionSummaryOf);
-  if (summaryWhenNotSkipping.includes("Permission prompts") || summaryWhenNotSkipping.includes("Permission settings")) {
-    throw new Error("With skipping off and options checked, no permission summary may show; saw: " + summaryWhenNotSkipping);
-  }
-  // Only one of the two design agents in this fixture supports skipping, so
-  // the skipping summary is the "Some..." variant.
-  await evaluate(tab, `${launchPermissions}.click(), true`);
-  if ((await until(tab, `${launchPermissions}.checked`)).timed_out) {
-    throw new Error("The permission choice did not turn skipping back on");
-  }
-  const summaryWhenSkipping = await evaluate(tab, permissionSummaryOf);
-  if (!summaryWhenSkipping.includes("Some permission prompts skipped")) {
-    throw new Error("With skipping on and options checked, the summary must read Some permission prompts skipped; saw: " + summaryWhenSkipping);
-  }
-  await evaluate(tab, `${launchPermissions}.click(), true`);
-  if ((await until(tab, `!(${launchPermissions}.checked)`)).timed_out) {
-    throw new Error("The permission choice did not turn skipping off again");
-  }
-  if ((await evaluate(tab, `${launchPermissions}.checked`)) !== !initialPermissions) {
-    await evaluate(tab, `${launchPermissions}.click(), true`);
-    await until(tab, `${launchPermissions}.checked === ${!initialPermissions}`);
-  }
-  await evaluate(tab, `${launchPermissions}.click(), (${designAgentsButton}).click(), true`);
+  await evaluate(tab, `(${designAgentsButton}).click(), true`);
   await evaluate(tab, `(() => {
     const agents = document.getElementById("highbay-agents-toggle");
     agents.focus();
@@ -2123,6 +2090,10 @@ async function runFirstBriefScenario(dt, input, facts) {
   await until(tab, launchModels + " != null");
   await evaluate(tab, `(${launchModels}).focus(), (${launchModels}).click(), true`);
   if ((await until(tab, modelsFocused)).timed_out) throw new Error("Models did not take focus with Activity open");
+  if (!(await evaluate(tab, `(${architectPermissions})?.checked === false &&
+      (${modelsPanel})?.textContent.includes('Uses Codex’s permission settings.')`))) {
+    throw new Error("Reopening Models lost the Architect’s saved permission preference");
+  }
   await evaluate(tab, "document.getElementById('highbay-agents-models-close').click(), true");
   if ((await until(tab, `${activityOpen} && document.activeElement === (${designAgentsButton})`)).timed_out) {
     throw new Error("Closing Models did not return to launch settings when Agents was already open");
@@ -2193,6 +2164,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     }
     const channelBtnExpr = "document.getElementById('highbay-agents-toggle')";
     const channelTab = `document.querySelector('#highbay-agents [role=tab][aria-controls$="content-channel"]')`;
+    const activity = `document.querySelector('#highbay-agents [role=tab][aria-controls$="content-activity"]')`;
     async function openChannelFromAgents() {
       await evaluate(tab, `(${channelBtnExpr}).focus(), (${channelBtnExpr}).click(), true`);
       if ((await until(tab, `!!(${channelTab})`)).timed_out) throw new Error("Agents did not reveal the Project channel tab");
@@ -2212,6 +2184,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       document.querySelector(".channel-body")?.textContent.includes("without a scan")`)).timed_out) {
       throw new Error("The channel did not show the Skeptic's message with its sender");
     }
+    await checkAttachmentButtonAtRest(tab, ".workspace-channel-compose-actions");
     await setViewport(tab, 320, 844, true);
     const dockHeaderFits = `(() => {
       const header = document.querySelector(".ui-dock-header");
@@ -2237,15 +2210,54 @@ async function runFirstBriefScenario(dt, input, facts) {
     })()`);
     if (!composeFits) throw new Error("The channel composer overflowed at 320px");
     await captureBriefScreens(tab, input.capture_directory, "project-channel");
+    await setViewport(tab, 390, 844, true);
+    const dockHeight = `document.getElementById("highbay-agents")?.offsetHeight`;
+    const channelHeight = await evaluate(tab, dockHeight);
+    await evaluate(tab, `(${activity}).focus(), true`);
+    if ((await until(tab, `(${dockHeight}) < ${channelHeight}`)).timed_out) {
+      throw new Error("Returning to Activity did not restore its short opening height");
+    }
+    await evaluate(tab, `(${channelTab}).focus(), true`);
+    const resize = `document.querySelector('#highbay-agents [aria-label="Resize Agents"]')`;
+    await evaluate(tab, `(${resize}).focus({ preventScroll: true }), true`);
+    await tab.dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38,
+    }, tab.sessionId);
+    const resized = await until(tab, `(${dockHeight}) > ${channelHeight}`);
+    if (resized.timed_out) throw new Error("The channel dock did not resize from the keyboard");
+    const savedHeight = await evaluate(tab, dockHeight);
+    const stage = `document.querySelector('#highbay-workspace-view > main')`;
+    const stageTop = await evaluate(tab, `(${stage}).scrollTop = 40, (${stage}).scrollTop`);
+    if (stageTop <= 0) throw new Error("The phone fixture could not scroll the stage above Project channel");
+    const channelDraft = `document.querySelector('.workspace-channel-compose textarea')`;
+    const draft = "Can we show the carrier next to each parcel? That would help staff route exceptions.\n\nThe tracking number should still be visible in the same row.";
+    await evaluate(tab, `(${channelDraft}).focus({ preventScroll: true }), true`);
+    await tab.dt.send("Input.insertText", { text: draft }, tab.sessionId);
+    await evaluate(tab, `(${activity}).focus(), true`);
+    if ((await until(tab, `(${dockHeight}) === ${savedHeight}`)).timed_out) {
+      throw new Error("Returning to Activity did not keep the chosen dock height");
+    }
+    await evaluate(tab, `(${channelTab}).focus(), true`);
+    const keptDraft = `(${channelDraft})?.value === ${JSON.stringify(draft)} && (${dockHeight}) === ${savedHeight}`;
+    if ((await until(tab, `${keptDraft} && (${stage}).scrollTop === ${stageTop}`)).timed_out) {
+      throw new Error("Switching tabs lost the draft, chosen height, or stage reading position");
+    }
+    await checkAttachmentButtonAtRest(tab, ".workspace-channel-compose-actions");
     await evaluate(tab, `(${channelBtnExpr}).click(), true`);
     if ((await until(tab, `!document.querySelector('#highbay-agents') && document.activeElement === (${channelBtnExpr})`)).timed_out) {
       throw new Error("The Agents button did not collapse the panel and retain focus on its second click");
     }
     await openChannelFromAgents();
+    if ((await until(tab, keptDraft)).timed_out) throw new Error("Reopening Project channel lost the draft or chosen height");
+    await evaluate(tab, `(() => {
+      const field = ${channelDraft};
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      (${resize}).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    })()`);
     if (await evaluate(tab, `document.querySelector('button[aria-label="Agent terminals"]') !== null`)) {
       throw new Error("Project channel rendered a duplicate Agent terminals dropdown");
     }
-    const activity = `document.querySelector('#highbay-agents [role=tab][aria-controls$="content-activity"]')`;
     const terminalAction = `Array.from(document.querySelectorAll('.activity-panel-content:not([hidden]) button'))
       .find(button => /^Open .*terminal$/.test(button.textContent.trim()))`;
     async function openActivityTerminal() {
@@ -2325,8 +2337,8 @@ async function runFirstBriefScenario(dt, input, facts) {
     await evaluate(tab, `(${modelsAction}).focus(), (${modelsAction}).click(), true`);
     const models = await until(tab, `document.querySelector('#highbay-agents-models[open] [aria-label^="Architect model,"]') !== null`);
     if (models.timed_out) throw new Error("The Models action did not display the installed agent choices");
-    if (await evaluate(tab, "document.querySelector('.models-controls input[type=checkbox]') !== null")) {
-      throw new Error("Models showed a launch-only permission control");
+    if (!(await evaluate(tab, `(${architectPermissions})?.checked === false`))) {
+      throw new Error("Models lost the Architect’s preference after the managed restart");
     }
     await setViewport(tab, 320, 844, true);
     if (!await evaluate(tab, dockHeaderFits)) throw new Error("The Agents panel header overlapped at 320px");
@@ -2818,6 +2830,7 @@ async function runTestRepairScenario(dt, input, facts) {
     throw new Error("Repair did not reach Fixing tests state: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
+  await checkRepairActivity(tab, input.capture_directory);
 
   // Trigger the real isolated worker credential to edit, commit, and call check_test_repair.
   const workerResp = await fetch(input.origin + "/__test/worker-submit-repair", { method: "POST" });
@@ -2939,19 +2952,90 @@ async function runTestRepairScenario(dt, input, facts) {
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
+// Check the dock after the project server observes the managed repair terminal.
+async function checkRepairActivity(tab, captureDirectory) {
+  const openDock = `document.querySelector('#highbay-agents[data-state=open][data-tab=activity]')`;
+  const repairDock = `Array.from((${openDock})?.querySelectorAll('[data-activity-role]') ?? [])
+    .some((row) => row.textContent.includes('Test repair') &&
+      Array.from(row.querySelectorAll('button')).some((button) => button.textContent.trim() === 'Open terminal'))`;
+  const expect = async (expression, message) => {
+    if ((await until(tab, expression)).timed_out) {
+      const observed = await evaluate(tab,
+        `fetch('/workspace/overview', { headers: { Authorization: ${JSON.stringify(tab.session)} } })
+          .then(async (response) => {
+            if (!response.ok) return { status: response.status };
+            const { team, activity, test_repair } = await response.json();
+            return { roles: team.roles, activity, repairState: test_repair?.state,
+              dockOpen: Boolean(${openDock}), shelfVisible: Boolean(document.querySelector('#highbay-activity-toggle')) };
+          })`);
+      throw new Error(message + ": " + JSON.stringify(observed) + "\n" + await evaluate(tab, "document.body.innerText"));
+    }
+  };
+  const capture = async (state) => {
+    if (!captureDirectory) return;
+    fs.mkdirSync(captureDirectory, { recursive: true });
+    for (const colorScheme of ["light", "dark"]) {
+      await tab.dt.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-color-scheme", value: colorScheme }],
+      }, tab.sessionId);
+      await captureScreenshot(tab, path.join(captureDirectory, `repair-activity-${state}-${colorScheme}.png`));
+    }
+  };
+
+  try {
+    await expect(repairDock, "Desktop Discover did not open Agents for the observed repair terminal");
+  } catch (error) {
+    await capture("desktop-before-open");
+    throw error;
+  }
+  if (captureDirectory) {
+    for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 820]]) {
+      await setViewport(tab, width, height, false);
+      await capture(`desktop-${width}-open`);
+    }
+    await setViewport(tab, 1440, 900, false);
+  }
+  await evaluate(tab, "document.querySelector('#highbay-dock-close').click()");
+  const collapsed = `Boolean(document.querySelector('#highbay-activity-toggle')) &&
+    !document.querySelector('#highbay-agents[data-state=open]')`;
+  await reload(tab);
+  await expect(collapsed, "Discover did not honor the saved collapse after reload");
+  await capture("desktop-collapsed");
+
+  await setViewport(tab, 390, 844, true);
+  await evaluate(tab, "localStorage.removeItem('highbay.activity-panel')");
+  await reload(tab);
+  await expect(collapsed, "Phone Discover did not start with its compact Agents shelf");
+  await capture("phone-shelf");
+  await evaluate(tab, "document.querySelector('#highbay-activity-toggle').click()");
+  await expect(repairDock, "Opening the phone shelf did not show the repair terminal action");
+  await capture("phone-open");
+  await evaluate(tab, "document.querySelector('#highbay-dock-close').click()");
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [] }, tab.sessionId);
+  await setViewport(tab, 1440, 900, false);
+}
+
 async function runMigrationScenario(dt, input, facts) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900, false);
   await navigate(tab, input.origin + "/views#link=" + input.link);
 
   const strategyShown = await until(tab,
-    `Boolean(document.body.textContent.includes('How should Highbay adopt this repository?') &&
-      Array.from(document.querySelectorAll('button')).some((b) => b.textContent.trim() === 'Migrate first') &&
-      Array.from(document.querySelectorAll('button[type="submit"]')).some((b) => b.textContent.trim() === 'Start designing'))`);
+    `(() => {
+      const choice = document.querySelector('.adoption-service:has(.adoption-strategy-options)');
+      const paths = Array.from(choice?.querySelectorAll('.adoption-service-head code') ?? [], (path) => path.textContent);
+      const labels = Array.from(choice?.querySelectorAll('.adoption-strategy-options button strong') ?? [], (label) => label.textContent);
+      return paths.includes('design/') && paths.includes('services/<service>/design/') &&
+        labels.includes('Design my change') && labels.includes('Plan a separate migration first') &&
+        Array.from(document.querySelectorAll('button[type="submit"]')).some((b) => b.textContent.trim() === 'Start designing');
+    })()`);
   if (strategyShown.timed_out) {
-    throw new Error("Discover did not render the Migrate first strategy picker: " +
+    throw new Error("Discover did not show the observed design folder and both choices: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
+  await checkMigrationChoiceMarker(tab, "Design my change", input.capture_directory, "design");
+  await captureBriefScreens(tab, input.capture_directory, "discover-repository-layout");
+  await setViewport(tab, 1440, 900, false);
 
   await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
     .find(button => button.textContent.trim() === 'Check baseline tests').click()`);
@@ -2959,15 +3043,19 @@ async function runMigrationScenario(dt, input, facts) {
   if (baseline.timed_out) throw new Error("The migration fixture did not save a passing baseline: " +
     await evaluate(tab, "document.querySelector('main')?.innerText"));
 
-  // Select Migrate first and confirm the composer button switches to Start migration.
+  // Choose a separate migration and confirm the composer offers Start migration.
   await evaluate(tab,
-    `Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Migrate first')?.click(), true`);
+    `Array.from(document.querySelectorAll('.adoption-strategy-options button')).find((button) =>
+      button.querySelector('strong')?.textContent === 'Plan a separate migration first')?.click(), true`);
   const startMigrationLabel = await until(tab,
     `Boolean(Array.from(document.querySelectorAll('button[type="submit"]')).some((b) => b.textContent.trim() === 'Start migration'))`);
   if (startMigrationLabel.timed_out) {
-    throw new Error("Selecting Migrate first did not change submit label to Start migration: " +
+    throw new Error("Planning a separate migration did not change the submit label to Start migration: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
+  await checkMigrationChoiceMarker(tab, "Plan a separate migration first", input.capture_directory, "migration");
+  await captureBriefScreens(tab, input.capture_directory, "discover-repository-migrate-first");
+  await setViewport(tab, 1440, 900, false);
 
   // Type and submit the feature request under migrate_first.
   await evaluate(tab, `(() => {
@@ -3056,6 +3144,39 @@ async function runMigrationScenario(dt, input, facts) {
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
+// Check that the selected choice stays recognizable when the browser replaces its colors.
+async function checkMigrationChoiceMarker(tab, label, captureDirectory, captureName) {
+  const setColors = (features) => tab.dt.send("Emulation.setEmulatedMedia", { features }, tab.sessionId);
+  await setColors([{ name: "forced-colors", value: "active" }]);
+  try {
+    if (!await evaluate(tab, "matchMedia('(forced-colors: active)').matches")) {
+      throw new Error("Chromium did not enable forced colors for the Discover choices");
+    }
+    const markers = await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-strategy-options button'), (button) => {
+      const title = button.querySelector('strong');
+      const marker = getComputedStyle(title, '::before');
+      return {
+        label: title.textContent,
+        pressed: button.getAttribute('aria-pressed') === 'true',
+        ring: marker.content !== 'none' && marker.borderInlineStartStyle === 'solid',
+        stroke: parseFloat(marker.borderInlineStartWidth)
+      };
+    })`);
+    const selected = markers.find((marker) => marker.pressed);
+    const unselected = markers.find((marker) => !marker.pressed);
+    if (markers.length !== 2 || selected?.label !== label || !selected.ring || !unselected?.ring ||
+        selected.stroke < 2 * unselected.stroke) {
+      throw new Error(`Discover does not distinguish the selected approach in forced colors: ${JSON.stringify(markers)}`);
+    }
+    if (captureDirectory) {
+      fs.mkdirSync(captureDirectory, { recursive: true });
+      await captureScreenshot(tab, path.join(captureDirectory, `discover-repository-${captureName}-forced-colors.png`));
+    }
+  } finally {
+    await setColors([]);
+  }
+}
+
 // Measure the same stage anchor at desktop and phone size before each transition.
 async function briefHeadingPositions(tab) {
   const positions = [];
@@ -3101,6 +3222,49 @@ const BRIEF_VIEWPORTS = [
   [320, 844, "small-phone"],
   [390, 844, "phone"],
 ];
+
+// checkAttachmentButtonAtRest checks the visible label and outline in the
+// composer, before any pointer or keyboard interaction with the button.
+async function checkAttachmentButtonAtRest(tab, composer) {
+  for (const [width, height, viewport] of BRIEF_VIEWPORTS) {
+    await setViewport(tab, width, height, width <= 390);
+    for (const theme of ["light", "dark"]) {
+      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
+      const problem = await evaluate(tab, `(async () => {
+        const area = document.querySelector(${JSON.stringify(composer)});
+        const panel = area?.closest(".ui-dock");
+        if (panel) {
+          // A fast runner can reach the assertion while the dock is still
+          // sliding into the viewport. Measure after that motion settles.
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          await Promise.allSettled(panel.getAnimations().map((animation) => animation.finished));
+        }
+        const button = Array.from(area?.querySelectorAll('button[type="button"]') ?? [])
+          .find((item) => item.innerText.trim() === "Attach files");
+        if (!button || button.disabled || !button.getClientRects().length) return "Attach files is missing, disabled, or hidden";
+        const style = getComputedStyle(button);
+        if (style.borderTopStyle !== "solid" || parseFloat(style.borderTopWidth) < 1 ||
+            style.borderTopColor === "rgba(0, 0, 0, 0)") return "Attach files has no visible outline";
+        const dock = button.closest(".ui-dock-content");
+        if (!dock) return null;
+        const bounds = dock.getBoundingClientRect();
+        const send = area.querySelector('button[type="submit"]');
+        if (!send) return "Send is missing";
+        const actions = [button, send].map((action) => action.getBoundingClientRect());
+        const fits = actions.every((rect) =>
+          rect.left >= bounds.left && rect.right <= bounds.right && rect.top >= bounds.top &&
+            rect.bottom <= Math.min(bounds.bottom, window.innerHeight)
+        );
+        return fits ? null : {
+          bounds: bounds.toJSON(), actions: actions.map((rect) => rect.toJSON()), viewportHeight: window.innerHeight,
+        };
+      })()`);
+      if (problem !== null) {
+        throw new Error(`Attachment controls in ${composer}, ${viewport}, ${theme}: ${JSON.stringify(problem)}`);
+      }
+    }
+  }
+}
 
 // runObligationsScenario opens each seeded proposal's agreed-obligations
 // step, records its heading and rows, and captures it across viewports and

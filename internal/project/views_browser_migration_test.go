@@ -1,7 +1,7 @@
 //go:build browser && (darwin || linux)
 
 // This file verifies the migrate-first adoption flow in real Chromium against
-// a real local Git repository and project server: selecting Migrate first ->
+// a real local Git repository and project server: choosing a separate migration ->
 // Start migration -> passing baseline holding the saved feature -> Architect
 // calling brief-only begin_migration_change -> Discover displaying the active
 // migration link while keeping the feature queued.
@@ -24,8 +24,8 @@ import (
 	"github.com/goadesign/highbay/verify/candidate"
 )
 
-// checkRepositoryMigrationInBrowser drives Discover on an off-path Go repo
-// through choosing Migrate first, saving and holding the feature request across
+// checkRepositoryMigrationInBrowser drives Discover on a custom-layout Goa repo
+// through choosing a separate migration, saving and holding the request across
 // a passing baseline check, opening the separate migration change through the
 // Architect's brief-only begin_migration_change route, and verifying live
 // migration status, link, zero CSP violations, and zero responsive overflow.
@@ -42,13 +42,17 @@ func checkRepositoryMigrationInBrowser(t *testing.T) {
 	repo, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/orders\n\ngo 1.27\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), nil, 0o600))
 	require.NoError(t, os.MkdirAll(filepath.Join(repo, "cmd/orders"), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "cmd/orders/main.go"), []byte("package main\nimport \"net/http\"\nfunc main() { _ = http.ListenAndServe(\":0\", nil) }\n"), 0o600))
+	require.NoError(t, os.Mkdir(filepath.Join(repo, "design"), 0o700))
+	design := []byte("package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = Service(\"orders\", func() {})\n")
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "design/orders.go"), design, 0o600))
 	runBrowserGit(t, repo, "init", "--initial-branch=main")
 	runBrowserGit(t, repo, "config", "user.name", "Highbay Test")
 	runBrowserGit(t, repo, "config", "user.email", "test@example.com")
-	runBrowserGit(t, repo, "add", "go.mod", "cmd/orders/main.go")
-	runBrowserGit(t, repo, "commit", "-m", "Initial off-path Go service")
+	runBrowserGit(t, repo, "add", "go.mod", "go.sum", "cmd/orders/main.go", "design/orders.go")
+	runBrowserGit(t, repo, "commit", "-m", "Initial custom-layout Goa service")
 
 	helperDir := t.TempDir()
 	helperScript := filepath.Join(helperDir, "migration_helper.cjs")
@@ -141,8 +145,8 @@ rl.once("line", (line) => {
 		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	require.NotNil(t, facts.Migration)
-	assert.True(t, facts.Migration.StrategyShown, "Discover did not show the Migrate first strategy picker for an off-path Go repo")
-	assert.True(t, facts.Migration.StartMigrationLabel, "selecting Migrate first did not update the primary composer button to Start migration")
+	assert.True(t, facts.Migration.StrategyShown, "Discover did not show the observed design folder and both choices")
+	assert.True(t, facts.Migration.StartMigrationLabel, "the separate migration choice did not update the composer button to Start migration")
 	assert.True(t, facts.Migration.HoldingShown, "submitting a migrate_first request did not show the migration hold after baseline passed")
 	assert.True(t, facts.Migration.DesigningLinkShown, "opening the migration via begin_migration_change did not surface the Open migration link")
 	assert.NotEmpty(t, facts.Migration.MigrationChangeID)

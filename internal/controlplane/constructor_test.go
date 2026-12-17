@@ -75,7 +75,7 @@ func TestNewKeepsItsTeamBinding(t *testing.T) {
 	t.Parallel()
 	snapshot := genhighbay.TeamSnapshot{
 		Team: "original-team", Channel: "#original-team", ChorusStatus: "connected",
-		Roles: []*genhighbay.TeamRoleState{}, SavedChoices: map[string]*genhighbay.RoleAgentChoice{}, DismissedNotices: []string{},
+		Roles: []*genhighbay.TeamRoleState{}, SavedChoices: map[string]*genhighbay.SavedAgentChoice{}, DismissedNotices: []string{},
 		MaxParallelBuilders: 2,
 	}
 	team := &teamServiceFixture{snapshot: snapshot}

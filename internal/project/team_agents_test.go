@@ -7,7 +7,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,6 +25,265 @@ import (
 // attachingProgram is the attach_guide program_id of a test's coding
 // session. A test that starts a second program gives it another value.
 const attachingProgram = "0123456789abcdef0123456789abcdef"
+
+// TestManagedPermissionDefaults checks the settings shown by Models and the
+// permission mode actually passed to a freshly managed Architect.
+func TestManagedPermissionDefaults(t *testing.T) {
+	for _, test := range []struct {
+		name           string
+		supported      bool
+		legacy         bool
+		savedOff       bool
+		supportAppears bool
+		want           bool
+	}{
+		{name: "unconfigured with advertised support", supported: true, want: true},
+		{name: "unconfigured without support"},
+		{name: "existing project without a saved choice", supported: true, legacy: true},
+		{name: "saved off", supported: true, savedOff: true},
+		{name: "restart after support appears", supportAppears: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			defer func() { assert.NoError(t, server.Close()) }()
+			ctx := userContext(server.state)
+			reopen := func() {
+				require.NoError(t, server.Close())
+				state, err := Open(server.state.Dir)
+				require.NoError(t, err)
+				reopened, err := NewServer(state, func() {}, server.team.dependencies)
+				require.NoError(t, err)
+				server = reopened
+				ctx = userContext(state)
+			}
+			option := &genhighbay.InstalledAgentOption{
+				Client: "codex", Program: "/bin/codex", Title: "Codex",
+				LaunchOptionsStatus: "reported", YoloSupported: test.supported,
+			}
+			server.team.dependencies.DiscoverAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+				return []*genhighbay.InstalledAgentOption{option}, nil
+			}
+			server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+				return []InstalledAgent{{Option: option}}, nil
+			}
+			server.team.dependencies.AgentCommand = func(
+				choice *genhighbay.RoleAgentChoice, _ []string, _ string,
+			) ([]string, error) {
+				assert.Equal(t, test.want, choice.Yolo)
+				return []string{choice.Program}, nil
+			}
+			if test.legacy {
+				server.state.Record.UnattendedAgentDefaults = false
+				require.NoError(t, server.state.save())
+			}
+			if test.savedOff {
+				require.NoError(t, server.SetAgentPermissions(ctx, "guide", &genhighbay.RoleAgentModel{
+					Client: option.Client, Program: option.Program,
+				}, false))
+			}
+			if test.legacy || test.savedOff {
+				reopen()
+				assert.Equal(t, !test.legacy, server.state.Record.UnattendedAgentDefaults)
+				if test.savedOff {
+					require.Contains(t, server.state.Record.SavedChoices, "guide")
+					assert.Equal(t, &rolePermissions{}, server.state.Record.SavedChoices["guide"].Permissions)
+				}
+			}
+			choices, err := server.ListAgentOptions(ctx)
+			require.NoError(t, err)
+			require.Contains(t, choices.SuggestedChoices, "guide")
+			assert.Equal(t, test.want, choices.SuggestedChoices["guide"].Yolo)
+			require.NoError(t, server.StartRole(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}))
+			require.Len(t, fakes.core.runs, 1)
+			if !test.savedOff {
+				assert.NotContains(t, server.state.Record.SavedChoices, "guide")
+			}
+			if test.supportAppears || test.want {
+				reopen()
+				option.YoloSupported = true
+				require.NoError(t, server.RestartRole(ctx, "guide", nil))
+				require.Len(t, fakes.core.runs, 2)
+			}
+		})
+	}
+}
+
+// TestModelCommitPreservesPermissions places a Models permission change
+// between model admission and the write that accepts a brief or new build.
+func TestModelCommitPreservesPermissions(t *testing.T) {
+	server, _ := teamServer(t)
+	t.Cleanup(func() { assert.NoError(t, server.Close()) })
+	ctx := userContext(server.state)
+	selected := &genhighbay.RoleAgentModel{Client: "claude", Program: "/bin/claude"}
+	model := &genhighbay.RoleAgentModel{Client: "claude", Program: "/bin/claude", Model: new("next-model")}
+	roles := []string{"guide", "builder"}
+	for _, role := range roles {
+		require.NoError(t, server.SetAgentPermissions(ctx, role, selected, true))
+	}
+	commit, err := server.PrepareAgentModels(ctx, map[string]*genhighbay.RoleAgentModel{"guide": model, "builder": model})
+	require.NoError(t, err)
+	for _, role := range roles {
+		require.NoError(t, server.SetAgentPermissions(ctx, role, selected, false))
+	}
+	require.NoError(t, commit())
+	team, err := server.ReadTeam(ctx)
+	require.NoError(t, err)
+	for _, role := range roles {
+		choice := team.SavedChoices[role]
+		require.NotNil(t, choice)
+		assert.Equal(t, model.Model, choice.Model)
+		require.NotNil(t, choice.Yolo)
+		assert.False(t, *choice.Yolo)
+	}
+	launches, err := server.resolveChoices(ctx, []teamRole{{Role: "guide"}, {Role: "builder"}}, nil)
+	require.NoError(t, err)
+	for _, role := range roles {
+		assert.False(t, launches[role].choice.Yolo)
+	}
+}
+
+// TestSavedPermissionsStayWithTheirExecutable changes the model's executable
+// while keeping a prior authorization bound to the one the person selected.
+func TestSavedPermissionsStayWithTheirExecutable(t *testing.T) {
+	server, _ := teamServer(t)
+	t.Cleanup(func() { assert.NoError(t, server.Close()) })
+	ctx := userContext(server.state)
+	first := &genhighbay.RoleAgentModel{Client: "claude", Program: "/bin/claude"}
+	second := &genhighbay.RoleAgentModel{Client: "claude", Program: "/opt/bin/claude"}
+	server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+		return []InstalledAgent{
+			{Option: &genhighbay.InstalledAgentOption{Client: first.Client, Program: first.Program, LaunchOptionsStatus: "reported", YoloSupported: true}},
+			{Option: &genhighbay.InstalledAgentOption{Client: second.Client, Program: second.Program, LaunchOptionsStatus: "reported", YoloSupported: true}},
+		}, nil
+	}
+	// An older project stored an explicit opt-in directly on its saved model.
+	server.state.mu.Lock()
+	server.state.Record.SavedChoices = map[string]roleChoice{
+		"guide": {Client: first.Client, Program: first.Program, LegacyYolo: new(true)},
+	}
+	server.state.mu.Unlock()
+	for _, next := range []struct {
+		model *genhighbay.RoleAgentModel
+		stale *genhighbay.RoleAgentModel
+		want  bool
+	}{
+		{model: second, stale: first},
+		{model: first, stale: second, want: true},
+	} {
+		commit, err := server.PrepareAgentModels(ctx, map[string]*genhighbay.RoleAgentModel{"guide": next.model})
+		require.NoError(t, err)
+		require.NoError(t, commit())
+		assert.Equal(t, "conflict", errorName(server.SetAgentPermissions(ctx, "guide", next.stale, true)))
+		reopened, err := Open(server.state.Dir)
+		require.NoError(t, err)
+		assert.Equal(t, &rolePermissions{Client: first.Client, Program: first.Program}, reopened.Record.SavedChoices["guide"].Permissions)
+		launches, err := server.resolveChoices(ctx, []teamRole{{Role: "guide"}}, nil)
+		require.NoError(t, err)
+		assert.Equal(t, next.model.Program, launches["guide"].choice.Program)
+		assert.Equal(t, next.want, launches["guide"].choice.Yolo)
+	}
+}
+
+// TestPermissionEditWaitsForManagedStart exercises both orders through the
+// actual start and restart entry points while the launch probe is blocked.
+func TestPermissionEditWaitsForManagedStart(t *testing.T) {
+	for _, initial := range []string{"project default", "saved on"} {
+		t.Run(initial, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			t.Cleanup(func() { assert.NoError(t, server.Close()) })
+			ctx := userContext(server.state)
+			selection := &genhighbay.RoleAgentModel{Client: "codex", Program: "/bin/codex"}
+			option := genhighbay.InstalledAgentOption{
+				Client: selection.Client, Program: selection.Program, Title: "Codex",
+				LaunchOptionsStatus: "reported", YoloSupported: true,
+			}
+			server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+				return []InstalledAgent{{Option: &option}}, nil
+			}
+			if initial == "saved on" {
+				require.NoError(t, server.SetAgentPermissions(ctx, "guide", selection, true))
+			}
+
+			lookedUp := make(chan struct{}, 2)
+			server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+				current := option
+				current.LaunchOptionsStatus = "unavailable"
+				lookedUp <- struct{}{}
+				return []InstalledAgent{{Option: &current}}, nil
+			}
+			probeStarted := make(chan struct{})
+			probeGate, releaseProbe := context.WithCancel(t.Context())
+			defer releaseProbe()
+			var firstProbe sync.Once
+			server.team.dependencies.CheckAgentOptions = func(_ context.Context, agent InstalledAgent) (InstalledAgent, error) {
+				firstProbe.Do(func() {
+					close(probeStarted)
+					<-probeGate.Done()
+				})
+				agent.Option.LaunchOptionsStatus = "reported"
+				return agent, nil
+			}
+			start := make(chan error, 1)
+			go func() { start <- server.StartRole(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}) }()
+			select {
+			case <-probeStarted:
+			case err := <-start:
+				t.Fatalf("start returned before checking options: %v", err)
+			case <-time.After(2 * time.Second):
+				t.Fatal("start did not reach the blocked option probe")
+			}
+			<-lookedUp
+			edit := make(chan error, 1)
+			go func() { edit <- server.SetAgentPermissions(ctx, "guide", selection, false) }()
+			select {
+			case <-lookedUp:
+			case <-time.After(2 * time.Second):
+				t.Fatal("permission edit did not reach the executable lookup")
+			}
+			select {
+			case err := <-edit:
+				t.Fatalf("permission edit returned during the blocked start: %v", err)
+			case <-time.After(50 * time.Millisecond):
+			}
+			releaseProbe()
+			require.NoError(t, <-start)
+			require.NoError(t, <-edit)
+
+			require.NoError(t, server.RestartRole(ctx, "guide", nil))
+			require.Len(t, fakes.core.runs, 2)
+			assert.Equal(t, "true", fakes.core.runs[0].Labels[labelLaunchSkipPermissions])
+			assert.Equal(t, "false", fakes.core.runs[1].Labels[labelLaunchSkipPermissions])
+		})
+	}
+}
+
+// TestPermissionEditKeepsUnsupportedModel verifies that a client's obsolete
+// model and effort cannot prevent the person from keeping permission prompts.
+func TestPermissionEditKeepsUnsupportedModel(t *testing.T) {
+	server, _ := teamServer(t)
+	t.Cleanup(func() { assert.NoError(t, server.Close()) })
+	ctx := userContext(server.state)
+	selection := &genhighbay.RoleAgentModel{
+		Client: "claude", Program: "/bin/claude", Model: new("old-model"), Thinking: new("high"),
+	}
+	commit, err := server.PrepareAgentModels(ctx, map[string]*genhighbay.RoleAgentModel{"guide": selection})
+	require.NoError(t, err)
+	require.NoError(t, commit())
+	require.NoError(t, server.SetAgentPermissions(ctx, "guide", selection, true))
+	server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+		return []InstalledAgent{{Option: &genhighbay.InstalledAgentOption{
+			Client: selection.Client, Program: selection.Program, Title: "Claude Code",
+			LaunchOptionsStatus: "reported", YoloSupported: true,
+		}}}, nil
+	}
+	require.NoError(t, server.SetAgentPermissions(ctx, "guide", selection, false))
+	team, err := server.ReadTeam(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, &genhighbay.SavedAgentChoice{
+		Client: selection.Client, Program: selection.Program, Model: selection.Model,
+		Thinking: selection.Thinking, Yolo: new(false),
+	}, team.SavedChoices["guide"])
+}
 
 // errorName returns the generated error name of err, or "" when it has none.
 func errorName(err error) string {
@@ -57,16 +318,19 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 	assert.Equal(t, record.Team, team.Team)
 	assert.Equal(t, "The agents are starting. Follow them on the Highbay page.", team.Step)
 	require.Len(t, fakes.core.runs, 2)
-	for i, want := range []struct{ role, folder, client, program string }{
-		{"builder", builder, "codex", "/bin/codex"},
-		{"test_writer", tests, "claude", "/bin/claude"},
+	for i, want := range []struct {
+		role, folder, client, program string
+		skip                          bool
+	}{
+		{"builder", builder, "codex", "/bin/codex", false},
+		{"test_writer", tests, "claude", "/bin/claude", true},
 	} {
 		run := fakes.core.runs[i]
 		handle := teamName(want.role, record.ID)
 		assert.Equal(t, want.folder, run.Cwd)
 		assert.Equal(t, map[string]string{
 			labelProject: record.ID, labelRole: want.role, labelManaged: "true",
-			labelLaunchClient: want.client, labelLaunchSkipPermissions: "false",
+			labelLaunchClient: want.client, labelLaunchSkipPermissions: strconv.FormatBool(want.skip),
 			"chorus.project": record.Directory, "chorus.swarm": record.Team, "chorus.role": want.role, "chorus.handle": handle,
 			"chorus.assigned-identity": "true",
 		}, run.Labels)
@@ -157,7 +421,8 @@ func TestStartAgentsGuide(t *testing.T) {
 	assert.Equal(t, teamName("guide", server.state.Record.ID), team.Roles[0].Handle)
 	assert.Contains(t, server.state.Record.Agents, team.Roles[0].Handle, "starting the guide registers it")
 	assert.Equal(t, roleChoice{
-		Client: "claude", Program: "/bin/claude", Thinking: &effort, Yolo: true,
+		Client: "claude", Program: "/bin/claude", Thinking: &effort,
+		Permissions: &rolePermissions{Client: "claude", Program: "/bin/claude"},
 	}, server.state.Record.SavedChoices["guide"])
 	assert.Equal(t, 1, discoveryReads, "launch must only read executable and switch information")
 
@@ -808,7 +1073,8 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		}
 		require.NotNil(t, guideRole)
 		require.NotNil(t, guideRole.Choice)
-		assert.Equal(t, snapBefore.SavedChoices["guide"], guideRole.Choice)
+		assert.Equal(t, snapBefore.SavedChoices["guide"].Client, guideRole.Choice.Client)
+		assert.Equal(t, snapBefore.SavedChoices["guide"].Program, guideRole.Choice.Program)
 		assert.Equal(t, &claudeClient, guideRole.AttachedClient)
 
 		require.NoError(t, server.EnsureSkeptic(t.Context()))
@@ -957,6 +1223,9 @@ func TestInstalledLaunchArgsFlowIntoManagedTerminals(t *testing.T) {
 		}, nil
 	}
 	server.team.dependencies.CheckAgentOptions = func(_ context.Context, agent InstalledAgent) (InstalledAgent, error) {
+		if agent.Option.Client == "claude" {
+			return agent, errors.New("Claude Code did not report its options")
+		}
 		probes++
 		assert.Equal(t, "codex", agent.Option.Client)
 		if probeErr != nil {
@@ -1051,7 +1320,9 @@ func TestAgentLaunchRetainsAChoiceWhenItsOptionsCannotBeChecked(t *testing.T) {
 	assert.Equal(t, []string{"codex", "claude"}, probes)
 	assert.Empty(t, fakes.core.runs)
 
-	save, err := server.PrepareAgentChoices(ctx, map[string]*genhighbay.RoleAgentChoice{"guide": claude})
+	save, err := server.PrepareAgentModels(ctx, map[string]*genhighbay.RoleAgentModel{
+		"guide": {Client: claude.Client, Program: claude.Program},
+	})
 	require.NoError(t, err)
 	require.NoError(t, save())
 	require.NoError(t, server.StartRole(ctx, &genhighbay.StartTeamRolePayload{Role: "guide", Choice: claude}))

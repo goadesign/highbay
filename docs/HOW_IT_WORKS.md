@@ -101,10 +101,12 @@ observed repository class, module path, commit, and any readiness findings:
   first Build takes that module from the agreed revision. A Build keeps an existing
   Highbay test module. If another package already occupies `eval/`, move it
   and commit the change, or configure an evaluator before starting design.
-- **Adoption approach (`Adopt with my request` vs. `Migrate first`):** For an
+- **Adoption approach (`Design my change` vs. `Plan a separate migration first`):** For an
   existing Go module or custom-layout Goa repository outside the Golden Path,
   Discover lets you either adopt the module while designing your request or
-  choose **Migrate first** (**Start migration**). With **Migrate first**,
+  choose **Plan a separate migration first** (**Start migration**). If Highbay finds Goa service
+  definitions outside the service layout, Discover names an example folder
+  beside this choice. If you migrate separately,
   Highbay holds your feature request safely queued while the Architect frames a
   separate migration preserving existing behavior on the Golden Path
   (if a baseline test repair lands a newer passing commit on that branch before
@@ -187,8 +189,9 @@ saves its first proposal.
 Before starting, **Design agents** shows the coding client, model, and effort for
 the Architect and Skeptic. The Architect starts when needed after the request
 is saved. The Skeptic uses its choice when there is a proposal to review.
-**Skip permission prompts** describes what each selected client allows. If
-Highbay finds no installed client, install one and select **Refresh installed**.
+Open **Models** to read what **Skip permission prompts** allows for that client
+and change the permission setting for its next managed start. If Highbay finds
+no installed client, install one and select **Refresh installed**.
 
 Open the project name to return to the project list and start another request.
 Open **Your request** to read your original words and files while you follow
@@ -516,8 +519,9 @@ from any view to send a quick message. In Activity, the agent's card shows its
 latest project message. Choose **Reply** to answer on the card, or **Open in
 Project channel** to read the message in context. Choose **Open terminal** to
 see the live session and use the switcher to open another agent's terminal. An attached
-terminal opens read-only. Reply in the window where you started it. Use Models
-to save a choice for the next start or restart an eligible managed agent. To
+terminal opens read-only. Reply in the window where you started it. Use **Models**
+to choose a managed agent’s model and permission setting for the next start,
+or to restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
 
 If a managed agent finishes its first assigned turn without using Highbay's
@@ -534,12 +538,14 @@ you reply, when you dismiss it, or when the asker withdraws it.
 ## Workspace reference
 
 Open **Agents** to see work happening outside the stage you are reading.
-**Activity** and **Project channel** share the panel below the stage. When you
-open Activity, the panel fits its cards. The panel keeps its opening height as
-work changes or you switch tabs. On desktop, drag the panel's top edge to choose
-more room, or choose **Expand** in a terminal. On a phone, **Open terminal**
-fills the screen. **All agents** returns to the Activity cards. For **Models**,
-use the desktop panel header or open **Design agents** while composing a request.
+**Activity** and **Project channel** share the panel below the stage. Activity
+opens at the height its cards need, up to the height you last chose. It keeps
+that height as work changes. Project channel opens tall enough for the message
+composer. Returning to Activity restores its opening height. On desktop, drag
+the panel's top edge to choose more room, or choose **Expand** in a terminal.
+On a phone, **Open terminal** fills the screen. **All agents** returns to the
+Activity cards. For **Models**, use the desktop panel header or open **Design
+agents** while composing a request.
 
 Open **Reference** (`?`) in the top bar to see what the design terms mean. When
 you are reading a saved design, Reference includes examples from that revision.

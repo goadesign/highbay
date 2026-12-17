@@ -882,11 +882,11 @@ func marshalProjectRoleStatusToRoleStatusResponseBody(v *project.RoleStatus) *Ro
 // *project.RoleAgentChoice.
 func marshalProjectRoleAgentChoiceToRoleAgentChoiceResponseBody(v *project.RoleAgentChoice) *RoleAgentChoiceResponseBody {
 	res := &RoleAgentChoiceResponseBody{
+		Yolo:     v.Yolo,
 		Client:   v.Client,
 		Program:  v.Program,
 		Model:    v.Model,
 		Thinking: v.Thinking,
-		Yolo:     v.Yolo,
 	}
 
 	return res

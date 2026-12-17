@@ -135,25 +135,7 @@ test("indentation strip proof rejects a multi-line template literal", async () =
     "stripping indentation between statements changes nothing");
 });
 
-test("launch choices retain saved permissions while the selected executable is unchecked", () => {
-  const bundle = buildSync({
-    entryPoints: [path.join(dirname, "src/domain/launch-choices.ts")],
-    bundle: true, platform: "node", format: "cjs", write: false,
-  });
-  const module = { exports: {} };
-  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
-  const { choicesForLaunch } = module.exports;
-  const choice = { client: "codex", program: "/bin/codex", yolo: true };
-  const unknown = { ...choice, launch_options_status: "unavailable", yolo_supported: false };
-  const confirmed = { ...unknown, launch_options_status: "reported" };
-  const launch = (agent, skip, saved = choice) => choicesForLaunch(["guide"], { guide: saved }, [agent], skip).guide;
-  assert.equal(launch(unknown, true).yolo, true, "a failed probe must not erase a saved choice");
-  assert.equal(launch(unknown, false).yolo, false, "the user can enable permission prompts");
-  assert.equal(launch(unknown, true, { ...choice, yolo: false }).yolo, false, "an unknown client gains no permission");
-  assert.equal(launch(confirmed, true).yolo, false, "an unsupported switch is not applied");
-});
-
-test("the Work brief shows and submits saved Models choices until the person overrides them", async () => {
+test("the Work brief shows saved Models choices and submits only draft overrides", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const built = buildSync({
     entryPoints: [path.join(dirname, "src/workspace-brief-controller.tsx")],
@@ -171,7 +153,7 @@ test("the Work brief shows and submits saved Models choices until the person ove
     require: (name) => name.startsWith("@xterm/") || name.includes("model-viewer") ? {} : uiRequire(name),
   });
   const codex = { client: "codex", program: "/agents/codex", yolo: true };
-  const cursor = { client: "cursor", program: "/agents/cursor", model: "default", yolo: true };
+  const cursor = { client: "cursor", program: "/agents/cursor", model: "default", yolo: false };
   const claude = { client: "claude", program: "/agents/claude", yolo: true };
   const installed = [codex, cursor, claude].map(({ client, program }) => ({
     client, program, yolo_supported: true, launch_options_status: client === "cursor" ? "unavailable" : "reported",
@@ -193,7 +175,7 @@ test("the Work brief shows and submits saved Models choices until the person ove
   };
   let controller = module.exports.createBriefController(host);
   const composer = () => controller.renderComposer(false, null).props;
-  const picker = () => composer().launchOptions.props;
+  const picker = () => composer().launchOptions.props.children[1].props;
   const submit = async () => {
     composer().onSubmit();
     await new Promise(setImmediate);
@@ -203,25 +185,27 @@ test("the Work brief shows and submits saved Models choices until the person ove
   const other = module.exports.createBriefController({ ...host, draftScope: "other" });
   assert.equal(other.state.draft.words, "");
   assert.equal(picker().choices.guide, codex);
-  const sibling = module.exports.createBriefController(host);
-  picker().onPermissions(false);
-  assert.notEqual(sibling.state.draft.key, controller.state.draft.key, "a permission edit forked from another tab must have its own submission");
   team.saved_choices = { guide: cursor, skeptic: codex };
-  assert.equal(picker().choices.guide, cursor, "saving Models changes the existing draft's Architect");
-  assert.equal(picker().choices.skeptic, codex, "the existing draft follows the saved Skeptic too");
+  assert.deepEqual({ ...picker().choices.guide }, cursor, "saving Models changes the existing draft's Architect");
+  assert.deepEqual({ ...picker().choices.skeptic }, codex, "the existing draft follows the saved Skeptic too");
   await submit();
   assert.equal(calls[0].operation, "submit_brief");
-  assert.deepEqual({ ...calls[0].payload.architect_choice }, { ...cursor, yolo: false });
-  assert.deepEqual({ ...calls[0].payload.skeptic_choice }, { ...codex, yolo: false });
+  assert.equal(calls[0].payload.architect_choice, undefined, "submitting words must leave the server's Architect preference alone");
+  assert.equal(calls[0].payload.skeptic_choice, undefined, "submitting words must leave the server's Skeptic preference alone");
 
+  const sibling = module.exports.createBriefController(host);
   picker().onChoice("guide", claude);
   picker().onChoice("skeptic", cursor);
+  assert.notEqual(sibling.state.draft.key, controller.state.draft.key, "a choice edited in one tab needs its own submission");
+  team.saved_choices = { ...team.saved_choices, guide: { ...claude, yolo: false } };
   controller = module.exports.createBriefController(host);
   assert.equal(picker().choices.guide.client, "claude", "reopening retains an explicit Architect");
   assert.equal(picker().choices.skeptic.client, "cursor", "reopening retains an explicit Skeptic");
   await submit();
-  assert.deepEqual({ ...calls[1].payload.architect_choice }, { ...claude, yolo: false });
-  assert.deepEqual({ ...calls[1].payload.skeptic_choice }, { ...cursor, yolo: false });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1].payload.architect_choice)), { client: claude.client, program: claude.program },
+    "submitting a draft model change cannot write permissions from a cached tab");
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1].payload.skeptic_choice)),
+    { client: cursor.client, program: cursor.program, model: cursor.model });
 
   assert.notEqual(calls[0].payload.submission_key, calls[1].payload.submission_key, "a changed agent choice starts a new submission");
   await submit();
@@ -234,6 +218,7 @@ test("the Work brief shows and submits saved Models choices until the person ove
   await submit();
   assert.equal(calls.length, 3, "a missing explicit choice cannot silently disappear from the request");
   stored.clear();
+  team.saved_choices = { guide: cursor, skeptic: codex };
   controller = module.exports.createBriefController(host);
   assert.equal(picker().choices.guide, codex, "a missing inherited choice uses the server suggestion");
 
@@ -299,6 +284,22 @@ test("the Work brief shows and submits saved Models choices until the person ove
   assert.equal(composer().submitLabel, "Start migration");
   assert.match(composer().startNotice, /Starting migration may also run committed design code/);
   assert.equal(composer().submitHint, undefined);
+
+  const [draftKey] = stored.keys();
+  stored.set(draftKey, JSON.stringify({ ...controller.state.draft, skipPermissions: false }));
+  host.getAdoption = () => undefined;
+  controller = module.exports.createBriefController(host);
+  const count = calls.length;
+  assert.equal(composer().disabled, true, "an older draft pauses for an explicit review of permissions");
+  await submit();
+  assert.equal(calls.length, count);
+  const permissionReview = composer().launchOptions.props.children[0];
+  assert.equal(permissionReview.props.children[1].props.children, "Open Models");
+  permissionReview.props.children[2].props.onClick();
+  await submit();
+  assert.equal(calls.length, count + 1, "the owner can continue with current permissions after the review");
+  assert.equal(calls.at(-1).payload.architect_choice?.yolo, undefined);
+  assert.equal(calls.at(-1).payload.skeptic_choice?.yolo, undefined);
 });
 
 // importReviewFixture describes a tested service with two uses of the same
@@ -2294,10 +2295,17 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
 
   controller.loadMoreRepairDiff();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(controller.state.diff.text, "diff page 1\ndiff page 2\n", "422 stale cursor must never corrupt diff text");
+  assert.equal(controller.state.diff.text, "", "retrying the same commit must clear the earlier check's diff");
   assert.equal(controller.state.diff.staleCandidate, true);
   assert.equal(controller.state.diff.nextCursor, undefined);
   assert.equal(refreshes, 1);
+
+  responses.push({ ok: true, result: { candidate_commit: candCommitA, text: "replacement page 1\n" } });
+  controller.reloadRepairDiff();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls.at(-1).payload.cursor, undefined);
+  assert.equal(controller.state.diff.text, "replacement page 1\n");
+  assert.equal(controller.state.diff.staleCandidate, false);
 
   // RepairDiffDialog hides Load more diff and offers Reload current diff when stale.
   const staleDiffHtml = renderToStaticMarkup(React.createElement(RepairDiffDialog, {
@@ -2310,15 +2318,17 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       text: "diff page 1\n",
       nextCursor: "cur-1",
       error: null,
-      staleCandidate: false,
+      staleCandidate: true,
     },
-    latestCandidateCommit: candCommitB,
+    latestCandidateCommit: candCommitA,
     disabled: false,
     onClose: () => {},
     onLoadMore: () => {},
     onReload: () => {},
   }));
   assert.ok(staleDiffHtml.includes("Reload current diff"));
+  assert.ok(staleDiffHtml.includes("This saved diff is out of date"));
+  assert.equal(staleDiffHtml.includes("diff page 1"), false);
   assert.equal(staleDiffHtml.includes("Load more diff"), false);
 
   // Discover links to the Test repair terminal only when the worker needs attention.
@@ -2434,15 +2444,18 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(needsAdoptionStrategy({ repository: { class: "new", source: "working_tree", dirty: false, main_packages: [], findings: [] }, next_action: "write_request" }), false);
 
   const strategyHtml = renderToStaticMarkup(React.createElement(StrategyChoiceSection, {
+    outsideServiceDesignPackages: { count: 2, example_dir: "design" },
     value: "migrate_first",
     disabled: false,
     onChange: () => {},
   }));
-  assert.ok(strategyHtml.includes("Adopt with my request"));
-  assert.ok(strategyHtml.includes("Migrate first"));
+  assert.ok(strategyHtml.includes("Design my change"));
+  assert.ok(strategyHtml.includes("Plan a separate migration first"));
+  assert.match(strategyHtml, /2 folders outside the service layout, including <code>design\/<\/code>/);
+  assert.ok(strategyHtml.includes("Your request waits until it’s merged."));
 
   const migrateComposerHtml = renderToStaticMarkup(React.createElement(BriefComposer, {
-    draft: { key: "k", words: "Add refund alerts", fileNames: [], attempted: false, skipPermissions: true, strategy: "migrate_first" },
+    draft: { key: "k", words: "Add refund alerts", fileNames: [], attempted: false, strategy: "migrate_first" },
     files: [],
     saving: false,
     disabled: false,
@@ -2876,7 +2889,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   };
   const prepare = renderToStaticMarkup(WorkspaceBriefStage(checkedCommit));
   assert.match(prepare, /your file and network access[\s\S]*>Start designing</);
-  assert.doesNotMatch(prepare, /Adopt with my request|send it to the Architect/);
+  assert.doesNotMatch(prepare, /Design my change|send it to the Architect/);
   const checking = {
     ...checkedCommit, brief: { ...checkedCommit.brief, action: "none" },
     workspaceAdoption: { ...checkedCommit.workspaceAdoption, next_action: "checking_service_imports" },
@@ -2899,7 +2912,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(retryMarkup, /refund.csv/);
   assert.match(retryMarkup, /your file and network access[\s\S]*>Retry boundary check<[\s\S]*>Check again</);
   assert.match(retryMarkup, />View baseline test output</);
-  assert.doesNotMatch(retryMarkup, />View check output<|Adopt with my request|Send to Architect/);
+  assert.doesNotMatch(retryMarkup, />View check output<|Design my change|Send to Architect/);
   retry.props.onStartSaved();
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "adopt_with_request"]);
 
@@ -3015,7 +3028,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(reviewHtml, /View all 2 exceptions/);
   assert.match(reviewHtml, /Migrate boundaries first/);
   assert.match(reviewHtml, /Leave existing as is and start design/);
-  assert.doesNotMatch(reviewHtml, />Start designing<|>Start migration<|Adopt with my request/);
+  assert.doesNotMatch(reviewHtml, />Start designing<|>Start migration<|Design my change/);
   // A file no service owns leaves only Leave as is, names the file and says
   // what makes a migration possible.
   const unownedHtml = renderToStaticMarkup(WorkspaceBriefStage({
@@ -3058,7 +3071,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       ...pending, workspaceAdoption: kept.workspaceAdoption, brief: { ...pending.brief, delivery },
     }));
     assert.match(another, /Start designing/);
-    assert.doesNotMatch(another, /to run baseline checks|to check its baseline|Adopt with my request/);
+    assert.doesNotMatch(another, /to run baseline checks|to check its baseline|Design my change/);
   }
   kept.workspaceAdoption.repository.commit = cleanupCommitA;
   assert.doesNotMatch(renderToStaticMarkup(WorkspaceBriefStage(kept)), /boundary exceptions kept/);
@@ -3574,6 +3587,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   ctrl.loadMoreRepairDiff();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(ctrl.state.diff.staleCandidate, true);
+  assert.equal(ctrl.state.diff.text, "");
+  assert.equal(ctrl.state.diff.nextCursor, undefined);
 
   await ctrl.openCleanupStoryReport(storyRunID);
   assert.equal(ctrlCalls[2].op, "get_verification");
@@ -10915,7 +10930,10 @@ test("Project channel and live workspace rows preserve reading and focus", async
             test_repair: { repair_id: "active-repair", state: repairState },
             team: {
               channel: "#proj", recent_messages: [],
-              roles: [{ ...worker, state, availability: hasTerminal ? "running" : "unknown", has_terminal: hasTerminal }],
+              roles: [{
+                ...worker, state, has_terminal: hasTerminal, terminal_managed: hasTerminal,
+                availability: hasTerminal ? "running" : "unknown",
+              }],
             },
           },
           changes: [], serviceTitles: new Map(), agents, disabled: false, disconnected: false,
@@ -10928,9 +10946,9 @@ test("Project channel and live workspace rows preserve reading and focus", async
         render();
       }
 
-      function terminalAction() {
+      function roleAction(label) {
         return Array.from(host.querySelectorAll('[data-activity-role="repair-worker"] button'))
-          .find((button) => button.textContent.trim() === "Open terminal");
+          .find((button) => button.textContent.trim() === label);
       }
 
       React.act(render);
@@ -10939,21 +10957,23 @@ test("Project channel and live workspace rows preserve reading and focus", async
       React.act(render);
       assert.equal(agents.state.open, true, "show the observed repair worker on desktop");
       assert.ok(host.querySelector('[data-activity-role="repair-worker"]'));
+      assert.ok(roleAction("Open terminal"), "a managed repair with a terminal exposes it");
       assert.equal(dom.window.localStorage.getItem(preference), null, "automatic opening leaves the preference unset");
 
       hasTerminal = false;
       React.act(render);
-      assert.equal(terminalAction(), undefined, "losing the repair terminal removes its action");
+      assert.equal(roleAction("Open terminal"), undefined, "losing the repair terminal removes its action");
+      assert.ok(roleAction("Message"), "the repair card still offers a message");
       hasTerminal = true;
       React.act(render);
-      assert.ok(terminalAction());
+      assert.ok(roleAction("Open terminal"));
       React.act(() => agents.toggle());
       React.act(render);
       assert.equal(agents.state.open, false, "activity refresh respects manual collapse");
       React.act(reopen);
       assert.equal(agents.state.open, false, "reopening Discover respects saved collapse");
       React.act(() => agents.toggle());
-      assert.ok(terminalAction(), "the user can reopen the same worker's panel");
+      assert.ok(roleAction("Open terminal"), "the user can reopen the same worker's panel");
 
       dom.window.localStorage.removeItem(preference);
       React.act(reopen);
@@ -10973,7 +10993,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       React.act(reopen);
       assert.equal(agents.state.open, false, "the phone starts with the compact entry");
       React.act(() => agents.toggle());
-      assert.ok(terminalAction(), "opening the phone entry exposes the terminal action");
+      assert.ok(roleAction("Open terminal"), "opening the phone entry exposes the terminal action");
 
       dom.window.localStorage.removeItem(preference);
       phone = false;

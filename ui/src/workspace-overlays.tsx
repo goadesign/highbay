@@ -420,6 +420,7 @@ export function WorkspaceOverlays({
           onRefresh={() => void agents.refreshOptions()}
           onChoice={agents.setModelDraftChoice}
           onSave={agents.saveModelChoice}
+          onPermissions={agents.saveModelPermissions}
           onStart={agents.startModelRole}
           onRestart={(role, choice) => void agents.restartTerminal(role, choice)}
           onLimit={agents.setParallelBuilderLimit}

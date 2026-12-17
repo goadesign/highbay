@@ -434,6 +434,20 @@ ownership. The control plane supplies the current build and its required
 roles and assignments. Team reads return observed state. Installed agent
 discovery runs when the browser asks for choices or a launch needs them.
 
+The project record owns the default permission policy for new managed roles
+and any preferences saved in **Models**. A Discover or Build request carries
+the chosen executable, model, and effort. The project server saves those
+fields under the same lock that protects explicit permission edits, so a
+draft cannot replace the current permission choice. A permission edit and a
+managed start take the same team operation lock. A start already in progress
+finishes before the edit is saved. A later start reads the new permission.
+The same resolver serves
+**Models** and starts managed agents. The managed session record keeps the executable a
+role previously used in unattended mode so recovery cannot enable that mode
+for a different executable. The explicit preference still takes precedence.
+The server checks the selected executable before applying its unattended
+option. See the [role controls](REFERENCE.md#role-controls).
+
 When the browser reads the workspace, the control plane selects current
 activity from the saved request, exact worker assignment, and observed
 terminal and verification state. The project server provides those observed
@@ -675,19 +689,22 @@ generated packages, against generated ownership.
 Generation writes `gen/highbay_imports.json`: for each service, its own
 generated package, the shared generated packages it uses, and its client
 packages. `internal/importguard` reads that inventory and each service's
-source, without changing `go.mod`, `go.sum` or any file. It reports a finding
-for each of these:
+source, without changing `go.mod`, `go.sum` or any file. The
+[import check reference](REFERENCE.md#the-import-check) lists the complete
+messages and remedies. The guard reports a finding for each of these:
 
 | Finding | Example message |
 | --- | --- |
-| A package under `services/`, outside a `services/<folder>/design/` folder, belongs to a service the design does not declare | `package belongs to a service absent from the system design` |
-| Source sits directly in `services/<a>/clients/` | `client source must belong to a declared client package` |
-| A client package has no C4 relationship | `client package "<pkg>" has no declared C4 relationship` |
+| A package under `services/`, outside a `services/<folder>/design/` folder, belongs to a service the design does not declare | `no declared service owns this package` |
+| Source sits directly in `services/<a>/clients/` | `this Go file sits directly in clients/ without a client package` |
+| A client package has no C4 relationship | `client package "<pkg>" has no matching dependency in the architecture model` |
 | A declared client package is missing | `declared client package is missing` |
-| A client package holds anything but the client and its `mocks/`; `mocks/` holds anything but `mock_gen.go`; an internal (generated) client holds a file that is not `*_gen.go` | `client packages may contain only the client and its generated mocks` |
+| A client package has a subpackage other than `mocks/` | `clients/<pkg> allows only the client and its mocks subpackage` |
+| `mocks/` contains a Go file other than `mock_gen.go` | `mocks/ allows only mock_gen.go` |
+| An internal client holds a Go file with a name that does not end in `_gen.go` | `internal client packages contain only generated Go files` |
 | Code imports another service; a service's design package may import another's design package | `imports <pkg> from another service. Call it through services/<a>/clients` |
 | Runtime code imports an authored design package (`design/`, `diagram/` or a `services/*/design` package) | `imports authored design package <pkg>. Runtime code uses the generated contract` |
-| Code imports a package of the system from a `testdata`, `vendor`, hidden or `_`-prefixed directory | `imports <pkg> from a directory intended for fixtures or ignored source` |
+| Code imports a package of the system from a `testdata`, `vendor`, hidden or `_`-prefixed directory | `imports <pkg> from a fixture or ignored directory` |
 | Code imports a generated package outside its own service's package and the shared packages the inventory lists, except in its generated command and internal client packages | `imports generated package <pkg> outside this service's contract. Use a declared client` |
 | Code imports another module-local package outside its service directory and generated contract, unless it qualifies for [shared constants](REFERENCE.md#shared-constants) | `imports module package <pkg> outside this service's directory and generated contract` |
 | Code outside generated wiring imports `goa.design/pulse` | `imports <pkg> directly. Use the service's generated Pulse client` |

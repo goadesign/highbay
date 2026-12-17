@@ -142,8 +142,37 @@ var RepairDiffPage = Type("RepairDiffPage", func() {
 	Description("One bounded page of changes between the repair's starting and candidate commits.")
 	Attribute("candidate_commit", RepositoryCommit, "Candidate these diff bytes describe.")
 	Attribute("text", String, "Page of the diff from the starting commit.")
-	Attribute("next_cursor", String, "Cursor for the next page of this same candidate's diff.")
+	Attribute("next_cursor", String, "Cursor for the next page of the diff captured by this same check.")
 	Required("candidate_commit", "text")
+})
+
+// RepairFileKind identifies the leaf at a changed path on one side of a repair.
+var RepairFileKind = Type("RepairFileKind", String, func() {
+	Description("Kind of leaf at this path in one committed version, including absence.")
+	Enum("absent", "regular", "executable", "symlink", "submodule")
+})
+
+// RepairDiffOmission says why a comparison contains metadata only.
+var RepairDiffOmission = Type("RepairDiffOmission", String, func() {
+	Description("Why there are no inline text hunks for the selected file.")
+	Enum("metadata_only", "non_text", "too_large", "timed_out")
+})
+
+// RepairFileComparison describes one listed file in two immutable revisions.
+var RepairFileComparison = Type("RepairFileComparison", func() {
+	Description("The change to one checked repair file between its starting and candidate commits.")
+	Extend(RepairFileChange)
+	Attribute("repair_id", TestRepairID, "The repair whose file was requested.")
+	Attribute("base_commit", RepositoryCommit, "The starting revision of this repair.")
+	Attribute("candidate_commit", RepositoryCommit, "The reviewed revision of this repair.")
+	Attribute("before_kind", RepairFileKind, "The leaf at this path in the starting revision.")
+	Attribute("after_kind", RepairFileKind, "The leaf at this path in the reviewed revision.")
+	OneOf("content", "Inline text hunks or the reason the comparison contains only metadata.", func() {
+		TypeName("RepairFileContent")
+		Attribute("patch", String, "Complete unified text hunks for this file within the inline byte limit.")
+		Attribute("omitted", RepairDiffOmission, "Reason Highbay returned the file metadata without text hunks.")
+	})
+	Required("repair_id", "base_commit", "candidate_commit", "before_kind", "after_kind", "content")
 })
 
 // TestRepairProgress gives the repair worker bounded check status and output IDs.
@@ -228,7 +257,7 @@ func testRepairMethods() {
 		})
 	})
 	Method("get_test_repair_diff", func() {
-		Description("Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair and commit so a page from a replaced candidate is refused.")
+		Description("Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair, commit and check that captured the diff.")
 		Payload(func() {
 			Attribute("repair_id", TestRepairID, "The repair to inspect.")
 			Attribute("cursor", String, "Next cursor from an earlier page. Omit for the first page.", func() { MaxLength(512) })
@@ -236,13 +265,40 @@ func testRepairMethods() {
 		})
 		Result(RepairDiffPage)
 		Error("not_found", ErrorResult, "The repair has no candidate diff.")
-		Error("unprocessable", ErrorResult, "The cursor is invalid or belongs to an earlier candidate. Open the diff again.")
+		Error("unprocessable", ErrorResult, "The cursor is invalid or belongs to an earlier check. Open the diff again.")
 		Error("unavailable", ErrorResult, "The candidate's complete diff is still being recorded or needs to be checked again.")
 		HTTP(func() {
 			GET("/workspace/adoption/repairs/{repair_id}/diff")
 			Param("cursor")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("get_test_repair_file", func() {
+		Description("Open one changed file from the exact repair the project owner is reviewing. Highbay compares the recorded commits and returns text hunks when the file fits the inline limit.")
+		Payload(func() {
+			Attribute("repair_id", TestRepairID, "The repair whose file the owner selected.")
+			Attribute("candidate_commit", RepositoryCommit, "Full reviewed commit displayed when the owner selected the file.")
+			Attribute("path", String, "Exact module-relative path from the repair's changed files.", func() {
+				MinLength(1)
+				MaxLength(4096)
+			})
+			Required("repair_id", "candidate_commit", "path")
+		})
+		Result(RepairFileComparison)
+		Error("not_found", ErrorResult, "The project owner has no active review of this repair or the path is outside its changed files.")
+		Error("conflict", ErrorResult, "The reviewed candidate or file changed. Open the current repair review again.")
+		Error("unprocessable", ErrorResult, "The path is not a valid module-relative file path.")
+		Error("unavailable", ErrorResult, "The recorded repository or file versions could not be read. Open the saved diff when available.")
+		HTTP(func() {
+			GET("/workspace/adoption/repairs/{repair_id}/file")
+			Param("candidate_commit")
+			Param("path")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("unavailable", StatusServiceUnavailable)
 		})

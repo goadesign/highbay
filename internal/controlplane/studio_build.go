@@ -320,7 +320,7 @@ func (c *ControlPlane) startStudioBuild(
 	team Team,
 	principal Principal,
 	agreements []buildAgreement,
-	choices map[string]*genhighbay.RoleAgentChoice,
+	choices map[string]*genhighbay.RoleAgentModel,
 	record storedChangeCard,
 	checkedHistory *madeFromSnapshot,
 	open buildFile,
@@ -374,7 +374,7 @@ func (c *ControlPlane) startStudioBuild(
 
 	var saveChoices func() error
 	if len(choices) > 0 {
-		saveChoices, err = team.PrepareAgentChoices(work, choices)
+		saveChoices, err = team.PrepareAgentModels(work, choices)
 		if err != nil {
 			return nil, err
 		}

@@ -200,11 +200,7 @@
 
 .model-permissions {
   min-width: 0;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
   display: grid;
-  gap: 4px;
 }
 
 .model-permission-label {
@@ -218,16 +214,11 @@
 }
 
 .model-permission-effect {
-  display: grid;
-  gap: 2px;
+  margin: 0;
   padding-inline-start: 24px;
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.4;
-}
-
-.model-permission-effect p {
-  margin: 0;
 }
 
 .model-popover-foot {
