@@ -9272,11 +9272,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding-block: 2px;
   }
   .build-conflicts {
-    margin: 0;
+    margin: 0 0 var(--s3);
     padding-inline-start: 18px;
     display: grid;
     gap: 4px;
     font-size: 13px;
+  }
+  .build-copy-missing-match {
+    margin: 0 0 var(--s3);
+    overflow-wrap: anywhere;
   }
   .build-copy-search {
     display: grid;
@@ -126137,7 +126141,7 @@ back: selection === void 0 ? void 0 : { onClick: () => backToFiles(stale), ref: 
 onClose,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("div", { hidden: selection !== void 0, children: [
-missingPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("p", { role: "status", children: [
+missingPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("p", { className: "build-copy-missing-match", role: "status", children: [
 "No exact match for ",
 /* @__PURE__ */ (0, import_jsx_runtime80.jsx)("code", { children: missingPath }),
 " in the current changes."

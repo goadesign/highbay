@@ -147,7 +147,7 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
       onClose={onClose}>
       <div hidden={selection !== undefined}>
         {missingPath === undefined ? null : (
-          <p role="status">No exact match for <code>{missingPath}</code> in the current changes.</p>
+          <p className="build-copy-missing-match" role="status">No exact match for <code>{missingPath}</code> in the current changes.</p>
         )}
         <form className="build-copy-search" onSubmit={(event) => {
           event.preventDefault();
