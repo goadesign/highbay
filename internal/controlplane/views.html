@@ -44214,7 +44214,8 @@ return;
 }
 let style = window.getComputedStyle(dock), normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed";
 if (normalPanel && dock.style.getPropertyValue(openingHeight) === "") {
-if (dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal")) {
+let preferredHeight = dock.style.getPropertyValue("--dock-preferred-height");
+if (preferredHeight === "" && dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal")) {
 let content = dock.querySelector(".ui-dock-content:not([hidden])"), cards = content?.querySelector(".activity-panel-details");
 if (content && cards) {
 dock.style.setProperty(openingHeight, "auto");
@@ -44222,7 +44223,7 @@ let naturalHeight = dock.offsetHeight - content.clientHeight + cards.scrollHeigh
 dockHeight = Math.min(dockHeight, naturalHeight);
 }
 }
-dock.style.setProperty(openingHeight, "".concat(dockHeight, "px")), dockHeight = dock.offsetHeight;
+dock.style.setProperty(openingHeight, preferredHeight || "".concat(dockHeight, "px")), dockHeight = dock.offsetHeight;
 }
 if (host.style.setProperty("--workspace-dock-h", "".concat(dockHeight, "px")), !normalPanel) return;
 let minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum"))), maximum = Number.parseFloat(style.maxBlockSize);
