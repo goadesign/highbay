@@ -1478,7 +1478,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     detail: "Found ../go.work; Highbay Studio builds require module isolation without committed go.work files.",
   };
   const goWorkHtml = blockerPanel([goWork, { code: "legacy_goa", severity: "warning", title: "Legacy Goa", detail: "Upgrade later." }]);
-  assert.match(goWorkHtml, /<h1[^>]*>Stop committing Go workspace files to continue<\/h1>/, goWorkHtml);
+  assert.match(goWorkHtml, /<h1[^>]*>Take Go workspace files out of the commit to continue<\/h1>/, goWorkHtml);
   assert.ok(goWorkHtml.includes("An uncommitted copy can stay."), "the person's own uncommitted copy is not asked for");
   assert.ok(goWorkHtml.includes(goWork.detail), "the scan's evidence, with the enclosing path, stays verbatim");
   assert.ok(goWorkHtml.includes("Commit the fix, then check again."));
@@ -1493,7 +1493,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   };
   const twoHtml = blockerPanel([goWork, replace]);
   assert.match(twoHtml, /<h1[^>]*>Fix these to continue<\/h1>/, twoHtml);
-  assert.match(twoHtml, /<h3>Stop committing Go workspace files<\/h3>/);
+  assert.match(twoHtml, /<h3>Take Go workspace files out of the commit<\/h3>/);
   assert.match(twoHtml, /<h3>Fix the local replacements in go\.mod<\/h3>/);
   assert.ok(twoHtml.includes(goWork.detail) && twoHtml.includes(replace.detail), "every blocker keeps its evidence");
   assert.ok(twoHtml.includes("Commit the fixes, then check again."));
@@ -1504,7 +1504,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(enclosingHtml, /<h1[^>]*>Folder is inside an enclosing Go module<\/h1>/,
     "a fix that depends on the case keeps the scan's title");
   assert.equal(enclosingHtml.includes("Commit the fix"), false, "opening Highbay from another folder is not a commit");
-  assert.match(blockerPanel([goWork], { inFeatureBrief: true }), /<h2[^>]*>Stop committing Go workspace files to continue<\/h2>/,
+  assert.match(blockerPanel([goWork], { inFeatureBrief: true }), /<h2[^>]*>Take Go workspace files out of the commit to continue<\/h2>/,
     "under a saved request's own heading the blocker is a section");
   // Before a first commit the scan reads the folder, so a go.work found there
   // has not been committed: the step is to leave it out of that commit.
@@ -1525,7 +1525,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(firstCommitHtml, /<h3>Create a first commit<\/h3>/, firstCommitHtml);
   assert.match(firstCommitHtml, /<h3>Leave Go workspace files out of the first commit<\/h3>/);
   assert.ok(firstCommitHtml.includes("Found go.work, go.work.sum;"), "every path the scan found stays verbatim");
-  assert.equal(firstCommitHtml.includes("Stop committing"), false, "nothing is committed yet");
+  assert.equal(firstCommitHtml.includes("out of the commit"), false, "nothing is committed yet");
   assert.equal(firstCommitHtml.includes("Commit the fix"), false, "the first commit is itself the step");
 
   // The missing-assets finding reaches the Architect with its file paths, but
@@ -3537,7 +3537,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   const blockedHome = homeWith(blockedHomeAdoption);
   assert.equal(blockedHome.includes("Start designing"), false, "a blocker takes the place of the request form");
-  assert.match(blockedHome, /<h1[^>]*>Stop committing Go workspace files to continue<\/h1>/, blockedHome);
+  assert.match(blockedHome, /<h1[^>]*>Take Go workspace files out of the commit to continue<\/h1>/, blockedHome);
   assert.ok(homeWith({
     ...blockedHomeAdoption, repository: { ...blockedHomeAdoption.repository, findings: [] }, next_action: "run_baseline",
   }).includes("Start designing"), "the request form returns once no blocker remains");

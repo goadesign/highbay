@@ -118063,7 +118063,7 @@ var goWorkNote = "Highbay builds and tests this module on its own, from its go.m
 function blockerFix(code, source) {
 switch (code) {
 case "go_work_present":
-return source === "committed_tree" ? { action: "Stop committing Go workspace files", note: goWorkNote, committed: !0 } : { action: "Leave Go workspace files out of the first commit", note: goWorkNote, committed: !1 };
+return source === "committed_tree" ? { action: "Take Go workspace files out of the commit", note: goWorkNote, committed: !0 } : { action: "Leave Go workspace files out of the first commit", note: goWorkNote, committed: !1 };
 case "local_replace":
 return { action: "Fix the local replacements in go.mod", committed: !0 };
 case "custom_protoc_cmd":

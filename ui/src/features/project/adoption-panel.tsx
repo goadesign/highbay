@@ -324,7 +324,7 @@ function blockerFix(code: RepositoryFinding["code"], source: WorkspaceAdoption["
   switch (code) {
     case "go_work_present":
       return source === "committed_tree"
-        ? { action: "Stop committing Go workspace files", note: goWorkNote, committed: true }
+        ? { action: "Take Go workspace files out of the commit", note: goWorkNote, committed: true }
         : { action: "Leave Go workspace files out of the first commit", note: goWorkNote, committed: false };
     case "local_replace": return { action: "Fix the local replacements in go.mod", committed: true };
     case "custom_protoc_cmd": return { action: "Remove the custom protoc command", committed: true };
