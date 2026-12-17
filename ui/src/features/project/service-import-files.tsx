@@ -2,7 +2,6 @@
 // grouped by rule family, each opening beside the decision with its findings
 // and the committed source, refused import lines marked.
 import React, { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { Button, DetailPane, LinkButton, SourceCode } from "../../ui";
 import type { Transport } from "../../transport";
 import type { ServiceImportFile, ServiceImportFileGroup, ServiceImportGroup } from "../../types";
@@ -97,23 +96,16 @@ export function ServiceImportFiles({ opID, commit, summary, disabled, request }:
           </Button>
         </div>
       )}
-      {open === null ? null : besideTheStage(
+      {open === null ? null : (
         <DetailPane place="side" title={open.path} returnTo="the affected files" onClose={() => setOpen(null)}>
           <ServiceImportFileDetail open={open} onRetry={() => {
             setOpen({ path: open.path, error: null });
             setFileAttempt((n) => n + 1);
           }} />
-        </DetailPane>,
+        </DetailPane>
       )}
     </div>
   );
-}
-
-// besideTheStage mounts a side pane directly in the workspace view, where the
-// stage reflows beside it (detail-pane.css) instead of sitting under it.
-function besideTheStage(pane: React.ReactElement): React.ReactNode {
-  const view = typeof document === "undefined" ? null : document.getElementById("highbay-workspace-view");
-  return view === null ? pane : createPortal(pane, view);
 }
 
 // ServiceImportFileDetail states why each finding refuses the file, then shows
