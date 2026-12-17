@@ -74,7 +74,7 @@ func (c *ControlPlane) approvalTarget(
 		(build.AssembledCommit != req.Plan.CandidateCommit || req.StoryContext.BaseGeneration == nil ||
 			*req.StoryContext.BaseGeneration != build.BaseGeneration ||
 			(!build.TestWriterOnly && !allSlicesCheckedAt(*build)))) {
-		return publishedBuildTarget{}, genhighbay.MakeConflict(errors.New("This run did not check the current assembled candidate. Verify the current candidate before approving."))
+		return publishedBuildTarget{}, genhighbay.MakeConflict(errors.New("This run did not check the current build commit. Verify the current build before approving."))
 	}
 	if err := c.checkApprovalTestBinding(*build, target, target.ID == newest.ID, req.Plan); err != nil {
 		return publishedBuildTarget{}, err
