@@ -2,8 +2,9 @@
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
 import React, { useRef, useState } from "react";
 import {
-  Badge, Button, DesignDiagram, DesignStudioHeader, DetailPane, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
+  Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
+  type DocumentEdits,
 } from "../../ui";
 import { saveStoredValue } from "../../browser-storage";
 import { designChangePosition, designCheckLines, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
@@ -37,6 +38,9 @@ interface ProposalViewProps {
   changeID: string;
   revision: ChangeCard | ProposedRevision;
   snapshot: StudioSnapshot;
+  // documentEdits reads the edits the design document view shows in place of
+  // this snapshot's text, so a check location never names a moved section.
+  documentEdits: DocumentEdits | undefined;
   decisionKey: string | undefined;
   receipt: AnswerReceiptAddress | undefined;
   receiptUpdate: DesignUpdate | undefined;
@@ -64,6 +68,8 @@ interface ProposalViewProps {
   walkFlows: StudioFlow[];
   onWalk: (position: WalkPosition) => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
+  // overviewAddress opens this proposal itself, on the version the view shows.
+  overviewAddress: WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onOpenChannel?: () => void;
   onOpenUpdate: (id: string) => void;
@@ -185,10 +191,10 @@ export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
-  draftScope, changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
+  draftScope, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
-  agreement, walkFlows, onWalk, designAddress, onNavigate, onOpenChannel, onOpenUpdate,
+  agreement, walkFlows, onWalk, designAddress, overviewAddress, onNavigate, onOpenChannel, onOpenUpdate,
   onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
@@ -222,7 +228,6 @@ export function ProposalView({
       Read your request
     </LinkButton>
   );
-  const overviewAddress: WorkspaceAddress = { kind: "change", id: changeID, proposal: { revision: revision.request_revision } };
   const canAgree = snapshot.agreement?.state === "ready";
   const firstWalk = snapshot.compared_with === "none";
   const canDecline = onDecline !== undefined;
@@ -592,8 +597,13 @@ export function ProposalView({
           {designChecks.length === 0 ? <p className="dp-lead">The design checks have passed.</p> : (
             <>
               {checks.lead === null ? null : <p className="dp-lead">{checks.lead}</p>}
-              {checks.lines.map((line, index) => (
-                <article className="dp-entry" key={`${index}-${line}`}><p>{line}</p></article>
+              {checks.lines.map((row, index) => (
+                <article className="dp-entry" key={`${index}-${row.fact}`}>
+                  <p>{row.fact}{row.source === null ? null : (
+                    <DesignCheckLocation file={row.source.file} line={row.source.line} snapshot={snapshot}
+                      edits={documentEdits} address={designAddress} onNavigate={onNavigate} />
+                  )}</p>
+                </article>
               ))}
             </>
           )}
