@@ -5151,8 +5151,8 @@ operating system version.
 | --- | --- |
 | Root test groups | Control-plane page, lifecycle, build and review groups, compiler and generated service tests, the full CLI test package, and the complementary package groups. For each package split across groups, one runner checks Go's test list to ensure every test, example and fuzz target has exactly one owner. The plain root group also checks formatting and structural ownership. |
 | Story and Incidents | Separate steps run all ordinary tests in `story`, `examples/incidents/eval` and `examples/incidents` with each module's own Go toolchain. |
-| Build profiles | Ordinary product linking, then build and full vet for `e2e`, `scaffold`, `herdr`, `browser` and `e2e,docker`. The combined Docker profile includes its container tests; `docker` alone adds none. |
-| Generated contracts | Regenerates the root and target-prompt Goa contracts and both Incidents modules, then checks for differences. |
+| Build profiles | Ordinary product linking, then build and full vet for `e2e`, `scaffold`, `herdr`, `browser` and `e2e,docker`. The combined Docker profile includes its container tests. The `docker` tag alone adds none. The same runner uses the compiled Highbay packages to regenerate both Incidents modules and check for differences. |
+| Generated contracts | Regenerates the root and target-prompt Goa contracts and rejects changed or untracked files. |
 | Generated page and npm launcher | Checks TypeScript and page freshness, tests the page against the committed API, and exercises the npm launcher. This job runs independently of Go setup and compiler archives. |
 
 [The root selector](../.github/scripts/test-root.sh) owns the complete Linux
