@@ -163,9 +163,7 @@ function openWorkspace(
     },
     getTeam: () => workspace?.team,
     getAdoption: () => workspace?.adoption,
-    openOutput: adoption.openOutput,
-    openImportFile: adoption.openImportFile,
-    closeImportFile: adoption.closeImportFile,
+    adoption,
     agents,
   });
   const companion = createCompanionController({
@@ -196,13 +194,7 @@ function openWorkspace(
 
   const { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
     getAddress: () => address,
-    setAddress: (next) => {
-      // A file opened beside the import review belongs to the page it was
-      // opened on, so another address closes it.
-      if (workspaceURL(next) !== workspaceURL(address)) adoption.state.importFile = null;
-      address = next;
-      review.syncAddress(next);
-    },
+    setAddress: (next) => { adoption.followAddress(workspaceURL(address), workspaceURL(next)); address = next; review.syncAddress(next); },
     getSelected: () => selected,
     setSelected: (content) => { selected = content; },
     getMergedDesign: () => mergedDesign,
@@ -699,7 +691,7 @@ function openWorkspace(
     );
     const verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null;
     const hasCurrentDesign = workspace.has_current_design;
-    const composer = brief.renderComposer(disabled, adoption.state.output.opID, adoption.state.importFile);
+    const composer = brief.renderComposer(disabled);
     const missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles);
     const {
       agreementRow, included, waitingAgreements, preparingAgreements, setAsideAgreements,

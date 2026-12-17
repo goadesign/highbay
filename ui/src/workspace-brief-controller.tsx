@@ -13,6 +13,7 @@ import {
 import { agentIsRunning, choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
 import type { SubmittedBrief, TeamSnapshot, WorkspaceAdoption } from "./types";
+import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { WorkspaceRequest } from "./workspace-route";
 
@@ -27,9 +28,7 @@ export interface BriefControllerHost {
   onBriefUpdated: (brief: SubmittedBrief) => void;
   getTeam: () => TeamSnapshot | undefined;
   getAdoption: () => WorkspaceAdoption | undefined;
-  openOutput: (opID: string, title: string) => void;
-  openImportFile: (opID: string, path: string) => void;
-  closeImportFile: () => void;
+  adoption: AdoptionController;
   agents: AgentsController;
 }
 
@@ -246,9 +245,8 @@ export function createBriefController(host: BriefControllerHost) {
     void host.refresh();
   }
 
-  function renderComposer(
-    disabled: boolean, openOutputID: string | null, openImportFile: { opID: string; path: string } | null,
-  ): React.ReactElement {
+  function renderComposer(disabled: boolean): React.ReactElement {
+    const { output, importFile } = host.adoption.state;
     const saving = action !== null;
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
@@ -295,10 +293,10 @@ export function createBriefController(host: BriefControllerHost) {
         startNotice={startNotice}
         submitHint={submitHint}
         reviewActions={review === undefined ? undefined : (inactive) => (
-          <ServiceBoundaryReview review={review} disabled={inactive} outputOpen={openOutputID === review.baseline.op_id}
-            request={host.request} onOpenOutput={host.openOutput}
-            openFile={openImportFile?.opID === review.baseline.op_id ? openImportFile.path : undefined}
-            onOpenFile={host.openImportFile} onCloseFile={host.closeImportFile}
+          <ServiceBoundaryReview review={review} disabled={inactive} outputOpen={output.opID === review.baseline.op_id}
+            request={host.request} onOpenOutput={host.adoption.openOutput}
+            openFile={importFile?.opID === review.baseline.op_id ? importFile.path : undefined}
+            onOpenFile={host.adoption.openImportFile} onCloseFile={host.adoption.closeImportFile}
             onChoose={(strategy) => void submitDraft(adoption, strategy)} />
         )}
         strategySelector={showStrategyChoice ? (

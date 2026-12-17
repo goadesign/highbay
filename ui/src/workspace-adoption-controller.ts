@@ -202,6 +202,12 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     host.render();
   }
 
+  // followAddress closes an import file when the workspace moves to another
+  // address: the file belongs to the review it was opened beside.
+  function followAddress(from: string, to: string) {
+    if (from !== to) state.importFile = null;
+  }
+
   // closeEvidence empties the side place before another pane takes it.
   function closeEvidence() {
     outputSeq += 1;
@@ -380,6 +386,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     openImportFile,
     closeImportFile,
     closeEvidence,
+    followAddress,
     runBaseline,
     openOutput,
     loadMoreOutput,

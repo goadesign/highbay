@@ -183,6 +183,7 @@ test("the Work brief shows and submits saved Models choices until the person ove
     draftScope: "first",
     getTeam: () => team,
     getAdoption: () => undefined,
+    adoption: { state: { output: { opID: null }, importFile: null } },
     agents: { state: { options } },
     canAct: () => true,
     render() {},
@@ -192,7 +193,7 @@ test("the Work brief shows and submits saved Models choices until the person ove
     },
   };
   let controller = module.exports.createBriefController(host);
-  const composer = () => controller.renderComposer(false, null).props;
+  const composer = () => controller.renderComposer(false).props;
   const picker = () => composer().launchOptions.props;
   const submit = async () => {
     composer().onSubmit();
