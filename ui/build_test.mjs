@@ -2494,6 +2494,10 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(cleanupHtml, /Changes in the cleanup/);
   assert.match(cleanupHtml, /Cleanup commit <code[^>]*>/);
   assert.equal(cleanupHtml.includes("Candidate"), false);
+  const quotedEmoji = 'diff --git "a/total-😀\\t.go" "b/total-😀\\t.go"\n';
+  const quotedPage = JSDOM.fragment(diffDialog("repair", quotedEmoji, undefined));
+  assert.equal(quotedPage.querySelector(".saved-patch-path")?.textContent, "total-😀\t.go");
+
 
   // The selected file opens against the checked commit. The latest review or
   // selection may invalidate an in-flight split-file read.

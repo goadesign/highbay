@@ -98,11 +98,18 @@ function patchFilePath(sides: string): string | undefined {
 function unquoteGitPath(text: string): { path: string; end: number } | undefined {
   const escapes: Record<string, number> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, "\"": 34, "\\": 92 };
   const bytes: number[] = [];
+  const encoder = new TextEncoder();
   for (let at = 1; at < text.length; at++) {
     const char = text[at];
     if (char === "\"") return { path: new TextDecoder().decode(new Uint8Array(bytes)), end: at + 1 };
     if (char !== "\\") {
-      bytes.push(...new TextEncoder().encode(char));
+      // Encode the whole literal run so a non-BMP character keeps both halves.
+      let end = at + 1;
+      while (end < text.length && text[end] !== "\"" && text[end] !== "\\") {
+        end++;
+      }
+      bytes.push(...encoder.encode(text.slice(at, end)));
+      at = end - 1;
       continue;
     }
     const next = text[at + 1] ?? "";
