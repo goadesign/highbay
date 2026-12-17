@@ -68,6 +68,8 @@ type Server struct {
 	MergeChange                 http.Handler
 	ApproveAndMerge             http.Handler
 	RunBaselineCheck            http.Handler
+	ListServiceImportFiles      http.Handler
+	GetServiceImportFile        http.Handler
 	GetWorkspace                http.Handler
 	ListChanges                 http.Handler
 	WaitForChanges              http.Handler
@@ -219,6 +221,8 @@ func New(
 			{"MergeChange", "POST", "/changes/{change_id}/merge"},
 			{"ApproveAndMerge", "POST", "/changes/{change_id}/approve-and-merge"},
 			{"RunBaselineCheck", "POST", "/workspace/adoption/baseline"},
+			{"ListServiceImportFiles", "GET", "/workspace/adoption/service-imports/files"},
+			{"GetServiceImportFile", "GET", "/workspace/adoption/service-imports/file"},
 			{"GetWorkspace", "GET", "/workspace/overview"},
 			{"ListChanges", "GET", "/changes"},
 			{"WaitForChanges", "GET", "/change-updates"},
@@ -337,6 +341,8 @@ func New(
 		MergeChange:                 NewMergeChangeHandler(e.MergeChange, mux, decoder, encoder, errhandler, formatter),
 		ApproveAndMerge:             NewApproveAndMergeHandler(e.ApproveAndMerge, mux, decoder, encoder, errhandler, formatter),
 		RunBaselineCheck:            NewRunBaselineCheckHandler(e.RunBaselineCheck, mux, decoder, encoder, errhandler, formatter),
+		ListServiceImportFiles:      NewListServiceImportFilesHandler(e.ListServiceImportFiles, mux, decoder, encoder, errhandler, formatter),
+		GetServiceImportFile:        NewGetServiceImportFileHandler(e.GetServiceImportFile, mux, decoder, encoder, errhandler, formatter),
 		GetWorkspace:                NewGetWorkspaceHandler(e.GetWorkspace, mux, decoder, encoder, errhandler, formatter),
 		ListChanges:                 NewListChangesHandler(e.ListChanges, mux, decoder, encoder, errhandler, formatter),
 		WaitForChanges:              NewWaitForChangesHandler(e.WaitForChanges, mux, decoder, encoder, errhandler, formatter),
@@ -462,6 +468,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.MergeChange = m(s.MergeChange)
 	s.ApproveAndMerge = m(s.ApproveAndMerge)
 	s.RunBaselineCheck = m(s.RunBaselineCheck)
+	s.ListServiceImportFiles = m(s.ListServiceImportFiles)
+	s.GetServiceImportFile = m(s.GetServiceImportFile)
 	s.GetWorkspace = m(s.GetWorkspace)
 	s.ListChanges = m(s.ListChanges)
 	s.WaitForChanges = m(s.WaitForChanges)
@@ -586,6 +594,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountMergeChangeHandler(mux, h.MergeChange)
 	MountApproveAndMergeHandler(mux, h.ApproveAndMerge)
 	MountRunBaselineCheckHandler(mux, h.RunBaselineCheck)
+	MountListServiceImportFilesHandler(mux, h.ListServiceImportFiles)
+	MountGetServiceImportFileHandler(mux, h.GetServiceImportFile)
 	MountGetWorkspaceHandler(mux, h.GetWorkspace)
 	MountListChangesHandler(mux, h.ListChanges)
 	MountWaitForChangesHandler(mux, h.WaitForChanges)
@@ -3166,6 +3176,112 @@ func NewRunBaselineCheckHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "run_baseline_check")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListServiceImportFilesHandler configures the mux to serve the "highbay"
+// service "list_service_import_files" endpoint.
+func MountListServiceImportFilesHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/adoption/service-imports/files", f)
+}
+
+// NewListServiceImportFilesHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "list_service_import_files" endpoint.
+func NewListServiceImportFilesHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListServiceImportFilesRequest(mux, decoder)
+		encodeResponse = EncodeListServiceImportFilesResponse(encoder)
+		encodeError    = EncodeListServiceImportFilesError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list_service_import_files")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetServiceImportFileHandler configures the mux to serve the "highbay"
+// service "get_service_import_file" endpoint.
+func MountGetServiceImportFileHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/adoption/service-imports/file", f)
+}
+
+// NewGetServiceImportFileHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_service_import_file" endpoint.
+func NewGetServiceImportFileHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetServiceImportFileRequest(mux, decoder)
+		encodeResponse = EncodeGetServiceImportFileResponse(encoder)
+		encodeError    = EncodeGetServiceImportFileError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_service_import_file")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

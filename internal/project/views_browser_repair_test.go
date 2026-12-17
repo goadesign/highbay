@@ -119,6 +119,7 @@ func checkTestRepairInBrowser(t *testing.T) {
 		// Edit production code, test, fixture, and manifest inside the isolated worktree.
 		edits := map[string]string{
 			"internal/calc/calc.go":            "package calc\nfunc Total(a, b int) int { return a + b }\n",
+			"internal/calc/unit.go":            "package calc\n\nconst Unit = \"cents\"\n",
 			"internal/calc/calc_test.go":       "package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"sum mismatch\") } }\n",
 			"internal/calc/testdata/case.json": "{\"expected\":5,\"checked\":true}\n",
 			"go.mod":                           "module example.com/orders\n\n// repaired\ngo 1.27\n",

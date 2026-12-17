@@ -69,7 +69,7 @@ open the module root and commit the code you want to check.
   lets Highbay run committed design code with your file and network access to
   generate the inventory. Checking baseline tests alone never authorizes that
   step. Discover groups findings by policy and links to the full output.
-  **Migrate boundaries first** keeps your request queued
+  **Fix imports first** keeps your request queued
   and opens a separate migration change for your review. Discover offers this
   when each affected file has a service owner. Otherwise it shows the first
   unowned file in the findings. To give it a service owner, declare the
@@ -77,8 +77,8 @@ open the module root and commit the code you want to check.
   inventory](REFERENCE.md#highbay-gen). Commit the design and generated files,
   then choose **Check commit** in Discover. If the file is unrelated, move it
   out of `services/`, commit the move, and choose **Check commit**.
-  **Leave existing as is
-  and start design** admits only those exact reviewed service-source findings
+  **Keep and start
+  design** admits only those exact reviewed service-source findings
   that are still present at the start of the build in the same checkout.
   It never admits client signatures that expose
   `gen/` types, missing or stale external client mocks, missing declared

@@ -3,6 +3,7 @@ import React, { useLayoutEffect, useRef } from "react";
 import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSelection } from "./features/build/build-view";
 import { BaselineOutputPane } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
+import { RepairFilePane } from "./features/project/repair-file-pane";
 import { RepairDiffDialog } from "./features/project/test-repair-panel";
 import { WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice } from "./features/project/session-view";
@@ -235,17 +236,31 @@ export function WorkspaceOverlays({
   const newerProposal = selected?.newerProposal;
   const canSendInspectionQuestion = !disabled && newerProposal === undefined &&
     !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "";
+  const evidence = adoption.state.evidence;
 
   return (
     <>
       {proposalArrival === undefined ? null : <ProposalArrivalFocus proposalArrival={proposalArrival} workspace={workspace} />}
       <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />
       <BaselineOutputPane
-        output={adoption.state.output}
+        output={evidence?.kind === "output" ? evidence.output : undefined}
         disabled={disabled}
-        onClose={adoption.closeOutput}
+        onClose={adoption.closeEvidence}
         onLoadMore={adoption.loadMoreOutput}
       />
+      {evidence?.kind === "repair_file" ? (
+        <RepairFilePane
+          key={JSON.stringify(evidence.file.selected)}
+          file={evidence.file}
+          disabled={disabled}
+          onClose={adoption.closeEvidence}
+          onReopen={adoption.reopenRepairReview}
+          onOpenSavedDiff={() => {
+            adoption.closeEvidence();
+            adoption.openRepairDiff(evidence.file.selected.repair_id);
+          }}
+        />
+      ) : null}
       <RepairDiffDialog
         diff={adoption.state.diff}
         latestCandidateCommit={

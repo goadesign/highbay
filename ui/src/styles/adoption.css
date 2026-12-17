@@ -457,3 +457,86 @@
     padding: var(--s3) var(--s4);
   }
 }
+
+/* Files a check's service boundary findings name, and one opened beside the decision. */
+.service-import-files {
+  display: grid;
+  gap: var(--s2);
+  min-inline-size: 0;
+}
+
+.service-import-file-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service-import-file-list li {
+  border-block-start: 1px solid var(--border);
+}
+
+.service-import-file-list code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+/* The file open beside the review stays marked in the list. */
+.service-import-file-list .ui-link-button[aria-current] {
+  padding-inline: var(--s2);
+  background: var(--accent-soft);
+}
+
+.service-import-file-list .ui-link-button {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-block: var(--s2);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.service-import-detail {
+  display: grid;
+  gap: var(--s4);
+  min-inline-size: 0;
+}
+
+.service-import-findings {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.service-import-findings p {
+  margin: var(--s1) 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* The two decisions on existing service boundary exceptions, each with its effect. */
+.adoption-boundary-outcomes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--s2);
+}
+
+.adoption-boundary-outcome {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.adoption-boundary-outcome p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}

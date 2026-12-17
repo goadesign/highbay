@@ -11,9 +11,12 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/gitread"
@@ -40,6 +43,13 @@ type (
 		mode string
 		// oid identifies the object listed for the path.
 		oid string
+	}
+
+	// committedLeaf is one exactly named path of a commit with its object size.
+	committedLeaf struct {
+		committedTreeEntry
+		// size is the object's byte size, or -1 for a directory or submodule.
+		size int64
 	}
 )
 
@@ -323,6 +333,59 @@ func parseCommittedTreeEntries(out []byte, prefix string) (map[string]committedT
 		}
 	}
 	return entries, nil
+}
+
+// readCommittedLeaf looks up exactly one path in commit and returns its mode,
+// object ID and size without opening the object, so a caller can refuse a
+// file too large to show before Git reads it. A path the commit does not hold
+// returns found false.
+func readCommittedLeaf(ctx context.Context, repo, commit, name string) (leaf committedLeaf, found bool, err error) {
+	raw, err := runGitRead(ctx, repo, "ls-tree", "-l", "-z", "--full-tree", commit, "--", name)
+	if err != nil {
+		return committedLeaf{}, false, err
+	}
+	for rec := range strings.SplitSeq(string(raw), "\x00") {
+		meta, entryName, ok := strings.Cut(rec, "\t")
+		if !ok || entryName != name {
+			continue
+		}
+		fields := strings.Fields(meta)
+		if len(fields) != 4 {
+			return committedLeaf{}, false, errors.New("git ls-tree returned an incomplete sized entry")
+		}
+		leaf = committedLeaf{committedTreeEntry: committedTreeEntry{mode: fields[0], oid: fields[2]}, size: -1}
+		if fields[3] != "-" {
+			if leaf.size, err = strconv.ParseInt(fields[3], 10, 64); err != nil || leaf.size < 0 {
+				return committedLeaf{}, false, errors.New("git ls-tree returned an invalid object size")
+			}
+		}
+		return leaf, true, nil
+	}
+	return committedLeaf{}, false, nil
+}
+
+// readCommittedText returns a regular leaf's bytes when they are at most limit
+// bytes of UTF-8 text without NUL. Otherwise it names why there is no text,
+// checking the size before the blob is opened. limit is at most
+// gitReadMaxOutput, the most one Git read returns; a leaf that is not a
+// regular file is an error, because its caller listed it as a file.
+func readCommittedText(ctx context.Context, repo string, leaf committedLeaf, limit int64) (
+	text []byte, omitted genhighbay.SourceTextOmission, err error,
+) {
+	if !leaf.regular() {
+		return nil, "", fmt.Errorf("committed object %s is not a regular file", leaf.oid)
+	}
+	if leaf.size > limit {
+		return nil, "too_large", nil
+	}
+	raw, err := runGitRead(ctx, repo, "cat-file", "blob", leaf.oid)
+	if err != nil {
+		return nil, "", err
+	}
+	if !utf8.Valid(raw) || bytes.IndexByte(raw, 0) >= 0 {
+		return nil, "non_text", nil
+	}
+	return raw, "", nil
 }
 
 // gitEntry returns what <commit>:<treePath> is in repoRoot. An error means

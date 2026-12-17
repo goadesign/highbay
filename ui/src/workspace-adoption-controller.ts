@@ -2,8 +2,9 @@
 // test repair, and migrate-first legacy cleanup orchestration for Discover.
 import type { BaselineOutputState } from "./domain/adoption";
 import type { CleanupStoryReportState } from "./domain/migration";
-import type { RepairDiffState } from "./domain/test-repair";
+import type { RepairDiffState, RepairFileState } from "./domain/test-repair";
 import type { Outcome } from "./transport";
+import type { GetTestRepairFileRequest, TestRepair } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
 
 export interface AdoptionControllerHost {
@@ -12,6 +13,9 @@ export interface AdoptionControllerHost {
   render: () => void;
   canAct: () => boolean;
   announceStatus: (text: string) => void;
+  // closeReference closes the Reference pane, which shares the side place
+  // with check output and review files; only one of them is open at a time.
+  closeReference: () => void;
 }
 
 const defaultOutputTitle = "Baseline check output";
@@ -22,11 +26,17 @@ function actionState<Step>(): ActionState<Step> {
   return { pending: null, error: null };
 }
 
-function emptyOutput(): BaselineOutputState {
+// Evidence is the one item open beside the work: a check's output, a file
+// named by a service import finding, or a change from a checked repair.
+export type Evidence =
+  | { kind: "output"; output: BaselineOutputState }
+  | { kind: "import_file"; opID: string; path: string }
+  | { kind: "repair_file"; file: RepairFileState };
+
+function newOutput(opID: string, title: string): BaselineOutputState {
   return {
-    open: false,
-    title: defaultOutputTitle,
-    opID: null,
+    title,
+    opID,
     loading: false,
     text: "",
     nextCursor: undefined,
@@ -62,7 +72,9 @@ function emptyStoryReport(): CleanupStoryReportState {
 
 export function createAdoptionController(host: AdoptionControllerHost) {
   let diffSeq = 0;
-  let outputSeq = 0;
+  // evidenceSeq orders every evidence change and read; a reply started
+  // before a newer change is dropped.
+  let evidenceSeq = 0;
   let reportSeq = 0;
   const state = {
     baseline: actionState<"start">(),
@@ -70,29 +82,52 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     confirmedRepairKey: null as string | null,
     cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
     confirmedCleanupKey: null as string | null,
-    output: emptyOutput(),
+    evidence: null as Evidence | null,
     diff: emptyDiff(),
     storyReport: emptyStoryReport(),
   };
 
   function resetSession() {
     diffSeq += 1;
-    outputSeq += 1;
+    evidenceSeq += 1;
     reportSeq += 1;
     state.baseline = actionState();
     state.repair = actionState();
     state.confirmedRepairKey = null;
     state.cleanup = actionState();
     state.confirmedCleanupKey = null;
-    state.output = emptyOutput();
+    state.evidence = null;
     state.diff = emptyDiff();
     state.storyReport = emptyStoryReport();
   }
 
-  function closeOutput() {
-    outputSeq += 1;
-    state.output = emptyOutput();
+  // showEvidence opens next in the side place, replacing what was open there
+  // and the Reference pane, and drops replies started for the replaced item.
+  function showEvidence(next: Evidence) {
+    evidenceSeq += 1;
+    state.evidence = next;
+    host.closeReference();
     host.render();
+  }
+
+  function closeEvidence() {
+    evidenceSeq += 1;
+    state.evidence = null;
+    host.render();
+  }
+
+  function shownOutput(): BaselineOutputState | undefined {
+    return state.evidence?.kind === "output" ? state.evidence.output : undefined;
+  }
+
+  // isOutputOpen and openImportPath answer what the side place shows for one check.
+  function isOutputOpen(opID: string): boolean {
+    return shownOutput()?.opID === opID;
+  }
+
+  function openImportPath(opID: string): string | undefined {
+    const evidence = state.evidence;
+    return evidence?.kind === "import_file" && evidence.opID === opID ? evidence.path : undefined;
   }
 
   function closeRepairDiff() {
@@ -136,50 +171,96 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       () => "Baseline check started.");
   }
 
-  async function readOutputPage(opID: string, title: string, cursor: string | undefined, append: boolean) {
-    if (!host.canAct()) return;
-    const seq = ++outputSeq;
-    state.output = {
-      ...state.output,
-      open: true,
-      title,
-      opID,
+  // readOutputPage reads one page of the shown output's log. A page from
+  // cursor replaces the text unless append continues it.
+  async function readOutputPage(opID: string, cursor: string | undefined, append: boolean) {
+    const current = shownOutput();
+    if (!host.canAct() || current?.opID !== opID) return;
+    const seq = ++evidenceSeq;
+    state.evidence = { kind: "output", output: {
+      ...current,
       loading: true,
       error: null,
-      text: append ? state.output.text : "",
-      nextCursor: append ? state.output.nextCursor : undefined,
-      capturedBytes: append ? state.output.capturedBytes : 0,
-      droppedBytes: append ? state.output.droppedBytes : 0,
-    };
+      text: append ? current.text : "",
+      nextCursor: append ? current.nextCursor : undefined,
+      capturedBytes: append ? current.capturedBytes : 0,
+      droppedBytes: append ? current.droppedBytes : 0,
+    } };
     host.render();
     const result = await host.request("read_check_output", cursor === undefined ? { op_id: opID } : { cursor });
-    if (seq !== outputSeq || state.output.opID !== opID || !state.output.open) return;
-    if (!result.ok) {
-      state.output = { ...state.output, loading: false, error: result.message };
-      host.render();
-      return;
-    }
-    state.output = {
-      open: true,
-      title,
-      opID,
+    const shown = shownOutput();
+    if (seq !== evidenceSeq || shown?.opID !== opID) return;
+    state.evidence = { kind: "output", output: result.ok ? {
+      ...shown,
       loading: false,
-      text: append ? state.output.text + result.result.text : result.result.text,
+      text: append ? shown.text + result.result.text : result.result.text,
       nextCursor: result.result.next_cursor,
       capturedBytes: result.result.captured_bytes,
       droppedBytes: result.result.dropped_bytes,
       error: null,
-    };
+    } : { ...shown, loading: false, error: result.message } };
     host.render();
   }
 
   function openOutput(opID: string, title = defaultOutputTitle) {
-    void readOutputPage(opID, title, undefined, false);
+    if (!host.canAct()) return;
+    showEvidence({ kind: "output", output: newOutput(opID, title) });
+    void readOutputPage(opID, undefined, false);
+  }
+
+  function openImportFile(opID: string, path: string) {
+    showEvidence({ kind: "import_file", opID, path });
+  }
+
+  // openRepairFile requests the selected file against the exact checked commit.
+  // A newer selection or workspace refresh can invalidate the request before it returns.
+  async function openRepairFile(selected: GetTestRepairFileRequest) {
+    if (!host.canAct()) return;
+    showEvidence({ kind: "repair_file", file: { selected, status: "loading" } });
+    const seq = evidenceSeq;
+    const result = await host.request("get_test_repair_file", selected);
+    if (seq !== evidenceSeq) return;
+    const file: RepairFileState = result.ok
+      ? { selected, status: "ready", comparison: result.result }
+      : result.status === 404 || result.status === 409
+        ? { selected, status: "stale" }
+        : { selected, status: "unavailable", message: result.message };
+    state.evidence = { kind: "repair_file", file };
+    host.render();
+  }
+
+  // reconcileRepairReview clears a file's bytes when the saved review no longer owns them.
+  // The workspace renders after accepting the refreshed repair.
+  function reconcileRepairReview(repair: TestRepair | undefined) {
+    const evidence = state.evidence;
+    if (evidence?.kind !== "repair_file" || evidence.file.status === "stale") return;
+    const { selected } = evidence.file;
+    if (repair?.repair_id === selected.repair_id &&
+        repair.state !== "merged" && repair.state !== "discarding" && repair.state !== "discarded" &&
+        repair.candidate?.commit === selected.candidate_commit &&
+        repair.candidate.changed_files.some((file) => file.path === selected.path)) return;
+    evidenceSeq += 1;
+    state.evidence = { kind: "repair_file", file: { selected, status: "stale" } };
+  }
+
+  // reopenRepairReview refreshes the repair and closes the stale file if it is still open.
+  async function reopenRepairReview() {
+    const seq = evidenceSeq;
+    if (await host.refresh() && seq === evidenceSeq) closeEvidence();
+  }
+
+  // followAddress closes the side place when the workspace moves to another
+  // address: what it shows belongs to the page it was opened on.
+  function followAddress(from: string, to: string) {
+    if (from === to || state.evidence === null) return;
+    evidenceSeq += 1;
+    state.evidence = null;
   }
 
   function loadMoreOutput() {
-    if (state.output.loading || state.output.opID === null || state.output.nextCursor === undefined) return;
-    void readOutputPage(state.output.opID, state.output.title, state.output.nextCursor, true);
+    const output = shownOutput();
+    if (output === undefined || output.loading || output.nextCursor === undefined) return;
+    void readOutputPage(output.opID, output.nextCursor, true);
   }
 
   function startTestRepair(commit: string) {
@@ -344,7 +425,14 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   return {
     state,
     resetSession,
-    closeOutput,
+    closeEvidence,
+    isOutputOpen,
+    openImportFile,
+    openImportPath,
+    openRepairFile,
+    reconcileRepairReview,
+    reopenRepairReview,
+    followAddress,
     runBaseline,
     openOutput,
     loadMoreOutput,

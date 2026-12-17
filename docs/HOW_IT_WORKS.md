@@ -113,8 +113,7 @@ observed repository class, module path, commit, and any readiness findings:
   the migration opens, Discover offers **Restart migration** on the new commit
   while keeping your request queued). If the boundary check finds Go files that no
   service in your design owns, the migration waits. Your request stays saved,
-  and Discover shows an example file and offers **Leave existing as is and
-  start design**. To continue with migration, move each file into a service or
+  and Discover shows an example file and offers **Keep and start design**. To continue with migration, move each file into a service or
   delete it, commit, and select **Check commit**. If the passing commit needs
   a service inventory, check out the branch where you chose migration, then
   select **Check service boundaries** on the saved request. Highbay keeps
@@ -147,11 +146,12 @@ observed repository class, module path, commit, and any readiness findings:
   module's tests never run that module's tests. When the repair worker
   checks a candidate commit, Highbay runs the candidate's own tests and then
   runs the starting commit's unmodified tests and fixtures against the candidate
-  production code. Discover shows the diff, both test results, and any changed
-  tests, fixtures, or module manifests separately so you can review and approve
-  a fast-forward merge onto your local branch (requiring explicit confirmation
-  whenever tests or fixtures changed or original tests did not pass) or discard
-  the repair without changing your branch.
+  production code. Discover shows both test results and lists changed files
+  by category. Select a file path to compare that file with the starting commit
+  beside the review, or select **View diff** to read the full saved patch. You
+  can approve a fast-forward merge onto your local branch (requiring explicit
+  confirmation whenever tests or fixtures changed or original tests did not
+  pass) or discard the repair without changing your branch.
   If a repair check stops during testing, Discover shows the package failures
   Go confirmed and keeps the saved output. Approval stays unavailable until
   both checks finish.
@@ -159,17 +159,19 @@ observed repository class, module path, commit, and any readiness findings:
   boundary policy, Discover pauses before waking the
   Architect and shows **Service boundary exceptions** (**Review boundaries** on
   a draft, or **Review existing service boundaries** on an already saved
-  request). Each policy group shows how many findings matched alongside the
-  first affected file and detail. Select **View all _N_ exceptions** (**View 1
+  request). Each policy group lists the files its findings name. Select a file
+  to open it beside the decision: Highbay shows why each finding refuses it and
+  the file as the check read it at that commit, with the line of each refused
+  import highlighted. Select **View all _N_ exceptions** (**View 1
   exception** for a single finding, or **View check output**) to read every
   `Service import` line in the check output, or **See which
   policies Highbay enforces** to open
   [Policies Highbay enforces](POLICIES.md#service-imports-and-clients). Choose
-  **Migrate boundaries first** to keep your feature request queued while the
+  **Fix imports first** to keep your feature request queued while the
   Architect opens a separate migration change for your review. Discover offers
   it only when every finding is in a file a designed service owns; otherwise it
   says how many files no service owns and how to make a migration possible. Or
-  choose **Leave existing as is and start design** to keep only those exact reviewed
+  choose **Keep and start design** to keep only those exact reviewed
   service-source occurrences (`N boundary exceptions kept at start` on **Your request**)
   while Highbay blocks new or moved imports, edits to files refused as a whole
   by location, and client signature, external mock, missing-client, or local

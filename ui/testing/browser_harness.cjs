@@ -2846,6 +2846,7 @@ async function runTestRepairScenario(dt, input, facts) {
       text.includes('Changed tests and fixtures') &&
       text.includes('Module dependencies changed') &&
       text.includes('Changed production files') &&
+      card.querySelector('.repair-file-directory')?.textContent === 'internal/calc/' &&
       text.includes('does not build against the fix') &&
       text.includes('TestOriginalContract');
   })()`);
@@ -2879,9 +2880,11 @@ async function runTestRepairScenario(dt, input, facts) {
     return document.querySelectorAll('.dp').length === 1 &&
       !document.querySelector('[data-baseline-output] .dp') &&
       pane?.querySelector('h2')?.textContent === 'internal/calc/calc.go' &&
+      document.activeElement === pane.querySelector('h2') &&
       code?.querySelector('[data-mark="removed"]')?.textContent.includes('-func Total(a, b int) int { return a - b }') &&
       code?.querySelector('[data-mark="added"]')?.textContent.includes('+func Total(a, b int) int { return a + b }') &&
-      !code?.textContent.includes('calc_test.go');
+      !code?.textContent.includes('calc_test.go') &&
+      !code?.textContent.includes('const Unit');
   })()`);
   if (fileOpened.timed_out) {
     throw new Error("Repair detail did not replace output with the selected patch: " +

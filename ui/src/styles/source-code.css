@@ -1,0 +1,59 @@
+/* The shared read-only source treatment drawn by SourceCode (src/ui/source-code.tsx). */
+.source-code {
+  margin: 0;
+  padding: var(--s3) var(--s3) var(--s3) 0;
+  border-radius: var(--r-md);
+  background: var(--source-background);
+  color: var(--text);
+  font: 13px/1.65 var(--mono);
+  tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.source-code > code {
+  display: block;
+  font: inherit;
+}
+
+.source-code-line {
+  display: block;
+  min-block-size: 1.65em;
+}
+
+.source-code-line[data-line]::before {
+  content: attr(data-line);
+  display: inline-block;
+  box-sizing: border-box;
+  inline-size: 7ch;
+  padding-inline-end: 1.5ch;
+  color: var(--source-gutter);
+  text-align: end;
+  text-indent: 0;
+  user-select: none;
+}
+
+.source-code-line[data-mark="finding"] {
+  background: var(--warning-soft);
+  box-shadow: inset 3px 0 0 var(--warning);
+}
+
+.source-code-line[data-mark="added"] {
+  background: var(--success-soft);
+  box-shadow: inset 3px 0 0 var(--success);
+}
+
+.source-code-line[data-mark="removed"] {
+  background: var(--danger-soft);
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.source-code-line[data-mark="hunk"] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.source-code [data-token="comment"] { color: var(--source-gutter); }
+.source-code [data-token="keyword"] { color: var(--source-keyword); }
+.source-code [data-token="string"] { color: var(--source-string); }
+.source-code [data-token="number"] { color: var(--source-number); }
