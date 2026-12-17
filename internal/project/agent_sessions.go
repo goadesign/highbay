@@ -36,6 +36,9 @@ type (
 		// program: the one the attached session named, or the one Highbay
 		// started. Empty when unknown.
 		Client string `json:"client,omitempty"`
+		// UnattendedProgram names the executable started in unattended mode.
+		// An empty value records that Highbay did not select that mode.
+		UnattendedProgram string `json:"unattended_program,omitempty"`
 	}
 	// managedTerminalBinding identifies a live session by its registered role.
 	managedTerminalBinding struct {
@@ -217,7 +220,7 @@ func (s *State) retireManagedBindingLocked(handle string, agent agentRecord) err
 // the returned transition to undoProgramStart when Herdr Core refuses the
 // launch. The caller has already released or confirmed the old worker
 // terminal ended; its address cannot belong to the new program.
-func (s *State) startProgram(handle, client string) (programStart, error) {
+func (s *State) startProgram(handle, client, unattendedProgram string) (programStart, error) {
 	id, err := randomCredential()
 	if err != nil {
 		return programStart{}, err
@@ -230,7 +233,9 @@ func (s *State) startProgram(handle, client string) (programStart, error) {
 	}
 	starting := before
 	starting.Terminal = ""
-	program := managedAgentSession{Program: managedProgramPrefix + id, Client: client}
+	program := managedAgentSession{
+		Program: managedProgramPrefix + id, Client: client, UnattendedProgram: unattendedProgram,
+	}
 	if err := s.newProgramLocked(handle, starting, program); err != nil {
 		return programStart{}, err
 	}
@@ -251,6 +256,7 @@ func (s *State) undoProgramStart(start programStart) error {
 	session.Program = start.before.Program
 	session.AttachedTerminal = start.before.AttachedTerminal
 	session.Client = start.before.Client
+	session.UnattendedProgram = start.before.UnattendedProgram
 	session.Terminal = start.before.Terminal
 	if session.Retired == start.after.Retired {
 		session.Retired = start.before.Retired
@@ -298,6 +304,7 @@ func (s *State) newProgramLocked(handle string, session, program managedAgentSes
 	session.Program = program.Program
 	session.AttachedTerminal = program.AttachedTerminal
 	session.Client = program.Client
+	session.UnattendedProgram = program.UnattendedProgram
 	session.LastReport = session.LastReport.retired()
 	return s.saveManagedSessionLocked(handle, session)
 }

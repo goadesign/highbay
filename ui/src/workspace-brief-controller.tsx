@@ -10,7 +10,7 @@ import {
   needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
   shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
 } from "./domain/adoption";
-import { agentIsRunning, choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
+import { agentIsRunning, installedClient, modelOverrideForLaunch, type AgentChoices } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
 import type { SubmittedBrief, TeamSnapshot, WorkspaceAdoption } from "./types";
 import type { AgentsController } from "./workspace-agents-controller";
@@ -104,16 +104,20 @@ export function createBriefController(host: BriefControllerHost) {
     const roles: ("guide" | "skeptic")[] = agentIsRunning(guide) ? ["skeptic"] : ["guide", "skeptic"];
     const options = host.agents.state.options;
     const agents = options?.agents ?? [];
-    const overrides = { guide: state.draft.architectChoice, skeptic: state.draft.skepticChoice };
+    const draft = { guide: state.draft.architectChoice, skeptic: state.draft.skepticChoice };
+    const overrides: AgentChoices = {};
     const choices: AgentChoices = {};
     for (const role of roles) {
       const saved = team?.saved_choices[role];
       const installedSaved = installedClient(agents, saved) === undefined ? undefined : saved;
-      choices[role] = overrides[role] ?? installedSaved ?? options?.suggested_choices[role];
+      const current = installedSaved ?? options?.suggested_choices[role];
+      const override = modelOverrideForLaunch(draft[role], current);
+      overrides[role] = override;
+      choices[role] = override ?? current;
     }
     const unavailableRole = roles.find((role) => (role === "guide" || choices[role] !== undefined) &&
       installedClient(agents, choices[role]) === undefined);
-    return { guide, roles, choices, agents, unavailableRole };
+    return { guide, roles, choices, overrides, agents, unavailableRole };
   }
 
   // A sign-in can check an interrupted request, but only the live upload
@@ -159,16 +163,23 @@ export function createBriefController(host: BriefControllerHost) {
         state.draftMessage = "Attach the selected files again or remove them before starting.";
         return;
       }
+      const draft = state.draft;
+      const submission = await briefSubmission(draft, state.files);
+      if (state.draft !== draft) return;
       const launch = launchPlan();
       if (launch.unavailableRole !== undefined) return;
-      const choices = choicesForLaunch(launch.roles, launch.choices, launch.agents, state.draft.skipPermissions);
-      const draft = state.draft;
+      const choices: AgentChoices = {};
+      for (const role of launch.roles) {
+        const choice = launch.choices[role];
+        // Carry an explicit permission choice from a draft saved by the earlier UI.
+        choices[role] = draft.skipPermissions === false && choice !== undefined
+          ? { ...choice, yolo: false } : launch.overrides[role];
+      }
       const payload = {
-        ...await briefSubmission(draft, state.files),
+        ...submission,
         architect_choice: choices.guide,
         skeptic_choice: choices.skeptic,
       };
-      if (state.draft !== draft) return;
       const repoCommit = adoption?.repository.commit;
       const useAdoptionStart = canStartRepositoryBrief(adoption) && repoCommit !== undefined;
       const service = useAdoptionStart && adoption !== undefined && needsServiceChoice(adoption)
@@ -316,10 +327,8 @@ export function createBriefController(host: BriefControllerHost) {
             runningArchitect={agentIsRunning(launch.guide)}
             choices={launch.choices}
             agents={launch.agents}
-            skipPermissions={state.draft.skipPermissions}
             onChoice={(role, choice) => editDraft(role === "guide"
               ? { ...state.draft, architectChoice: choice } : { ...state.draft, skepticChoice: choice })}
-            onPermissions={(skipPermissions) => editDraft({ ...state.draft, skipPermissions })}
             onRefresh={() => void host.agents.refreshOptions()}
             onModels={host.agents.openModels}
             refreshing={agentsState.refreshingOptions}

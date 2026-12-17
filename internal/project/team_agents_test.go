@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +24,90 @@ import (
 // attachingProgram is the attach_guide program_id of a test's coding
 // session. A test that starts a second program gives it another value.
 const attachingProgram = "0123456789abcdef0123456789abcdef"
+
+// TestManagedPermissionDefaults checks the settings shown by Models and the
+// permission mode actually passed to a freshly managed Architect.
+func TestManagedPermissionDefaults(t *testing.T) {
+	for _, test := range []struct {
+		name           string
+		supported      bool
+		legacy         bool
+		savedOff       bool
+		supportAppears bool
+		want           bool
+	}{
+		{name: "unconfigured with advertised support", supported: true, want: true},
+		{name: "unconfigured without support"},
+		{name: "existing project without a saved choice", supported: true, legacy: true},
+		{name: "saved off", supported: true, savedOff: true},
+		{name: "restart after support appears", supportAppears: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			defer func() { assert.NoError(t, server.Close()) }()
+			ctx := userContext(server.state)
+			reopen := func() {
+				require.NoError(t, server.Close())
+				state, err := Open(server.state.Dir)
+				require.NoError(t, err)
+				reopened, err := NewServer(state, func() {}, server.team.dependencies)
+				require.NoError(t, err)
+				server = reopened
+				ctx = userContext(state)
+			}
+			option := &genhighbay.InstalledAgentOption{
+				Client: "codex", Program: "/bin/codex", Title: "Codex",
+				LaunchOptionsStatus: "reported", YoloSupported: test.supported,
+			}
+			server.team.dependencies.DiscoverAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+				return []*genhighbay.InstalledAgentOption{option}, nil
+			}
+			server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+				return []InstalledAgent{{Option: option}}, nil
+			}
+			server.team.dependencies.AgentCommand = func(
+				choice *genhighbay.RoleAgentChoice, _ []string, _ string,
+			) ([]string, error) {
+				assert.Equal(t, test.want, choice.Yolo)
+				return []string{choice.Program}, nil
+			}
+			if test.legacy {
+				server.state.Record.UnattendedAgentDefaults = false
+				require.NoError(t, server.state.save())
+			}
+			if test.savedOff {
+				save, err := server.PrepareAgentChoices(ctx, map[string]*genhighbay.RoleAgentChoice{
+					"guide": {Client: option.Client, Program: option.Program},
+				})
+				require.NoError(t, err)
+				require.NoError(t, save())
+			}
+			if test.legacy || test.savedOff {
+				reopen()
+				assert.Equal(t, !test.legacy, server.state.Record.UnattendedAgentDefaults)
+				if test.savedOff {
+					require.Contains(t, server.state.Record.SavedChoices, "guide")
+					assert.False(t, server.state.Record.SavedChoices["guide"].Yolo)
+				}
+			}
+			choices, err := server.ListAgentOptions(ctx)
+			require.NoError(t, err)
+			require.Contains(t, choices.SuggestedChoices, "guide")
+			assert.Equal(t, test.want, choices.SuggestedChoices["guide"].Yolo)
+			require.NoError(t, server.StartRole(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}))
+			require.Len(t, fakes.core.runs, 1)
+			if !test.savedOff {
+				assert.NotContains(t, server.state.Record.SavedChoices, "guide")
+			}
+			if test.supportAppears || test.want {
+				reopen()
+				option.YoloSupported = true
+				require.NoError(t, server.RestartRole(ctx, "guide", nil))
+				require.Len(t, fakes.core.runs, 2)
+			}
+		})
+	}
+}
 
 // errorName returns the generated error name of err, or "" when it has none.
 func errorName(err error) string {
@@ -57,16 +142,19 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 	assert.Equal(t, record.Team, team.Team)
 	assert.Equal(t, "The agents are starting. Follow them on the Highbay page.", team.Step)
 	require.Len(t, fakes.core.runs, 2)
-	for i, want := range []struct{ role, folder, client, program string }{
-		{"builder", builder, "codex", "/bin/codex"},
-		{"test_writer", tests, "claude", "/bin/claude"},
+	for i, want := range []struct {
+		role, folder, client, program string
+		skip                          bool
+	}{
+		{"builder", builder, "codex", "/bin/codex", false},
+		{"test_writer", tests, "claude", "/bin/claude", true},
 	} {
 		run := fakes.core.runs[i]
 		handle := teamName(want.role, record.ID)
 		assert.Equal(t, want.folder, run.Cwd)
 		assert.Equal(t, map[string]string{
 			labelProject: record.ID, labelRole: want.role, labelManaged: "true",
-			labelLaunchClient: want.client, labelLaunchSkipPermissions: "false",
+			labelLaunchClient: want.client, labelLaunchSkipPermissions: strconv.FormatBool(want.skip),
 			"chorus.project": record.Directory, "chorus.swarm": record.Team, "chorus.role": want.role, "chorus.handle": handle,
 			"chorus.assigned-identity": "true",
 		}, run.Labels)
@@ -957,6 +1045,9 @@ func TestInstalledLaunchArgsFlowIntoManagedTerminals(t *testing.T) {
 		}, nil
 	}
 	server.team.dependencies.CheckAgentOptions = func(_ context.Context, agent InstalledAgent) (InstalledAgent, error) {
+		if agent.Option.Client == "claude" {
+			return agent, errors.New("Claude Code did not report its options")
+		}
 		probes++
 		assert.Equal(t, "codex", agent.Option.Client)
 		if probeErr != nil {

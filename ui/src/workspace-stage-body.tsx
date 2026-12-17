@@ -34,7 +34,7 @@ import {
 } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
 import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
-import { choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
+import { installedClient, modelOverrideForLaunch, type AgentChoices } from "./domain/launch-choices";
 import { changeRevisionKey, type DesignPosition, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition } from "./domain/design-path";
@@ -110,15 +110,11 @@ export interface WorkspaceStageBodyProps {
   exportAgreed: AgreedDiagramExport;
   request: Transport;
   documentDrafts: ReturnType<typeof keepDocumentDrafts>;
-  buildLaunchDraft: { revision: string; choices: AgentChoices; skipPermissions: boolean } | null;
+  buildLaunchDraft: { revision: string; choices: AgentChoices } | null;
   onChangeBuildLaunchChoice: (
-    draft: { revision: string; choices: AgentChoices; skipPermissions: boolean },
+    draft: { revision: string; choices: AgentChoices },
     role: ConfigurableAgentRole,
     choice: RoleAgentChoice,
-  ) => void;
-  onChangeBuildLaunchPermissions: (
-    draft: { revision: string; choices: AgentChoices; skipPermissions: boolean },
-    skipPermissions: boolean,
   ) => void;
   onAgreeProposal: (
     payload: Operations["confirm_intent"]["request"],
@@ -170,7 +166,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, subjectError, proposalError, proposalPending,
     currentChangeID, questionDraft, unsentAnswer, onDraftAnswer, historyButton, exportAgreed, request,
-    draftScope, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice, onChangeBuildLaunchPermissions,
+    draftScope, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
@@ -600,12 +596,18 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const requestRevision = design.revision.request_revision;
     const next: WorkspaceAddress = { kind: "change", id: changeID, proposal: { revision: requestRevision } };
     const launchDraft = buildLaunchDraft?.revision === requestRevision
-      ? buildLaunchDraft : { revision: requestRevision, choices: {}, skipPermissions: true };
+      ? buildLaunchDraft : { revision: requestRevision, choices: {} };
     const buildRoles = agentsState.options?.build_roles ?? [];
     const availableAgents = agentsState.options?.agents ?? [];
     const buildChoices: AgentChoices = {};
+    const buildOverrides: AgentChoices = {};
     for (const role of buildRoles) {
-      buildChoices[role] = launchDraft.choices[role] ?? team.saved_choices[role] ?? agentsState.options?.suggested_choices[role];
+      const saved = team.saved_choices[role];
+      const installedSaved = installedClient(availableAgents, saved) === undefined ? undefined : saved;
+      const current = installedSaved ?? agentsState.options?.suggested_choices[role];
+      const override = modelOverrideForLaunch(launchDraft.choices[role], current);
+      if (override !== undefined) buildOverrides[role] = override;
+      buildChoices[role] = override ?? current;
     }
     const launchUnavailable = agentsState.options === null || buildRoles.some((role) =>
       installedClient(availableAgents, buildChoices[role]) === undefined);
@@ -716,9 +718,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         roles={buildRoles}
         choices={buildChoices}
         agents={availableAgents}
-        skipPermissions={launchDraft.skipPermissions}
         onChoice={(role, choice) => onChangeBuildLaunchChoice(launchDraft, role, choice)}
-        onPermissions={(skipPermissions) => onChangeBuildLaunchPermissions(launchDraft, skipPermissions)}
         onRefresh={() => void agents.refreshOptions()}
         onModels={agents.openModels}
         refreshing={agentsState.refreshingOptions}
@@ -749,7 +749,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const includes = [...readyPredecessors.map(agreementRow), ...includedProposals];
     const waitingForProposals = includedProposals.length !== pendingPredecessors.length;
     const addTo: AddAgreements["base"] = target === undefined
-      ? { kind: "no_open_build", choices: choicesForLaunch(buildRoles, buildChoices, availableAgents, launchDraft.skipPermissions) }
+      ? { kind: "no_open_build", choices: buildOverrides }
       : { kind: "current_target", target_id: target.id };
     const agreement: ProposalAgreementProps = {
       newServiceCode: design.snapshot.new_service_code.map((placement) => ({

@@ -711,7 +711,7 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	require.NotNil(t, reopened.guide(record, roles).LastReport)
 	assert.Equal(t, "Reviewing delivery options", reopened.guide(record, roles).LastReport.Headline)
 
-	start, err := reopened.forgetPreviousProgram(teamRole{Role: "guide", Handle: handle}, "codex")
+	start, err := reopened.forgetPreviousProgram(teamRole{Role: "guide", Handle: handle}, &genhighbay.RoleAgentChoice{Client: "codex"})
 	require.NoError(t, err)
 	replaced(report(reopened, handle, second, "Choosing a carrier"))
 	replaced(report(reopened, handle, "", "Choosing a carrier"))
@@ -982,7 +982,7 @@ func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	build := controlplane.BuildIdentity{ChangeID: "chg-1", StartedAt: now.Add(-time.Minute)}
 	work := controlplane.BuildWork{BuildIdentity: build, ServiceKey: "orders"}
 
-	start, err := server.state.startProgram(handle, "codex")
+	start, err := server.state.startProgram(handle, "codex", "")
 	require.NoError(t, err)
 	program := start.after.Program
 	require.True(t, validManagedProgramID(program))
@@ -1099,7 +1099,7 @@ func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	// A new Highbay launch invalidates the user reporter before the terminal
 	// is saved, even if the retirement event for its old binding arrives late.
 	require.NoError(t, server.state.bindAgentSession(handle, "t-b1"))
-	replacement, err := server.state.startProgram(handle, "codex")
+	replacement, err := server.state.startProgram(handle, "codex", "")
 	require.NoError(t, err)
 	require.NoError(t, server.state.confirmManagedTerminalEnded("t-b1"))
 	assert.Nil(t, server.RecordRoleActivity(t.Context(), caller, build.ChangeID, "Old work", &build))
@@ -1111,7 +1111,7 @@ func TestStartedBuilderProgressNeedsOwnTerminal(t *testing.T) {
 	assert.Empty(t, server.state.sessions[handle].Program, "a refused launch restores the user reporter")
 	assert.Empty(t, server.state.managedTerminalBindings(), "a refused launch does not restore the retired terminal binding")
 	assert.True(t, server.state.sessions[handle].Retired)
-	replacement, err = server.state.startProgram(handle, "codex")
+	replacement, err = server.state.startProgram(handle, "codex", "")
 	require.NoError(t, err)
 	require.NoError(t, server.state.bindAgentSession(handle, "t-b2"))
 	server.team.observed.replaceTerminals([]hc.Terminal{{

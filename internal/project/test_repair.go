@@ -56,7 +56,7 @@ func (s *Server) startRepositoryWorker(
 			return nil
 		}
 	}
-	choices, err := s.resolveChoices(ctx, []teamRole{{Role: clientRole}}, nil)
+	choices, err := s.resolveChoices(ctx, []teamRole{{Role: clientRole, Handle: handle}}, nil)
 	if err != nil {
 		return err
 	}

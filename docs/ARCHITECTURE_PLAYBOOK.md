@@ -434,6 +434,14 @@ ownership. The control plane supplies the current build and its required
 roles and assignments. Team reads return observed state. Installed agent
 discovery runs when the browser asks for choices or a launch needs them.
 
+The project record owns the default permission policy for new managed roles
+and any preferences saved in **Models**. The same resolver serves **Models**
+and starts managed agents. The managed session record keeps the executable a
+role previously used in unattended mode so recovery cannot enable that mode
+for a different executable. The explicit preference still takes precedence.
+The server checks the selected executable before applying its unattended
+option. See the [role controls](REFERENCE.md#role-controls).
+
 When the browser reads the workspace, the control plane selects current
 activity from the saved request, exact worker assignment, and observed
 terminal and verification state. The project server provides those observed

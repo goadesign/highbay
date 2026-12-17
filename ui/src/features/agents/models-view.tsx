@@ -139,6 +139,7 @@ export function ModelsView({
                 <h2 className="models-pair-title">{group.title}</h2>
                 {group.roles.map((role) => {
                   const selected = resolveChoice(role);
+                  const preference = draft[role] ?? team.saved_choices[role];
                   const available = installedClient(agents, selected) !== undefined;
                   const instances = team.roles.filter((item) => item.role === role);
                   const status = roleStatusSummary(role, instances, roleAttention);
@@ -151,7 +152,8 @@ export function ModelsView({
                   const mismatchedRunning = instances.filter((item) =>
                     item.availability === "running" &&
                     item.launched !== undefined &&
-                    !choicesEqual(item.launched, selected));
+                    (!choicesEqual(item.launched, selected) ||
+                      (preference !== undefined && item.launched.skip_permissions !== preference.yolo)));
 
                   const hasPending = guideCanStart || startableInstances.length > 0 || mismatchedRunning.length > 0;
 
@@ -181,7 +183,7 @@ export function ModelsView({
                               <Button
                                 variant="secondary"
                                 disabled={working || !available}
-                                onClick={() => { setActiveKey("guide"); onStart("guide", undefined, selected); }}
+                                onClick={() => { setActiveKey("guide"); onStart("guide", undefined, draft[role]); }}
                               >
                                 {working && activeKey === "guide" ? "Starting Architect…" : "Start Architect"}
                               </Button>
@@ -195,7 +197,7 @@ export function ModelsView({
                                 <Button
                                   variant="secondary"
                                   disabled={working || !available}
-                                  onClick={() => { setActiveKey("start:" + item.handle); onStart(role, item.service_key, selected); }}
+                                  onClick={() => { setActiveKey("start:" + item.handle); onStart(role, item.service_key, draft[role]); }}
                                 >
                                   {working && activeKey === "start:" + item.handle ? `Starting ${label}…` : `Start ${label}`}
                                 </Button>
@@ -213,7 +215,7 @@ export function ModelsView({
                                 <Button
                                   variant="secondary"
                                   disabled={working || !available}
-                                  onClick={() => { setActiveKey("restart:" + item.handle); onRestart(item, selected); }}
+                                  onClick={() => { setActiveKey("restart:" + item.handle); onRestart(item, draft[role]); }}
                                 >
                                   {working && activeKey === "restart:" + item.handle
                                     ? `Restarting ${role === "builder" && item.service_key !== undefined ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role]}…`

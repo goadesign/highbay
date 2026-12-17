@@ -33,6 +33,16 @@ export function installedClient(
   return agents.find((agent) => agent.client === choice?.client && agent.program === choice.program);
 }
 
+// modelOverrideForLaunch keeps a draft's model selection while reading
+// permissions from the current choice for that exact executable.
+export function modelOverrideForLaunch(override: RoleAgentChoice | undefined, current: RoleAgentChoice | undefined) {
+  if (override === undefined) return undefined;
+  return {
+    ...override,
+    yolo: current?.client === override.client && current.program === override.program && current.yolo,
+  };
+}
+
 // describeClientAndModel formats "Client · Model" without effort for compact pickers and summaries.
 export function describeClientAndModel(
   choice: Pick<RoleAgentChoice, "client" | "model">,
@@ -75,24 +85,6 @@ export function choicesEqual(
 export function uninstalledClientTitles(agents: readonly InstalledAgentOption[]): string[] {
   const installed = new Set(agents.map((agent) => agent.client));
   return KNOWN_CLIENTS.filter((client) => !installed.has(client)).map((client) => CLIENT_NAMES[client]);
-}
-
-// choicesForLaunch applies the user's permission decision to the eligible clients.
-export function choicesForLaunch(
-  roles: readonly ConfigurableAgentRole[], choices: AgentChoices, agents: readonly InstalledAgentOption[], skip: boolean,
-): AgentChoices {
-  const launch: AgentChoices = {};
-  for (const role of roles) {
-    const choice = choices[role];
-    const agent = installedClient(agents, choice);
-    if (choice !== undefined && agent !== undefined) {
-      // An unknown capability needs a server check when the user already
-      // chose it. Turning permission prompts back on clears that choice.
-      const canSkip = agent.launch_options_status === "unavailable" ? choice.yolo : agent.yolo_supported;
-      launch[role] = { ...choice, yolo: skip && canSkip };
-    }
-  }
-  return launch;
 }
 
 // agentIsRunning treats a live managed or attached session as already started.

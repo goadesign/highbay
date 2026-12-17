@@ -4580,6 +4580,14 @@ the next launch. `PUT /team/parallel-builders` (`set_parallel_builder_limit`)
 saves a `limit` between 1 and 4 for the next build. `GET /team` returns both
 preferences and the `launched` options Highbay observed on each managed terminal.
 
+In newly initialized projects, the first managed launch for an unconfigured
+role uses unattended mode if the installed client advertises support. Earlier
+projects use the client's normal permission settings until you make a
+choice. A saved `yolo: false` keeps those settings. An unconfigured role can
+use unattended mode on restart only if its previous managed session used
+it with the same executable and the executable still supports it. Use
+**Models** to change the preference for the next launch.
+
 `POST /team/roles/{role}/restart` (`restart_team_role`) stops and removes the
 existing Highbay-managed terminal for `role` (`guide`, `skeptic`, `builder`,
 or `test_writer`, with `service_key` to choose one of several Builders), if

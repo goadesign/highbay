@@ -166,7 +166,7 @@ export function AgentChoiceFields({
       program: targetClient.program,
       model: nextModel,
       thinking: keepThinking,
-      yolo: choice?.yolo ?? false,
+      yolo: sameClient && choice.yolo,
     });
   }
 
@@ -360,6 +360,24 @@ export function AgentChoiceFields({
           </div>
         ) : null}
 
+        {!launch && choice !== undefined && agent !== undefined && (agent.yolo_supported || choice.yolo) ? (
+          <div className="model-permissions">
+            <label className="model-permission-label">
+              <Checkbox
+                aria-label={`${title}: Skip permission prompts`}
+                title={agent.yolo_effect}
+                checked={choice.yolo}
+                disabled={disabled}
+                onChange={(event) => onChange({ ...choice, yolo: event.currentTarget.checked })}
+              />
+              <span>Skip permission prompts</span>
+            </label>
+            {choice.yolo ? null : (
+              <p className="model-permission-effect">Uses {agent.title}’s permission settings.</p>
+            )}
+          </div>
+        ) : null}
+
         {editingCustomClient !== null ? (
           <label className="model-id-field">
             Model ID
@@ -461,50 +479,23 @@ interface LaunchChoicesBoxProps {
   runningArchitect?: boolean;
   choices: AgentChoices;
   agents: readonly InstalledAgentOption[];
-  skipPermissions: boolean;
   onChoice: (role: ConfigurableAgentRole, choice: RoleAgentChoice) => void;
-  onPermissions: (skip: boolean) => void;
   onRefresh: () => void;
   onModels: (opener: HTMLButtonElement) => void;
   refreshing: boolean;
   refreshError: string | null;
 }
 
-// LaunchChoicesBox shows the permission setting before launch and opens the
-// client and model choices for each role. The page submits the draft choices.
+// LaunchChoicesBox offers client and model choices for the current request.
+// Models owns permission preferences for each role.
 export function LaunchChoicesBox({
-  roles, runningArchitect, choices, agents, skipPermissions, onChoice, onPermissions, onRefresh, onModels, refreshing, refreshError,
+  roles, runningArchitect, choices, agents, onChoice, onRefresh, onModels, refreshing, refreshError,
 }: LaunchChoicesBoxProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const openingModels = useRef(false);
   if (roles.length === 0) return null;
-  const effects: string[] = [];
-  let supportedCount = 0;
-  let savedPermissionNeedsCheck = false;
-  for (const role of roles) {
-    const choice = choices[role];
-    const agent = installedClient(agents, choice);
-    if (choice?.yolo === true && agent?.launch_options_status === "unavailable") {
-      savedPermissionNeedsCheck = true;
-    }
-    const effect = agent?.yolo_effect;
-    if (effect !== undefined) {
-      supportedCount++;
-      if (!effects.includes(effect)) effects.push(effect);
-    }
-  }
   const isDesignGroup = roles.some((role) => role === "guide" || role === "skeptic");
   const groupLabel = isDesignGroup ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build agents";
-  const canChoosePermissions = effects.length > 0 || savedPermissionNeedsCheck;
-  // Highbay controls only whether it skips prompts; each agent's own settings
-  // decide the rest. Say something only when Highbay skips prompts or a saved
-  // skip can't be checked.
-  let permissionSummary: string | null = null;
-  if (savedPermissionNeedsCheck) {
-    permissionSummary = "Permission settings need a check";
-  } else if (skipPermissions) {
-    permissionSummary = supportedCount === roles.length ? "Permission prompts skipped" : "Some permission prompts skipped";
-  }
 
   return (
     <div className="model-launch">
@@ -525,22 +516,6 @@ export function LaunchChoicesBox({
               onChange={(choice) => onChoice(role, choice)}
             />
           ))}
-          {canChoosePermissions ? (
-            <div className="model-permissions">
-              <label className="model-permission-label">
-                <Checkbox
-                  checked={skipPermissions}
-                  onChange={(event) => onPermissions(event.currentTarget.checked)}
-                />
-                <span>Skip permission prompts</span>
-              </label>
-              {effects.length === 0 ? null : (
-                <div className="model-permission-effect">
-                  {effects.map((effect) => <p key={effect}>{effect}</p>)}
-                </div>
-              )}
-            </div>
-          ) : null}
           {refreshError === null ? null : <p className="model-error" role="alert">{refreshError}</p>}
           <LaunchOptionsNotice agents={agents} />
           <div className="model-popover-foot">
@@ -559,7 +534,6 @@ export function LaunchChoicesBox({
           </div>
         </div>
       </Popover>
-      {canChoosePermissions && permissionSummary !== null ? <span>{permissionSummary}</span> : null}
     </div>
   );
 }

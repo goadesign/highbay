@@ -514,8 +514,9 @@ from any view to send a quick message. In Activity, the agent's card shows its
 latest project message. Choose **Reply** to answer on the card, or **Open in
 Project channel** to read the message in context. Choose **Open terminal** to
 see the live session and use the switcher to open another agent's terminal. An attached
-terminal opens read-only. Reply in the window where you started it. Use Models
-to save a choice for the next start or restart an eligible managed agent. To
+terminal opens read-only. Reply in the window where you started it. Use **Models**
+to choose a managed agent’s model and permission setting for the next start,
+or to restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
 
 If a managed agent finishes its first assigned turn without using Highbay's

@@ -596,8 +596,12 @@ func (s *Server) checkRoleFolder(ctx context.Context, role teamRole) error {
 // program is saved before the step is cleared, so a session that attached
 // earlier can no longer publish a step once it is cleared. It returns the
 // saved transition, which a launch Herdr Core refuses undoes.
-func (s *Server) forgetPreviousProgram(role teamRole, client string) (programStart, error) {
-	start, err := s.state.startProgram(role.Handle, client)
+func (s *Server) forgetPreviousProgram(role teamRole, choice *genhighbay.RoleAgentChoice) (programStart, error) {
+	var unattendedProgram string
+	if choice.Yolo {
+		unattendedProgram = choice.Program
+	}
+	start, err := s.state.startProgram(role.Handle, choice.Client, unattendedProgram)
 	if err != nil {
 		return programStart{}, err
 	}
@@ -647,7 +651,7 @@ func (s *Server) runRole(
 			}
 		}()
 	}
-	start, err := s.forgetPreviousProgram(role, choice.Client)
+	start, err := s.forgetPreviousProgram(role, choice)
 	if err != nil {
 		return userTeamError(stateUnavailable(ctx, "release_report", s.recordWriteFailure(err)))
 	}

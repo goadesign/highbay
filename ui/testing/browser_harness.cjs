@@ -1973,11 +1973,11 @@ async function runFirstBriefScenario(dt, input, facts) {
     button.textContent.trim() === "Design agents")`;
   if ((await until(tab, designAgentsButton + " != null")).timed_out) throw new Error("Design agent settings were not available");
   await evaluate(tab, `(${designAgentsButton}).focus(), (${designAgentsButton}).click(), true`);
-  if ((await until(tab, `document.querySelector('[role=dialog][aria-label="Design agents"] input[type=checkbox]') !== null`)).timed_out) {
-    throw new Error("Design agent settings did not show the permission choice");
-  }
-  if ((await until(tab, `document.querySelector(".model-launch")?.textContent.includes("Permission settings need a check")`)).timed_out) {
-    throw new Error("A saved permission choice must explain its pending check");
+  const designAgentsMenu = `document.querySelector('[role=dialog][aria-label="Design agents"]')`;
+  if ((await until(tab, `(${designAgentsMenu}) !== null`)).timed_out) throw new Error("Design agent settings did not open");
+  if (await evaluate(tab, `!!(${designAgentsMenu})?.querySelector('.model-permissions') ||
+    /Permission (prompts|settings)/.test(document.querySelector('.model-launch')?.textContent ?? '')`)) {
+    throw new Error("Discover showed permission settings outside Models");
   }
   await captureBriefScreens(tab, input.capture_directory, "brief-design-agents");
   await evaluate(tab, `(${designAgentsButton}).click(), true`);
@@ -1985,16 +1985,12 @@ async function runFirstBriefScenario(dt, input, facts) {
     document.activeElement === (${designAgentsButton})`)).timed_out) {
     throw new Error("Design agent settings did not close and retain focus on their button");
   }
-  const launchPermissions = `document.querySelector('[role=dialog][aria-label="Design agents"] input[type=checkbox]')`;
   await evaluate(tab, `(${designAgentsButton}).click(), true`);
-  await until(tab, `${launchPermissions} !== null`);
-  const initialPermissions = await evaluate(tab, `${launchPermissions}.checked`);
-  await evaluate(tab, `${launchPermissions}.click(), true`);
   const launchModels = `Array.from(document.querySelectorAll('[aria-label="Design agents"] button'))
     .find((button) => button.textContent.trim() === "Models")`;
   if ((await until(tab, launchModels + " != null")).timed_out) throw new Error("Design agent settings did not link to Models");
   await evaluate(tab, `(${launchModels}).focus(), (${launchModels}).click(), true`);
-  const modelsFocused = `document.querySelector('#highbay-agents-models[open]')?.contains(document.activeElement) && !(${launchPermissions})`;
+  const modelsFocused = `document.querySelector('#highbay-agents-models[open]')?.contains(document.activeElement) && !(${designAgentsMenu})`;
   if ((await until(tab, modelsFocused)).timed_out) {
     throw new Error("The Models shortcut did not close launch settings and focus the Models dialog");
   }
@@ -2006,8 +2002,12 @@ async function runFirstBriefScenario(dt, input, facts) {
     .find(button => button.textContent.trim() === "Refresh installed")`;
   const hasCodex = `${architectChoice}?.textContent.includes("Codex")`;
   const unchecked = `${modelsPanel}?.textContent.includes("Couldn’t check launch options for Codex.")`;
+  const architectPermissions = `${modelsPanel}?.querySelector('[aria-label="Architect: Skip permission prompts"]')`;
   if ((await until(tab, `(${hasCodex}) && (${unchecked}) && !(${startArchitect})?.disabled && !!(${startArchitect})`)).timed_out) {
     throw new Error("Models must keep Codex selected and explain the unavailable options");
+  }
+  if (!(await evaluate(tab, `(${architectPermissions})?.checked === true`))) {
+    throw new Error("Models hid the saved choice when its launch options could not be read");
   }
   await evaluate(tab, `(${startArchitect}).click(), true`);
   const retryMessage = `${modelsPanel}?.querySelector('[role="alert"]')?.textContent
@@ -2039,9 +2039,6 @@ async function runFirstBriefScenario(dt, input, facts) {
     throw new Error("Closing Models did not return to the launch settings trigger");
   }
   await evaluate(tab, `(${designAgentsButton}).click(), true`);
-  if ((await until(tab, `${launchPermissions}?.checked === ${!initialPermissions}`)).timed_out) {
-    throw new Error("Opening Models discarded the unsent launch settings");
-  }
   const briefArchitect = `document.querySelector('[role=dialog][aria-label="Design agents"] .model-control-row[aria-label="Architect"] .model-picker')`;
   const inherited = await until(tab, `${briefArchitect}?.textContent.includes("Claude Code")`);
   await captureBriefScreens(tab, input.capture_directory, "brief-saved-architect");
@@ -2049,6 +2046,21 @@ async function runFirstBriefScenario(dt, input, facts) {
   await evaluate(tab, `(${launchModels}).focus(), (${launchModels}).click(), true`);
   if ((await until(tab, modelsFocused)).timed_out) throw new Error("Models did not reopen");
   await saveArchitectChoice("Codex");
+  const savesPermissions = (request) => request.method === "PUT" && request.url.endsWith("/team/roles/guide/choice");
+  for (const skip of [true, false]) {
+    const count = tab.requests.filter(savesPermissions).length;
+    if ((await until(tab, `(${architectPermissions})?.disabled === false && (${architectPermissions})?.checked === ${!skip}`)).timed_out) {
+      throw new Error("The Architect’s permission preference was unavailable");
+    }
+    await evaluate(tab, `(${architectPermissions}).click(), true`);
+    if (!await settle(tab, savesPermissions, count + 1) || tab.requests.filter(savesPermissions).at(-1).status !== 204) {
+      throw new Error("Models did not save the Architect’s permission preference");
+    }
+    if ((await until(tab, `(${architectPermissions})?.checked === ${skip}`)).timed_out) {
+      throw new Error("Models did not reflect the saved permission preference");
+    }
+    await captureBriefScreens(tab, input.capture_directory, `models-permission-${skip ? "on" : "off"}`);
+  }
   await evaluate(tab, closeModels);
   if ((await until(tab, `document.activeElement === (${designAgentsButton})`)).timed_out) {
     throw new Error("Closing Models after restoring the Architect did not return focus");
@@ -2057,61 +2069,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   if ((await until(tab, `${briefArchitect}?.textContent.includes("Codex")`)).timed_out) {
     throw new Error("Design agents did not show the restored Architect choice");
   }
-  // The permission summary states only what Highbay itself will do. With the
-  // launch options checked, it is absent while skipping is off (each agent's
-  // own settings decide the rest) and reads ...skipped while skipping is on.
-  const permissionSummaryOf = `document.querySelector(".model-launch")?.textContent ?? ""`;
-  const captureLaunchPermissions = async (name) => {
-    // Captures are local evidence only; in CI (no capture directory) this is
-    // a no-op so the scenario pays no viewport or theme switching for them.
-    if (!input.capture_directory) return;
-    const priorTheme = await evaluate(tab, "matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'");
-    await captureBriefScreens(tab, input.capture_directory, name);
-    await setViewport(tab, 390, 844, true);
-    for (const theme of ["light", "dark"]) {
-      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
-      await captureScreenshot(tab, input.capture_directory + "/" + name + "-phone390-" + theme + ".png");
-    }
-    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: priorTheme }] }, tab.sessionId);
-    await setViewport(tab, 1440, 900);
-  };
-  if (await evaluate(tab, `${launchPermissions}.checked`)) {
-    await evaluate(tab, `${launchPermissions}.click(), true`);
-    await until(tab, `!(${launchPermissions}.checked)`);
-  }
-  await captureLaunchPermissions("launch-permissions-skip-off");
-  await evaluate(tab, `${launchPermissions}.click(), true`);
-  if ((await until(tab, `${launchPermissions}.checked`)).timed_out) {
-    throw new Error("The permission choice did not turn skipping on");
-  }
-  await captureLaunchPermissions("launch-permissions-skip-on");
-  await evaluate(tab, `${launchPermissions}.click(), true`);
-  if ((await until(tab, `!(${launchPermissions}.checked)`)).timed_out) {
-    throw new Error("The permission choice did not turn skipping off");
-  }
-  const summaryWhenNotSkipping = await evaluate(tab, permissionSummaryOf);
-  if (summaryWhenNotSkipping.includes("Permission prompts") || summaryWhenNotSkipping.includes("Permission settings")) {
-    throw new Error("With skipping off and options checked, no permission summary may show; saw: " + summaryWhenNotSkipping);
-  }
-  // Only one of the two design agents in this fixture supports skipping, so
-  // the skipping summary is the "Some..." variant.
-  await evaluate(tab, `${launchPermissions}.click(), true`);
-  if ((await until(tab, `${launchPermissions}.checked`)).timed_out) {
-    throw new Error("The permission choice did not turn skipping back on");
-  }
-  const summaryWhenSkipping = await evaluate(tab, permissionSummaryOf);
-  if (!summaryWhenSkipping.includes("Some permission prompts skipped")) {
-    throw new Error("With skipping on and options checked, the summary must read Some permission prompts skipped; saw: " + summaryWhenSkipping);
-  }
-  await evaluate(tab, `${launchPermissions}.click(), true`);
-  if ((await until(tab, `!(${launchPermissions}.checked)`)).timed_out) {
-    throw new Error("The permission choice did not turn skipping off again");
-  }
-  if ((await evaluate(tab, `${launchPermissions}.checked`)) !== !initialPermissions) {
-    await evaluate(tab, `${launchPermissions}.click(), true`);
-    await until(tab, `${launchPermissions}.checked === ${!initialPermissions}`);
-  }
-  await evaluate(tab, `${launchPermissions}.click(), (${designAgentsButton}).click(), true`);
+  await evaluate(tab, `(${designAgentsButton}).click(), true`);
   await evaluate(tab, `(() => {
     const agents = document.getElementById("highbay-agents-toggle");
     agents.focus();
@@ -2124,6 +2082,10 @@ async function runFirstBriefScenario(dt, input, facts) {
   await until(tab, launchModels + " != null");
   await evaluate(tab, `(${launchModels}).focus(), (${launchModels}).click(), true`);
   if ((await until(tab, modelsFocused)).timed_out) throw new Error("Models did not take focus with Activity open");
+  if (!(await evaluate(tab, `(${architectPermissions})?.checked === false &&
+      (${modelsPanel})?.textContent.includes('Uses Codex’s permission settings.')`))) {
+    throw new Error("Reopening Models lost the Architect’s saved permission preference");
+  }
   await evaluate(tab, "document.getElementById('highbay-agents-models-close').click(), true");
   if ((await until(tab, `${activityOpen} && document.activeElement === (${designAgentsButton})`)).timed_out) {
     throw new Error("Closing Models did not return to launch settings when Agents was already open");
@@ -2367,8 +2329,8 @@ async function runFirstBriefScenario(dt, input, facts) {
     await evaluate(tab, `(${modelsAction}).focus(), (${modelsAction}).click(), true`);
     const models = await until(tab, `document.querySelector('#highbay-agents-models[open] [aria-label^="Architect model,"]') !== null`);
     if (models.timed_out) throw new Error("The Models action did not display the installed agent choices");
-    if (await evaluate(tab, "document.querySelector('.models-controls input[type=checkbox]') !== null")) {
-      throw new Error("Models showed a launch-only permission control");
+    if (!(await evaluate(tab, `(${architectPermissions})?.checked === false`))) {
+      throw new Error("Models lost the Architect’s preference after the managed restart");
     }
     await setViewport(tab, 320, 844, true);
     if (!await evaluate(tab, dockHeaderFits)) throw new Error("The Agents panel header overlapped at 320px");

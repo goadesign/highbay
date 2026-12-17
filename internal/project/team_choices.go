@@ -24,6 +24,16 @@ type (
 		Thinking *string `json:"thinking,omitempty"`
 		Yolo     bool    `json:"yolo"`
 	}
+	// agentPreferences is the saved launch input for one resolution. Previous
+	// programs are keyed by role because one resolution launches at most one
+	// permission configuration per role.
+	agentPreferences struct {
+		saved      map[string]roleChoice
+		unattended bool
+		// previous records an exact prior unattended executable by role. An
+		// empty entry means a program ran without it or the programs differ.
+		previous map[string]string
+	}
 	// roleLaunch carries the resolved client, its supported launch switches,
 	// and any saved work the new terminal should open first.
 	roleLaunch struct {
@@ -71,8 +81,9 @@ func (s *Server) ListAgentOptions(ctx context.Context) (*genhighbay.ListTeamAgen
 	if options == nil {
 		options = []*genhighbay.InstalledAgentOption{}
 	}
-	choices := s.chooseInstalledRoles(
-		[]string{"guide", "skeptic", "builder", "test_writer"}, options, s.savedAgentChoices(), nil,
+	_, roster := s.currentTeam()
+	choices, _ := s.chooseInstalledRoles(
+		[]string{"guide", "skeptic", "builder", "test_writer"}, options, s.agentPreferences(roster), nil,
 	)
 	return &genhighbay.ListTeamAgentOptionsResult{Agents: options, SuggestedChoices: choices}, nil
 }
@@ -104,7 +115,7 @@ func (s *Server) PrepareAgentChoices(
 	if err != nil {
 		return nil, err
 	}
-	if err := s.validateAgentChoices(ctx, choices, nil, agents); err != nil {
+	if err := s.validateAgentChoices(ctx, choices, nil, nil, agents); err != nil {
 		return nil, err
 	}
 	return func() error { return s.saveChoices(ctx, choices) }, nil
@@ -151,18 +162,18 @@ func (s *Server) resolveChoices(
 	if err != nil {
 		return nil, err
 	}
-	saved := s.savedAgentChoices()
+	preferences := s.agentPreferences(roster)
 	roles := make([]string, 0, len(roster))
 	for _, role := range roster {
 		roles = append(roles, role.Role)
 	}
 	// Select by presence first. Read options for all selected executables in
 	// parallel, then exclude any saved setting the executable refused.
-	choices := s.chooseInstalledRoles(roles, installedOptions(agents), saved, requested)
-	if err := s.validateAgentChoices(ctx, requested, choices, agents); err != nil {
+	choices, defaults := s.chooseInstalledRoles(roles, installedOptions(agents), preferences, requested)
+	if err := s.validateAgentChoices(ctx, requested, choices, defaults, agents); err != nil {
 		return nil, err
 	}
-	choices = s.chooseInstalledRoles(roles, installedOptions(agents), saved, requested)
+	choices, _ = s.chooseInstalledRoles(roles, installedOptions(agents), preferences, requested)
 	resolved := make(map[string]roleLaunch, len(roles))
 	for _, role := range roles {
 		choice := choices[role]
@@ -182,21 +193,40 @@ func (s *Server) resolveChoices(
 	return resolved, nil
 }
 
-// savedAgentChoices reads one immutable preference map for the operation. A
-// preference write replaces the map under the same lock.
-func (s *Server) savedAgentChoices() map[string]roleChoice {
+// agentPreferences reads the current preferences and whether any of the
+// requested roles have a previous program. A preference write replaces the
+// immutable saved map under the same lock.
+func (s *Server) agentPreferences(roster []teamRole) agentPreferences {
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
-	return s.state.Record.SavedChoices
+	previous := make(map[string]string, len(roster))
+	for _, role := range roster {
+		program := s.state.sessions[role.Handle]
+		if program.Program == "" {
+			continue
+		}
+		prior, exists := previous[role.Role]
+		if exists && prior != program.UnattendedProgram {
+			previous[role.Role] = ""
+			continue
+		}
+		previous[role.Role] = program.UnattendedProgram
+	}
+	return agentPreferences{
+		saved: s.state.Record.SavedChoices, unattended: s.state.Record.UnattendedAgentDefaults, previous: previous,
+	}
 }
 
 // chooseInstalledRoles shares the project's client preferences and independence
-// defaults between the picker and actual launch. It leaves unselectable roles out.
+// defaults between the picker and actual launch. It leaves unselectable roles
+// out and identifies installed defaults that still need a permission check.
 func (s *Server) chooseInstalledRoles(
 	roles []string, options []*genhighbay.InstalledAgentOption,
-	saved map[string]roleChoice,
+	preferences agentPreferences,
 	requested map[string]*genhighbay.RoleAgentChoice,
-) map[string]*genhighbay.RoleAgentChoice {
+) (map[string]*genhighbay.RoleAgentChoice, []string) {
+	saved := preferences.saved
+	var uncheckedDefaults []string
 	choices := make(map[string]*genhighbay.RoleAgentChoice, len(roles))
 	seed := make(map[string]*genhighbay.RoleAgentChoice, len(roles)+2)
 	guideClient := s.state.guideClient()
@@ -213,11 +243,20 @@ func (s *Server) chooseInstalledRoles(
 	for _, role := range roles {
 		selected, explicit := requested[role]
 		if !explicit {
-			preference := genhighbay.RoleAgentChoice(saved[role])
+			savedChoice, configured := saved[role]
+			preference := genhighbay.RoleAgentChoice(savedChoice)
 			if installedChoice(&preference, options) {
 				selected = &preference
-			} else {
-				selected = defaultChoice(role, options, seed)
+			} else if agent := defaultAgent(role, options, seed); agent != nil {
+				selected = &genhighbay.RoleAgentChoice{Client: agent.Client, Program: agent.Program}
+				prior, restarting := preferences.previous[role]
+				if preferences.unattended && !configured && (!restarting || prior == agent.Program) {
+					if agent.LaunchOptionsStatus == "reported" {
+						selected.Yolo = agent.YoloSupported
+					} else {
+						uncheckedDefaults = append(uncheckedDefaults, role)
+					}
+				}
 			}
 		}
 		if selected != nil {
@@ -227,14 +266,14 @@ func (s *Server) chooseInstalledRoles(
 			}
 		}
 	}
-	return choices
+	return choices, uncheckedDefaults
 }
 
 // validateAgentChoices checks explicit preferences and the switches selected
 // launches need. Each executable is checked once for the whole operation.
 func (s *Server) validateAgentChoices(
 	ctx context.Context, requested, launches map[string]*genhighbay.RoleAgentChoice,
-	agents []InstalledAgent,
+	uncheckedDefaults []string, agents []InstalledAgent,
 ) error {
 	var checks []*InstalledAgent
 	for _, role := range slices.Sorted(maps.Keys(requested)) {
@@ -257,6 +296,13 @@ func (s *Server) validateAgentChoices(
 			checks = append(checks, matchInstalledAgent(agents, choice))
 		}
 	}
+	required := len(checks)
+	// An unanswered probe keeps the client eligible with its own permissions.
+	// The same executable can still require a successful probe for an
+	// explicit option or for Codex launch isolation.
+	for _, role := range uncheckedDefaults {
+		checks = append(checks, matchInstalledAgent(agents, launches[role]))
+	}
 	failures := make([]error, len(checks))
 	seen := make(map[*InstalledAgent]bool, len(checks))
 	var probes sync.WaitGroup
@@ -265,7 +311,12 @@ func (s *Server) validateAgentChoices(
 			continue
 		}
 		seen[agent] = true
-		probes.Go(func() { failures[i] = s.checkAgentOptions(ctx, agent) })
+		probes.Go(func() {
+			err := s.checkAgentOptions(ctx, agent)
+			if i < required || ctx.Err() != nil {
+				failures[i] = err
+			}
+		})
 	}
 	probes.Wait()
 	for _, err := range failures {
@@ -416,11 +467,11 @@ func supportsAgentOptions(choice *genhighbay.RoleAgentChoice, option *genhighbay
 		(!choice.Yolo || option.YoloSupported)
 }
 
-// defaultChoice prefers separate families when available and reuses the sole
+// defaultAgent prefers separate families when available and reuses the sole
 // installed agent when only one family is installed.
-func defaultChoice(
+func defaultAgent(
 	role string, options []*genhighbay.InstalledAgentOption, selected map[string]*genhighbay.RoleAgentChoice,
-) *genhighbay.RoleAgentChoice {
+) *genhighbay.InstalledAgentOption {
 	preferred := "codex"
 	var already string
 	switch role {
@@ -451,12 +502,9 @@ func defaultChoice(
 		}
 	}
 	if distinct != nil {
-		first = distinct
+		return distinct
 	}
-	if first == nil {
-		return nil
-	}
-	return &genhighbay.RoleAgentChoice{Client: first.Client, Program: first.Program}
+	return first
 }
 
 // validateTeamPreferences refuses malformed persisted settings before loading
