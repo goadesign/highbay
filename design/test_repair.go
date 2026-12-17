@@ -281,10 +281,7 @@ func testRepairMethods() {
 		Payload(func() {
 			Attribute("repair_id", TestRepairID, "The repair whose file the owner selected.")
 			Attribute("candidate_commit", RepositoryCommit, "Full reviewed commit displayed when the owner selected the file.")
-			Attribute("path", String, "Exact module-relative path from the repair's changed files.", func() {
-				MinLength(1)
-				MaxLength(4096)
-			})
+			Attribute("path", String, "Exact module-relative path from the repair's changed files.", checkedFilePathLimits)
 			Required("repair_id", "candidate_commit", "path")
 		})
 		Result(RepairFileComparison)
@@ -294,6 +291,30 @@ func testRepairMethods() {
 		Error("unavailable", ErrorResult, "The recorded repository or file versions could not be read. Open the saved diff when available.")
 		HTTP(func() {
 			GET("/workspace/adoption/repairs/{repair_id}/file")
+			Param("candidate_commit")
+			Param("path")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("get_test_repair_file_source", func() {
+		Description("Read the complete text of a file named by the reviewed repair candidate. Deleted files use the repair's starting commit; all other files use the checked candidate.")
+		Payload(func() {
+			Attribute("repair_id", TestRepairID, "The repair whose file the owner selected.")
+			Attribute("candidate_commit", RepositoryCommit, "The exact checked candidate displayed in the review.")
+			Attribute("path", String, "Path in the candidate's saved list of changed files.", checkedFilePathLimits)
+			Required("repair_id", "candidate_commit", "path")
+		})
+		Result(CheckedFileSource)
+		Error("not_found", ErrorResult, "The saved repair or the listed file is no longer in this review.")
+		Error("conflict", ErrorResult, "The checked candidate or file selection changed. Reopen the review.")
+		Error("unprocessable", ErrorResult, "The path is not a valid module-relative file path.")
+		Error("unavailable", ErrorResult, "Highbay could not read the selected version from the recorded repository.")
+		HTTP(func() {
+			GET("/workspace/adoption/repairs/{repair_id}/file-source")
 			Param("candidate_commit")
 			Param("path")
 			Response(StatusOK)

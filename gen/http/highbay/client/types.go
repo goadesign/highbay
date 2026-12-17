@@ -2468,6 +2468,17 @@ type GetLegacyCleanupDiffResponseBody struct {
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
 
+// GetLegacyCleanupFileSourceResponseBody is the type of the "highbay" service
+// "get_legacy_cleanup_file_source" endpoint HTTP response body.
+type GetLegacyCleanupFileSourceResponseBody struct {
+	// Commit containing the selected version of the file.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Module-relative path the owner selected in the review.
+	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
+	// Complete source text or a reason Highbay cannot show it.
+	Content *CheckedFileTextResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
+}
+
 // GetLegacyCleanupAssignmentResponseBody is the type of the "highbay" service
 // "get_legacy_cleanup_assignment" endpoint HTTP response body.
 type GetLegacyCleanupAssignmentResponseBody struct {
@@ -2609,6 +2620,17 @@ type GetTestRepairFileResponseBody struct {
 	// Whether the changed path is production, a Go test or fixture, or a
 	// dependency manifest.
 	Category *string `form:"category,omitempty" json:"category,omitempty" xml:"category,omitempty"`
+}
+
+// GetTestRepairFileSourceResponseBody is the type of the "highbay" service
+// "get_test_repair_file_source" endpoint HTTP response body.
+type GetTestRepairFileSourceResponseBody struct {
+	// Commit containing the selected version of the file.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Module-relative path the owner selected in the review.
+	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
+	// Complete source text or a reason Highbay cannot show it.
+	Content *CheckedFileTextResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
 }
 
 // GetTestRepairAssignmentResponseBody is the type of the "highbay" service
@@ -9028,6 +9050,101 @@ type GetLegacyCleanupDiffForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// GetLegacyCleanupFileSourceNotFoundResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_file_source" endpoint HTTP response body for the
+// "not_found" error.
+type GetLegacyCleanupFileSourceNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetLegacyCleanupFileSourceConflictResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_file_source" endpoint HTTP response body for the
+// "conflict" error.
+type GetLegacyCleanupFileSourceConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetLegacyCleanupFileSourceUnprocessableResponseBody is the type of the
+// "highbay" service "get_legacy_cleanup_file_source" endpoint HTTP response
+// body for the "unprocessable" error.
+type GetLegacyCleanupFileSourceUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetLegacyCleanupFileSourceUnavailableResponseBody is the type of the
+// "highbay" service "get_legacy_cleanup_file_source" endpoint HTTP response
+// body for the "unavailable" error.
+type GetLegacyCleanupFileSourceUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetLegacyCleanupFileSourceForbiddenResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_file_source" endpoint HTTP response body for the
+// "forbidden" error.
+type GetLegacyCleanupFileSourceForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // GetLegacyCleanupAssignmentNotFoundResponseBody is the type of the "highbay"
 // service "get_legacy_cleanup_assignment" endpoint HTTP response body for the
 // "not_found" error.
@@ -9528,6 +9645,101 @@ type GetTestRepairFileUnavailableResponseBody struct {
 // GetTestRepairFileForbiddenResponseBody is the type of the "highbay" service
 // "get_test_repair_file" endpoint HTTP response body for the "forbidden" error.
 type GetTestRepairFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetTestRepairFileSourceNotFoundResponseBody is the type of the "highbay"
+// service "get_test_repair_file_source" endpoint HTTP response body for the
+// "not_found" error.
+type GetTestRepairFileSourceNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetTestRepairFileSourceConflictResponseBody is the type of the "highbay"
+// service "get_test_repair_file_source" endpoint HTTP response body for the
+// "conflict" error.
+type GetTestRepairFileSourceConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetTestRepairFileSourceUnprocessableResponseBody is the type of the
+// "highbay" service "get_test_repair_file_source" endpoint HTTP response body
+// for the "unprocessable" error.
+type GetTestRepairFileSourceUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetTestRepairFileSourceUnavailableResponseBody is the type of the "highbay"
+// service "get_test_repair_file_source" endpoint HTTP response body for the
+// "unavailable" error.
+type GetTestRepairFileSourceUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetTestRepairFileSourceForbiddenResponseBody is the type of the "highbay"
+// service "get_test_repair_file_source" endpoint HTTP response body for the
+// "forbidden" error.
+type GetTestRepairFileSourceForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -21562,6 +21774,158 @@ func (u *ChangeBuildStateResponseBody) UnmarshalJSON(data []byte) error {
 			string(ChangeBuildStateResponseBodyKindNotStarted),
 			string(ChangeBuildStateResponseBodyKindStarted),
 			string(ChangeBuildStateResponseBodyKindMerged),
+		})
+	}
+	return nil
+}
+
+// CheckedFileTextResponseBody holds exactly one of its branch values.
+type CheckedFileTextResponseBody struct {
+	kind    CheckedFileTextResponseBodyKind
+	text    string
+	omitted string
+}
+
+// CheckedFileTextResponseBodyKind records which CheckedFileTextResponseBody branch is selected.
+type CheckedFileTextResponseBodyKind string
+
+const (
+	// CheckedFileTextResponseBodyKindText identifies the text branch.
+	CheckedFileTextResponseBodyKindText CheckedFileTextResponseBodyKind = "text"
+	// CheckedFileTextResponseBodyKindOmitted identifies the omitted branch.
+	CheckedFileTextResponseBodyKindOmitted CheckedFileTextResponseBodyKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u CheckedFileTextResponseBody) Kind() CheckedFileTextResponseBodyKind {
+	return u.kind
+}
+
+// NewCheckedFileTextResponseBodyText constructs CheckedFileTextResponseBody with the text branch set.
+func NewCheckedFileTextResponseBodyText(v string) CheckedFileTextResponseBody {
+	return CheckedFileTextResponseBody{
+		kind: CheckedFileTextResponseBodyKindText,
+		text: v,
+	}
+}
+
+// AsText returns the value when the text branch is selected.
+func (u CheckedFileTextResponseBody) AsText() (_ string, ok bool) {
+	if u.kind != CheckedFileTextResponseBodyKindText {
+		return
+	}
+	return u.text, true
+}
+
+// SetText selects the text branch and stores v.
+func (u *CheckedFileTextResponseBody) SetText(v string) {
+	*u = CheckedFileTextResponseBody{
+		kind: CheckedFileTextResponseBodyKindText,
+		text: v,
+	}
+}
+
+// NewCheckedFileTextResponseBodyOmitted constructs CheckedFileTextResponseBody with the omitted branch set.
+func NewCheckedFileTextResponseBodyOmitted(v string) CheckedFileTextResponseBody {
+	return CheckedFileTextResponseBody{
+		kind:    CheckedFileTextResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u CheckedFileTextResponseBody) AsOmitted() (_ string, ok bool) {
+	if u.kind != CheckedFileTextResponseBodyKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *CheckedFileTextResponseBody) SetOmitted(v string) {
+	*u = CheckedFileTextResponseBody{
+		kind:    CheckedFileTextResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u CheckedFileTextResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u CheckedFileTextResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(CheckedFileTextResponseBodyKindText),
+			string(CheckedFileTextResponseBodyKindOmitted),
+		})
+	case CheckedFileTextResponseBodyKindText:
+		return u.text, nil
+	case CheckedFileTextResponseBodyKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(CheckedFileTextResponseBodyKindText),
+			string(CheckedFileTextResponseBodyKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u CheckedFileTextResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *CheckedFileTextResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "CheckedFileTextResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(CheckedFileTextResponseBodyKindText):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetText(v)
+	case string(CheckedFileTextResponseBodyKindOmitted):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "CheckedFileTextResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(CheckedFileTextResponseBodyKindText),
+			string(CheckedFileTextResponseBodyKindOmitted),
 		})
 	}
 	return nil
@@ -42027,6 +42391,108 @@ func NewGetLegacyCleanupDiffForbidden(body *GetLegacyCleanupDiffForbiddenRespons
 	return v
 }
 
+// NewGetLegacyCleanupFileSourceCheckedFileSourceOK builds a "highbay" service
+// "get_legacy_cleanup_file_source" endpoint result from a HTTP "OK" response.
+func NewGetLegacyCleanupFileSourceCheckedFileSourceOK(body *GetLegacyCleanupFileSourceResponseBody) *highbay.CheckedFileSource {
+	v := &highbay.CheckedFileSource{
+		Commit: highbay.RepositoryCommit(*body.Commit),
+		Path:   *body.Path,
+	}
+	switch string(body.Content.Kind()) {
+	case "text":
+		actual, _ := body.Content.AsText()
+		obj := highbay.CheckedFileTextBranchText(actual)
+
+		u := v.Content
+		u.SetText((highbay.CheckedFileTextBranchText)(obj))
+		v.Content = u
+	case "omitted":
+		actual, _ := body.Content.AsOmitted()
+		obj := highbay.SourceTextOmission(actual)
+
+		u := v.Content
+		u.SetOmitted((highbay.SourceTextOmission)(obj))
+		v.Content = u
+	}
+
+	return v
+}
+
+// NewGetLegacyCleanupFileSourceNotFound builds a highbay service
+// get_legacy_cleanup_file_source endpoint not_found error.
+func NewGetLegacyCleanupFileSourceNotFound(body *GetLegacyCleanupFileSourceNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetLegacyCleanupFileSourceConflict builds a highbay service
+// get_legacy_cleanup_file_source endpoint conflict error.
+func NewGetLegacyCleanupFileSourceConflict(body *GetLegacyCleanupFileSourceConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetLegacyCleanupFileSourceUnprocessable builds a highbay service
+// get_legacy_cleanup_file_source endpoint unprocessable error.
+func NewGetLegacyCleanupFileSourceUnprocessable(body *GetLegacyCleanupFileSourceUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetLegacyCleanupFileSourceUnavailable builds a highbay service
+// get_legacy_cleanup_file_source endpoint unavailable error.
+func NewGetLegacyCleanupFileSourceUnavailable(body *GetLegacyCleanupFileSourceUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetLegacyCleanupFileSourceForbidden builds a highbay service
+// get_legacy_cleanup_file_source endpoint forbidden error.
+func NewGetLegacyCleanupFileSourceForbidden(body *GetLegacyCleanupFileSourceForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetLegacyCleanupAssignmentLegacyCleanupAssignmentOK builds a "highbay"
 // service "get_legacy_cleanup_assignment" endpoint result from a HTTP "OK"
 // response.
@@ -42690,6 +43156,108 @@ func NewGetTestRepairFileUnavailable(body *GetTestRepairFileUnavailableResponseB
 // NewGetTestRepairFileForbidden builds a highbay service get_test_repair_file
 // endpoint forbidden error.
 func NewGetTestRepairFileForbidden(body *GetTestRepairFileForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetTestRepairFileSourceCheckedFileSourceOK builds a "highbay" service
+// "get_test_repair_file_source" endpoint result from a HTTP "OK" response.
+func NewGetTestRepairFileSourceCheckedFileSourceOK(body *GetTestRepairFileSourceResponseBody) *highbay.CheckedFileSource {
+	v := &highbay.CheckedFileSource{
+		Commit: highbay.RepositoryCommit(*body.Commit),
+		Path:   *body.Path,
+	}
+	switch string(body.Content.Kind()) {
+	case "text":
+		actual, _ := body.Content.AsText()
+		obj := highbay.CheckedFileTextBranchText(actual)
+
+		u := v.Content
+		u.SetText((highbay.CheckedFileTextBranchText)(obj))
+		v.Content = u
+	case "omitted":
+		actual, _ := body.Content.AsOmitted()
+		obj := highbay.SourceTextOmission(actual)
+
+		u := v.Content
+		u.SetOmitted((highbay.SourceTextOmission)(obj))
+		v.Content = u
+	}
+
+	return v
+}
+
+// NewGetTestRepairFileSourceNotFound builds a highbay service
+// get_test_repair_file_source endpoint not_found error.
+func NewGetTestRepairFileSourceNotFound(body *GetTestRepairFileSourceNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetTestRepairFileSourceConflict builds a highbay service
+// get_test_repair_file_source endpoint conflict error.
+func NewGetTestRepairFileSourceConflict(body *GetTestRepairFileSourceConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetTestRepairFileSourceUnprocessable builds a highbay service
+// get_test_repair_file_source endpoint unprocessable error.
+func NewGetTestRepairFileSourceUnprocessable(body *GetTestRepairFileSourceUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetTestRepairFileSourceUnavailable builds a highbay service
+// get_test_repair_file_source endpoint unavailable error.
+func NewGetTestRepairFileSourceUnavailable(body *GetTestRepairFileSourceUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetTestRepairFileSourceForbidden builds a highbay service
+// get_test_repair_file_source endpoint forbidden error.
+func NewGetTestRepairFileSourceForbidden(body *GetTestRepairFileSourceForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -51660,6 +52228,47 @@ func ValidateGetLegacyCleanupDiffResponseBody(body *GetLegacyCleanupDiffResponse
 	return
 }
 
+// ValidateGetLegacyCleanupFileSourceResponseBody runs the validations defined
+// on GetLegacyCleanupFileSourceResponseBody
+func ValidateGetLegacyCleanupFileSourceResponseBody(body *GetLegacyCleanupFileSourceResponseBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 4096, false))
+		}
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "omitted":
+				actual, _ := body.Content.AsOmitted()
+				if !(actual == "non_text" || actual == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", actual, []any{"non_text", "too_large"}))
+				}
+			}
+		}
+
+	}
+	return
+}
+
 // ValidateGetLegacyCleanupAssignmentResponseBody runs the validations defined
 // on GetLegacyCleanupAssignmentResponseBody
 func ValidateGetLegacyCleanupAssignmentResponseBody(body *GetLegacyCleanupAssignmentResponseBody) (err error) {
@@ -52094,6 +52703,47 @@ func ValidateGetTestRepairFileResponseBody(body *GetTestRepairFileResponseBody) 
 		if !(*body.Category == "production" || *body.Category == "test" || *body.Category == "manifest") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.category", *body.Category, []any{"production", "test", "manifest"}))
 		}
+	}
+	return
+}
+
+// ValidateGetTestRepairFileSourceResponseBody runs the validations defined on
+// GetTestRepairFileSourceResponseBody
+func ValidateGetTestRepairFileSourceResponseBody(body *GetTestRepairFileSourceResponseBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 4096, false))
+		}
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "omitted":
+				actual, _ := body.Content.AsOmitted()
+				if !(actual == "non_text" || actual == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", actual, []any{"non_text", "too_large"}))
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -62430,6 +63080,126 @@ func ValidateGetLegacyCleanupDiffForbiddenResponseBody(body *GetLegacyCleanupDif
 	return
 }
 
+// ValidateGetLegacyCleanupFileSourceNotFoundResponseBody runs the validations
+// defined on GetLegacyCleanupFileSourceNotFoundResponseBody
+func ValidateGetLegacyCleanupFileSourceNotFoundResponseBody(body *GetLegacyCleanupFileSourceNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetLegacyCleanupFileSourceConflictResponseBody runs the validations
+// defined on GetLegacyCleanupFileSourceConflictResponseBody
+func ValidateGetLegacyCleanupFileSourceConflictResponseBody(body *GetLegacyCleanupFileSourceConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetLegacyCleanupFileSourceUnprocessableResponseBody runs the
+// validations defined on GetLegacyCleanupFileSourceUnprocessableResponseBody
+func ValidateGetLegacyCleanupFileSourceUnprocessableResponseBody(body *GetLegacyCleanupFileSourceUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetLegacyCleanupFileSourceUnavailableResponseBody runs the
+// validations defined on GetLegacyCleanupFileSourceUnavailableResponseBody
+func ValidateGetLegacyCleanupFileSourceUnavailableResponseBody(body *GetLegacyCleanupFileSourceUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetLegacyCleanupFileSourceForbiddenResponseBody runs the validations
+// defined on GetLegacyCleanupFileSourceForbiddenResponseBody
+func ValidateGetLegacyCleanupFileSourceForbiddenResponseBody(body *GetLegacyCleanupFileSourceForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateGetLegacyCleanupAssignmentNotFoundResponseBody runs the validations
 // defined on GetLegacyCleanupAssignmentNotFoundResponseBody
 func ValidateGetLegacyCleanupAssignmentNotFoundResponseBody(body *GetLegacyCleanupAssignmentNotFoundResponseBody) (err error) {
@@ -63081,6 +63851,126 @@ func ValidateGetTestRepairFileUnavailableResponseBody(body *GetTestRepairFileUna
 // ValidateGetTestRepairFileForbiddenResponseBody runs the validations defined
 // on GetTestRepairFileForbiddenResponseBody
 func ValidateGetTestRepairFileForbiddenResponseBody(body *GetTestRepairFileForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetTestRepairFileSourceNotFoundResponseBody runs the validations
+// defined on GetTestRepairFileSourceNotFoundResponseBody
+func ValidateGetTestRepairFileSourceNotFoundResponseBody(body *GetTestRepairFileSourceNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetTestRepairFileSourceConflictResponseBody runs the validations
+// defined on GetTestRepairFileSourceConflictResponseBody
+func ValidateGetTestRepairFileSourceConflictResponseBody(body *GetTestRepairFileSourceConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetTestRepairFileSourceUnprocessableResponseBody runs the
+// validations defined on GetTestRepairFileSourceUnprocessableResponseBody
+func ValidateGetTestRepairFileSourceUnprocessableResponseBody(body *GetTestRepairFileSourceUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetTestRepairFileSourceUnavailableResponseBody runs the validations
+// defined on GetTestRepairFileSourceUnavailableResponseBody
+func ValidateGetTestRepairFileSourceUnavailableResponseBody(body *GetTestRepairFileSourceUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetTestRepairFileSourceForbiddenResponseBody runs the validations
+// defined on GetTestRepairFileSourceForbiddenResponseBody
+func ValidateGetTestRepairFileSourceForbiddenResponseBody(body *GetTestRepairFileSourceForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}

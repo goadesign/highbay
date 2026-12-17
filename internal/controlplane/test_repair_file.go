@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"path"
 	"strings"
 	"time"
@@ -23,6 +22,12 @@ type repairPatchOutput struct {
 	cancel context.CancelFunc
 }
 
+// repairFileVersion identifies the committed object and its kind in the review.
+type repairFileVersion struct {
+	leaf committedLeaf
+	kind genhighbay.RepairFileKind
+}
+
 // GetTestRepairFile compares one listed path for the owner. It refuses a stale
 // review before returning content and never substitutes a working copy for it.
 func (c *ControlPlane) GetTestRepairFile(
@@ -31,8 +36,8 @@ func (c *ControlPlane) GetTestRepairFile(
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return nil, err
 	}
-	if !fs.ValidPath(p.Path) || p.Path == "." || strings.ContainsRune(p.Path, 0) {
-		return nil, genhighbay.MakeUnprocessable(errors.New("select a valid module-relative file path"))
+	if err := validateCheckedFilePath(p.Path); err != nil {
+		return nil, err
 	}
 	return c.readSavedRepairFile(ctx, p, layoutReadTimeout)
 }
@@ -42,7 +47,7 @@ func (c *ControlPlane) GetTestRepairFile(
 func (c *ControlPlane) readSavedRepairFile(
 	ctx context.Context, p *genhighbay.GetTestRepairFilePayload, timeout time.Duration,
 ) (*genhighbay.RepairFileComparison, error) {
-	repair, file, err := c.repairFileSelection(p)
+	repair, file, err := c.repairFileSelection(p.RepairID, p.CandidateCommit, p.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +75,7 @@ func (c *ControlPlane) readSavedRepairFile(
 		span.SetStatus(codes.Error, "read checked file versions")
 		return nil, genhighbay.MakeUnavailable(refusal)
 	}
-	if _, current, err := c.repairFileSelection(p); err != nil {
+	if _, current, err := c.repairFileSelection(p.RepairID, p.CandidateCommit, p.Path); err != nil {
 		return nil, err
 	} else if current != file {
 		return nil, genhighbay.MakeConflict(errors.New("the checked file changed; reopen the repair review"))
@@ -96,7 +101,7 @@ func (out *repairPatchOutput) Write(p []byte) (int, error) {
 
 // repairFileSelection resolves the exact path against the owner's saved candidate.
 func (c *ControlPlane) repairFileSelection(
-	p *genhighbay.GetTestRepairFilePayload,
+	id genhighbay.TestRepairID, candidate genhighbay.RepositoryCommit, name string,
 ) (testRepairRecord, genhighbay.RepairFileChange, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -104,18 +109,18 @@ func (c *ControlPlane) repairFileSelection(
 	if err != nil {
 		return testRepairRecord{}, genhighbay.RepairFileChange{}, err
 	}
-	if !found || repair.ID != p.RepairID || repair.Candidate == nil ||
+	if !found || repair.ID != id || repair.Candidate == nil ||
 		repair.State == "discarding" || repair.State == "discarded" {
 		return testRepairRecord{}, genhighbay.RepairFileChange{}, genhighbay.MakeNotFound(
 			errors.New("there is no saved repair to inspect"))
 	}
-	if repair.Candidate.Commit != p.CandidateCommit {
+	if repair.Candidate.Commit != candidate {
 		return testRepairRecord{}, genhighbay.RepairFileChange{}, genhighbay.MakeConflict(
 			errors.New("the checked candidate changed; reopen the repair review"))
 	}
 	var foundFile *genhighbay.RepairFileChange
 	for _, file := range repair.Candidate.ChangedFiles {
-		if file == nil || file.Path != p.Path {
+		if file == nil || file.Path != name {
 			continue
 		}
 		if foundFile != nil {
@@ -135,48 +140,24 @@ func (c *ControlPlane) repairFileSelection(
 func compareRepairFile(ctx context.Context, repair testRepairRecord, file genhighbay.RepairFileChange) (
 	*genhighbay.RepairFileComparison, error,
 ) {
-	repo, prefix, err := resolveStarterRepo(ctx, repair.Repo)
+	before, after, err := checkedRepairFileLeaves(ctx, repair, file)
 	if err != nil {
 		return nil, err
-	}
-	if repo != repair.Repo || prefix != "" {
-		return nil, errors.New("the recorded repair repository root is unavailable")
-	}
-	name := path.Join(repair.Prefix, file.Path)
-	before, beforeKind, err := readRepairFileEntry(ctx, repo, string(repair.Target.Commit), name)
-	if err != nil {
-		return nil, err
-	}
-	after, afterKind, err := readRepairFileEntry(ctx, repo, string(repair.Candidate.Commit), name)
-	if err != nil {
-		return nil, err
-	}
-	change := "modified"
-	switch {
-	case before == after:
-		change = ""
-	case beforeKind == "absent":
-		change = "added"
-	case afterKind == "absent":
-		change = "deleted"
-	}
-	if change != file.Change {
-		return nil, genhighbay.MakeConflict(errors.New("the file does not match the checked change; check the repair again"))
 	}
 	result := &genhighbay.RepairFileComparison{
 		RepairID: repair.ID, Path: file.Path, Change: file.Change, Category: file.Category,
 		BaseCommit: repair.Target.Commit, CandidateCommit: repair.Candidate.Commit,
-		BeforeKind: beforeKind, AfterKind: afterKind,
+		BeforeKind: before.kind, AfterKind: after.kind,
 	}
-	if !before.regular() && beforeKind != "absent" || !after.regular() && afterKind != "absent" {
+	if !before.leaf.regular() && before.kind != "absent" || !after.leaf.regular() && after.kind != "absent" {
 		result.Content.SetOmitted("non_text")
 		return result, nil
 	}
-	if before.oid != "" && before.oid == after.oid {
+	if before.leaf.oid != "" && before.leaf.oid == after.leaf.oid {
 		result.Content.SetOmitted("metadata_only")
 		return result, nil
 	}
-	patch, reason, err := compareRepairText(ctx, repo, before, after)
+	patch, reason, err := compareRepairText(ctx, repair.Repo, before.leaf, after.leaf)
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		result.Content.SetOmitted("timed_out")
 		return result, nil
@@ -192,30 +173,61 @@ func compareRepairFile(ctx context.Context, repair testRepairRecord, file genhig
 	return result, nil
 }
 
+// checkedRepairFileLeaves verifies that the listed change matches the two commits.
+func checkedRepairFileLeaves(ctx context.Context, repair testRepairRecord, file genhighbay.RepairFileChange) (
+	before, after repairFileVersion, err error,
+) {
+	if err := requireCheckedRepository(ctx, repair.Repo); err != nil {
+		return before, after, err
+	}
+	name := path.Join(repair.Prefix, file.Path)
+	before, err = readRepairFileEntry(ctx, repair.Repo, string(repair.Target.Commit), name)
+	if err != nil {
+		return before, after, err
+	}
+	after, err = readRepairFileEntry(ctx, repair.Repo, string(repair.Candidate.Commit), name)
+	if err != nil {
+		return before, after, err
+	}
+	change := "modified"
+	switch {
+	case before == after:
+		change = ""
+	case before.kind == "absent":
+		change = "added"
+	case after.kind == "absent":
+		change = "deleted"
+	}
+	if change != file.Change {
+		return before, after, genhighbay.MakeConflict(errors.New("the file does not match the checked change; check the repair again"))
+	}
+	return before, after, nil
+}
+
 // readRepairFileEntry treats a directory as absent at the selected leaf.
 func readRepairFileEntry(ctx context.Context, repo, commit, name string) (
-	committedLeaf, genhighbay.RepairFileKind, error,
+	repairFileVersion, error,
 ) {
 	leaf, found, err := readCommittedLeaf(ctx, repo, commit, name)
 	if err != nil {
-		return committedLeaf{}, "", err
+		return repairFileVersion{}, err
 	}
 	if !found {
-		return committedLeaf{}, "absent", nil
+		return repairFileVersion{kind: "absent"}, nil
 	}
 	switch leaf.mode {
 	case "040000":
-		return committedLeaf{}, "absent", nil
+		return repairFileVersion{kind: "absent"}, nil
 	case "100644":
-		return leaf, "regular", nil
+		return repairFileVersion{leaf: leaf, kind: "regular"}, nil
 	case "100755":
-		return leaf, "executable", nil
+		return repairFileVersion{leaf: leaf, kind: "executable"}, nil
 	case "120000":
-		return leaf, "symlink", nil
+		return repairFileVersion{leaf: leaf, kind: "symlink"}, nil
 	case "160000":
-		return leaf, "submodule", nil
+		return repairFileVersion{leaf: leaf, kind: "submodule"}, nil
 	default:
-		return committedLeaf{}, "", errors.New("Git returned an unknown file kind")
+		return repairFileVersion{}, errors.New("Git returned an unknown file kind")
 	}
 }
 

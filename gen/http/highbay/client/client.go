@@ -308,6 +308,10 @@ type Client struct {
 	// get_legacy_cleanup_diff endpoint.
 	GetLegacyCleanupDiffDoer goahttp.Doer
 
+	// GetLegacyCleanupFileSource Doer is the HTTP client used to make requests to
+	// the get_legacy_cleanup_file_source endpoint.
+	GetLegacyCleanupFileSourceDoer goahttp.Doer
+
 	// GetLegacyCleanupAssignment Doer is the HTTP client used to make requests to
 	// the get_legacy_cleanup_assignment endpoint.
 	GetLegacyCleanupAssignmentDoer goahttp.Doer
@@ -335,6 +339,10 @@ type Client struct {
 	// GetTestRepairFile Doer is the HTTP client used to make requests to the
 	// get_test_repair_file endpoint.
 	GetTestRepairFileDoer goahttp.Doer
+
+	// GetTestRepairFileSource Doer is the HTTP client used to make requests to the
+	// get_test_repair_file_source endpoint.
+	GetTestRepairFileSourceDoer goahttp.Doer
 
 	// GetTestRepairAssignment Doer is the HTTP client used to make requests to the
 	// get_test_repair_assignment endpoint.
@@ -623,6 +631,7 @@ func NewClient(
 		ApproveLegacyCleanupDoer:        doer,
 		DiscardLegacyCleanupDoer:        doer,
 		GetLegacyCleanupDiffDoer:        doer,
+		GetLegacyCleanupFileSourceDoer:  doer,
 		GetLegacyCleanupAssignmentDoer:  doer,
 		CheckLegacyCleanupDoer:          doer,
 		StartTestRepairDoer:             doer,
@@ -630,6 +639,7 @@ func NewClient(
 		DiscardTestRepairDoer:           doer,
 		GetTestRepairDiffDoer:           doer,
 		GetTestRepairFileDoer:           doer,
+		GetTestRepairFileSourceDoer:     doer,
 		GetTestRepairAssignmentDoer:     doer,
 		CheckTestRepairDoer:             doer,
 		DropBuildDoer:                   doer,
@@ -2314,6 +2324,30 @@ func (c *Client) GetLegacyCleanupDiff() goa.Endpoint {
 	}
 }
 
+// GetLegacyCleanupFileSource returns an endpoint that makes HTTP requests to
+// the highbay service get_legacy_cleanup_file_source server.
+func (c *Client) GetLegacyCleanupFileSource() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetLegacyCleanupFileSourceRequest(c.encoder)
+		decodeResponse = DecodeGetLegacyCleanupFileSourceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetLegacyCleanupFileSourceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetLegacyCleanupFileSourceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_legacy_cleanup_file_source", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // GetLegacyCleanupAssignment returns an endpoint that makes HTTP requests to
 // the highbay service get_legacy_cleanup_assignment server.
 func (c *Client) GetLegacyCleanupAssignment() goa.Endpoint {
@@ -2462,6 +2496,30 @@ func (c *Client) GetTestRepairFile() goa.Endpoint {
 		resp, err := c.GetTestRepairFileDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "get_test_repair_file", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetTestRepairFileSource returns an endpoint that makes HTTP requests to the
+// highbay service get_test_repair_file_source server.
+func (c *Client) GetTestRepairFileSource() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetTestRepairFileSourceRequest(c.encoder)
+		decodeResponse = DecodeGetTestRepairFileSourceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetTestRepairFileSourceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetTestRepairFileSourceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_test_repair_file_source", err)
 		}
 		return decodeResponse(resp)
 	}

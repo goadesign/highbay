@@ -3267,6 +3267,7 @@ async function runTestRepairScenario(dt, input, facts) {
       document.activeElement === pane.querySelector('h2') &&
       code?.querySelector('[data-mark="removed"]')?.textContent.includes('-func Total(a, b int) int { return a - b }') &&
       code?.querySelector('[data-mark="added"]')?.textContent.includes('+func Total(a, b int) int { return a + b }') &&
+      !code?.textContent.includes('func Zero()') &&
       !code?.textContent.includes('calc_test.go') &&
       !code?.textContent.includes('snapshot.bin');
   })()`);
@@ -3278,6 +3279,15 @@ async function runTestRepairScenario(dt, input, facts) {
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
   const closeFile = `!document.querySelector('.dp') && document.activeElement?.matches(${JSON.stringify(changedFile)})`;
+  const openComplete = `Array.from(document.querySelectorAll('.dp .dp-body button'))
+    .find((button) => button.textContent.trim() === 'Open complete file')`;
+  const fullSource = `Array.from(document.querySelectorAll('.dp pre.source-code [data-line]'))
+    .some((line) => line.textContent.includes('func Zero() int')) &&
+    document.querySelectorAll('.dp').length === 1 && document.querySelector('.dp')?.textContent.includes('Checked repair')`;
+  await evaluate(tab, `(${openComplete}).click()`);
+  if ((await until(tab, fullSource)).timed_out) throw new Error("The complete checked version omitted text outside the changed hunk.");
+  await captureBriefScreens(tab, input.capture_directory, "repair-complete-checked-file");
+  await setViewport(tab, 1440, 900);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   const rowFocused = await until(tab, closeFile);
   if (rowFocused.timed_out) throw new Error("Escape did not return focus to the selected file.");
@@ -3286,6 +3296,12 @@ async function runTestRepairScenario(dt, input, facts) {
   await evaluate(tab, openChangedFile);
   const phonePane = await until(tab, `document.querySelector('.dp pre.source-code')?.textContent.includes('+func Total')`);
   if (phonePane.timed_out) throw new Error("The selected file did not reopen on a phone.");
+  await evaluate(tab, `(${openComplete}).click()`);
+  if ((await until(tab, fullSource)).timed_out) throw new Error("The complete checked file did not reopen on a phone.");
+  await evaluate(tab, `document.querySelector('.dp button[aria-label="Back to file changes"]').click()`);
+  const reopenedFile = await until(tab, `document.activeElement === (${openComplete}) &&
+    document.querySelector('.dp pre.source-code')?.textContent.includes('+func Total')`);
+  if (reopenedFile.timed_out) throw new Error("Back did not return to the same diff and its complete-file control.");
   await evaluate(tab, `document.querySelector('.dp button[aria-label="Back to repair review"]').click()`);
   const phoneRowFocused = await until(tab, closeFile);
   if (phoneRowFocused.timed_out) throw new Error("Back did not return focus to the selected file on a phone.");

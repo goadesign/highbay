@@ -2396,6 +2396,56 @@ func BuildGetLegacyCleanupDiffPayload(highbayGetLegacyCleanupDiffCleanupID *stri
 	return v, nil
 }
 
+// BuildGetLegacyCleanupFileSourcePayload builds the payload for the highbay
+// get_legacy_cleanup_file_source endpoint from CLI flags.
+func BuildGetLegacyCleanupFileSourcePayload(highbayGetLegacyCleanupFileSourceCleanupID *string, highbayGetLegacyCleanupFileSourceCandidateCommit *string, highbayGetLegacyCleanupFileSourcePath *string) (*highbay.GetLegacyCleanupFileSourcePayload, error) {
+	var err error
+	var cleanupID string
+	{
+		if highbayGetLegacyCleanupFileSourceCleanupID == nil {
+			return nil, fmt.Errorf("missing required flag --cleanup-id")
+		}
+		cleanupID = *highbayGetLegacyCleanupFileSourceCleanupID
+		err = goa.MergeErrors(err, goa.ValidatePattern("cleanup_id", cleanupID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var candidateCommit string
+	{
+		if highbayGetLegacyCleanupFileSourceCandidateCommit == nil {
+			return nil, fmt.Errorf("missing required flag --candidate-commit")
+		}
+		candidateCommit = *highbayGetLegacyCleanupFileSourceCandidateCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("candidate_commit", candidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var path string
+	{
+		if highbayGetLegacyCleanupFileSourcePath == nil {
+			return nil, fmt.Errorf("missing required flag --path")
+		}
+		path = *highbayGetLegacyCleanupFileSourcePath
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetLegacyCleanupFileSourcePayload{}
+	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
+	v.CandidateCommit = highbay.RepositoryCommit(candidateCommit)
+	v.Path = path
+
+	return v, nil
+}
+
 // BuildStartTestRepairPayload builds the payload for the highbay
 // start_test_repair endpoint from CLI flags.
 func BuildStartTestRepairPayload(highbayStartTestRepairBody *string) (*highbay.StartTestRepairPayload, error) {
@@ -2556,6 +2606,56 @@ func BuildGetTestRepairFilePayload(highbayGetTestRepairFileRepairID *string, hig
 		}
 	}
 	v := &highbay.GetTestRepairFilePayload{}
+	v.RepairID = highbay.TestRepairID(repairID)
+	v.CandidateCommit = highbay.RepositoryCommit(candidateCommit)
+	v.Path = path
+
+	return v, nil
+}
+
+// BuildGetTestRepairFileSourcePayload builds the payload for the highbay
+// get_test_repair_file_source endpoint from CLI flags.
+func BuildGetTestRepairFileSourcePayload(highbayGetTestRepairFileSourceRepairID *string, highbayGetTestRepairFileSourceCandidateCommit *string, highbayGetTestRepairFileSourcePath *string) (*highbay.GetTestRepairFileSourcePayload, error) {
+	var err error
+	var repairID string
+	{
+		if highbayGetTestRepairFileSourceRepairID == nil {
+			return nil, fmt.Errorf("missing required flag --repair-id")
+		}
+		repairID = *highbayGetTestRepairFileSourceRepairID
+		err = goa.MergeErrors(err, goa.ValidatePattern("repair_id", repairID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var candidateCommit string
+	{
+		if highbayGetTestRepairFileSourceCandidateCommit == nil {
+			return nil, fmt.Errorf("missing required flag --candidate-commit")
+		}
+		candidateCommit = *highbayGetTestRepairFileSourceCandidateCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("candidate_commit", candidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var path string
+	{
+		if highbayGetTestRepairFileSourcePath == nil {
+			return nil, fmt.Errorf("missing required flag --path")
+		}
+		path = *highbayGetTestRepairFileSourcePath
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetTestRepairFileSourcePayload{}
 	v.RepairID = highbay.TestRepairID(repairID)
 	v.CandidateCommit = highbay.RepositoryCommit(candidateCommit)
 	v.Path = path

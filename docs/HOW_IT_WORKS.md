@@ -136,7 +136,9 @@ observed repository class, module path, commit, and any readiness findings:
   verified against both Go module tests and a replay of the accepted migration
   Story before owner approval, with explicit confirmation whenever legacy tests,
   fixtures, workflows, or README files are removed) or **Keep legacy code**,
-  after which you start your saved feature request on the landed commit.
+  after which you start your saved feature request on the landed commit. Select
+  a retired file to read its complete text at the migration commit, before
+  cleanup deleted it.
 - **Service target:** When no server or worker entrypoint is detected
   automatically, Discover lets you choose per request whether to adopt an
   existing `main` package or add a new Goa service (pure libraries default
@@ -167,7 +169,9 @@ observed repository class, module path, commit, and any readiness findings:
   runs the starting commit's unmodified tests and fixtures against the candidate
   production code. Discover shows both test results and lists changed files
   by category. Select a file path to compare that file with the starting commit
-  beside the review. Select **View diff** to read the full saved patch with a
+  beside the review. Select **Open complete file** to read the checked version,
+  including lines outside the changes. For a deleted file, this opens the
+  starting version. Select **View diff** to read the full saved patch with a
   heading for each file. Select **Raw** to read the loaded patch text.
   Approve the fix to fast-forward your local branch. Confirm that you reviewed
   the changes whenever tests or fixtures changed or original tests did not pass.

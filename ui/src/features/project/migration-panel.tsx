@@ -3,7 +3,7 @@
 import React, { useId } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
-import type { RepositoryMigration } from "../../types";
+import type { GetLegacyCleanupFileSourceRequest, RepositoryMigration } from "../../types";
 import { shortCommit, type AdoptionBadgeVariant } from "../../domain/adoption";
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
@@ -46,6 +46,7 @@ export interface RepositoryMigrationPanelProps {
   onDiscardCleanup: (cleanupID: string) => void;
   onConfirmChange: (key: string, checked: boolean) => void;
   onOpenCleanupDiff: (cleanupID: string) => void;
+  onOpenCleanupSource: (selected: GetLegacyCleanupFileSourceRequest, baseCommit: string) => void;
   onOpenOutput: (opID: string, title: string) => void;
   onOpenStoryReport: (runID: string) => void;
   onRetryArchitect?: (featureChangeID: string) => void;
@@ -73,6 +74,7 @@ export function RepositoryMigrationPanel({
   onDiscardCleanup,
   onConfirmChange,
   onOpenCleanupDiff,
+  onOpenCleanupSource,
   onOpenOutput,
   onOpenStoryReport,
   onRetryArchitect,
@@ -116,6 +118,11 @@ export function RepositoryMigrationPanel({
   const showCheckoutMoved = migration.state === "checkout_changed";
   const retiredCount = candidate?.retired_files.length ?? 0;
   const partitionedRetired = candidate === undefined ? null : partitionRetiredFiles(candidate.retired_files);
+  const openRetiredSource = (path: string) => {
+    if (retainedCleanup === undefined || candidate === undefined) return;
+    onOpenCleanupSource({ cleanup_id: retainedCleanup.cleanup_id, candidate_commit: candidate.commit, path },
+      retainedCleanup.base_commit);
+  };
   const confirmKey = activeCleanup === undefined ? null : cleanupConfirmationKey(activeCleanup);
   const needsConfirmation = candidate !== undefined && requiresDeliberateCleanupConfirmation(candidate);
   const confirmed = confirmKey !== null && confirmedKey === confirmKey;
@@ -353,14 +360,7 @@ export function RepositoryMigrationPanel({
               <p className="repair-copy">
                 This cleanup removes pre-migration tests or fixtures. Review the diff and migration Story verification report before approving.
               </p>
-              <ul className="repair-file-list">
-                {partitionedRetired.tests.map((file) => (
-                  <li key={file} className="repair-file-row">
-                    <code>{file}</code>
-                    <Badge variant="destructive">Deleted</Badge>
-                  </li>
-                ))}
-              </ul>
+              <RetiredFileList paths={partitionedRetired.tests} disabled={busy} onOpen={openRetiredSource} />
             </div>
           ) : null}
 
@@ -370,14 +370,7 @@ export function RepositoryMigrationPanel({
               <p className="repair-copy">
                 This cleanup removes repository workflows or README files. Review the diff to confirm they only cover retired legacy code.
               </p>
-              <ul className="repair-file-list">
-                {partitionedRetired.repoFiles.map((file) => (
-                  <li key={file} className="repair-file-row">
-                    <code>{file}</code>
-                    <Badge variant="destructive">Deleted</Badge>
-                  </li>
-                ))}
-              </ul>
+              <RetiredFileList paths={partitionedRetired.repoFiles} disabled={busy} onOpen={openRetiredSource} />
             </div>
           ) : null}
 
@@ -387,14 +380,7 @@ export function RepositoryMigrationPanel({
               <p className="repair-copy">
                 Only pre-migration files outside protected Golden Path paths can be removed. Review the list and diff before approving.
               </p>
-              <ul className="repair-file-list">
-                {partitionedRetired.other.map((file) => (
-                  <li key={file} className="repair-file-row">
-                    <code>{file}</code>
-                    <Badge variant="destructive">Deleted</Badge>
-                  </li>
-                ))}
-              </ul>
+              <RetiredFileList paths={partitionedRetired.other} disabled={busy} onOpen={openRetiredSource} />
             </div>
           ) : null}
         </div>
@@ -437,6 +423,26 @@ export function RepositoryMigrationPanel({
         </div>
       ) : null}
     </section>
+  );
+}
+
+// RetiredFileList lets the owner open each deleted path at its migration version.
+function RetiredFileList({ paths, disabled, onOpen }: {
+  paths: readonly string[];
+  disabled: boolean;
+  onOpen: (path: string) => void;
+}) {
+  return (
+    <ul className="repair-file-list">
+      {paths.map((path) => (
+        <li key={path} className="repair-file-row">
+          <LinkButton variant="text" aria-label={`Open ${path}`} disabled={disabled} onClick={() => onOpen(path)}>
+            <code>{path}</code>
+          </LinkButton>
+          <Badge variant="destructive">Deleted</Badge>
+        </li>
+      ))}
+    </ul>
   );
 }
 

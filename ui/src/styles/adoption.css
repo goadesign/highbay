@@ -255,6 +255,16 @@
   font-size: 13px;
 }
 
+.adoption-file-content {
+  display: grid;
+  gap: var(--s2);
+  min-inline-size: 0;
+}
+
+.adoption-file-content > button {
+  justify-self: start;
+}
+
 .adoption-output-pre {
   margin: 0;
   padding: var(--s3);

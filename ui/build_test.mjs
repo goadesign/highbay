@@ -2552,8 +2552,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const currentRead = files.openRepairFile(selectedFile);
   repairFileReads[2].resolve({ ok: true, result: comparison });
   await currentRead;
-  const paneMarkup = (file) => renderToStaticMarkup(React.createElement(RepairFilePane, {
-    file, disabled: false, onClose: () => {}, onReopen: () => {}, onOpenSavedDiff: () => {},
+  const paneMarkup = (file, source) => renderToStaticMarkup(React.createElement(RepairFilePane, {
+    file, source, disabled: false, onClose: () => {}, onReopen: () => {}, onOpenSavedDiff: () => {},
+    onOpenSource: () => {}, onBackToComparison: () => {},
   }));
   const pane = JSDOM.fragment(paneMarkup(files.state.evidence.file));
   assert.equal(pane.querySelector("pre code").textContent, patch);
@@ -2563,11 +2564,32 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     ...comparison, content: { type: "omitted", value: "too_large" },
   } }), /This file is too large to compare here\..*Open saved diff/);
 
-  files.reconcileRepairReview({ ...readyRepair, candidate: { ...editedTestsCandidate, commit: candCommitB } });
-  const staleFileMarkup = paneMarkup(files.state.evidence.file);
+  assert.equal(repairFileReads.length, 3, "opening a diff does not fetch whole-file text");
+  const entireFile = "package orders\n\n// many lines away from the change\n";
+  const fullRead = files.openRepairSource();
+  assert.equal(repairFileReads[3].op, "get_test_repair_file_source");
+  assert.deepEqual(repairFileReads[3].payload, selectedFile);
+  repairFileReads[3].resolve({ ok: true, result: {
+    commit: candCommitA, path: selectedFile.path, content: { type: "text", value: entireFile },
+  } });
+  await fullRead;
+  const fullPane = JSDOM.fragment(paneMarkup(files.state.evidence.file, files.state.evidence.source));
+  assert.equal(fullPane.querySelector("pre code").textContent, entireFile);
+  assert.ok(fullPane.querySelector('button[aria-label="Back to file changes"]'));
+  files.showRepairComparison();
+  assert.equal(files.state.evidence.source, undefined);
+  assert.equal(JSDOM.fragment(paneMarkup(files.state.evidence.file)).querySelector("pre code").textContent, patch);
+
+  const staleSource = files.openRepairSource();
+  files.reconcileWorkspace(undefined, { ...readyRepair, candidate: { ...editedTestsCandidate, commit: candCommitB } }, undefined);
+  repairFileReads[4].resolve({ ok: true, result: {
+    commit: candCommitA, path: selectedFile.path, content: { type: "text", value: entireFile },
+  } });
+  await staleSource;
+  const staleFileMarkup = paneMarkup(files.state.evidence.file, files.state.evidence.source);
   assert.match(staleFileMarkup, /Reopen current review/);
-  assert.doesNotMatch(staleFileMarkup, /Open saved diff|return new/);
-  await files.reopenRepairReview();
+  assert.doesNotMatch(staleFileMarkup, /Open saved diff|return new|many lines away/);
+  await files.reopenCheckedReview();
   assert.equal(files.state.evidence, null);
 
   // Discover links to the Test repair terminal only when the worker needs attention.
@@ -2820,6 +2842,29 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(unconfirmedCleanupHtml.includes("Retired tests and fixtures"));
   assert.ok(unconfirmedCleanupHtml.includes("Retired workflows and docs"));
   assert.ok(unconfirmedCleanupHtml.includes("Retired legacy files"));
+  for (const file of sensitiveFiles) {
+    assert.ok(unconfirmedCleanupHtml.includes(`aria-label="Open ${file}"`), `the listed deletion ${file} can open its saved source`);
+  }
+  const retiredReads = [];
+  const retired = createAdoptionController({
+    closeReference: () => {},
+    request: (op, payload) => new Promise((resolve) => retiredReads.push({ op, payload, resolve })),
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    announceStatus: () => {},
+  });
+  const deletion = { cleanup_id: cleanupID, candidate_commit: cleanupCommitA, path: "cmd/legacy/main.go" };
+  const readingRetired = retired.openCleanupSource(deletion, migrationCommit);
+  assert.equal(retiredReads[0].op, "get_legacy_cleanup_file_source");
+  assert.deepEqual(retiredReads[0].payload, deletion);
+  retired.reconcileWorkspace(undefined, undefined, {
+    ...readyCleanup, candidate: { ...readyCleanup.candidate, commit: cleanupCommitB },
+  });
+  retiredReads[0].resolve({ ok: true, result: { commit: migrationCommit, path: deletion.path,
+    content: { type: "text", value: "package main\n" } } });
+  await readingRetired;
+  assert.equal(retired.state.evidence.source.status, "stale", "late source from an earlier cleanup stays hidden");
   assertAppearsBefore(
     unconfirmedCleanupHtml,
     "View diff",

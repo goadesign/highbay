@@ -3154,6 +3154,158 @@ func (u *ChangeBuildState) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// CheckedFileText holds exactly one of its branch values.
+type CheckedFileText struct {
+	kind    CheckedFileTextKind
+	text    CheckedFileTextBranchText
+	omitted SourceTextOmission
+}
+
+// CheckedFileTextKind records which CheckedFileText branch is selected.
+type CheckedFileTextKind string
+
+const (
+	// CheckedFileTextKindText identifies the text branch.
+	CheckedFileTextKindText CheckedFileTextKind = "text"
+	// CheckedFileTextKindOmitted identifies the omitted branch.
+	CheckedFileTextKindOmitted CheckedFileTextKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u CheckedFileText) Kind() CheckedFileTextKind {
+	return u.kind
+}
+
+// NewCheckedFileTextText constructs CheckedFileText with the text branch set.
+func NewCheckedFileTextText(v CheckedFileTextBranchText) CheckedFileText {
+	return CheckedFileText{
+		kind: CheckedFileTextKindText,
+		text: v,
+	}
+}
+
+// AsText returns the value when the text branch is selected.
+func (u CheckedFileText) AsText() (_ CheckedFileTextBranchText, ok bool) {
+	if u.kind != CheckedFileTextKindText {
+		return
+	}
+	return u.text, true
+}
+
+// SetText selects the text branch and stores v.
+func (u *CheckedFileText) SetText(v CheckedFileTextBranchText) {
+	*u = CheckedFileText{
+		kind: CheckedFileTextKindText,
+		text: v,
+	}
+}
+
+// NewCheckedFileTextOmitted constructs CheckedFileText with the omitted branch set.
+func NewCheckedFileTextOmitted(v SourceTextOmission) CheckedFileText {
+	return CheckedFileText{
+		kind:    CheckedFileTextKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u CheckedFileText) AsOmitted() (_ SourceTextOmission, ok bool) {
+	if u.kind != CheckedFileTextKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *CheckedFileText) SetOmitted(v SourceTextOmission) {
+	*u = CheckedFileText{
+		kind:    CheckedFileTextKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u CheckedFileText) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u CheckedFileText) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(CheckedFileTextKindText),
+			string(CheckedFileTextKindOmitted),
+		})
+	case CheckedFileTextKindText:
+		return u.text, nil
+	case CheckedFileTextKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(CheckedFileTextKindText),
+			string(CheckedFileTextKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u CheckedFileText) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *CheckedFileText) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "CheckedFileText")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(CheckedFileTextKindText):
+		var v CheckedFileTextBranchText
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetText(v)
+	case string(CheckedFileTextKindOmitted):
+		var v SourceTextOmission
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "CheckedFileText")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(CheckedFileTextKindText),
+			string(CheckedFileTextKindOmitted),
+		})
+	}
+	return nil
+}
+
 // CheckedSourceContent holds exactly one of its branch values.
 type CheckedSourceContent struct {
 	kind    CheckedSourceContentKind
