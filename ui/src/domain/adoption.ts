@@ -1,6 +1,6 @@
 // Pure presentation helpers for first-use existing-repository Discover state.
 import type {
-  BaselineCheck, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration, ServiceImportReview,
+  BaselineCheck, BaselineTestFailurePage, BriefDelivery, RepositoryFinding, RepositoryInspection, RepositoryMigration, ServiceImportReview,
   TestRepair, WorkspaceAdoption, WorkspaceChange,
 } from "../types";
 import { migrationRowLabel } from "./migration";
@@ -43,6 +43,15 @@ export interface BaselineOutputState {
   nextCursor: string | undefined;
   capturedBytes: number;
   droppedBytes: number;
+  error: string | null;
+  fromFailure: boolean;
+  failures?: BaselineFailureList;
+}
+
+// BaselineFailureList holds pages opened for the currently visible check.
+export interface BaselineFailureList {
+  page: BaselineTestFailurePage | null;
+  loading: boolean;
   error: string | null;
 }
 

@@ -114,6 +114,20 @@ export interface BaselineCheck {
   state: "running" | "passed" | "tests_failed" | "setup_failed" | "interrupted";
 }
 
+export interface BaselineTestFailure {
+  output_cursor?: string;
+  package: string;
+  test: string;
+}
+
+export interface BaselineTestFailurePage {
+  capture: "complete" | "partial" | "unavailable";
+  commit: string;
+  failures: BaselineTestFailure[];
+  next_cursor?: string;
+  op_id: string;
+}
+
 export interface BranchCommit {
   branch: string;
   head_commit: string;
@@ -2079,6 +2093,11 @@ export type GetWorkspaceRequest = Record<string, never>;
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
+export interface GetBaselineTestFailuresRequest {
+  "op_id": string;
+  "cursor"?: string;
+}
+
 export type StartRepositoryBriefRequest = StartRepositoryBriefRequestBody;
 
 export type StartSavedRepositoryBriefRequest = StartSavedRepositoryBriefRequestBody & { "change_id": string };
@@ -2305,6 +2324,7 @@ export interface Operations {
   apply_update: { request: ApplyUpdateRequest; result: ApplyUpdateResult; failure: ServerError };
   get_workspace: { request: GetWorkspaceRequest; result: WorkspaceOverview; failure: ServerError };
   run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
+  get_baseline_test_failures: { request: GetBaselineTestFailuresRequest; result: BaselineTestFailurePage; failure: ServerError };
   start_repository_brief: { request: StartRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   start_saved_repository_brief: { request: StartSavedRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   skip_legacy_cleanup: { request: SkipLegacyCleanupRequest; result: RepositoryMigration; failure: ServerError };
@@ -2446,6 +2466,15 @@ function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
   return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
+}
+
+function encodeGetBaselineTestFailures(request: GetBaselineTestFailuresRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  if (request.cursor !== undefined) {
+    query.set("cursor", String(request.cursor));
+  }
+  const search = query.toString();
+  return { path: "/workspace/adoption/baseline/" + encodeURIComponent(String(request.op_id)) + "/failures" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeStartRepositoryBrief(request: StartRepositoryBriefRequest): EncodedRequest {
@@ -2835,6 +2864,10 @@ function decodeRunBaselineCheckFailure(_status: number, value: unknown): value i
   return isServerError(value);
 }
 
+function decodeGetBaselineTestFailuresFailure(_status: number, value: unknown): value is Operations["get_baseline_test_failures"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeStartRepositoryBriefFailure(_status: number, value: unknown): value is Operations["start_repository_brief"]["failure"] {
   return isServerError(value);
 }
@@ -3137,6 +3170,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode: isApplyUpdateResult, decodeFailure: decodeApplyUpdateFailure },
   get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
   run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
+  get_baseline_test_failures: { method: "GET", success: 200, encode: encodeGetBaselineTestFailures, decode: isBaselineTestFailurePage, decodeFailure: decodeGetBaselineTestFailuresFailure },
   start_repository_brief: { method: "POST", success: 202, encode: encodeStartRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartRepositoryBriefFailure },
   start_saved_repository_brief: { method: "POST", success: 202, encode: encodeStartSavedRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartSavedRepositoryBriefFailure },
   skip_legacy_cleanup: { method: "POST", success: 200, encode: encodeSkipLegacyCleanup, decode: isRepositoryMigration, decodeFailure: decodeSkipLegacyCleanupFailure },
@@ -3715,6 +3749,60 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "setup_failed",
           "interrupted"
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "BaselineTestFailure": {
+    "type": "object",
+    "required": [
+      "package",
+      "test"
+    ],
+    "properties": {
+      "output_cursor": {
+        "type": "string"
+      },
+      "package": {
+        "type": "string"
+      },
+      "test": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BaselineTestFailurePage": {
+    "type": "object",
+    "required": [
+      "op_id",
+      "commit",
+      "capture",
+      "failures"
+    ],
+    "properties": {
+      "capture": {
+        "type": "string",
+        "enum": [
+          "complete",
+          "partial",
+          "unavailable"
+        ]
+      },
+      "commit": {
+        "type": "string"
+      },
+      "failures": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BaselineTestFailure"
+        }
+      },
+      "next_cursor": {
+        "type": "string"
+      },
+      "op_id": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -15439,6 +15527,11 @@ export function isApplyUpdateResult(value: unknown): value is ApplyUpdateResult 
 // isBaselineCheck validates a parsed answer against the generated BaselineCheck schema.
 export function isBaselineCheck(value: unknown): value is BaselineCheck {
   return matchesSchema(value, { $ref: "#/$defs/BaselineCheck" });
+}
+
+// isBaselineTestFailurePage validates a parsed answer against the generated BaselineTestFailurePage schema.
+export function isBaselineTestFailurePage(value: unknown): value is BaselineTestFailurePage {
+  return matchesSchema(value, { $ref: "#/$defs/BaselineTestFailurePage" });
 }
 
 // isBriefSubmissionRecord validates a parsed answer against the generated BriefSubmissionRecord schema.

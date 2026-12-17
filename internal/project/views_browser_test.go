@@ -445,12 +445,19 @@ rl.once("line", async (line) => {
     });
   }
   const passing = mode === "pass";
+  const beforeTest = "Running Go tests in the selected module\n";
   const output = passing
     ? "ok  example.com/orders/cmd/worker 0.01s\n"
-    : "--- FAIL: TestOrdersBaseline (0.00s)\nFAIL\texample.com/orders/cmd/worker\n";
+    : beforeTest + "--- FAIL: TestOrdersBaseline (0.00s)\nFAIL\texample.com/orders/cmd/worker\n";
   const raw = Buffer.from(output, "utf8");
   fs.writeFileSync(path.join(spec.dir, "output.log"), raw);
   fs.writeFileSync(path.join(spec.dir, "output.json"), JSON.stringify({ captured: raw.length, dropped: 0 }));
+  if (!passing) {
+    fs.writeFileSync(path.join(spec.dir, "baseline-test-failures.json"), JSON.stringify({
+      complete: true,
+      failures: [{ package: "example.com/orders/cmd/worker", test: "TestOrdersBaseline", output_offset: Buffer.byteLength(beforeTest) }],
+    }));
+  }
   const result = passing
     ? { baseline: { state: "passed", message: "The selected Go module passed go test ./... with GOWORK=off." } }
     : { baseline: { state: "tests_failed", message: "Go tests failed in the selected module." } };

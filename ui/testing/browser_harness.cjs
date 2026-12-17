@@ -2713,6 +2713,23 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     throw new Error("View test output pane did not show failure output: " +
       await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
   }
+  const failureLink = `document.querySelector('[data-baseline-output] button[aria-label="Read output for TestOrdersBaseline in example.com/orders/cmd/worker"]')`;
+  if ((await until(tab, `Boolean(${failureLink})`)).timed_out) {
+    throw new Error("The starting check did not show its recorded failed test");
+  }
+  await evaluate(tab, `${failureLink}.click(), true`);
+  const log = `document.querySelector('[data-baseline-output] pre')?.textContent`;
+  if ((await until(tab, `${log}?.startsWith('--- FAIL: TestOrdersBaseline')`)).timed_out) {
+    throw new Error("The failed test did not open the original log at that test");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-test-failure");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] button'))
+    .find((b) => b.textContent.trim() === 'Read output from start')?.click(), true`);
+  if ((await until(tab, `${log}?.startsWith('Running Go tests')`)).timed_out) {
+    throw new Error("Reading from the start did not return to the full original log");
+  }
   const outputOpened = true;
   const outputPressed = await evaluate(tab,
     `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'View test output')?.getAttribute('aria-pressed')`);
@@ -2906,6 +2923,16 @@ async function runTestRepairScenario(dt, input, facts) {
   if (origOutput.timed_out) {
     throw new Error("Original test output pane did not open: " +
       await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);
+
+  // The repair opens the baseline saved before either of the repair checks.
+  await evaluate(tab, `Array.from(document.querySelectorAll('.repair-card button'))
+    .find((b) => b.textContent.trim() === 'View starting test output')?.click(), true`);
+  if ((await until(tab, `Boolean(document.querySelector('[data-baseline-output] pre')?.textContent.includes('FAIL: TestTotal') &&
+      document.querySelector('[data-baseline-output] .baseline-test-failures')?.textContent.includes('saved output without a failed-test list'))`)).timed_out) {
+    throw new Error("The repair did not reopen its older starting check and saved log");
   }
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);

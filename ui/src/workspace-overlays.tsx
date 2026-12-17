@@ -245,6 +245,9 @@ export function WorkspaceOverlays({
         disabled={disabled}
         onClose={adoption.closeOutput}
         onLoadMore={adoption.loadMoreOutput}
+        onLoadFailures={() => void adoption.loadBaselineFailures()}
+        onReadFailure={adoption.readOutputFromFailure}
+        onReadFullOutput={adoption.readFullOutput}
       />
       <RepairDiffDialog
         diff={adoption.state.diff}

@@ -1,6 +1,6 @@
 // Discover summary, readiness findings, baseline test controls, per-request
 // service selector, and captured check-output pane for existing repositories.
-import React, { useEffect, useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { Badge, Button, DetailPane, PillSwitch, Select, WorkspaceLink } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
 import type { WorkspaceAddress } from "../../domain/journey";
@@ -10,6 +10,7 @@ import {
   repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
   type AdoptionService, type AdoptionStrategy, type BaselineOutputState, type BoundaryChoice, type BoundaryReview,
 } from "../../domain/adoption";
+import { BaselineTestFailures } from "./baseline-test-failures";
 
 export interface ServiceCheckActionState {
   brief?: Pick<WorkspaceChange, "change_id" | "summary" | "action">;
@@ -36,6 +37,7 @@ interface AdoptionPanelProps {
   onRunBaseline: (commit: string) => void;
   onStartRepair?: (commit: string) => void;
   onOpenOutput: (opID: string, title?: string) => void;
+  onOpenBaselineOutput: (opID: string, title: string) => void;
   onRefresh: () => void;
 }
 
@@ -94,6 +96,7 @@ export function AdoptionPanel({
   onRunBaseline,
   onStartRepair,
   onOpenOutput,
+  onOpenBaselineOutput,
   onRefresh,
 }: AdoptionPanelProps) {
   const serviceNoticeID = useId();
@@ -258,7 +261,10 @@ export function AdoptionPanel({
                 variant={next === "fix_tests" ? "secondary" : "ghost"}
                 disabled={disabled}
                 aria-pressed={outputOpen || undefined}
-                onClick={() => onOpenOutput(baseline.op_id, outputPaneTitle)}
+                onClick={() => {
+                  const open = baseline.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput;
+                  open(baseline.op_id, outputPaneTitle);
+                }}
               >
                 {outputButtonLabel}
               </Button>
@@ -480,14 +486,20 @@ interface BaselineOutputPaneProps {
   disabled: boolean;
   onClose: () => void;
   onLoadMore: () => void;
+  onLoadFailures: () => void;
+  onReadFailure: (cursor: string) => void;
+  onReadFullOutput: () => void;
 }
 
 // BaselineOutputPane displays bounded pages of captured baseline check
 // output in a detail pane docked beside the Work column (which slides by
 // transform, never resized; see detail-pane.css). Expand widens the pane to
 // the full sheet place for long logs; Collapse returns it to the side.
-export function BaselineOutputPane({ output, disabled, onClose, onLoadMore }: BaselineOutputPaneProps) {
+export function BaselineOutputPane({
+  output, disabled, onClose, onLoadMore, onLoadFailures, onReadFailure, onReadFullOutput,
+}: BaselineOutputPaneProps) {
   const [expanded, setExpanded] = useState(false);
+  const log = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!output.open) setExpanded(false);
   }, [output.open]);
@@ -506,27 +518,45 @@ export function BaselineOutputPane({ output, disabled, onClose, onLoadMore }: Ba
             <Button variant="ghost" onClick={() => setExpanded(false)}>Collapse</Button>
           </div>
         ) : null}
-        {output.error !== null ? <p className="workspace-error" role="alert">{output.error}</p> : null}
-        {output.capturedBytes > 0 || output.droppedBytes > 0 ? (
-          <p className="adoption-output-meta">
-            Captured {formatBytes(output.capturedBytes)}
-            {output.droppedBytes > 0 ? ` (${formatBytes(output.droppedBytes)} truncated)` : ""}.
-          </p>
-        ) : null}
-        {output.loading && output.text === "" ? (
-          <p role="status">Loading check output…</p>
-        ) : output.text !== "" ? (
-          <pre className="adoption-output-pre" tabIndex={0}>{output.text}</pre>
-        ) : output.error === null ? (
-          <p className="adoption-baseline-copy">No output was captured for this check.</p>
-        ) : null}
-        {output.nextCursor !== undefined ? (
-          <div className="adoption-actions">
-            <Button variant="secondary" disabled={disabled || output.loading} onClick={onLoadMore}>
-              {output.loading ? "Loading…" : "Load more output"}
-            </Button>
-          </div>
-        ) : null}
+        {output.failures === undefined ? null : (
+          <BaselineTestFailures
+            evidence={output.failures}
+            disabled={disabled}
+            onLoad={onLoadFailures}
+            onRead={(cursor) => {
+              onReadFailure(cursor);
+              log.current?.focus();
+            }}
+          />
+        )}
+        <div ref={log} role="region" aria-label="Check log" tabIndex={-1}>
+          {output.fromFailure ? (
+            <div className="adoption-actions">
+              <Button variant="ghost" disabled={disabled} onClick={onReadFullOutput}>Read output from start</Button>
+            </div>
+          ) : null}
+          {output.error !== null ? <p className="workspace-error" role="alert">{output.error}</p> : null}
+          {output.capturedBytes > 0 || output.droppedBytes > 0 ? (
+            <p className="adoption-output-meta">
+              Captured {formatBytes(output.capturedBytes)}
+              {output.droppedBytes > 0 ? ` (${formatBytes(output.droppedBytes)} truncated)` : ""}.
+            </p>
+          ) : null}
+          {output.loading && output.text === "" ? (
+            <p role="status">Loading check output…</p>
+          ) : output.text !== "" ? (
+            <pre className="adoption-output-pre" tabIndex={0}>{output.text}</pre>
+          ) : output.error === null ? (
+            <p className="adoption-baseline-copy">No output was captured for this check.</p>
+          ) : null}
+          {output.nextCursor !== undefined ? (
+            <div className="adoption-actions">
+              <Button variant="secondary" disabled={disabled || output.loading} onClick={onLoadMore}>
+                {output.loading ? "Loading…" : "Load more output"}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       </DetailPane>
     </div>
   );

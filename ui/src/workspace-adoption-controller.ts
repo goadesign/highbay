@@ -33,6 +33,7 @@ function emptyOutput(): BaselineOutputState {
     capturedBytes: 0,
     droppedBytes: 0,
     error: null,
+    fromFailure: false,
   };
 }
 
@@ -150,6 +151,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       nextCursor: append ? state.output.nextCursor : undefined,
       capturedBytes: append ? state.output.capturedBytes : 0,
       droppedBytes: append ? state.output.droppedBytes : 0,
+      fromFailure: append ? state.output.fromFailure : cursor !== undefined,
     };
     host.render();
     const result = await host.request("read_check_output", cursor === undefined ? { op_id: opID } : { cursor });
@@ -160,9 +162,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       return;
     }
     state.output = {
-      open: true,
-      title,
-      opID,
+      ...state.output,
       loading: false,
       text: append ? state.output.text + result.result.text : result.result.text,
       nextCursor: result.result.next_cursor,
@@ -174,7 +174,50 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   }
 
   function openOutput(opID: string, title = defaultOutputTitle) {
+    if (!host.canAct()) return;
+    state.output = emptyOutput();
     void readOutputPage(opID, title, undefined, false);
+  }
+
+  async function loadBaselineFailures() {
+    const { opID, failures } = state.output;
+    if (!host.canAct() || opID === null || failures === undefined || failures.loading) return;
+    const cursor = failures.page?.next_cursor;
+    failures.loading = true;
+    failures.error = null;
+    host.render();
+    const result = await host.request("get_baseline_test_failures", cursor === undefined
+      ? { op_id: opID }
+      : { op_id: opID, cursor });
+    if (state.output.failures !== failures) return;
+    failures.loading = false;
+    if (result.ok) {
+      failures.page = {
+        ...result.result,
+        failures: [...(failures.page?.failures ?? []), ...result.result.failures],
+      };
+    } else {
+      failures.error = result.message;
+    }
+    host.render();
+  }
+
+  // Open the saved check and load its failure index independently of the log.
+  function openBaselineOutput(opID: string, title: string) {
+    if (!host.canAct()) return;
+    state.output = { ...emptyOutput(), failures: { page: null, loading: false, error: null } };
+    void readOutputPage(opID, title, undefined, false);
+    void loadBaselineFailures();
+  }
+
+  function readOutputFromFailure(cursor: string) {
+    const { opID, title } = state.output;
+    if (opID !== null) void readOutputPage(opID, title, cursor, false);
+  }
+
+  function readFullOutput() {
+    const { opID, title } = state.output;
+    if (opID !== null) void readOutputPage(opID, title, undefined, false);
   }
 
   function loadMoreOutput() {
@@ -346,6 +389,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     closeOutput,
     runBaseline,
     openOutput,
+    openBaselineOutput,
+    loadBaselineFailures,
+    readOutputFromFailure,
+    readFullOutput,
     loadMoreOutput,
     startTestRepair,
     approveTestRepair,

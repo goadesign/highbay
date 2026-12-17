@@ -159,6 +159,7 @@ export function WorkspaceAdoptionCards({
           onConfirmChange={adoption.setRepairConfirmed}
           onOpenDiff={adoption.openRepairDiff}
           onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
+          onOpenBaselineOutput={adoption.openBaselineOutput}
           onRefresh={onRefresh}
         />
       )}
@@ -216,6 +217,7 @@ export function WorkspaceAdoptionCards({
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onStartRepair={(commit) => void adoption.startTestRepair(commit)}
           onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
+          onOpenBaselineOutput={adoption.openBaselineOutput}
           onRefresh={onRefresh}
         />
       ) : null}

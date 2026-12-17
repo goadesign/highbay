@@ -4915,7 +4915,10 @@ newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief)
 commit. **Check baseline tests** uses [`run_baseline_check`](#run_baseline_check),
 **View check output** / **View baseline test output** / **View test output** /
 **View candidate test output** / **View original test output** read pages via
-[`read_check_output`](#read_check_output), **Have Highbay fix tests first**
+[`read_check_output`](#read_check_output). **View test output** on a failed
+baseline and **View starting test output** in its repair also use
+[`get_baseline_test_failures`](#get_baseline_test_failures) to list saved
+failures and open their retained output. **Have Highbay fix tests first**
 starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
 diff** reads commit-bound diff pages via
 [`get_test_repair_diff`](#get_test_repair_diff), and **Approve and merge fix** /

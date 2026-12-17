@@ -30,6 +30,7 @@ export interface TestRepairPanelProps {
   onConfirmChange: (key: string, checked: boolean) => void;
   onOpenDiff: (repairID: string) => void;
   onOpenOutput: (opID: string, title: string) => void;
+  onOpenBaselineOutput: (opID: string, title: string) => void;
   onRefresh: () => void;
 }
 
@@ -140,12 +141,14 @@ export function TestRepairPanel({
   onConfirmChange,
   onOpenDiff,
   onOpenOutput,
+  onOpenBaselineOutput,
   onRefresh,
 }: TestRepairPanelProps) {
   const headingID = useId();
   const confirmID = useId();
   const status = repairStatusSummary(repair);
   const dependencyUpdate = repair.reason.type === "dependency_floor";
+  const startingCheck = repair.reason.type === "failed_baseline" ? repair.reason.value : undefined;
   const baseShort = shortCommit(repair.base_commit);
   const candidate = repair.candidate;
   const candidateShort = shortCommit(candidate?.commit);
@@ -170,7 +173,7 @@ export function TestRepairPanel({
     candidate.design_check?.state !== "failed";
   const showTopResume = !canApproveNow && showResume;
   const showTopDiscard = !canApproveNow && showDiscard;
-  const showTopActions = showTopResume || canOpenDiff || showTopDiscard;
+  const showTopActions = showTopResume || canOpenDiff || showTopDiscard || startingCheck !== undefined;
   const totalChangedFiles = candidate?.changed_files.length ?? 0;
 
   return (
@@ -243,6 +246,12 @@ export function TestRepairPanel({
               View diff
             </Button>
           ) : null}
+          {startingCheck === undefined ? null : (
+            <LinkButton variant="text" disabled={disabled}
+              onClick={() => onOpenBaselineOutput(startingCheck.op_id, "Starting test output")}>
+              View starting test output
+            </LinkButton>
+          )}
           {showTopDiscard ? (
             <Button
               variant="ghost"

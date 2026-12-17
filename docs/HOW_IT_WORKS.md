@@ -135,7 +135,9 @@ observed repository class, module path, commit, and any readiness findings:
   When a new service follows your repository's layout, the proposal shows
   where its source and command will go before you agree.
 - **Failing baseline, isolated repair, or newer commit:** If baseline tests fail,
-  select **View test output** to inspect the recorded logs. You can fix the
+  select **View test output** to read the original log. Choose a failed test
+  with saved output to open the log at that test. In a repair, choose **View
+  starting test output** to reopen the check that prompted it. You can fix the
   tests yourself, commit, and select **Start designing** on the open request for
   the new commit without re-entering your words or files, or select **Have
   Highbay fix tests first** to start a dedicated repair worker in an isolated
