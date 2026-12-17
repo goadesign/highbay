@@ -322,7 +322,7 @@ func checkServiceSource(modules moduleImports, name string, data []byte, invento
 			return modules.checkServiceImports(name, data, "", design, Service{}, false)
 		}
 		return whole("", RuleUnknownService, "no declared service owns this package. "+
-			"Declare its service and location in the design, or move unrelated code out of services/."), nil
+			"Declare its service and location in the design and regenerate the service inventory, or move unrelated code out of services/."), nil
 	}
 	if local == "clients" {
 		return whole(key, RuleLooseClientSource, "this Go file sits directly in clients/ without a client package. "+
@@ -334,7 +334,7 @@ func checkServiceSource(modules moduleImports, name string, data []byte, invento
 		switch {
 		case !slices.Contains(service.Clients, client):
 			return whole(key, RuleUndeclaredClient, fmt.Sprintf("client package %q has no matching dependency in the architecture model. "+
-				"Declare the call or how the service uses a stream or worker pool.", client)), nil
+				"Declare the call or how the service uses a stream or worker pool, then regenerate the service inventory.", client)), nil
 		case local != clientRoot && local != clientRoot+"/mocks":
 			return whole(key, RuleClientLayout, fmt.Sprintf("%s allows only the client and its mocks subpackage. "+
 				"Move helper packages outside clients/ into this service.", clientRoot)), nil
@@ -344,7 +344,7 @@ func checkServiceSource(modules moduleImports, name string, data []byte, invento
 		case !slices.Contains(service.ExternalClients, client):
 			if !strings.HasSuffix(name, "_gen.go") {
 				return whole(key, RuleInternalClientSource, "internal client packages contain only generated Go files. "+
-					"Move custom logic into the calling service and regenerate the client."), nil
+					"Move custom logic into the calling service and use its generated client."), nil
 			}
 			wiring = local == clientRoot
 		}

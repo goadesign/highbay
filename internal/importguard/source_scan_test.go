@@ -50,12 +50,12 @@ func TestScanServiceSourcesNamesEachRule(t *testing.T) {
 		{Rule: RuleDirectPulse, Service: "orders", File: orders, Imported: "goa.design/pulse"},
 	}
 	remedies := map[SourceRule]string{
-		RuleUnknownService:       "Declare its service and location in the design",
+		RuleUnknownService:       "Declare its service and location in the design and regenerate the service inventory",
 		RuleLooseClientSource:    "Put external client code in its declared package",
-		RuleUndeclaredClient:     "Declare the call or how the service uses a stream or worker pool",
+		RuleUndeclaredClient:     "Declare the call or how the service uses a stream or worker pool, then regenerate the service inventory",
 		RuleClientLayout:         "Move helper packages outside clients/ into this service",
 		RuleMockLayout:           "Move custom test code to the calling service outside clients/",
-		RuleInternalClientSource: "Move custom logic into the calling service and regenerate the client",
+		RuleInternalClientSource: "Move custom logic into the calling service and use its generated client",
 		RuleIgnoredSource:        "Read fixture data from files",
 		RuleModulePackage:        "Share constants through a package that meets the shared constants rules",
 	}
