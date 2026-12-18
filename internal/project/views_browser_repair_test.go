@@ -8,6 +8,7 @@ package project
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -98,7 +99,10 @@ func checkTestRepairInBrowser(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(repo, "cmd/orders"), 0o700))
 	require.NoError(t, os.MkdirAll(filepath.Join(repo, "internal/calc/testdata"), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "cmd/orders/main.go"), []byte("package main\nimport \"net/http\"\nfunc main() { _ = http.ListenAndServe(\":0\", nil) }\n"), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "internal/calc/calc.go"), []byte("package calc\nfunc Total(a, b int) int { return a - b }\n"), 0o600))
+	const unchangedSource = "\n// The checked file also keeps this surrounding source.\n\n" +
+		"func Zero() int {\n\treturn 0\n}\n"
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "internal/calc/calc.go"),
+		[]byte("package calc\nfunc Total(a, b int) int { return a - b }\n"+unchangedSource), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "internal/calc/calc_test.go"), []byte("package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"wrong\") } }\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "internal/calc/testdata/case.json"), []byte("{\"expected\":5}\n"), 0o600))
 	runBrowserGit(t, repo, "init", "--initial-branch=work/preserve-exact-order-total-and-existing-tax-rounding")
@@ -127,14 +131,23 @@ func checkTestRepairInBrowser(t *testing.T) {
 	installWorkerSubmitRepairRoute(t, vp, terminalCore, func(folder string) error {
 		// Edit production code, test, fixture, and manifest inside the isolated worktree.
 		edits := map[string]string{
-			"internal/calc/calc.go":            "package calc\nfunc Total(a, b int) int { return a + b }\n",
+			"internal/calc/calc.go":            "package calc\nfunc Total(a, b int) int { return a + b }\n" + unchangedSource,
 			"internal/calc/calc_test.go":       "package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"sum mismatch\") } }\n",
 			"internal/calc/snapshot.bin":       "fixture\x00data",
 			"internal/calc/testdata/case.json": "{\"expected\":5,\"checked\":true}\n",
 			"go.mod":                           "module example.com/orders\n\n// repaired\ngo 1.27\n",
 		}
+		// Give the changed-test category several pages and repeated basenames.
+		for index := range 10 {
+			path := fmt.Sprintf("internal/calc/testdata/examples/%02d/case.json", index)
+			edits[path] = fmt.Sprintf("{\"expected\":%d}\n", index)
+		}
 		for rel, content := range edits {
-			if err := os.WriteFile(filepath.Join(folder, rel), []byte(content), 0o600); err != nil {
+			path := filepath.Join(folder, rel)
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				return err
+			}
+			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 				return err
 			}
 		}

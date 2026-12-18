@@ -1099,6 +1099,7 @@ all act for that owner.
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_diff`](#get_test_repair_diff) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_file`](#get_test_repair_file) | ✓ |  | | | | | HTTP |
+| [`get_test_repair_file_source`](#get_test_repair_file_source) | ✓ |  | | | | | HTTP |
 | [`list_build_working_copy_files`](#list_build_working_copy_files) | ✓ |  | | | | | HTTP |
 | [`get_build_working_copy_file`](#get_build_working_copy_file) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_assignment`](#get_test_repair_assignment) |  |  | | | | | MCP tool and HTTP (`test_repair` worker) |
@@ -1111,6 +1112,7 @@ all act for that owner.
 | [`approve_legacy_cleanup`](#approve_legacy_cleanup) | ✓ |  | | | | | HTTP |
 | [`discard_legacy_cleanup`](#discard_legacy_cleanup) | ✓ |  | | | | | HTTP |
 | [`get_legacy_cleanup_diff`](#get_legacy_cleanup_diff) | ✓ |  | | | | | HTTP |
+| [`get_legacy_cleanup_file_source`](#get_legacy_cleanup_file_source) | ✓ |  | | | | | HTTP |
 | [`get_legacy_cleanup_assignment`](#get_legacy_cleanup_assignment) |  |  | | | | | MCP tool and HTTP (`legacy_cleanup` worker) |
 | [`check_legacy_cleanup`](#check_legacy_cleanup) |  |  | | | | | MCP tool and HTTP (`legacy_cleanup` worker) |
 | [`recover_brief_submission`](#recover_brief_submission) | ✓ |  | | | | | HTTP |
@@ -1515,6 +1517,13 @@ repair returns `not_found` (`404`), and a stale candidate returns `conflict`
 (`409`). If Highbay cannot read the recorded revisions, it returns `unavailable`
 (`503`). The saved diff can still be available in that case.
 
+#### `get_test_repair_file_source`
+
+`GET /workspace/adoption/repairs/{repair_id}/file-source?candidate_commit=...&path=...`
+opens the complete file for the project owner. Pass the exact path in the
+candidate's changed-file list. Highbay reads the candidate commit, or the
+starting commit for a deletion. It returns [`CheckedFileSource`](#checkedfilesource).
+
 #### `get_test_repair_assignment`
 
 `GET /workspace/adoption/repair-assignment`, the authenticated `test_repair`
@@ -1694,6 +1703,25 @@ decision. Returns `LegacyCleanup` (`200 OK`), or `not_found` (`404`) or
 user. Returns one bounded `RepairDiffPage` of the saved diff for the latest
 checked cleanup candidate. Cursors bind the cleanup, candidate commit, and
 check that saved the diff. Reopen without a cursor if a retry replaces the diff.
+
+#### `get_legacy_cleanup_file_source`
+
+`GET /workspace/adoption/cleanups/{cleanup_id}/file-source?candidate_commit=...&path=...`
+opens a listed retired file for the project owner. Pass the exact path in the
+candidate's retired-file list. Highbay reads the migration commit from which
+the candidate removed the path and returns [`CheckedFileSource`](#checkedfilesource).
+
+##### `CheckedFileSource`
+
+A successful read (`200 OK`) returns the module-relative `path`, the `commit`
+that holds it, and `content`. The `text` variant contains the complete regular
+UTF-8 file, up to 1 MiB. The `omitted` variant reports `non_text` or `too_large`.
+Open the saved diff for alternate evidence when it is available.
+
+An invalid path returns `unprocessable` (`422`). A missing review or unlisted
+path returns `not_found` (`404`). If the saved selection changed, reopen the
+review after `conflict` (`409`). If Highbay cannot read the recorded Git
+version, it returns `unavailable` (`503`).
 
 #### `get_legacy_cleanup_assignment`
 

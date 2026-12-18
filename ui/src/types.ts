@@ -354,6 +354,12 @@ export interface CheckOutputPage {
   text: string;
 }
 
+export interface CheckedFileSource {
+  commit: string;
+  content: ({ "type": "text"; "value": string } | { "type": "omitted"; "value": "non_text" | "too_large" });
+  path: string;
+}
+
 export interface CheckedSource {
   refused_lines: number[];
   text: string;
@@ -2303,6 +2309,12 @@ export interface GetLegacyCleanupDiffRequest {
   "cleanup_id": string;
 }
 
+export interface GetLegacyCleanupFileSourceRequest {
+  "candidate_commit": string;
+  "path": string;
+  "cleanup_id": string;
+}
+
 export type ReadCheckOutputRequest = ReadCheckOutputPayload;
 
 export type StartTestRepairRequest = RunBaselineCheckRequestBody;
@@ -2319,6 +2331,12 @@ export interface GetTestRepairDiffRequest {
 }
 
 export interface GetTestRepairFileRequest {
+  "candidate_commit": string;
+  "path": string;
+  "repair_id": string;
+}
+
+export interface GetTestRepairFileSourceRequest {
   "candidate_commit": string;
   "path": string;
   "repair_id": string;
@@ -2539,12 +2557,14 @@ export interface Operations {
   approve_legacy_cleanup: { request: ApproveLegacyCleanupRequest; result: LegacyCleanup; failure: ServerError };
   discard_legacy_cleanup: { request: DiscardLegacyCleanupRequest; result: LegacyCleanup; failure: ServerError };
   get_legacy_cleanup_diff: { request: GetLegacyCleanupDiffRequest; result: RepairDiffPage; failure: ServerError };
+  get_legacy_cleanup_file_source: { request: GetLegacyCleanupFileSourceRequest; result: CheckedFileSource; failure: ServerError };
   read_check_output: { request: ReadCheckOutputRequest; result: CheckOutputPage; failure: ServerError };
   start_test_repair: { request: StartTestRepairRequest; result: TestRepair; failure: ServerError };
   approve_test_repair: { request: ApproveTestRepairRequest; result: TestRepair; failure: ServerError };
   discard_test_repair: { request: DiscardTestRepairRequest; result: TestRepair; failure: ServerError };
   get_test_repair_diff: { request: GetTestRepairDiffRequest; result: RepairDiffPage; failure: ServerError };
   get_test_repair_file: { request: GetTestRepairFileRequest; result: RepairFileComparison; failure: ServerError };
+  get_test_repair_file_source: { request: GetTestRepairFileSourceRequest; result: CheckedFileSource; failure: ServerError };
   wait_for_changes: { request: WaitForChangesRequest; result: ChangeListVersion; failure: ServerError };
   submit_brief: { request: SubmitBriefRequest; result: SubmittedBrief; failure: ServerError };
   recover_brief_submission: { request: RecoverBriefSubmissionRequest; result: BriefSubmissionRecord; failure: ServerError };
@@ -2768,6 +2788,14 @@ function encodeGetLegacyCleanupDiff(request: GetLegacyCleanupDiffRequest): Encod
   return { path: "/workspace/adoption/cleanups/" + encodeURIComponent(String(request.cleanup_id)) + "/diff" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
+function encodeGetLegacyCleanupFileSource(request: GetLegacyCleanupFileSourceRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("candidate_commit", String(request.candidate_commit));
+  query.set("path", String(request.path));
+  const search = query.toString();
+  return { path: "/workspace/adoption/cleanups/" + encodeURIComponent(String(request.cleanup_id)) + "/file-source" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
 function encodeReadCheckOutput(request: ReadCheckOutputRequest): EncodedRequest {
   return { path: "/workspace/check/output", body: JSON.stringify(request) };
 }
@@ -2800,6 +2828,14 @@ function encodeGetTestRepairFile(request: GetTestRepairFileRequest): EncodedRequ
   query.set("path", String(request.path));
   const search = query.toString();
   return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/file" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetTestRepairFileSource(request: GetTestRepairFileSourceRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("candidate_commit", String(request.candidate_commit));
+  query.set("path", String(request.path));
+  const search = query.toString();
+  return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/file-source" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeWaitForChanges(request: WaitForChangesRequest): EncodedRequest {
@@ -3200,6 +3236,10 @@ function decodeGetLegacyCleanupDiffFailure(_status: number, value: unknown): val
   return isServerError(value);
 }
 
+function decodeGetLegacyCleanupFileSourceFailure(_status: number, value: unknown): value is Operations["get_legacy_cleanup_file_source"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeReadCheckOutputFailure(_status: number, value: unknown): value is Operations["read_check_output"]["failure"] {
   return isServerError(value);
 }
@@ -3221,6 +3261,10 @@ function decodeGetTestRepairDiffFailure(_status: number, value: unknown): value 
 }
 
 function decodeGetTestRepairFileFailure(_status: number, value: unknown): value is Operations["get_test_repair_file"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetTestRepairFileSourceFailure(_status: number, value: unknown): value is Operations["get_test_repair_file_source"]["failure"] {
   return isServerError(value);
 }
 
@@ -3501,12 +3545,14 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   approve_legacy_cleanup: { method: "POST", success: 200, encode: encodeApproveLegacyCleanup, decode: isLegacyCleanup, decodeFailure: decodeApproveLegacyCleanupFailure },
   discard_legacy_cleanup: { method: "POST", success: 200, encode: encodeDiscardLegacyCleanup, decode: isLegacyCleanup, decodeFailure: decodeDiscardLegacyCleanupFailure },
   get_legacy_cleanup_diff: { method: "GET", success: 200, encode: encodeGetLegacyCleanupDiff, decode: isRepairDiffPage, decodeFailure: decodeGetLegacyCleanupDiffFailure },
+  get_legacy_cleanup_file_source: { method: "GET", success: 200, encode: encodeGetLegacyCleanupFileSource, decode: isCheckedFileSource, decodeFailure: decodeGetLegacyCleanupFileSourceFailure },
   read_check_output: { method: "POST", success: 200, encode: encodeReadCheckOutput, decode: isCheckOutputPage, decodeFailure: decodeReadCheckOutputFailure },
   start_test_repair: { method: "POST", success: 202, encode: encodeStartTestRepair, decode: isTestRepair, decodeFailure: decodeStartTestRepairFailure },
   approve_test_repair: { method: "POST", success: 200, encode: encodeApproveTestRepair, decode: isTestRepair, decodeFailure: decodeApproveTestRepairFailure },
   discard_test_repair: { method: "POST", success: 200, encode: encodeDiscardTestRepair, decode: isTestRepair, decodeFailure: decodeDiscardTestRepairFailure },
   get_test_repair_diff: { method: "GET", success: 200, encode: encodeGetTestRepairDiff, decode: isRepairDiffPage, decodeFailure: decodeGetTestRepairDiffFailure },
   get_test_repair_file: { method: "GET", success: 200, encode: encodeGetTestRepairFile, decode: isRepairFileComparison, decodeFailure: decodeGetTestRepairFileFailure },
+  get_test_repair_file_source: { method: "GET", success: 200, encode: encodeGetTestRepairFileSource, decode: isCheckedFileSource, decodeFailure: decodeGetTestRepairFileSourceFailure },
   wait_for_changes: { method: "GET", success: 200, encode: encodeWaitForChanges, decode: isChangeListVersion, decodeFailure: decodeWaitForChangesFailure },
   submit_brief: { method: "POST", success: 201, encode: encodeSubmitBrief, decode: isSubmittedBrief, decodeFailure: decodeSubmitBriefFailure },
   recover_brief_submission: { method: "GET", success: 200, encode: encodeRecoverBriefSubmission, decode: isBriefSubmissionRecord, decodeFailure: decodeRecoverBriefSubmissionFailure },
@@ -5600,6 +5646,70 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "text": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "CheckedFileSource": {
+    "type": "object",
+    "required": [
+      "commit",
+      "path",
+      "content"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "content": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omitted"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "non_text",
+                  "too_large"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "path": {
         "type": "string"
       }
     },
@@ -16906,6 +17016,11 @@ export function isChangeListVersion(value: unknown): value is ChangeListVersion 
 // isCheckOutputPage validates a parsed answer against the generated CheckOutputPage schema.
 export function isCheckOutputPage(value: unknown): value is CheckOutputPage {
   return matchesSchema(value, { $ref: "#/$defs/CheckOutputPage" });
+}
+
+// isCheckedFileSource validates a parsed answer against the generated CheckedFileSource schema.
+export function isCheckedFileSource(value: unknown): value is CheckedFileSource {
+  return matchesSchema(value, { $ref: "#/$defs/CheckedFileSource" });
 }
 
 // isDesignTextOrigin validates a parsed answer against the generated DesignTextOrigin schema.

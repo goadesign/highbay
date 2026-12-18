@@ -25,10 +25,11 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
 	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Empty repository")
 	empty := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	const laterLines = "// unchanged 1\n// unchanged 2\n// unchanged 3\n// unchanged 4\n// far from the change\n"
 	writeTree(t, repo, map[string]string{
 		"README.md":               "unlisted sibling\n",
 		"backend/go.mod":          "module example.com/service\n",
-		"backend/weird [file].go": "package service\n// before\n",
+		"backend/weird [file].go": "package service\n// before\n" + laterLines,
 		"backend/weird f.go":      "package service\n",
 		"backend/replaced":        "old leaf\n",
 		"backend/mode":            "same text\n",
@@ -39,7 +40,7 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	adoptionTestGit(t, repo, "rm", "backend/replaced")
 	writeTree(t, module, map[string]string{
-		"weird [file].go": "package service\n// after\n",
+		"weird [file].go": "package service\n// after\n" + laterLines,
 		"replaced/child":  "new leaf",
 		"binary":          "text\x00and more",
 		"large":           strings.Repeat("L", gitReadMaxOutput+1),
@@ -81,7 +82,10 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	defer server.Close()
 	transport := genhighbayclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
 		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
-	client := &genhighbay.Client{GetTestRepairFileEndpoint: transport.GetTestRepairFile()}
+	client := &genhighbay.Client{
+		GetTestRepairFileEndpoint:       transport.GetTestRepairFile(),
+		GetTestRepairFileSourceEndpoint: transport.GetTestRepairFileSource(),
+	}
 
 	for _, tt := range []struct {
 		path, change, before, after, lines, omission string
@@ -118,11 +122,41 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 			assert.True(t, strings.HasPrefix(string(patch), "@@ "))
 			assert.Contains(t, string(patch), tt.lines)
 			assert.NotContains(t, string(patch), "unlisted sibling")
+			assert.NotContains(t, string(patch), "far from the change")
 			if tt.path == "replaced" {
 				assert.NotContains(t, string(patch), "new leaf")
 			}
 		})
 	}
+	t.Run("complete source at the recorded version", func(t *testing.T) {
+		for _, item := range []struct {
+			path, text, omitted string
+			commit              genhighbay.RepositoryCommit
+		}{
+			{"weird [file].go", "package service\n// after\n" + laterLines, "", candidate},
+			{"replaced", "old leaf\n", "", base},
+			{"replaced/child", "new leaf", "", candidate},
+			{"binary", "", "non_text", candidate},
+			{"link", "", "non_text", candidate},
+			{"large", "", "too_large", candidate},
+		} {
+			result, err := client.GetTestRepairFileSource(owner, &genhighbay.GetTestRepairFileSourcePayload{
+				RepairID: repair.ID, CandidateCommit: candidate, Path: item.path,
+			})
+			require.NoError(t, err, item.path)
+			assert.Equal(t, item.commit, result.Commit, item.path)
+			assert.Equal(t, item.path, result.Path)
+			if item.omitted != "" {
+				omitted, ok := result.Content.AsOmitted()
+				assert.True(t, ok, item.path)
+				assert.Equal(t, item.omitted, string(omitted), item.path)
+				continue
+			}
+			body, ok := result.Content.AsText()
+			assert.True(t, ok, item.path)
+			assert.Equal(t, item.text, string(body), item.path)
+		}
+	})
 	for _, tt := range []struct {
 		path    string
 		commit  genhighbay.RepositoryCommit
@@ -138,12 +172,22 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 		})
 		assert.Nil(t, result)
 		assert.Equal(t, tt.refusal, goaErrorName(err), tt.path)
+		source, err := cp.GetTestRepairFileSource(owner, &genhighbay.GetTestRepairFileSourcePayload{
+			RepairID: repair.ID, CandidateCommit: tt.commit, Path: tt.path,
+		})
+		assert.Nil(t, source)
+		assert.Equal(t, tt.refusal, goaErrorName(err), tt.path)
 	}
 	worker := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerTestRepair})
 	result, err := cp.GetTestRepairFile(worker, &genhighbay.GetTestRepairFilePayload{
 		RepairID: repair.ID, CandidateCommit: candidate, Path: "replaced",
 	})
 	assert.Nil(t, result)
+	assert.Equal(t, "forbidden", goaErrorName(err))
+	source, err := cp.GetTestRepairFileSource(worker, &genhighbay.GetTestRepairFileSourcePayload{
+		RepairID: repair.ID, CandidateCommit: candidate, Path: "replaced",
+	})
+	assert.Nil(t, source)
 	assert.Equal(t, "forbidden", goaErrorName(err))
 
 	t.Run("timeout before metadata", func(t *testing.T) {
@@ -180,6 +224,11 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 		RepairID: repair.ID, CandidateCommit: candidate, Path: "replaced",
 	})
 	assert.Nil(t, result)
+	assert.Equal(t, "unavailable", goaErrorName(err))
+	source, err = client.GetTestRepairFileSource(owner, &genhighbay.GetTestRepairFileSourcePayload{
+		RepairID: repair.ID, CandidateCommit: candidate, Path: "replaced",
+	})
+	assert.Nil(t, source)
 	assert.Equal(t, "unavailable", goaErrorName(err))
 	diff, err := cp.GetTestRepairDiff(owner, &genhighbay.GetTestRepairDiffPayload{RepairID: repair.ID})
 	require.NoError(t, err)

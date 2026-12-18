@@ -2468,6 +2468,17 @@ type GetLegacyCleanupDiffResponseBody struct {
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
 
+// GetLegacyCleanupFileSourceResponseBody is the type of the "highbay" service
+// "get_legacy_cleanup_file_source" endpoint HTTP response body.
+type GetLegacyCleanupFileSourceResponseBody struct {
+	// Commit containing the selected version of the file.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Module-relative path the owner selected in the review.
+	Path string `form:"path" json:"path" xml:"path"`
+	// Complete source text or a reason Highbay cannot show it.
+	Content CheckedFileTextResponseBody `form:"content" json:"content" xml:"content"`
+}
+
 // GetLegacyCleanupAssignmentResponseBody is the type of the "highbay" service
 // "get_legacy_cleanup_assignment" endpoint HTTP response body.
 type GetLegacyCleanupAssignmentResponseBody struct {
@@ -2609,6 +2620,17 @@ type GetTestRepairFileResponseBody struct {
 	// Whether the changed path is production, a Go test or fixture, or a
 	// dependency manifest.
 	Category string `form:"category" json:"category" xml:"category"`
+}
+
+// GetTestRepairFileSourceResponseBody is the type of the "highbay" service
+// "get_test_repair_file_source" endpoint HTTP response body.
+type GetTestRepairFileSourceResponseBody struct {
+	// Commit containing the selected version of the file.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Module-relative path the owner selected in the review.
+	Path string `form:"path" json:"path" xml:"path"`
+	// Complete source text or a reason Highbay cannot show it.
+	Content CheckedFileTextResponseBody `form:"content" json:"content" xml:"content"`
 }
 
 // GetTestRepairAssignmentResponseBody is the type of the "highbay" service
@@ -9028,6 +9050,101 @@ type GetLegacyCleanupDiffForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GetLegacyCleanupFileSourceNotFoundResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_file_source" endpoint HTTP response body for the
+// "not_found" error.
+type GetLegacyCleanupFileSourceNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetLegacyCleanupFileSourceConflictResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_file_source" endpoint HTTP response body for the
+// "conflict" error.
+type GetLegacyCleanupFileSourceConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetLegacyCleanupFileSourceUnprocessableResponseBody is the type of the
+// "highbay" service "get_legacy_cleanup_file_source" endpoint HTTP response
+// body for the "unprocessable" error.
+type GetLegacyCleanupFileSourceUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetLegacyCleanupFileSourceUnavailableResponseBody is the type of the
+// "highbay" service "get_legacy_cleanup_file_source" endpoint HTTP response
+// body for the "unavailable" error.
+type GetLegacyCleanupFileSourceUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetLegacyCleanupFileSourceForbiddenResponseBody is the type of the "highbay"
+// service "get_legacy_cleanup_file_source" endpoint HTTP response body for the
+// "forbidden" error.
+type GetLegacyCleanupFileSourceForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // GetLegacyCleanupAssignmentNotFoundResponseBody is the type of the "highbay"
 // service "get_legacy_cleanup_assignment" endpoint HTTP response body for the
 // "not_found" error.
@@ -9528,6 +9645,101 @@ type GetTestRepairFileUnavailableResponseBody struct {
 // GetTestRepairFileForbiddenResponseBody is the type of the "highbay" service
 // "get_test_repair_file" endpoint HTTP response body for the "forbidden" error.
 type GetTestRepairFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetTestRepairFileSourceNotFoundResponseBody is the type of the "highbay"
+// service "get_test_repair_file_source" endpoint HTTP response body for the
+// "not_found" error.
+type GetTestRepairFileSourceNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetTestRepairFileSourceConflictResponseBody is the type of the "highbay"
+// service "get_test_repair_file_source" endpoint HTTP response body for the
+// "conflict" error.
+type GetTestRepairFileSourceConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetTestRepairFileSourceUnprocessableResponseBody is the type of the
+// "highbay" service "get_test_repair_file_source" endpoint HTTP response body
+// for the "unprocessable" error.
+type GetTestRepairFileSourceUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetTestRepairFileSourceUnavailableResponseBody is the type of the "highbay"
+// service "get_test_repair_file_source" endpoint HTTP response body for the
+// "unavailable" error.
+type GetTestRepairFileSourceUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetTestRepairFileSourceForbiddenResponseBody is the type of the "highbay"
+// service "get_test_repair_file_source" endpoint HTTP response body for the
+// "forbidden" error.
+type GetTestRepairFileSourceForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -21562,6 +21774,158 @@ func (u *ChangeBuildStateResponseBody) UnmarshalJSON(data []byte) error {
 			string(ChangeBuildStateResponseBodyKindNotStarted),
 			string(ChangeBuildStateResponseBodyKindStarted),
 			string(ChangeBuildStateResponseBodyKindMerged),
+		})
+	}
+	return nil
+}
+
+// CheckedFileTextResponseBody holds exactly one of its branch values.
+type CheckedFileTextResponseBody struct {
+	kind    CheckedFileTextResponseBodyKind
+	text    string
+	omitted string
+}
+
+// CheckedFileTextResponseBodyKind records which CheckedFileTextResponseBody branch is selected.
+type CheckedFileTextResponseBodyKind string
+
+const (
+	// CheckedFileTextResponseBodyKindText identifies the text branch.
+	CheckedFileTextResponseBodyKindText CheckedFileTextResponseBodyKind = "text"
+	// CheckedFileTextResponseBodyKindOmitted identifies the omitted branch.
+	CheckedFileTextResponseBodyKindOmitted CheckedFileTextResponseBodyKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u CheckedFileTextResponseBody) Kind() CheckedFileTextResponseBodyKind {
+	return u.kind
+}
+
+// NewCheckedFileTextResponseBodyText constructs CheckedFileTextResponseBody with the text branch set.
+func NewCheckedFileTextResponseBodyText(v string) CheckedFileTextResponseBody {
+	return CheckedFileTextResponseBody{
+		kind: CheckedFileTextResponseBodyKindText,
+		text: v,
+	}
+}
+
+// AsText returns the value when the text branch is selected.
+func (u CheckedFileTextResponseBody) AsText() (_ string, ok bool) {
+	if u.kind != CheckedFileTextResponseBodyKindText {
+		return
+	}
+	return u.text, true
+}
+
+// SetText selects the text branch and stores v.
+func (u *CheckedFileTextResponseBody) SetText(v string) {
+	*u = CheckedFileTextResponseBody{
+		kind: CheckedFileTextResponseBodyKindText,
+		text: v,
+	}
+}
+
+// NewCheckedFileTextResponseBodyOmitted constructs CheckedFileTextResponseBody with the omitted branch set.
+func NewCheckedFileTextResponseBodyOmitted(v string) CheckedFileTextResponseBody {
+	return CheckedFileTextResponseBody{
+		kind:    CheckedFileTextResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u CheckedFileTextResponseBody) AsOmitted() (_ string, ok bool) {
+	if u.kind != CheckedFileTextResponseBodyKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *CheckedFileTextResponseBody) SetOmitted(v string) {
+	*u = CheckedFileTextResponseBody{
+		kind:    CheckedFileTextResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u CheckedFileTextResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u CheckedFileTextResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(CheckedFileTextResponseBodyKindText),
+			string(CheckedFileTextResponseBodyKindOmitted),
+		})
+	case CheckedFileTextResponseBodyKindText:
+		return u.text, nil
+	case CheckedFileTextResponseBodyKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(CheckedFileTextResponseBodyKindText),
+			string(CheckedFileTextResponseBodyKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u CheckedFileTextResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *CheckedFileTextResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "CheckedFileTextResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(CheckedFileTextResponseBodyKindText):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetText(v)
+	case string(CheckedFileTextResponseBodyKindOmitted):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "CheckedFileTextResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(CheckedFileTextResponseBodyKindText),
+			string(CheckedFileTextResponseBodyKindOmitted),
 		})
 	}
 	return nil
@@ -37151,6 +37515,35 @@ func NewGetLegacyCleanupDiffResponseBody(res *highbay.RepairDiffPage) *GetLegacy
 	return body
 }
 
+// NewGetLegacyCleanupFileSourceResponseBody builds the HTTP response body from
+// the result of the "get_legacy_cleanup_file_source" endpoint of the "highbay"
+// service.
+func NewGetLegacyCleanupFileSourceResponseBody(res *highbay.CheckedFileSource) *GetLegacyCleanupFileSourceResponseBody {
+	body := &GetLegacyCleanupFileSourceResponseBody{
+		Commit: string(res.Commit),
+		Path:   res.Path,
+	}
+	if res.Content.Kind() != "" {
+		switch string(res.Content.Kind()) {
+		case "text":
+			actual, _ := res.Content.AsText()
+			obj := string(actual)
+
+			u := body.Content
+			u.SetText((string)(obj))
+			body.Content = u
+		case "omitted":
+			actual, _ := res.Content.AsOmitted()
+			obj := string(actual)
+
+			u := body.Content
+			u.SetOmitted((string)(obj))
+			body.Content = u
+		}
+	}
+	return body
+}
+
 // NewGetLegacyCleanupAssignmentResponseBody builds the HTTP response body from
 // the result of the "get_legacy_cleanup_assignment" endpoint of the "highbay"
 // service.
@@ -37399,6 +37792,35 @@ func NewGetTestRepairFileResponseBody(res *highbay.RepairFileComparison) *GetTes
 
 			u := body.Content
 			u.SetPatch((string)(obj))
+			body.Content = u
+		case "omitted":
+			actual, _ := res.Content.AsOmitted()
+			obj := string(actual)
+
+			u := body.Content
+			u.SetOmitted((string)(obj))
+			body.Content = u
+		}
+	}
+	return body
+}
+
+// NewGetTestRepairFileSourceResponseBody builds the HTTP response body from
+// the result of the "get_test_repair_file_source" endpoint of the "highbay"
+// service.
+func NewGetTestRepairFileSourceResponseBody(res *highbay.CheckedFileSource) *GetTestRepairFileSourceResponseBody {
+	body := &GetTestRepairFileSourceResponseBody{
+		Commit: string(res.Commit),
+		Path:   res.Path,
+	}
+	if res.Content.Kind() != "" {
+		switch string(res.Content.Kind()) {
+		case "text":
+			actual, _ := res.Content.AsText()
+			obj := string(actual)
+
+			u := body.Content
+			u.SetText((string)(obj))
 			body.Content = u
 		case "omitted":
 			actual, _ := res.Content.AsOmitted()
@@ -44837,6 +45259,81 @@ func NewGetLegacyCleanupDiffForbiddenResponseBody(res *goa.ServiceError) *GetLeg
 	return body
 }
 
+// NewGetLegacyCleanupFileSourceNotFoundResponseBody builds the HTTP response
+// body from the result of the "get_legacy_cleanup_file_source" endpoint of the
+// "highbay" service.
+func NewGetLegacyCleanupFileSourceNotFoundResponseBody(res *goa.ServiceError) *GetLegacyCleanupFileSourceNotFoundResponseBody {
+	body := &GetLegacyCleanupFileSourceNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetLegacyCleanupFileSourceConflictResponseBody builds the HTTP response
+// body from the result of the "get_legacy_cleanup_file_source" endpoint of the
+// "highbay" service.
+func NewGetLegacyCleanupFileSourceConflictResponseBody(res *goa.ServiceError) *GetLegacyCleanupFileSourceConflictResponseBody {
+	body := &GetLegacyCleanupFileSourceConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetLegacyCleanupFileSourceUnprocessableResponseBody builds the HTTP
+// response body from the result of the "get_legacy_cleanup_file_source"
+// endpoint of the "highbay" service.
+func NewGetLegacyCleanupFileSourceUnprocessableResponseBody(res *goa.ServiceError) *GetLegacyCleanupFileSourceUnprocessableResponseBody {
+	body := &GetLegacyCleanupFileSourceUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetLegacyCleanupFileSourceUnavailableResponseBody builds the HTTP
+// response body from the result of the "get_legacy_cleanup_file_source"
+// endpoint of the "highbay" service.
+func NewGetLegacyCleanupFileSourceUnavailableResponseBody(res *goa.ServiceError) *GetLegacyCleanupFileSourceUnavailableResponseBody {
+	body := &GetLegacyCleanupFileSourceUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetLegacyCleanupFileSourceForbiddenResponseBody builds the HTTP response
+// body from the result of the "get_legacy_cleanup_file_source" endpoint of the
+// "highbay" service.
+func NewGetLegacyCleanupFileSourceForbiddenResponseBody(res *goa.ServiceError) *GetLegacyCleanupFileSourceForbiddenResponseBody {
+	body := &GetLegacyCleanupFileSourceForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetLegacyCleanupAssignmentNotFoundResponseBody builds the HTTP response
 // body from the result of the "get_legacy_cleanup_assignment" endpoint of the
 // "highbay" service.
@@ -45229,6 +45726,81 @@ func NewGetTestRepairFileUnavailableResponseBody(res *goa.ServiceError) *GetTest
 // the result of the "get_test_repair_file" endpoint of the "highbay" service.
 func NewGetTestRepairFileForbiddenResponseBody(res *goa.ServiceError) *GetTestRepairFileForbiddenResponseBody {
 	body := &GetTestRepairFileForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetTestRepairFileSourceNotFoundResponseBody builds the HTTP response body
+// from the result of the "get_test_repair_file_source" endpoint of the
+// "highbay" service.
+func NewGetTestRepairFileSourceNotFoundResponseBody(res *goa.ServiceError) *GetTestRepairFileSourceNotFoundResponseBody {
+	body := &GetTestRepairFileSourceNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetTestRepairFileSourceConflictResponseBody builds the HTTP response body
+// from the result of the "get_test_repair_file_source" endpoint of the
+// "highbay" service.
+func NewGetTestRepairFileSourceConflictResponseBody(res *goa.ServiceError) *GetTestRepairFileSourceConflictResponseBody {
+	body := &GetTestRepairFileSourceConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetTestRepairFileSourceUnprocessableResponseBody builds the HTTP response
+// body from the result of the "get_test_repair_file_source" endpoint of the
+// "highbay" service.
+func NewGetTestRepairFileSourceUnprocessableResponseBody(res *goa.ServiceError) *GetTestRepairFileSourceUnprocessableResponseBody {
+	body := &GetTestRepairFileSourceUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetTestRepairFileSourceUnavailableResponseBody builds the HTTP response
+// body from the result of the "get_test_repair_file_source" endpoint of the
+// "highbay" service.
+func NewGetTestRepairFileSourceUnavailableResponseBody(res *goa.ServiceError) *GetTestRepairFileSourceUnavailableResponseBody {
+	body := &GetTestRepairFileSourceUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetTestRepairFileSourceForbiddenResponseBody builds the HTTP response
+// body from the result of the "get_test_repair_file_source" endpoint of the
+// "highbay" service.
+func NewGetTestRepairFileSourceForbiddenResponseBody(res *goa.ServiceError) *GetTestRepairFileSourceForbiddenResponseBody {
+	body := &GetTestRepairFileSourceForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -48881,6 +49453,17 @@ func NewGetLegacyCleanupDiffPayload(cleanupID string, cursor *string) *highbay.G
 	return v
 }
 
+// NewGetLegacyCleanupFileSourcePayload builds a highbay service
+// get_legacy_cleanup_file_source endpoint payload.
+func NewGetLegacyCleanupFileSourcePayload(cleanupID string, candidateCommit string, path string) *highbay.GetLegacyCleanupFileSourcePayload {
+	v := &highbay.GetLegacyCleanupFileSourcePayload{}
+	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
+	v.CandidateCommit = highbay.RepositoryCommit(candidateCommit)
+	v.Path = path
+
+	return v
+}
+
 // NewStartTestRepairPayload builds a highbay service start_test_repair
 // endpoint payload.
 func NewStartTestRepairPayload(body *StartTestRepairRequestBody) *highbay.StartTestRepairPayload {
@@ -48925,6 +49508,17 @@ func NewGetTestRepairDiffPayload(repairID string, cursor *string) *highbay.GetTe
 // endpoint payload.
 func NewGetTestRepairFilePayload(repairID string, candidateCommit string, path string) *highbay.GetTestRepairFilePayload {
 	v := &highbay.GetTestRepairFilePayload{}
+	v.RepairID = highbay.TestRepairID(repairID)
+	v.CandidateCommit = highbay.RepositoryCommit(candidateCommit)
+	v.Path = path
+
+	return v
+}
+
+// NewGetTestRepairFileSourcePayload builds a highbay service
+// get_test_repair_file_source endpoint payload.
+func NewGetTestRepairFileSourcePayload(repairID string, candidateCommit string, path string) *highbay.GetTestRepairFileSourcePayload {
+	v := &highbay.GetTestRepairFileSourcePayload{}
 	v.RepairID = highbay.TestRepairID(repairID)
 	v.CandidateCommit = highbay.RepositoryCommit(candidateCommit)
 	v.Path = path

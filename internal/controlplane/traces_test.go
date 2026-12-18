@@ -875,7 +875,7 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 		case "get_baseline_test_source":
 			query.Set("package", "example.com/shop")
 			query.Set("test", "TestTotal")
-		case "get_test_repair_file":
+		case "get_test_repair_file", "get_test_repair_file_source", "get_legacy_cleanup_file_source":
 			query.Set("candidate_commit", strings.Repeat("a", 40))
 			query.Set("path", "go.mod")
 		case "get_build_working_copy_file":

@@ -5,8 +5,8 @@ import type { CleanupStoryReportState } from "./domain/migration";
 import type { RepairDiffState, RepairFileState } from "./domain/test-repair";
 import type { Outcome } from "./transport";
 import type {
-  BaselineTestFailure, GetRepositoryFindingFileRequest, GetTestRepairFileRequest, Operations,
-  RepositoryFindingFile, TestRepair, WorkspaceAdoption,
+  BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest, GetRepositoryFindingFileRequest,
+  GetTestRepairFileRequest, LegacyCleanup, Operations, RepositoryFindingFile, TestRepair, WorkspaceAdoption,
 } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
 
@@ -42,14 +42,28 @@ export type RepositoryFindingRead = { selected: GetRepositoryFindingFileRequest 
   | { status: "unavailable"; message: string }
 );
 
-// Evidence is the one item open beside the work: check output or a file from
-// a finding, checked repair, or Builder working-copy review.
+// CheckedFileSourceRead stays attached to the selected file while its bytes load.
+export type CheckedFileSourceRead =
+  | { status: "loading" }
+  | { status: "ready"; file: CheckedFileSource }
+  | { status: "stale" }
+  | { status: "unavailable"; message: string };
+
+// Evidence is the check output or selected file open beside the workspace.
 export type Evidence =
   | { kind: "output"; output: BaselineOutputState }
   | { kind: "repository_file"; read: RepositoryFindingRead }
   | { kind: "import_file"; opID: string; path: string }
-  | { kind: "repair_file"; file: RepairFileState }
+  | { kind: "repair_file"; file: RepairFileState; source?: CheckedFileSourceRead }
+  | { kind: "cleanup_source"; selected: GetLegacyCleanupFileSourceRequest; baseCommit: string; source: CheckedFileSourceRead }
   | { kind: "working_copy"; review: WorkingCopySelection };
+
+// checkedSourceRead keeps a stale selection distinct from a Git read failure.
+function checkedSourceRead(result: Outcome<CheckedFileSource>): CheckedFileSourceRead {
+  if (result.ok) return { status: "ready", file: result.result };
+  if (result.status === 404 || result.status === 409) return { status: "stale" };
+  return { status: "unavailable", message: result.message };
+}
 
 function newOutput(opID: string, title: string): BaselineOutputState {
   return {
@@ -347,6 +361,39 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     host.render();
   }
 
+  // openRepairSource fetches the whole version only when the owner asks for it.
+  async function openRepairSource() {
+    const evidence = state.evidence;
+    if (!host.canAct() || evidence?.kind !== "repair_file" || evidence.file.status !== "ready") return;
+    const seq = ++evidenceSeq;
+    state.evidence = { ...evidence, source: { status: "loading" } };
+    host.render();
+    const result = await host.request("get_test_repair_file_source", evidence.file.selected);
+    if (seq !== evidenceSeq) return;
+    state.evidence = { ...evidence, source: checkedSourceRead(result) };
+    host.render();
+  }
+
+  // showRepairComparison discards the full-file read and restores the open hunks.
+  function showRepairComparison() {
+    const evidence = state.evidence;
+    if (evidence?.kind !== "repair_file") return;
+    evidenceSeq += 1;
+    state.evidence = { kind: "repair_file", file: evidence.file };
+    host.render();
+  }
+
+  // openCleanupSource opens a listed deletion as it appeared at the migration commit.
+  async function openCleanupSource(selected: GetLegacyCleanupFileSourceRequest, baseCommit: string) {
+    if (!host.canAct()) return;
+    showEvidence({ kind: "cleanup_source", selected, baseCommit, source: { status: "loading" } });
+    const seq = evidenceSeq;
+    const result = await host.request("get_legacy_cleanup_file_source", selected);
+    if (seq !== evidenceSeq) return;
+    state.evidence = { kind: "cleanup_source", selected, baseCommit, source: checkedSourceRead(result) };
+    host.render();
+  }
+
   // reconcileRepairReview clears a file's bytes when the saved review no longer owns them.
   // The workspace renders after accepting the refreshed repair.
   function reconcileRepairReview(repair: TestRepair | undefined) {
@@ -358,22 +405,41 @@ export function createAdoptionController(host: AdoptionControllerHost) {
         repair.candidate?.commit === selected.candidate_commit &&
         repair.candidate.changed_files.some((file) => file.path === selected.path)) return;
     evidenceSeq += 1;
-    state.evidence = { kind: "repair_file", file: { selected, status: "stale" } };
+    state.evidence = { kind: "repair_file", file: { selected, status: "stale" },
+      source: evidence.source === undefined ? undefined : { status: "stale" } };
   }
 
-  // reopenRepairReview refreshes the repair and closes the stale file if it is still open.
-  async function reopenRepairReview() {
+  // reconcileCleanupReview clears the retired source on a candidate replacement or discard.
+  function reconcileCleanupReview(cleanup: LegacyCleanup | undefined) {
+    const evidence = state.evidence;
+    if (evidence?.kind !== "cleanup_source" || evidence.source.status === "stale") return;
+    const { selected } = evidence;
+    if (cleanup?.cleanup_id === selected.cleanup_id && cleanup.base_commit === evidence.baseCommit &&
+        cleanup.state !== "discarding" && cleanup.state !== "discarded" &&
+        cleanup.candidate?.commit === selected.candidate_commit &&
+        cleanup.candidate.retired_files.includes(selected.path)) return;
+    evidenceSeq += 1;
+    state.evidence = { ...evidence, source: { status: "stale" } };
+  }
+
+  // reopenCheckedReview refreshes the workspace and closes the stale file if still open.
+  async function reopenCheckedReview() {
     const seq = evidenceSeq;
     if (await host.refresh() && seq === evidenceSeq) closeEvidence();
   }
 
   // reconcileWorkspace keeps the side pane on evidence the latest workspace
   // still owns. The caller renders after accepting the workspace.
-  function reconcileWorkspace(adoption: WorkspaceAdoption | undefined, repair: TestRepair | undefined) {
+  function reconcileWorkspace(
+    adoption: WorkspaceAdoption | undefined,
+    repair: TestRepair | undefined,
+    cleanup: LegacyCleanup | undefined,
+  ) {
     const reason = repair?.reason;
     followStartingChecks(adoption?.baseline?.op_id, reason?.type === "failed_baseline" ? reason.value.op_id : undefined);
     reconcileRepositoryFindings(adoption);
     reconcileRepairReview(repair);
+    reconcileCleanupReview(cleanup);
   }
 
   // followAddress closes the side place when the workspace moves to another
@@ -599,8 +665,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     recheckRepositoryFindings,
     openRepairFile,
     openWorkingCopyFiles,
-    reconcileRepairReview,
-    reopenRepairReview,
+    reopenCheckedReview,
+    openRepairSource,
+    showRepairComparison,
+    openCleanupSource,
     followAddress,
     followStartingChecks,
     runBaseline,

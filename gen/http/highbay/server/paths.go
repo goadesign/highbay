@@ -374,6 +374,11 @@ func GetLegacyCleanupDiffHighbayPath(cleanupID string) string {
 	return fmt.Sprintf("/workspace/adoption/cleanups/%v/diff", cleanupID)
 }
 
+// GetLegacyCleanupFileSourceHighbayPath returns the URL path to the highbay service get_legacy_cleanup_file_source HTTP endpoint.
+func GetLegacyCleanupFileSourceHighbayPath(cleanupID string) string {
+	return fmt.Sprintf("/workspace/adoption/cleanups/%v/file-source", cleanupID)
+}
+
 // GetLegacyCleanupAssignmentHighbayPath returns the URL path to the highbay service get_legacy_cleanup_assignment HTTP endpoint.
 func GetLegacyCleanupAssignmentHighbayPath() string {
 	return "/workspace/adoption/cleanup-assignment"
@@ -407,6 +412,11 @@ func GetTestRepairDiffHighbayPath(repairID string) string {
 // GetTestRepairFileHighbayPath returns the URL path to the highbay service get_test_repair_file HTTP endpoint.
 func GetTestRepairFileHighbayPath(repairID string) string {
 	return fmt.Sprintf("/workspace/adoption/repairs/%v/file", repairID)
+}
+
+// GetTestRepairFileSourceHighbayPath returns the URL path to the highbay service get_test_repair_file_source HTTP endpoint.
+func GetTestRepairFileSourceHighbayPath(repairID string) string {
+	return fmt.Sprintf("/workspace/adoption/repairs/%v/file-source", repairID)
 }
 
 // GetTestRepairAssignmentHighbayPath returns the URL path to the highbay service get_test_repair_assignment HTTP endpoint.

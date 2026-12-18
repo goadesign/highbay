@@ -1,15 +1,15 @@
 // Isolated baseline test repair status, candidate review evidence, owner
 // approval gate, and paged candidate diff sheet for Discover.
 import React, { useId } from "react";
-import { filePathGroups } from "../../domain/file-paths";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog } from "../../ui";
-import type { GetTestRepairFileRequest, RepairCheck, RepairFileChange, TestRepair } from "../../types";
-import { shortCommit, type AdoptionBadgeVariant } from "../../domain/adoption";
+import type { GetTestRepairFileRequest, RepairCheck, TestRepair } from "../../types";
+import { shortCommit } from "../../domain/adoption";
+import { ReviewFileGroup } from "./review-file-group";
 import { SavedPatch } from "./saved-patch";
 import {
   canDiscardTestRepair, partitionRepairFiles,
   repairCheckSummary, repairConfirmationKey, repairConfirmationLabel,
-  repairFileChangeLabel, repairStatusSummary, requiresDeliberateRepairConfirmation,
+  repairStatusSummary, requiresDeliberateRepairConfirmation,
   type RepairDiffState,
 } from "../../domain/test-repair";
 
@@ -36,48 +36,6 @@ export interface TestRepairPanelProps {
   onOpenOutput: (opID: string, title: string) => void;
   onOpenBaselineOutput: (opID: string, title: string) => void;
   onRefresh: () => void;
-}
-
-function fileChangeBadgeVariant(change: RepairFileChange["change"]): AdoptionBadgeVariant {
-  switch (change) {
-    case "added":
-      return "success";
-    case "modified":
-      return "warning";
-    case "deleted":
-      return "destructive";
-  }
-}
-
-// RepairFileList shows a shared directory once while each button names its exact path.
-function RepairFileList({ files, disabled, onOpen }: {
-  files: readonly RepairFileChange[];
-  disabled: boolean;
-  onOpen: (path: string) => void;
-}) {
-  const byDirectory = filePathGroups(files, (file) => file.path);
-  return (
-    <ul className="repair-file-list">
-      {Array.from(byDirectory).flatMap(([directory, siblings]) => {
-        const grouped = directory !== "" && siblings.length > 1;
-        return [
-          grouped ? (
-            <li key={`directory:${directory}`} className="repair-file-directory" aria-hidden="true">
-              <code>{directory}</code>
-            </li>
-          ) : null,
-          ...siblings.map((file) => (
-            <li key={`file:${file.path}`} className="repair-file-row">
-              <LinkButton variant="text" disabled={disabled} aria-label={`Open ${file.path}`} onClick={() => onOpen(file.path)}>
-                <code>{grouped ? file.path.slice(directory.length) : file.path}</code>
-              </LinkButton>
-              <Badge variant={fileChangeBadgeVariant(file.change)}>{repairFileChangeLabel(file.change)}</Badge>
-            </li>
-          )),
-        ];
-      })}
-    </ul>
-  );
 }
 
 export function RepairCheckCard({
@@ -347,36 +305,26 @@ export function TestRepairPanel({
             </div>
           )}
 
-          {partitioned !== null && partitioned.tests.length > 0 ? (
-            <div
-              className="repair-file-group"
-              data-tone={hasModifiedOrDeletedTests ? "warning" : "note"}
-            >
-              <h3>Changed tests and fixtures</h3>
-              <p className="repair-copy">
-                {hasModifiedOrDeletedTests
-                  ? "This fix changed or removed existing tests or fixtures. Review the diff and original test results before approving."
-                  : "This fix added new tests or fixtures without modifying existing ones."}
-              </p>
-              <RepairFileList files={partitioned.tests} disabled={busy} onOpen={openFile} />
-            </div>
-          ) : null}
-
-          {partitioned !== null && partitioned.manifests.length > 0 ? (
-            <div className="repair-file-group" data-tone="note">
-              <h3>Module dependencies changed</h3>
-              <p className="repair-copy">
-                This fix also changed the project's dependency list. Look at the change to make sure the new dependencies are expected.
-              </p>
-              <RepairFileList files={partitioned.manifests} disabled={busy} onOpen={openFile} />
-            </div>
-          ) : null}
-
-          {partitioned !== null && partitioned.production.length > 0 ? (
-            <div className="repair-file-group">
-              <h3>Changed production files</h3>
-              <RepairFileList files={partitioned.production} disabled={busy} onOpen={openFile} />
-            </div>
+          {partitioned !== null ? (
+            <React.Fragment key={`${repair.repair_id}:${candidate.commit}`}>
+              {partitioned.tests.length === 0 ? null : (
+                <ReviewFileGroup heading="Changed tests and fixtures" files={partitioned.tests}
+                  tone={hasModifiedOrDeletedTests ? "warning" : "note"}
+                  note={hasModifiedOrDeletedTests
+                    ? "This fix changed or removed existing tests or fixtures. Review the diff and original test results before approving."
+                    : "This fix added new tests or fixtures without modifying existing ones."}
+                  disabled={busy} onOpen={openFile} />
+              )}
+              {partitioned.manifests.length === 0 ? null : (
+                <ReviewFileGroup heading="Module dependencies changed" files={partitioned.manifests} tone="note"
+                  note="This fix also changed the project's dependency list. Look at the change to make sure the new dependencies are expected."
+                  disabled={busy} onOpen={openFile} />
+              )}
+              {partitioned.production.length === 0 ? null : (
+                <ReviewFileGroup heading="Changed production files" files={partitioned.production}
+                  disabled={busy} onOpen={openFile} />
+              )}
+            </React.Fragment>
           ) : null}
         </div>
       ) : null}

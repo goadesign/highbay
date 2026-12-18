@@ -2116,6 +2116,23 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(groupedReview.querySelector(".repair-file-directory").textContent, "internal/orders/");
   assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/price.go"]').textContent, "price.go");
   assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/discount.go"]').textContent, "discount.go");
+  assert.equal(groupedReview.querySelector('[aria-expanded="false"][aria-controls]'), null,
+    "a short category keeps every file directly openable");
+
+  const manyChangedTests = Array.from({ length: 2_000 }, (_, index) => ({
+    path: `internal/example${index}/status_test.go`, change: "modified", category: "test",
+  }));
+  const largeRepair = JSDOM.fragment(renderRepair({
+    ...readyRepair,
+    candidate: { ...editedTestsCandidate, changed_files: manyChangedTests },
+  }));
+  const largeTestGroup = largeRepair.querySelector('.repair-file-group[data-tone="warning"]');
+  assert.match(largeTestGroup.querySelector("h3").textContent, /Changed tests and fixtures.*2,?000/);
+  assert.match(largeTestGroup.textContent, /changed or removed existing tests or fixtures/);
+  assert.equal(largeTestGroup.querySelectorAll('.repair-file-row').length, 5);
+  assert.equal(largeTestGroup.querySelector('.repair-file-row .ui-badge').textContent, "Modified");
+  assert.equal(largeTestGroup.querySelector('button[aria-expanded="false"]').textContent, "Browse files");
+  assert.match(largeRepair.textContent, /Approve and merge fix/);
 
   const confirmedHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
     repair: readyRepair,
@@ -2552,8 +2569,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const currentRead = files.openRepairFile(selectedFile);
   repairFileReads[2].resolve({ ok: true, result: comparison });
   await currentRead;
-  const paneMarkup = (file) => renderToStaticMarkup(React.createElement(RepairFilePane, {
-    file, disabled: false, onClose: () => {}, onReopen: () => {}, onOpenSavedDiff: () => {},
+  const paneMarkup = (file, source) => renderToStaticMarkup(React.createElement(RepairFilePane, {
+    file, source, disabled: false, onClose: () => {}, onReopen: () => {}, onOpenSavedDiff: () => {},
+    onOpenSource: () => {}, onBackToComparison: () => {},
   }));
   const pane = JSDOM.fragment(paneMarkup(files.state.evidence.file));
   assert.equal(pane.querySelector("pre code").textContent, patch);
@@ -2563,11 +2581,32 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     ...comparison, content: { type: "omitted", value: "too_large" },
   } }), /This file is too large to compare here\..*Open saved diff/);
 
-  files.reconcileRepairReview({ ...readyRepair, candidate: { ...editedTestsCandidate, commit: candCommitB } });
-  const staleFileMarkup = paneMarkup(files.state.evidence.file);
+  assert.equal(repairFileReads.length, 3, "opening a diff does not fetch whole-file text");
+  const entireFile = "package orders\n\n// many lines away from the change\n";
+  const fullRead = files.openRepairSource();
+  assert.equal(repairFileReads[3].op, "get_test_repair_file_source");
+  assert.deepEqual(repairFileReads[3].payload, selectedFile);
+  repairFileReads[3].resolve({ ok: true, result: {
+    commit: candCommitA, path: selectedFile.path, content: { type: "text", value: entireFile },
+  } });
+  await fullRead;
+  const fullPane = JSDOM.fragment(paneMarkup(files.state.evidence.file, files.state.evidence.source));
+  assert.equal(fullPane.querySelector("pre code").textContent, entireFile);
+  assert.ok(fullPane.querySelector('button[aria-label="Back to file changes"]'));
+  files.showRepairComparison();
+  assert.equal(files.state.evidence.source, undefined);
+  assert.equal(JSDOM.fragment(paneMarkup(files.state.evidence.file)).querySelector("pre code").textContent, patch);
+
+  const staleSource = files.openRepairSource();
+  files.reconcileWorkspace(undefined, { ...readyRepair, candidate: { ...editedTestsCandidate, commit: candCommitB } }, undefined);
+  repairFileReads[4].resolve({ ok: true, result: {
+    commit: candCommitA, path: selectedFile.path, content: { type: "text", value: entireFile },
+  } });
+  await staleSource;
+  const staleFileMarkup = paneMarkup(files.state.evidence.file, files.state.evidence.source);
   assert.match(staleFileMarkup, /Reopen current review/);
-  assert.doesNotMatch(staleFileMarkup, /Open saved diff|return new/);
-  await files.reopenRepairReview();
+  assert.doesNotMatch(staleFileMarkup, /Open saved diff|return new|many lines away/);
+  await files.reopenCheckedReview();
   assert.equal(files.state.evidence, null);
 
   // Discover links to the Test repair terminal only when the worker needs attention.
@@ -2626,6 +2665,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
 
 test("migrate-first strategy picker, legacy cleanup review, Story verification report, and post-migration start obey server state", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
@@ -2797,8 +2837,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
 
   // Ready cleanup with retired tests and workflows puts View diff before evidence,
   // lists both sensitive groups, links to the Story report, and gates Approve on exact commit confirmation.
-  const unconfirmedCleanupHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
-    migration: cleanupMigration,
+  const renderCleanupReview = (migration) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration,
     disabled: false,
     pending: null,
     error: null,
@@ -2814,12 +2854,62 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onNavigate: () => {},
     onRefresh: () => {},
   }));
+  const unconfirmedCleanupHtml = renderCleanupReview(cleanupMigration);
   assert.ok(unconfirmedCleanupHtml.includes("View diff"));
   assert.ok(unconfirmedCleanupHtml.includes("View module test output"));
   assert.ok(unconfirmedCleanupHtml.includes("View Story verification report"));
-  assert.ok(unconfirmedCleanupHtml.includes("Retired tests and fixtures"));
-  assert.ok(unconfirmedCleanupHtml.includes("Retired workflows and docs"));
-  assert.ok(unconfirmedCleanupHtml.includes("Retired legacy files"));
+  assert.ok(unconfirmedCleanupHtml.includes("Tests and fixtures to delete"));
+  assert.ok(unconfirmedCleanupHtml.includes("Workflows and docs to delete"));
+  assert.ok(unconfirmedCleanupHtml.includes("Legacy files to delete"));
+  assert.match(unconfirmedCleanupHtml, /Review the retired files and diff before applying the cleanup to main\./);
+  assert.equal(Array.from(unconfirmedCleanupHtml.matchAll(/\bReview the (?:retired files|list|diff)\b/g)).length, 1);
+  assert.doesNotMatch(unconfirmedCleanupHtml, /Both Go module tests and the accepted migration Story passed/);
+  assert.match(unconfirmedCleanupHtml, /removes pre-migration tests or fixtures/);
+  assert.match(unconfirmedCleanupHtml, /removed workflows and README files should cover only retired legacy code/);
+  assert.match(unconfirmedCleanupHtml, /Only pre-migration files outside protected Golden Path paths can be removed/);
+  for (const file of sensitiveFiles) {
+    assert.ok(unconfirmedCleanupHtml.includes(`aria-label="Open ${file}"`), `the listed deletion ${file} can open its saved source`);
+  }
+  const manyRetiredWorkflows = Array.from({ length: 2_000 }, (_, index) => `.github/workflows/example${index}.yaml`);
+  const largeCleanup = JSDOM.fragment(renderCleanupReview({
+    ...cleanupMigration,
+    cleanup: { ...readyCleanup, candidate: { ...sensitiveCandidate, retired_files: manyRetiredWorkflows } },
+  }));
+  const largeWorkflowGroup = largeCleanup.querySelector('.repair-file-group[data-tone="warning"]');
+  assert.match(largeWorkflowGroup.querySelector("h3").textContent, /Workflows and docs to delete.*2,?000/);
+  assert.match(largeWorkflowGroup.textContent, /should cover only retired legacy code/);
+  assert.equal(largeWorkflowGroup.querySelectorAll('.repair-file-row').length, 5);
+  assert.equal(largeWorkflowGroup.querySelector('.repair-file-row .ui-badge'), null);
+  assert.equal(largeWorkflowGroup.querySelector('button[aria-expanded="false"]').textContent, "Browse files");
+  assert.match(largeCleanup.textContent, /Approve and apply cleanup/);
+  const significantNames = ["docs/notes one.md", "docs/notes\tone.md", String.raw`docs/notes\tone.md`];
+  const pathLabels = JSDOM.fragment(renderCleanupReview({
+    ...cleanupMigration,
+    cleanup: { ...readyCleanup, candidate: { ...pureCodeCandidate, retired_files: significantNames } },
+  }));
+  assert.deepEqual(Array.from(pathLabels.querySelectorAll(".repair-file-row button"), (row) => row.getAttribute("aria-label")), [
+    "Open docs/notes one.md", String.raw`Open docs/notes\tone.md`, String.raw`Open docs/notes\\tone.md`,
+  ]);
+  const retiredReads = [];
+  const retired = createAdoptionController({
+    closeReference: () => {},
+    request: (op, payload) => new Promise((resolve) => retiredReads.push({ op, payload, resolve })),
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    announceStatus: () => {},
+  });
+  const deletion = { cleanup_id: cleanupID, candidate_commit: cleanupCommitA, path: "cmd/legacy/main.go" };
+  const readingRetired = retired.openCleanupSource(deletion, migrationCommit);
+  assert.equal(retiredReads[0].op, "get_legacy_cleanup_file_source");
+  assert.deepEqual(retiredReads[0].payload, deletion);
+  retired.reconcileWorkspace(undefined, undefined, {
+    ...readyCleanup, candidate: { ...readyCleanup.candidate, commit: cleanupCommitB },
+  });
+  retiredReads[0].resolve({ ok: true, result: { commit: migrationCommit, path: deletion.path,
+    content: { type: "text", value: "package main\n" } } });
+  await readingRetired;
+  assert.equal(retired.state.evidence.source.status, "stale", "late source from an earlier cleanup stays hidden");
   assertAppearsBefore(
     unconfirmedCleanupHtml,
     "View diff",
@@ -2828,7 +2918,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   );
   assertAppearsBefore(
     unconfirmedCleanupHtml,
-    "Retired legacy files",
+    "Legacy files to delete",
     "Approve and apply cleanup",
     "Approve and apply cleanup must stay below the reviewed evidence",
   );
@@ -2914,7 +3004,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onNavigate: () => {},
     onRefresh: () => {},
   }));
-  assert.ok(testsOnlyCleanupHtml.includes("Retired tests and fixtures"));
+  assert.ok(testsOnlyCleanupHtml.includes("Tests and fixtures to delete"));
   assert.ok(testsOnlyCleanupHtml.includes('type="checkbox"'));
   assert.match(testsOnlyCleanupHtml, /<button[^>]*disabled=""[^>]*>Approve and apply cleanup<\/button>/);
 
@@ -2935,7 +3025,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onNavigate: () => {},
     onRefresh: () => {},
   }));
-  assert.ok(readmeOnlyCleanupHtml.includes("Retired workflows and docs"));
+  assert.ok(readmeOnlyCleanupHtml.includes("Workflows and docs to delete"));
   assert.ok(readmeOnlyCleanupHtml.includes("README-legacy.md"));
   assert.ok(readmeOnlyCleanupHtml.includes('type="checkbox"'));
   assert.match(readmeOnlyCleanupHtml, /<button[^>]*disabled=""[^>]*>Approve and apply cleanup<\/button>/);

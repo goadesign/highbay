@@ -88,6 +88,7 @@ type Endpoints struct {
 	ApproveLegacyCleanup        goa.Endpoint
 	DiscardLegacyCleanup        goa.Endpoint
 	GetLegacyCleanupDiff        goa.Endpoint
+	GetLegacyCleanupFileSource  goa.Endpoint
 	GetLegacyCleanupAssignment  goa.Endpoint
 	CheckLegacyCleanup          goa.Endpoint
 	StartTestRepair             goa.Endpoint
@@ -95,6 +96,7 @@ type Endpoints struct {
 	DiscardTestRepair           goa.Endpoint
 	GetTestRepairDiff           goa.Endpoint
 	GetTestRepairFile           goa.Endpoint
+	GetTestRepairFileSource     goa.Endpoint
 	GetTestRepairAssignment     goa.Endpoint
 	CheckTestRepair             goa.Endpoint
 	DropBuild                   goa.Endpoint
@@ -228,6 +230,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ApproveLegacyCleanup:        NewApproveLegacyCleanupEndpoint(s),
 		DiscardLegacyCleanup:        NewDiscardLegacyCleanupEndpoint(s),
 		GetLegacyCleanupDiff:        NewGetLegacyCleanupDiffEndpoint(s),
+		GetLegacyCleanupFileSource:  NewGetLegacyCleanupFileSourceEndpoint(s),
 		GetLegacyCleanupAssignment:  NewGetLegacyCleanupAssignmentEndpoint(s),
 		CheckLegacyCleanup:          NewCheckLegacyCleanupEndpoint(s),
 		StartTestRepair:             NewStartTestRepairEndpoint(s),
@@ -235,6 +238,7 @@ func NewEndpoints(s Service) *Endpoints {
 		DiscardTestRepair:           NewDiscardTestRepairEndpoint(s),
 		GetTestRepairDiff:           NewGetTestRepairDiffEndpoint(s),
 		GetTestRepairFile:           NewGetTestRepairFileEndpoint(s),
+		GetTestRepairFileSource:     NewGetTestRepairFileSourceEndpoint(s),
 		GetTestRepairAssignment:     NewGetTestRepairAssignmentEndpoint(s),
 		CheckTestRepair:             NewCheckTestRepairEndpoint(s),
 		DropBuild:                   NewDropBuildEndpoint(s),
@@ -358,6 +362,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ApproveLegacyCleanup = m(e.ApproveLegacyCleanup)
 	e.DiscardLegacyCleanup = m(e.DiscardLegacyCleanup)
 	e.GetLegacyCleanupDiff = m(e.GetLegacyCleanupDiff)
+	e.GetLegacyCleanupFileSource = m(e.GetLegacyCleanupFileSource)
 	e.GetLegacyCleanupAssignment = m(e.GetLegacyCleanupAssignment)
 	e.CheckLegacyCleanup = m(e.CheckLegacyCleanup)
 	e.StartTestRepair = m(e.StartTestRepair)
@@ -365,6 +370,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.DiscardTestRepair = m(e.DiscardTestRepair)
 	e.GetTestRepairDiff = m(e.GetTestRepairDiff)
 	e.GetTestRepairFile = m(e.GetTestRepairFile)
+	e.GetTestRepairFileSource = m(e.GetTestRepairFileSource)
 	e.GetTestRepairAssignment = m(e.GetTestRepairAssignment)
 	e.CheckTestRepair = m(e.CheckTestRepair)
 	e.DropBuild = m(e.DropBuild)
@@ -1054,6 +1060,15 @@ func NewGetLegacyCleanupDiffEndpoint(s Service) goa.Endpoint {
 	}
 }
 
+// NewGetLegacyCleanupFileSourceEndpoint returns an endpoint function that
+// calls the method "get_legacy_cleanup_file_source" of service "highbay".
+func NewGetLegacyCleanupFileSourceEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetLegacyCleanupFileSourcePayload)
+		return s.GetLegacyCleanupFileSource(ctx, p)
+	}
+}
+
 // NewGetLegacyCleanupAssignmentEndpoint returns an endpoint function that
 // calls the method "get_legacy_cleanup_assignment" of service "highbay".
 func NewGetLegacyCleanupAssignmentEndpoint(s Service) goa.Endpoint {
@@ -1112,6 +1127,15 @@ func NewGetTestRepairFileEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*GetTestRepairFilePayload)
 		return s.GetTestRepairFile(ctx, p)
+	}
+}
+
+// NewGetTestRepairFileSourceEndpoint returns an endpoint function that calls
+// the method "get_test_repair_file_source" of service "highbay".
+func NewGetTestRepairFileSourceEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetTestRepairFileSourcePayload)
+		return s.GetTestRepairFileSource(ctx, p)
 	}
 }
 

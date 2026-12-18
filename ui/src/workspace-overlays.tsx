@@ -6,6 +6,7 @@ import { CleanupStoryReportDialog } from "./features/project/migration-panel";
 import { RepairFilePane } from "./features/project/repair-file-pane";
 import { RepositoryFindingFilePane } from "./features/project/repository-finding-files";
 import { RepairDiffDialog } from "./features/project/test-repair-panel";
+import { CheckedFileSourceContent } from "./features/project/checked-file-source";
 import { WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice } from "./features/project/session-view";
 import { SupportInfo } from "./features/project/support-info";
@@ -17,6 +18,7 @@ import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-view";
 import { ArrivalToast, Button, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea, TextInput, finishLiveLayout } from "./ui";
 import { channelReplyName, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
+import { displayFilePath } from "./domain/file-paths";
 import {
   canInspectTerminal, formatSenderName, isConfigurableAgentRole,
   serverRoleAttentionByHandle, type RoleAttentionMap,
@@ -261,9 +263,12 @@ export function WorkspaceOverlays({
         <RepairFilePane
           key={JSON.stringify(evidence.file.selected)}
           file={evidence.file}
+          source={evidence.source}
           disabled={disabled}
           onClose={adoption.closeEvidence}
-          onReopen={adoption.reopenRepairReview}
+          onReopen={adoption.reopenCheckedReview}
+          onOpenSource={() => void adoption.openRepairSource()}
+          onBackToComparison={adoption.showRepairComparison}
           onOpenSavedDiff={() => adoption.openRepairDiff(evidence.file.selected.repair_id)}
         />
       ) : null}
@@ -276,6 +281,14 @@ export function WorkspaceOverlays({
           onRetry={() => void adoption.openRepositoryFindingFile(evidence.read.selected)}
           onRecheck={() => void adoption.recheckRepositoryFindings()}
         />
+      ) : null}
+      {evidence?.kind === "cleanup_source" ? (
+        <DetailPane key={JSON.stringify(evidence.selected)} place="side" title={displayFilePath(evidence.selected.path)}
+          returnTo="cleanup review" onClose={adoption.closeEvidence}>
+          <CheckedFileSourceContent read={evidence.source} commit={evidence.baseCommit}
+            versionLabel="Migration version before deletion" disabled={disabled} onReopen={adoption.reopenCheckedReview}
+            onOpenSavedDiff={() => adoption.openCleanupDiff(evidence.selected.cleanup_id)} />
+        </DetailPane>
       ) : null}
       <RepairDiffDialog
         diff={adoption.state.diff}

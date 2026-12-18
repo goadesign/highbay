@@ -229,14 +229,14 @@ export function cleanupStatusSummary(
       return {
         badgeVariant: "accent",
         badgeLabel: "Verifying migration Story",
-        detail: `Module tests passed on commit ${candidateShort ?? "latest"}. Now replaying the accepted migration Story and test suite against the updated project.`,
+        detail: "Replaying the accepted migration Story and test suite against the updated project.",
       };
     case "ready_for_approval":
       if (cleanup.approval.type === "available") {
         return {
           badgeVariant: "success",
           badgeLabel: "Ready to review",
-          detail: `Both Go module tests and the accepted migration Story passed. Review the retired files and diff before applying commit ${candidateShort ?? ""} onto ${targetBranch}.`,
+          detail: `Review the retired files and diff before applying the cleanup to ${targetBranch}.`,
         };
       }
       return {

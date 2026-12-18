@@ -202,6 +202,7 @@ export function WorkspaceAdoptionCards({
           onDiscardCleanup={(cleanupID) => void adoption.discardLegacyCleanup(cleanupID)}
           onConfirmChange={adoption.setCleanupConfirmed}
           onOpenCleanupDiff={adoption.openCleanupDiff}
+          onOpenCleanupSource={(selected, baseCommit) => void adoption.openCleanupSource(selected, baseCommit)}
           onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
           onOpenStoryReport={(runID) => void adoption.openCleanupStoryReport(runID)}
           onRetryArchitect={onRetryArchitect}

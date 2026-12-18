@@ -239,6 +239,22 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.Equal(t, "checkout_changed", workspace.Migration.State)
 	require.NotNil(t, workspace.Migration.Cleanup)
 	assert.Equal(t, &runID, workspace.Migration.Cleanup.Candidate.StoryRunID)
+	selectedSource := &genhighbay.GetLegacyCleanupFileSourcePayload{
+		CleanupID: started.CleanupID, CandidateCommit: checked.Candidate.Commit, Path: "cmd/old/main.go",
+	}
+	source, err := cp.GetLegacyCleanupFileSource(user, selectedSource)
+	require.NoError(t, err)
+	assert.Equal(t, workspace.Migration.Cleanup.BaseCommit, source.Commit)
+	assert.Equal(t, selectedSource.Path, source.Path)
+	retiredText, ok := source.Content.AsText()
+	require.True(t, ok)
+	assert.Equal(t, "package main\nfunc main() {}\n", string(retiredText))
+	_, err = cp.GetLegacyCleanupFileSource(worker, selectedSource)
+	assert.Equal(t, "forbidden", goaErrorName(err))
+	staleSource := *selectedSource
+	staleSource.CandidateCommit = source.Commit
+	_, err = cp.GetLegacyCleanupFileSource(user, &staleSource)
+	assert.Equal(t, "conflict", goaErrorName(err))
 	_, err = cp.ApproveLegacyCleanup(user, approval)
 	require.ErrorIs(t, err, errMigrationCheckoutMoved)
 	adoptionTestGit(t, repo, "switch", "main")
@@ -267,6 +283,10 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.ErrorContains(t, err, mismatch)
 	_, err = cp.GetLegacyCleanupDiff(user, &genhighbay.GetLegacyCleanupDiffPayload{CleanupID: started.CleanupID})
 	require.NoError(t, err)
+	unrelated := *selectedSource
+	unrelated.Path = "tools/old.go"
+	_, err = cp.GetLegacyCleanupFileSource(user, &unrelated)
+	assert.Equal(t, "conflict", goaErrorName(err))
 	assert.Equal(t, branchBefore, adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
 	// A saved cleanup that lists no files cannot land either.
 	cp.mu.Lock()

@@ -10500,6 +10500,180 @@ func DecodeGetLegacyCleanupDiffResponse(decoder func(*http.Response) goahttp.Dec
 	}
 }
 
+// BuildGetLegacyCleanupFileSourceRequest instantiates a HTTP request object
+// with method and path set to call the "highbay" service
+// "get_legacy_cleanup_file_source" endpoint
+func (c *Client) BuildGetLegacyCleanupFileSourceRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		cleanupID string
+	)
+	{
+		p, ok := v.(*highbay.GetLegacyCleanupFileSourcePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "get_legacy_cleanup_file_source", "*highbay.GetLegacyCleanupFileSourcePayload", v)
+		}
+		cleanupID = string(p.CleanupID)
+	}
+
+	rawPath := fmt.Sprintf("/workspace/adoption/cleanups/%v/file-source", url.PathEscape(fmt.Sprint(cleanupID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetLegacyCleanupFileSourceHighbayPath(cleanupID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_legacy_cleanup_file_source", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetLegacyCleanupFileSourceRequest returns an encoder for requests sent
+// to the highbay get_legacy_cleanup_file_source server.
+func EncodeGetLegacyCleanupFileSourceRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetLegacyCleanupFileSourcePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_legacy_cleanup_file_source", "*highbay.GetLegacyCleanupFileSourcePayload", v)
+		}
+		values := req.URL.Query()
+		values.Add("candidate_commit", string(p.CandidateCommit))
+		values.Add("path", p.Path)
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetLegacyCleanupFileSourceResponse returns a decoder for responses
+// returned by the highbay get_legacy_cleanup_file_source endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeGetLegacyCleanupFileSourceResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetLegacyCleanupFileSourceResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_legacy_cleanup_file_source", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetLegacyCleanupFileSourceResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			err = ValidateGetLegacyCleanupFileSourceResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			res := NewGetLegacyCleanupFileSourceCheckedFileSourceOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GetLegacyCleanupFileSourceNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			err = ValidateGetLegacyCleanupFileSourceNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			return nil, NewGetLegacyCleanupFileSourceNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body GetLegacyCleanupFileSourceConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			err = ValidateGetLegacyCleanupFileSourceConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			return nil, NewGetLegacyCleanupFileSourceConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body GetLegacyCleanupFileSourceUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			err = ValidateGetLegacyCleanupFileSourceUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			return nil, NewGetLegacyCleanupFileSourceUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetLegacyCleanupFileSourceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			err = ValidateGetLegacyCleanupFileSourceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			return nil, NewGetLegacyCleanupFileSourceUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body GetLegacyCleanupFileSourceForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			err = ValidateGetLegacyCleanupFileSourceForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			return nil, NewGetLegacyCleanupFileSourceForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_legacy_cleanup_file_source", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_legacy_cleanup_file_source", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetLegacyCleanupAssignmentRequest instantiates a HTTP request object
 // with method and path set to call the "highbay" service
 // "get_legacy_cleanup_assignment" endpoint
@@ -11518,6 +11692,180 @@ func DecodeGetTestRepairFileResponse(decoder func(*http.Response) goahttp.Decode
 				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("highbay", "get_test_repair_file", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetTestRepairFileSourceRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "get_test_repair_file_source" endpoint
+func (c *Client) BuildGetTestRepairFileSourceRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		repairID string
+	)
+	{
+		p, ok := v.(*highbay.GetTestRepairFileSourcePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "get_test_repair_file_source", "*highbay.GetTestRepairFileSourcePayload", v)
+		}
+		repairID = string(p.RepairID)
+	}
+
+	rawPath := fmt.Sprintf("/workspace/adoption/repairs/%v/file-source", url.PathEscape(fmt.Sprint(repairID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetTestRepairFileSourceHighbayPath(repairID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_test_repair_file_source", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetTestRepairFileSourceRequest returns an encoder for requests sent to
+// the highbay get_test_repair_file_source server.
+func EncodeGetTestRepairFileSourceRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetTestRepairFileSourcePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_test_repair_file_source", "*highbay.GetTestRepairFileSourcePayload", v)
+		}
+		values := req.URL.Query()
+		values.Add("candidate_commit", string(p.CandidateCommit))
+		values.Add("path", p.Path)
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetTestRepairFileSourceResponse returns a decoder for responses
+// returned by the highbay get_test_repair_file_source endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeGetTestRepairFileSourceResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetTestRepairFileSourceResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file_source", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_test_repair_file_source", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetTestRepairFileSourceResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file_source", err)
+			}
+			err = ValidateGetTestRepairFileSourceResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_test_repair_file_source", err)
+			}
+			res := NewGetTestRepairFileSourceCheckedFileSourceOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GetTestRepairFileSourceNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file_source", err)
+			}
+			err = ValidateGetTestRepairFileSourceNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_test_repair_file_source", err)
+			}
+			return nil, NewGetTestRepairFileSourceNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body GetTestRepairFileSourceConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file_source", err)
+			}
+			err = ValidateGetTestRepairFileSourceConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_test_repair_file_source", err)
+			}
+			return nil, NewGetTestRepairFileSourceConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body GetTestRepairFileSourceUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file_source", err)
+			}
+			err = ValidateGetTestRepairFileSourceUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_test_repair_file_source", err)
+			}
+			return nil, NewGetTestRepairFileSourceUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetTestRepairFileSourceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file_source", err)
+			}
+			err = ValidateGetTestRepairFileSourceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_test_repair_file_source", err)
+			}
+			return nil, NewGetTestRepairFileSourceUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body GetTestRepairFileSourceForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file_source", err)
+			}
+			err = ValidateGetTestRepairFileSourceForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_test_repair_file_source", err)
+			}
+			return nil, NewGetTestRepairFileSourceForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_test_repair_file_source", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_test_repair_file_source", resp.StatusCode, string(body))
 		}
 	}
 }

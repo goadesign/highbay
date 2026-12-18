@@ -603,6 +603,9 @@ type Service interface {
 	DiscardLegacyCleanup(context.Context, *DiscardLegacyCleanupPayload) (res *LegacyCleanup, err error)
 	// Read one page from the saved diff of the exact checked cleanup candidate.
 	GetLegacyCleanupDiff(context.Context, *GetLegacyCleanupDiffPayload) (res *RepairDiffPage, err error)
+	// Read a listed retired file at the verified migration commit that the cleanup
+	// deletes it from.
+	GetLegacyCleanupFileSource(context.Context, *GetLegacyCleanupFileSourcePayload) (res *CheckedFileSource, err error)
 	// Read the isolated module and current results assigned to the authenticated
 	// cleanup worker.
 	GetLegacyCleanupAssignment(context.Context) (res *LegacyCleanupAssignment, err error)
@@ -627,6 +630,10 @@ type Service interface {
 	// Highbay compares the recorded commits and returns text hunks when the file
 	// fits the inline limit.
 	GetTestRepairFile(context.Context, *GetTestRepairFilePayload) (res *RepairFileComparison, err error)
+	// Read the complete text of a file named by the reviewed repair candidate.
+	// Deleted files use the repair's starting commit; all other files use the
+	// checked candidate.
+	GetTestRepairFileSource(context.Context, *GetTestRepairFileSourcePayload) (res *CheckedFileSource, err error)
 	// Read the working copy, starting evidence, and check progress assigned to the
 	// authenticated repair worker. Highbay waits up to 30 seconds for active
 	// preparation or checking, then returns the latest saved progress.
@@ -877,7 +884,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [125]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [127]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -2416,6 +2423,20 @@ type CheckProjectResult struct {
 	Outcome ProjectCheckOutcome
 }
 
+// CheckedFileSource is the result type of the highbay service
+// get_legacy_cleanup_file_source method.
+type CheckedFileSource struct {
+	// Commit containing the selected version of the file.
+	Commit RepositoryCommit
+	// Module-relative path the owner selected in the review.
+	Path string
+	// Complete source text or a reason Highbay cannot show it.
+	Content CheckedFileText
+}
+
+// The regular file's exact UTF-8 text, including its final newline if present.
+type CheckedFileTextBranchText string
+
 // The complete text of the file at the checked commit.
 type CheckedSource struct {
 	// The file's text, byte for byte.
@@ -3306,6 +3327,17 @@ type GetLegacyCleanupDiffPayload struct {
 	Cursor *string
 }
 
+// GetLegacyCleanupFileSourcePayload is the payload type of the highbay service
+// get_legacy_cleanup_file_source method.
+type GetLegacyCleanupFileSourcePayload struct {
+	// The cleanup the owner is reviewing.
+	CleanupID LegacyCleanupID
+	// The exact checked cleanup candidate displayed in the review.
+	CandidateCommit RepositoryCommit
+	// Path in the candidate's saved list of retired files.
+	Path string
+}
+
 // GetRepositoryDocumentPayload is the payload type of the highbay service
 // get_repository_document method.
 type GetRepositoryDocumentPayload struct {
@@ -3376,6 +3408,17 @@ type GetTestRepairFilePayload struct {
 	// Full reviewed commit displayed when the owner selected the file.
 	CandidateCommit RepositoryCommit
 	// Exact module-relative path from the repair's changed files.
+	Path string
+}
+
+// GetTestRepairFileSourcePayload is the payload type of the highbay service
+// get_test_repair_file_source method.
+type GetTestRepairFileSourcePayload struct {
+	// The repair whose file the owner selected.
+	RepairID TestRepairID
+	// The exact checked candidate displayed in the review.
+	CandidateCommit RepositoryCommit
+	// Path in the candidate's saved list of changed files.
 	Path string
 }
 
@@ -13399,6 +13442,68 @@ func validatejsonCheckProjectResultTransport(value *jsonCheckProjectResultTransp
 		}
 
 	}
+	return err
+}
+
+// jsonCheckedFileSourceTransport stores JSON fields until they have been validated.
+type jsonCheckedFileSourceTransport struct {
+	// Commit containing the selected version of the file.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// Module-relative path the owner selected in the review.
+	Path *string `json:"path"`
+	// Complete source text or a reason Highbay cannot show it.
+	Content *jsonCheckedFileTextTransport `json:"content"`
+}
+
+// validatejsonCheckedFileSourceTransport checks decoded JSON before it becomes a service value.
+func validatejsonCheckedFileSourceTransport(value *jsonCheckedFileSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(*value.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 4096, false))
+		}
+	}
+	if value.Content != nil {
+
+		if err2 := value.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Content.Kind()) {
+			case "omitted":
+				actual, _ := value.Content.AsOmitted()
+				if !(string(actual) == "non_text" || string(actual) == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", string(actual), []any{"non_text", "too_large"}))
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonCheckedFileTextBranchTextTransport stores JSON fields until they have been validated.
+type jsonCheckedFileTextBranchTextTransport string
+
+// validatejsonCheckedFileTextBranchTextTransport checks decoded JSON before it becomes a service value.
+func validatejsonCheckedFileTextBranchTextTransport(value jsonCheckedFileTextBranchTextTransport) (err error) {
+
 	return err
 }
 
@@ -36050,6 +36155,34 @@ func validateProjectCheckRunningOriginal(value *ProjectCheckRunning) (err error)
 	return err
 }
 
+// validateCheckedFileSourceOriginal checks the original typed value before JSON conversion.
+func validateCheckedFileSourceOriginal(value *CheckedFileSource) (err error) {
+	if value.Content.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if utf8.RuneCountInString(value.Path) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.path", value.Path, utf8.RuneCountInString(value.Path), 1, true))
+	}
+	if utf8.RuneCountInString(value.Path) > 4096 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.path", value.Path, utf8.RuneCountInString(value.Path), 4096, false))
+	}
+
+	if err2 := value.Content.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Content.Kind()) {
+		case "omitted":
+			actual, _ := value.Content.AsOmitted()
+			if !(string(actual) == "non_text" || string(actual) == "too_large") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.content.value", string(actual), []any{"non_text", "too_large"}))
+			}
+		}
+	}
+
+	return err
+}
+
 // validateCheckedSourceOriginal checks the original typed value before JSON conversion.
 func validateCheckedSourceOriginal(value *CheckedSource) (err error) {
 	if value.RefusedLines == nil {
@@ -43901,6 +44034,149 @@ func (u *jsonChangeBuildStateTransport) UnmarshalJSON(data []byte) error {
 		u.Merged = value
 	default:
 		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonChangeBuildStateTransportKindNotStarted), string(jsonChangeBuildStateTransportKindStarted), string(jsonChangeBuildStateTransportKindMerged)})
+	}
+	return u.Validate()
+}
+
+// jsonCheckedFileTextTransport stores exactly one selected Goa OneOf branch.
+type jsonCheckedFileTextTransport struct {
+	kind    jsonCheckedFileTextTransportKind
+	Text    jsonCheckedFileTextBranchTextTransport
+	Omitted jsonSourceTextOmissionTransport
+}
+
+// jsonCheckedFileTextTransportKind identifies the selected branch of jsonCheckedFileTextTransport.
+type jsonCheckedFileTextTransportKind string
+
+const (
+	jsonCheckedFileTextTransportKindText    jsonCheckedFileTextTransportKind = "text"
+	jsonCheckedFileTextTransportKindOmitted jsonCheckedFileTextTransportKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u jsonCheckedFileTextTransport) Kind() jsonCheckedFileTextTransportKind {
+	return u.kind
+}
+
+// newjsonCheckedFileTextTransportText creates jsonCheckedFileTextTransport with its text branch selected.
+func newjsonCheckedFileTextTransportText(value jsonCheckedFileTextBranchTextTransport) jsonCheckedFileTextTransport {
+	return jsonCheckedFileTextTransport{kind: jsonCheckedFileTextTransportKindText, Text: value}
+}
+
+// AsText returns the text branch when it is selected.
+func (u jsonCheckedFileTextTransport) AsText() (_ jsonCheckedFileTextBranchTextTransport, ok bool) {
+	if u.kind != jsonCheckedFileTextTransportKindText {
+		return
+	}
+	return u.Text, true
+}
+
+// SetText selects the text branch.
+func (u *jsonCheckedFileTextTransport) SetText(value jsonCheckedFileTextBranchTextTransport) {
+	u.kind = jsonCheckedFileTextTransportKindText
+	u.Text = value
+}
+
+// newjsonCheckedFileTextTransportOmitted creates jsonCheckedFileTextTransport with its omitted branch selected.
+func newjsonCheckedFileTextTransportOmitted(value jsonSourceTextOmissionTransport) jsonCheckedFileTextTransport {
+	return jsonCheckedFileTextTransport{kind: jsonCheckedFileTextTransportKindOmitted, Omitted: value}
+}
+
+// AsOmitted returns the omitted branch when it is selected.
+func (u jsonCheckedFileTextTransport) AsOmitted() (_ jsonSourceTextOmissionTransport, ok bool) {
+	if u.kind != jsonCheckedFileTextTransportKindOmitted {
+		return
+	}
+	return u.Omitted, true
+}
+
+// SetOmitted selects the omitted branch.
+func (u *jsonCheckedFileTextTransport) SetOmitted(value jsonSourceTextOmissionTransport) {
+	u.kind = jsonCheckedFileTextTransportKindOmitted
+	u.Omitted = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonCheckedFileTextTransport) Validate() error {
+	switch u.kind {
+	case jsonCheckedFileTextTransportKindText:
+		return nil
+	case jsonCheckedFileTextTransportKindOmitted:
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonCheckedFileTextTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonCheckedFileTextTransportKindText), string(jsonCheckedFileTextTransportKindOmitted)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonCheckedFileTextTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonCheckedFileTextTransportKindText:
+		value = u.Text
+	case jsonCheckedFileTextTransportKindOmitted:
+		value = u.Omitted
+	default:
+		return nil, fmt.Errorf("unexpected jsonCheckedFileTextTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonCheckedFileTextTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonCheckedFileTextTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonCheckedFileTextTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonCheckedFileTextTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonCheckedFileTextTransportKindText):
+		var value jsonCheckedFileTextBranchTextTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonCheckedFileTextTransportKindText
+		u.Text = value
+	case string(jsonCheckedFileTextTransportKindOmitted):
+		var value jsonSourceTextOmissionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonCheckedFileTextTransportKindOmitted
+		u.Omitted = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonCheckedFileTextTransportKindText), string(jsonCheckedFileTextTransportKindOmitted)})
 	}
 	return u.Validate()
 }
@@ -64574,6 +64850,146 @@ func DecodeCheckProjectResult(data []byte) (out *CheckProjectResult, err error) 
 			u := out.Outcome
 			u.SetRunning((*ProjectCheckRunning)(obj))
 			out.Outcome = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeCheckedFileSource turns a service value into JSON using the field names in the Goa design.
+func EncodeCheckedFileSource(in *CheckedFileSource) ([]byte, error) {
+	if err := checkCheckedFileSourceValue(in); err != nil {
+		return nil, fmt.Errorf("encode CheckedFileSource JSON: %w", err)
+	}
+	if err := validateCheckedFileSourceOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate CheckedFileSource value: %w", err)
+	}
+	var body *jsonCheckedFileSourceTransport
+	{
+		body = &jsonCheckedFileSourceTransport{
+			Path: &in.Path,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		var contentValue jsonCheckedFileTextTransport
+		switch string(in.Content.Kind()) {
+		case "text":
+			actual, _ := in.Content.AsText()
+			obj := jsonCheckedFileTextBranchTextTransport(actual)
+
+			u := contentValue
+			u.SetText((jsonCheckedFileTextBranchTextTransport)(obj))
+			contentValue = u
+		case "omitted":
+			actual, _ := in.Content.AsOmitted()
+			obj := jsonSourceTextOmissionTransport(actual)
+
+			u := contentValue
+			u.SetOmitted((jsonSourceTextOmissionTransport)(obj))
+			contentValue = u
+		}
+		body.Content = &contentValue
+	}
+	if err := validatejsonCheckedFileSourceTransport(body); err != nil {
+		return nil, fmt.Errorf("validate CheckedFileSource JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode CheckedFileSource JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateCheckedFileSourceValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateCheckedFileSourceValue(in *CheckedFileSource) error {
+	if err := checkCheckedFileSourceValue(in); err != nil {
+		return fmt.Errorf("validate CheckedFileSource value: %w", err)
+	}
+	if err := validateCheckedFileSourceOriginal(in); err != nil {
+		return fmt.Errorf("validate CheckedFileSource value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "CheckedFileSource")
+	}
+
+	var body *jsonCheckedFileSourceTransport
+	{
+		body = &jsonCheckedFileSourceTransport{
+			Path: &in.Path,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+		var contentValue jsonCheckedFileTextTransport
+		switch string(in.Content.Kind()) {
+		case "text":
+			actual, _ := in.Content.AsText()
+			obj := jsonCheckedFileTextBranchTextTransport(actual)
+
+			u := contentValue
+			u.SetText((jsonCheckedFileTextBranchTextTransport)(obj))
+			contentValue = u
+		case "omitted":
+			actual, _ := in.Content.AsOmitted()
+			obj := jsonSourceTextOmissionTransport(actual)
+
+			u := contentValue
+			u.SetOmitted((jsonSourceTextOmissionTransport)(obj))
+			contentValue = u
+		}
+		body.Content = &contentValue
+	}
+	if err := validatejsonCheckedFileSourceTransport(body); err != nil {
+		return fmt.Errorf("validate CheckedFileSource value: %w", err)
+	}
+	return nil
+}
+
+// DecodeCheckedFileSource checks JSON field names from the Goa design and returns a service value.
+func DecodeCheckedFileSource(data []byte) (out *CheckedFileSource, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode CheckedFileSource JSON: %w", err)
+	}
+	if err := validateCheckedFileSourceJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode CheckedFileSource JSON: %w", err)
+	}
+	var body *jsonCheckedFileSourceTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode CheckedFileSource JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode CheckedFileSource JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode CheckedFileSource JSON after first value: %w", err)
+	}
+	if err := validatejsonCheckedFileSourceTransport(body); err != nil {
+		return out, fmt.Errorf("validate CheckedFileSource JSON: %w", err)
+	}
+	{
+		out = &CheckedFileSource{
+			Commit: RepositoryCommit(*body.Commit),
+			Path:   *body.Path,
+		}
+		switch string(body.Content.Kind()) {
+		case "text":
+			actual, _ := body.Content.AsText()
+			obj := CheckedFileTextBranchText(actual)
+
+			u := out.Content
+			u.SetText((CheckedFileTextBranchText)(obj))
+			out.Content = u
+		case "omitted":
+			actual, _ := body.Content.AsOmitted()
+			obj := SourceTextOmission(actual)
+
+			u := out.Content
+			u.SetOmitted((SourceTextOmission)(obj))
+			out.Content = u
 		}
 	}
 	return out, nil
@@ -143190,6 +143606,94 @@ func validateCheckProjectResultJSONValue6(path string, value any, description st
 	return nil
 }
 
+// validateCheckedFileSourceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCheckedFileSourceJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Commit containing the selected version of the file.",
+			); err != nil {
+				return err
+			}
+		case "content":
+			if err := validateCheckedFileSourceJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Complete source text or a reason Highbay cannot show it.",
+			); err != nil {
+				return err
+			}
+		case "path":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Module-relative path the owner selected in the review.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"content",
+				"path",
+			})
+		}
+	}
+	return nil
+}
+
+// validateCheckedFileSourceJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCheckedFileSourceJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "text":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "The regular file's exact UTF-8 text, including its final newline if present.")
+	case "omitted":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "The checked file is not regular text or exceeds the inline read limit.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
 // validateCheckedSourceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateCheckedSourceJSONValue(path string, value any, description string) error {
 	field := path
@@ -172471,6 +172975,67 @@ func checkCheckProjectResultProjectCheckRunningValue(in *ProjectCheckRunning, ac
 	return "", nil
 }
 
+// checkCheckedFileSourceValue checks text and cycles before conversion.
+func checkCheckedFileSourceValue(in *CheckedFileSource) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkCheckedFileSourceCheckedFileSourceValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkCheckedFileSourceCheckedFileSourceValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCheckedFileSourceCheckedFileSourceValue(in *CheckedFileSource, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Path)) {
+			return generatedJSONChildPath("", "path", false), fmt.Errorf("invalid UTF-8")
+		}
+		if branch1, ok := in.Content.AsText(); ok {
+			_ = branch1
+			if suffix, err := checkCheckedFileSourceCheckedFileTextTextValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Content.AsOmitted(); ok {
+			_ = branch1
+			if suffix, err := checkCheckedFileSourceSourceTextOmissionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkCheckedFileSourceCheckedFileTextTextValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCheckedFileSourceCheckedFileTextTextValue(in CheckedFileTextBranchText, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkCheckedFileSourceSourceTextOmissionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCheckedFileSourceSourceTextOmissionValue(in SourceTextOmission, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
 // checkCheckedSourceValue checks text and cycles before conversion.
 func checkCheckedSourceValue(in *CheckedSource) error {
 	if in == nil {
@@ -177539,7 +178104,7 @@ func checkRepositoryFindingFileRepositoryFindingFileValue(in *RepositoryFindingF
 		}
 		if branch1, ok := in.Content.AsOmitted(); ok {
 			_ = branch1
-			if suffix, err := checkRepositoryFindingFileSourceTextOmissionValue(branch1, active); err != nil {
+			if suffix, err := checkCheckedFileSourceSourceTextOmissionValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
 			}
 		}
@@ -177549,14 +178114,6 @@ func checkRepositoryFindingFileRepositoryFindingFileValue(in *RepositoryFindingF
 
 // checkRepositoryFindingFileRepositoryFindingFileContentTextValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
 func checkRepositoryFindingFileRepositoryFindingFileContentTextValue(in RepositoryFindingFileContentBranchText, active map[any]bool) (string, error) {
-	if !utf8.ValidString(string(in)) {
-		return "", fmt.Errorf("invalid UTF-8")
-	}
-	return "", nil
-}
-
-// checkRepositoryFindingFileSourceTextOmissionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkRepositoryFindingFileSourceTextOmissionValue(in SourceTextOmission, active map[any]bool) (string, error) {
 	if !utf8.ValidString(string(in)) {
 		return "", fmt.Errorf("invalid UTF-8")
 	}
@@ -178564,7 +179121,7 @@ func checkServiceImportFileServiceImportFileValue(in *ServiceImportFile, active 
 		}
 		if branch1, ok := in.Content.AsOmitted(); ok {
 			_ = branch1
-			if suffix, err := checkRepositoryFindingFileSourceTextOmissionValue(branch1, active); err != nil {
+			if suffix, err := checkCheckedFileSourceSourceTextOmissionValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
 			}
 		}
@@ -179275,7 +179832,7 @@ func checkSkepticReviewOwedValue(in *SkepticReviewOwed) error {
 // checkSourceTextOmissionValue checks text and cycles before conversion.
 func checkSourceTextOmissionValue(in SourceTextOmission) error {
 	active := make(map[any]bool)
-	if suffix, err := checkRepositoryFindingFileSourceTextOmissionValue(in, active); err != nil {
+	if suffix, err := checkCheckedFileSourceSourceTextOmissionValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
