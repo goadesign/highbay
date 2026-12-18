@@ -906,7 +906,14 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   // Framing refusal check from another origin.
   const frameTab = await openTab(dt);
   await navigate(frameTab, input.same_site_origin + "/frame");
-  await sleep(250);
+  // Chromium can refuse the frame before DevTools reports the request headers.
+  // Keep collecting frame and console evidence even if that report times out.
+  const framedURL = input.origin + "/views";
+  await settle(
+    frameTab,
+    (r) => r.method === "GET" && r.url === framedURL && r.sent_headers !== null,
+    1
+  );
   const tree = await frameTab.dt.send("Page.getFrameTree", {}, frameTab.sessionId);
   const flat = flattenFrames(tree.frameTree);
   for (const f of flat) {
