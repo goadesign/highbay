@@ -120,10 +120,13 @@ downloads verify the publisher's release checksums (and macOS Developer ID
 signature for Herdr Core) before replacing an executable.
 
 The command then runs [`highbay setup -global`](#highbay-setup--global) and starts
-the companion services. When an older managed Chorus server is running,
-Chorus restarts it on the selected version with its saved settings. Running
-watches reconnect after the restart. Run `highbay` in a project folder to open
-the workspace.
+the companion services. Highbay can connect to a running Chorus v1.11.3 or
+later. Starting or upgrading the daemon requires an installed Chorus v1.14.1
+or later. An explicit `highbay up` can upgrade an older daemon and reuse its
+saved settings. Chorus checks the running version again before making changes
+and preserves a daemon on an equal or newer version. Watches reconnect after
+an upgrade.
+Run `highbay` in a project folder to open the workspace.
 If you added a coding agent, rerun `highbay up` and reload the client.
 
 Run `highbay up -protobuf` to install the pinned protobuf compiler and Go
@@ -139,7 +142,7 @@ later on `PATH` (see [Prerequisites](#prerequisites)).
 
 | Setting | Effect |
 | --- | --- |
-| `HIGHBAY_NO_DEPS=1` | Skip dependency checks and installation. |
+| `HIGHBAY_NO_DEPS=1` | Skip dependency setup and installation. To start or upgrade the Chorus daemon, install Chorus v1.14.1 or later before running `highbay up`. |
 | `HIGHBAY_NO_SETUP=1` | Skip global coding agent registration. |
 | `HIGHBAY_NO_START=1` | Finish after checking and installing dependencies, before global registration or service startup. |
 | `HIGHBAY_VERSION` | Select the shell installer's stable release tag. The installer defaults to the latest release. |
@@ -3157,9 +3160,10 @@ For example, a test that skips when an optional tool is missing still skips.
 If a baseline check, Test Repair, `check_project` or `update_dependencies`
 cannot fetch a private dependency directly, you can point your Go toolchain
 at a local directory of approved modules through a `file://` proxy.
-Dependency preparation uses the project server account's Go and Git settings.
-The test and package inventory commands use the prepared cache with
-`GOPROXY=off`.
+Dependency preparation can use Git credential helpers and the SSH agent
+available to the project server account. Test and package inventory commands
+use the prepared cache with `GOPROXY=off`. Highbay sets the flags for those
+commands independently of the terminal's `GOFLAGS`.
 
 1. Prepare a dedicated directory in the
    [Go module proxy format](https://go.dev/ref/mod#goproxy-protocol).
@@ -3332,6 +3336,9 @@ test writer)`). A file that is a symlink, or that someone edited during the
 call, is not written, and `message` says why. Files are written one at a
 time, so a stopped call can leave a module with its updated `go.mod` and its
 earlier `go.sum`; `message` lists each file written and not written.
+If a local replacement or symbolic link points outside the copied source,
+Highbay stops before resolving dependencies. The result identifies the
+reference to fix and returns an empty `files_written` list.
 Refusals are those of `check_project`.
 
 For the slice's root module, Highbay resolves the root requirements and
@@ -5221,7 +5228,7 @@ operating system version.
 | --- | --- |
 | Root test groups | Control-plane page, lifecycle, build and review groups, compiler and generated service tests, the full CLI test package, and the complementary package groups. For each package split across groups, one runner checks Go's test list to ensure every test, example and fuzz target has exactly one owner. The plain root group also checks formatting and structural ownership. |
 | Story and Incidents | Separate steps run all ordinary tests in `story`, `examples/incidents/eval` and `examples/incidents` with each module's own Go toolchain. |
-| Build profiles | Ordinary product linking, then build and full vet for `e2e`, `scaffold`, `herdr`, `browser` and `e2e,docker`. The combined Docker profile includes its container tests. The `docker` tag alone adds none. The same runner uses the compiled Highbay packages to regenerate both Incidents modules and check for differences. |
+| Build profiles | Ordinary product linking, then build and full vet for `e2e`, `scaffold`, `herdr`, `browser` and `e2e,docker`. The combined profile vets tests that require both tags. The same runner uses the compiled Highbay packages to regenerate both Incidents modules and check for differences. |
 | Generated contracts | Regenerates the root and target-prompt Goa contracts and rejects changed or untracked files. |
 | Generated page and npm launcher | Checks TypeScript and page freshness, tests the page against the committed API, and exercises the npm launcher. This job runs independently of Go setup and compiler archives. |
 
@@ -5325,10 +5332,9 @@ production goroutines, synchronization imports or channel operations outside
 that list, and rejects listed owners that no longer contain them. It checks
 platform-specific files too, excluding generated code, test programs and
 fixtures. Other packages run without instrumentation. Generation, starter,
-whole-journey and Docker e2e jobs retain `-race` until comparable warm
-measurements justify a change. Verification's orchestration package has no
-production concurrency; its supervisor, candidate and suite owners retain
-race coverage.
+journey and approved dependency-service e2e jobs retain `-race` until
+comparable warm measurements justify a change. The supervisor, candidate and
+suite packages own verification concurrency and retain race coverage.
 
 The five-minute warm target starts when GitHub creates the workflow run. It
 includes runner allocation, setup, archive restores and tests. The full-root 20-minute package alarms and
@@ -5347,8 +5353,10 @@ CI=true bash .github/scripts/test-root.sh cli </dev/null
 The [native check suite](../.github/workflows/integration.yml) runs dependency
 repair through one project server, verifies a local Go module proxy, and runs
 the three-service Studio journey.
-It runs on Linux after merges and on Linux and macOS each night. To run
-the dependency repair check locally:
+It runs on Linux after merges and on Linux and macOS each night. To run only
+these checks against a branch, choose `native-checks` for Linux or
+`native-checks-macos` for macOS in the workflow's manual dispatch. To run the
+dependency repair check locally:
 
 ```sh
 go test -race -count=1 -timeout 40m -tags=e2e -run '^TestCheckProjectRepairsDependenciesOnOneServer$' ./cmd/highbay </dev/null
@@ -5423,8 +5431,9 @@ jobs and the run link. A passing nightly closes the issue.
 
 Tagged jobs select named tests. Ordinary CLI, verifier and scaffold tests
 belong to the root partitions, and ordinary acceptance tests belong to the
-Incidents evaluator group. Separate Ubuntu jobs with Docker and Temporal
-run the whole-project journey and the stored-evaluator Studio journey. The
+Incidents evaluator group. Separate Ubuntu jobs run the whole-project journey
+and the stored-evaluator Studio journey with Temporal. The approved dependency
+services job uses Docker to start declared services from approved images. The
 verifier runs on macOS and Linux. The package alarm starts when Go launches the
 tests. The job limit also covers setup, archive downloads and compilation.
 Passing ordinary checks or compiling tagged files does not prove the tagged

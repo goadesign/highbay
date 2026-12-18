@@ -105,7 +105,7 @@ func configureProjectWorkspaceWithTimeout(
 	if err := markOperatorPrivateDir(buildCacheDir); err != nil {
 		return workspaceServeConfig{}, err
 	}
-	for _, name := range []string{"cards", "runs", "reports", "designeval-work", "check-modcache", "check-gocache"} {
+	for _, name := range []string{"cards", "runs", "reports", "designeval-work"} {
 		if err := markOperatorPrivateDir(filepath.Join(state.Dir, name)); err != nil {
 			return workspaceServeConfig{}, err
 		}

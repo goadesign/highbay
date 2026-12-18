@@ -28,6 +28,10 @@ func TestUpStartsRegisteredCompanionsInOrder(t *testing.T) {
 	chorus := filepath.Join(dir, "chorus")
 	require.NoError(t, os.WriteFile(hcPath, []byte("#!/bin/sh\nprintf 'hc %s\\n' \"$*\"\n"), 0o755))
 	require.NoError(t, os.WriteFile(chorus, []byte(`#!/bin/sh
+if [ "$1" = status ]; then
+    printf '%s\n' '{"base_url":"http://localhost:9550","version":"v1.11.3"}'
+    exit 0
+fi
 printf 'chorus %s no_setup=%s key=%s hc=%s\n' "$*" "$CHORUS_NO_SETUP" "${ANTHROPIC_API_KEY:-unset}" "$(command -v hc)"
 `), 0o755))
 	var out bytes.Buffer
@@ -36,8 +40,10 @@ printf 'chorus %s no_setup=%s key=%s hc=%s\n' "$*" "$CHORUS_NO_SETUP" "${ANTHROP
 		assert.Same(t, os.Stdin, opts.Input)
 		assert.Equal(t, dir, opts.InstallDir)
 		assert.True(t, filepath.IsAbs(opts.HighbayPath))
-		return depinstall.Tools{HC: hcPath, Chorus: chorus}, nil
-	}, func() (setupEnvironment, error) {
+		return depinstall.Tools{
+			HC: hcPath, Chorus: depinstall.Executable{Path: chorus, Version: depinstall.ChorusStartupMinimum},
+		}, nil
+	}, nil, func() (setupEnvironment, error) {
 		return testSetupEnvironment(dir), nil
 	}, func(_ context.Context, _ string, _ []string) (herdrDownClient, error) {
 		terminals := []hc.Terminal{
@@ -67,6 +73,128 @@ printf 'chorus %s no_setup=%s key=%s hc=%s\n' "$*" "$CHORUS_NO_SETUP" "${ANTHROP
 	assert.Equal(t, []string{"hc.list:live", "hc.close"}, events)
 }
 
+// TestUpNoDepsPreservesNewerChorus covers a stale first PATH entry and a
+// compatible local binary whose running daemon is newer still.
+func TestUpNoDepsPreservesNewerChorus(t *testing.T) {
+	dir := upTestEnvironment(t)
+	oldBin := t.TempDir()
+	t.Setenv("PATH", oldBin)
+	t.Setenv("HIGHBAY_NO_DEPS", "1")
+	t.Setenv("HIGHBAY_NO_SETUP", "1")
+	commands := filepath.Join(dir, "chorus-commands")
+	t.Setenv("TEST_CHORUS_COMMANDS", commands)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "hc"), []byte("#!/bin/sh\nexit 0\n"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(oldBin, "chorus"), []byte(`#!/bin/sh
+printf 'old %s\n' "$*" >> "$TEST_CHORUS_COMMANDS"
+printf 'chorus v1.3.3\n'
+`), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "chorus"), []byte(`#!/bin/sh
+printf 'local %s\n' "$*" >> "$TEST_CHORUS_COMMANDS"
+case "$1" in
+    version) printf 'chorus v1.14.0\n' ;;
+    status) printf '%s\n' '{"base_url":"http://localhost:9550","version":"v1.15.0"}' ;;
+    *) exit 1 ;;
+esac
+`), 0o755))
+	require.NoError(t, testProjectRuntimeAt(dir).up(false, io.Discard,
+		func(context.Context, depinstall.Options) (depinstall.Tools, error) {
+			t.Fatal("HIGHBAY_NO_DEPS invoked the installer")
+			return depinstall.Tools{}, nil
+		}, nil, processSetupEnvironment, unexpectedUpSweepDial(t)))
+	log, err := os.ReadFile(commands)
+	require.NoError(t, err)
+	assert.Equal(t, "old version\nlocal version\nlocal status -json\n", string(log))
+}
+
+// TestUpNeedsGuardedChorusForAnUpgrade keeps a legacy CLI out of the lifecycle
+// command, including when a newer daemon arrives between status and startup.
+func TestUpNeedsGuardedChorusForAnUpgrade(t *testing.T) {
+	for _, mode := range []string{"installed", "missing", "install with consent"} {
+		t.Run(mode, func(t *testing.T) {
+			dir := upTestEnvironment(t)
+			legacyDir := t.TempDir()
+			t.Setenv("PATH", legacyDir)
+			t.Setenv("HIGHBAY_NO_SETUP", "1")
+			hcPath := filepath.Join(dir, "hc")
+			commands := filepath.Join(dir, "commands")
+			state := filepath.Join(dir, "running-version")
+			t.Setenv("TEST_CHORUS_COMMANDS", commands)
+			t.Setenv("TEST_CHORUS_VERSION", state)
+			legacy := filepath.Join(legacyDir, "chorus")
+			guarded := filepath.Join(dir, "chorus")
+			require.NoError(t, os.WriteFile(hcPath, []byte("#!/bin/sh\nexit 0\n"), 0o755))
+			require.NoError(t, os.WriteFile(legacy, []byte(`#!/bin/sh
+printf 'legacy %s\n' "$*" >> "$TEST_CHORUS_COMMANDS"
+case "$1" in
+    version) printf 'chorus v1.14.0\n' ;;
+    status)
+        printf '%s\n' '{"base_url":"http://localhost:9550","version":"v1.11.3"}'
+        printf 'v1.15.0\n' > "$TEST_CHORUS_VERSION" ;;
+    up) printf 'v1.14.0\n' > "$TEST_CHORUS_VERSION" ;;
+    *) exit 1 ;;
+esac
+`), 0o755))
+			guardedScript := []byte(`#!/bin/sh
+printf 'guarded %s\n' "$*" >> "$TEST_CHORUS_COMMANDS"
+case "$1" in
+    version) printf 'chorus v1.14.1\n' ;;
+    up)
+        IFS= read -r running < "$TEST_CHORUS_VERSION"
+        if [ "$running" = v1.15.0 ]; then
+            printf '%s\n' 'Chorus v1.15.0 is running at http://localhost:9550' >&2
+            exit 1
+        fi
+        printf 'v1.14.1\n' > "$TEST_CHORUS_VERSION" ;;
+    *) exit 1 ;;
+esac
+`)
+			if mode == "installed" {
+				require.NoError(t, os.WriteFile(guarded, guardedScript, 0o755))
+			}
+			noDeps := mode != "install with consent"
+			if noDeps {
+				t.Setenv("HIGHBAY_NO_DEPS", "1")
+			}
+			installed := false
+			var out bytes.Buffer
+			err := testProjectRuntimeAt(dir).up(!noDeps, &out,
+				func(context.Context, depinstall.Options) (depinstall.Tools, error) {
+					require.False(t, noDeps)
+					return depinstall.Tools{
+						HC: hcPath, Chorus: depinstall.Executable{Path: legacy, Version: "v1.14.0"},
+					}, nil
+				}, func(_ context.Context, opts depinstall.Options) (depinstall.Executable, error) {
+					require.False(t, noDeps)
+					assert.True(t, opts.Yes)
+					assert.Equal(t, dir, opts.InstallDir)
+					installed = true
+					return depinstall.Executable{Path: guarded, Version: depinstall.ChorusStartupMinimum},
+						os.WriteFile(guarded, guardedScript, 0o755)
+				}, processSetupEnvironment, unexpectedUpSweepDial(t))
+			log, readErr := os.ReadFile(commands)
+			require.NoError(t, readErr)
+			switch mode {
+			case "missing":
+				require.ErrorContains(t, err, "requires an installed Chorus v1.14.1 or later")
+				assert.Equal(t, "legacy version\nlegacy status -json\n", string(log))
+			case "installed":
+				assert.ErrorContains(t, err, "start Chorus: exit status 1")
+				assert.Equal(t, "legacy version\nlegacy status -json\nguarded version\nguarded up\n", string(log))
+			case "install with consent":
+				assert.ErrorContains(t, err, "start Chorus: exit status 1")
+				assert.Equal(t, "legacy status -json\nguarded up\n", string(log))
+			}
+			if mode != "missing" {
+				assert.Contains(t, out.String(), "Chorus v1.15.0 is running")
+			}
+			assert.Equal(t, !noDeps, installed)
+			running, readErr := os.ReadFile(state)
+			require.NoError(t, readErr)
+			assert.Equal(t, "v1.15.0\n", string(running))
+		})
+	}
+}
+
 func TestUpDependencyFailureAndDependencyOnlySkipSetup(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -84,7 +212,7 @@ func TestUpDependencyFailureAndDependencyOnlySkipSetup(t *testing.T) {
 				called = true
 				assert.False(t, opts.Yes)
 				return depinstall.Tools{}, tc.refusal
-			}, func() (setupEnvironment, error) {
+			}, nil, func() (setupEnvironment, error) {
 				t.Error("setup ran before dependency consent or with HIGHBAY_NO_START")
 				return setupEnvironment{}, errors.New("unexpected setup")
 			}, unexpectedUpSweepDial(t))
@@ -128,7 +256,7 @@ func TestUpNamesTheSkipWhenSetupFails(t *testing.T) {
 	writeTestFile(t, config, "{")
 	err := testProjectRuntimeAt(dir).up(false, io.Discard, func(context.Context, depinstall.Options) (depinstall.Tools, error) {
 		return depinstall.Tools{}, nil
-	}, func() (setupEnvironment, error) {
+	}, nil, func() (setupEnvironment, error) {
 		return testSetupEnvironment(dir), nil
 	}, unexpectedUpSweepDial(t))
 	require.Error(t, err)

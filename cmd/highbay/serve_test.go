@@ -81,7 +81,12 @@ func TestServeOptionsBindsTheCheckHelperOnEveryServePath(t *testing.T) {
 			opts, err := serveOptions(nil)
 			require.NoError(t, err)
 			require.NotNil(t, opts.CheckHelper)
-			operatorRoot := filepath.Dir(filepath.Dir(opts.CardsDir))
+			projectState := filepath.Dir(opts.CardsDir)
+			for _, cache := range []string{"check-modcache", "check-gocache"} {
+				_, err := os.Lstat(filepath.Join(projectState, cache))
+				assert.ErrorIs(t, err, os.ErrNotExist, "startup does not create %s", cache)
+			}
+			operatorRoot := filepath.Dir(projectState)
 			assert.Equal(t, filepath.Join(operatorRoot, "build-cache"), opts.BuildCacheDir)
 			assert.NoError(t, validateOperatorPrivateDir(opts.BuildCacheDir))
 			if sharedBuildCache == "" {

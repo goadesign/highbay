@@ -7,10 +7,12 @@ package controlplane
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -396,75 +398,65 @@ func TestCheckProjectReturnsNoBuildWhileTargetPreparing(t *testing.T) {
 // check shares the remaining entry deadline rather than waiting another full
 // checkWait window.
 func TestCheckProjectReattachStaleSharesSingleWaitDeadline(t *testing.T) {
-
-	daemon := newFakeCheckGo(t)
-
 	workspace := newShopModule(t, nil)
 	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace)
-	cp.checkWait = 80 * time.Millisecond
 	defer func() { assert.NoError(t, cp.Close()) }()
 	builderCopy := readAsyncCheckSlice(t, cp)
 
-	firstBlocked, releaseFirst := make(chan struct{}), make(chan struct{})
-	releaseFirstOnce := sync.OnceFunc(func() { close(releaseFirst) })
-	defer releaseFirstOnce()
-	secondBlocked, releaseSecond := make(chan struct{}), make(chan struct{})
-	releaseSecondOnce := sync.OnceFunc(func() { close(releaseSecond) })
-	defer releaseSecondOnce()
-	var testRuns atomic.Int32
-	daemon.setBeforeRun(func(reqCtx context.Context, command string) {
-		if command != "test" {
-			return
+	synctest.Test(t, func(t *testing.T) {
+		const wait = 2 * time.Second
+		cp.checkWait = wait
+		principal := Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder}
+		builder := WithPrincipal(t.Context(), principal)
+		id, err := cp.resolveBuilderCallerSlot(principal)
+		require.NoError(t, err)
+
+		// Reattach to a previously detached check whose working copy has since changed.
+		old := &activeProjectCheck{
+			opID: newOperationID(), slot: id.slot, owner: principal.ID, callerID: principal.CallerID,
+			buildStart: id.buildStart, baseGen: id.baseGen, serviceKey: id.serviceKey,
+			done: make(chan struct{}), detached: true,
 		}
-		switch testRuns.Add(1) {
-		case 1:
-			close(firstBlocked)
-			select {
-			case <-releaseFirst:
-			case <-reqCtx.Done():
+		old.recordCopyDir(builder, builderCopy)
+		require.NotEmpty(t, old.copyDigest)
+		cp.activeChecks = map[int]*activeProjectCheck{id.slot: old}
+		staleFile := filepath.Join(builderCopy, "services", "shop", "stale.go")
+		require.NoError(t, os.WriteFile(staleFile, []byte("package shop\n"), 0o600))
+
+		// The stale result consumes half the request's virtual wait. Hold the
+		// replacement at the helper factory so it stays running at the deadline.
+		time.AfterFunc(wait/2, func() {
+			result := &genhighbay.CheckProjectResult{
+				OpID: old.opID,
+				Outcome: genhighbay.NewProjectCheckOutcomeCompleted(
+					&genhighbay.ProjectCheckCompleted{Passed: true},
+				),
 			}
-		case 2:
-			close(secondBlocked)
-			select {
-			case <-releaseSecond:
-			case <-reqCtx.Done():
-			}
+			old.finish(result, nil, "")
+			close(old.done)
+		})
+		helperStarted, releaseHelper := make(chan struct{}), make(chan struct{})
+		defer close(releaseHelper)
+		cp.checkHelper = func() *exec.Cmd {
+			close(helperStarted)
+			<-releaseHelper
+			// The wait has been observed. Let the operation unwind without starting a process.
+			return &exec.Cmd{}
+		}
+
+		start := time.Now()
+		res, err := cp.CheckProject(builder)
+		require.NoError(t, err)
+		requireCheckRunning(t, res)
+		require.NotEqual(t, old.opID, res.OpID, "stale reattach must start a fresh check")
+		assert.Equal(t, wait, time.Since(start), "both checks must share the original wait")
+		synctest.Wait()
+		select {
+		case <-helperStarted:
+		default:
+			t.Fatal("the fresh check did not reach its helper")
 		}
 	})
-
-	builder := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder})
-	running, err := cp.CheckProject(builder)
-	require.NoError(t, err)
-	requireCheckRunning(t, running)
-	waitForGoCommand(t, firstBlocked)
-
-	// Mutate the working copy so the first check becomes stale on completion.
-	require.NoError(t, os.WriteFile(filepath.Join(builderCopy, "services", "shop", "stale.go"), []byte("package shop\n"), 0o600))
-
-	// Give the retry a 2.5s single deadline and release the stale first check
-	// after 400ms; once the first check finishes (~600ms), CheckProject discards
-	// it and starts a fresh second check that blocks on secondBlocked. The call
-	// must return running at the shared 2.5s deadline rather than waiting another
-	// full 2.5s (5s total).
-	cp.checkWait = 2500 * time.Millisecond
-	go func() {
-		time.Sleep(400 * time.Millisecond)
-		releaseFirstOnce()
-	}()
-
-	start := time.Now()
-	res, err := cp.CheckProject(builder)
-	elapsed := time.Since(start)
-	require.NoError(t, err)
-	requireCheckRunning(t, res)
-	require.NotEqual(t, running.OpID, res.OpID, "stale reattach must start a fresh check")
-	assert.Less(t, elapsed, 3800*time.Millisecond, "stale reattach plus fresh check must share one checkWait deadline")
-	select {
-	case <-secondBlocked:
-	case <-time.After(10 * time.Second):
-		require.FailNow(t, "fresh second check never reached go test")
-	}
-	releaseSecondOnce()
 }
 
 // TestCheckProjectDetachedRefusesStopWhileIdle proves that a detached

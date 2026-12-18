@@ -23,6 +23,7 @@ on:
           - browser
           - opt-in
           - native-checks
+          - native-checks-macos
           - dependency-services
           - journey
           - verifier
@@ -301,11 +302,11 @@ jobs:
     name: Full / native checks (${{ matrix.check.name }}, ${{ matrix.os }})
     if: >-
       github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","native","native-checks"]'), inputs.suite))
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","native","native-checks","native-checks-macos"]'), inputs.suite))
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-24.04","macos-latest"]' || '["ubuntu-24.04"]') }}
+        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || inputs.suite == 'native-checks-macos' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-24.04","macos-latest"]' || '["ubuntu-24.04"]') }}
         check:
           - name: dependency repair
             packages: ./cmd/highbay ./internal/controlplane
