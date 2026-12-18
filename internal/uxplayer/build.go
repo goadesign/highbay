@@ -553,8 +553,8 @@ func (ws *workspace) refreshLibraryFlowTitle(ctx context.Context, service, title
 	return ws.refresh(ctx)
 }
 
-// passBaseline runs the baseline check for the current commit and waits until
-// the dependency check it starts has settled before the Architect can act.
+// passBaseline runs the baseline check for the current commit and waits for
+// dependency selection. The scenario can then exercise any service review.
 func (ws *workspace) passBaseline(ctx context.Context) error {
 	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
 	if err != nil {
@@ -591,9 +591,6 @@ func (ws *workspace) passBaseline(ctx context.Context) error {
 	}
 	if view.Adoption.Baseline.State != "passed" {
 		return fmt.Errorf("fixture baseline ended %s: %s", view.Adoption.Baseline.State, textOrEmpty(view.Adoption.Baseline.Message))
-	}
-	if view.Adoption.NextAction != "send_request" {
-		return fmt.Errorf("fixture repository needs %s before starting design", view.Adoption.NextAction)
 	}
 	return nil
 }
