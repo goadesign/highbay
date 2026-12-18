@@ -10,6 +10,7 @@ import test from "node:test";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { buildSync } from "esbuild";
 import postcss from "postcss";
 import { generateTypesModule, indentationStripIsSafe, inlineScriptText } from "./build.mjs";
@@ -14775,7 +14776,7 @@ function bundleForTest(entry) {
   const uiRequireLocal = createRequire(path.join(dirname, "package.json"));
   vm.runInNewContext(bundle.outputFiles[0].text, {
     module, exports: module.exports, require: (name) => uiRequireLocal(name),
-    URL, URLSearchParams, console,
+    AbortController, URL, URLSearchParams, console,
   });
   return module.exports;
 }
@@ -14877,6 +14878,47 @@ test("patch lines are read by their hunk's counts, so hunk text never becomes a 
   const hunks = read("@@ -2,2 +2,2 @@\n-a\n+++b\n c");
   assert.deepEqual(hunks.lines.map(({ kind }) => kind), ["hunk", "removed", "added", "context"]);
   assert.equal(hunks.finalNewline, false);
+});
+
+test("Current design keeps one read through workspace updates and retries failures explicitly", async () => {
+  const { createCurrentDesignReader } = bundleForTest("src/workspace-current-design.ts");
+  const calls = [];
+  const paint = [];
+  const reader = createCurrentDesignReader((operation, _, signal) => new Promise((resolve) => {
+    assert.equal(operation, "get_studio_snapshot");
+    calls.push({ resolve, signal });
+  }), () => paint.push(reader.state.snapshot?.head_commit ?? reader.state.error));
+  const source = { commit: "first", layout_version: "", verified: false };
+  reader.observe(source);
+  reader.observe({ ...source, verified: true });
+  assert.equal(calls.length, 1);
+  assert.equal(reader.state.snapshot, null);
+  calls[0].resolve({ ok: true, result: { head_commit: "first", head_verified: false } });
+  await nextTurn();
+  assert.equal(reader.state.snapshot?.head_verified, true);
+  assert.deepEqual(paint, ["first"]);
+
+  const changed = { ...source, commit: "second" };
+  reader.observe({ ...source, layout_version: "new-layout" });
+  reader.observe(changed);
+  assert.equal(calls[1].signal.aborted, true);
+  calls[1].resolve({ ok: true, result: { head_commit: "first" } });
+  calls[2].resolve({ ok: false, kind: "server", message: "The evaluation timed out." });
+  await nextTurn();
+  assert.deepEqual(paint, ["first", "The evaluation timed out."]);
+  reader.observe(changed);
+  assert.equal(calls.length, 3);
+
+  reader.retry();
+  reader.observe(changed);
+  calls[3].resolve({ ok: true, result: { head_commit: "second" } });
+  await nextTurn();
+  assert.equal(reader.state.error, null);
+  assert.equal(reader.state.snapshot?.head_commit, "second");
+  reader.selectionChanged(true, false);
+  assert.equal(reader.state.snapshot?.head_commit, "second");
+  reader.selectionChanged(false, true);
+  assert.equal(reader.state.snapshot, null);
 });
 
 test("current design landing carries no tab and round-trips through the URL", () => {

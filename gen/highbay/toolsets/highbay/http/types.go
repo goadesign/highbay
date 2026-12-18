@@ -6589,6 +6589,9 @@ type (
 		Repository *RepositoryInspectionTransport `json:"repository"`
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheckTransport `json:"baseline,omitempty"`
+		// Why committing or resolving the design dependencies stopped before Go could
+		// select them. Present when the owner can retry the check.
+		DependencyCheckFailure *string `json:"dependency_check_failure,omitempty"`
 		// Why the service check stopped. Present when the next action is
 		// retry_service_imports.
 		ImportCheckFailure *ServiceImportCheckFailureTransport `json:"import_check_failure,omitempty"`

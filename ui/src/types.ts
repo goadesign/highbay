@@ -397,6 +397,12 @@ export interface CurrentAgentActivity {
   steps: ProgressStep[];
 }
 
+export interface CurrentDesignSource {
+  commit: string;
+  layout_version: string;
+  verified: boolean;
+}
+
 export type CurrentLocalFile = Record<string, never>;
 
 export interface DecisionAnswerReceipt {
@@ -2126,8 +2132,9 @@ export interface WorkspaceActivityWork {
 
 export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
+  dependency_check_failure?: string;
   import_check_failure?: ServiceImportCheckFailure;
-  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "prepare_service_imports" | "checking_service_imports" | "retry_service_imports" | "review_service_imports" | "send_request";
+  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "check_design_dependencies" | "checking_design_dependencies" | "retry_design_dependencies" | "prepare_service_imports" | "checking_service_imports" | "retry_service_imports" | "review_service_imports" | "send_request";
   repository: RepositoryInspection;
   service_imports?: ServiceImportReview;
 }
@@ -2188,6 +2195,7 @@ export interface WorkspaceOverview {
   adoption?: WorkspaceAdoption;
   agreement_summaries: AgreedChangeSummary[];
   checkable_merges: BuildTarget[];
+  current_design_source?: CurrentDesignSource;
   designing: WorkspaceChange[];
   has_current_design: boolean;
   initializing_phase?: string;
@@ -5866,6 +5874,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/ProgressStep"
         }
+      }
+    },
+    "additionalProperties": false
+  },
+  "CurrentDesignSource": {
+    "type": "object",
+    "required": [
+      "commit",
+      "layout_version",
+      "verified"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "layout_version": {
+        "type": "string"
+      },
+      "verified": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -16175,6 +16203,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "baseline": {
         "$ref": "#/$defs/BaselineCheck"
       },
+      "dependency_check_failure": {
+        "type": "string"
+      },
       "import_check_failure": {
         "$ref": "#/$defs/ServiceImportCheckFailure"
       },
@@ -16187,6 +16218,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "wait_for_baseline",
           "fix_tests",
           "prepare_dependency_update",
+          "check_design_dependencies",
+          "checking_design_dependencies",
+          "retry_design_dependencies",
           "prepare_service_imports",
           "checking_service_imports",
           "retry_service_imports",
@@ -16667,6 +16701,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/BuildTarget"
         }
+      },
+      "current_design_source": {
+        "$ref": "#/$defs/CurrentDesignSource"
       },
       "designing": {
         "type": "array",

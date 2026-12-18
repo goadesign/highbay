@@ -43,6 +43,44 @@ func (f *repositoryBriefTeam) WakeArchitect(
 	}
 }
 
+// TestRepositoryBriefSavesWithoutCheckRunner keeps the owner's words and files
+// readable while that commit waits for a baseline runner.
+func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod":  "module example.com/service\n\ngo 1.27\n",
+		"main.go": "package main\nfunc main() {}\n",
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "go.mod", "main.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Existing Go service")
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	team := testTeamBinding()
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	cp := newControlPlane(t, Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+	})
+
+	saved, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "03bef682-f061-4806-95e9-741bf76d9bcc", Commit: commit,
+		Brief: "Add a readiness endpoint.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+		Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
+		Attachments: []*genhighbay.TeamMessageAttachment{
+			{Name: "sample.txt", MediaType: "text/plain", Data: []byte("Ready only after startup.")},
+		},
+	})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	reopened, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, "Add a readiness endpoint.", reopened.Brief)
+	require.Len(t, reopened.Attachments, 1)
+	assert.Equal(t, "sample.txt", reopened.Attachments[0].Name)
+	require.NotNil(t, reopened.Delivery)
+	assert.Equal(t, commit, reopened.Delivery.Commit)
+	assert.EqualValues(t, "queued", reopened.Delivery.State)
+}
+
 // TestRepositoryBriefCompletesAfterBrowserDisconnect checks one HTTP acceptance,
 // exact baseline reuse, and one Architect notification per queued request.
 func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {

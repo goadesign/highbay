@@ -18,8 +18,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/repoclass"
-	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/sys/unix"
 )
 
@@ -48,6 +46,8 @@ type (
 	savedAdoption struct {
 		Baseline       *genhighbay.BaselineCheck `json:"baseline,omitempty"`
 		BaselineTarget adoptionTarget            `json:"baseline_target"`
+		// Dependencies records the outcome of selecting the committed design dependencies.
+		Dependencies *adoptionDependencies `json:"dependencies,omitempty"`
 		// ImportScan distinguishes an older pass from an inspected module,
 		// including a module that has no generated inventory.
 		ImportScan importScanOutcome `json:"import_scan,omitempty"`
@@ -198,39 +198,39 @@ func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.W
 	if err != nil {
 		return nil, err
 	}
-	return c.adoptionForDesign(ctx, insp, target, saved, active)
+	return c.adoptionForDesign(insp, target, saved, active), nil
 }
 
-// adoptionForDesign requires a usable dependency graph before the Architect
-// can start. Baseline tests use workspaceAdoption directly.
+// adoptionForDesign projects the current commit's saved dependency and import
+// checks without running Go. Baseline tests use workspaceAdoption directly.
 func (c *ControlPlane) adoptionForDesign(
-	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, saved savedAdoption, active string,
-) (*genhighbay.WorkspaceAdoption, error) {
+	insp repoclass.Inspection, target adoptionTarget, saved savedAdoption, active string,
+) *genhighbay.WorkspaceAdoption {
 	state := workspaceAdoption(insp, target, saved, active)
 	if !insp.Class.IsGoa() || state.NextAction == "resolve_findings" {
-		return state, nil
+		return state
 	}
-	block, err := c.committedModuleFloors(ctx, insp.GitRoot, insp.ModulePrefix, string(target.Commit))
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
+	result := c.adoptionDependencyResult(saved, target)
+	if result == nil || result.State != "passed" {
+		switch {
+		case result != nil && result.State == "update":
+			state.Repository.DependencyFloorBlock = result.Block
+			state.NextAction = "prepare_dependency_update"
+		case result != nil && result.State == "failed":
+			state.DependencyCheckFailure = &result.Message
+			state.NextAction = "retry_design_dependencies"
+		case result != nil && result.State == "missing_manifest":
+			state.Repository.Findings = append(state.Repository.Findings, &genhighbay.RepositoryFinding{
+				Code: "missing_design_manifest", Severity: "blocker", Title: "Commit the Go module files", Detail: result.Message,
+				Files: genhighbay.NewRepositoryFindingFilesNone(&genhighbay.NoRepositoryFindingFiles{}),
+			})
+			state.NextAction = "resolve_findings"
+		case result != nil && result.OpID == active:
+			state.NextAction = "checking_design_dependencies"
+		case state.NextAction == "send_request" || state.NextAction == "review_service_imports":
+			state.NextAction = "check_design_dependencies"
 		}
-		span := trace.SpanFromContext(ctx)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "resolve committed design dependencies")
-		state.Repository.Findings = append(state.Repository.Findings, &genhighbay.RepositoryFinding{
-			Code: "dependency_resolution", Severity: "blocker", Title: "Could not check design dependencies",
-			Files: genhighbay.NewRepositoryFindingFilesNone(&genhighbay.NoRepositoryFindingFiles{}),
-			Detail: "Highbay could not resolve the dependencies selected by the committed go.mod and go.sum. " +
-				"Open Current design to see the compiler's result for this commit.",
-		})
-		state.NextAction = "resolve_findings"
-		return state, nil
-	}
-	if block != nil {
-		state.Repository.DependencyFloorBlock = block
-		state.NextAction = "prepare_dependency_update"
-		return state, nil
+		return state
 	}
 	if state.NextAction == "send_request" && saved.ImportScan == needsDesignInventory {
 		switch {
@@ -243,7 +243,7 @@ func (c *ControlPlane) adoptionForDesign(
 			state.NextAction = "prepare_service_imports"
 		}
 	}
-	return state, nil
+	return state
 }
 
 // adoptionVersion covers first-use facts the browser has to refresh and

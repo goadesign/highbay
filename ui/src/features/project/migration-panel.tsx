@@ -4,7 +4,7 @@ import React, { useId } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { GetLegacyCleanupFileSourceRequest, RepositoryMigration } from "../../types";
-import { shortCommit, type AdoptionBadgeVariant } from "../../domain/adoption";
+import { shortCommit, type AdoptionBadgeVariant, type serviceCheckStep } from "../../domain/adoption";
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
   cleanupStatusSummary, cleanupStoryCheckSummary,
@@ -21,7 +21,7 @@ import { ReviewFileGroup } from "./review-file-group";
 export interface MigrationServiceCheckState {
   label: string;
   variant: AdoptionBadgeVariant;
-  action: "prepare_service_imports" | "checking_service_imports" | "retry_service_imports";
+  action: NonNullable<ReturnType<typeof serviceCheckStep>>;
   summary: string;
   failure?: string;
   notice?: string;
@@ -132,8 +132,9 @@ export function RepositoryMigrationPanel({
     (migration.state === "designing" || migration.state === "waiting_for_architect");
   const showFeatureLink = !inFeatureBrief && (migration.state === "ready" || migration.state === "restart" ||
     migration.state === "unowned_files" || serviceCheck !== undefined);
-  const showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== undefined &&
-    (serviceCheck.action === "retry_service_imports" || serviceCheck.action === "prepare_service_imports");
+  const checkingDesign = serviceCheck?.action === "checking_service_imports" ||
+    serviceCheck?.action === "checking_design_dependencies";
+  const showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== undefined && !checkingDesign;
   const showRetryButton = !inFeatureBrief && migration.state === "retry_architect" && onRetryArchitect !== undefined;
   const showTopActions = showCleanupChoice || showTopResume || canOpenCleanupDiff ||
     showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showRetryButton;
@@ -175,7 +176,7 @@ export function RepositoryMigrationPanel({
         <p className="workspace-error" role="alert">{serviceCheck.failure}</p>
       )}
 
-      {serviceCheck?.notice !== undefined && (showServiceAction || serviceCheck.action === "checking_service_imports") ? (
+      {serviceCheck?.notice !== undefined && (showServiceAction || checkingDesign) ? (
         <p className="repair-copy" id={serviceNoticeID}>{serviceCheck.notice}</p>
       ) : null}
 
@@ -239,9 +240,9 @@ export function RepositoryMigrationPanel({
             >
               {serviceCheck.starting === true
                 ? "Starting…"
-                : serviceCheck.action === "retry_service_imports"
-                  ? "Retry boundary check"
-                  : "Check service boundaries"}
+                : serviceCheck.action === "retry_design_dependencies" ? "Retry dependency check"
+                  : serviceCheck.action === "check_design_dependencies" ? "Check design dependencies"
+                    : serviceCheck.action === "retry_service_imports" ? "Retry boundary check" : "Check service boundaries"}
             </Button>
           ) : null}
           {showFeatureLink ? (
@@ -250,7 +251,7 @@ export function RepositoryMigrationPanel({
               address={{ kind: "change", id: migration.feature_change_id }}
               onNavigate={onNavigate}
             >
-              {!showServiceAction && serviceCheck?.action === "retry_service_imports"
+              {!showServiceAction && (serviceCheck?.action === "retry_service_imports" || serviceCheck?.action === "retry_design_dependencies")
                 ? "Open saved request to retry"
                 : "Open saved request"}
             </WorkspaceLink>

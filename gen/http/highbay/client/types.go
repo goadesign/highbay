@@ -2125,6 +2125,8 @@ type GetWorkspaceResponseBody struct {
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign *bool `form:"has_current_design,omitempty" json:"has_current_design,omitempty" xml:"has_current_design,omitempty"`
+	// Source read by Current design when the checked-out workspace has a commit.
+	CurrentDesignSource *CurrentDesignSourceResponseBody `form:"current_design_source,omitempty" json:"current_design_source,omitempty" xml:"current_design_source,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
@@ -2841,6 +2843,8 @@ type DeferProposalResponseBody struct {
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign *bool `form:"has_current_design,omitempty" json:"has_current_design,omitempty" xml:"has_current_design,omitempty"`
+	// Source read by Current design when the checked-out workspace has a commit.
+	CurrentDesignSource *CurrentDesignSourceResponseBody `form:"current_design_source,omitempty" json:"current_design_source,omitempty" xml:"current_design_source,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
@@ -3140,6 +3144,8 @@ type SetAsideChangeResponseBody struct {
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign *bool `form:"has_current_design,omitempty" json:"has_current_design,omitempty" xml:"has_current_design,omitempty"`
+	// Source read by Current design when the checked-out workspace has a commit.
+	CurrentDesignSource *CurrentDesignSourceResponseBody `form:"current_design_source,omitempty" json:"current_design_source,omitempty" xml:"current_design_source,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
@@ -3204,6 +3210,8 @@ type RestoreSetAsideChangeResponseBody struct {
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign *bool `form:"has_current_design,omitempty" json:"has_current_design,omitempty" xml:"has_current_design,omitempty"`
+	// Source read by Current design when the checked-out workspace has a commit.
+	CurrentDesignSource *CurrentDesignSourceResponseBody `form:"current_design_source,omitempty" json:"current_design_source,omitempty" xml:"current_design_source,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
@@ -8233,25 +8241,6 @@ type StartRepositoryBriefUnavailableResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
-// StartRepositoryBriefNotImplementedResponseBody is the type of the "highbay"
-// service "start_repository_brief" endpoint HTTP response body for the
-// "not_implemented" error.
-type StartRepositoryBriefNotImplementedResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
 // StartRepositoryBriefForbiddenResponseBody is the type of the "highbay"
 // service "start_repository_brief" endpoint HTTP response body for the
 // "forbidden" error.
@@ -8313,25 +8302,6 @@ type StartSavedRepositoryBriefConflictResponseBody struct {
 // "highbay" service "start_saved_repository_brief" endpoint HTTP response body
 // for the "unprocessable" error.
 type StartSavedRepositoryBriefUnprocessableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartSavedRepositoryBriefNotImplementedResponseBody is the type of the
-// "highbay" service "start_saved_repository_brief" endpoint HTTP response body
-// for the "not_implemented" error.
-type StartSavedRepositoryBriefNotImplementedResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -12030,6 +12000,25 @@ type GetStudioSnapshotUnprocessableResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// GetStudioSnapshotUnavailableResponseBody is the type of the "highbay"
+// service "get_studio_snapshot" endpoint HTTP response body for the
+// "unavailable" error.
+type GetStudioSnapshotUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // GetStudioSnapshotForbiddenResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body for the "forbidden" error.
 type GetStudioSnapshotForbiddenResponseBody struct {
@@ -15108,6 +15097,17 @@ type BuildTargetResponseBody struct {
 	ProjectBranch *string `form:"project_branch,omitempty" json:"project_branch,omitempty" xml:"project_branch,omitempty"`
 }
 
+// CurrentDesignSourceResponseBody is used to define fields on response body
+// types.
+type CurrentDesignSourceResponseBody struct {
+	// Commit that supplies the project's authored design and documents.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Version of the project's working-tree diagram layout and any saved overlay.
+	LayoutVersion *string `form:"layout_version,omitempty" json:"layout_version,omitempty" xml:"layout_version,omitempty"`
+	// Whether passing verification or a saved approval covers the design commit.
+	Verified *bool `form:"verified,omitempty" json:"verified,omitempty" xml:"verified,omitempty"`
+}
+
 // WorkspaceAttentionResponseBody is used to define fields on response body
 // types.
 type WorkspaceAttentionResponseBody struct {
@@ -15602,6 +15602,9 @@ type WorkspaceAdoptionResponseBody struct {
 	Repository *RepositoryInspectionResponseBody `form:"repository,omitempty" json:"repository,omitempty" xml:"repository,omitempty"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
+	// Why committing or resolving the design dependencies stopped before Go could
+	// select them. Present when the owner can retry the check.
+	DependencyCheckFailure *string `form:"dependency_check_failure,omitempty" json:"dependency_check_failure,omitempty" xml:"dependency_check_failure,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
 	ImportCheckFailure *ServiceImportCheckFailureResponseBody `form:"import_check_failure,omitempty" json:"import_check_failure,omitempty" xml:"import_check_failure,omitempty"`
@@ -41134,6 +41137,9 @@ func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay
 		}
 		v.Merged[i] = unmarshalMergedChangeResponseBodyToHighbayMergedChange(val)
 	}
+	if body.CurrentDesignSource != nil {
+		v.CurrentDesignSource = unmarshalCurrentDesignSourceResponseBodyToHighbayCurrentDesignSource(body.CurrentDesignSource)
+	}
 	v.Waiting = make([]*highbay.WorkspaceAttention, len(body.Waiting))
 	for i, val := range body.Waiting {
 		if val == nil {
@@ -41438,21 +41444,6 @@ func NewStartRepositoryBriefUnavailable(body *StartRepositoryBriefUnavailableRes
 	return v
 }
 
-// NewStartRepositoryBriefNotImplemented builds a highbay service
-// start_repository_brief endpoint not_implemented error.
-func NewStartRepositoryBriefNotImplemented(body *StartRepositoryBriefNotImplementedResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
 // NewStartRepositoryBriefForbidden builds a highbay service
 // start_repository_brief endpoint forbidden error.
 func NewStartRepositoryBriefForbidden(body *StartRepositoryBriefForbiddenResponseBody) *goa.ServiceError {
@@ -41530,21 +41521,6 @@ func NewStartSavedRepositoryBriefConflict(body *StartSavedRepositoryBriefConflic
 // NewStartSavedRepositoryBriefUnprocessable builds a highbay service
 // start_saved_repository_brief endpoint unprocessable error.
 func NewStartSavedRepositoryBriefUnprocessable(body *StartSavedRepositoryBriefUnprocessableResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartSavedRepositoryBriefNotImplemented builds a highbay service
-// start_saved_repository_brief endpoint not_implemented error.
-func NewStartSavedRepositoryBriefNotImplemented(body *StartSavedRepositoryBriefNotImplementedResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -44329,6 +44305,9 @@ func NewDeferProposalWorkspaceOverviewOK(body *DeferProposalResponseBody) *highb
 		}
 		v.Merged[i] = unmarshalMergedChangeResponseBodyToHighbayMergedChange(val)
 	}
+	if body.CurrentDesignSource != nil {
+		v.CurrentDesignSource = unmarshalCurrentDesignSourceResponseBodyToHighbayCurrentDesignSource(body.CurrentDesignSource)
+	}
 	v.Waiting = make([]*highbay.WorkspaceAttention, len(body.Waiting))
 	for i, val := range body.Waiting {
 		if val == nil {
@@ -45527,6 +45506,9 @@ func NewSetAsideChangeWorkspaceOverviewOK(body *SetAsideChangeResponseBody) *hig
 		}
 		v.Merged[i] = unmarshalMergedChangeResponseBodyToHighbayMergedChange(val)
 	}
+	if body.CurrentDesignSource != nil {
+		v.CurrentDesignSource = unmarshalCurrentDesignSourceResponseBodyToHighbayCurrentDesignSource(body.CurrentDesignSource)
+	}
 	v.Waiting = make([]*highbay.WorkspaceAttention, len(body.Waiting))
 	for i, val := range body.Waiting {
 		if val == nil {
@@ -45723,6 +45705,9 @@ func NewRestoreSetAsideChangeWorkspaceOverviewOK(body *RestoreSetAsideChangeResp
 			continue
 		}
 		v.Merged[i] = unmarshalMergedChangeResponseBodyToHighbayMergedChange(val)
+	}
+	if body.CurrentDesignSource != nil {
+		v.CurrentDesignSource = unmarshalCurrentDesignSourceResponseBodyToHighbayCurrentDesignSource(body.CurrentDesignSource)
 	}
 	v.Waiting = make([]*highbay.WorkspaceAttention, len(body.Waiting))
 	for i, val := range body.Waiting {
@@ -46807,6 +46792,21 @@ func NewGetStudioSnapshotConflict(body *GetStudioSnapshotConflictResponseBody) *
 // NewGetStudioSnapshotUnprocessable builds a highbay service
 // get_studio_snapshot endpoint unprocessable error.
 func NewGetStudioSnapshotUnprocessable(body *GetStudioSnapshotUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetStudioSnapshotUnavailable builds a highbay service get_studio_snapshot
+// endpoint unavailable error.
+func NewGetStudioSnapshotUnavailable(body *GetStudioSnapshotUnavailableResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -51618,6 +51618,11 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 			}
 		}
 	}
+	if body.CurrentDesignSource != nil {
+		if err2 := validateCurrentDesignSourceResponseBody(body.CurrentDesignSource, "body.current_design_source"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range body.Waiting {
 		if e != nil {
 			if err2 := validateWorkspaceAttentionResponseBody(e, "body.waiting[*]"); err2 != nil {
@@ -53442,6 +53447,11 @@ func ValidateDeferProposalResponseBody(body *DeferProposalResponseBody) (err err
 			}
 		}
 	}
+	if body.CurrentDesignSource != nil {
+		if err2 := validateCurrentDesignSourceResponseBody(body.CurrentDesignSource, "body.current_design_source"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range body.Waiting {
 		if e != nil {
 			if err2 := validateWorkspaceAttentionResponseBody(e, "body.waiting[*]"); err2 != nil {
@@ -54156,6 +54166,11 @@ func ValidateSetAsideChangeResponseBody(body *SetAsideChangeResponseBody) (err e
 			}
 		}
 	}
+	if body.CurrentDesignSource != nil {
+		if err2 := validateCurrentDesignSourceResponseBody(body.CurrentDesignSource, "body.current_design_source"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range body.Waiting {
 		if e != nil {
 			if err2 := validateWorkspaceAttentionResponseBody(e, "body.waiting[*]"); err2 != nil {
@@ -54310,6 +54325,11 @@ func ValidateRestoreSetAsideChangeResponseBody(body *RestoreSetAsideChangeRespon
 			if err2 := validateMergedChangeResponseBody(e, "body.merged[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.CurrentDesignSource != nil {
+		if err2 := validateCurrentDesignSourceResponseBody(body.CurrentDesignSource, "body.current_design_source"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	for _, e := range body.Waiting {
@@ -62071,30 +62091,6 @@ func ValidateStartRepositoryBriefUnavailableResponseBody(body *StartRepositoryBr
 	return
 }
 
-// ValidateStartRepositoryBriefNotImplementedResponseBody runs the validations
-// defined on StartRepositoryBriefNotImplementedResponseBody
-func ValidateStartRepositoryBriefNotImplementedResponseBody(body *StartRepositoryBriefNotImplementedResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
 // ValidateStartRepositoryBriefForbiddenResponseBody runs the validations
 // defined on StartRepositoryBriefForbiddenResponseBody
 func ValidateStartRepositoryBriefForbiddenResponseBody(body *StartRepositoryBriefForbiddenResponseBody) (err error) {
@@ -62170,30 +62166,6 @@ func ValidateStartSavedRepositoryBriefConflictResponseBody(body *StartSavedRepos
 // ValidateStartSavedRepositoryBriefUnprocessableResponseBody runs the
 // validations defined on StartSavedRepositoryBriefUnprocessableResponseBody
 func ValidateStartSavedRepositoryBriefUnprocessableResponseBody(body *StartSavedRepositoryBriefUnprocessableResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartSavedRepositoryBriefNotImplementedResponseBody runs the
-// validations defined on StartSavedRepositoryBriefNotImplementedResponseBody
-func ValidateStartSavedRepositoryBriefNotImplementedResponseBody(body *StartSavedRepositoryBriefNotImplementedResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -66971,6 +66943,30 @@ func ValidateGetStudioSnapshotConflictResponseBody(body *GetStudioSnapshotConfli
 // ValidateGetStudioSnapshotUnprocessableResponseBody runs the validations
 // defined on GetStudioSnapshotUnprocessableResponseBody
 func ValidateGetStudioSnapshotUnprocessableResponseBody(body *GetStudioSnapshotUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetStudioSnapshotUnavailableResponseBody runs the validations
+// defined on GetStudioSnapshotUnavailableResponseBody
+func ValidateGetStudioSnapshotUnavailableResponseBody(body *GetStudioSnapshotUnavailableResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -76443,6 +76439,42 @@ func validateBuildTargetResponseBody(body *BuildTargetResponseBody, path string)
 	return
 }
 
+// ValidateCurrentDesignSourceResponseBody runs the validations defined on
+// CurrentDesignSource
+func ValidateCurrentDesignSourceResponseBody(body *CurrentDesignSourceResponseBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.LayoutVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("layout_version", "body"))
+	}
+	if body.Verified == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verified", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// validateCurrentDesignSourceResponseBody checks CurrentDesignSource and
+// reports errors using the path supplied by its caller
+func validateCurrentDesignSourceResponseBody(body *CurrentDesignSourceResponseBody, path string) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.LayoutVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("layout_version", path))
+	}
+	if body.Verified == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verified", path))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
 // ValidateWorkspaceAttentionResponseBody runs the validations defined on
 // WorkspaceAttention
 func ValidateWorkspaceAttentionResponseBody(body *WorkspaceAttentionResponseBody) (err error) {
@@ -78892,6 +78924,11 @@ func ValidateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.DependencyCheckFailure != nil {
+		if utf8.RuneCountInString(*body.DependencyCheckFailure) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.dependency_check_failure", *body.DependencyCheckFailure, utf8.RuneCountInString(*body.DependencyCheckFailure), 1, true))
+		}
+	}
 	if body.ImportCheckFailure != nil {
 		if err2 := validateServiceImportCheckFailureResponseBody(body.ImportCheckFailure, "body.import_check_failure"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -78903,8 +78940,8 @@ func ValidateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody) 
 		}
 	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "prepare_service_imports" || *body.NextAction == "checking_service_imports" || *body.NextAction == "retry_service_imports" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "check_design_dependencies" || *body.NextAction == "checking_design_dependencies" || *body.NextAction == "retry_design_dependencies" || *body.NextAction == "prepare_service_imports" || *body.NextAction == "checking_service_imports" || *body.NextAction == "retry_service_imports" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -78929,6 +78966,11 @@ func validateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody, 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.DependencyCheckFailure != nil {
+		if utf8.RuneCountInString(*body.DependencyCheckFailure) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".dependency_check_failure", *body.DependencyCheckFailure, utf8.RuneCountInString(*body.DependencyCheckFailure), 1, true))
+		}
+	}
 	if body.ImportCheckFailure != nil {
 		if err2 := validateServiceImportCheckFailureResponseBody(body.ImportCheckFailure, path+".import_check_failure"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -78940,8 +78982,8 @@ func validateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody, 
 		}
 	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "prepare_service_imports" || *body.NextAction == "checking_service_imports" || *body.NextAction == "retry_service_imports" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "check_design_dependencies" || *body.NextAction == "checking_design_dependencies" || *body.NextAction == "retry_design_dependencies" || *body.NextAction == "prepare_service_imports" || *body.NextAction == "checking_service_imports" || *body.NextAction == "retry_service_imports" || *body.NextAction == "review_service_imports" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -81260,8 +81302,8 @@ func ValidateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "prepare_service_imports" || *body.Action == "checking_service_imports" || *body.Action == "retry_service_imports" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "check_design_dependencies" || *body.Action == "checking_design_dependencies" || *body.Action == "retry_design_dependencies" || *body.Action == "prepare_service_imports" || *body.Action == "checking_service_imports" || *body.Action == "retry_service_imports" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return
@@ -81274,8 +81316,8 @@ func validateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "prepare_service_imports" || *body.Action == "checking_service_imports" || *body.Action == "retry_service_imports" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "check_design_dependencies" || *body.Action == "checking_design_dependencies" || *body.Action == "retry_design_dependencies" || *body.Action == "prepare_service_imports" || *body.Action == "checking_service_imports" || *body.Action == "retry_service_imports" || *body.Action == "review_service_imports" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return

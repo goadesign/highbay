@@ -99,6 +99,21 @@ var _ = Service("orders", func() {
 	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Adoption)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), workspace.Adoption.NextAction)
+	assert.Nil(t, workspace.Adoption.Repository.DependencyFloorBlock)
+	posted, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "828572f6-60ae-40d9-aa64-4560f08719e0",
+		Brief:         "Keep this request while checking the selected dependencies.", Commit: base,
+		Attachments: []*genhighbay.TeamMessageAttachment{},
+		Strategy:    new(genhighbay.RepositoryStrategy("adopt_with_request")),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, posted.Delivery)
+	assert.EqualValues(t, "queued", posted.Delivery.State)
+	cp.work.wait(checkWork)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Adoption)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("prepare_dependency_update"), workspace.Adoption.NextAction)
 	block := workspace.Adoption.Repository.DependencyFloorBlock
 	require.NotNil(t, block)

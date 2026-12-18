@@ -8578,7 +8578,6 @@ func EncodeStartRepositoryBriefRequest(encoder func(*http.Request) goahttp.Encod
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
-//   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeStartRepositoryBriefResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -8683,20 +8682,6 @@ func DecodeStartRepositoryBriefResponse(decoder func(*http.Response) goahttp.Dec
 				}
 				return nil, goahttp.ErrInvalidResponse("highbay", "start_repository_brief", resp.StatusCode, string(body))
 			}
-		case http.StatusNotImplemented:
-			var (
-				body StartRepositoryBriefNotImplementedResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "start_repository_brief", err)
-			}
-			err = ValidateStartRepositoryBriefNotImplementedResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "start_repository_brief", err)
-			}
-			return nil, NewStartRepositoryBriefNotImplemented(&body)
 		case http.StatusForbidden:
 			var (
 				body StartRepositoryBriefForbiddenResponseBody
@@ -8776,7 +8761,6 @@ func EncodeStartSavedRepositoryBriefRequest(encoder func(*http.Request) goahttp.
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
-//   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
 //   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -8858,20 +8842,6 @@ func DecodeStartSavedRepositoryBriefResponse(decoder func(*http.Response) goahtt
 				return nil, goahttp.ErrValidationError("highbay", "start_saved_repository_brief", err)
 			}
 			return nil, NewStartSavedRepositoryBriefUnprocessable(&body)
-		case http.StatusNotImplemented:
-			var (
-				body StartSavedRepositoryBriefNotImplementedResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "start_saved_repository_brief", err)
-			}
-			err = ValidateStartSavedRepositoryBriefNotImplementedResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "start_saved_repository_brief", err)
-			}
-			return nil, NewStartSavedRepositoryBriefNotImplemented(&body)
 		case http.StatusServiceUnavailable:
 			var (
 				body StartSavedRepositoryBriefUnavailableResponseBody
@@ -16190,6 +16160,7 @@ func EncodeGetStudioSnapshotRequest(encoder func(*http.Request) goahttp.Encoder)
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeGetStudioSnapshotResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -16270,6 +16241,20 @@ func DecodeGetStudioSnapshotResponse(decoder func(*http.Response) goahttp.Decode
 				return nil, goahttp.ErrValidationError("highbay", "get_studio_snapshot", err)
 			}
 			return nil, NewGetStudioSnapshotUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetStudioSnapshotUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_studio_snapshot", err)
+			}
+			err = ValidateGetStudioSnapshotUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_studio_snapshot", err)
+			}
+			return nil, NewGetStudioSnapshotUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body GetStudioSnapshotForbiddenResponseBody
@@ -22679,6 +22664,19 @@ func unmarshalBuildTargetResponseBodyToHighbayBuildTarget(v *BuildTargetResponse
 	return res
 }
 
+// unmarshalCurrentDesignSourceResponseBodyToHighbayCurrentDesignSource builds
+// a value of type *highbay.CurrentDesignSource from a value of type
+// *CurrentDesignSourceResponseBody.
+func unmarshalCurrentDesignSourceResponseBodyToHighbayCurrentDesignSource(v *CurrentDesignSourceResponseBody) *highbay.CurrentDesignSource {
+	res := &highbay.CurrentDesignSource{
+		Commit:        highbay.RepositoryCommit(*v.Commit),
+		LayoutVersion: *v.LayoutVersion,
+		Verified:      *v.Verified,
+	}
+
+	return res
+}
+
 // unmarshalWorkspaceAttentionResponseBodyToHighbayWorkspaceAttention builds a
 // value of type *highbay.WorkspaceAttention from a value of type
 // *WorkspaceAttentionResponseBody.
@@ -23625,7 +23623,8 @@ func unmarshalServiceStartupApprovedResponseBodyToHighbayServiceStartupApproved(
 // *WorkspaceAdoptionResponseBody.
 func unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(v *WorkspaceAdoptionResponseBody) *highbay.WorkspaceAdoption {
 	res := &highbay.WorkspaceAdoption{
-		NextAction: highbay.WorkspaceNextAction(*v.NextAction),
+		DependencyCheckFailure: v.DependencyCheckFailure,
+		NextAction:             highbay.WorkspaceNextAction(*v.NextAction),
 	}
 	res.Repository = unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection(v.Repository)
 	if v.Baseline != nil {

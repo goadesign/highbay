@@ -101,7 +101,8 @@ func (c *ControlPlane) runBaselineCheck(
 	result := genhighbay.BaselineCheck{
 		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "running",
 	}
-	if err := c.cards.saveAdoption(savedAdoption{Baseline: &result, BaselineTarget: target}); err != nil {
+	next := savedAdoption{Baseline: &result, BaselineTarget: target, Dependencies: c.adoptionDependencyResult(saved, target)}
+	if err := c.cards.saveAdoption(next); err != nil {
 		return nil, err
 	}
 	c.activeAdoptionBaseline = result.OpID
@@ -139,7 +140,7 @@ func (c *ControlPlane) finishBaselineCheck(
 		otel.Handle(err)
 		return
 	}
-	if outcome.State == "passed" {
+	if outcome.State == "passed" || outcome.State == "tests_failed" {
 		c.notifyQueuedBriefs(deliveryCtx, accepted.Commit)
 	}
 }

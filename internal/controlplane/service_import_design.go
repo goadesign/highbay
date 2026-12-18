@@ -41,10 +41,21 @@ func (c *ControlPlane) acceptDesignCheckRetry(delivery *briefDelivery) error {
 		return nil
 	}
 	saved, err := c.cards.loadAdoption()
-	if err != nil || saved.ImportCheckFailure == nil || saved.BaselineTarget != *delivery.DesignTarget {
+	if err != nil {
 		return err
 	}
-	saved.ImportCheckFailure = nil
+	changed := false
+	if result := c.adoptionDependencyResult(saved, *delivery.DesignTarget); result != nil && result.State == "failed" {
+		saved.Dependencies = nil
+		changed = true
+	}
+	if saved.ImportCheckFailure != nil && saved.BaselineTarget == *delivery.DesignTarget {
+		saved.ImportCheckFailure = nil
+		changed = true
+	}
+	if !changed {
+		return nil
+	}
 	return c.cards.saveAdoption(saved)
 }
 

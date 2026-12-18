@@ -979,6 +979,31 @@ func (c *ControlPlane) baselineLayoutVersionDigest() (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
+// currentDesignLayoutVersion observes the saved overlay and working-tree
+// file without re-reading the diagram at each workspace poll. Publishing a
+// layout replaces the file, so a read can detect the write even if it never
+// saw the staged overlay.
+func currentDesignLayoutVersion(dir string, dev, ino uint64, overlay string) (string, error) {
+	_, project, err := openModuleRootWithIdentity(dir, dev, ino)
+	if err != nil {
+		return "", err
+	}
+	info, statErr := project.Lstat(diagramLayoutPath)
+	if errors.Is(statErr, fs.ErrNotExist) {
+		statErr = nil
+	}
+	if err := errors.Join(statErr, project.Close()); err != nil {
+		return "", err
+	}
+	version := fmt.Sprintf("%d:%d:%s", dev, ino, overlay)
+	if info != nil {
+		stat := info.Sys().(*syscall.Stat_t)
+		version += fmt.Sprintf(":%d:%d:%d:%d", stat.Ino, info.Size(), info.ModTime().UnixNano(), info.Mode())
+	}
+	sum := sha256.Sum256([]byte(version))
+	return hex.EncodeToString(sum[:]), nil
+}
+
 // loadBaselineLayoutMap loads <cards_dir>/baseline_layout.json under c.mu.RLock.
 func (c *ControlPlane) loadBaselineLayoutMap() (map[string]json.RawMessage, error) {
 	c.mu.RLock()

@@ -96,6 +96,21 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		// A request from an earlier server may have a scope but no
 		// authorization to run the design. A failed check also needs Start.
 		saved, err := c.cards.loadAdoption()
+		if err == nil && c.activeAdoptionBaseline == "" && brief.Delivery.State != "sending" {
+			target, err := c.dependencyRetryTarget(ctx, brief, saved)
+			if err != nil {
+				return briefRecord{}, false, err
+			}
+			if target != nil {
+				if restart {
+					if err := c.requireMigrationCheckout(ctx, *brief.Delivery.Migration, delivery.Commit); err != nil {
+						return briefRecord{}, false, err
+					}
+				}
+				brief.Delivery.DesignTarget = target
+				return brief, true, c.saveAcceptedRepositoryScope(brief)
+			}
+		}
 		if err != nil || !saved.needsDesignCheck() || saved.BaselineTarget.Commit != delivery.Commit ||
 			c.activeAdoptionBaseline != "" || brief.Delivery.State == "sending" {
 			return brief, false, err
@@ -199,17 +214,11 @@ func (c *ControlPlane) repositoryBriefAdoption(
 	if err != nil {
 		return nil, err
 	}
-	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, c.activeAdoptionBaseline)
-	if err != nil {
-		return nil, err
-	}
+	adoption := c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)
 	if err := c.admitRepositoryStrategy(ctx, insp, target, adoption, delivery); err != nil {
 		return nil, err
 	}
 	if adoption.NextAction == "run_baseline" {
-		if c.checker == nil || c.checkWorkDir == "" {
-			return nil, genhighbay.MakeNotImplemented(errors.New("the project server has no configured check runner"))
-		}
 		if c.activeAdoptionBaseline != "" {
 			return nil, genhighbay.MakeConflict(errors.New("another baseline check is still running; wait for it to finish"))
 		}
@@ -232,9 +241,9 @@ func (c *ControlPlane) repositoryBriefAdoption(
 func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAdoption) bool {
 	switch adoption.NextAction {
 	case "run_baseline":
-		return c.checker != nil && c.checkWorkDir != "" &&
-			(adoption.Baseline == nil || adoption.Baseline.State != "running")
+		return adoption.Baseline == nil || adoption.Baseline.State != "running"
 	case "wait_for_baseline", "send_request", "fix_tests", "review_service_imports",
+		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies",
 		"prepare_service_imports", "checking_service_imports", "retry_service_imports":
 		return true
 	default:
@@ -248,6 +257,11 @@ func (c *ControlPlane) briefNextAction(
 	delivery *genhighbay.BriefDelivery, read bool, adoption *genhighbay.WorkspaceAdoption,
 	migration *genhighbay.RepositoryMigration,
 ) genhighbay.BriefAction {
+	if adoption != nil && (adoption.NextAction == "check_design_dependencies" ||
+		adoption.NextAction == "retry_design_dependencies") &&
+		(delivery == nil || delivery.State != "sending") {
+		return "start"
+	}
 	if adoption != nil && (adoption.NextAction == "prepare_service_imports" || adoption.NextAction == "retry_service_imports") &&
 		(migration == nil || migration.State == "waiting_for_baseline") &&
 		(delivery == nil || delivery.State != "sending") {
@@ -386,6 +400,12 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 		if target := brief.Delivery.DesignTarget; resumeDesignCheck && target != nil && *target == saved.BaselineTarget {
 			queued[target.Commit] = struct{}{}
 		}
+		if target := brief.Delivery.DesignTarget; target != nil {
+			result := c.adoptionDependencyResult(saved, *target)
+			if result == nil || result.State == "checking" {
+				queued[target.Commit] = struct{}{}
+			}
+		}
 		if briefNeedsMigration(brief) {
 			migration := brief.Delivery.Migration
 			switch migration.Notice {
@@ -436,8 +456,8 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 	})
 }
 
-// advanceRepositoryBriefs starts an authorized baseline or delivers queued
-// briefs when the exact commit already has a passing result.
+// advanceRepositoryBriefs advances the exact commit's dependency, baseline and
+// design checks before notifying the Architect about a queued request.
 func (c *ControlPlane) advanceRepositoryBriefs(ctx context.Context, commit genhighbay.RepositoryCommit) {
 	if c.notifyQueuedBriefs(ctx, commit) || c.serverCtx.Err() != nil {
 		return
@@ -450,8 +470,9 @@ func (c *ControlPlane) advanceRepositoryBriefs(ctx context.Context, commit genhi
 	}
 }
 
-// notifyQueuedBriefs delivers only requests explicitly queued for this exact
-// passing commit. It returns whether the current workspace already passed.
+// notifyQueuedBriefs reports whether the selected commit can advance without
+// starting baseline tests. It starts authorized design checks and delivers only
+// requests queued for a commit that passed its required checks.
 func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay.RepositoryCommit) bool {
 	ctx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(c.serverCtx, cancel)
@@ -475,11 +496,6 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 			queued = append(queued, brief)
 		}
 	}
-	if len(queued) == 0 && !slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool {
-		return brief.Delivery != nil && brief.Delivery.DesignTarget != nil && brief.Delivery.DesignTarget.Commit == commit
-	}) {
-		return false
-	}
 	probe, finishProbe := context.WithTimeout(ctx, workspaceGitTimeout)
 	insp, target, err := c.inspectAdoption(probe)
 	finishProbe()
@@ -490,6 +506,9 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 	if target.Commit != commit {
 		return false
 	}
+	authorizedDesign := slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool {
+		return brief.Delivery != nil && brief.Delivery.DesignTarget != nil && *brief.Delivery.DesignTarget == target
+	})
 	c.mu.RLock()
 	saved, err := c.reviewedAdoption()
 	active := c.activeAdoptionBaseline
@@ -498,12 +517,28 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 		otel.Handle(err)
 		return false
 	}
-	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, active)
-	if err != nil {
-		otel.Handle(err)
+	checkedBaseline := saved.BaselineTarget == target && saved.Baseline != nil &&
+		(saved.Baseline.State == "passed" || saved.Baseline.State == "tests_failed")
+	if len(queued) == 0 && !authorizedDesign && !checkedBaseline {
 		return false
 	}
-	if adoption.NextAction == "prepare_service_imports" {
+	adoption := c.adoptionForDesign(insp, target, saved, active)
+	if adoption.NextAction == "resolve_findings" {
+		return true
+	}
+	if target.Class.IsGoa() {
+		result := c.adoptionDependencyResult(saved, target)
+		if result == nil || result.State == "checking" {
+			if err := c.startAdoptionDependencyCheck(ctx, insp, target); err != nil && !expectedRequestRefusal(err) {
+				otel.Handle(err)
+			}
+			return true
+		}
+		if result.State != "passed" {
+			return true
+		}
+	}
+	if authorizedDesign && adoption.NextAction == "prepare_service_imports" {
 		if err := c.startDesignImports(ctx, insp, target, saved.Baseline.OpID); err != nil && !expectedRequestRefusal(err) {
 			otel.Handle(err)
 		}

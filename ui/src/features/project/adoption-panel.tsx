@@ -163,7 +163,9 @@ export function AdoptionPanel({
       : "View check output";
   const outputPaneTitle = baselineOnlyOutput ? "Baseline test output" : "Baseline check output";
   const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
-  const showHomeServiceFailure = serviceCheckAction !== undefined && next === "retry_service_imports";
+  const retryDependencies = next === "retry_design_dependencies";
+  const showHomeServiceFailure = serviceCheckAction !== undefined && (retryDependencies || next === "retry_service_imports");
+  const checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message;
   const homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : undefined;
   const retryBrief = serviceCheckAction?.brief;
   const retryStarting = serviceCheckAction?.starting === true;
@@ -216,9 +218,9 @@ export function AdoptionPanel({
       ) : null}
 
       {showHomeServiceFailure ? (
-        <div className="adoption-baseline" aria-label="Service boundary check">
-          {adoption.import_check_failure === undefined ? null : (
-            <p className="workspace-error" role="alert">{adoption.import_check_failure.message}</p>
+        <div className="adoption-baseline" aria-label={retryDependencies ? "Design dependency check" : "Service boundary check"}>
+          {checkFailure === undefined ? null : (
+            <p className="workspace-error" role="alert">{checkFailure}</p>
           )}
           {retryBrief === undefined ? null : (
             <p className="adoption-baseline-copy">
@@ -237,7 +239,7 @@ export function AdoptionPanel({
                 disabled={disabled || retryStarting}
                 onClick={serviceCheckAction.onRetry}
               >
-                {retryStarting ? "Starting…" : "Retry boundary check"}
+                {retryStarting ? "Starting…" : retryDependencies ? "Retry dependency check" : "Retry boundary check"}
               </Button>
             )}
             {retryBrief !== undefined && serviceCheckAction?.onNavigate !== undefined ? (
@@ -249,9 +251,11 @@ export function AdoptionPanel({
                 {serviceCheckAction.onRetry === undefined ? "Open saved request to retry" : "Open saved request"}
               </WorkspaceLink>
             ) : null}
-            <Button variant="ghost" disabled={disabled || retryStarting} onClick={onRefresh}>
-              Check again
-            </Button>
+            {retryDependencies ? null : (
+              <Button variant="ghost" disabled={disabled || retryStarting} onClick={onRefresh}>
+                Check again
+              </Button>
+            )}
           </div>
         </div>
       ) : null}
