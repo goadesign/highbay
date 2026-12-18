@@ -358,7 +358,7 @@ func (c *ControlPlane) runStoryRefresh(
 		action = storyRefreshEvaluating
 		sysEval, err = c.evaluateSystemAt(spanCtx, repo, prefix, commit, op.prepared.commit, authored, manifests)
 	}
-	var importDiagnostic string
+	var importDiagnostic, importDetails string
 	if err == nil && sysEval.Outcome != designeval.OutcomeFailed && sysEval.ModelJSON != "" &&
 		len(sysEval.ServicePackages) > 0 {
 		action = "resolving service locations"
@@ -367,7 +367,7 @@ func (c *ControlPlane) runStoryRefresh(
 		// roots are known before deciding whether a package is outside them.
 		if err == nil && commit != "" && len(sysEval.ServiceLocations) == len(sysEval.ServicePackages) {
 			action = "checking service design imports"
-			importDiagnostic, err = c.designImportDiagnostic(spanCtx, repo, prefix, commit,
+			importDiagnostic, importDetails, err = c.designImportDiagnostic(spanCtx, repo, prefix, commit,
 				authored, manifests["go.mod"], sysEval.ServiceLocations)
 		}
 	}
@@ -423,6 +423,7 @@ func (c *ControlPlane) runStoryRefresh(
 			op.diagnostic, _ = storyRefreshDiagnostic(err, action, timeout, true)
 		case importDiagnostic != "":
 			op.diagnostic = &genhighbay.StudioDesignDiagnostic{Code: studioRefreshError, Message: importDiagnostic}
+			op.callerDetails = importDetails
 		case err != nil:
 			op.diagnostic, op.callerDetails = storyRefreshDiagnostic(err, action, timeout, timedOut)
 		default:
@@ -444,35 +445,47 @@ func (c *ControlPlane) runStoryRefresh(
 
 // designImportDiagnostic identifies new service-design imports before the
 // proposal can be adopted. A reviewed occurrence keeps its Build permission.
+// Only the Architect receives the checked file and reason for a source error.
 func (c *ControlPlane) designImportDiagnostic(
 	ctx context.Context, repo, prefix, commit string, authored map[string]string,
 	goMod string, locations map[string]importguard.ServiceLocation,
-) (string, error) {
+) (diagnostic, details string, err error) {
 	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
-	findings, err := importguard.ScanDesignImports(ctx, authored, goMod, locations, source)
-	if err := errors.Join(err, source.Close()); err != nil {
+	findings, scanErr := importguard.ScanDesignImports(ctx, authored, goMod, locations, source)
+	if err := errors.Join(scanErr, source.Close()); err != nil {
+		var contract *importguard.SharedContractSourceError
+		var designFile *importguard.UnparsableSourceError
+		switch {
+		case errors.As(scanErr, &contract):
+			details = "\n" + contract.Error() + "."
+		case errors.As(scanErr, &designFile):
+			details = "\n" + designFile.File + " contains invalid Go syntax."
+		}
+		if details != "" {
+			details += " If you changed the project commit, call update_draft. Call refresh_story again."
+		}
 		return "Could not inspect service design imports in the project commit. " +
-			"Correct the import or restore its committed source, then check the design again.", err
+			"Correct the import or restore its committed source, then check the design again.", details, err
 	}
 	if len(findings) == 0 {
-		return "", nil
+		return "", "", nil
 	}
 	approved, err := c.approvedServiceImports(ctx, repo, prefix, commit)
 	if err != nil {
-		return "Could not verify the saved service import review. Restore the project and its check records, then call refresh_story again.", err
+		return "Could not verify the saved service import review. Restore the project and its check records, then call refresh_story again.", "", err
 	}
 	_, blocked := importguard.PartitionSourceFindings(findings, approved)
 	if len(blocked) == 0 {
-		return "", nil
+		return "", "", nil
 	}
-	var diagnostic strings.Builder
+	var message strings.Builder
 	for _, issue := range blocked {
-		fmt.Fprintf(&diagnostic, "%s %s.\n", issue.File, issue.Message)
+		fmt.Fprintf(&message, "%s %s.\n", issue.File, issue.Message)
 	}
-	diagnostic.WriteString("A service design can import another service's design package and committed packages of " +
+	message.WriteString("A service design can import another service's design package and committed packages of " +
 		"shared scalar constants without variables or initialization code. Remove or replace each import above, or " +
 		"define the constants in the design. If the project commit changed, call update_draft. Then call refresh_story again.")
-	return diagnostic.String(), nil
+	return message.String(), "", nil
 }
 
 // closeStoryRefreshes waits for all admitted Story refresh evaluations to

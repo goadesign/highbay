@@ -28,7 +28,8 @@ import (
 // TestStoryRefreshChecksCommittedServiceImports follows the Architect from
 // new service-design imports through correction in a later project commit.
 // One reaches a package that is not shared constants, the other a package of
-// another service, which Build would refuse after Agreement.
+// another service, which Build would refuse after Agreement. A later syntax
+// error in a platform-specific file gives only the Architect its exact cause.
 func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 	t.Parallel()
 	repo := realTempDir(t)
@@ -81,6 +82,46 @@ func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 	retried := mustRefreshStory(t, cp, guide)
 	assert.NotEqual(t, *failed.OpID, *retried.OpID)
 	assert.Len(t, retried.ServicePlacements, 2)
+
+	// Save the successful proposal before breaking a variant the compiler skips.
+	card, err := proposeWithBriefFixture(t, cp, guide, "Read the current status", &genhighbay.ProposeChangePayload{
+		ChangeID: "read-status", StoryRefreshOpID: retried.OpID, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	const invalidSyntax = "rawSyntaxMarker"
+	writeWorkspaceFiles(t, repo, map[string]string{variant: "package status\nconst " + invalidSyntax + " = )\n"})
+	productionBuildGit(t, repo, "commit", "-m", "Break the platform variant", "--", variant)
+	_, err = cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	started, err := cp.RefreshStory(guide)
+	require.NoError(t, err)
+	cp.work.wait(storyRefreshWork)
+	inspection, err := cp.GetStoryRefresh(guide)
+	require.NoError(t, err)
+	assert.Equal(t, started.OpID, inspection.OpID)
+	assert.Equal(t, storyRefreshStateFailed, inspection.State)
+	require.NotNil(t, inspection.Diagnostic)
+	assert.Contains(t, *inspection.Diagnostic, variant+" contains invalid Go syntax.")
+	assert.Contains(t, *inspection.Diagnostic, "call update_draft")
+	assert.Contains(t, *inspection.Diagnostic, "Call refresh_story again.")
+	assert.NotContains(t, *inspection.Diagnostic, repo)
+	assert.NotContains(t, *inspection.Diagnostic, invalidSyntax)
+
+	snapshot, err := cp.GetStudioSnapshot(asCaller(studioOwner, CallerUser),
+		&genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
+	require.NoError(t, err)
+	assert.True(t, snapshot.Stale)
+	assert.Equal(t, storyRefreshStateFailed, snapshot.RefreshState)
+	require.NotEmpty(t, snapshot.Diagnostics)
+	assert.Equal(t, studioRefreshError, snapshot.Diagnostics[0].Code)
+	message := snapshot.Diagnostics[0].Message
+	assert.Contains(t, message, "Could not inspect service design imports in the project commit.")
+	assert.NotContains(t, message, variant)
+	assert.NotContains(t, message, repo)
+	require.NotNil(t, snapshot.Agreement)
+	assert.Contains(t, snapshot.Agreement.Blockers, &genhighbay.StudioAgreementBlocker{
+		Kind: "evaluation_failed", Message: "system design evaluation failed: " + message,
+	})
 }
 
 // TestStoryRefreshNamesServicePlacementFailure refreshes a valid system
