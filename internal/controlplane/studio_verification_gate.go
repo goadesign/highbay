@@ -18,6 +18,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -119,19 +120,17 @@ func lsCommittedTreeEntries(
 	ctx context.Context, repo, commit, prefix string,
 ) (map[string]committedTreeEntry, error) {
 	clean := cleanPrefixDir(prefix)
-	args := []string{"ls-tree", "-r", "-z", commit}
-	if clean != "." {
-		args = append(args, "--", clean)
+	if clean == "." {
+		clean = ""
 	}
-	out, err := runGitRead(ctx, repo, args...)
+	entries := make(map[string]committedTreeEntry)
+	err := gitread.WalkTree(ctx, repo, commit, clean, func(entry gitread.TreeEntry) {
+		entries[entry.Path] = committedTreeEntry{mode: entry.Mode, oid: entry.ObjectID}
+	})
 	if err != nil {
 		return nil, err
 	}
-	stripPrefix := ""
-	if clean != "." {
-		stripPrefix = clean + "/"
-	}
-	return parseCommittedTreeEntries(out, stripPrefix)
+	return entries, nil
 }
 
 // diffContractClosureEntries enforces full directory-tree immutability across
