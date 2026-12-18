@@ -89,6 +89,13 @@ func (c *ControlPlane) UpdateDependencies(ctx context.Context) (res *genhighbay.
 // result reports which files were written and which were left pending.
 func (op *checkOperation) updateDependencies(ctx context.Context) (checkHelperResult, error) {
 	if err := op.start(ctx); err != nil {
+		if errors.Is(err, errCheckSourceRefused) {
+			return checkHelperResult{Update: &genhighbay.UpdateDependenciesResult{
+				OpID:         op.id,
+				FilesWritten: []string{},
+				Message:      clipText(err.Error(), maxCheckMessageBytes),
+			}}, nil
+		}
 		return checkHelperResult{}, err
 	}
 	leftOutTestModule := op.leaveOutStarterTestModule()

@@ -98,17 +98,23 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 func TestUpdateDependenciesRefusesLocalReplacementOutsideSource(t *testing.T) {
 	goFixture := newFakeCheckGo(t)
 	project := newShopModule(t, nil)
-	cards := filepath.Join(realTempDir(t), "cards")
-	cp := openCheckCP(t, cards, project)
-	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
-	working := readCheckBuilderFixture(t, cp)
+	clients := newCheckTestServer(t, Options{WorkspaceDir: project})
+	base := mustOpenBuildFile(t, clients.cp).CurrentBaseCommit()
 	const manifest = "module example.com/shop\n\ngo 1.24\n\nreplace example.com/shared => ../shared\n"
-	writeTree(t, working, map[string]string{"go.mod": manifest})
+	writeTree(t, clients.workingFolder, map[string]string{"go.mod": manifest})
 
-	_, err := cp.UpdateDependencies(asCaller("alice@example.com", CallerBuilder))
-	assert.ErrorContains(t, err, "local replacement for example.com/shared points outside the check source")
+	result, err := clients.httpClient.UpdateDependencies(t.Context())
+	require.NoError(t, err)
+	const refusal = "local replacement for example.com/shared points outside the check source"
+	assert.Contains(t, result.Message, refusal)
+	assert.NotContains(t, result.Message, "Call it again.")
+	assert.Empty(t, result.FilesWritten)
 	assert.Zero(t, len(goFixture.recorded()), "the refused manifest never reaches module resolution")
-	assertFileContent(t, filepath.Join(working, "go.mod"), manifest)
+	assertFileContent(t, filepath.Join(clients.workingFolder, "go.mod"), manifest)
+	assert.Equal(t, base, mustOpenBuildFile(t, clients.cp).CurrentBaseCommit())
+	output, err := clients.httpClient.ReadCheckOutput(t.Context(), &genhighbay.ReadCheckOutputPayload{OpID: &result.OpID})
+	require.NoError(t, err)
+	assert.Contains(t, output.Text, refusal)
 }
 
 // TestCheckOperationsConcurrentIsolation gives simultaneous checks separate

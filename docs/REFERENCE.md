@@ -3336,6 +3336,9 @@ test writer)`). A file that is a symlink, or that someone edited during the
 call, is not written, and `message` says why. Files are written one at a
 time, so a stopped call can leave a module with its updated `go.mod` and its
 earlier `go.sum`; `message` lists each file written and not written.
+If a local replacement or symbolic link points outside the copied source,
+Highbay stops before resolving dependencies. The result identifies the
+reference to fix and returns an empty `files_written` list.
 Refusals are those of `check_project`.
 
 For the slice's root module, Highbay resolves the root requirements and
