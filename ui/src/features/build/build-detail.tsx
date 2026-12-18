@@ -4,6 +4,7 @@
 // persistent repair causes, and the in-place completion hero.
 import React from "react";
 import { agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine } from "../../domain/activity";
+import { displayFilePath } from "../../domain/file-paths";
 import type { WorkspaceAddress } from "../../domain/journey";
 import {
   agentActivityIsWorking, formatRelativeTime, formatSenderName,
@@ -303,7 +304,7 @@ export function BuildDetailPane({
           <Alert variant="warning" role="alert">
             <p>Conflicting files to resolve:</p>
             <ul className="build-conflicts" aria-label="Conflicting files">
-              {service.conflicts.map((file) => <li key={file}><code>{file}</code></li>)}
+              {service.conflicts.map((file) => <li key={file}><code>{displayFilePath(file)}</code></li>)}
             </ul>
           </Alert>
         )}

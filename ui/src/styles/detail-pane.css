@@ -222,6 +222,7 @@
   margin: 0 auto 0 0;
   font: 700 20px/1.25 var(--font);
   letter-spacing: -0.012em;
+  overflow-wrap: anywhere;
 }
 
 .dp-titlerow h2:focus-visible {

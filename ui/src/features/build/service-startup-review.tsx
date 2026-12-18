@@ -6,6 +6,7 @@ import {
   type StartupChanges, type StartupResource, type StartupReview,
 } from "../../domain/service-startup";
 import { Badge, Button, DetailPane, Icon, LinkButton } from "../../ui";
+import { displayFilePath } from "../../domain/file-paths";
 
 const list = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -45,7 +46,7 @@ export function ServiceStartupReviewCard({
       {all.length === 0 ? null : (
         <ul className="startup-resources">
           {all.map((item) => {
-            const sources = list.format([...new Set(item.launch.sources.map(({ file }) => file))]);
+            const sources = list.format([...new Set(item.launch.sources.map(({ file }) => file))].map(displayFilePath));
             const dependencies = startupDependencies(item);
             return (
               <li key={item.id}>
@@ -137,7 +138,7 @@ export function ServiceStartupReviewCard({
 }
 
 function StartupFileList({ files }: { files: string[] }) {
-  return <>{list.formatToParts(files).map((part, index) =>
+  return <>{list.formatToParts(files.map(displayFilePath)).map((part, index) =>
     part.type === "element" ? <code key={index}>{part.value}</code> : part.value)}</>;
 }
 
@@ -174,7 +175,7 @@ function StartupResourceDetails({ resource, title }: { resource: StartupResource
     </>}
     {sources.length === 0 ? null : <>
       <dt>Sources</dt><dd><ul>{sources.map(({ file, section }) =>
-        <li key={file + " " + section}><code>{file}</code> · {section}</li>)}</ul></dd>
+        <li key={file + " " + section}><code>{displayFilePath(file)}</code> · {section}</li>)}</ul></dd>
     </>}
   </dl>;
 }
