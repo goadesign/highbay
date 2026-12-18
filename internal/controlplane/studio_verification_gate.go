@@ -37,7 +37,7 @@ const (
 func studioServiceBinariesAt(
 	ctx context.Context, repoRoot, prefix, baseCommit string,
 ) (map[string]string, error) {
-	invPath := path.Join(cleanPrefixDir(prefix), importguard.InventoryPath)
+	invPath := path.Join(prefix, importguard.InventoryPath)
 	raw, found, err := readGitBlob(ctx, repoRoot, baseCommit, invPath)
 	if err != nil {
 		return nil, err
@@ -89,16 +89,6 @@ func serviceBinaries(inventory importguard.Inventory) map[string]string {
 	return binaries
 }
 
-// cleanPrefixDir converts a git --show-prefix value ("services/shop/" or "")
-// into a clean slash-separated directory path ("services/shop" or ".").
-func cleanPrefixDir(prefix string) string {
-	clean := strings.Trim(path.Clean(strings.ReplaceAll(prefix, "\\", "/")), "/")
-	if clean == "" || clean == "." {
-		return "."
-	}
-	return clean
-}
-
 // ancestorDirs returns every repository-relative ancestor directory strictly
 // above cleanPrefix (for example, "a/b" -> ["", "a"]).
 func ancestorDirs(cleanPrefix string) []string {
@@ -119,12 +109,12 @@ func ancestorDirs(cleanPrefix string) []string {
 func lsCommittedTreeEntries(
 	ctx context.Context, repo, commit, prefix string,
 ) (map[string]committedTreeEntry, error) {
-	clean := cleanPrefixDir(prefix)
-	if clean == "." {
-		clean = ""
+	directory := strings.TrimSuffix(prefix, "/")
+	if directory == "." {
+		directory = ""
 	}
 	entries := make(map[string]committedTreeEntry)
-	err := gitread.WalkTree(ctx, repo, commit, clean, func(entry gitread.TreeEntry) {
+	err := gitread.WalkTree(ctx, repo, commit, directory, func(entry gitread.TreeEntry) {
 		entries[entry.Path] = committedTreeEntry{mode: entry.Mode, oid: entry.ObjectID}
 	})
 	if err != nil {
@@ -292,9 +282,8 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 		return genhighbay.MakeConflict(&layoutRefusal{reason: refusedUnknownCommit, commit: candidateCommit})
 	}
 
-	cleanPrefix := cleanPrefixDir(prefix)
 	// 1. Refuse committed go.work / go.work.sum above or within the module.
-	for _, anc := range ancestorDirs(cleanPrefix) {
+	for _, anc := range ancestorDirs(path.Clean(prefix)) {
 		for _, name := range []string{"go.work", "go.work.sum"} {
 			p := name
 			if anc != "" {
@@ -376,7 +365,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 
 	// 4. Read immutable manifests and base import inventory under fast Git
 	// timeout BEFORE running heavy 4-layer compilation so work never expires.
-	goModBytes, hasMod, err := readGitBlob(work, repo, candidateCommit, path.Join(cleanPrefix, "go.mod"))
+	goModBytes, hasMod, err := readGitBlob(work, repo, candidateCommit, path.Join(prefix, "go.mod"))
 	if err != nil {
 		return err
 	}
@@ -410,7 +399,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	if refusal != "" {
 		return genhighbay.MakeConflict(errors.New(refusal))
 	}
-	goSumBytes, hasSum, sumErr := readGitBlob(work, repo, candidateCommit, path.Join(cleanPrefix, "go.sum"))
+	goSumBytes, hasSum, sumErr := readGitBlob(work, repo, candidateCommit, path.Join(prefix, "go.sum"))
 	if sumErr != nil {
 		return sumErr
 	}
@@ -420,7 +409,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 			candidateCommit, baseCommit,
 		))
 	}
-	invPath := path.Join(cleanPrefix, importguard.InventoryPath)
+	invPath := path.Join(prefix, importguard.InventoryPath)
 	invBytes, hasInv, err := readGitBlob(work, repo, baseCommit, invPath)
 	if err != nil {
 		return err
