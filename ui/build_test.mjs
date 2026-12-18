@@ -262,12 +262,15 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   earlierStart();
   await new Promise(setImmediate);
   assert.equal(calls.length, 6, "a previous Start cannot authorize code from a newer commit");
-  const baselineAccessNotice = "Repository tests run with your file and network access.";
+  const baselineAccessNotice = "Starting can run repository tests with your file and network access.";
   assert.equal(composer().startNotice, baselineAccessNotice, "plain Go only needs the baseline test notice");
 
   // Starting binds the request to the observed commit. Dedicated service
   // boundary checks explain when they run the committed design code.
-  for (const next_action of ["run_baseline", "wait_for_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports"]) {
+  for (const next_action of [
+    "run_baseline", "wait_for_baseline", "prepare_service_imports", "checking_service_imports",
+    "retry_service_imports", "retry_design_dependencies",
+  ]) {
     host.getAdoption = () => ({
       repository: adoption.repository, next_action,
       baseline: next_action === "run_baseline" ? undefined
@@ -277,6 +280,8 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     if (next_action === "run_baseline" || next_action === "wait_for_baseline") {
       assert.equal(composer().startNotice, next_action === "run_baseline" ? baselineAccessNotice : undefined);
       assert.equal(composer().submitHint, undefined);
+    } else if (next_action === "retry_design_dependencies") {
+      assert.match(composer().startNotice, /repository tests and committed Goa design code run with your file and network access/);
     } else {
       assert.match(composer().startNotice, /committed design code.*your file and network access/);
     }
@@ -3444,8 +3449,20 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(staleGoaMarkup, />Start designing</);
   assert.match(staleGoaMarkup, />Check baseline tests</);
   assert.doesNotMatch(staleGoaMarkup, /Your request is saved\.|Saved\. Choose Start designing|run baseline checks and notify|Docker/);
-  assert.match(staleGoaMarkup, /id="saved-brief-baseline-test-access">Repository tests run with your file and network access\./);
-  assert.equal(staleGoaMarkup.match(/aria-describedby="saved-brief-baseline-test-access"/g)?.length, 2);
+  assert.match(staleGoaMarkup, /class="brief-submit-note"[^>]*>Starting can run repository tests with your file and network access\./);
+  assert.match(staleGoaMarkup, /class="adoption-baseline-copy">Repository tests run with your file and network access\./);
+
+  const dependencyRetry = renderToStaticMarkup(WorkspaceBriefStage({
+    ...checkedCommit,
+    workspaceAdoption: {
+      ...checkedCommit.workspaceAdoption,
+      baseline: undefined,
+      next_action: "retry_design_dependencies",
+      dependency_check_failure: "Could not resolve the design dependencies.",
+    },
+  }));
+  assert.match(dependencyRetry, /repository tests and committed Goa design code run with your file and network access\.[\s\S]*>Retry dependency check</);
+  assert.doesNotMatch(dependencyRetry, />Check baseline tests</);
 
   const projectDesignDetail = "Highbay did not find a project design in design/.";
   const serviceDesignDetail = "Highbay did not find a service design in services/<service>/design/.";

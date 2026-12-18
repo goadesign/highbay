@@ -190,9 +190,7 @@ export interface DesignStartNoticeOptions {
   commit?: string;
 }
 
-export const baselineTestAccessNotice = "Repository tests run with your file and network access.";
-
-// Service-boundary actions explain when Highbay runs committed design code.
+// Start and retry actions explain which repository code can run.
 export function designStartNotice(
   adoption: WorkspaceAdoption | undefined,
   options?: DesignStartNoticeOptions,
@@ -200,6 +198,8 @@ export function designStartNotice(
   const migration = options?.migration === true;
   const commit = options?.commit;
   switch (adoption?.next_action) {
+    case "run_baseline":
+      return "Starting can run repository tests with your file and network access.";
     case "prepare_service_imports":
       if (commit !== undefined) {
         return migration
@@ -215,7 +215,7 @@ export function designStartNotice(
       return "Highbay is running the committed design code on this computer with your file and network access.";
     case "check_design_dependencies":
     case "retry_design_dependencies":
-      return "Highbay checks the committed Go dependencies before notifying the Architect. To check service boundaries, Highbay may also run committed design code on this computer with your file and network access.";
+      return "Highbay checks the committed Go dependencies before notifying the Architect. If needed, repository tests and committed Goa design code run with your file and network access.";
     case "checking_design_dependencies":
       return "Highbay is checking the dependencies of this commit before notifying the Architect.";
   }

@@ -4,7 +4,7 @@ import { Button, FileInput, Icon, Textarea } from "../../ui";
 import { attachmentError, formatBytes } from "../../domain/attachments";
 import type { BriefDraft } from "./brief-model";
 
-export interface BriefComposerProps {
+interface BriefComposerProps {
   draft: BriefDraft;
   files: File[];
   saving: boolean;
@@ -17,7 +17,6 @@ export interface BriefComposerProps {
   submitLabel: string;
   submittingLabel: string;
   startNotice?: string;
-  startNoticeID?: string;
   submitHint?: string;
   reviewActions?: (disabled: boolean) => React.ReactNode;
   launchOptions: React.ReactNode;
@@ -29,11 +28,10 @@ export interface BriefComposerProps {
 // BriefComposer uses the same form for the first request and a later addition or change.
 export function BriefComposer({
   draft, files, saving, disabled, message, architect, strategySelector, serviceSelector, reviewActions,
-  savingForRepair = false, submitLabel, submittingLabel, startNotice, startNoticeID, submitHint,
-  launchOptions, onWords, onFiles, onSubmit,
+  savingForRepair = false, submitLabel, submittingLabel, startNotice, submitHint, launchOptions, onWords, onFiles, onSubmit,
 }: BriefComposerProps) {
   const field = useId();
-  const noticeID = startNotice === undefined ? undefined : startNoticeID ?? field + "-start";
+  const noticeID = startNotice === undefined ? undefined : field + "-start";
   const input = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const pending = draft.attempted;

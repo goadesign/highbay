@@ -9,8 +9,7 @@ import type {
   RepositoryFindingFileSummary, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
-  adoptionReadinessBadge, baselineSummary, baselineTestAccessNotice, designStartNotice, findingBadge, hasServiceCheck,
-  isGoRepositoryClass,
+  adoptionReadinessBadge, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
   repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
   type AdoptionService, type AdoptionStrategy, type BaselineOutputState, type BoundaryChoice, type BoundaryReview,
 } from "../../domain/adoption";
@@ -41,7 +40,6 @@ interface AdoptionPanelProps {
   primaryBaselineAction?: boolean;
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
-  baselineNoticeID?: string;
   requestSaved?: boolean;
   hasUnsavedRequest?: boolean;
   serviceCheckAction?: ServiceCheckActionState;
@@ -109,7 +107,6 @@ export function AdoptionPanel({
   primaryBaselineAction = false,
   hideServiceNotice = false,
   strategyChoiceShown = false,
-  baselineNoticeID,
   requestSaved = false,
   hasUnsavedRequest = false,
   serviceCheckAction,
@@ -124,7 +121,7 @@ export function AdoptionPanel({
   renderFindingFiles,
 }: AdoptionPanelProps) {
   const serviceNoticeID = useId();
-  const localBaselineNoticeID = useId();
+  const baselineNoticeID = useId();
   const { repository, baseline, next_action: next } = adoption;
   if (repository.dependency_floor_block !== undefined) {
     const commit = repository.commit;
@@ -279,8 +276,10 @@ export function AdoptionPanel({
           )}
           {baselineError === null ? null : <p className="workspace-error" role="alert">{baselineError}</p>}
           {canStartRepair && repairError !== null ? <p className="workspace-error" role="alert">{repairError}</p> : null}
-          {canRunBaseline && baselineNoticeID === undefined ? (
-            <p id={localBaselineNoticeID} className="adoption-baseline-copy">{baselineTestAccessNotice}</p>
+          {canRunBaseline ? (
+            <p id={baselineNoticeID} className="adoption-baseline-copy">
+              Repository tests run with your file and network access.
+            </p>
           ) : null}
           <div className="adoption-actions">
             {canStartRepair && currentCommit !== undefined && onStartRepair !== undefined ? (
@@ -296,7 +295,7 @@ export function AdoptionPanel({
               <Button
                 variant={primaryBaselineAction ? "primary" : "secondary"}
                 disabled={disabled || startingBaseline}
-                aria-describedby={baselineNoticeID ?? localBaselineNoticeID}
+                aria-describedby={baselineNoticeID}
                 onClick={() => onRunBaseline(currentCommit)}
               >
                 {baselineButtonLabel}
