@@ -142,7 +142,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   const built = buildSync({
     entryPoints: [path.join(dirname, "src/workspace-brief-controller.tsx")],
     bundle: true, format: "cjs", platform: "node", write: false,
-    external: ["react", "react-dom", "react/jsx-runtime", "radix-ui", "@xterm/*", "../model-viewer/model-viewer.js"],
+    external: ["react", "react-dom", "react/jsx-runtime", "radix-ui", "@xterm/*", "@goadesign/model-viewer"],
   });
   const module = { exports: {} };
   const stored = new Map();
@@ -9624,7 +9624,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
       format: "cjs",
       platform: "node",
       write: false,
-      external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
+      external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
     });
     const mod = { exports: {} };
     vm.runInNewContext(built.outputFiles[0].text, {
@@ -11125,7 +11125,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       format: "cjs",
       platform: "node",
       write: false,
-      external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
+      external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
     });
     const mod = { exports: {} };
     vm.runInNewContext(built.outputFiles[0].text, {
@@ -13994,7 +13994,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       format: "cjs",
       platform: "node",
       write: false,
-      external: ["react", "react/jsx-runtime", "react-dom", "@xterm/*", "../model-viewer/model-viewer.js"],
+      external: ["react", "react/jsx-runtime", "react-dom", "@xterm/*", "@goadesign/model-viewer"],
     });
     const mod = { exports: {} };
     const ctx = {
@@ -14984,7 +14984,7 @@ async function renderInspectComponent(entry, exportName, props) {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, entry)],
     bundle: true, platform: "node", format: "cjs", write: false,
-    external: ["react", "react/jsx-runtime"],
+    external: ["react", "react/jsx-runtime", "@goadesign/model-viewer"],
   });
   const module = { exports: {} };
   vm.runInNewContext(bundle.outputFiles[0].text, {
