@@ -645,9 +645,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-24.04","macos-latest"]' || '["ubuntu-24.04"]') }}
+        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || '["ubuntu-24.04"]') }}
     uses: ./.github/workflows/integration-go.yml
-    with:
+    with: &incidents-acceptance-inputs
       cold: ${{ inputs.cold == true }}
       runner: ${{ matrix.os }}
       module: examples/incidents/eval
@@ -658,6 +658,18 @@ jobs:
       job-timeout: 15
       temporal: true
       redis: true
+
+  scheduled-macos-incidents-acceptance:
+    name: Full / incidents-acceptance (macos-latest)
+    # Restore the archives prepared by this run when available. The test still
+    # runs if preparation fails.
+    needs: compiler-inputs
+    if: ${{ github.event_name == 'schedule' && !cancelled() }}
+    strategy:
+      matrix:
+        os: [macos-latest]
+    uses: ./.github/workflows/integration-go.yml
+    with: *incidents-acceptance-inputs
 
   nightly-alert:
     name: Report nightly Integration health
@@ -681,6 +693,7 @@ jobs:
       - journey
       - starter
       - incidents-acceptance
+      - scheduled-macos-incidents-acceptance
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
