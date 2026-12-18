@@ -99,7 +99,7 @@ func (c *ControlPlane) GetLegacyCleanupDiff(
 	}
 	candidate := cleanup.Candidate
 	key := string(cleanup.ID) + "-" + string(candidate.Commit)
-	return c.readRepositoryDiff(opID, key, candidate.Commit, p.Cursor)
+	return c.readRepositoryDiff(opID, key, cleanPrefixDir(feature.Delivery.Migration.Prefix), candidate.Commit, p.Cursor)
 }
 
 // legacyCleanupByID selects the owner's exact saved attempt under the card lock.

@@ -92,29 +92,36 @@ func checkTestRepairInBrowser(t *testing.T) {
 	harness, err := filepath.Abs("../../ui/testing/browser_harness.cjs")
 	require.NoError(t, err)
 
+	// The module sits in the repository's orders folder, so Git names its
+	// files from the repository root while the review names them from the
+	// module.
 	repo, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/orders\n\ngo 1.27\n"), 0o600))
-	require.NoError(t, os.MkdirAll(filepath.Join(repo, "cmd/orders"), 0o700))
-	require.NoError(t, os.MkdirAll(filepath.Join(repo, "internal/calc/testdata"), 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "cmd/orders/main.go"), []byte("package main\nimport \"net/http\"\nfunc main() { _ = http.ListenAndServe(\":0\", nil) }\n"), 0o600))
+	module := filepath.Join(repo, "orders")
+	require.NoError(t, os.MkdirAll(filepath.Join(module, "cmd/orders"), 0o700))
+	require.NoError(t, os.MkdirAll(filepath.Join(module, "internal/calc/testdata"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(module, "go.mod"), []byte("module example.com/orders\n\ngo 1.27\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(module, "cmd/orders/main.go"), []byte("package main\nimport \"net/http\"\nfunc main() { _ = http.ListenAndServe(\":0\", nil) }\n"), 0o600))
 	const unchangedSource = "\n// The checked file also keeps this surrounding source.\n\n" +
 		"func Zero() int {\n\treturn 0\n}\n"
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "internal/calc/calc.go"),
+	require.NoError(t, os.WriteFile(filepath.Join(module, "internal/calc/calc.go"),
 		[]byte("package calc\nfunc Total(a, b int) int { return a - b }\n"+unchangedSource), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "internal/calc/calc_test.go"), []byte("package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"wrong\") } }\n"), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "internal/calc/testdata/case.json"), []byte("{\"expected\":5}\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(module, "internal/calc/legacy.go"),
+		[]byte("package calc\n\n// The starting version of a helper the fix removes.\nfunc legacy() {}\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(module, "internal/calc/calc_test.go"), []byte("package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"wrong\") } }\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(module, "internal/calc/testdata/case.json"), []byte("{\"expected\":5}\n"), 0o600))
 	runBrowserGit(t, repo, "init", "--initial-branch=work/preserve-exact-order-total-and-existing-tax-rounding")
 	runBrowserGit(t, repo, "config", "user.name", "Highbay Test")
 	runBrowserGit(t, repo, "config", "user.email", "test@example.com")
-	runBrowserGit(t, repo, "add", "go.mod", "cmd/orders/main.go", "internal/calc/calc.go", "internal/calc/calc_test.go", "internal/calc/testdata/case.json")
+	runBrowserGit(t, repo, "add", "orders/go.mod", "orders/cmd/orders/main.go", "orders/internal/calc/calc.go",
+		"orders/internal/calc/legacy.go", "orders/internal/calc/calc_test.go", "orders/internal/calc/testdata/case.json")
 	runBrowserGit(t, repo, "commit", "-m", "Initial Go module with failing test")
 
 	helperScript := writeRepairCheckHelper(t)
 	checkRelease := filepath.Join(t.TempDir(), "finish-check")
 
 	vp := startViewsProject(t, controlplane.Options{
-		WorkspaceDir:     repo,
+		WorkspaceDir:     module,
 		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
 		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript, checkRelease) },
 		CheckTimeout:     time.Minute,
@@ -128,12 +135,20 @@ func checkTestRepairInBrowser(t *testing.T) {
 	terminalCore.now = time.Now
 	terminalCore.mu.Unlock()
 	installWorkerSubmitRepairRoute(t, vp, terminalCore, checkRelease, func(folder string) error {
-		// Edit production code, test, fixture, and manifest inside the isolated worktree.
+		// Edit production code, test, fixture, and manifest inside the isolated
+		// worktree. The module's own orders folder makes Git name
+		// orders/orders/price.go beside the module's root price.go, and the
+		// removed helper exists only at the starting commit.
+		if err := os.Remove(filepath.Join(folder, "internal/calc/legacy.go")); err != nil {
+			return err
+		}
 		edits := map[string]string{
 			"internal/calc/calc.go":            "package calc\nfunc Total(a, b int) int { return a + b }\n" + unchangedSource,
 			"internal/calc/calc_test.go":       "package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"sum mismatch\") } }\n",
 			"internal/calc/snapshot.bin":       "fixture\x00data",
 			"internal/calc/testdata/case.json": "{\"expected\":5,\"checked\":true}\n",
+			"orders/price.go":                  "package orders\n\n// The orders package inside the orders module.\n",
+			"price.go":                         "package orders\n\n// The orders module's root package.\n",
 			"go.mod":                           "module example.com/orders\n\n// repaired\ngo 1.27\n",
 		}
 		// Give the changed-test category several pages and repeated basenames.

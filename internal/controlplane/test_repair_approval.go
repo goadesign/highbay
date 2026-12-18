@@ -94,12 +94,14 @@ func (c *ControlPlane) GetTestRepairDiff(
 	}
 	commit := repair.Candidate.Commit
 	key := string(repair.ID) + "-" + string(commit)
-	return c.readRepositoryDiff(opID, key, commit, p.Cursor)
+	return c.readRepositoryDiff(opID, key, cleanPrefixDir(repair.Prefix), commit, p.Cursor)
 }
 
 // readRepositoryDiff binds the offset to the check that captured the artifact.
+// moduleDirectory is the checked module's folder, which the owner's view needs
+// to match the diff's repository paths to the review's module-relative files.
 func (c *ControlPlane) readRepositoryDiff(
-	opID, key string, commit genhighbay.RepositoryCommit, cursor *string,
+	opID, key, moduleDirectory string, commit genhighbay.RepositoryCommit, cursor *string,
 ) (*genhighbay.RepairDiffPage, error) {
 	key += "-" + opID
 	var offset int64
@@ -124,7 +126,9 @@ func (c *ControlPlane) readRepositoryDiff(
 		return nil, fmt.Errorf("read the saved repair diff: %w", err)
 	}
 	body, consumed := outputText(raw, end == size)
-	result := &genhighbay.RepairDiffPage{CandidateCommit: commit, CheckOpID: opID, Text: body}
+	result := &genhighbay.RepairDiffPage{
+		CandidateCommit: commit, CheckOpID: opID, ModuleDirectory: moduleDirectory, Text: body,
+	}
 	if next := offset + int64(consumed); next < size {
 		result.NextCursor = new(encodeCursor(key, next))
 	}

@@ -143,9 +143,10 @@ var RepairDiffPage = Type("RepairDiffPage", func() {
 	Description("One bounded page of the changes a repair or cleanup check saved between its starting and candidate commits.")
 	Attribute("candidate_commit", RepositoryCommit, "Candidate these diff bytes describe.")
 	Attribute("check_op_id", String, "Operation that saved these diff bytes. A new check of the same commit has a different operation ID.", func() { Pattern("^[0-9a-f]{32}$") })
+	Attribute("module_directory", String, "Folder of the checked Go module relative to the repository root. A dot names the root. The diff names files relative to the repository root; the review's file lists and file reads name them relative to this folder.", func() { MinLength(1) })
 	Attribute("text", String, "Page of the diff from the starting commit.")
 	Attribute("next_cursor", String, "Cursor for the next page of the diff captured by this same check.")
-	Required("candidate_commit", "check_op_id", "text")
+	Required("candidate_commit", "check_op_id", "module_directory", "text")
 })
 
 // RepairFileKind identifies the leaf at a changed path on one side of a repair.

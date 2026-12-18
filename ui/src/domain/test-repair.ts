@@ -1,6 +1,6 @@
 // Pure presentation helpers for isolated baseline test repairs in Discover.
 import type {
-  GetTestRepairFileRequest, RepairCandidate, RepairCheck, RepairFileChange,
+  CheckedFileSource, GetTestRepairFileRequest, RepairCandidate, RepairCheck, RepairFileChange,
   RepairFileComparison, TestRepair, WorkspaceAdoption,
 } from "../types";
 import { shortCommit, type AdoptionBadgeVariant } from "./adoption";
@@ -11,12 +11,35 @@ export interface RepairDiffState {
   subjectID: string | null;
   candidateCommit: string | null;
   checkOpID: string | null;
+  // moduleDirectory is the checked module's folder from the loaded pages, or
+  // null before the first page arrives.
+  moduleDirectory: string | null;
+  // files are the candidate's saved files the owner can open from the patch.
+  files: readonly ReviewedFile[];
+  // source is the file open in place of the patch, read at the patch's commit.
+  source: { file: ReviewedFile; read: CheckedFileSourceRead } | null;
   loading: boolean;
   text: string;
   nextCursor: string | undefined;
   error: string | null;
   staleCandidate: boolean;
 }
+
+// ReviewedFile is one file a checked candidate saved, by its module-relative
+// path, and the commit its whole text is read from: the candidate's, or the
+// starting commit for a deleted file, where it still exists.
+export interface ReviewedFile {
+  path: string;
+  deleted: boolean;
+  commit: string;
+}
+
+// CheckedFileSourceRead stays attached to the selected file while its bytes load.
+export type CheckedFileSourceRead =
+  | { status: "loading" }
+  | { status: "ready"; file: CheckedFileSource }
+  | { status: "stale" }
+  | { status: "unavailable"; message: string };
 
 // RepairFileState keeps each response attached to the exact file the owner selected.
 export type RepairFileState = { selected: GetTestRepairFileRequest } & (

@@ -284,6 +284,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	diff, err := cp.GetLegacyCleanupDiff(user, &genhighbay.GetLegacyCleanupDiffPayload{CleanupID: started.CleanupID})
 	require.NoError(t, err)
 	assert.Equal(t, checked.Candidate.ModuleCheck.OpID, diff.CheckOpID)
+	assert.Equal(t, ".", diff.ModuleDirectory, "a module at the repository root is named by a dot")
 	unrelated := *selectedSource
 	unrelated.Path = "tools/old.go"
 	_, err = cp.GetLegacyCleanupFileSource(user, &unrelated)

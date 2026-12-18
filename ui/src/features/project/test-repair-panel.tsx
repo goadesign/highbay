@@ -1,11 +1,13 @@
 // Isolated baseline test repair status, candidate review evidence, owner
 // approval gate, and paged candidate diff sheet for Discover.
-import React, { useId } from "react";
+import React, { useId, useLayoutEffect, useMemo, useRef } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog } from "../../ui";
 import type { GetTestRepairFileRequest, RepairCheck, TestRepair } from "../../types";
 import { shortCommit } from "../../domain/adoption";
 import { ReviewFileGroup } from "./review-file-group";
 import { SavedPatch } from "./saved-patch";
+import { CheckedFileSourceContent } from "./checked-file-source";
+import { displayFilePath } from "../../domain/file-paths";
 import {
   canDiscardTestRepair, partitionRepairFiles,
   repairCheckSummary, repairConfirmationKey, repairConfirmationLabel,
@@ -376,10 +378,14 @@ export interface RepairDiffDialogProps {
   onClose: () => void;
   onLoadMore: () => void;
   onReload: () => void;
+  onOpenFile: (path: string) => void;
+  onCloseFile: () => void;
 }
 
 // RepairDiffDialog displays pages from one saved check and asks the owner to
-// reload when that comparison becomes stale.
+// reload when that comparison becomes stale. A file opened from a heading
+// replaces the patch in the same sheet; the patch stays loaded behind it, and
+// Back to all changes returns to that file's heading.
 export function RepairDiffDialog({
   diff,
   canReload,
@@ -387,9 +393,42 @@ export function RepairDiffDialog({
   onClose,
   onLoadMore,
   onReload,
+  onOpenFile,
+  onCloseFile,
 }: RepairDiffDialogProps) {
   const commitShort = shortCommit(diff.candidateCommit ?? undefined);
   const stale = diff.staleCandidate;
+  const files = useMemo(() => new Set(diff.files.map((file) => file.path)), [diff.files]);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const patchRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const patchPlace = useRef<{ path: string; scrollTop: number } | undefined>(undefined);
+  const openPath = diff.source?.file.path;
+
+  // A heading records the reader's place in the patch before its file
+  // replaces the patch; the patch is still showing at that moment.
+  const openFile = (path: string) => {
+    patchPlace.current = { path, scrollTop: bodyRef.current?.scrollTop ?? 0 };
+    onOpenFile(path);
+  };
+
+  // An opened file starts at its top with focus on Back; returning puts the
+  // patch back at the recorded place, with focus on the heading that opened
+  // the file.
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (openPath !== undefined) {
+      if (body !== null) body.scrollTop = 0;
+      backRef.current?.focus();
+      return;
+    }
+    const place = patchPlace.current;
+    patchPlace.current = undefined;
+    if (place === undefined) return;
+    if (body !== null) body.scrollTop = place.scrollTop;
+    Array.from(patchRef.current?.querySelectorAll<HTMLElement>("[data-patch-file]") ?? [])
+      .find((button) => button.dataset.patchFile === place.path)?.focus({ preventScroll: true });
+  }, [openPath]);
 
   const title = diff.kind === "cleanup" ? "Changes in the cleanup" : "Changes in the fix";
 
@@ -400,8 +439,9 @@ export function RepairDiffDialog({
       title={title}
       variant="sheet"
       onClose={onClose}
+      bodyRef={bodyRef}
     >
-      {stale || commitShort === undefined ? null : (
+      {stale || commitShort === undefined || diff.source !== null ? null : (
         <p className="adoption-output-meta">
           {diff.kind === "cleanup" ? "Cleanup commit" : "Repair commit"} <code title={diff.candidateCommit ?? undefined}>{commitShort}</code>
         </p>
@@ -423,13 +463,30 @@ export function RepairDiffDialog({
       ) : null}
       {stale ? null : diff.loading && diff.text === "" ? (
         <p role="status">Loading the changes…</p>
-      ) : diff.text !== "" ? (
-        <SavedPatch key={diff.checkOpID} title={title}
-          text={diff.text} complete={diff.nextCursor === undefined} />
+      ) : diff.text !== "" && diff.moduleDirectory !== null ? (
+        <div ref={patchRef} hidden={diff.source !== null}>
+          <SavedPatch key={diff.checkOpID} title={title} text={diff.text} complete={diff.nextCursor === undefined}
+            moduleDirectory={diff.moduleDirectory} files={files} onOpenFile={openFile} />
+        </div>
       ) : diff.error === null ? (
         <p className="adoption-baseline-copy">This commit changes no files.</p>
       ) : null}
-      {!stale && diff.nextCursor !== undefined ? (
+      {stale || diff.source === null ? null : (
+        <section className="saved-patch-source" aria-labelledby="workspace-repair-diff-file">
+          <div className="adoption-actions">
+            <Button ref={backRef} variant="secondary" onClick={onCloseFile}>Back to all changes</Button>
+          </div>
+          <h3 id="workspace-repair-diff-file" className="saved-patch-path">
+            <code>{displayFilePath(diff.source.file.path)}</code>
+          </h3>
+          <CheckedFileSourceContent read={diff.source.read} disabled={disabled} onReopen={onReload}
+            commit={diff.source.file.commit}
+            versionLabel={diff.kind === "cleanup" ? "Migration version before deletion"
+              : diff.source.file.deleted ? "Starting version before deletion" : "Checked repair"}
+            onOpenSavedDiff={undefined} />
+        </section>
+      )}
+      {!stale && diff.source === null && diff.nextCursor !== undefined ? (
         <div className="adoption-actions">
           <Button variant="secondary" disabled={disabled || diff.loading} onClick={onLoadMore}>
             {diff.loading ? "Loading…" : "Load more diff"}

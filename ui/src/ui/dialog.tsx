@@ -14,7 +14,9 @@ export function useDialogPortalContainer(): HTMLDialogElement | undefined {
   return useContext(DialogPortalContext);
 }
 
-// ModalDialogProps configures a native modal <dialog>.
+// ModalDialogProps configures a native modal <dialog>. bodyRef lets a host
+// preserve the body's reading position when it swaps between related views
+// inside the same dialog.
 export interface ModalDialogProps {
   id: string;
   open: boolean;
@@ -26,6 +28,7 @@ export interface ModalDialogProps {
   onClose: () => void;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  bodyRef?: React.Ref<HTMLDivElement>;
 }
 
 // resolveDialogReturnFocus decides which element should receive focus after
@@ -60,6 +63,7 @@ export function ModalDialog({
   onClose,
   children,
   footer,
+  bodyRef,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLDialogElement>();
@@ -232,7 +236,7 @@ export function ModalDialog({
               </Button>
             ) : null}
           </div>
-          <div className="highbay-modal-body">{children}</div>
+          <div className="highbay-modal-body" ref={bodyRef}>{children}</div>
           {footer !== undefined ? <div className="highbay-modal-footer">{footer}</div> : null}
         </div>
       </DialogPortalContext.Provider>

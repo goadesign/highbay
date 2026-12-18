@@ -3458,6 +3458,7 @@ async function runTestRepairScenario(dt, input, facts) {
   await captureBriefScreens(tab, input.capture_directory, "repair-diff-sheet");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  await checkSavedPatchFiles(tab, input.capture_directory);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   await until(tab, `!document.querySelector('#workspace-repair-diff[open]')`);
 
@@ -3586,6 +3587,70 @@ async function checkRepairFileFinder(tab) {
     throw new Error("Closing the diff lost the selected row, query, or page");
   }
   await evaluate(tab, `(${button('Show preview')}).click()`);
+}
+
+// checkSavedPatchFiles opens files from the open repair diff sheet. The
+// module sits in the repository's orders folder: Git's orders/orders/price.go
+// is the module's orders/price.go, beside the module's root price.go, and the
+// fix deletes internal/calc/legacy.go, which opens at the starting commit.
+// Back returns to the patch where the reader left it, on the heading that
+// opened the file.
+async function checkSavedPatchFiles(tab, captureDirectory) {
+  const sheet = `document.querySelector('#workspace-repair-diff[open]')`;
+  const heading = (path) => `Array.from((${sheet})?.querySelectorAll('button[data-patch-file]') ?? [])
+    .find((button) => button.dataset.patchFile === ${JSON.stringify(path)})`;
+  const linked = await evaluate(tab, `Array.from((${sheet})?.querySelectorAll('.saved-patch-file .saved-patch-path') ?? [])
+    .map((title) => [title.textContent, title.querySelector('button[data-patch-file]')?.dataset.patchFile ?? null])`);
+  const expected = [["orders/price.go", "orders/price.go"], ["price.go", "price.go"],
+    ["internal/calc/legacy.go", "internal/calc/legacy.go"]];
+  for (const [text, path] of expected) {
+    if (!linked.some(([shown, opens]) => shown === text && opens === path)) {
+      throw new Error("The saved diff did not name and open " + path + " from its heading: " + JSON.stringify(linked));
+    }
+  }
+  if (linked.some(([shown, opens]) => opens === null || shown !== opens)) {
+    throw new Error("A saved diff heading did not open the module file it names: " + JSON.stringify(linked));
+  }
+  const body = `(${sheet})?.querySelector('.highbay-modal-body')`;
+  const open = async (path, version, text, capture) => {
+    const place = await evaluate(tab, `(() => {
+      const button = ${heading(path)};
+      button.scrollIntoView({ block: "center" });
+      const place = ${body}.scrollTop;
+      button.focus();
+      button.click();
+      return place;
+    })()`);
+    const shown = await until(tab, `(() => {
+      const source = (${sheet})?.querySelector('.saved-patch-source');
+      return source?.querySelector('.saved-patch-path')?.textContent === ${JSON.stringify(path)} &&
+        source.querySelector('.adoption-output-meta')?.textContent.startsWith(${JSON.stringify(version)}) &&
+        source.querySelector('pre.source-code')?.textContent.includes(${JSON.stringify(text)}) &&
+        (${sheet}).querySelector('.saved-patch')?.closest('[hidden]') !== null &&
+        !Array.from((${sheet}).querySelectorAll('button')).some((button) => button.textContent.trim() === 'Load more diff') &&
+        document.activeElement?.textContent === 'Back to all changes';
+    })()`);
+    if (shown.timed_out) {
+      throw new Error("Opening " + path + " from the saved diff did not show its " + version + " text: " +
+        await evaluate(tab, `(${sheet})?.innerText`));
+    }
+    if (capture) {
+      await captureBriefScreens(tab, captureDirectory, capture);
+      await setViewport(tab, 1440, 900);
+      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+    }
+    await evaluate(tab, `Array.from((${sheet}).querySelectorAll('button')).find((button) => button.textContent === 'Back to all changes').click()`);
+    const back = await until(tab, `!(${sheet})?.querySelector('.saved-patch-source') &&
+      document.activeElement === ${heading(path)} && Math.abs(${body}.scrollTop - ${place}) <= 1`);
+    if (back.timed_out) {
+      throw new Error("Back from " + path + " did not return to its heading at scroll " + place + ": " +
+        await evaluate(tab, `JSON.stringify({ active: document.activeElement?.outerHTML.slice(0, 160), scroll: ${body}?.scrollTop })`));
+    }
+  };
+  await open("orders/price.go", "Checked repair", "The orders package inside the orders module.", "repair-diff-file");
+  await open("price.go", "Checked repair", "The orders module's root package.");
+  await open("internal/calc/legacy.go", "Starting version before deletion",
+    "The starting version of a helper the fix removes.", "repair-diff-deleted-file");
 }
 
 // Check the dock after the project server observes the managed repair terminal.

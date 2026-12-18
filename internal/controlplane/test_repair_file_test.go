@@ -259,6 +259,7 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, candidate, diff.CandidateCommit)
 	assert.Equal(t, repair.Candidate.CandidateCheck.OpID, diff.CheckOpID)
+	assert.Equal(t, "backend", diff.ModuleDirectory, "the owner's view strips this folder from the diff's repository paths")
 	assert.NotEmpty(t, diff.Text)
 
 	repair.State = "discarding"
@@ -304,25 +305,25 @@ func TestRepositoryDiffRefusesCursorFromReplacedCheck(t *testing.T) {
 	}
 	commit := genhighbay.RepositoryCommit(strings.Repeat("a", 40))
 	key := newOperationID() + "-" + string(commit)
-	first, err := cp.readRepositoryDiff(firstOp, key, commit, nil)
+	first, err := cp.readRepositoryDiff(firstOp, key, ".", commit, nil)
 	require.NoError(t, err)
 	require.NotNil(t, first.NextCursor)
 	assert.True(t, strings.HasPrefix(first.Text, "-before\n"))
 	assert.Equal(t, firstOp, first.CheckOpID)
-	next, err := cp.readRepositoryDiff(firstOp, key, commit, first.NextCursor)
+	next, err := cp.readRepositoryDiff(firstOp, key, ".", commit, first.NextCursor)
 	require.NoError(t, err)
 	assert.NotEmpty(t, next.Text)
 	assert.Equal(t, first.CheckOpID, next.CheckOpID)
 
-	stale, err := cp.readRepositoryDiff(secondOp, key, commit, first.NextCursor)
+	stale, err := cp.readRepositoryDiff(secondOp, key, ".", commit, first.NextCursor)
 	assert.Nil(t, stale)
 	assert.Equal(t, "unprocessable", goaErrorName(err))
 	savedWithoutCheck := encodeCursor(key, int64(len(first.Text)))
-	stale, err = cp.readRepositoryDiff(secondOp, key, commit, &savedWithoutCheck)
+	stale, err = cp.readRepositoryDiff(secondOp, key, ".", commit, &savedWithoutCheck)
 	assert.Nil(t, stale)
 	assert.Equal(t, "unprocessable", goaErrorName(err))
 
-	reopened, err := cp.readRepositoryDiff(secondOp, key, commit, nil)
+	reopened, err := cp.readRepositoryDiff(secondOp, key, ".", commit, nil)
 	require.NoError(t, err)
 	assert.True(t, strings.HasPrefix(reopened.Text, "+after\n"))
 	assert.Equal(t, secondOp, reopened.CheckOpID)

@@ -2476,6 +2476,10 @@ type GetLegacyCleanupDiffResponseBody struct {
 	// Operation that saved these diff bytes. A new check of the same commit has a
 	// different operation ID.
 	CheckOpID string `form:"check_op_id" json:"check_op_id" xml:"check_op_id"`
+	// Folder of the checked Go module relative to the repository root. A dot names
+	// the root. The diff names files relative to the repository root; the review's
+	// file lists and file reads name them relative to this folder.
+	ModuleDirectory string `form:"module_directory" json:"module_directory" xml:"module_directory"`
 	// Page of the diff from the starting commit.
 	Text string `form:"text" json:"text" xml:"text"`
 	// Cursor for the next page of the diff captured by this same check.
@@ -2618,6 +2622,10 @@ type GetTestRepairDiffResponseBody struct {
 	// Operation that saved these diff bytes. A new check of the same commit has a
 	// different operation ID.
 	CheckOpID string `form:"check_op_id" json:"check_op_id" xml:"check_op_id"`
+	// Folder of the checked Go module relative to the repository root. A dot names
+	// the root. The diff names files relative to the repository root; the review's
+	// file lists and file reads name them relative to this folder.
+	ModuleDirectory string `form:"module_directory" json:"module_directory" xml:"module_directory"`
 	// Page of the diff from the starting commit.
 	Text string `form:"text" json:"text" xml:"text"`
 	// Cursor for the next page of the diff captured by this same check.
@@ -37553,6 +37561,7 @@ func NewGetLegacyCleanupDiffResponseBody(res *highbay.RepairDiffPage) *GetLegacy
 	body := &GetLegacyCleanupDiffResponseBody{
 		CandidateCommit: string(res.CandidateCommit),
 		CheckOpID:       res.CheckOpID,
+		ModuleDirectory: res.ModuleDirectory,
 		Text:            res.Text,
 		NextCursor:      res.NextCursor,
 	}
@@ -37813,6 +37822,7 @@ func NewGetTestRepairDiffResponseBody(res *highbay.RepairDiffPage) *GetTestRepai
 	body := &GetTestRepairDiffResponseBody{
 		CandidateCommit: string(res.CandidateCommit),
 		CheckOpID:       res.CheckOpID,
+		ModuleDirectory: res.ModuleDirectory,
 		Text:            res.Text,
 		NextCursor:      res.NextCursor,
 	}

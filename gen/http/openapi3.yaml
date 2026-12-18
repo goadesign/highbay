@@ -28442,6 +28442,7 @@ paths:
                             example:
                                 candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 check_op_id: 5c3e764602bfb00e3fbbc0dc98b0ecab
+                                module_directory: sy
                                 next_cursor: Quae sit commodi earum sit ut reprehenderit.
                                 text: Animi quibusdam sed.
                 "403":
@@ -29483,6 +29484,7 @@ paths:
                             example:
                                 candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 check_op_id: 9cad622fcf95b26964127dd8d0688285
+                                module_directory: t
                                 next_cursor: Dolores enim consequatur consequatur pariatur.
                                 text: Veritatis necessitatibus.
                 "403":
@@ -50130,6 +50132,11 @@ components:
                     description: Operation that saved these diff bytes. A new check of the same commit has a different operation ID.
                     example: 5c3e764602bfb00e3fbbc0dc98b0ecab
                     pattern: ^[0-9a-f]{32}$
+                module_directory:
+                    type: string
+                    description: Folder of the checked Go module relative to the repository root. A dot names the root. The diff names files relative to the repository root; the review's file lists and file reads name them relative to this folder.
+                    example: sy
+                    minLength: 1
                 next_cursor:
                     type: string
                     description: Cursor for the next page of the diff captured by this same check.
@@ -50142,11 +50149,13 @@ components:
             example:
                 candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 check_op_id: 5c3e764602bfb00e3fbbc0dc98b0ecab
+                module_directory: sy
                 next_cursor: Quae sit commodi earum sit ut reprehenderit.
                 text: Animi quibusdam sed.
             required:
                 - candidate_commit
                 - check_op_id
+                - module_directory
                 - text
         RepairExampleLocation:
             type: object

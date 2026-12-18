@@ -2476,6 +2476,10 @@ type GetLegacyCleanupDiffResponseBody struct {
 	// Operation that saved these diff bytes. A new check of the same commit has a
 	// different operation ID.
 	CheckOpID *string `form:"check_op_id,omitempty" json:"check_op_id,omitempty" xml:"check_op_id,omitempty"`
+	// Folder of the checked Go module relative to the repository root. A dot names
+	// the root. The diff names files relative to the repository root; the review's
+	// file lists and file reads name them relative to this folder.
+	ModuleDirectory *string `form:"module_directory,omitempty" json:"module_directory,omitempty" xml:"module_directory,omitempty"`
 	// Page of the diff from the starting commit.
 	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
 	// Cursor for the next page of the diff captured by this same check.
@@ -2618,6 +2622,10 @@ type GetTestRepairDiffResponseBody struct {
 	// Operation that saved these diff bytes. A new check of the same commit has a
 	// different operation ID.
 	CheckOpID *string `form:"check_op_id,omitempty" json:"check_op_id,omitempty" xml:"check_op_id,omitempty"`
+	// Folder of the checked Go module relative to the repository root. A dot names
+	// the root. The diff names files relative to the repository root; the review's
+	// file lists and file reads name them relative to this folder.
+	ModuleDirectory *string `form:"module_directory,omitempty" json:"module_directory,omitempty" xml:"module_directory,omitempty"`
 	// Page of the diff from the starting commit.
 	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
 	// Cursor for the next page of the diff captured by this same check.
@@ -42338,6 +42346,7 @@ func NewGetLegacyCleanupDiffRepairDiffPageOK(body *GetLegacyCleanupDiffResponseB
 	v := &highbay.RepairDiffPage{
 		CandidateCommit: highbay.RepositoryCommit(*body.CandidateCommit),
 		CheckOpID:       *body.CheckOpID,
+		ModuleDirectory: *body.ModuleDirectory,
 		Text:            *body.Text,
 		NextCursor:      body.NextCursor,
 	}
@@ -43011,6 +43020,7 @@ func NewGetTestRepairDiffRepairDiffPageOK(body *GetTestRepairDiffResponseBody) *
 	v := &highbay.RepairDiffPage{
 		CandidateCommit: highbay.RepositoryCommit(*body.CandidateCommit),
 		CheckOpID:       *body.CheckOpID,
+		ModuleDirectory: *body.ModuleDirectory,
 		Text:            *body.Text,
 		NextCursor:      body.NextCursor,
 	}
@@ -52278,6 +52288,9 @@ func ValidateGetLegacyCleanupDiffResponseBody(body *GetLegacyCleanupDiffResponse
 	if body.CheckOpID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("check_op_id", "body"))
 	}
+	if body.ModuleDirectory == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_directory", "body"))
+	}
 	if body.Text == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
 	}
@@ -52286,6 +52299,11 @@ func ValidateGetLegacyCleanupDiffResponseBody(body *GetLegacyCleanupDiffResponse
 	}
 	if body.CheckOpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.check_op_id", *body.CheckOpID, "^[0-9a-f]{32}$"))
+	}
+	if body.ModuleDirectory != nil {
+		if utf8.RuneCountInString(*body.ModuleDirectory) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.module_directory", *body.ModuleDirectory, utf8.RuneCountInString(*body.ModuleDirectory), 1, true))
+		}
 	}
 	return
 }
@@ -52690,6 +52708,9 @@ func ValidateGetTestRepairDiffResponseBody(body *GetTestRepairDiffResponseBody) 
 	if body.CheckOpID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("check_op_id", "body"))
 	}
+	if body.ModuleDirectory == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_directory", "body"))
+	}
 	if body.Text == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
 	}
@@ -52698,6 +52719,11 @@ func ValidateGetTestRepairDiffResponseBody(body *GetTestRepairDiffResponseBody) 
 	}
 	if body.CheckOpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.check_op_id", *body.CheckOpID, "^[0-9a-f]{32}$"))
+	}
+	if body.ModuleDirectory != nil {
+		if utf8.RuneCountInString(*body.ModuleDirectory) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.module_directory", *body.ModuleDirectory, utf8.RuneCountInString(*body.ModuleDirectory), 1, true))
+		}
 	}
 	return
 }

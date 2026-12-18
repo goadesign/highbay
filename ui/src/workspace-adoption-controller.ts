@@ -2,7 +2,7 @@
 // test repair, and migrate-first legacy cleanup orchestration for Discover.
 import type { BaselineOutputState } from "./domain/adoption";
 import type { CleanupStoryReportState } from "./domain/migration";
-import type { RepairDiffState, RepairFileState } from "./domain/test-repair";
+import type { CheckedFileSourceRead, RepairDiffState, RepairFileState, ReviewedFile } from "./domain/test-repair";
 import type { Outcome } from "./transport";
 import type {
   BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest, GetRepositoryFindingFileRequest,
@@ -43,13 +43,6 @@ export type RepositoryFindingRead = { selected: GetRepositoryFindingFileRequest 
   | { status: "unavailable"; message: string }
 );
 
-// CheckedFileSourceRead stays attached to the selected file while its bytes load.
-export type CheckedFileSourceRead =
-  | { status: "loading" }
-  | { status: "ready"; file: CheckedFileSource }
-  | { status: "stale" }
-  | { status: "unavailable"; message: string };
-
 // Evidence is the check output or selected file open beside the workspace.
 export type Evidence =
   | { kind: "output"; output: BaselineOutputState }
@@ -87,6 +80,9 @@ function emptyDiff(): RepairDiffState {
     subjectID: null,
     candidateCommit: null,
     checkOpID: null,
+    moduleDirectory: null,
+    files: [],
+    source: null,
     loading: false,
     text: "",
     nextCursor: undefined,
@@ -95,16 +91,27 @@ function emptyDiff(): RepairDiffState {
   };
 }
 
-// candidateDiffVersion identifies a complete patch for the requested attempt.
+// candidateDiffVersion identifies a complete patch for the requested attempt
+// and the saved files of that same candidate, which its headings can open.
 function candidateDiffVersion(
   kind: RepairDiffState["kind"], subjectID: string,
   repair: TestRepair | undefined, cleanup: LegacyCleanup | undefined,
-) {
+): { commit: string; checkOpID: string; files: ReviewedFile[] } | undefined {
   if (kind === "repair" && repair?.repair_id === subjectID && repair.diff_available && repair.candidate !== undefined) {
-    return { commit: repair.candidate.commit, checkOpID: repair.candidate.candidate_check.op_id };
+    const { candidate, base_commit: baseCommit } = repair;
+    return {
+      commit: candidate.commit, checkOpID: candidate.candidate_check.op_id,
+      files: candidate.changed_files.map((file) => {
+        const deleted = file.change === "deleted";
+        return { path: file.path, deleted, commit: deleted ? baseCommit : candidate.commit };
+      }),
+    };
   }
   if (kind === "cleanup" && cleanup?.cleanup_id === subjectID && cleanup.diff_available && cleanup.candidate !== undefined) {
-    return { commit: cleanup.candidate.commit, checkOpID: cleanup.candidate.module_check.op_id };
+    return {
+      commit: cleanup.candidate.commit, checkOpID: cleanup.candidate.module_check.op_id,
+      files: cleanup.candidate.retired_files.map((path) => ({ path, deleted: true, commit: cleanup.base_commit })),
+    };
   }
   return undefined;
 }
@@ -602,7 +609,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   function clearStaleDiff() {
     diffSeq += 1;
     state.diff = {
-      ...state.diff, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: true,
+      ...state.diff, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: true, source: null,
     };
   }
 
@@ -631,6 +638,9 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       subjectID,
       candidateCommit: current.commit,
       checkOpID: current.checkOpID,
+      moduleDirectory: append ? state.diff.moduleDirectory : null,
+      files: current.files,
+      source: null,
       loading: true,
       error: null,
       staleCandidate: false,
@@ -666,10 +676,49 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     }
     state.diff = {
       ...state.diff,
+      moduleDirectory: result.result.module_directory,
       loading: false,
       text: append ? state.diff.text + result.result.text : result.result.text,
       nextCursor: result.result.next_cursor,
     };
+    host.render();
+  }
+
+  // openDiffFile reads one of the patch's files at the patch's own commit and
+  // shows it in place of the patch. The reply lands only while the sheet still
+  // shows the read this call opened: Back, a newer selection, and a replacing
+  // check, even of the same commit, each replace or clear the open file, so
+  // their earlier reply is dropped. A refusal because the candidate moved
+  // makes the whole sheet stale.
+  async function openDiffFile(path: string) {
+    const diff = state.diff;
+    const file = diff.files.find((candidate) => candidate.path === path);
+    const { kind, subjectID, candidateCommit } = diff;
+    if (!host.canAct() || !diff.open || diff.staleCandidate || file === undefined ||
+        subjectID === null || candidateCommit === null) return;
+    const opened: NonNullable<RepairDiffState["source"]> = { file, read: { status: "loading" } };
+    state.diff = { ...diff, source: opened };
+    host.render();
+    const result = kind === "cleanup"
+      ? await host.request("get_legacy_cleanup_file_source",
+        { cleanup_id: subjectID, candidate_commit: candidateCommit, path })
+      : await host.request("get_test_repair_file_source",
+        { repair_id: subjectID, candidate_commit: candidateCommit, path });
+    if (state.diff.source !== opened) return;
+    if (!result.ok && (result.status === 404 || result.status === 409)) {
+      clearStaleDiff();
+      host.render();
+      void host.refresh();
+      return;
+    }
+    state.diff = { ...state.diff, source: { file, read: checkedSourceRead(result) } };
+    host.render();
+  }
+
+  // closeDiffFile returns the sheet to the patch; a read still in flight
+  // finds no open file and is dropped.
+  function closeDiffFile() {
+    state.diff = { ...state.diff, source: null };
     host.render();
   }
 
@@ -730,6 +779,8 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     openCleanupStoryReport,
     closeCleanupStoryReport,
     openRepairDiff,
+    openDiffFile,
+    closeDiffFile,
     openCleanupDiff,
     canOpenCandidateDiff,
     loadMoreRepairDiff,
