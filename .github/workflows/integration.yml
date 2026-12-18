@@ -739,6 +739,35 @@ jobs:
             --jq 'map(select(.title == "Nightly Integration failure")) | if length > 1 then error("More than one nightly failure issue") else .[0] // {} end')
           number=$(jq -r '.number // empty' <<< "$issue")
           state=$(jq -r '.state // empty' <<< "$issue")
+          if [ -z "$incomplete_jobs" ] && [ "$state" != OPEN ]; then
+            exit 0
+          fi
+
+          # The shared issue belongs to the newest original schedule, even
+          # when an older run has a more recent retry.
+          run_identity=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" \
+            | jq -er --argjson id "$GITHUB_RUN_ID" --argjson number "$GITHUB_RUN_NUMBER" '
+              if .id == $id and .run_number == $number and .event == "schedule"
+                and (.workflow_id | type) == "number" and (.created_at | type) == "string"
+              then [.workflow_id, .created_at] | @tsv
+              else error("Could not identify the scheduled workflow run") end')
+          IFS=$'\t' read -r workflow_id scheduled_at <<< "$run_identity"
+          newest_run=$(gh api --method GET --paginate --slurp \
+            "repos/$GH_REPO/actions/workflows/$workflow_id/runs" \
+            -f event=schedule -f "created=>=$scheduled_at" -F per_page=100 \
+            | jq -er --argjson id "$GITHUB_RUN_ID" --argjson number "$GITHUB_RUN_NUMBER" '
+              map(.workflow_runs[]) as $runs
+              | if .[0].total_count != ($runs | length)
+                or ($runs | map(.run_number) | unique | length) != ($runs | length)
+                or any($runs[]; .event != "schedule" or (.id | type) != "number" or (.run_number | type) != "number")
+                or all($runs[]; .id != $id or .run_number != $number)
+              then error("Could not establish the newest scheduled workflow run")
+              else $runs | max_by(.run_number).id end')
+          if [ "$newest_run" != "$GITHUB_RUN_ID" ]; then
+            echo "Scheduled run $newest_run owns the nightly report."
+            exit 0
+          fi
+
           body=$(mktemp "$RUNNER_TEMP/highbay-nightly.XXXXXXXX")
           trap 'rm -f -- "$body"' EXIT
 
@@ -755,7 +784,7 @@ jobs:
               fi
               gh issue comment "$number" --body-file "$body"
             fi
-          elif [ "$state" = OPEN ]; then
+          else
             printf '[Nightly Integration passed](%s).\n' "$RUN_URL" > "$body"
             gh issue comment "$number" --body-file "$body"
             gh issue close "$number"
