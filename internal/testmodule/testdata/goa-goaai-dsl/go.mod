@@ -3,8 +3,8 @@ module example.com/design
 go 1.27.3
 
 require (
-	goa.design/goa-ai v0.92.8
-	goa.design/goa/v3 v3.37.2-0.20261214233037-fa6fb2f7120b
+	goa.design/goa-ai v0.92.9
+	goa.design/goa/v3 v3.38.0
 )
 
 require (
@@ -38,7 +38,7 @@ require (
 	golang.org/x/term v0.49.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/tools v0.54.0 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006 // indirect
 	google.golang.org/grpc v1.86.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
