@@ -30,16 +30,23 @@ func layout(t *testing.T, dir string, files map[string]string) {
 }
 
 // files returns every regular file under dir/sub, keyed by its path relative
-// to dir, with its content. A missing sub is empty.
+// to dir, with its content. A missing sub is empty. The root .git admin
+// directory is never entered: Git maintenance rewrites and removes its files
+// between operations, and admin churn is not a project change. Every other
+// file stays in the snapshot, dotfiles and ignored files included.
 func files(t *testing.T, dir, sub string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
+	rootGit := filepath.Join(dir, ".git")
 	err := filepath.WalkDir(filepath.Join(dir, sub), func(p string, d os.DirEntry, err error) error {
 		if errors.Is(err, os.ErrNotExist) {
 			return filepath.SkipDir
 		}
 		if err != nil {
 			return err
+		}
+		if d.IsDir() && p == rootGit {
+			return filepath.SkipDir
 		}
 		if d.Type().IsRegular() {
 			content, err := os.ReadFile(p)
