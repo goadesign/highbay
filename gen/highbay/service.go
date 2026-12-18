@@ -8323,9 +8323,9 @@ type WorkingCopyFile struct {
 	// Identity to send when the owner opens this file.
 	Key WorkingCopyFileKey
 	// Repository-relative label to show as is. Each part between slashes doubles
-	// backslashes and escapes control, format and non-space whitespace characters,
-	// spaces at its edges or in runs, and bytes that are not UTF-8, so two paths
-	// never share a label.
+	// backslashes and escapes control, format, default-ignorable and non-space
+	// whitespace characters, spaces at its edges or in runs, and bytes that are
+	// not UTF-8, so two paths never share a label.
 	Name string
 	// Git's first status column, describing the index or a merge conflict.
 	IndexStatus string
@@ -30480,9 +30480,9 @@ type jsonWorkingCopyFileTransport struct {
 	// Identity to send when the owner opens this file.
 	Key *jsonWorkingCopyFileKeyTransport `json:"key"`
 	// Repository-relative label to show as is. Each part between slashes doubles
-	// backslashes and escapes control, format and non-space whitespace characters,
-	// spaces at its edges or in runs, and bytes that are not UTF-8, so two paths
-	// never share a label.
+	// backslashes and escapes control, format, default-ignorable and non-space
+	// whitespace characters, spaces at its edges or in runs, and bytes that are
+	// not UTF-8, so two paths never share a label.
 	Name *string `json:"name"`
 	// Git's first status column, describing the index or a merge conflict.
 	IndexStatus *string `json:"index_status"`
@@ -163336,7 +163336,7 @@ func validateWorkingCopyFileJSONValue(path string, value any, description string
 		case "name":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Repository-relative label to show as is. Each part between slashes doubles backslashes and escapes control, format and non-space whitespace characters, spaces at its edges or in runs, and bytes that are not UTF-8, so two paths never share a label.",
+				typed[key], "Repository-relative label to show as is. Each part between slashes doubles backslashes and escapes control, format, default-ignorable and non-space whitespace characters, spaces at its edges or in runs, and bytes that are not UTF-8, so two paths never share a label.",
 			); err != nil {
 				return err
 			}

@@ -12,6 +12,11 @@
   {"path": "internal/a\u00a0b.go", "label": "internal/a\\u00a0b.go"},
   {"path": "internal/a\u200bb.go", "label": "internal/a\\u200bb.go"},
   {"path": "internal/a\u001bb.go", "label": "internal/a\\u001bb.go"},
-  {"path": "internal/a\udb40\udc01b.go", "label": "internal/a\\udb40\\udc01b.go"}
+  {"path": "internal/a\udb40\udc01b.go", "label": "internal/a\\udb40\\udc01b.go"},
+  {"path": "internal/a\u034f.go", "label": "internal/a\\u034f.go"},
+  {"path": "internal/a\u3164.go", "label": "internal/a\\u3164.go"},
+  {"path": "internal/a\ufe0f.go", "label": "internal/a\\ufe0f.go"},
+  {"path": "internal/a\udb40\udd00.go", "label": "internal/a\\udb40\\udd00.go"},
+  {"path": "internal/e\u0301.go", "label": "internal/e\u0301.go"}
  ]
 }

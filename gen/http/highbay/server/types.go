@@ -16846,9 +16846,9 @@ type WorkingCopyFileResponseBody struct {
 	// Identity to send when the owner opens this file.
 	Key string `form:"key" json:"key" xml:"key"`
 	// Repository-relative label to show as is. Each part between slashes doubles
-	// backslashes and escapes control, format and non-space whitespace characters,
-	// spaces at its edges or in runs, and bytes that are not UTF-8, so two paths
-	// never share a label.
+	// backslashes and escapes control, format, default-ignorable and non-space
+	// whitespace characters, spaces at its edges or in runs, and bytes that are
+	// not UTF-8, so two paths never share a label.
 	Name string `form:"name" json:"name" xml:"name"`
 	// Git's first status column, describing the index or a merge conflict.
 	IndexStatus string `form:"index_status" json:"index_status" xml:"index_status"`

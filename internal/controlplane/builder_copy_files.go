@@ -293,7 +293,8 @@ func validWorkingCopyPath(name string) bool {
 // as is and groups it at "/". Each part between slashes follows the browser's
 // displayFilePath rule (ui/src/domain/file-paths.ts): a backslash is doubled,
 // a tab, line feed or carriage return reads \t, \n or \r, any other control,
-// format or non-space whitespace character reads \uXXXX for each UTF-16 unit,
+// format, default-ignorable or non-space whitespace character reads \uXXXX for
+// each UTF-16 unit,
 // and spaces at a part's edge or in a run read \x20. A byte that is not UTF-8,
 // which the browser never receives, reads \xNN. Every escape starts with a
 // backslash, so two paths never share a label. The key selects the file.
@@ -323,6 +324,19 @@ func describeWorkingCopyPath(path testwriter.CopyPathChange, name string) *genhi
 	}
 }
 
+// isHiddenPathRune reports whether r would read as nothing, or as some other
+// character, in a label: a control or format character, a Unicode
+// default-ignorable code point, or whitespace. Go has no table for the derived
+// Default_Ignorable_Code_Point property the browser rule matches: Unicode
+// defines it as Other_Default_Ignorable_Code_Point, Cf and Variation_Selector,
+// less white space and a few format characters that stay visible. This rule
+// escapes every format character and all white space too, so both rules escape
+// the same characters.
+func isHiddenPathRune(r rune) bool {
+	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point,
+		unicode.Variation_Selector) || unicode.IsSpace(r)
+}
+
 // writePathPartLabel writes the label of one path part for
 // workingCopyDisplayName. A single space between other characters stays.
 func writePathPartLabel(label *strings.Builder, part string) {
@@ -349,7 +363,7 @@ func writePathPartLabel(label *strings.Builder, part string) {
 			label.WriteString(`\n`)
 		case r == '\r':
 			label.WriteString(`\r`)
-		case unicode.In(r, unicode.Cc, unicode.Cf) || unicode.IsSpace(r):
+		case isHiddenPathRune(r):
 			for _, unit := range utf16.Encode([]rune{r}) {
 				fmt.Fprintf(label, `\u%04x`, unit)
 			}

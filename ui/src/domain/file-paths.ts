@@ -25,12 +25,15 @@ export function moduleFilePath(repositoryPath: string, moduleDirectory: string):
 }
 
 // displayFilePath keeps significant whitespace and invisible path characters
-// distinguishable in a label. Spaces at either edge of a path part are escaped,
+// distinguishable in a label. Control and format characters, Unicode
+// default-ignorable code points (such as U+034F or a variation selector) and
+// whitespace other than a single space read \uXXXX per UTF-16 unit; a visible
+// combining mark stays as it is. Spaces at either edge of a path part are escaped,
 // so a directory shown alone and its file names read the same as the whole
 // path. Escapes never contain "/", so callers may split a label at "/". Callers
 // keep the original path for file actions.
 export function displayFilePath(path: string): string {
-  return path.replace(/\\|[\p{Cc}\p{Cf}]|[^\S ]|(?<=^|\/) +| +(?=\/|$)| {2,}/gu, (text) => {
+  return path.replace(/\\|[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]|[^\S ]|(?<=^|\/) +| +(?=\/|$)| {2,}/gu, (text) => {
     switch (text) {
       case "\\": return "\\\\";
       case "\t": return "\\t";
