@@ -432,20 +432,22 @@ func (op *checkOperation) path(name string) string {
 	return filepath.Join(op.dir, name)
 }
 
-// removeOperationScratch keeps a check's output, recovery record, and saved
-// evidence. It restores write permission first because Go makes module
-// cache directories read-only.
+// removeOperationScratch keeps saved output and evidence. It removes the
+// operation directory when neither exists. It restores write permission
+// before removing scratch because Go makes module cache directories read-only.
 func removeOperationScratch(dir string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err
 	}
 	var errs []error
+	var keptEvidence bool
 	for _, e := range entries {
 		if slices.Contains([]string{
 			outputFile, outputMetaFile, testRepairDiffFile, serviceImportsFile, importReportFile,
 			baselineTestFailuresFile, baselineSourceFile,
 		}, e.Name()) {
+			keptEvidence = true
 			continue
 		}
 		p := filepath.Join(dir, e.Name())
@@ -460,7 +462,10 @@ func removeOperationScratch(dir string) error {
 		})
 		errs = append(errs, errors.Join(walkErr, os.RemoveAll(p)))
 	}
-	return errors.Join(errs...)
+	if err := errors.Join(errs...); err != nil || keptEvidence {
+		return err
+	}
+	return os.Remove(dir)
 }
 
 // openLive binds the operation to the live source. The grant is the

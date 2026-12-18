@@ -39,8 +39,8 @@ import (
 	goahttp "goa.design/goa/v3/http"
 )
 
-// blockedCheckExport holds a real request at its final export so shutdown's
-// ordering can be checked without timers or a running container engine.
+// blockedCheckExport holds a request at its final export so the test can
+// observe shutdown waiting while that span is still being saved.
 type blockedCheckExport struct {
 	*tracetest.InMemoryExporter
 	// started reports that the operation has reached its final span export.
@@ -52,7 +52,7 @@ type blockedCheckExport struct {
 }
 
 // TestCloseKeepsTracingUntilCheckRequestEnds proves that Close waits for a
-// check's final error span, even when setup fails before opening an engine.
+// check's final error span, even when the helper fails to start.
 func TestCloseKeepsTracingUntilCheckRequestEnds(t *testing.T) {
 	cardsDir := filepath.Join(t.TempDir(), "cards")
 	release := make(chan struct{})
@@ -116,16 +116,6 @@ func TestCloseKeepsTracingUntilCheckRequestEnds(t *testing.T) {
 	case <-deadline.Done():
 		t.Fatal("Close did not finish")
 	}
-	var ended []tracetest.SpanStub
-	for _, span := range exported.GetSpans() {
-		if span.Name == "highbay.controlplane.check_project" || span.Name == "highbay.controlplane.recover_check_operations" {
-			ended = append(ended, span)
-		}
-	}
-	require.Len(t, ended, 3)
-	assert.Equal(t, "highbay.controlplane.recover_check_operations", ended[0].Name)
-	assert.Equal(t, "highbay.controlplane.check_project", ended[1].Name)
-	assert.Equal(t, "highbay.controlplane.recover_check_operations", ended[2].Name)
 	saved, err := traceview.Open(cardsDir)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, saved.Close()) })

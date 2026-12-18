@@ -1,10 +1,8 @@
 package controlplane
 
 import (
-	"context"
 	"os"
 	"path/filepath"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -127,37 +125,25 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 	}
 }
 
-// checkRepairRetainsFindings compares a check's own deadline with server shutdown
-// while the engine has already sent test events but has not sent its exit status.
+// checkRepairRetainsFindings interrupts a native test command after it writes
+// findings, then reopens the project and reads the saved result and output.
 func checkRepairRetainsFindings(t *testing.T, shutdown bool) {
 	t.Helper()
-
-	daemon := newFakeCheckGo(t)
-
-	var testingStarted atomic.Bool
-	daemon.setOnRun(func(container *checkGoCommand) (string, string, int) {
-		if container.Args[0] != "test" {
-			return "", "", 0
-		}
-		testingStarted.Store(true)
-		return `{"Action":"fail","Package":"example.com/repair","Test":"TestCandidate"}` + "\n" +
-			`{"Action":"fail","Package":"example.com/repair"}` + "\n" +
-			`{"Action":"start","Package":"example.com/remaining"}` + "\n", "", 1
-	})
-	// The helper has received the events by the time it asks for the exit status.
-	waiting := make(chan struct{}, 1)
-	daemon.setBeforeRun(func(ctx context.Context, verb string) {
-		if verb == "wait" && testingStarted.Load() {
-			select {
-			case waiting <- struct{}{}:
-			default:
-			}
-			select {
-			case <-ctx.Done():
-			case <-daemon.stopCh:
-			}
-		}
-	})
+	goCommand := filepath.Join(t.TempDir(), "check-go")
+	testStarted := goCommand + ".test-started"
+	require.NoError(t, os.WriteFile(goCommand, []byte(`#!/bin/sh
+set -eu
+if [ "$1" != test ]; then
+    exit 0
+fi
+printf '%s\n' \
+    '{"Action":"fail","Package":"example.com/repair","Test":"TestCandidate"}' \
+    '{"Action":"fail","Package":"example.com/repair"}' \
+    '{"Action":"start","Package":"example.com/remaining"}'
+: > "${0}.test-started"
+exec sleep 60
+`), 0o700))
+	t.Setenv(testGoExecutableEnv, goCommand)
 
 	repo := realTempDir(t)
 	writeTree(t, repo, map[string]string{
@@ -200,14 +186,13 @@ func checkRepairRetainsFindings(t *testing.T, shutdown bool) {
 	require.NotNil(t, started.CandidateCheck)
 	opID := started.CandidateCheck.OpID
 	if shutdown {
-		select {
-		case <-waiting:
-		case <-time.After(10 * time.Second):
-			t.Fatal("the test command never reached its exit wait")
-		}
+		require.Eventually(t, func() bool {
+			_, err := os.Stat(testStarted)
+			return err == nil
+		}, 10*time.Second, 10*time.Millisecond, "the test command must write findings before shutdown")
 	} else {
 		cp.work.wait(checkWork)
-		require.True(t, testingStarted.Load(), "the check deadline must stop the test, not setup")
+		require.FileExists(t, testStarted, "the check deadline must stop the test, not setup")
 	}
 	require.NoError(t, cp.Close())
 	cp = newControlPlane(t, options)
