@@ -83,6 +83,8 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	transport := genhighbayclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
 		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	client := &genhighbay.Client{
+		GetWorkspaceEndpoint:            transport.GetWorkspace(),
+		GetTestRepairDiffEndpoint:       transport.GetTestRepairDiff(),
 		GetTestRepairFileEndpoint:       transport.GetTestRepairFile(),
 		GetTestRepairFileSourceEndpoint: transport.GetTestRepairFileSource(),
 	}
@@ -214,11 +216,34 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 		assert.Equal(t, genhighbay.RepairDiffOmission("timed_out"), omission)
 	})
 
-	// Losing the repository prevents direct access while the check's saved
-	// output is still readable. The checkout was already absent on success.
+	// The owner can read the whole patch as soon as its capture completes.
+	// Publishing it changes the workspace version even while the check runs.
+	repair.State, repair.Candidate.CandidateCheck.State = "checking", "running"
+	require.NoError(t, cp.cards.saveTestRepair(repair))
+	before, err := client.GetWorkspace(owner)
+	require.NoError(t, err)
+	require.NotNil(t, before.TestRepair)
+	assert.False(t, before.TestRepair.DiffAvailable)
+	diffRequest := &genhighbay.GetTestRepairDiffPayload{RepairID: repair.ID}
+	_, err = client.GetTestRepairDiff(owner, diffRequest)
+	assert.Equal(t, "unavailable", goaErrorName(err))
 	checkDir := filepath.Join(cp.checkWorkDir, repair.Candidate.CandidateCheck.OpID)
 	require.NoError(t, os.MkdirAll(checkDir, 0o700))
 	require.NoError(t, captureRepositoryDiff(t.Context(), repo, string(base), string(candidate), checkDir))
+	wait, err := cp.WaitForChanges(owner, &genhighbay.WaitForChangesPayload{Since: before.Version})
+	require.NoError(t, err)
+	assert.NotEqual(t, before.Version, wait.Version)
+	view, err := client.GetWorkspace(owner)
+	require.NoError(t, err)
+	assert.Equal(t, wait.Version, view.Version)
+	require.NotNil(t, view.TestRepair)
+	assert.True(t, view.TestRepair.DiffAvailable)
+	assert.Equal(t, "running", view.TestRepair.Candidate.CandidateCheck.State)
+	_, approvable := view.TestRepair.Approval.AsAvailable()
+	assert.False(t, approvable)
+
+	// Losing the repository prevents individual reads while the saved patch
+	// remains available. The checkout was already absent before this read.
 	require.NoError(t, os.Rename(repo, filepath.Join(realTempDir(t), "repository")))
 	result, err = client.GetTestRepairFile(owner, &genhighbay.GetTestRepairFilePayload{
 		RepairID: repair.ID, CandidateCommit: candidate, Path: "replaced",
@@ -230,10 +255,16 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	})
 	assert.Nil(t, source)
 	assert.Equal(t, "unavailable", goaErrorName(err))
-	diff, err := cp.GetTestRepairDiff(owner, &genhighbay.GetTestRepairDiffPayload{RepairID: repair.ID})
+	diff, err := client.GetTestRepairDiff(owner, diffRequest)
 	require.NoError(t, err)
 	assert.Equal(t, candidate, diff.CandidateCommit)
+	assert.Equal(t, repair.Candidate.CandidateCheck.OpID, diff.CheckOpID)
 	assert.NotEmpty(t, diff.Text)
+
+	repair.State = "discarding"
+	require.NoError(t, cp.cards.saveTestRepair(repair))
+	_, err = client.GetTestRepairDiff(owner, diffRequest)
+	assert.Equal(t, "not_found", goaErrorName(err))
 }
 
 // blockRepairFileGit stalls only the given Git subcommand so the read reaches
@@ -277,9 +308,11 @@ func TestRepositoryDiffRefusesCursorFromReplacedCheck(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, first.NextCursor)
 	assert.True(t, strings.HasPrefix(first.Text, "-before\n"))
+	assert.Equal(t, firstOp, first.CheckOpID)
 	next, err := cp.readRepositoryDiff(firstOp, key, commit, first.NextCursor)
 	require.NoError(t, err)
 	assert.NotEmpty(t, next.Text)
+	assert.Equal(t, first.CheckOpID, next.CheckOpID)
 
 	stale, err := cp.readRepositoryDiff(secondOp, key, commit, first.NextCursor)
 	assert.Nil(t, stale)
@@ -292,4 +325,5 @@ func TestRepositoryDiffRefusesCursorFromReplacedCheck(t *testing.T) {
 	reopened, err := cp.readRepositoryDiff(secondOp, key, commit, nil)
 	require.NoError(t, err)
 	assert.True(t, strings.HasPrefix(reopened.Text, "+after\n"))
+	assert.Equal(t, secondOp, reopened.CheckOpID)
 }

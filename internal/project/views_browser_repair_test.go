@@ -112,12 +112,13 @@ func checkTestRepairInBrowser(t *testing.T) {
 	runBrowserGit(t, repo, "commit", "-m", "Initial Go module with failing test")
 
 	helperScript := writeRepairCheckHelper(t)
+	checkRelease := filepath.Join(t.TempDir(), "finish-check")
 
 	vp := startViewsProject(t, controlplane.Options{
 		WorkspaceDir:     repo,
 		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
 		Checker:          candidate.NewContainerRunner(),
-		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript) },
+		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript, checkRelease) },
 		CheckTimeout:     time.Minute,
 	})
 	core, err := vp.server.Load().team.dependencies.DialTerminals(t.Context())
@@ -128,7 +129,7 @@ func checkTestRepairInBrowser(t *testing.T) {
 	// The project observes a fresh launch until the repair program reports its status.
 	terminalCore.now = time.Now
 	terminalCore.mu.Unlock()
-	installWorkerSubmitRepairRoute(t, vp, terminalCore, func(folder string) error {
+	installWorkerSubmitRepairRoute(t, vp, terminalCore, checkRelease, func(folder string) error {
 		// Edit production code, test, fixture, and manifest inside the isolated worktree.
 		edits := map[string]string{
 			"internal/calc/calc.go":            "package calc\nfunc Total(a, b int) int { return a + b }\n" + unchangedSource,
@@ -237,8 +238,25 @@ rl.once("line", (line) => {
   const raw = Buffer.from(output, "utf8");
   fs.writeFileSync(path.join(spec.dir, "output.log"), raw);
   fs.writeFileSync(path.join(spec.dir, "output.json"), JSON.stringify({ captured: raw.length, dropped: 0 }));
-  process.stdin.destroy();
-  process.stdout.write(JSON.stringify(result) + "\n", () => process.exit(0));
+  const finish = () => {
+    process.stdin.destroy();
+    process.stdout.write(JSON.stringify(result) + "\n", () => process.exit(0));
+  };
+  const release = process.argv[2];
+  if (spec.tool !== "check_test_repair" || release === undefined) {
+    finish();
+  } else {
+    const deadline = setTimeout(() => process.exit(1), 45000);
+    const finishIfReleased = () => {
+      if (fs.existsSync(release)) {
+        fs.unwatchFile(release);
+        clearTimeout(deadline);
+        finish();
+      }
+    };
+    fs.watchFile(release, { interval: 25 }, finishIfReleased);
+    finishIfReleased();
+  }
 });
 `), 0o600))
 	return helperScript
@@ -250,11 +268,19 @@ rl.once("line", (line) => {
 // server to check the candidate, reports that the terminal is done, and
 // answers with the candidate commit. The route exists only in browser checks.
 func installWorkerSubmitRepairRoute(
-	t *testing.T, vp *viewsProject, terminalCore *fakeCore, applyEdits func(folder string) error,
+	t *testing.T, vp *viewsProject, terminalCore *fakeCore, checkRelease string, applyEdits func(folder string) error,
 ) {
 	t.Helper()
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/finish-repair-check" {
+			if err := os.WriteFile(checkRelease, nil, 0o600); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/worker-submit-repair" {
 			// Locate the real CallerTestRepair credential registered by StartTestRepairWorker.
 			vp.state.mu.Lock()

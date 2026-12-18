@@ -129,21 +129,23 @@ var TestRepair = Type("TestRepair", func() {
 	Attribute("worker_action", RepairWorkerAction, "Action available now for this repair using Start test repair with its starting commit.")
 	Attribute("message", String, "Current detail or recovery instruction when Highbay cannot continue.")
 	Attribute("candidate", RepairCandidate, "The latest candidate and its test evidence, once checked.")
+	Attribute("diff_available", Boolean, "Whether the candidate check has saved the complete diff for the owner to read. The check can still be running.")
 	OneOf("approval", "Whether the owner can approve the checked candidate now.", func() {
 		TypeName("RepairApproval")
 		Attribute("available", RepairApprovalAvailable)
 		Attribute("unavailable", RepairApprovalUnavailable)
 	})
-	Required("repair_id", "base_commit", "target_branch", "state", "worker_action", "approval")
+	Required("repair_id", "base_commit", "target_branch", "state", "worker_action", "approval", "diff_available")
 })
 
 // RepairDiffPage contains one page of the exact candidate diff being reviewed.
 var RepairDiffPage = Type("RepairDiffPage", func() {
-	Description("One bounded page of changes between the repair's starting and candidate commits.")
+	Description("One bounded page of the changes a repair or cleanup check saved between its starting and candidate commits.")
 	Attribute("candidate_commit", RepositoryCommit, "Candidate these diff bytes describe.")
+	Attribute("check_op_id", String, "Operation that saved these diff bytes. A new check of the same commit has a different operation ID.", func() { Pattern("^[0-9a-f]{32}$") })
 	Attribute("text", String, "Page of the diff from the starting commit.")
 	Attribute("next_cursor", String, "Cursor for the next page of the diff captured by this same check.")
-	Required("candidate_commit", "text")
+	Required("candidate_commit", "check_op_id", "text")
 })
 
 // RepairFileKind identifies the leaf at a changed path on one side of a repair.

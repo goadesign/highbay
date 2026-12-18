@@ -610,6 +610,7 @@ export interface LegacyCleanup {
   base_commit: string;
   candidate?: LegacyCleanupCandidate;
   cleanup_id: string;
+  diff_available: boolean;
   message?: string;
   state: "preparing" | "working" | "checking" | "verifying_story" | "ready_for_approval" | "setup_failed" | "interrupted" | "merging" | "merged" | "discarding" | "discarded";
   worker_action: "none" | "resume" | "retry";
@@ -880,6 +881,7 @@ export interface RepairDesignCheck {
 
 export interface RepairDiffPage {
   candidate_commit: string;
+  check_op_id: string;
   next_cursor?: string;
   text: string;
 }
@@ -1845,6 +1847,7 @@ export interface TestRepair {
   approval: ({ "type": "available"; "value": RepairApprovalAvailable } | { "type": "unavailable"; "value": RepairApprovalUnavailable });
   base_commit: string;
   candidate?: RepairCandidate;
+  diff_available: boolean;
   message?: string;
   reason: ({ "type": "failed_baseline"; "value": BaselineCheck } | { "type": "dependency_floor"; "value": DependencyFloorBlock });
   repair_id: string;
@@ -7505,7 +7508,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "state",
       "base_commit",
       "worker_action",
-      "approval"
+      "approval",
+      "diff_available"
     ],
     "properties": {
       "approval": {
@@ -7559,6 +7563,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "cleanup_id": {
         "type": "string"
+      },
+      "diff_available": {
+        "type": "boolean"
       },
       "message": {
         "type": "string"
@@ -8902,10 +8909,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "candidate_commit",
+      "check_op_id",
       "text"
     ],
     "properties": {
       "candidate_commit": {
+        "type": "string"
+      },
+      "check_op_id": {
         "type": "string"
       },
       "next_cursor": {
@@ -13982,6 +13993,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "state",
       "worker_action",
       "approval",
+      "diff_available",
       "reason"
     ],
     "properties": {
@@ -14033,6 +14045,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "candidate": {
         "$ref": "#/$defs/RepairCandidate"
+      },
+      "diff_available": {
+        "type": "boolean"
       },
       "message": {
         "type": "string"

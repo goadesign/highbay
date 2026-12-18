@@ -10,6 +10,7 @@ export interface RepairDiffState {
   kind: "repair" | "cleanup";
   subjectID: string | null;
   candidateCommit: string | null;
+  checkOpID: string | null;
   loading: boolean;
   text: string;
   nextCursor: string | undefined;

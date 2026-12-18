@@ -239,6 +239,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.Equal(t, "checkout_changed", workspace.Migration.State)
 	require.NotNil(t, workspace.Migration.Cleanup)
 	assert.Equal(t, &runID, workspace.Migration.Cleanup.Candidate.StoryRunID)
+	assert.True(t, workspace.Migration.Cleanup.DiffAvailable)
 	selectedSource := &genhighbay.GetLegacyCleanupFileSourcePayload{
 		CleanupID: started.CleanupID, CandidateCommit: checked.Candidate.Commit, Path: "cmd/old/main.go",
 	}
@@ -281,8 +282,9 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.Contains(t, unavailable.Reason, "discard it and start again")
 	_, err = cp.ApproveLegacyCleanup(user, approval)
 	require.ErrorContains(t, err, mismatch)
-	_, err = cp.GetLegacyCleanupDiff(user, &genhighbay.GetLegacyCleanupDiffPayload{CleanupID: started.CleanupID})
+	diff, err := cp.GetLegacyCleanupDiff(user, &genhighbay.GetLegacyCleanupDiffPayload{CleanupID: started.CleanupID})
 	require.NoError(t, err)
+	assert.Equal(t, checked.Candidate.ModuleCheck.OpID, diff.CheckOpID)
 	unrelated := *selectedSource
 	unrelated.Path = "tools/old.go"
 	_, err = cp.GetLegacyCleanupFileSource(user, &unrelated)

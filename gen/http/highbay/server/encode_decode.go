@@ -18634,12 +18634,13 @@ func marshalHighbayServiceFilesWithoutOwnerToServiceFilesWithoutOwnerResponseBod
 // *TestRepairResponseBody from a value of type *highbay.TestRepair.
 func marshalHighbayTestRepairToTestRepairResponseBody(v *highbay.TestRepair) *TestRepairResponseBody {
 	res := &TestRepairResponseBody{
-		RepairID:     string(v.RepairID),
-		BaseCommit:   string(v.BaseCommit),
-		TargetBranch: v.TargetBranch,
-		State:        string(v.State),
-		WorkerAction: string(v.WorkerAction),
-		Message:      v.Message,
+		RepairID:      string(v.RepairID),
+		BaseCommit:    string(v.BaseCommit),
+		TargetBranch:  v.TargetBranch,
+		State:         string(v.State),
+		WorkerAction:  string(v.WorkerAction),
+		Message:       v.Message,
+		DiffAvailable: v.DiffAvailable,
 	}
 	if v.Candidate != nil {
 		res.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(v.Candidate)
@@ -18877,11 +18878,12 @@ func marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(v *highb
 // type *LegacyCleanupResponseBody from a value of type *highbay.LegacyCleanup.
 func marshalHighbayLegacyCleanupToLegacyCleanupResponseBody(v *highbay.LegacyCleanup) *LegacyCleanupResponseBody {
 	res := &LegacyCleanupResponseBody{
-		CleanupID:    string(v.CleanupID),
-		State:        string(v.State),
-		BaseCommit:   string(v.BaseCommit),
-		WorkerAction: string(v.WorkerAction),
-		Message:      v.Message,
+		CleanupID:     string(v.CleanupID),
+		State:         string(v.State),
+		BaseCommit:    string(v.BaseCommit),
+		WorkerAction:  string(v.WorkerAction),
+		Message:       v.Message,
+		DiffAvailable: v.DiffAvailable,
 	}
 	if v.Candidate != nil {
 		res.Candidate = marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody(v.Candidate)

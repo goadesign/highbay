@@ -19,6 +19,7 @@ export interface AdoptionControllerHost {
   // closeReference closes the Reference pane, which shares the side place
   // with check output and review files; only one of them is open at a time.
   closeReference: () => void;
+  getCheckedReviews: () => { repair: TestRepair | undefined; cleanup: LegacyCleanup | undefined };
 }
 
 const defaultOutputTitle = "Baseline check output";
@@ -85,12 +86,27 @@ function emptyDiff(): RepairDiffState {
     kind: "repair",
     subjectID: null,
     candidateCommit: null,
+    checkOpID: null,
     loading: false,
     text: "",
     nextCursor: undefined,
     error: null,
     staleCandidate: false,
   };
+}
+
+// candidateDiffVersion identifies a complete patch for the requested attempt.
+function candidateDiffVersion(
+  kind: RepairDiffState["kind"], subjectID: string,
+  repair: TestRepair | undefined, cleanup: LegacyCleanup | undefined,
+) {
+  if (kind === "repair" && repair?.repair_id === subjectID && repair.diff_available && repair.candidate !== undefined) {
+    return { commit: repair.candidate.commit, checkOpID: repair.candidate.candidate_check.op_id };
+  }
+  if (kind === "cleanup" && cleanup?.cleanup_id === subjectID && cleanup.diff_available && cleanup.candidate !== undefined) {
+    return { commit: cleanup.candidate.commit, checkOpID: cleanup.candidate.module_check.op_id };
+  }
+  return undefined;
 }
 
 function emptyStoryReport(): CleanupStoryReportState {
@@ -440,6 +456,11 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     reconcileRepositoryFindings(adoption);
     reconcileRepairReview(repair);
     reconcileCleanupReview(cleanup);
+    const diff = state.diff;
+    if (diff.subjectID !== null && !diff.staleCandidate) {
+      const current = candidateDiffVersion(diff.kind, diff.subjectID, repair, cleanup);
+      if (current?.commit !== diff.candidateCommit || current?.checkOpID !== diff.checkOpID) clearStaleDiff();
+    }
   }
 
   // followAddress closes the side place when the workspace moves to another
@@ -576,6 +597,21 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     host.render();
   }
 
+  // clearStaleDiff removes every page and prevents an earlier read from
+  // restoring it. Keep the dialog open so the owner has a way to recover.
+  function clearStaleDiff() {
+    diffSeq += 1;
+    state.diff = {
+      ...state.diff, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: true,
+    };
+  }
+
+  function canOpenCandidateDiff(kind: RepairDiffState["kind"], subjectID: string, commit?: string) {
+    const { repair, cleanup } = host.getCheckedReviews();
+    const current = candidateDiffVersion(kind, subjectID, repair, cleanup);
+    return current !== undefined && (commit === undefined || current.commit === commit);
+  }
+
   async function readCandidateDiffPage(
     kind: "repair" | "cleanup",
     subjectID: string,
@@ -583,13 +619,18 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     append: boolean,
   ) {
     if (!host.canAct()) return;
+    const { repair, cleanup } = host.getCheckedReviews();
+    const current = candidateDiffVersion(kind, subjectID, repair, cleanup);
+    if (current === undefined || append && (current.commit !== state.diff.candidateCommit ||
+        current.checkOpID !== state.diff.checkOpID)) return;
     const seq = ++diffSeq;
     state.diff = {
       ...state.diff,
       open: true,
       kind,
       subjectID,
-      candidateCommit: append ? state.diff.candidateCommit : null,
+      candidateCommit: current.commit,
+      checkOpID: current.checkOpID,
       loading: true,
       error: null,
       staleCandidate: false,
@@ -608,29 +649,26 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       );
     if (seq !== diffSeq || state.diff.kind !== kind || state.diff.subjectID !== subjectID || !state.diff.open) return;
     if (!result.ok) {
-      const stale = append && result.status === 422;
-      state.diff = {
-        ...state.diff,
-        loading: false,
-        text: stale ? "" : state.diff.text,
-        nextCursor: stale ? undefined : state.diff.nextCursor,
-        staleCandidate: stale,
-        error: result.message,
-      };
+      if (result.status === 404 || result.status === 409 || result.status === 503 || (append && result.status === 422)) {
+        clearStaleDiff();
+        void host.refresh();
+      } else {
+        state.diff = { ...state.diff, loading: false, error: result.message };
+      }
       host.render();
-      if (stale) void host.refresh();
+      return;
+    }
+    if (current.commit !== result.result.candidate_commit || current.checkOpID !== result.result.check_op_id) {
+      clearStaleDiff();
+      host.render();
+      void host.refresh();
       return;
     }
     state.diff = {
-      open: true,
-      kind,
-      subjectID,
-      candidateCommit: result.result.candidate_commit,
+      ...state.diff,
       loading: false,
       text: append ? state.diff.text + result.result.text : result.result.text,
       nextCursor: result.result.next_cursor,
-      error: null,
-      staleCandidate: false,
     };
     host.render();
   }
@@ -693,6 +731,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     closeCleanupStoryReport,
     openRepairDiff,
     openCleanupDiff,
+    canOpenCandidateDiff,
     loadMoreRepairDiff,
     reloadRepairDiff,
     closeRepairDiff,

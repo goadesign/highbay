@@ -78,7 +78,8 @@ func (c *ControlPlane) DiscardLegacyCleanup(
 	return c.legacyCleanupResult(ctx, feature), nil
 }
 
-// GetLegacyCleanupDiff reads one page from the checked candidate's captured diff.
+// GetLegacyCleanupDiff reads one bounded page with its cleanup, commit, and
+// check fixed until the read completes.
 func (c *ControlPlane) GetLegacyCleanupDiff(
 	ctx context.Context, p *genhighbay.GetLegacyCleanupDiffPayload,
 ) (*genhighbay.RepairDiffPage, error) {
@@ -86,18 +87,19 @@ func (c *ControlPlane) GetLegacyCleanupDiff(
 		return nil, err
 	}
 	c.mu.RLock()
+	defer c.mu.RUnlock()
 	feature, err := c.legacyCleanupByID(p.CleanupID)
-	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
 	}
 	cleanup := feature.Delivery.Migration.Cleanup
-	if cleanup.Candidate == nil || cleanup.State == "discarded" {
+	opID := cleanup.diffOperation()
+	if opID == "" {
 		return nil, genhighbay.MakeNotFound(errors.New("this cleanup has no commit to show"))
 	}
 	candidate := cleanup.Candidate
 	key := string(cleanup.ID) + "-" + string(candidate.Commit)
-	return c.readRepositoryDiff(candidate.ModuleCheck.OpID, key, candidate.Commit, p.Cursor)
+	return c.readRepositoryDiff(opID, key, candidate.Commit, p.Cursor)
 }
 
 // legacyCleanupByID selects the owner's exact saved attempt under the card lock.
@@ -112,7 +114,7 @@ func (c *ControlPlane) legacyCleanupResult(ctx context.Context, feature briefRec
 	state, candidate := c.legacyCleanupProof(feature)
 	result := &genhighbay.LegacyCleanup{
 		CleanupID: cleanup.ID, BaseCommit: cleanup.Base, State: genhighbay.LegacyCleanupState(state), Candidate: candidate,
-		WorkerAction: "none",
+		WorkerAction: "none", DiffAvailable: c.repositoryDiffAvailable(cleanup.diffOperation()),
 	}
 	if action := c.repositoryWorkerAction(CallerLegacyCleanup, cleanup.workerHandle(), state); action != "none" &&
 		c.requireMigrationCheckout(ctx, *feature.Delivery.Migration, cleanup.Base) == nil {

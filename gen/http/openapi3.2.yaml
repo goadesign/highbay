@@ -990,6 +990,7 @@ paths:
                                             story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                                             story_state: failed
                                         cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                                        diff_available: false
                                         message: Harum aut nobis cumque expedita non.
                                         state: preparing
                                         worker_action: resume
@@ -1488,6 +1489,7 @@ paths:
                                             message: 6d7
                                             op_id: eb778733c9c313465bd83e234d9cafb8
                                             state: interrupted
+                                    diff_available: true
                                     message: Nemo delectus qui aliquid labore.
                                     reason:
                                         type: dependency_floor
@@ -2000,6 +2002,7 @@ paths:
                                             story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                                             story_state: failed
                                         cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                                        diff_available: false
                                         message: Harum aut nobis cumque expedita non.
                                         state: preparing
                                         worker_action: resume
@@ -2485,6 +2488,7 @@ paths:
                                             message: 6d7
                                             op_id: eb778733c9c313465bd83e234d9cafb8
                                             state: interrupted
+                                    diff_available: true
                                     message: Nemo delectus qui aliquid labore.
                                     reason:
                                         type: dependency_floor
@@ -9006,6 +9010,7 @@ paths:
                                             story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                                             story_state: failed
                                         cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                                        diff_available: false
                                         message: Harum aut nobis cumque expedita non.
                                         state: preparing
                                         worker_action: resume
@@ -9492,6 +9497,7 @@ paths:
                                             message: 6d7
                                             op_id: eb778733c9c313465bd83e234d9cafb8
                                             state: interrupted
+                                    diff_available: true
                                     message: Nemo delectus qui aliquid labore.
                                     reason:
                                         type: dependency_floor
@@ -28338,6 +28344,7 @@ paths:
                                     story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                                     story_state: failed
                                 cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                                diff_available: false
                                 message: Explicabo soluta.
                                 state: preparing
                                 worker_action: resume
@@ -28430,6 +28437,7 @@ paths:
                                 $ref: '#/components/schemas/RepairDiffPage'
                             example:
                                 candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                check_op_id: 5c3e764602bfb00e3fbbc0dc98b0ecab
                                 next_cursor: Quae sit commodi earum sit ut reprehenderit.
                                 text: Animi quibusdam sed.
                 "403":
@@ -28539,6 +28547,7 @@ paths:
                                     story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                                     story_state: failed
                                 cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                                diff_available: true
                                 message: Voluptatem eos velit excepturi aut consectetur.
                                 state: preparing
                                 worker_action: resume
@@ -28756,6 +28765,7 @@ paths:
                                     story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                                     story_state: failed
                                 cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                                diff_available: true
                                 message: Delectus est ab laborum ea.
                                 state: preparing
                                 worker_action: resume
@@ -28868,6 +28878,7 @@ paths:
                                         story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                                         story_state: failed
                                     cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                                    diff_available: false
                                     message: Harum aut nobis cumque expedita non.
                                     state: preparing
                                     worker_action: resume
@@ -29156,6 +29167,7 @@ paths:
                                         message: 6d7
                                         op_id: eb778733c9c313465bd83e234d9cafb8
                                         state: interrupted
+                                diff_available: true
                                 message: Velit distinctio rerum iure velit quidem.
                                 reason:
                                     type: dependency_floor
@@ -29345,6 +29357,7 @@ paths:
                                         message: 6d7
                                         op_id: eb778733c9c313465bd83e234d9cafb8
                                         state: interrupted
+                                diff_available: false
                                 message: Explicabo iure eos.
                                 reason:
                                     type: dependency_floor
@@ -29465,6 +29478,7 @@ paths:
                                 $ref: '#/components/schemas/RepairDiffPage'
                             example:
                                 candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                check_op_id: 9cad622fcf95b26964127dd8d0688285
                                 next_cursor: Dolores enim consequatur consequatur pariatur.
                                 text: Veritatis necessitatibus.
                 "403":
@@ -29616,6 +29630,7 @@ paths:
                                         message: 6d7
                                         op_id: eb778733c9c313465bd83e234d9cafb8
                                         state: interrupted
+                                diff_available: true
                                 message: Natus fugit ut.
                                 reason:
                                     type: failed_baseline
@@ -31408,6 +31423,7 @@ paths:
                                             story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                                             story_state: failed
                                         cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                                        diff_available: false
                                         message: Harum aut nobis cumque expedita non.
                                         state: preparing
                                         worker_action: resume
@@ -31892,6 +31908,7 @@ paths:
                                             message: 6d7
                                             op_id: eb778733c9c313465bd83e234d9cafb8
                                             state: interrupted
+                                    diff_available: true
                                     message: Nemo delectus qui aliquid labore.
                                     reason:
                                         type: dependency_floor
@@ -45049,6 +45066,10 @@ components:
                     $ref: '#/components/schemas/LegacyCleanupCandidate'
                 cleanup_id:
                     $ref: '#/components/schemas/LegacyCleanupID'
+                diff_available:
+                    type: boolean
+                    description: Whether the module check has saved the complete cleanup diff for the owner to read. The module and Story checks can still be running.
+                    example: false
                 message:
                     type: string
                     description: Actionable detail when the current operation cannot continue.
@@ -45088,6 +45109,7 @@ components:
                     story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                     story_state: failed
                 cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                diff_available: false
                 message: Harum aut nobis cumque expedita non.
                 state: preparing
                 worker_action: resume
@@ -45097,6 +45119,7 @@ components:
                 - base_commit
                 - worker_action
                 - approval
+                - diff_available
         LegacyCleanupAssignment:
             type: object
             properties:
@@ -49927,6 +49950,11 @@ components:
             properties:
                 candidate_commit:
                     $ref: '#/components/schemas/RepositoryCommit'
+                check_op_id:
+                    type: string
+                    description: Operation that saved these diff bytes. A new check of the same commit has a different operation ID.
+                    example: 5c3e764602bfb00e3fbbc0dc98b0ecab
+                    pattern: ^[0-9a-f]{32}$
                 next_cursor:
                     type: string
                     description: Cursor for the next page of the diff captured by this same check.
@@ -49935,13 +49963,15 @@ components:
                     type: string
                     description: Page of the diff from the starting commit.
                     example: Animi quibusdam sed.
-            description: One bounded page of changes between the repair's starting and candidate commits.
+            description: One bounded page of the changes a repair or cleanup check saved between its starting and candidate commits.
             example:
                 candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                check_op_id: 5c3e764602bfb00e3fbbc0dc98b0ecab
                 next_cursor: Quae sit commodi earum sit ut reprehenderit.
                 text: Animi quibusdam sed.
             required:
                 - candidate_commit
+                - check_op_id
                 - text
         RepairExampleLocation:
             type: object
@@ -51028,6 +51058,7 @@ components:
                         story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                         story_state: failed
                     cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                    diff_available: false
                     message: Harum aut nobis cumque expedita non.
                     state: preparing
                     worker_action: resume
@@ -70400,6 +70431,10 @@ components:
                     $ref: '#/components/schemas/RepositoryCommit'
                 candidate:
                     $ref: '#/components/schemas/RepairCandidate'
+                diff_available:
+                    type: boolean
+                    description: Whether the candidate check has saved the complete diff for the owner to read. The check can still be running.
+                    example: true
                 message:
                     type: string
                     description: Current detail or recovery instruction when Highbay cannot continue.
@@ -70526,6 +70561,7 @@ components:
                         message: 6d7
                         op_id: eb778733c9c313465bd83e234d9cafb8
                         state: interrupted
+                diff_available: true
                 message: Nemo delectus qui aliquid labore.
                 reason:
                     type: dependency_floor
@@ -70551,6 +70587,7 @@ components:
                 - state
                 - worker_action
                 - approval
+                - diff_available
                 - reason
         TestRepairAssignment:
             type: object
@@ -78599,6 +78636,7 @@ components:
                             story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                             story_state: failed
                         cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                        diff_available: false
                         message: Harum aut nobis cumque expedita non.
                         state: preparing
                         worker_action: resume
@@ -79083,6 +79121,7 @@ components:
                             message: 6d7
                             op_id: eb778733c9c313465bd83e234d9cafb8
                             state: interrupted
+                    diff_available: true
                     message: Nemo delectus qui aliquid labore.
                     reason:
                         type: dependency_floor

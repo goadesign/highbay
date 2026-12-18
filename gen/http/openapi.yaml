@@ -7638,6 +7638,7 @@ paths:
                             - base_commit
                             - worker_action
                             - approval
+                            - diff_available
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -7715,6 +7716,7 @@ paths:
                         $ref: '#/definitions/RepairDiffPage'
                         required:
                             - candidate_commit
+                            - check_op_id
                             - text
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -7791,6 +7793,7 @@ paths:
                             - base_commit
                             - worker_action
                             - approval
+                            - diff_available
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -7952,6 +7955,7 @@ paths:
                             - base_commit
                             - worker_action
                             - approval
+                            - diff_available
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -8199,6 +8203,7 @@ paths:
                             - state
                             - worker_action
                             - approval
+                            - diff_available
                             - reason
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -8295,6 +8300,7 @@ paths:
                             - state
                             - worker_action
                             - approval
+                            - diff_available
                             - reason
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -8385,6 +8391,7 @@ paths:
                         $ref: '#/definitions/RepairDiffPage'
                         required:
                             - candidate_commit
+                            - check_op_id
                             - text
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -8462,6 +8469,7 @@ paths:
                             - state
                             - worker_action
                             - approval
+                            - diff_available
                             - reason
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -43251,6 +43259,10 @@ definitions:
                 description: The attempt the owner inspects, applies, or discards.
                 example: 358c772fba4fc858d00f5adc045b9885
                 pattern: ^[0-9a-f]{32}$
+            diff_available:
+                type: boolean
+                description: Whether the module check has saved the complete cleanup diff for the owner to read. The module and Story checks can still be running.
+                example: false
             message:
                 type: string
                 description: Actionable detail when the current operation cannot continue.
@@ -43310,6 +43322,7 @@ definitions:
                 story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                 story_state: failed
             cleanup_id: 358c772fba4fc858d00f5adc045b9885
+            diff_available: false
             message: Harum aut nobis cumque expedita non.
             state: preparing
             worker_action: resume
@@ -43319,6 +43332,7 @@ definitions:
             - base_commit
             - worker_action
             - approval
+            - diff_available
     LegacyCleanupAssignment:
         title: LegacyCleanupAssignment
         type: object
@@ -49081,6 +49095,11 @@ definitions:
                 description: Candidate these diff bytes describe.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            check_op_id:
+                type: string
+                description: Operation that saved these diff bytes. A new check of the same commit has a different operation ID.
+                example: 5c3e764602bfb00e3fbbc0dc98b0ecab
+                pattern: ^[0-9a-f]{32}$
             next_cursor:
                 type: string
                 description: Cursor for the next page of the diff captured by this same check.
@@ -49089,13 +49108,15 @@ definitions:
                 type: string
                 description: Page of the diff from the starting commit.
                 example: Animi quibusdam sed.
-        description: One bounded page of changes between the repair's starting and candidate commits.
+        description: One bounded page of the changes a repair or cleanup check saved between its starting and candidate commits.
         example:
             candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            check_op_id: 5c3e764602bfb00e3fbbc0dc98b0ecab
             next_cursor: Quae sit commodi earum sit ut reprehenderit.
             text: Animi quibusdam sed.
         required:
             - candidate_commit
+            - check_op_id
             - text
     RepairExampleLocation:
         title: RepairExampleLocation
@@ -50033,6 +50054,7 @@ definitions:
                     story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                     story_state: failed
                 cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                diff_available: false
                 message: Harum aut nobis cumque expedita non.
                 state: preparing
                 worker_action: resume
@@ -68488,6 +68510,10 @@ definitions:
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             candidate:
                 $ref: '#/definitions/RepairCandidate'
+            diff_available:
+                type: boolean
+                description: Whether the candidate check has saved the complete diff for the owner to read. The check can still be running.
+                example: true
             message:
                 type: string
                 description: Current detail or recovery instruction when Highbay cannot continue.
@@ -68636,6 +68662,7 @@ definitions:
                     message: 6d7
                     op_id: eb778733c9c313465bd83e234d9cafb8
                     state: interrupted
+            diff_available: true
             message: Nemo delectus qui aliquid labore.
             reason:
                 type: dependency_floor
@@ -68661,6 +68688,7 @@ definitions:
             - state
             - worker_action
             - approval
+            - diff_available
             - reason
     TestRepairAssignment:
         title: TestRepairAssignment
@@ -75169,6 +75197,7 @@ definitions:
                         story_run_id: 9bcf92bcbbb5af5fecc2031dc4ee188e
                         story_state: failed
                     cleanup_id: 358c772fba4fc858d00f5adc045b9885
+                    diff_available: false
                     message: Harum aut nobis cumque expedita non.
                     state: preparing
                     worker_action: resume
@@ -75653,6 +75682,7 @@ definitions:
                         message: 6d7
                         op_id: eb778733c9c313465bd83e234d9cafb8
                         state: interrupted
+                diff_available: true
                 message: Nemo delectus qui aliquid labore.
                 reason:
                     type: dependency_floor

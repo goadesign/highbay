@@ -74,7 +74,8 @@ func (c *ControlPlane) DiscardTestRepair(
 	return c.testRepairResult(work, discarded), nil
 }
 
-// GetTestRepairDiff reads one bounded page, tied to the same repair and commit.
+// GetTestRepairDiff reads one bounded page with its repair, commit, and check
+// fixed until the read completes.
 func (c *ControlPlane) GetTestRepairDiff(
 	ctx context.Context, p *genhighbay.GetTestRepairDiffPayload,
 ) (*genhighbay.RepairDiffPage, error) {
@@ -82,17 +83,18 @@ func (c *ControlPlane) GetTestRepairDiff(
 		return nil, err
 	}
 	c.mu.RLock()
+	defer c.mu.RUnlock()
 	repair, found, err := c.cards.loadTestRepair()
-	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
 	}
-	if !found || repair.ID != p.RepairID || repair.Candidate == nil || repair.State == "discarded" {
+	opID := repair.diffOperation()
+	if !found || repair.ID != p.RepairID || opID == "" {
 		return nil, genhighbay.MakeNotFound(errors.New("this repair has no fix to show"))
 	}
 	commit := repair.Candidate.Commit
 	key := string(repair.ID) + "-" + string(commit)
-	return c.readRepositoryDiff(repair.Candidate.CandidateCheck.OpID, key, commit, p.Cursor)
+	return c.readRepositoryDiff(opID, key, commit, p.Cursor)
 }
 
 // readRepositoryDiff binds the offset to the check that captured the artifact.
@@ -122,7 +124,7 @@ func (c *ControlPlane) readRepositoryDiff(
 		return nil, fmt.Errorf("read the saved repair diff: %w", err)
 	}
 	body, consumed := outputText(raw, end == size)
-	result := &genhighbay.RepairDiffPage{CandidateCommit: commit, Text: body}
+	result := &genhighbay.RepairDiffPage{CandidateCommit: commit, CheckOpID: opID, Text: body}
 	if next := offset + int64(consumed); next < size {
 		result.NextCursor = new(encodeCursor(key, next))
 	}

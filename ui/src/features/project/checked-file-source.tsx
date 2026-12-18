@@ -11,7 +11,7 @@ interface CheckedFileSourceContentProps {
   versionLabel: string;
   disabled: boolean;
   onReopen: () => void;
-  onOpenSavedDiff: () => void;
+  onOpenSavedDiff: (() => void) | undefined;
 }
 
 // CheckedFileSourceContent preserves exact text and identifies the version even
@@ -48,7 +48,7 @@ export function CheckedFileSourceContent({ read, commit, versionLabel, disabled,
           <p>{omission === "too_large" ? "This version is too large to show here." : "Highbay can show regular text files here."}</p>
         )}
         {read.status === "unavailable" ? <p role="status">{read.message}</p> : null}
-        {unavailable ? (
+        {unavailable && onOpenSavedDiff !== undefined ? (
           <Button variant="secondary" disabled={disabled} onClick={onOpenSavedDiff}>Open saved diff</Button>
         ) : null}
       </div>

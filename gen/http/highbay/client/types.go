@@ -2415,6 +2415,9 @@ type StartLegacyCleanupResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the module check has saved the complete cleanup diff for the owner
+	// to read. The module and Story checks can still be running.
+	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
 	// Whether the owner can apply the exact checked cleanup.
 	Approval *LegacyCleanupApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 }
@@ -2434,6 +2437,9 @@ type ApproveLegacyCleanupResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the module check has saved the complete cleanup diff for the owner
+	// to read. The module and Story checks can still be running.
+	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
 	// Whether the owner can apply the exact checked cleanup.
 	Approval *LegacyCleanupApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 }
@@ -2453,6 +2459,9 @@ type DiscardLegacyCleanupResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the module check has saved the complete cleanup diff for the owner
+	// to read. The module and Story checks can still be running.
+	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
 	// Whether the owner can apply the exact checked cleanup.
 	Approval *LegacyCleanupApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 }
@@ -2462,6 +2471,9 @@ type DiscardLegacyCleanupResponseBody struct {
 type GetLegacyCleanupDiffResponseBody struct {
 	// Candidate these diff bytes describe.
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Operation that saved these diff bytes. A new check of the same commit has a
+	// different operation ID.
+	CheckOpID *string `form:"check_op_id,omitempty" json:"check_op_id,omitempty" xml:"check_op_id,omitempty"`
 	// Page of the diff from the starting commit.
 	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
 	// Cursor for the next page of the diff captured by this same check.
@@ -2533,6 +2545,9 @@ type StartTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the candidate check has saved the complete diff for the owner to
+	// read. The check can still be running.
+	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
 	// Whether the owner can approve the checked candidate now.
 	Approval *RepairApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 	// The starting evidence the server observed for the repair.
@@ -2557,6 +2572,9 @@ type ApproveTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the candidate check has saved the complete diff for the owner to
+	// read. The check can still be running.
+	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
 	// Whether the owner can approve the checked candidate now.
 	Approval *RepairApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 	// The starting evidence the server observed for the repair.
@@ -2581,6 +2599,9 @@ type DiscardTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the candidate check has saved the complete diff for the owner to
+	// read. The check can still be running.
+	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
 	// Whether the owner can approve the checked candidate now.
 	Approval *RepairApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 	// The starting evidence the server observed for the repair.
@@ -2592,6 +2613,9 @@ type DiscardTestRepairResponseBody struct {
 type GetTestRepairDiffResponseBody struct {
 	// Candidate these diff bytes describe.
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Operation that saved these diff bytes. A new check of the same commit has a
+	// different operation ID.
+	CheckOpID *string `form:"check_op_id,omitempty" json:"check_op_id,omitempty" xml:"check_op_id,omitempty"`
 	// Page of the diff from the starting commit.
 	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
 	// Cursor for the next page of the diff captured by this same check.
@@ -15755,6 +15779,9 @@ type TestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the candidate check has saved the complete diff for the owner to
+	// read. The check can still be running.
+	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
 	// Whether the owner can approve the checked candidate now.
 	Approval *RepairApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 	// The starting evidence the server observed for the repair.
@@ -15892,6 +15919,9 @@ type LegacyCleanupResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the module check has saved the complete cleanup diff for the owner
+	// to read. The module and Story checks can still be running.
+	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
 	// Whether the owner can apply the exact checked cleanup.
 	Approval *LegacyCleanupApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
 }
@@ -42050,11 +42080,12 @@ func NewSkipLegacyCleanupForbidden(body *SkipLegacyCleanupForbiddenResponseBody)
 // "start_legacy_cleanup" endpoint result from a HTTP "Accepted" response.
 func NewStartLegacyCleanupLegacyCleanupAccepted(body *StartLegacyCleanupResponseBody) *highbay.LegacyCleanup {
 	v := &highbay.LegacyCleanup{
-		CleanupID:    highbay.LegacyCleanupID(*body.CleanupID),
-		State:        highbay.LegacyCleanupState(*body.State),
-		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
-		WorkerAction: highbay.RepairWorkerAction(*body.WorkerAction),
-		Message:      body.Message,
+		CleanupID:     highbay.LegacyCleanupID(*body.CleanupID),
+		State:         highbay.LegacyCleanupState(*body.State),
+		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
+		WorkerAction:  highbay.RepairWorkerAction(*body.WorkerAction),
+		Message:       body.Message,
+		DiffAvailable: *body.DiffAvailable,
 	}
 	if body.Candidate != nil {
 		v.Candidate = unmarshalLegacyCleanupCandidateResponseBodyToHighbayLegacyCleanupCandidate(body.Candidate)
@@ -42147,11 +42178,12 @@ func NewStartLegacyCleanupForbidden(body *StartLegacyCleanupForbiddenResponseBod
 // "approve_legacy_cleanup" endpoint result from a HTTP "OK" response.
 func NewApproveLegacyCleanupLegacyCleanupOK(body *ApproveLegacyCleanupResponseBody) *highbay.LegacyCleanup {
 	v := &highbay.LegacyCleanup{
-		CleanupID:    highbay.LegacyCleanupID(*body.CleanupID),
-		State:        highbay.LegacyCleanupState(*body.State),
-		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
-		WorkerAction: highbay.RepairWorkerAction(*body.WorkerAction),
-		Message:      body.Message,
+		CleanupID:     highbay.LegacyCleanupID(*body.CleanupID),
+		State:         highbay.LegacyCleanupState(*body.State),
+		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
+		WorkerAction:  highbay.RepairWorkerAction(*body.WorkerAction),
+		Message:       body.Message,
+		DiffAvailable: *body.DiffAvailable,
 	}
 	if body.Candidate != nil {
 		v.Candidate = unmarshalLegacyCleanupCandidateResponseBodyToHighbayLegacyCleanupCandidate(body.Candidate)
@@ -42244,11 +42276,12 @@ func NewApproveLegacyCleanupForbidden(body *ApproveLegacyCleanupForbiddenRespons
 // "discard_legacy_cleanup" endpoint result from a HTTP "OK" response.
 func NewDiscardLegacyCleanupLegacyCleanupOK(body *DiscardLegacyCleanupResponseBody) *highbay.LegacyCleanup {
 	v := &highbay.LegacyCleanup{
-		CleanupID:    highbay.LegacyCleanupID(*body.CleanupID),
-		State:        highbay.LegacyCleanupState(*body.State),
-		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
-		WorkerAction: highbay.RepairWorkerAction(*body.WorkerAction),
-		Message:      body.Message,
+		CleanupID:     highbay.LegacyCleanupID(*body.CleanupID),
+		State:         highbay.LegacyCleanupState(*body.State),
+		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
+		WorkerAction:  highbay.RepairWorkerAction(*body.WorkerAction),
+		Message:       body.Message,
+		DiffAvailable: *body.DiffAvailable,
 	}
 	if body.Candidate != nil {
 		v.Candidate = unmarshalLegacyCleanupCandidateResponseBodyToHighbayLegacyCleanupCandidate(body.Candidate)
@@ -42327,6 +42360,7 @@ func NewDiscardLegacyCleanupForbidden(body *DiscardLegacyCleanupForbiddenRespons
 func NewGetLegacyCleanupDiffRepairDiffPageOK(body *GetLegacyCleanupDiffResponseBody) *highbay.RepairDiffPage {
 	v := &highbay.RepairDiffPage{
 		CandidateCommit: highbay.RepositoryCommit(*body.CandidateCommit),
+		CheckOpID:       *body.CheckOpID,
 		Text:            *body.Text,
 		NextCursor:      body.NextCursor,
 	}
@@ -42626,12 +42660,13 @@ func NewCheckLegacyCleanupForbidden(body *CheckLegacyCleanupForbiddenResponseBod
 // "start_test_repair" endpoint result from a HTTP "Accepted" response.
 func NewStartTestRepairTestRepairAccepted(body *StartTestRepairResponseBody) *highbay.TestRepair {
 	v := &highbay.TestRepair{
-		RepairID:     highbay.TestRepairID(*body.RepairID),
-		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
-		TargetBranch: *body.TargetBranch,
-		State:        highbay.TestRepairState(*body.State),
-		WorkerAction: highbay.RepairWorkerAction(*body.WorkerAction),
-		Message:      body.Message,
+		RepairID:      highbay.TestRepairID(*body.RepairID),
+		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
+		TargetBranch:  *body.TargetBranch,
+		State:         highbay.TestRepairState(*body.State),
+		WorkerAction:  highbay.RepairWorkerAction(*body.WorkerAction),
+		Message:       body.Message,
+		DiffAvailable: *body.DiffAvailable,
 	}
 	if body.Candidate != nil {
 		v.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(body.Candidate)
@@ -42759,12 +42794,13 @@ func NewStartTestRepairForbidden(body *StartTestRepairForbiddenResponseBody) *go
 // "approve_test_repair" endpoint result from a HTTP "OK" response.
 func NewApproveTestRepairTestRepairOK(body *ApproveTestRepairResponseBody) *highbay.TestRepair {
 	v := &highbay.TestRepair{
-		RepairID:     highbay.TestRepairID(*body.RepairID),
-		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
-		TargetBranch: *body.TargetBranch,
-		State:        highbay.TestRepairState(*body.State),
-		WorkerAction: highbay.RepairWorkerAction(*body.WorkerAction),
-		Message:      body.Message,
+		RepairID:      highbay.TestRepairID(*body.RepairID),
+		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
+		TargetBranch:  *body.TargetBranch,
+		State:         highbay.TestRepairState(*body.State),
+		WorkerAction:  highbay.RepairWorkerAction(*body.WorkerAction),
+		Message:       body.Message,
+		DiffAvailable: *body.DiffAvailable,
 	}
 	if body.Candidate != nil {
 		v.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(body.Candidate)
@@ -42892,12 +42928,13 @@ func NewApproveTestRepairForbidden(body *ApproveTestRepairForbiddenResponseBody)
 // "discard_test_repair" endpoint result from a HTTP "OK" response.
 func NewDiscardTestRepairTestRepairOK(body *DiscardTestRepairResponseBody) *highbay.TestRepair {
 	v := &highbay.TestRepair{
-		RepairID:     highbay.TestRepairID(*body.RepairID),
-		BaseCommit:   highbay.RepositoryCommit(*body.BaseCommit),
-		TargetBranch: *body.TargetBranch,
-		State:        highbay.TestRepairState(*body.State),
-		WorkerAction: highbay.RepairWorkerAction(*body.WorkerAction),
-		Message:      body.Message,
+		RepairID:      highbay.TestRepairID(*body.RepairID),
+		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
+		TargetBranch:  *body.TargetBranch,
+		State:         highbay.TestRepairState(*body.State),
+		WorkerAction:  highbay.RepairWorkerAction(*body.WorkerAction),
+		Message:       body.Message,
+		DiffAvailable: *body.DiffAvailable,
 	}
 	if body.Candidate != nil {
 		v.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(body.Candidate)
@@ -42996,6 +43033,7 @@ func NewDiscardTestRepairForbidden(body *DiscardTestRepairForbiddenResponseBody)
 func NewGetTestRepairDiffRepairDiffPageOK(body *GetTestRepairDiffResponseBody) *highbay.RepairDiffPage {
 	v := &highbay.RepairDiffPage{
 		CandidateCommit: highbay.RepositoryCommit(*body.CandidateCommit),
+		CheckOpID:       *body.CheckOpID,
 		Text:            *body.Text,
 		NextCursor:      body.NextCursor,
 	}
@@ -52057,6 +52095,9 @@ func ValidateStartLegacyCleanupResponseBody(body *StartLegacyCleanupResponseBody
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
+	if body.DiffAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diff_available", "body"))
+	}
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
 	}
@@ -52115,6 +52156,9 @@ func ValidateApproveLegacyCleanupResponseBody(body *ApproveLegacyCleanupResponse
 	}
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if body.DiffAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diff_available", "body"))
 	}
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
@@ -52175,6 +52219,9 @@ func ValidateDiscardLegacyCleanupResponseBody(body *DiscardLegacyCleanupResponse
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
+	if body.DiffAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diff_available", "body"))
+	}
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
 	}
@@ -52222,11 +52269,17 @@ func ValidateGetLegacyCleanupDiffResponseBody(body *GetLegacyCleanupDiffResponse
 	if body.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}
+	if body.CheckOpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check_op_id", "body"))
+	}
 	if body.Text == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
 	}
 	if body.CandidateCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckOpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.check_op_id", *body.CheckOpID, "^[0-9a-f]{32}$"))
 	}
 	return
 }
@@ -52367,6 +52420,9 @@ func ValidateStartTestRepairResponseBody(body *StartTestRepairResponseBody) (err
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
+	if body.DiffAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diff_available", "body"))
+	}
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
@@ -52455,6 +52511,9 @@ func ValidateApproveTestRepairResponseBody(body *ApproveTestRepairResponseBody) 
 	}
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if body.DiffAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diff_available", "body"))
 	}
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
@@ -52545,6 +52604,9 @@ func ValidateDiscardTestRepairResponseBody(body *DiscardTestRepairResponseBody) 
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
+	if body.DiffAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diff_available", "body"))
+	}
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
@@ -52619,11 +52681,17 @@ func ValidateGetTestRepairDiffResponseBody(body *GetTestRepairDiffResponseBody) 
 	if body.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}
+	if body.CheckOpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check_op_id", "body"))
+	}
 	if body.Text == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
 	}
 	if body.CandidateCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckOpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.check_op_id", *body.CheckOpID, "^[0-9a-f]{32}$"))
 	}
 	return
 }
@@ -79568,6 +79636,9 @@ func ValidateTestRepairResponseBody(body *TestRepairResponseBody) (err error) {
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
+	if body.DiffAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diff_available", "body"))
+	}
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
@@ -79656,6 +79727,9 @@ func validateTestRepairResponseBody(body *TestRepairResponseBody, path string) (
 	}
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", path))
+	}
+	if body.DiffAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diff_available", path))
 	}
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
@@ -80227,6 +80301,9 @@ func ValidateLegacyCleanupResponseBody(body *LegacyCleanupResponseBody) (err err
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
+	if body.DiffAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diff_available", "body"))
+	}
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
 	}
@@ -80285,6 +80362,9 @@ func validateLegacyCleanupResponseBody(body *LegacyCleanupResponseBody, path str
 	}
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", path))
+	}
+	if body.DiffAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diff_available", path))
 	}
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))

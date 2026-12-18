@@ -269,7 +269,9 @@ export function WorkspaceOverlays({
           onReopen={adoption.reopenCheckedReview}
           onOpenSource={() => void adoption.openRepairSource()}
           onBackToComparison={adoption.showRepairComparison}
-          onOpenSavedDiff={() => adoption.openRepairDiff(evidence.file.selected.repair_id)}
+          onOpenSavedDiff={adoption.canOpenCandidateDiff("repair", evidence.file.selected.repair_id, evidence.file.selected.candidate_commit)
+            ? () => adoption.openRepairDiff(evidence.file.selected.repair_id)
+            : undefined}
         />
       ) : null}
       {evidence?.kind === "repository_file" ? (
@@ -287,20 +289,15 @@ export function WorkspaceOverlays({
           returnTo="cleanup review" onClose={adoption.closeEvidence}>
           <CheckedFileSourceContent read={evidence.source} commit={evidence.baseCommit}
             versionLabel="Migration version before deletion" disabled={disabled} onReopen={adoption.reopenCheckedReview}
-            onOpenSavedDiff={() => adoption.openCleanupDiff(evidence.selected.cleanup_id)} />
+            onOpenSavedDiff={adoption.canOpenCandidateDiff("cleanup", evidence.selected.cleanup_id, evidence.selected.candidate_commit)
+              ? () => adoption.openCleanupDiff(evidence.selected.cleanup_id)
+              : undefined} />
         </DetailPane>
       ) : null}
       <RepairDiffDialog
         diff={adoption.state.diff}
-        latestCandidateCommit={
-          adoption.state.diff.kind === "cleanup"
-            ? workspace.migration?.cleanup?.cleanup_id === adoption.state.diff.subjectID
-              ? workspace.migration?.cleanup?.candidate?.commit
-              : undefined
-            : workspace.test_repair?.repair_id === adoption.state.diff.subjectID
-              ? workspace.test_repair?.candidate?.commit
-              : undefined
-        }
+        canReload={adoption.state.diff.staleCandidate && adoption.state.diff.subjectID !== null &&
+          adoption.canOpenCandidateDiff(adoption.state.diff.kind, adoption.state.diff.subjectID)}
         disabled={disabled}
         onClose={adoption.closeRepairDiff}
         onLoadMore={adoption.loadMoreRepairDiff}
