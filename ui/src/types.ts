@@ -888,6 +888,7 @@ export interface RepairDesignCheck {
 export interface RepairDiffPage {
   candidate_commit: string;
   check_op_id: string;
+  file_headings: "exact" | "unproven";
   module_directory: string;
   next_cursor?: string;
   text: string;
@@ -8940,6 +8941,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "candidate_commit",
       "check_op_id",
       "module_directory",
+      "file_headings",
       "text"
     ],
     "properties": {
@@ -8948,6 +8950,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "check_op_id": {
         "type": "string"
+      },
+      "file_headings": {
+        "type": "string",
+        "enum": [
+          "exact",
+          "unproven"
+        ]
       },
       "module_directory": {
         "type": "string"

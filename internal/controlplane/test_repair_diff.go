@@ -14,8 +14,16 @@ import (
 	"github.com/goadesign/highbay/internal/gitread"
 )
 
-// testRepairDiffFile survives cleanup with the candidate check's output.
-const testRepairDiffFile = "repair.diff"
+// Saved diffs survive cleanup with the candidate check's output. The file
+// name is the capture's proof of format: only captureRepositoryDiff writes
+// repositoryDiffFile, in the format it states.
+const (
+	repositoryDiffFile = "changes.diff"
+	// unprovenDiffFile is a diff an earlier build saved with the repository's
+	// diff settings. Remove its read in the release after the first release
+	// that writes repositoryDiffFile, whose projects hold no other diff.
+	unprovenDiffFile = "repair.diff"
+)
 
 // diffOperation identifies the only patch that can be shown for this repair.
 func (repair testRepairRecord) diffOperation() string {
@@ -35,15 +43,20 @@ func (cleanup legacyCleanupRecord) diffOperation() string {
 
 // captureRepositoryDiff publishes a complete bounded artifact only after Git
 // finishes. An oversized or incomplete diff cannot authorize approval.
+// The options fix the format the owner's view reads, whatever the
+// repository's diff settings: every file, a submodule included, starts with
+// its own "diff --git a/<path> b/<path>" line naming it from the repository
+// root, and a name with bytes outside printable ASCII is always quoted.
 func captureRepositoryDiff(ctx context.Context, repo, base, commit, evidenceDir string) error {
-	path := filepath.Join(evidenceDir, testRepairDiffFile)
+	path := filepath.Join(evidenceDir, repositoryDiffFile)
 	staging := path + ".tmp"
 	file, err := os.OpenFile(staging, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("create repair diff evidence: %w", err)
 	}
-	cmd := gitread.Command(ctx, repo, "diff", "--no-ext-diff", "--no-textconv", "--no-color",
-		"--no-renames", "--ignore-submodules=none", base, commit, "--")
+	cmd := gitread.Command(ctx, repo, "-c", "core.quotePath=true", "diff", "--no-ext-diff", "--no-textconv",
+		"--no-color", "--no-renames", "--ignore-submodules=none", "--submodule=short",
+		"--src-prefix=a/", "--dst-prefix=b/", base, commit, "--")
 	capture := &capWriter{f: file, limit: maxCheckLogBytes}
 	stderr := &cappedBuffer{limit: gitReadMaxStderr}
 	cmd.Stdout, cmd.Stderr = capture, stderr
@@ -65,7 +78,8 @@ func captureRepositoryDiff(ctx context.Context, repo, base, commit, evidenceDir 
 // openTestRepairDiff opens only the artifact for the saved candidate check.
 // Pending, failed, or removed evidence produces an explicit unavailable result.
 func (c *ControlPlane) openTestRepairDiff(repair testRepairRecord) (*os.File, int64, error) {
-	return c.openRepositoryDiff(repair.Candidate.CandidateCheck.OpID)
+	file, size, _, err := c.openRepositoryDiff(repair.Candidate.CandidateCheck.OpID)
+	return file, size, err
 }
 
 // repositoryDiffAvailable reports whether the owner can open this check's
@@ -74,26 +88,33 @@ func (c *ControlPlane) repositoryDiffAvailable(opID string) bool {
 	if opID == "" {
 		return false
 	}
-	diff, _, err := c.openRepositoryDiff(opID)
+	diff, _, _, err := c.openRepositoryDiff(opID)
 	return err == nil && diff.Close() == nil
 }
 
-// openRepositoryDiff opens a completed diff from its check evidence directory.
-func (c *ControlPlane) openRepositoryDiff(opID string) (*os.File, int64, error) {
-	path := filepath.Join(c.checkWorkDir, opID, testRepairDiffFile)
-	file, err := os.Open(path)
+// openRepositoryDiff opens a completed diff from its check evidence directory
+// and reports whether its file lines name files exactly: "exact" for a diff
+// in the fixed format, "unproven" for one an earlier build saved.
+func (c *ControlPlane) openRepositoryDiff(opID string) (*os.File, int64, string, error) {
+	dir := filepath.Join(c.checkWorkDir, opID)
+	headings := "exact"
+	file, err := os.Open(filepath.Join(dir, repositoryDiffFile))
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, 0, genhighbay.MakeUnavailable(errors.New("the complete diff for this check is unavailable"))
+		headings = "unproven"
+		file, err = os.Open(filepath.Join(dir, unprovenDiffFile))
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, 0, "", genhighbay.MakeUnavailable(errors.New("the complete diff for this check is unavailable"))
 	}
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 	info, err := file.Stat()
 	if err != nil {
-		return nil, 0, errors.Join(err, file.Close())
+		return nil, 0, "", errors.Join(err, file.Close())
 	}
 	if !info.Mode().IsRegular() || info.Size() == 0 || info.Size() > maxCheckLogBytes {
-		return nil, 0, errors.Join(genhighbay.MakeUnavailable(errors.New("the saved repair diff is incomplete; check the candidate again")), file.Close())
+		return nil, 0, "", errors.Join(genhighbay.MakeUnavailable(errors.New("the saved repair diff is incomplete; check the candidate again")), file.Close())
 	}
-	return file, info.Size(), nil
+	return file, info.Size(), headings, nil
 }

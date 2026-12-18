@@ -107178,6 +107178,7 @@ required: [
 "candidate_commit",
 "check_op_id",
 "module_directory",
+"file_headings",
 "text"
 ],
 properties: {
@@ -107186,6 +107187,13 @@ type: "string"
 },
 check_op_id: {
 type: "string"
+},
+file_headings: {
+type: "string",
+enum: [
+"exact",
+"unproven"
+]
 },
 module_directory: {
 type: "string"
@@ -117357,7 +117365,7 @@ kind: "repair",
 subjectID: null,
 candidateCommit: null,
 checkOpID: null,
-moduleDirectory: null,
+fileNames: null,
 files: [],
 source: null,
 loading: !1,
@@ -117700,7 +117708,7 @@ kind,
 subjectID,
 candidateCommit: current.commit,
 checkOpID: current.checkOpID,
-moduleDirectory: append ? state.diff.moduleDirectory : null,
+fileNames: append ? state.diff.fileNames : null,
 files: current.files,
 source: null,
 loading: !0,
@@ -117727,7 +117735,7 @@ return;
 }
 state.diff = {
 ...state.diff,
-moduleDirectory: result.result.module_directory,
+fileNames: { moduleDirectory: result.result.module_directory, headings: result.result.file_headings },
 loading: !1,
 text: append ? state.diff.text + result.result.text : result.result.text,
 nextCursor: result.result.next_cursor
@@ -121583,15 +121591,15 @@ return matches;
 
 var import_react37 = __toESM(require_react());
 var import_jsx_runtime61 = __toESM(require_jsx_runtime()), fileHeader = "diff --git ", ordinaryIndexHeader = /^index [0-9a-f]{4,64}\.\.[0-9a-f]{4,64}(?: 100644)?$/;
-function SavedPatch({ title, text, complete, moduleDirectory, files, onOpenFile }) {
-let id = (0, import_react37.useId)(), [view, setView] = (0, import_react37.useState)("files"), raw = view === "raw" ? patchLines(text) : void 0;
+function SavedPatch({ title, text, complete, fileNames, files, onOpenFile }) {
+let id = (0, import_react37.useId)(), [view, setView] = (0, import_react37.useState)("files"), raw = view === "raw" ? patchLines(text) : void 0, loaded = complete ? text : text.slice(0, text.lastIndexOf("\n") + 1);
 return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "saved-patch", children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(PillSwitch, { label: "Show the changes", options: [
 { key: "files", label: "Files", selected: view === "files", onSelect: () => setView("files") },
 { key: "raw", label: "Raw", selected: view === "raw", onSelect: () => setView("raw") }
 ] }),
-raw !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(SourceCode, { label: title, lines: raw.lines, finalNewline: raw.finalNewline }) : patchFiles(complete ? text : text.slice(0, text.lastIndexOf("\n") + 1)).map((file2, index2) => {
-let modulePath = file2.path === void 0 ? void 0 : moduleFilePath(file2.path, moduleDirectory), openable = modulePath !== void 0 && files.has(modulePath) ? modulePath : void 0, name = file2.path === void 0 ? file2.header : displayFilePath(modulePath ?? file2.path);
+raw !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(SourceCode, { label: title, lines: raw.lines, finalNewline: raw.finalNewline }) : patchFiles(loaded, fileNames.headings === "exact").map((file2, index2) => {
+let modulePath = file2.path === void 0 ? void 0 : moduleFilePath(file2.path, fileNames.moduleDirectory), openable = modulePath !== void 0 && files.has(modulePath) ? modulePath : void 0, name = file2.path === void 0 ? file2.header : displayFilePath(modulePath ?? file2.path);
 return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("section", { className: "saved-patch-file", "aria-labelledby": name === void 0 ? void 0 : "".concat(id, "-").concat(index2), children: [
 name === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h3", { id: "".concat(id, "-").concat(index2), className: "saved-patch-path", children: openable === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("code", { children: name }) : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(LinkButton, { variant: "text", "data-patch-file": openable, onClick: () => onOpenFile(openable), children: /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("code", { children: name }) }) }),
 file2.lines.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(SourceCode, { label: name ?? title, lines: file2.lines, finalNewline: file2.finalNewline })
@@ -121599,11 +121607,11 @@ file2.lines.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
 })
 ] });
 }
-function patchFiles(text) {
+function patchFiles(text, exact) {
 let { lines, finalNewline } = patchLines(text), files = [], preamble;
 for (let line of lines) {
 if (line.kind === "header" && line.text.startsWith(fileHeader)) {
-preamble = patchFileHeading(line.text.slice(fileHeader.length)), files.push({ header: line.text, path: preamble?.name, lines: [], finalNewline: !0 });
+preamble = exact ? patchFileHeading(line.text.slice(fileHeader.length)) : void 0, files.push({ header: line.text, path: preamble?.name, lines: [], finalNewline: !0 });
 continue;
 }
 (line.kind !== "header" || line.text === "GIT binary patch") && (preamble = void 0), !(preamble !== void 0 && redundantFileHeader(line.text, preamble)) && (files.length === 0 && files.push({ header: void 0, path: void 0, lines: [], finalNewline: !0 }), files[files.length - 1].lines.push(line));
@@ -121615,27 +121623,21 @@ let marker = text.endsWith("	") ? text.slice(0, -1) : text;
 return ordinaryIndexHeader.test(text) || heading.before !== "/dev/null" && marker === "--- " + heading.before || heading.after !== "/dev/null" && marker === "+++ " + heading.after;
 }
 function patchFileHeading(sides2) {
-let pairs = [];
+let left, right, before, after;
 if (sides2.startsWith('"')) {
-let left = unquoteGitPath(sides2);
-if (left === void 0 || sides2[left.end] !== " ") return;
-let after = sides2.slice(left.end + 1), right = unquoteGitPath(after);
-if (right === void 0 || right.end !== after.length) return;
-pairs.push({ left: left.path, right: right.path, before: sides2.slice(0, left.end), after });
-} else
-for (let at4 = sides2.indexOf(" "); at4 >= 0; at4 = sides2.indexOf(" ", at4 + 1)) {
-let before = sides2.slice(0, at4), after = sides2.slice(at4 + 1);
-pairs.push({ left: before, right: after, before, after });
+let quotedLeft = unquoteGitPath(sides2);
+if (quotedLeft === void 0 || sides2[quotedLeft.end] !== " ") return;
+before = sides2.slice(0, quotedLeft.end), after = sides2.slice(quotedLeft.end + 1);
+let quotedRight = after.startsWith('"') ? unquoteGitPath(after) : void 0;
+if (quotedRight === void 0 || quotedRight.end !== after.length) return;
+left = quotedLeft.path, right = quotedRight.path;
+} else {
+let middle = (sides2.length - 1) / 2;
+if (!Number.isInteger(middle) || sides2[middle] !== " ") return;
+left = before = sides2.slice(0, middle), right = after = sides2.slice(middle + 1);
 }
-let prefixed = /^[a-z]\//, found = /* @__PURE__ */ new Map();
-for (let { left, right, before, after } of pairs) {
-if (prefixed.test(left) && prefixed.test(right) && left.length > 2 && left.slice(2) === right.slice(2)) {
 let name = left.slice(2);
-found.set(name, { name, before, after });
-}
-left !== "" && left === right && found.set(left, { name: left, before, after });
-}
-return found.size === 1 ? found.values().next().value : void 0;
+return left.startsWith("a/") && right === "b/" + name && name !== "" ? { name, before, after } : void 0;
 }
 function unquoteGitPath(text) {
 let escapes = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, "\\": 92 }, bytes = [], encoder = new TextEncoder();
@@ -122005,13 +122007,13 @@ stale ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Alert, { variant: "warning
 canReload ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: onReload, children: "Reload current diff" }) : null
 ] }) }) : null,
 diff.error !== null && !stale ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "workspace-error", role: "alert", children: diff.error }) : null,
-stale ? null : diff.loading && diff.text === "" ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { role: "status", children: "Loading the changes\u2026" }) : diff.text !== "" && diff.moduleDirectory !== null ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("div", { ref: patchRef, hidden: diff.source !== null, children: /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
+stale ? null : diff.loading && diff.text === "" ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { role: "status", children: "Loading the changes\u2026" }) : diff.text !== "" && diff.fileNames !== null ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("div", { ref: patchRef, hidden: diff.source !== null, children: /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
 SavedPatch,
 {
 title,
 text: diff.text,
 complete: diff.nextCursor === void 0,
-moduleDirectory: diff.moduleDirectory,
+fileNames: diff.fileNames,
 files,
 onOpenFile: openFile
 },

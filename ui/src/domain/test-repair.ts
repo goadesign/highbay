@@ -1,6 +1,6 @@
 // Pure presentation helpers for isolated baseline test repairs in Discover.
 import type {
-  CheckedFileSource, GetTestRepairFileRequest, RepairCandidate, RepairCheck, RepairFileChange,
+  CheckedFileSource, GetTestRepairFileRequest, RepairCandidate, RepairCheck, RepairDiffPage, RepairFileChange,
   RepairFileComparison, TestRepair, WorkspaceAdoption,
 } from "../types";
 import { shortCommit, type AdoptionBadgeVariant } from "./adoption";
@@ -11,9 +11,10 @@ export interface RepairDiffState {
   subjectID: string | null;
   candidateCommit: string | null;
   checkOpID: string | null;
-  // moduleDirectory is the checked module's folder from the loaded pages, or
+  // fileNames says how the loaded pages name files: the checked module's
+  // folder, and whether each "diff --git" line names its file exactly. It is
   // null before the first page arrives.
-  moduleDirectory: string | null;
+  fileNames: { moduleDirectory: string; headings: RepairDiffPage["file_headings"] } | null;
   // files are the candidate's saved files the owner can open from the patch.
   files: readonly ReviewedFile[];
   // source is the file open in place of the patch, read at the patch's commit.

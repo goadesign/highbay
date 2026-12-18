@@ -2476,11 +2476,20 @@ type GetLegacyCleanupDiffResponseBody struct {
 	// Operation that saved these diff bytes. A new check of the same commit has a
 	// different operation ID.
 	CheckOpID *string `form:"check_op_id,omitempty" json:"check_op_id,omitempty" xml:"check_op_id,omitempty"`
-	// Folder of the checked Go module relative to the repository root. A dot names
-	// the root. The diff names files relative to the repository root; the review's
-	// file lists and file reads name them relative to this folder.
+	// Folder of the checked Go module relative to the repository root, named
+	// exactly as Git names it. A dot names the root. The diff names files relative
+	// to the repository root; the review's file lists and file reads name them
+	// relative to this folder.
 	ModuleDirectory *string `form:"module_directory,omitempty" json:"module_directory,omitempty" xml:"module_directory,omitempty"`
-	// Page of the diff from the starting commit.
+	// Whether each file's "diff --git" line names its file exactly. exact: Highbay
+	// saved this diff in its fixed format, in which every file, a submodule
+	// included, starts with its own "diff --git a/<path> b/<path>" line naming it
+	// from the repository root, whatever the repository's diff settings. unproven:
+	// an earlier Highbay build saved this diff with the repository's diff
+	// settings, which can change the prefixes or summarize a submodule without
+	// that line, so a file line only shows the text Git wrote.
+	FileHeadings *string `form:"file_headings,omitempty" json:"file_headings,omitempty" xml:"file_headings,omitempty"`
+	// Page of the diff from the starting commit, exactly as saved.
 	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
 	// Cursor for the next page of the diff captured by this same check.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
@@ -2622,11 +2631,20 @@ type GetTestRepairDiffResponseBody struct {
 	// Operation that saved these diff bytes. A new check of the same commit has a
 	// different operation ID.
 	CheckOpID *string `form:"check_op_id,omitempty" json:"check_op_id,omitempty" xml:"check_op_id,omitempty"`
-	// Folder of the checked Go module relative to the repository root. A dot names
-	// the root. The diff names files relative to the repository root; the review's
-	// file lists and file reads name them relative to this folder.
+	// Folder of the checked Go module relative to the repository root, named
+	// exactly as Git names it. A dot names the root. The diff names files relative
+	// to the repository root; the review's file lists and file reads name them
+	// relative to this folder.
 	ModuleDirectory *string `form:"module_directory,omitempty" json:"module_directory,omitempty" xml:"module_directory,omitempty"`
-	// Page of the diff from the starting commit.
+	// Whether each file's "diff --git" line names its file exactly. exact: Highbay
+	// saved this diff in its fixed format, in which every file, a submodule
+	// included, starts with its own "diff --git a/<path> b/<path>" line naming it
+	// from the repository root, whatever the repository's diff settings. unproven:
+	// an earlier Highbay build saved this diff with the repository's diff
+	// settings, which can change the prefixes or summarize a submodule without
+	// that line, so a file line only shows the text Git wrote.
+	FileHeadings *string `form:"file_headings,omitempty" json:"file_headings,omitempty" xml:"file_headings,omitempty"`
+	// Page of the diff from the starting commit, exactly as saved.
 	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
 	// Cursor for the next page of the diff captured by this same check.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
@@ -42350,6 +42368,7 @@ func NewGetLegacyCleanupDiffRepairDiffPageOK(body *GetLegacyCleanupDiffResponseB
 		CandidateCommit: highbay.RepositoryCommit(*body.CandidateCommit),
 		CheckOpID:       *body.CheckOpID,
 		ModuleDirectory: *body.ModuleDirectory,
+		FileHeadings:    *body.FileHeadings,
 		Text:            *body.Text,
 		NextCursor:      body.NextCursor,
 	}
@@ -43024,6 +43043,7 @@ func NewGetTestRepairDiffRepairDiffPageOK(body *GetTestRepairDiffResponseBody) *
 		CandidateCommit: highbay.RepositoryCommit(*body.CandidateCommit),
 		CheckOpID:       *body.CheckOpID,
 		ModuleDirectory: *body.ModuleDirectory,
+		FileHeadings:    *body.FileHeadings,
 		Text:            *body.Text,
 		NextCursor:      body.NextCursor,
 	}
@@ -52294,6 +52314,9 @@ func ValidateGetLegacyCleanupDiffResponseBody(body *GetLegacyCleanupDiffResponse
 	if body.ModuleDirectory == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("module_directory", "body"))
 	}
+	if body.FileHeadings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file_headings", "body"))
+	}
 	if body.Text == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
 	}
@@ -52306,6 +52329,11 @@ func ValidateGetLegacyCleanupDiffResponseBody(body *GetLegacyCleanupDiffResponse
 	if body.ModuleDirectory != nil {
 		if utf8.RuneCountInString(*body.ModuleDirectory) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.module_directory", *body.ModuleDirectory, utf8.RuneCountInString(*body.ModuleDirectory), 1, true))
+		}
+	}
+	if body.FileHeadings != nil {
+		if !(*body.FileHeadings == "exact" || *body.FileHeadings == "unproven") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.file_headings", *body.FileHeadings, []any{"exact", "unproven"}))
 		}
 	}
 	return
@@ -52714,6 +52742,9 @@ func ValidateGetTestRepairDiffResponseBody(body *GetTestRepairDiffResponseBody) 
 	if body.ModuleDirectory == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("module_directory", "body"))
 	}
+	if body.FileHeadings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file_headings", "body"))
+	}
 	if body.Text == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
 	}
@@ -52726,6 +52757,11 @@ func ValidateGetTestRepairDiffResponseBody(body *GetTestRepairDiffResponseBody) 
 	if body.ModuleDirectory != nil {
 		if utf8.RuneCountInString(*body.ModuleDirectory) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.module_directory", *body.ModuleDirectory, utf8.RuneCountInString(*body.ModuleDirectory), 1, true))
+		}
+	}
+	if body.FileHeadings != nil {
+		if !(*body.FileHeadings == "exact" || *body.FileHeadings == "unproven") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.file_headings", *body.FileHeadings, []any{"exact", "unproven"}))
 		}
 	}
 	return
