@@ -94,29 +94,29 @@ const phaseBuildTools = "resolving pinned protobuf tools"
 // GenerationDiagnosticSummary when a caller should receive only the phase and
 // known remedies, because program output can contain anything the user can read.
 func GenerationDiagnostic(err error) string {
-	message := generationDiagnosticPhase(err)
-	var validation *snapshotValidationError
-	if errors.As(err, &validation) {
-		message += "\n" + validation.Error()
-	}
-	message += generationDiagnosticRemedies(err)
-	var output *commandOutputError
-	if errors.As(err, &output) && output.output != "" {
-		message += "\nOutput:\n" + output.paths.forCaller(output.output)
-	}
-	return message
+	phase := designDiagnosticPhase(err, "starting the design compiler")
+	return "Code generation failed while " + phase + "." + designDiagnosticDetails(err, phase)
+}
+
+// EvaluationDiagnostic gives the failed action and any details safe for the
+// author of the evaluated draft. An error before a compiler phase is known
+// identifies the evaluation without claiming that the compiler failed to start.
+func EvaluationDiagnostic(err error) (action, details string) {
+	action = designDiagnosticPhase(err, "evaluating the design")
+	return action, designDiagnosticDetails(err, action)
 }
 
 // GenerationDiagnosticSummary reports the failed phase and known remedies
 // without command output or values quoted from a rejected module input.
 // The phase alone does not say whether source, storage, or setup caused it.
 func GenerationDiagnosticSummary(err error) string {
-	message := generationDiagnosticPhase(err)
+	phase := designDiagnosticPhase(err, "starting the design compiler")
+	message := "Code generation failed while " + phase + "."
 	var validation *snapshotValidationError
 	if errors.As(err, &validation) {
 		message += "\nCheck the committed module manifests and design files."
 	}
-	return message + generationDiagnosticRemedies(err)
+	return message + designDiagnosticRemedies(err, phase)
 }
 
 // FailedOnModule reports whether err, from Evaluate or Generate, ended in a
@@ -183,25 +183,38 @@ func (e *commandOutputError) Error() string { return fmt.Sprintf("%s (%s)", e.er
 // Unwrap preserves the command's actual failure without inferring its cause.
 func (e *commandOutputError) Unwrap() error { return e.err }
 
-// generationDiagnosticPhase names the evaluator's operation and its pinned
-// tool remedy when it could not resolve protobuf tools.
-func generationDiagnosticPhase(err error) string {
-	phase := "starting the design compiler"
+// designDiagnosticPhase names the action known by the evaluator or its caller.
+func designDiagnosticPhase(err error, action string) string {
 	var operation *phaseError
 	if errors.As(err, &operation) {
-		phase = operation.phase
+		return operation.phase
 	}
-	message := "Code generation failed while " + phase + "."
-	if phase == phaseBuildTools {
-		message += "\nRun highbay up -protobuf -yes, then generate the module again."
+	return action
+}
+
+// designDiagnosticDetails adds available design output and known remedies.
+// Module-loading output can contain credentials, so it stays out of this text.
+func designDiagnosticDetails(err error, phase string) string {
+	message := ""
+	var validation *snapshotValidationError
+	if errors.As(err, &validation) {
+		message += "\n" + validation.Error()
+	}
+	message += designDiagnosticRemedies(err, phase)
+	var output *commandOutputError
+	if errors.As(err, &output) && output.output != "" {
+		message += "\nOutput:\n" + output.paths.forCaller(output.output)
 	}
 	return message
 }
 
-// generationDiagnosticRemedies adds only dependency fixes established by the
-// module and version checks, never the dependency command's own output.
-func generationDiagnosticRemedies(err error) string {
+// designDiagnosticRemedies reports fixes established by the pinned toolchain
+// check or the module and version checks.
+func designDiagnosticRemedies(err error, phase string) string {
 	message := ""
+	if phase == phaseBuildTools {
+		message = "\nRun highbay up -protobuf -yes, then generate the module again."
+	}
 	var story *storyRequirementError
 	if errors.As(err, &story) {
 		message += "\nThe design imports the Story language, but its module's go.mod does not require it. " +

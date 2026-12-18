@@ -133,6 +133,10 @@ const (
 	storyRefreshStateSucceeded = "succeeded"
 	// storyRefreshStateFailed reports that Story evaluation failed or timed out.
 	storyRefreshStateFailed = "failed"
+
+	// storyRefreshEvaluating marks the action whose compiler may report a
+	// more specific failed phase.
+	storyRefreshEvaluating = "evaluating the design"
 	// defaultStoryRefreshTimeout bounds one Story refresh operation in the
 	// control plane, sized for a cold module download and compilation.
 	defaultStoryRefreshTimeout = 5 * time.Minute
@@ -339,30 +343,31 @@ func (c *ControlPlane) runStoryRefresh(
 	var repo, prefix string
 	var sysEval *designeval.SystemEvaluation
 	var err error
+	action := "opening the project commit"
 	commit := op.madeFrom.projectCommit()
 	if commit != "" {
 		repo, prefix, _, err = currentProjectCommit(spanCtx, key.workspaceDir)
 	}
 	if err == nil {
+		action = storyRefreshEvaluating
 		sysEval, err = c.evaluateSystemAt(spanCtx, repo, prefix, commit, op.prepared.commit, authored, manifests)
 	}
 	var importDiagnostic string
 	if err == nil && sysEval.Outcome != designeval.OutcomeFailed && sysEval.ModelJSON != "" &&
 		len(sysEval.ServicePackages) > 0 {
+		action = "resolving service locations"
 		err = c.resolveProposalServices(spanCtx, repo, prefix, commit, sysEval)
 		// A missing placement already blocks Agreement. Wait until all service
 		// roots are known before deciding whether a package is outside them.
 		if err == nil && commit != "" && len(sysEval.ServiceLocations) == len(sysEval.ServicePackages) {
+			action = "checking service design imports"
 			importDiagnostic, err = c.designImportDiagnostic(spanCtx, repo, prefix, commit,
 				authored, manifests["go.mod"], sysEval.ServiceLocations)
-			if err != nil {
-				span.RecordError(err)
-				span.SetStatus(codes.Error, "check service design imports")
-			}
 		}
 	}
 	prepared := op.prepared
 	if err == nil && importDiagnostic == "" && sysEval.Outcome != designeval.OutcomeFailed {
+		action = "resolving the test module"
 		prepared, err = c.resolveDraftSuiteAt(spanCtx, repo, prefix, commit, prepared, authored, manifests)
 	}
 	durationMS := time.Since(started).Milliseconds()
@@ -385,6 +390,16 @@ func (c *ControlPlane) runStoryRefresh(
 	if err == nil && evalCtx.Err() != nil {
 		err = context.Cause(evalCtx)
 		timedOut = timedOut || errors.Is(err, context.DeadlineExceeded)
+		if importDiagnostic == "" {
+			action = "finishing the refresh"
+		}
+	}
+	if err != nil {
+		// Use bounded exception text. Go and Git errors can include host
+		// configuration and paths that an operation span may export.
+		span.RecordError(errors.New("Story refresh failed while "+action),
+			trace.WithAttributes(attribute.String("highbay.refresh.error_type", fmt.Sprintf("%T", err))))
+		span.SetStatus(codes.Error, action)
 	}
 	op.cancel = nil
 	op.systemEval = sysEval
@@ -394,11 +409,11 @@ func (c *ControlPlane) runStoryRefresh(
 		op.stories = nil
 		switch {
 		case timedOut && importDiagnostic != "":
-			op.diagnostic = fmt.Sprintf("Story refresh timed out after %s while checking service design imports. Call refresh_story again.", timeout)
+			op.diagnostic = storyRefreshDiagnostic(err, action, timeout, true)
 		case importDiagnostic != "":
 			op.diagnostic = importDiagnostic
 		case err != nil:
-			op.diagnostic = storyRefreshDiagnostic(err, timeout, timedOut)
+			op.diagnostic = storyRefreshDiagnostic(err, action, timeout, timedOut)
 		default:
 			op.diagnostic = firstSystemDiagnosticMessage(sysEval)
 		}
@@ -835,20 +850,25 @@ func (c *ControlPlane) readStoryRefreshResult(
 	return result, nil
 }
 
-// storyRefreshDiagnostic formats a caller-safe diagnostic from err with private
-// filesystem paths replaced and operator proxy credentials withheld.
-func storyRefreshDiagnostic(err error, timeout time.Duration, timedOut bool) string {
-	diag := designeval.GenerationDiagnostic(err)
+// storyRefreshDiagnostic names the action that failed. The evaluator supplies
+// details about the design and known compiler phases when it could start work.
+func storyRefreshDiagnostic(err error, action string, timeout time.Duration, timedOut bool) string {
+	message := "Story refresh failed"
+	var details string
+	if action == storyRefreshEvaluating {
+		message = "Story evaluation failed"
+		action, details = designeval.EvaluationDiagnostic(err)
+	}
 	if timedOut {
-		if rest, ok := strings.CutPrefix(diag, "Code generation failed while "); ok {
-			return fmt.Sprintf("Story refresh timed out after %s while %s", timeout, rest)
+		message = fmt.Sprintf("Story refresh timed out after %s", timeout)
+	}
+	if details == "" {
+		details = " Call refresh_story again after resolving the problem."
+		if timedOut {
+			details = " Call refresh_story again."
 		}
-		return fmt.Sprintf("Story refresh timed out after %s.", timeout)
 	}
-	if rest, ok := strings.CutPrefix(diag, "Code generation failed while "); ok {
-		return "Story evaluation failed while " + rest
-	}
-	return diag
+	return message + " while " + action + "." + details
 }
 
 // newStoryRefreshOpID returns a 32-character lowercase hex identifier.

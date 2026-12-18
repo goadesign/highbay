@@ -16,9 +16,13 @@ import (
 	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	genmcpadapter "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
 // TestStoryRefreshChecksCommittedServiceImports follows the Architect from
@@ -77,6 +81,51 @@ func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 	retried := mustRefreshStory(t, cp, guide)
 	assert.NotEqual(t, *failed.OpID, *retried.OpID)
 	assert.Len(t, retried.ServicePlacements, 2)
+}
+
+// TestStoryRefreshNamesServicePlacementFailure refreshes a valid system
+// design with an invalid committed service inventory. The caller and the
+// trace see which action failed without receiving the rejected inventory field.
+func TestStoryRefreshNamesServicePlacementFailure(t *testing.T) {
+	t.Parallel()
+	const invalidField = "invalid_inventory_field"
+	repo := realTempDir(t)
+	files := studioTwoServiceModule(t)
+	files[importguard.InventoryPath] = `{"alpha":{"` + invalidField + `":true}}`
+	writeWorkspaceFiles(t, repo, files)
+	require.NoError(t, initCommittedFixtureGit(repo))
+
+	recorder := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+	cp := newControlPlane(t, Options{WorkspaceDir: repo, TracerProvider: provider})
+	guide := asCaller(studioOwner, CallerGuide)
+	started, err := cp.RefreshStory(guide)
+	require.NoError(t, err)
+	cp.work.wait(storyRefreshWork)
+	failed, err := cp.GetStoryRefresh(guide)
+	require.NoError(t, err)
+	assert.Equal(t, started.OpID, failed.OpID)
+	assert.Equal(t, storyRefreshStateFailed, failed.State)
+	require.NotNil(t, failed.Diagnostic)
+	assert.Contains(t, *failed.Diagnostic, "Story refresh failed while resolving service locations.")
+	assert.NotContains(t, *failed.Diagnostic, invalidField)
+
+	var refreshSpan sdktrace.ReadOnlySpan
+	for _, span := range recorder.Ended() {
+		if span.Name() == "highbay.controlplane.run_story_refresh" {
+			refreshSpan = span
+			break
+		}
+	}
+	require.NotNil(t, refreshSpan)
+	assert.Equal(t, codes.Error, refreshSpan.Status().Code)
+	assert.Equal(t, "resolving service locations", refreshSpan.Status().Description)
+	require.Len(t, refreshSpan.Events(), 1)
+	assert.Equal(t, "exception", refreshSpan.Events()[0].Name)
+	for _, attr := range refreshSpan.Events()[0].Attributes {
+		assert.NotContains(t, attr.Value.Emit(), invalidField)
+	}
 }
 
 // TestStoryRefreshPreconditionsAndExpectedAbsence verifies authentication,
