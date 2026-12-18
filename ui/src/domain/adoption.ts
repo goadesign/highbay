@@ -30,7 +30,7 @@ export interface BaselineSummary {
   badgeVariant: AdoptionBadgeVariant;
   badgeLabel: string;
   heading: string;
-  detail: string;
+  detail?: string;
   stale: boolean;
 }
 
@@ -117,6 +117,14 @@ export function needsAdoptionStrategy(adoption: WorkspaceAdoption | undefined): 
   return adoption.repository.class === "go" || adoption.repository.class === "goa_off_path";
 }
 
+// firstRequestStrategyRepository returns the inspected repository when the
+// composer can offer its choice between joint and separate adoption.
+export function firstRequestStrategyRepository(adoption: WorkspaceAdoption | undefined): RepositoryInspection | undefined {
+  if (adoption === undefined || adoptionBlocksStart(adoption) ||
+    !canStartRepositoryBrief(adoption) || !needsAdoptionStrategy(adoption)) return undefined;
+  return adoption.repository;
+}
+
 // resolveStrategySelection returns the explicit strategy sent to the server,
 // defaulting to adopt_with_request when no choice has been saved yet.
 export function resolveStrategySelection(choice: AdoptionStrategy | undefined): AdoptionStrategy {
@@ -182,7 +190,7 @@ export interface DesignStartNoticeOptions {
   commit?: string;
 }
 
-// Service-boundary actions explain when Highbay runs committed design code.
+// Start and retry actions explain which repository code can run.
 export function designStartNotice(
   adoption: WorkspaceAdoption | undefined,
   options?: DesignStartNoticeOptions,
@@ -190,6 +198,8 @@ export function designStartNotice(
   const migration = options?.migration === true;
   const commit = options?.commit;
   switch (adoption?.next_action) {
+    case "run_baseline":
+      return "Starting can run repository tests with your file and network access.";
     case "prepare_service_imports":
       if (commit !== undefined) {
         return migration
@@ -205,7 +215,7 @@ export function designStartNotice(
       return "Highbay is running the committed design code on this computer with your file and network access.";
     case "check_design_dependencies":
     case "retry_design_dependencies":
-      return "Highbay checks the committed Go dependencies before notifying the Architect. To check service boundaries, Highbay may also run committed design code on this computer with your file and network access.";
+      return "Highbay checks the committed Go dependencies before notifying the Architect. If needed, repository tests and committed Goa design code run with your file and network access.";
     case "checking_design_dependencies":
       return "Highbay is checking the dependencies of this commit before notifying the Architect.";
   }
@@ -297,20 +307,20 @@ function baselineNotReadyDetail(adoption: WorkspaceAdoption): string {
 
 // baselineSummary explains the latest baseline check, keeping earlier-commit
 // evidence distinct from the current commit and setup failures distinct from test failures.
-export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = false): BaselineSummary {
+// An available check with no previous result needs only its action.
+export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | undefined {
   const { repository, baseline } = adoption;
   const currentCommit = repository.commit;
   const currentShort = shortCommit(currentCommit);
   if (baseline === undefined) {
+    if (currentShort !== undefined && adoption.next_action === "run_baseline") return undefined;
     return {
       badgeVariant: "outline",
       badgeLabel: "Not checked",
       heading: "Baseline tests",
       detail: currentShort === undefined
         ? "Create an initial Git commit before running baseline tests."
-        : adoption.next_action === "run_baseline"
-          ? "Highbay runs your existing tests when you start designing, or you can check them now."
-          : baselineNotReadyDetail(adoption),
+        : baselineNotReadyDetail(adoption),
       stale: false,
     };
   }
@@ -342,9 +352,7 @@ export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = fals
         badgeVariant: "accent",
         badgeLabel: "Running",
         heading: "Baseline tests",
-        detail: requestSaved
-          ? `Running existing tests on commit ${checkedShort}.`
-          : `Running existing tests on commit ${checkedShort}. You can write and save your request while checks finish.`,
+        detail: "Checking for existing test failures so you can spot new ones after a change.",
         stale: false,
       };
     case "passed":
@@ -352,7 +360,6 @@ export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = fals
         badgeVariant: "success",
         badgeLabel: "Passed",
         heading: "Baseline tests",
-        detail: baseline.message ?? `Baseline tests passed on commit ${checkedShort}.`,
         stale: false,
       };
     case "tests_failed":

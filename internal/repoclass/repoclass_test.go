@@ -472,6 +472,64 @@ func TestInspectGoWithoutGoa(t *testing.T) {
 }
 
 func TestInspectGoaOffPathAndReadinessFindings(t *testing.T) {
+	// A custom layout may have no misplaced service to point to. Report the
+	// expected design locations not found in the committed module.
+	for _, tt := range []struct {
+		name           string
+		designFile     string
+		declaration    string
+		missingProject bool
+		missingService bool
+	}{
+		{
+			name:           "only the project design",
+			designFile:     "design/project.go",
+			declaration:    `API("shop", func() {})`,
+			missingService: true,
+		},
+		{
+			name:           "only a service design",
+			designFile:     "services/orders/design/service.go",
+			declaration:    `Service("orders", func() {})`,
+			missingProject: true,
+		},
+		{
+			name:           "API design in another directory",
+			designFile:     "api/project.go",
+			declaration:    `API("shop", func() {})`,
+			missingProject: true,
+			missingService: true,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFiles(t, dir, map[string]string{
+				"go.mod": "module example.com/shop\n\ngo 1.24\n",
+				tt.designFile: "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = " +
+					tt.declaration + "\n",
+			})
+			initGitCommit(t, dir)
+
+			insp, err := Inspect(t.Context(), dir)
+			require.NoError(t, err)
+			assert.Equal(t, SourceCommittedTree, insp.Source)
+			assert.Equal(t, ClassGoaOffPath, insp.Class)
+			assert.Empty(t, insp.Goa.OutsideServiceDesignPackages)
+			project, hasProject := insp.FindingByCode(FindingMissingGoaProjectDesign)
+			service, hasService := insp.FindingByCode(FindingMissingGoaServiceDesign)
+			assert.Equal(t, tt.missingProject, hasProject)
+			assert.Equal(t, tt.missingService, hasService)
+			if tt.missingProject {
+				assert.Equal(t, SeverityInfo, project.Severity)
+				assert.Contains(t, project.Detail, "design/")
+			}
+			if tt.missingService {
+				assert.Equal(t, SeverityInfo, service.Severity)
+				assert.Contains(t, service.Detail, "services/<service>/design/")
+			}
+		})
+	}
+
 	t.Run("single-root goa v3 with custom protoc, plugin, unmarked gen, local replace, non-highbay eval", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFiles(t, dir, map[string]string{
@@ -596,6 +654,8 @@ var _ = Service("orders", func() {})
 		assert.Equal(t, ClassGoaOffPath, insp.Class)
 		assert.Equal(t, []string{"design"}, insp.Goa.OutsideServiceDesignPackages)
 		assert.Equal(t, []string{"api"}, insp.Goa.ServiceDesignKeys)
+		assert.False(t, insp.HasFinding(FindingMissingGoaProjectDesign))
+		assert.False(t, insp.HasFinding(FindingMissingGoaServiceDesign))
 	})
 }
 

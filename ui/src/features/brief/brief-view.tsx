@@ -138,11 +138,21 @@ export function BriefView({
     ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : undefined;
   const original = <OriginalBrief brief={brief} stale={staleDelivery}
     repairView={underway !== undefined || settledRepair !== undefined} />;
+  const commitMoveNotice = staleDelivery && (!blockedByTests || underway !== undefined) && settledRepair === undefined &&
+    check === undefined && !migrationRestart && !migrationCheckoutChanged && !heldImportReview &&
+    delivery !== undefined && currentCommitShort !== undefined ? (
+    <p className="stage-subtitle">
+      This request was saved for commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
+      <code>{currentCommitShort}</code>.
+    </p>
+  ) : null;
   const startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline";
   const showSavedStatus = check !== undefined || heldImportReview ||
     (canStartSaved && (startingBaseline || notice !== undefined));
+  const commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === undefined &&
+    (showSavedStatus || (canStartSaved && !read));
   const requestStatus = blockedByTests || settledRepair !== undefined
-    ? null : architectWork ?? (showSavedStatus ? (
+    ? null : architectWork ?? (commitMoveAcknowledgesSave ? null : showSavedStatus ? (
     <p className="stage-subtitle">Your request is saved.</p>
   ) : heldByMigration ? null :
     <p className="stage-subtitle">{read ? "The Architect read this request."
@@ -227,14 +237,7 @@ export function BriefView({
         {requestLeads && adoption?.repository.class === "new" ? (
           <p className="stage-subtitle">The Architect adds the starter files after opening your request.</p>
         ) : null}
-        {staleDelivery && (!blockedByTests || underway !== undefined) && settledRepair === undefined &&
-          check === undefined && !migrationRestart && !migrationCheckoutChanged && !heldImportReview &&
-          delivery !== undefined && currentCommitShort !== undefined ? (
-          <p className="stage-subtitle">
-            This request was saved for commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
-            <code>{currentCommitShort}</code>.
-          </p>
-        ) : null}
+        {commitMoveNotice}
         {check?.import_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.import_check_failure.message}</p>}
         {check?.dependency_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.dependency_check_failure}</p>}
         {check !== undefined && !canStartSaved ? <p className="stage-subtitle" role="status">{notice}</p> : null}

@@ -10311,7 +10311,7 @@ definitions:
                               resolved_version: o
                     dirty: true
                     findings:
-                        - code: local_replace
+                        - code: third_party_goa_plugin
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -10325,7 +10325,7 @@ definitions:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: third_party_goa_plugin
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -10339,7 +10339,7 @@ definitions:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: third_party_goa_plugin
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -11176,7 +11176,7 @@ definitions:
                               resolved_version: o
                     dirty: true
                     findings:
-                        - code: local_replace
+                        - code: third_party_goa_plugin
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -11190,7 +11190,7 @@ definitions:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: third_party_goa_plugin
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -11204,7 +11204,7 @@ definitions:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: third_party_goa_plugin
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -49493,7 +49493,7 @@ definitions:
             code:
                 type: string
                 description: Stable name of the observed condition.
-                example: local_replace
+                example: third_party_goa_plugin
                 enum:
                     - no_git_head
                     - uncommitted_changes
@@ -49502,6 +49502,8 @@ definitions:
                     - local_replace
                     - no_serving_entrypoint
                     - legacy_goa
+                    - missing_goa_project_design
+                    - missing_goa_service_design
                     - custom_protoc_cmd
                     - third_party_goa_plugin
                     - unmarked_gen_files
@@ -49568,7 +49570,7 @@ definitions:
                 example: Labore sed voluptatum et.
         description: A finding from inspection of the selected repository.
         example:
-            code: local_replace
+            code: third_party_goa_plugin
             detail: Dolores dolorem nesciunt dicta.
             files:
                 type: listed
@@ -49808,7 +49810,7 @@ definitions:
                     $ref: '#/definitions/RepositoryFinding'
                 description: Observed findings that affect the next step, in inspection order.
                 example:
-                    - code: local_replace
+                    - code: third_party_goa_plugin
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -49822,7 +49824,7 @@ definitions:
                             total: 1130493473495954790
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: local_replace
+                    - code: third_party_goa_plugin
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -49836,7 +49838,7 @@ definitions:
                             total: 1130493473495954790
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: local_replace
+                    - code: third_party_goa_plugin
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -49889,7 +49891,7 @@ definitions:
                       resolved_version: o
             dirty: true
             findings:
-                - code: local_replace
+                - code: third_party_goa_plugin
                   detail: Dolores dolorem nesciunt dicta.
                   files:
                     type: listed
@@ -49903,7 +49905,7 @@ definitions:
                         total: 1130493473495954790
                   severity: info
                   title: Labore sed voluptatum et.
-                - code: local_replace
+                - code: third_party_goa_plugin
                   detail: Dolores dolorem nesciunt dicta.
                   files:
                     type: listed
@@ -49917,7 +49919,7 @@ definitions:
                         total: 1130493473495954790
                   severity: info
                   title: Labore sed voluptatum et.
-                - code: local_replace
+                - code: third_party_goa_plugin
                   detail: Dolores dolorem nesciunt dicta.
                   files:
                     type: listed
@@ -73833,7 +73835,7 @@ definitions:
                           resolved_version: o
                 dirty: true
                 findings:
-                    - code: local_replace
+                    - code: third_party_goa_plugin
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -73847,7 +73849,7 @@ definitions:
                             total: 1130493473495954790
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: local_replace
+                    - code: third_party_goa_plugin
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -73861,7 +73863,7 @@ definitions:
                             total: 1130493473495954790
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: local_replace
+                    - code: third_party_goa_plugin
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -74993,7 +74995,7 @@ definitions:
                               resolved_version: o
                     dirty: true
                     findings:
-                        - code: local_replace
+                        - code: third_party_goa_plugin
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -75007,7 +75009,7 @@ definitions:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: third_party_goa_plugin
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -75021,7 +75023,7 @@ definitions:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: third_party_goa_plugin
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed

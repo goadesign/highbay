@@ -480,6 +480,16 @@ rl.once("line", async (line) => {
 		CheckHelper:  func() *exec.Cmd { return exec.Command(node, helperScript, modeFile) },
 		CheckTimeout: time.Minute,
 	})
+	// Leave the current commit unchecked and put saved requests between the
+	// composer and the repository's manual check on the Discover page.
+	for i := range 16 {
+		_, err := vp.cp.Load().SubmitBrief(userContext(vp.state), &genhighbay.SubmitBriefPayload{
+			SubmissionKey: fmt.Sprintf("bfa08ea4-0134-412a-a293-%012d", i),
+			Brief:         fmt.Sprintf("Update report %d.\n\nKeep the existing columns available.", i+1),
+			Attachments:   []*genhighbay.TeamMessageAttachment{},
+		})
+		require.NoError(t, err)
+	}
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/workspace-file" {

@@ -107413,6 +107413,8 @@ enum: [
 "local_replace",
 "no_serving_entrypoint",
 "legacy_goa",
+"missing_goa_project_design",
+"missing_goa_service_design",
 "custom_protoc_cmd",
 "third_party_goa_plugin",
 "unmarked_gen_files",
@@ -116773,6 +116775,10 @@ return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
 function needsAdoptionStrategy(adoption) {
 return adoption === void 0 || currentServiceImports(adoption) !== void 0 ? !1 : adoption.repository.class === "go" || adoption.repository.class === "goa_off_path";
 }
+function firstRequestStrategyRepository(adoption) {
+if (!(adoption === void 0 || adoptionBlocksStart(adoption) || !canStartRepositoryBrief(adoption) || !needsAdoptionStrategy(adoption)))
+return adoption.repository;
+}
 function resolveStrategySelection(choice) {
 return choice === "migrate_first" ? "migrate_first" : "adopt_with_request";
 }
@@ -116797,6 +116803,8 @@ return action;
 function designStartNotice(adoption, options) {
 let migration = options?.migration === !0, commit = options?.commit;
 switch (adoption?.next_action) {
+case "run_baseline":
+return "Starting can run repository tests with your file and network access.";
 case "prepare_service_imports":
 return commit !== void 0 ? migration ? "To check service boundaries on commit ".concat(commit, " before migrating, Highbay will run the committed design code on this computer with your file and network access.") : "To check service boundaries on commit ".concat(commit, ", Highbay will run the committed design code on this computer with your file and network access.") : migration ? "To check service boundaries before migrating, Highbay will run the committed design code on this computer with your file and network access." : "To check service boundaries, Highbay will run the committed design code on this computer with your file and network access.";
 case "retry_service_imports":
@@ -116805,7 +116813,7 @@ case "checking_service_imports":
 return "Highbay is running the committed design code on this computer with your file and network access.";
 case "check_design_dependencies":
 case "retry_design_dependencies":
-return "Highbay checks the committed Go dependencies before notifying the Architect. To check service boundaries, Highbay may also run committed design code on this computer with your file and network access.";
+return "Highbay checks the committed Go dependencies before notifying the Architect. If needed, repository tests and committed Goa design code run with your file and network access.";
 case "checking_design_dependencies":
 return "Highbay is checking the dependencies of this commit before notifying the Architect.";
 }
@@ -116874,14 +116882,14 @@ function baselineNotReadyDetail(adoption) {
 let { repository } = adoption;
 return isGoRepositoryClass(repository.class) ? "Highbay checks the baseline tests once the repository is ready." : "There are no Go tests to check in this repository.";
 }
-function baselineSummary(adoption, requestSaved = !1) {
+function baselineSummary(adoption) {
 let { repository, baseline } = adoption, currentCommit = repository.commit, currentShort = shortCommit(currentCommit);
 if (baseline === void 0)
-return {
+return currentShort !== void 0 && adoption.next_action === "run_baseline" ? void 0 : {
 badgeVariant: "outline",
 badgeLabel: "Not checked",
 heading: "Baseline tests",
-detail: currentShort === void 0 ? "Create an initial Git commit before running baseline tests." : adoption.next_action === "run_baseline" ? "Highbay runs your existing tests when you start designing, or you can check them now." : baselineNotReadyDetail(adoption),
+detail: currentShort === void 0 ? "Create an initial Git commit before running baseline tests." : baselineNotReadyDetail(adoption),
 stale: !1
 };
 let stale = currentCommit !== void 0 && baseline.commit !== currentCommit, checkedShort = shortCommit(baseline.commit) ?? baseline.commit;
@@ -116901,7 +116909,7 @@ return {
 badgeVariant: "accent",
 badgeLabel: "Running",
 heading: "Baseline tests",
-detail: requestSaved ? "Running existing tests on commit ".concat(checkedShort, ".") : "Running existing tests on commit ".concat(checkedShort, ". You can write and save your request while checks finish."),
+detail: "Checking for existing test failures so you can spot new ones after a change.",
 stale: !1
 };
 case "passed":
@@ -116909,7 +116917,6 @@ return {
 badgeVariant: "success",
 badgeLabel: "Passed",
 heading: "Baseline tests",
-detail: baseline.message ?? "Baseline tests passed on commit ".concat(checkedShort, "."),
 stale: !1
 };
 case "tests_failed":
@@ -119228,6 +119235,7 @@ startingRepair = !1,
 repairError = null,
 primaryBaselineAction = !1,
 hideServiceNotice = !1,
+strategyChoiceShown = !1,
 requestSaved = !1,
 hasUnsavedRequest = !1,
 serviceCheckAction,
@@ -119241,7 +119249,7 @@ onOpenBaselineOutput,
 onRefresh,
 renderFindingFiles
 }) {
-let serviceNoticeID = (0, import_react33.useId)(), { repository, baseline, next_action: next } = adoption;
+let serviceNoticeID = (0, import_react33.useId)(), baselineNoticeID = (0, import_react33.useId)(), { repository, baseline, next_action: next } = adoption;
 if (repository.dependency_floor_block !== void 0) {
 let commit = repository.commit, prepare = canStartRepair && commit !== void 0 && onStartRepair !== void 0 ? () => onStartRepair(commit) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
@@ -119269,7 +119277,7 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), findings = hideServiceNotice ? repository.findings.filter((finding) => finding.code !== "no_serving_entrypoint") : repository.findings, summary = showBaseline ? baselineSummary(adoption, requestSaved) : null, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry baseline check" : summary?.stale ? "Check commit ".concat(commitShort) : "Check baseline tests", canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "", baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test output" : baselineOnlyOutput ? "View baseline test output" : "View check output", outputPaneTitle = baselineOnlyOutput ? "Baseline test output" : "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null;
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), findings = repository.findings.filter(({ code }) => !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry baseline check" : summary?.stale ? "Check commit ".concat(commitShort) : "Check baseline tests", canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "", baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test output" : baselineOnlyOutput ? "View baseline test output" : "View check output", outputPaneTitle = baselineOnlyOutput ? "Baseline test output" : "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null;
 return /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(
 "section",
 {
@@ -119342,14 +119350,17 @@ children: serviceCheckAction.onRetry === void 0 ? "Open saved request to retry" 
 retryDependencies ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Button, { variant: "ghost", disabled: disabled || retryStarting, onClick: onRefresh, children: "Check again" })
 ] })
 ] }) : null,
-showBaseline && summary !== null ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-baseline", children: [
+showBaseline ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-baseline", children: [
+summary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(import_jsx_runtime55.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-baseline-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("strong", { children: summary.heading }),
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Badge, { variant: summary.badgeVariant, children: summary.badgeLabel })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "adoption-baseline-copy", children: summary.detail }),
+summary.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "adoption-baseline-copy", children: summary.detail })
+] }),
 baselineError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "workspace-error", role: "alert", children: baselineError }),
 canStartRepair && repairError !== null ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "workspace-error", role: "alert", children: repairError }) : null,
+canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { id: baselineNoticeID, className: "adoption-baseline-copy", children: "Repository tests run with your file and network access." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-actions", children: [
 canStartRepair && currentCommit !== void 0 && onStartRepair !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
 Button,
@@ -119365,6 +119376,7 @@ Button,
 {
 variant: primaryBaselineAction ? "primary" : "secondary",
 disabled: disabled || startingBaseline,
+"aria-describedby": baselineNoticeID,
 onClick: () => onRunBaseline(currentCommit),
 children: baselineButtonLabel
 }
@@ -119590,17 +119602,25 @@ onValueChange: (packageDir) => onChange({ type: "existing", value: { package_dir
 ] });
 }
 function StrategyChoiceSection({
-outsideServiceDesignPackages,
+repository,
 value,
 disabled,
 embedded = !1,
 onChange
 }) {
-let choiceID = (0, import_react33.useId)(), selected = resolveStrategySelection(value);
-return /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-service", "data-embedded": embedded || void 0, role: "group", "aria-labelledby": choiceID, children: [
+let choiceID = (0, import_react33.useId)(), selected = resolveStrategySelection(value), outsideServiceDesignPackages = repository.outside_service_design_packages, missingProjectDesign = repository.findings.some(({ code }) => code === "missing_goa_project_design"), missingServiceDesign = repository.findings.some(({ code }) => code === "missing_goa_service_design"), hasReason = outsideServiceDesignPackages !== void 0 || repository.class === "go" || missingProjectDesign || missingServiceDesign;
+return /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(
+"div",
+{
+className: "adoption-service",
+"data-embedded": embedded || void 0,
+role: "group",
+"aria-labelledby": choiceID,
+"aria-describedby": hasReason ? "".concat(choiceID, "-layout") : void 0,
+children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-service-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("strong", { id: choiceID, children: "Where should Highbay start?" }),
-outsideServiceDesignPackages === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("p", { children: [
+outsideServiceDesignPackages !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("p", { id: "".concat(choiceID, "-layout"), children: [
 outsideServiceDesignPackages.count === 1 ? "Your Goa service design is in " : "Highbay found Goa service designs in ".concat(outsideServiceDesignPackages.count, " folders outside the service layout, including "),
 outsideServiceDesignPackages.example_dir === "." ? "the module root" : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("code", { children: [
 outsideServiceDesignPackages.example_dir,
@@ -119611,7 +119631,21 @@ outsideServiceDesignPackages.example_dir,
 "Highbay looks for each service design in ",
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("code", { children: "services/<service>/design/" }),
 "."
-] })
+] }) : repository.class === "go" ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { id: "".concat(choiceID, "-layout"), children: "This module has no Goa v3 design. Highbay needs a design to generate API code." }) : hasReason ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("p", { id: "".concat(choiceID, "-layout"), children: [
+"This module is missing ",
+missingProjectDesign ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(import_jsx_runtime55.Fragment, { children: [
+"a project design in ",
+/* @__PURE__ */ (0, import_jsx_runtime55.jsx)("code", { children: "design/" })
+] }) : null,
+missingProjectDesign && missingServiceDesign ? " and " : null,
+missingServiceDesign ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(import_jsx_runtime55.Fragment, { children: [
+"a service design in ",
+/* @__PURE__ */ (0, import_jsx_runtime55.jsx)("code", { children: "services/<service>/design/" })
+] }) : null,
+".",
+" ",
+"Highbay uses Goa designs to generate API code."
+] }) : null
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-strategy-options", children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(
@@ -119645,7 +119679,9 @@ children: [
 }
 )
 ] })
-] });
+]
+}
+);
 }
 function BaselineOutputPane({
 output: output2,
@@ -119838,7 +119874,7 @@ let result = await host.request("send_brief_to_architect", { change_id: changeID
 state.waking = !1, result.ok ? host.announceStatus("The Architect was notified.") : state.wakeMessage = result.message, host.render(), host.refresh();
 }
 function renderComposer(disabled, savingForRepair = !1) {
-let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), reviewPermissions = !state.draft.attempted && state.draft.skipPermissions === !1, review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), saveOnly = adoption?.next_action === "fix_tests", selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : void 0, startNotice = state.draft.attempted ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? void 0 : unavailableChoice ?? (saveOnly ? savingForRepair ? "After you merge the fix, start your request here." : "After you commit a fix for the failing tests, start your saved request." : void 0);
+let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), reviewPermissions = !state.draft.attempted && state.draft.skipPermissions === !1, review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, strategyRepository = firstRequestStrategyRepository(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), saveOnly = adoption?.next_action === "fix_tests", selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), startNotice = state.draft.attempted ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? void 0 : unavailableChoice ?? (saveOnly ? savingForRepair ? "After you merge the fix, start your request here." : "After you commit a fix for the failing tests, start your saved request." : void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(
 BriefComposer,
 {
@@ -119866,15 +119902,15 @@ onCloseFile: host.adoption.closeEvidence,
 onChoose: (strategy) => void submitDraft(adoption, strategy)
 }
 ),
-strategySelector: showStrategyChoice ? /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(
+strategySelector: strategyRepository === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(
 StrategyChoiceSection,
 {
-outsideServiceDesignPackages: adoption?.repository.outside_service_design_packages,
+repository: strategyRepository,
 value: state.draft.strategy,
 disabled: disabled || saving || state.draft.attempted,
 onChange: (strategy) => editDraft({ ...state.draft, strategy })
 }
-) : void 0,
+),
 serviceSelector: showServiceChoice && adoption !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(
 ServiceChoiceSection,
 {
@@ -126859,7 +126895,14 @@ brief,
 stale: staleDelivery,
 repairView: underway !== void 0 || settledRepair !== void 0
 }
-), startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", requestStatus = blockedByTests || settledRepair !== void 0 ? null : architectWork ?? (check2 !== void 0 || heldImportReview || canStartSaved && (startingBaseline || notice !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { className: "stage-subtitle", children: "Your request is saved." }) : heldByMigration ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { className: "stage-subtitle", children: read ? "The Architect read this request." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved. Choose how to handle the existing service boundaries." : canStartSaved ? "Saved. Choose Start designing to send it to the Architect." : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect." })), heading = underway !== void 0 ? "Highbay is fixing the failing tests" : settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : check2 !== void 0 ? adoptionReadinessBadge(check2).label : heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline") ? migrationHeadingForBrief(migration, brief.action, adoption?.next_action === "fix_tests") : canStartSaved ? importReview !== void 0 ? "Review existing service boundaries" : read && !staleDelivery ? "Your request" : staleDelivery ? "Repository moved to a newer commit" : needsServiceChoice(adoption) ? "Choose what Highbay should design" : "Ready to start design" : hasDesign ? direction !== void 0 ? "What the design covers" : "Your request" : direction !== void 0 ? "What the proposal will cover" : waitingOnAdoption && isActiveTestRepair(testRepair) ? repairHeadingForBrief(testRepair) : waitingOnAdoption && adoption?.next_action === "wait_for_baseline" ? "Checking baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "fix_tests" ? "Fix failing baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "prepare_dependency_update" ? "Update design dependencies before starting" : waitingOnAdoption && adoption?.next_action === "run_baseline" ? "Run baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "resolve_findings" ? "Resolve repository blockers before starting" : architectStopped || showManualRetry ? "Your request is saved" : "Designing your request";
+), commitMoveNotice = staleDelivery && (!blockedByTests || underway !== void 0) && settledRepair === void 0 && check2 === void 0 && !migrationRestart && !migrationCheckoutChanged && !heldImportReview && delivery !== void 0 && currentCommitShort !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("p", { className: "stage-subtitle", children: [
+"This request was saved for commit ",
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("code", { children: shortCommit(delivery.commit) }),
+", and the repository is now at",
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("code", { children: currentCommitShort }),
+"."
+] }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || canStartSaved && (startingBaseline || notice !== void 0), requestStatus = blockedByTests || settledRepair !== void 0 ? null : architectWork ?? (commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !read) ? null : showSavedStatus ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { className: "stage-subtitle", children: "Your request is saved." }) : heldByMigration ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { className: "stage-subtitle", children: read ? "The Architect read this request." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved. Choose how to handle the existing service boundaries." : canStartSaved ? "Saved. Choose Start designing to send it to the Architect." : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect." })), heading = underway !== void 0 ? "Highbay is fixing the failing tests" : settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : check2 !== void 0 ? adoptionReadinessBadge(check2).label : heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline") ? migrationHeadingForBrief(migration, brief.action, adoption?.next_action === "fix_tests") : canStartSaved ? importReview !== void 0 ? "Review existing service boundaries" : read && !staleDelivery ? "Your request" : staleDelivery ? "Repository moved to a newer commit" : needsServiceChoice(adoption) ? "Choose what Highbay should design" : "Ready to start design" : hasDesign ? direction !== void 0 ? "What the design covers" : "Your request" : direction !== void 0 ? "What the proposal will cover" : waitingOnAdoption && isActiveTestRepair(testRepair) ? repairHeadingForBrief(testRepair) : waitingOnAdoption && adoption?.next_action === "wait_for_baseline" ? "Checking baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "fix_tests" ? "Fix failing baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "prepare_dependency_update" ? "Update design dependencies before starting" : waitingOnAdoption && adoption?.next_action === "run_baseline" ? "Run baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "resolve_findings" ? "Resolve repository blockers before starting" : architectStopped || showManualRetry ? "Your request is saved" : "Designing your request";
 function rowNoteFor(subject) {
 return activeNote !== null && activeNote.context.kind === "correction" && activeNote.changeID === brief.change_id && activeNote.subject === subject ? activeNote : null;
 }
@@ -126892,14 +126935,7 @@ original,
 requestStatus
 ] }) : null,
 requestLeads && adoption?.repository.class === "new" ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { className: "stage-subtitle", children: "The Architect adds the starter files after opening your request." }) : null,
-staleDelivery && (!blockedByTests || underway !== void 0) && settledRepair === void 0 && check2 === void 0 && !migrationRestart && !migrationCheckoutChanged && !heldImportReview && delivery !== void 0 && currentCommitShort !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("p", { className: "stage-subtitle", children: [
-"This request was saved for commit ",
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("code", { children: shortCommit(delivery.commit) }),
-", and the repository is now at",
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("code", { children: currentCommitShort }),
-"."
-] }) : null,
+commitMoveNotice,
 check2?.import_check_failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { role: "alert", className: "workspace-error", children: check2.import_check_failure.message }),
 check2?.dependency_check_failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { role: "alert", className: "workspace-error", children: check2.dependency_check_failure }),
 check2 !== void 0 && !canStartSaved ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { className: "stage-subtitle", role: "status", children: notice }) : null,
@@ -130004,6 +130040,7 @@ startingRepair: adoption.state.repair.pending === "start",
 repairError: adoption.state.repair.error,
 primaryBaselineAction,
 hideServiceNotice: options?.hideServiceNotice,
+strategyChoiceShown: options?.strategyChoiceShown,
 requestSaved: options?.requestSaved,
 hasUnsavedRequest: options?.hasUnsavedRequest,
 serviceCheckAction: homeServiceAction,
@@ -130064,7 +130101,7 @@ onNavigate,
 onRefresh,
 request
 }) {
-let changeID = brief.change_id, migrationForBrief = migration?.feature_change_id === changeID ? migration : void 0, postMigrationReady = migrationForBrief?.state === "ready" && migrationForBrief.feature_commit !== void 0, migrationRestart = migrationForBrief?.state === "restart", currentCommit = postMigrationReady ? migrationForBrief.feature_commit : workspaceAdoption?.repository.commit, serviceStep = serviceCheckStep(workspaceAdoption, migrationForBrief), savedScope = serviceStep !== void 0 && (brief.delivery?.commit === currentCommit || migrationForBrief !== void 0) ? brief.delivery : void 0, showSavedStrategy = savedScope === void 0 && !postMigrationReady && !migrationRestart && brief.action === "start" && needsAdoptionStrategy(workspaceAdoption), chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy, resolvedSavedStrategy = showSavedStrategy ? resolveStrategySelection(chosenSavedStrategy) : migrationForBrief === void 0 ? savedScope?.strategy : void 0, showSavedService = savedScope === void 0 && !postMigrationReady && brief.action === "start" && workspaceAdoption !== void 0 && needsServiceChoice(workspaceAdoption), chosenSavedService = savedServiceChoices[changeID] ?? brief.delivery?.service, resolvedSavedService = showSavedService && workspaceAdoption !== void 0 ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService) : savedScope?.service, canStartSaved = brief.action === "start" && currentCommit !== void 0, review = canStartSaved && !postMigrationReady && !migrationRestart && workspaceAdoption?.next_action === "review_service_imports" ? currentServiceImports(workspaceAdoption) : void 0, staleSavedBrief = !postMigrationReady && brief.delivery !== void 0 && currentCommit !== void 0 && brief.delivery.commit !== currentCommit, originalProof = testRepair?.candidate?.original_test_proof, activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, adoptionPanel = !(workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption)) && activeRepair === void 0 && migrationForBrief === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
+let changeID = brief.change_id, migrationForBrief = migration?.feature_change_id === changeID ? migration : void 0, postMigrationReady = migrationForBrief?.state === "ready" && migrationForBrief.feature_commit !== void 0, migrationRestart = migrationForBrief?.state === "restart", currentCommit = postMigrationReady ? migrationForBrief.feature_commit : workspaceAdoption?.repository.commit, serviceStep = serviceCheckStep(workspaceAdoption, migrationForBrief), savedScope = serviceStep !== void 0 && (brief.delivery?.commit === currentCommit || migrationForBrief !== void 0) ? brief.delivery : void 0, strategyRepository = savedScope === void 0 && !postMigrationReady && !migrationRestart && brief.action === "start" && needsAdoptionStrategy(workspaceAdoption) ? workspaceAdoption?.repository : void 0, chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy, resolvedSavedStrategy = strategyRepository !== void 0 ? resolveStrategySelection(chosenSavedStrategy) : migrationForBrief === void 0 ? savedScope?.strategy : void 0, showSavedService = savedScope === void 0 && !postMigrationReady && brief.action === "start" && workspaceAdoption !== void 0 && needsServiceChoice(workspaceAdoption), chosenSavedService = savedServiceChoices[changeID] ?? brief.delivery?.service, resolvedSavedService = showSavedService && workspaceAdoption !== void 0 ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService) : savedScope?.service, canStartSaved = brief.action === "start" && currentCommit !== void 0, review = canStartSaved && !postMigrationReady && !migrationRestart && workspaceAdoption?.next_action === "review_service_imports" ? currentServiceImports(workspaceAdoption) : void 0, staleSavedBrief = !postMigrationReady && brief.delivery !== void 0 && currentCommit !== void 0 && brief.delivery.commit !== currentCommit, originalProof = testRepair?.candidate?.original_test_proof, activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, adoptionPanel = !(workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption)) && activeRepair === void 0 && migrationForBrief === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
 WorkspaceAdoptionCards,
 {
 workspaceAdoption,
@@ -130078,6 +130115,7 @@ disabled,
 primaryBaselineAction: !canStartSaved,
 options: {
 hideServiceNotice: showSavedService || brief.delivery?.service !== void 0 && (workspaceAdoption?.repository.commit === void 0 || brief.delivery.commit === workspaceAdoption.repository.commit),
+strategyChoiceShown: strategyRepository !== void 0,
 requestSaved: !0,
 inFeatureBrief: !0,
 placement: canStartSaved ? "below" : "above"
@@ -130126,16 +130164,16 @@ onOpenOutput: adoption.openOutput,
 onChoose: (strategy) => onStartSavedBrief(changeID, review.baseline.commit, resolvedSavedService, strategy)
 }
 ),
-savedStrategySelector: showSavedStrategy ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
+savedStrategySelector: strategyRepository === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
 StrategyChoiceSection,
 {
-outsideServiceDesignPackages: workspaceAdoption?.repository.outside_service_design_packages,
+repository: strategyRepository,
 value: chosenSavedStrategy,
 disabled: disabled || startingSavedBrief,
 embedded: !0,
 onChange: (strategy) => onChangeSavedStrategy(changeID, strategy)
 }
-) : void 0,
+),
 savedServiceSelector: showSavedService && workspaceAdoption !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
 ServiceChoiceSection,
 {
@@ -131614,7 +131652,7 @@ id: merge2.id,
 title: agreementNames.format(merge2.agreements.map((agreement) => agreementRow(agreement).title)),
 run: () => onUpdateBuild({ operation: "run_checks_again", payload: { target_id: merge2.id } }),
 disabled: buildBusy || missingAgreementTitle
-})), homeShowsServiceChoice = !adoptionLeadsHome && canStartRepositoryBrief(workspaceAdoption) && needsServiceChoice(workspaceAdoption), heldFeatureBrief = workspaceMigration === void 0 ? void 0 : workspace.designing.find((item) => item.change_id === workspaceMigration.feature_change_id), heldHasCurrentService = heldFeatureBrief?.delivery?.service !== void 0 && (workspaceAdoption?.repository.commit === void 0 || heldFeatureBrief.delivery.commit === workspaceAdoption.repository.commit);
+})), homeShowsServiceChoice = !adoptionLeadsHome && canStartRepositoryBrief(workspaceAdoption) && needsServiceChoice(workspaceAdoption), heldFeatureBrief = workspaceMigration === void 0 ? void 0 : workspace.designing.find((item) => item.change_id === workspaceMigration.feature_change_id), heldHasCurrentService = heldFeatureBrief?.delivery?.service !== void 0 && (workspaceAdoption?.repository.commit === void 0 || heldFeatureBrief.delivery.commit === workspaceAdoption.repository.commit), showComposer = !isUnsupportedRepository(workspaceAdoption) && repositoryBlockers(workspaceAdoption).length === 0 && workspaceMigration === void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
 ProjectHome,
 {
@@ -131623,11 +131661,12 @@ workspace,
 adoptionFirst: adoptionLeadsHome,
 adoptionPanel: renderAdoptionPanel({
 hideServiceNotice: homeShowsServiceChoice || heldHasCurrentService,
+strategyChoiceShown: showComposer && firstRequestStrategyRepository(workspaceAdoption) !== void 0,
 requestSaved: workspaceMigration !== void 0,
 hasUnsavedRequest,
 placement: adoptionLeadsHome ? "above" : "below"
 }),
-composer: isUnsupportedRepository(workspaceAdoption) || repositoryBlockers(workspaceAdoption).length > 0 || workspaceMigration !== void 0 ? null : composer,
+composer: showComposer ? composer : null,
 onNavigate,
 build,
 setAside,
