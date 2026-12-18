@@ -3,11 +3,12 @@ import React from "react";
 import { flushSync } from "react-dom";
 import { draftKey } from "./browser-storage";
 import { type BriefDraft, briefSubmission, clearBriefDraft, newBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
-import { BriefComposer } from "./features/brief/brief-composer";
+import { BriefComposer, type BriefComposerProps } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { Button, LaunchChoicesBox } from "./ui";
 import {
-  adoptionBlocksStart, canStartRepositoryBrief, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
+  adoptionBlocksStart, baselineTestAccessNotice, canStartRepositoryBrief, currentServiceImports, designStartNotice,
+  firstRequestStrategyRepository,
   hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
   shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
 } from "./domain/adoption";
@@ -257,7 +258,7 @@ export function createBriefController(host: BriefControllerHost) {
     void host.refresh();
   }
 
-  function renderComposer(disabled: boolean, savingForRepair = false): React.ReactElement {
+  function renderComposer(disabled: boolean, savingForRepair = false): React.ReactElement<BriefComposerProps> {
     const saving = action !== null;
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
@@ -271,9 +272,12 @@ export function createBriefController(host: BriefControllerHost) {
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
     const saveOnly = adoption?.next_action === "fix_tests";
     const selectedStrategy = strategyRepository === undefined ? undefined : resolveStrategySelection(state.draft.strategy);
+    const baselineNoticeID = adoption?.next_action === "run_baseline" && !state.draft.attempted
+      ? "discover-baseline-test-access" : undefined;
     const startNotice = state.draft.attempted
       ? undefined
-      : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" });
+      : baselineNoticeID !== undefined ? baselineTestAccessNotice
+        : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" });
     const unavailableChoice = !state.draft.attempted && launch.unavailableRole !== undefined && launch.agents.length > 0
       ? `Choose an installed client for the ${ROLE_TITLES[launch.unavailableRole]} in Design agents.`
       : undefined;
@@ -295,6 +299,7 @@ export function createBriefController(host: BriefControllerHost) {
         submitLabel={saveOnly ? "Save request" : selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
         submittingLabel={saveOnly ? "Saving…" : "Starting…"}
         startNotice={startNotice}
+        startNoticeID={baselineNoticeID}
         submitHint={submitHint}
         reviewActions={review === undefined ? undefined : (inactive) => (
           <ServiceBoundaryReview review={review} disabled={inactive} outputOpen={host.adoption.isOutputOpen(review.baseline.op_id)}

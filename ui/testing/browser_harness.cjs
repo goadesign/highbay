@@ -2815,7 +2815,31 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       await evaluate(tab, "document.querySelector('[aria-label=\"Main package to adopt\"]')?.textContent"));
   }
   const serviceSelected = true;
+  const startButton = "document.querySelector('[data-brief-form] button[type=submit]')";
+  const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => button.textContent.trim() === 'Check baseline tests')";
+  const baselineAccessCopy = "Repository tests run with your file and network access.";
+  const accessNotice = await evaluate(tab, `(() => {
+    const start = ${startButton};
+    const check = ${baselineButton};
+    const noticeID = start?.getAttribute('aria-describedby');
+    return Boolean(noticeID && noticeID === check?.getAttribute('aria-describedby') &&
+      document.getElementById(noticeID)?.textContent === ${JSON.stringify(baselineAccessCopy)} &&
+      document.querySelector('main')?.textContent.split(${JSON.stringify(baselineAccessCopy)}).length === 2);
+  })()`);
+  if (!accessNotice) throw new Error("Start and Check baseline tests did not share one access notice");
   await captureBriefScreens(tab, input.capture_directory, "adoption-discover");
+  if (input.capture_directory) {
+    await setViewport(tab, 390, 844, true);
+    for (const theme of ["light", "dark"]) {
+      await tab.dt.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-color-scheme", value: theme }],
+      }, tab.sessionId);
+      for (const [name, button] of [["start", startButton], ["check", baselineButton]]) {
+        await evaluate(tab, `(${button})?.scrollIntoView({ block: 'center' })`);
+        await captureScreenshot(tab, path.join(input.capture_directory, `adoption-access-${name}-phone-${theme}.png`));
+      }
+    }
+  }
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
 
@@ -2824,7 +2848,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Check baseline tests')?.click(), true`);
   try {
     const running = await until(tab,
-      `document.querySelector('.adoption-baseline')?.textContent.includes('You can write and save your request while checks finish.')`);
+      `document.querySelector('.adoption-baseline')?.textContent.includes('Checking for existing test failures so you can spot new ones after a change.')`);
     if (running.timed_out) {
       throw new Error("Standalone baseline check did not show running guidance");
     }
@@ -2832,7 +2856,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       words: document.querySelector('textarea[name=brief]')?.value,
       note: document.querySelector('[data-brief-form] .brief-submit-note')?.textContent ?? '',
     })`);
-    if (composer.words !== "" || composer.note.includes("will start designing")) {
+    if (composer.words !== "" || composer.note.includes("will start designing") ||
+      composer.note.includes(baselineAccessCopy)) {
       throw new Error("A standalone baseline check must leave the request empty and avoid promising design: " + JSON.stringify(composer));
     }
     await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-running");
@@ -3002,6 +3027,9 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   const manualSendShown = await evaluate(tab,
     `Array.from(document.querySelectorAll('main button')).some((b) => b.textContent.trim() === 'Send to Architect')`);
   const autoSentNoManual = !autoSent.timed_out && !manualSendShown;
+  if (await evaluate(tab, `document.querySelector('main')?.textContent.includes(${JSON.stringify(baselineAccessCopy)})`)) {
+    throw new Error("The saved request still showed the test access notice after its baseline passed");
+  }
 
   // Architect opens the brief; UI transitions cleanly to reading.
   const id = await evaluate(tab, `new URLSearchParams(location.search).get('change')`);

@@ -30,7 +30,7 @@ export interface BaselineSummary {
   badgeVariant: AdoptionBadgeVariant;
   badgeLabel: string;
   heading: string;
-  detail: string;
+  detail?: string;
   stale: boolean;
 }
 
@@ -190,6 +190,8 @@ export interface DesignStartNoticeOptions {
   commit?: string;
 }
 
+export const baselineTestAccessNotice = "Repository tests run with your file and network access.";
+
 // Service-boundary actions explain when Highbay runs committed design code.
 export function designStartNotice(
   adoption: WorkspaceAdoption | undefined,
@@ -306,7 +308,7 @@ function baselineNotReadyDetail(adoption: WorkspaceAdoption): string {
 // baselineSummary explains the latest baseline check, keeping earlier-commit
 // evidence distinct from the current commit and setup failures distinct from test failures.
 // An available check with no previous result needs only its action.
-export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = false): BaselineSummary | undefined {
+export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | undefined {
   const { repository, baseline } = adoption;
   const currentCommit = repository.commit;
   const currentShort = shortCommit(currentCommit);
@@ -350,9 +352,7 @@ export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = fals
         badgeVariant: "accent",
         badgeLabel: "Running",
         heading: "Baseline tests",
-        detail: requestSaved
-          ? `Checking commit ${checkedShort} for existing test failures.`
-          : `Checking commit ${checkedShort} for existing test failures. You can write and save your request while checks finish.`,
+        detail: "Checking for existing test failures so you can spot new ones after a change.",
         stale: false,
       };
     case "passed":
@@ -360,7 +360,6 @@ export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = fals
         badgeVariant: "success",
         badgeLabel: "Passed",
         heading: "Baseline tests",
-        detail: baseline.message ?? `Baseline tests passed on commit ${checkedShort}.`,
         stale: false,
       };
     case "tests_failed":

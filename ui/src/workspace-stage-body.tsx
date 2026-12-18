@@ -142,7 +142,7 @@ export interface WorkspaceStageBodyProps {
     strategy: AdoptionStrategy | undefined,
   ) => void;
   onSendBrief: (changeID: string) => void;
-  composer: React.ReactNode;
+  composer: React.ReactElement<{ startNoticeID?: string }> | null;
   hasUnsavedRequest: boolean;
   adoption: AdoptionController;
   serviceTitles: ReadonlyMap<string, string>;
@@ -256,12 +256,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     }));
     const homeShowsServiceChoice = !adoptionLeadsHome &&
       canStartRepositoryBrief(workspaceAdoption) && needsServiceChoice(workspaceAdoption);
-    const heldFeatureBrief = workspaceMigration === undefined
-      ? undefined
-      : workspace.designing.find((item) => item.change_id === workspaceMigration.feature_change_id);
-    const heldHasCurrentService = heldFeatureBrief?.delivery?.service !== undefined &&
-      (workspaceAdoption?.repository.commit === undefined ||
-        heldFeatureBrief.delivery.commit === workspaceAdoption.repository.commit);
+    const heldDelivery = workspaceMigration && workspace.designing.find((item) =>
+      item.change_id === workspaceMigration.feature_change_id)?.delivery;
+    const heldHasCurrentService = heldDelivery?.service !== undefined &&
+      (workspaceAdoption?.repository.commit === undefined || heldDelivery.commit === workspaceAdoption.repository.commit);
     const showComposer = !isUnsupportedRepository(workspaceAdoption) &&
       repositoryBlockers(workspaceAdoption).length === 0 && workspaceMigration === undefined;
     return (
@@ -272,6 +270,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         adoptionPanel={renderAdoptionPanel({
           hideServiceNotice: homeShowsServiceChoice || heldHasCurrentService,
           strategyChoiceShown: showComposer && firstRequestStrategyRepository(workspaceAdoption) !== undefined,
+          baselineNoticeID: showComposer ? composer?.props.startNoticeID : undefined,
           requestSaved: workspaceMigration !== undefined,
           hasUnsavedRequest,
           placement: adoptionLeadsHome ? "above" : "below",

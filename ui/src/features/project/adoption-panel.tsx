@@ -9,7 +9,8 @@ import type {
   RepositoryFindingFileSummary, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
-  adoptionReadinessBadge, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
+  adoptionReadinessBadge, baselineSummary, baselineTestAccessNotice, designStartNotice, findingBadge, hasServiceCheck,
+  isGoRepositoryClass,
   repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
   type AdoptionService, type AdoptionStrategy, type BaselineOutputState, type BoundaryChoice, type BoundaryReview,
 } from "../../domain/adoption";
@@ -40,6 +41,7 @@ interface AdoptionPanelProps {
   primaryBaselineAction?: boolean;
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
+  baselineNoticeID?: string;
   requestSaved?: boolean;
   hasUnsavedRequest?: boolean;
   serviceCheckAction?: ServiceCheckActionState;
@@ -107,6 +109,7 @@ export function AdoptionPanel({
   primaryBaselineAction = false,
   hideServiceNotice = false,
   strategyChoiceShown = false,
+  baselineNoticeID,
   requestSaved = false,
   hasUnsavedRequest = false,
   serviceCheckAction,
@@ -121,6 +124,7 @@ export function AdoptionPanel({
   renderFindingFiles,
 }: AdoptionPanelProps) {
   const serviceNoticeID = useId();
+  const localBaselineNoticeID = useId();
   const { repository, baseline, next_action: next } = adoption;
   if (repository.dependency_floor_block !== undefined) {
     const commit = repository.commit;
@@ -147,7 +151,7 @@ export function AdoptionPanel({
   const findings = repository.findings.filter(({ code }) =>
     !(hideServiceNotice && code === "no_serving_entrypoint") &&
     !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design")));
-  const summary = showBaseline ? baselineSummary(adoption, requestSaved) : undefined;
+  const summary = showBaseline ? baselineSummary(adoption) : undefined;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"
@@ -270,11 +274,14 @@ export function AdoptionPanel({
                 <strong>{summary.heading}</strong>
                 <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
               </div>
-              <p className="adoption-baseline-copy">{summary.detail}</p>
+              {summary.detail === undefined ? null : <p className="adoption-baseline-copy">{summary.detail}</p>}
             </>
           )}
           {baselineError === null ? null : <p className="workspace-error" role="alert">{baselineError}</p>}
           {canStartRepair && repairError !== null ? <p className="workspace-error" role="alert">{repairError}</p> : null}
+          {canRunBaseline && baselineNoticeID === undefined ? (
+            <p id={localBaselineNoticeID} className="adoption-baseline-copy">{baselineTestAccessNotice}</p>
+          ) : null}
           <div className="adoption-actions">
             {canStartRepair && currentCommit !== undefined && onStartRepair !== undefined ? (
               <Button
@@ -289,6 +296,7 @@ export function AdoptionPanel({
               <Button
                 variant={primaryBaselineAction ? "primary" : "secondary"}
                 disabled={disabled || startingBaseline}
+                aria-describedby={baselineNoticeID ?? localBaselineNoticeID}
                 onClick={() => onRunBaseline(currentCommit)}
               >
                 {baselineButtonLabel}
@@ -635,7 +643,7 @@ export function StrategyChoiceSection({
           </p>
         ) : repository.class === "go" ? (
           <p id={`${choiceID}-layout`}>
-            This module has no Goa v3 design. Adoption adds one so Highbay can generate the service’s API code.
+            This module has no Goa v3 design. Highbay needs a design to generate API code.
           </p>
         ) : hasReason ? (
           <p id={`${choiceID}-layout`}>

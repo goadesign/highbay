@@ -262,7 +262,8 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   earlierStart();
   await new Promise(setImmediate);
   assert.equal(calls.length, 6, "a previous Start cannot authorize code from a newer commit");
-  assert.equal(composer().startNotice, undefined, "a plain Go baseline never triggers a design evaluation");
+  const baselineAccessNotice = "Repository tests run with your file and network access.";
+  assert.equal(composer().startNotice, baselineAccessNotice, "plain Go only needs the baseline test notice");
 
   // Starting binds the request to the observed commit. Dedicated service
   // boundary checks explain when they run the committed design code.
@@ -274,10 +275,10 @@ test("the Work brief shows saved Models choices and submits only draft overrides
       import_check_failure: next_action === "retry_service_imports" ? { message: "Fix the design." } : undefined,
     });
     if (next_action === "run_baseline" || next_action === "wait_for_baseline") {
-      assert.equal(composer().startNotice, undefined);
+      assert.equal(composer().startNotice, next_action === "run_baseline" ? baselineAccessNotice : undefined);
       assert.equal(composer().submitHint, undefined);
     } else {
-      assert.match(composer().startNotice, /your file and network access/);
+      assert.match(composer().startNotice, /committed design code.*your file and network access/);
     }
     const count = calls.length;
     await submit();
@@ -289,7 +290,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   host.getAdoption = () => ({ repository: { ...adoption.repository, class: "goa_off_path" }, next_action: "run_baseline" });
   composer().strategySelector.props.onChange("migrate_first");
   assert.equal(composer().submitLabel, "Start migration");
-  assert.equal(composer().startNotice, undefined);
+  assert.equal(composer().startNotice, baselineAccessNotice);
   assert.equal(composer().submitHint, undefined);
 
   // Saving on a failed commit keeps the chosen strategy. The service check
@@ -1645,6 +1646,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(compactPanelHtml.includes("Baseline needed"), false, "baseline row already shows the single status badge");
   assert.match(compactPanelHtml, />Check baseline tests</);
   assert.doesNotMatch(compactPanelHtml, />Baseline tests<|Not checked/);
+  assert.match(compactPanelHtml, /Repository tests run with your file and network access\./);
   assert.match(compactPanelHtml, /aria-label="Repository notes" data-quiet="true"/);
   assert.match(compactPanelHtml, /Highbay found a Go module\./);
   assert.doesNotMatch(compactPanelHtml, /<details/);
@@ -1660,7 +1662,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(embeddedPickerHtml.includes("Choose what Highbay should design"), false, "omitHeading must not repeat the page heading");
   assert.ok(embeddedPickerHtml.includes('data-embedded="true"'));
 
-  const runningSavedHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+  const runningSavedProps = {
     adoption: {
       repository: {
         class: "go",
@@ -1682,14 +1684,34 @@ test("Discover views derive manual actions strictly from server brief.action and
     onRunBaseline: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
-  }));
+  };
+  const runningSavedHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, runningSavedProps));
   assert.equal(runningSavedHtml.includes("No serving entry point found"), false, "already-scoped saved request must omit service notice");
   assert.equal(runningSavedHtml.includes("You can write and save your request"), false, "saved request running card must not tell the user to save it again");
   assert.equal(runningSavedHtml.includes("notify the Architect"), false, "saved request running card must stay factual even for standalone checks");
-  assert.ok(runningSavedHtml.includes("Checking commit aaaaaaa for existing test failures."));
+  assert.match(runningSavedHtml, /Checking for existing test failures so you can spot new ones after a change\./);
+  assert.equal(runningSavedHtml.match(/\baaaaaaa\b/g)?.length, 1, "the repository heading already names the commit");
+  assert.doesNotMatch(runningSavedHtml, /with your file and network access/);
 
-  // WorkspaceStageBody itself decides whether to hide the no-serving-entrypoint
-  // notice and set saved-request baseline copy when rendering a saved request.
+  const passedBaselineHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    ...runningSavedProps,
+    adoption: {
+      ...runningSavedProps.adoption,
+      baseline: {
+        ...runningSavedProps.adoption.baseline,
+        state: "passed",
+        message: "The selected Go module passed go test ./... with GOWORK=off.",
+      },
+      next_action: "send_request",
+    },
+  }));
+  assert.match(passedBaselineHtml, />Passed</);
+  assert.match(passedBaselineHtml, />View check output</);
+  assert.doesNotMatch(passedBaselineHtml, /adoption-baseline-copy/);
+  assert.doesNotMatch(passedBaselineHtml, /with your file and network access/);
+
+  // WorkspaceStageBody hides the no-serving-entrypoint notice when the saved
+  // request has a service and shows why its baseline is running.
   const { WorkspaceStageBody } = bundleComponent("src/workspace-stage-body.tsx");
   const noop = () => {};
   const stageAdoption = {
@@ -1840,8 +1862,8 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(scopedStageHtml.includes("No serving entry point found"), false,
     "WorkspaceStageBody must suppress the no-entrypoint notice when the open saved request already has a service");
   assert.equal(scopedStageHtml.includes("You can write and save your request"), false,
-    "WorkspaceStageBody must pass saved-request running copy to AdoptionPanel");
-  assert.ok(scopedStageHtml.includes("Checking commit aaaaaaa for existing test failures."));
+    "A running baseline should not tell the user to save the request again");
+  assert.match(scopedStageHtml, /Checking for existing test failures so you can spot new ones after a change\./);
   assert.ok(scopedStageHtml.includes("cmd/orders"));
 
   const unscopedBlockedHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
@@ -2799,7 +2821,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     ...strategyProps,
     repository: { ...strategyRepository, class: "go" },
   }));
-  assert.match(plainStrategyHtml, /no Goa v3 design\. Adoption adds one so Highbay can generate the service’s API code[\s\S]*Design my change[\s\S]*Plan a separate migration first/);
+  assert.match(plainStrategyHtml, /no Goa v3 design\. Highbay needs a design to generate API code[\s\S]*Design my change[\s\S]*Plan a separate migration first/);
 
   const migrateComposerHtml = renderToStaticMarkup(React.createElement(BriefComposer, {
     draft: { key: "k", words: "Add refund alerts", fileNames: [], attempted: false, strategy: "migrate_first" },
@@ -3421,7 +3443,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(staleGoaMarkup.includes(`the repository is now at <code>${cleanupCommitA.slice(0, 7)}</code>`));
   assert.match(staleGoaMarkup, />Start designing</);
   assert.match(staleGoaMarkup, />Check baseline tests</);
-  assert.doesNotMatch(staleGoaMarkup, /Your request is saved\.|Saved\. Choose Start designing|run baseline checks and notify|your file and network access|Docker/);
+  assert.doesNotMatch(staleGoaMarkup, /Your request is saved\.|Saved\. Choose Start designing|run baseline checks and notify|Docker/);
+  assert.match(staleGoaMarkup, /id="saved-brief-baseline-test-access">Repository tests run with your file and network access\./);
+  assert.equal(staleGoaMarkup.match(/aria-describedby="saved-brief-baseline-test-access"/g)?.length, 2);
 
   const projectDesignDetail = "Highbay did not find a project design in design/.";
   const serviceDesignDetail = "Highbay did not find a service design in services/<service>/design/.";

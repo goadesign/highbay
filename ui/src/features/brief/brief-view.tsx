@@ -7,7 +7,8 @@ import {
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
-  adoptionReadinessBadge, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace, needsServiceChoice, shortCommit,
+  adoptionReadinessBadge, baselineTestAccessNotice, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
+  needsServiceChoice, shortCommit,
 } from "../../domain/adoption";
 import { migrationHeadingForBrief } from "../../domain/migration";
 import {
@@ -29,6 +30,7 @@ interface BriefViewProps {
   testRepair?: TestRepair;
   migration?: RepositoryMigration;
   adoptionPanel?: React.ReactNode;
+  baselineNoticeID?: string;
   originalRepairEvidence?: React.ReactNode;
   importReview?: React.ReactNode;
   savedStrategySelector?: React.ReactNode;
@@ -62,6 +64,7 @@ export function BriefView({
   testRepair,
   migration,
   adoptionPanel,
+  baselineNoticeID,
   originalRepairEvidence,
   importReview,
   savedStrategySelector,
@@ -101,12 +104,13 @@ export function BriefView({
   const canStartSaved = brief.action === "start" && currentCommit !== undefined &&
     (onStartSaved !== undefined || importReview !== undefined);
   const check = hasServiceCheck(adoption, heldByMigration ? migration : undefined) ? adoption : undefined;
-  const noticeID = useId();
+  const designNoticeID = useId();
+  const noticeID = baselineNoticeID ?? designNoticeID;
   const migrationIntent = check === undefined &&
     ((!postMigrationReady && heldByMigration) || startSavedLabel === "Start migration");
   const notice = postMigrationReady
     ? undefined
-    : designStartNotice(adoption, {
+    : baselineNoticeID !== undefined ? baselineTestAccessNotice : designStartNotice(adoption, {
       migration: migrationIntent,
       commit: staleDelivery ? currentCommitShort : undefined,
     });

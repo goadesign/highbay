@@ -28,6 +28,7 @@ import type { DesignNoteDraft } from "./workspace-route";
 export interface AdoptionCardsOptions {
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
+  baselineNoticeID?: string;
   requestSaved?: boolean;
   hasUnsavedRequest?: boolean;
   inFeatureBrief?: boolean;
@@ -226,6 +227,7 @@ export function WorkspaceAdoptionCards({
           primaryBaselineAction={primaryBaselineAction}
           hideServiceNotice={options?.hideServiceNotice}
           strategyChoiceShown={options?.strategyChoiceShown}
+          baselineNoticeID={options?.baselineNoticeID}
           requestSaved={options?.requestSaved}
           hasUnsavedRequest={options?.hasUnsavedRequest}
           serviceCheckAction={homeServiceAction}
@@ -325,6 +327,8 @@ export function WorkspaceBriefStage({
     ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService)
     : savedScope?.service;
   const canStartSaved = brief.action === "start" && currentCommit !== undefined;
+  const baselineNoticeID = canStartSaved && !postMigrationReady && workspaceAdoption?.next_action === "run_baseline"
+    ? "saved-brief-baseline-test-access" : undefined;
   const review = canStartSaved && !postMigrationReady && !migrationRestart && workspaceAdoption?.next_action === "review_service_imports"
     ? currentServiceImports(workspaceAdoption) : undefined;
   const staleSavedBrief = !postMigrationReady && brief.delivery !== undefined && currentCommit !== undefined &&
@@ -350,6 +354,7 @@ export function WorkspaceBriefStage({
             (workspaceAdoption?.repository.commit === undefined ||
               brief.delivery.commit === workspaceAdoption.repository.commit)),
           strategyChoiceShown: strategyRepository !== undefined,
+          baselineNoticeID,
           requestSaved: true,
           inFeatureBrief: true,
           placement: canStartSaved ? "below" : "above",
@@ -372,6 +377,7 @@ export function WorkspaceBriefStage({
       testRepair={testRepair}
       migration={migrationForBrief}
       adoptionPanel={adoptionPanel}
+      baselineNoticeID={baselineNoticeID}
       originalRepairEvidence={testRepair !== undefined && originalProof !== undefined && originalProofDiverged(originalProof) ? (
         <RepairCheckCard heading="Original tests against the fix" kind="original" check={originalProof} commit={testRepair.base_commit}
           outputButtonLabel="View original test output" outputTitle="Original test output"
