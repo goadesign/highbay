@@ -227,7 +227,8 @@ func (c *ControlPlane) adoptionForDesign(
 			state.NextAction = "resolve_findings"
 		case result != nil && result.OpID == active:
 			state.NextAction = "checking_design_dependencies"
-		case state.NextAction == "send_request" || state.NextAction == "review_service_imports":
+		case result != nil && result.State == "checking",
+			state.NextAction == "send_request", state.NextAction == "review_service_imports":
 			state.NextAction = "check_design_dependencies"
 		}
 		return state

@@ -32,7 +32,8 @@ func (c *ControlPlane) adoptionDependencyResult(saved savedAdoption, target adop
 }
 
 // dependencyRetryTarget identifies the unchanged repository authorized by
-// Start when its dependency check is missing or failed.
+// Start when its dependency check is missing, failed, or interrupted. The
+// caller holds the card lock and has confirmed that no check is live.
 func (c *ControlPlane) dependencyRetryTarget(
 	ctx context.Context, brief briefRecord, saved savedAdoption,
 ) (*adoptionTarget, error) {
@@ -43,7 +44,8 @@ func (c *ControlPlane) dependencyRetryTarget(
 	if !insp.Class.IsGoa() || !insp.ScanComplete || target.Commit != brief.Delivery.Commit {
 		return nil, nil
 	}
-	if result := c.adoptionDependencyResult(saved, target); result != nil && result.State != "failed" {
+	if result := c.adoptionDependencyResult(saved, target); result != nil &&
+		result.State != "failed" && result.State != "checking" {
 		return nil, nil
 	}
 	if err := c.requirePendingAdoption(); err != nil {
@@ -90,6 +92,7 @@ func (c *ControlPlane) startAdoptionDependencyCheck(
 func (c *ControlPlane) finishAdoptionDependencyCheck(
 	ctx context.Context, insp repoclass.Inspection, check adoptionDependencies,
 ) error {
+	defer c.advanceBriefsAfterCheckoutChange(check.Target.Commit)
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.check_design_dependencies")
 	operation, cancel := context.WithTimeout(ctx, defaultStoryRefreshTimeout)
 	stop := context.AfterFunc(c.serverCtx, cancel)

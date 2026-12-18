@@ -94,7 +94,7 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	}
 	if brief.Delivery != nil && reflect.DeepEqual(brief.Delivery.briefRepositoryScope, delivery.briefRepositoryScope) {
 		// A request from an earlier server may have a scope but no
-		// authorization to run the design. A failed check also needs Start.
+		// authorization to run the design. Start can also resume a check.
 		saved, err := c.cards.loadAdoption()
 		if err == nil && c.activeAdoptionBaseline == "" && brief.Delivery.State != "sending" {
 			target, err := c.dependencyRetryTarget(ctx, brief, saved)
@@ -217,11 +217,6 @@ func (c *ControlPlane) repositoryBriefAdoption(
 	adoption := c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)
 	if err := c.admitRepositoryStrategy(ctx, insp, target, adoption, delivery); err != nil {
 		return nil, err
-	}
-	if adoption.NextAction == "run_baseline" {
-		if c.activeAdoptionBaseline != "" {
-			return nil, genhighbay.MakeConflict(errors.New("another baseline check is still running; wait for it to finish"))
-		}
 	}
 	if !c.adoptionAllowsBriefStart(adoption) {
 		return nil, adoptionNotReady()
@@ -456,6 +451,42 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 	})
 }
 
+// advanceBriefsAfterCheckoutChange gives a saved request on the current
+// checkout a turn when a check on a different commit releases the slot.
+// A check's own completion still controls what happens on its accepted commit.
+func (c *ControlPlane) advanceBriefsAfterCheckoutChange(completed genhighbay.RepositoryCommit) {
+	if c.serverCtx.Err() != nil {
+		return
+	}
+	c.workspaceMu.RLock()
+	_, _, head, err := currentProjectCommit(c.serverCtx, c.activeWorkspaceDir)
+	if err != nil {
+		c.workspaceMu.RUnlock()
+		if c.serverCtx.Err() == nil {
+			otel.Handle(err)
+		}
+		return
+	}
+	current := genhighbay.RepositoryCommit(head)
+	if current == "" || current == completed {
+		c.workspaceMu.RUnlock()
+		return
+	}
+	c.mu.RLock()
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
+	c.mu.RUnlock()
+	c.workspaceMu.RUnlock()
+	if err != nil {
+		otel.Handle(err)
+		return
+	}
+	if slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool {
+		return repositoryBriefQueuedFor(brief, current)
+	}) {
+		c.advanceRepositoryBriefs(c.serverCtx, current)
+	}
+}
+
 // advanceRepositoryBriefs advances the exact commit's dependency, baseline and
 // design checks before notifying the Architect about a queued request.
 func (c *ControlPlane) advanceRepositoryBriefs(ctx context.Context, commit genhighbay.RepositoryCommit) {
@@ -504,7 +535,7 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 	}
 	var queued []briefRecord
 	for _, brief := range briefs.pending {
-		if brief.Delivery != nil && brief.Delivery.Commit == commit && brief.Delivery.State == "queued" {
+		if repositoryBriefQueuedFor(brief, commit) {
 			queued = append(queued, brief)
 		}
 	}
@@ -580,6 +611,12 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 		}
 	}
 	return true
+}
+
+// repositoryBriefQueuedFor identifies an accepted request that still needs
+// work on this commit and has not claimed an Architect notification.
+func repositoryBriefQueuedFor(brief briefRecord, commit genhighbay.RepositoryCommit) bool {
+	return brief.Delivery != nil && brief.Delivery.Commit == commit && brief.Delivery.State == "queued"
 }
 
 // deliverRepositoryBrief persists the exclusive right to post before calling

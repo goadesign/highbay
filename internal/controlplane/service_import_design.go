@@ -95,6 +95,7 @@ func (c *ControlPlane) startDesignImports(
 func (c *ControlPlane) finishDesignImports(
 	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, opID string,
 ) (retErr error) {
+	defer c.advanceBriefsAfterCheckoutChange(target.Commit)
 	ctx, cancel := c.checkDeadline(ctx)
 	defer cancel()
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.check_design_imports")
