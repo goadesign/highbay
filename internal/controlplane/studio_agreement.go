@@ -88,7 +88,7 @@ func validateStudioAgreementGate(
 ) (string, error) {
 	if base.systemEval == nil {
 		if opState == storyRefreshStateFailed {
-			msg := "system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement"
+			msg := "system design evaluation failed. Resolve the problem and run refresh_story before confirming Agreement"
 			if opDiag != nil {
 				msg = fmt.Sprintf("system design evaluation failed: %s", opDiag.Message)
 			}
@@ -270,9 +270,9 @@ func computeStudioAgreementReadiness(
 		(refreshState == storyRefreshStateNone || refreshState == storyRefreshStateRunning)
 	switch {
 	case evalFailed:
-		msg := "system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement"
+		msg := "system design evaluation failed. Resolve the problem and run refresh_story before confirming Agreement"
 		for _, d := range allDiagnostics {
-			if d != nil && d.Code == "compile_error" && d.Message != "" {
+			if d != nil && (d.Code == "compile_error" || d.Code == studioRefreshError) && d.Message != "" {
 				msg = fmt.Sprintf("system design evaluation failed: %s", d.Message)
 				break
 			}
@@ -311,7 +311,7 @@ func computeStudioAgreementReadiness(
 	if base.systemEval != nil && !evalFailed && !evalNotRun {
 		var diagBlockers, nameBlockers, specBlockers []*genhighbay.StudioDesignDiagnostic
 		for _, d := range allDiagnostics {
-			if d == nil || d.Code == "compile_error" {
+			if d == nil || d.Code == "compile_error" || d.Code == studioRefreshError {
 				continue
 			}
 			switch d.Code {

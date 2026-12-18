@@ -841,7 +841,7 @@ func seedStoryRefreshForTest(
 	cp *ControlPlane,
 	owner, state string,
 	stories []designeval.StorySummary,
-	diagnostic string,
+	diagnosticMessage string,
 ) string {
 	t.Helper()
 	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
@@ -862,6 +862,10 @@ func seedStoryRefreshForTest(
 	defer cp.storyRefreshMu.Unlock()
 	if cp.storyRefreshes == nil {
 		cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
+	}
+	var diagnostic *genhighbay.StudioDesignDiagnostic
+	if diagnosticMessage != "" {
+		diagnostic = &genhighbay.StudioDesignDiagnostic{Code: "compile_error", Message: diagnosticMessage}
 	}
 	cp.storyRefreshes[key] = &storyRefreshOp{
 		id:             opID,

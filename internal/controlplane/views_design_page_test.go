@@ -210,7 +210,8 @@ func TestViewsPageReadsExactContracts(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, newer.ProposedRevision)
-	seedFailedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("c", 32), "The updated design could not compile.")
+	const refreshFailure = "The committed gen/highbay_imports.json is invalid. Restore it from generated output or regenerate the project's code, commit the result, and check the design again."
+	seedFailedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("c", 32), studioRefreshError, refreshFailure)
 	snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
 		ChangeID: &agreed.ChangeID, RequestRevision: &agreed.RequestRevision,
 	})
@@ -220,7 +221,7 @@ func TestViewsPageReadsExactContracts(t *testing.T) {
 	ps := startPageServer(t, runningDesignPageFixture{ControlPlane: cp, change: agreed})
 	runPageScript(t, ps, map[string]any{
 		"change": agreed.ChangeID, "agreed": agreed.RequestRevision, "newer": newer.ProposedRevision.RequestRevision,
-		"draft": pending.ChangeID, "draftRevision": pending.RequestRevision,
+		"draft": pending.ChangeID, "draftRevision": pending.RequestRevision, "refreshFailure": refreshFailure,
 	}, `
 const base = "?change=" + input.change + "&revision=";
 const page = await openPage(origin, { link: input.link });
@@ -233,8 +234,14 @@ const agreement = new page.win.URLSearchParams(included.search);
 expect(agreement.get("change") === input.change && agreement.get("revision") === input.agreed,
   "the build rail linked to a different agreement");
 expect(!page.$$('main a').some((link) => link.textContent.trim() === "Read the update"),
-  "the build offered an update whose design could not compile");
+  "the build offered an update whose design check failed");
 const waiting = await openPage(origin, { search: base + input.newer, storage: page.win.localStorage });
+const checks = await until(() => waiting.$$("main button").find((button) => button.textContent.trim() === "View design checks"),
+  "the waiting proposal did not offer its design checks");
+checks.click();
+await until(() => waiting.text("[data-detail-pane]").includes(input.refreshFailure), "Agreement did not explain the failed refresh");
+expect(!waiting.text("[data-detail-pane]").includes("doesn't compile"), "Agreement mislabelled the refresh as a compile error");
+waiting.$('button[aria-label="Close Design checks"]').click();
 const previous = await until(() => waiting.$$("main button").find((button) => button.textContent.trim() === "Read agreed design"),
   "the waiting proposal did not offer its agreement");
 previous.click();
@@ -298,6 +305,8 @@ agreedContracts.close();
 const stale = await openPage(origin, { search: base + input.newer + "&view=contracts&service=intake&exposure=grpc%2FIngest", storage: page.win.localStorage });
 await until(() => stale.text("main").includes("Showing the last evaluated design") &&
   stale.text("main").includes("IncidentIntake/IngestPriority"), "the stale draft hid its last evaluated contract");
+expect(stale.text("main").includes(input.refreshFailure), "reopening the proposal lost the failed action");
+expect(!stale.text("main").includes("doesn't compile"), "Studio mislabelled the refresh as a compile error");
 stale.close();
 const draft = await openPage(origin, { search: "?change=" + input.draft + "&revision=" + input.draftRevision + "&view=contracts", storage: page.win.localStorage });
 await until(() => draft.text("main").includes("Contracts appear once Highbay has checked this design"), "a never-evaluated proposal did not say contracts follow the check");

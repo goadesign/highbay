@@ -293,10 +293,11 @@ var ClientPackageNaming = Type("ClientPackageNaming", func() {
 })
 
 var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
-	Description("Issue found while checking how the system design fits together or what its architecture views describe.")
+	Description("Issue in a system design or work that prevented the selected design from being evaluated.")
 	Attribute("code", String, "Diagnostic category.", func() {
 		Enum(
 			"compile_error",
+			"refresh_error",
 			"unresolved_key",
 			"missing_c4_edge",
 			"incomplete_c4_notation",
@@ -312,7 +313,7 @@ var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
 	Attribute("flow_key", String, "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.", func() { MinLength(1) })
 	Attribute("target_key", String, "Referenced element, relationship, service, decision, or @symbol key.")
 	Attribute("client_package", ClientPackageNaming, "Structured naming failure; present exactly when code is client_package_name.")
-	Attribute("message", String, "Plain-English explanation and fix guidance.", func() { MinLength(1) })
+	Attribute("message", String, "Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.", func() { MinLength(1) })
 	Required("code", "message")
 })
 

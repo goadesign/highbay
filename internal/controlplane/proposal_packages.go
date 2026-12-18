@@ -21,6 +21,41 @@ import (
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
+// proposalSourceError retains a committed source failure for the Go caller
+// and identifies the retrieval or validation step for Story refresh.
+type proposalSourceError struct {
+	kind string
+	err  error
+}
+
+const (
+	// proposalTreeUnreadable identifies a failed Git read of the pinned project.
+	proposalTreeUnreadable = "project_commit_unreadable"
+	// proposalInventoryUnreadable identifies a failed Git read of the inventory.
+	proposalInventoryUnreadable = "inventory_unreadable"
+	// proposalInventoryInvalid identifies a committed inventory that needs replacement.
+	proposalInventoryInvalid = "inventory_invalid"
+)
+
+// Error retains the original cause for callers that own the source.
+func (e *proposalSourceError) Error() string { return e.err.Error() }
+
+// Unwrap keeps cancellation and Git failures visible to Go callers.
+func (e *proposalSourceError) Unwrap() error { return e.err }
+
+// recovery tells the Architect what can be repaired without including Git
+// output, repository locations or values from the inventory.
+func (e *proposalSourceError) recovery() string {
+	switch e.kind {
+	case proposalInventoryInvalid:
+		return " The committed " + importguard.InventoryPath + " is invalid. Restore it from generated output or regenerate the project's code, commit the result, and check the design again."
+	case proposalInventoryUnreadable:
+		return " Git could not read " + importguard.InventoryPath + " from the project commit. Make sure the commit and its files are available in the local repository, then check the design again."
+	default:
+		return " Git could not read the project commit. Make sure the commit and its files are available in the local repository, then check the design again."
+	}
+}
+
 // resolveProposalServices saves the locations the Architect can propose and
 // the locations that need code. Agreement uses those same placements.
 func (c *ControlPlane) resolveProposalServices(
@@ -79,7 +114,7 @@ func (c *ControlPlane) readCommittedServicePackages(
 ) (_ designeval.ProjectServiceLayout, retErr error) {
 	entries, err := lsCommittedTreeEntries(ctx, repo, commit, prefix)
 	if err != nil {
-		return designeval.ProjectServiceLayout{}, err
+		return designeval.ProjectServiceLayout{}, &proposalSourceError{kind: proposalTreeUnreadable, err: err}
 	}
 	occupied := make(map[string]bool, len(entries))
 	for name, entry := range entries {
@@ -113,7 +148,7 @@ func (c *ControlPlane) readCommittedServicePackages(
 	}
 	candidates, err := proposalPackageDirectories(ctx, repo, prefix, commit, eval)
 	if err != nil {
-		return designeval.ProjectServiceLayout{}, err
+		return designeval.ProjectServiceLayout{}, &proposalSourceError{kind: proposalTreeUnreadable, err: err}
 	}
 	var workerImplementations []string
 	for key, selection := range eval.ServiceSelections {
@@ -130,15 +165,18 @@ func (c *ControlPlane) readCommittedServicePackages(
 	var published map[string]importguard.ServiceLocation
 	if entry, found := entries[importguard.InventoryPath]; found {
 		if !entry.regular() {
-			return designeval.ProjectServiceLayout{}, fmt.Errorf("committed %s must be a regular file", importguard.InventoryPath)
+			return designeval.ProjectServiceLayout{}, &proposalSourceError{
+				kind: proposalInventoryInvalid,
+				err:  fmt.Errorf("committed %s must be a regular file", importguard.InventoryPath),
+			}
 		}
 		raw, _, err := readGitBlob(ctx, repo, commit, path.Join(cleanPrefixDir(prefix), importguard.InventoryPath))
 		if err != nil {
-			return designeval.ProjectServiceLayout{}, err
+			return designeval.ProjectServiceLayout{}, &proposalSourceError{kind: proposalInventoryUnreadable, err: err}
 		}
 		inventory, err := importguard.ParseInventory(raw)
 		if err != nil {
-			return designeval.ProjectServiceLayout{}, err
+			return designeval.ProjectServiceLayout{}, &proposalSourceError{kind: proposalInventoryInvalid, err: err}
 		}
 		published = inventory.Locations()
 	}

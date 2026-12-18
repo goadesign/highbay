@@ -15522,7 +15522,7 @@ test("design check person text states the missing fact for every code", () => {
 });
 
 test("checks pane lines group by check, lead once, evaluation state alone", () => {
-  const { designCheckLines } = bundleForTest("src/domain/design-path.ts");
+  const { designCheckLines, evaluationFailureRow } = bundleForTest("src/domain/design-path.ts");
   assert.equal(typeof designCheckLines, "function", "design-path exports the pane lines writer");
   const snapshot = {
     service_contracts: [
@@ -15570,6 +15570,18 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
   const failed = designCheckLines([{ kind: "evaluation_failed", message: "system design evaluation failed: compile output" }], snapshot);
   assert.equal(failed.lead, null);
   assert.deepEqual([...failed.lines.map((row) => row.fact)], ["Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it."]);
+  const failedRefresh = {
+    ...snapshot,
+    diagnostics: [{
+      code: "refresh_error",
+      message: "The committed gen/highbay_imports.json is invalid. Restore the generated inventory and check the design again.",
+    }, ...snapshot.diagnostics],
+  };
+  const refreshRow = evaluationFailureRow(failedRefresh.diagnostics, failedRefresh);
+  assert.equal(refreshRow.fact, failedRefresh.diagnostics[0].message);
+  const blocked = designCheckLines([{ kind: "evaluation_failed", message: "private tool output" }], failedRefresh);
+  assert.equal(blocked.lead, null);
+  assert.deepEqual(blocked.lines[0], refreshRow);
   const notRun = designCheckLines([{ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }], snapshot);
   assert.equal(notRun.lead, null);
   assert.deepEqual([...notRun.lines.map((row) => row.fact)], ["Highbay hasn't checked the design yet."]);

@@ -84,15 +84,13 @@ func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 }
 
 // TestStoryRefreshNamesServicePlacementFailure refreshes a valid system
-// design with an invalid committed service inventory. The caller and the
-// trace see which action failed without receiving the rejected inventory field.
+// design with an invalid committed service inventory. The refresh, previously
+// evaluated proposal, Agreement and trace retain the safe cause.
 func TestStoryRefreshNamesServicePlacementFailure(t *testing.T) {
 	t.Parallel()
 	const invalidField = "invalid_inventory_field"
 	repo := realTempDir(t)
-	files := studioTwoServiceModule(t)
-	files[importguard.InventoryPath] = `{"alpha":{"` + invalidField + `":true}}`
-	writeWorkspaceFiles(t, repo, files)
+	writeWorkspaceFiles(t, repo, studioTwoServiceModule(t))
 	require.NoError(t, initCommittedFixtureGit(repo))
 
 	recorder := tracetest.NewSpanRecorder()
@@ -100,6 +98,27 @@ func TestStoryRefreshNamesServicePlacementFailure(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
 	cp := newControlPlane(t, Options{WorkspaceDir: repo, TracerProvider: provider})
 	guide := asCaller(studioOwner, CallerGuide)
+	person := asCaller(studioOwner, CallerUser)
+	files, _ := readDraftForTest(t, cp)
+	previous := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("a", 32), "previous", baseStudioSystemEval(), files)
+	card, err := proposeWithBriefFixture(t, cp, guide, "Record incident reports", &genhighbay.ProposeChangePayload{
+		ChangeID: "incident-reports", StoryRefreshOpID: &previous, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	target := &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID}
+	before, err := cp.GetStudioSnapshot(person, target)
+	require.NoError(t, err)
+	require.NotEmpty(t, before.Flows)
+
+	writeWorkspaceFiles(t, repo, map[string]string{
+		importguard.InventoryPath: `{"alpha":{"` + invalidField + `":true}}`,
+	})
+	productionBuildGit(t, repo, "add", "--", importguard.InventoryPath)
+	productionBuildGit(t, repo, "commit", "-m", "Commit an invalid inventory")
+	updated, err := cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	require.Empty(t, updated.ToCorrect)
+
 	started, err := cp.RefreshStory(guide)
 	require.NoError(t, err)
 	cp.work.wait(storyRefreshWork)
@@ -109,7 +128,23 @@ func TestStoryRefreshNamesServicePlacementFailure(t *testing.T) {
 	assert.Equal(t, storyRefreshStateFailed, failed.State)
 	require.NotNil(t, failed.Diagnostic)
 	assert.Contains(t, *failed.Diagnostic, "Story refresh failed while resolving service locations.")
+	assert.Contains(t, *failed.Diagnostic, "The committed "+importguard.InventoryPath+" is invalid.")
+	assert.Contains(t, *failed.Diagnostic, "regenerate the project's code")
 	assert.NotContains(t, *failed.Diagnostic, invalidField)
+	assert.NotContains(t, *failed.Diagnostic, repo)
+
+	after, err := cp.GetStudioSnapshot(person, target)
+	require.NoError(t, err)
+	assert.True(t, after.Stale)
+	assert.Equal(t, storyRefreshStateFailed, after.RefreshState)
+	assert.Equal(t, before.Flows, after.Flows)
+	require.NotEmpty(t, after.Diagnostics)
+	assert.Equal(t, studioRefreshError, after.Diagnostics[0].Code)
+	assert.Contains(t, *failed.Diagnostic, after.Diagnostics[0].Message)
+	require.NotNil(t, after.Agreement)
+	assert.Contains(t, after.Agreement.Blockers, &genhighbay.StudioAgreementBlocker{
+		Kind: "evaluation_failed", Message: "system design evaluation failed: " + after.Diagnostics[0].Message,
+	})
 
 	var refreshSpan sdktrace.ReadOnlySpan
 	for _, span := range recorder.Ended() {
@@ -123,9 +158,87 @@ func TestStoryRefreshNamesServicePlacementFailure(t *testing.T) {
 	assert.Equal(t, "resolving service locations", refreshSpan.Status().Description)
 	require.Len(t, refreshSpan.Events(), 1)
 	assert.Equal(t, "exception", refreshSpan.Events()[0].Name)
+	var cause string
 	for _, attr := range refreshSpan.Events()[0].Attributes {
 		assert.NotContains(t, attr.Value.Emit(), invalidField)
+		if attr.Key == "highbay.refresh.cause" {
+			cause = attr.Value.AsString()
+		}
 	}
+	assert.Equal(t, proposalInventoryInvalid, cause)
+
+	// Committing the restored generated inventory advances the same draft.
+	// The reevaluation succeeds without replacing the visible proposal.
+	productionBuildGit(t, repo, "rm", "--", importguard.InventoryPath)
+	productionBuildGit(t, repo, "commit", "-m", "Restore the project before generation")
+	updated, err = cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	require.Empty(t, updated.ToCorrect)
+	retried := mustRefreshStory(t, cp, guide)
+	assert.NotEqual(t, failed.OpID, retried.OpID)
+	reopened, err := cp.GetStudioSnapshot(person, target)
+	require.NoError(t, err)
+	assert.False(t, reopened.Stale)
+	assert.Equal(t, before.Flows, reopened.Flows)
+}
+
+// TestStoryRefreshDoesNotSuggestRegenerationForUnreadableCommit checks the
+// placement owner's repair advice when a pinned Git commit is unavailable.
+func TestStoryRefreshDoesNotSuggestRegenerationForUnreadableCommit(t *testing.T) {
+	t.Parallel()
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": "module example.com/design\n"})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	cp := newControlPlane(t, Options{WorkspaceDir: repo})
+	commit := strings.Repeat("f", 40)
+	_, err := cp.readCommittedServicePackages(t.Context(), repo, "", commit, &designeval.SystemEvaluation{})
+	require.Error(t, err)
+
+	diagnostic, _ := storyRefreshDiagnostic(err, "resolving service locations", time.Minute, false)
+	assert.Equal(t, studioRefreshError, diagnostic.Code)
+	assert.Contains(t, diagnostic.Message, "Git could not read the project commit.")
+	assert.Contains(t, diagnostic.Message, "available in the local repository")
+	assert.NotContains(t, diagnostic.Message, "regenerate")
+	assert.NotContains(t, diagnostic.Message, commit)
+	assert.NotContains(t, diagnostic.Message, repo)
+}
+
+// TestStoryRefreshRecordsFailureAfterReplacement proves a superseded worker
+// still reports a failed project read without publishing to the current slot.
+func TestStoryRefreshRecordsFailureAfterReplacement(t *testing.T) {
+	t.Parallel()
+	recorder := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+	cp := newControlPlane(t, Options{TracerProvider: provider})
+	key := storyRefreshKey{owner: studioOwner, workspaceDir: filepath.Join(t.TempDir(), "missing")}
+	old := &storyRefreshOp{
+		state:    storyRefreshStateRunning,
+		done:     make(chan struct{}),
+		madeFrom: &madeFromSnapshot{ProjectCommit: strings.Repeat("a", 40)},
+	}
+	current := &storyRefreshOp{state: storyRefreshStateRunning}
+	cp.storyRefreshMu.Lock()
+	cp.storyRefreshes = map[storyRefreshKey]*storyRefreshOp{key: current}
+	cp.storyRefreshMu.Unlock()
+	ctx, cancel := context.WithCancel(t.Context())
+	cp.work.begin(storyRefreshWork)
+	cp.runStoryRefresh(ctx, cancel, time.Minute, key, old, nil)
+	cp.storyRefreshMu.Lock()
+	observed, diagnostic := cp.storyRefreshes[key], old.diagnostic
+	cp.storyRefreshMu.Unlock()
+	assert.Same(t, current, observed)
+	assert.Nil(t, diagnostic)
+	for _, span := range recorder.Ended() {
+		if span.Name() == "highbay.controlplane.run_story_refresh" {
+			assert.Equal(t, codes.Error, span.Status().Code)
+			assert.Equal(t, "opening the project commit", span.Status().Description)
+			require.Len(t, span.Events(), 1)
+			assert.Equal(t, "exception", span.Events()[0].Name)
+			return
+		}
+	}
+	t.Fatal("Story refresh span did not end")
 }
 
 // TestStoryRefreshPreconditionsAndExpectedAbsence verifies authentication,

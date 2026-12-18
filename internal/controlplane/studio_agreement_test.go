@@ -333,7 +333,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	}, map[string]bool{escalateKey: true}))
 
 	// A failed workspace refresh_story blocks BOTH GetStudioSnapshot.Agreement and ConfirmIntent on the active proposal!
-	seedFailedStudioRefreshOp(t, cp, studioOwner, "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0", "design/stories/incidents.go:18: syntax error")
+	seedFailedStudioRefreshOp(t, cp, studioOwner, "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0", "compile_error", "design/stories/incidents.go:18: syntax error")
 	snapFailedOp, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &revised.ChangeID})
 	require.NoError(t, err)
 	require.NotNil(t, snapFailedOp.Agreement)
@@ -403,7 +403,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	seedFailedStudioRefreshOp(t, cp, studioOwner, "88888888888888888888888888888889", "design/stories/incidents.go:42: broken draft B")
+	seedFailedStudioRefreshOp(t, cp, studioOwner, "88888888888888888888888888888889", "compile_error", "design/stories/incidents.go:42: broken draft B")
 	_, err = cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
 		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
 		ChangeID:         cardA.ChangeID,
@@ -493,7 +493,7 @@ func seedStudioAuthoredRefreshOp(
 }
 
 // seedFailedStudioRefreshOp records a failed in-memory storyRefreshOp with diagnostic.
-func seedFailedStudioRefreshOp(t *testing.T, cp *ControlPlane, owner, opID, diagnostic string) {
+func seedFailedStudioRefreshOp(t *testing.T, cp *ControlPlane, owner, opID, code, message string) {
 	t.Helper()
 	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
 	key := storyRefreshKey{
@@ -511,7 +511,7 @@ func seedFailedStudioRefreshOp(t *testing.T, cp *ControlPlane, owner, opID, diag
 		state:          storyRefreshStateFailed,
 		evalOutcome:    designeval.OutcomeFailed,
 		snapshotDigest: "snap-failed",
-		diagnostic:     diagnostic,
+		diagnostic:     &genhighbay.StudioDesignDiagnostic{Code: code, Message: message},
 	}
 	cp.storyRefreshMu.Unlock()
 }

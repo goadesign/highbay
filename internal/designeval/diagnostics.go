@@ -98,12 +98,12 @@ func GenerationDiagnostic(err error) string {
 	return "Code generation failed while " + phase + "." + designDiagnosticDetails(err, phase)
 }
 
-// EvaluationDiagnostic gives the failed action and any details safe for the
-// author of the evaluated draft. An error before a compiler phase is known
-// identifies the evaluation without claiming that the compiler failed to start.
-func EvaluationDiagnostic(err error) (action, details string) {
+// EvaluationDiagnostic identifies the failed action and known remedy, and
+// returns compiler or design output separately for the evaluated draft's
+// author. The failed phase does not identify a source error.
+func EvaluationDiagnostic(err error) (action, remedy, details string) {
 	action = designDiagnosticPhase(err, "evaluating the design")
-	return action, designDiagnosticDetails(err, action)
+	return action, designDiagnosticRemedies(err, action), designDiagnosticOutput(err)
 }
 
 // GenerationDiagnosticSummary reports the failed phase and known remedies
@@ -195,12 +195,17 @@ func designDiagnosticPhase(err error, action string) string {
 // designDiagnosticDetails adds available design output and known remedies.
 // Module-loading output can contain credentials, so it stays out of this text.
 func designDiagnosticDetails(err error, phase string) string {
+	return designDiagnosticRemedies(err, phase) + designDiagnosticOutput(err)
+}
+
+// designDiagnosticOutput returns validation or command output for the
+// evaluated draft's author, independently of known recovery steps.
+func designDiagnosticOutput(err error) string {
 	message := ""
 	var validation *snapshotValidationError
 	if errors.As(err, &validation) {
 		message += "\n" + validation.Error()
 	}
-	message += designDiagnosticRemedies(err, phase)
 	var output *commandOutputError
 	if errors.As(err, &output) && output.output != "" {
 		message += "\nOutput:\n" + output.paths.forCaller(output.output)

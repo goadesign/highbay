@@ -27,6 +27,28 @@ const (
 	studioOwner = "responder@example.com"
 )
 
+// TestStudioCurrentDesignReportsCommittedSyntaxError preserves the file and
+// line identified by the parser without exposing the server's absolute path.
+func TestStudioCurrentDesignReportsCommittedSyntaxError(t *testing.T) {
+	t.Parallel()
+	repo := realTempDir(t)
+	const file = "design/design.go"
+	writeWorkspaceFiles(t, repo, validWorkspaceStub("package design\nvar = invalid\n"))
+	require.NoError(t, initCommittedFixtureGit(repo))
+	cp := newControlPlane(t, Options{WorkspaceDir: repo})
+	snapshot, err := cp.GetStudioSnapshot(asCaller(studioOwner, CallerUser), &genhighbay.GetStudioSnapshotPayload{})
+	require.NoError(t, err)
+	assert.Equal(t, storyRefreshStateFailed, snapshot.RefreshState)
+	require.Len(t, snapshot.Diagnostics, 1)
+	diagnostic := snapshot.Diagnostics[0]
+	assert.Equal(t, "compile_error", diagnostic.Code)
+	assert.Equal(t, new(file), diagnostic.File)
+	assert.Equal(t, new(2), diagnostic.Line)
+	assert.Contains(t, diagnostic.Message, "syntax error")
+	assert.Contains(t, diagnostic.Message, "commit the change")
+	assert.NotContains(t, diagnostic.Message, repo)
+}
+
 // TestStoryRefreshReportsChangedCommitment checks that refresh and Design
 // identify the changed promise and let the person restore it.
 func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
@@ -533,12 +555,13 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 
 	// 6. When a subsequent Story refresh fails to compile, GetStudioSnapshot
 	// retains the last valid twin marked stale=true with structured compile_error diagnostics and blocked Agreement.
-	seedFailedStudioRefreshOp(t, cp, studioOwner, "44444444444444444444444444444444", "services/commander/design/design.go:18: undefined: InvalidType")
+	seedFailedStudioRefreshOp(t, cp, studioOwner, "44444444444444444444444444444444", "compile_error", "services/commander/design/design.go:18: undefined: InvalidType")
 	snapStale, err := cp.GetStudioSnapshot(skepticCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &changeID})
 	require.NoError(t, err)
 	assert.True(t, snapStale.Stale)
 	assert.Equal(t, "failed", snapStale.RefreshState)
 	require.NotEmpty(t, snapStale.Diagnostics)
+	assert.Equal(t, "compile_error", snapStale.Diagnostics[0].Code)
 	assert.Contains(t, snapStale.Diagnostics[0].Message, "undefined: InvalidType")
 	require.NotNil(t, snapStale.Agreement)
 	assert.Equal(t, "blocked", snapStale.Agreement.State)

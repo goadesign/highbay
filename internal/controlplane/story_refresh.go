@@ -113,9 +113,12 @@ type (
 		revisions []draftDesignRevision
 		// dropNote remains visible until a revision saves this generation.
 		dropNote bool
-		// diagnostic holds the safe failure or timeout message when state is
-		// storyRefreshStateFailed.
-		diagnostic string
+		// diagnostic holds the failure or timeout projected into Studio and
+		// Agreement when the operation has failed.
+		diagnostic *genhighbay.StudioDesignDiagnostic
+		// callerDetails adds evaluator output or tool guidance only to the
+		// refresh result.
+		callerDetails string
 		// cancel ends this operation's evaluation context when superseded.
 		cancel context.CancelFunc
 		// done is closed after runStoryRefresh stores this operation's final state.
@@ -133,6 +136,9 @@ const (
 	storyRefreshStateSucceeded = "succeeded"
 	// storyRefreshStateFailed reports that Story evaluation failed or timed out.
 	storyRefreshStateFailed = "failed"
+
+	// studioRefreshError identifies a design check that could not finish.
+	studioRefreshError = "refresh_error"
 
 	// storyRefreshEvaluating marks the action whose compiler may report a
 	// more specific failed phase.
@@ -384,22 +390,27 @@ func (c *ControlPlane) runStoryRefresh(
 
 	c.storyRefreshMu.Lock()
 	defer c.storyRefreshMu.Unlock()
-	if c.serverCtx.Err() != nil || c.storyRefreshes[key] != op {
-		return
-	}
-	if err == nil && evalCtx.Err() != nil {
+	current := c.serverCtx.Err() == nil && c.storyRefreshes[key] == op
+	if current && err == nil && evalCtx.Err() != nil {
 		err = context.Cause(evalCtx)
 		timedOut = timedOut || errors.Is(err, context.DeadlineExceeded)
 		if importDiagnostic == "" {
 			action = "finishing the refresh"
 		}
 	}
-	if err != nil {
+	if err != nil && !errors.Is(err, context.Canceled) {
 		// Use bounded exception text. Go and Git errors can include host
 		// configuration and paths that an operation span may export.
-		span.RecordError(errors.New("Story refresh failed while "+action),
-			trace.WithAttributes(attribute.String("highbay.refresh.error_type", fmt.Sprintf("%T", err))))
+		var sourceFailure *proposalSourceError
+		var evidence []attribute.KeyValue
+		if errors.As(err, &sourceFailure) {
+			evidence = append(evidence, attribute.String("highbay.refresh.cause", sourceFailure.kind))
+		}
+		span.RecordError(errors.New("Story refresh failed while "+action), trace.WithAttributes(evidence...))
 		span.SetStatus(codes.Error, action)
+	}
+	if !current {
+		return
 	}
 	op.cancel = nil
 	op.systemEval = sysEval
@@ -409,13 +420,13 @@ func (c *ControlPlane) runStoryRefresh(
 		op.stories = nil
 		switch {
 		case timedOut && importDiagnostic != "":
-			op.diagnostic = storyRefreshDiagnostic(err, action, timeout, true)
+			op.diagnostic, _ = storyRefreshDiagnostic(err, action, timeout, true)
 		case importDiagnostic != "":
-			op.diagnostic = importDiagnostic
+			op.diagnostic = &genhighbay.StudioDesignDiagnostic{Code: studioRefreshError, Message: importDiagnostic}
 		case err != nil:
-			op.diagnostic = storyRefreshDiagnostic(err, action, timeout, timedOut)
+			op.diagnostic, op.callerDetails = storyRefreshDiagnostic(err, action, timeout, timedOut)
 		default:
-			op.diagnostic = firstSystemDiagnosticMessage(sysEval)
+			op.diagnostic = firstSystemFailure(sysEval)
 		}
 		return
 	}
@@ -429,7 +440,6 @@ func (c *ControlPlane) runStoryRefresh(
 		DesignDigest: op.snapshotDigest, SystemName: res.SystemName,
 		Containers: res.Containers, Edges: res.Edges, AgentPolicies: res.AgentPolicies, Tools: res.Tools,
 	}
-	op.diagnostic = ""
 }
 
 // designImportDiagnostic identifies new service-design imports before the
@@ -441,8 +451,8 @@ func (c *ControlPlane) designImportDiagnostic(
 	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
 	findings, err := importguard.ScanDesignImports(ctx, authored, goMod, locations, source)
 	if err := errors.Join(err, source.Close()); err != nil {
-		return fmt.Sprintf("Could not inspect service design imports in the project commit (%v). "+
-			"Correct the import or its committed source, then call update_draft and refresh_story.", err), err
+		return "Could not inspect service design imports in the project commit. " +
+			"Correct the import or restore its committed source, then check the design again.", err
 	}
 	if len(findings) == 0 {
 		return "", nil
@@ -546,17 +556,14 @@ func splitAuthoredAndManifests(files map[string]string) (authored, manifests map
 	return authored, manifests
 }
 
-// firstSystemDiagnosticMessage returns the first diagnostic message from a
-// failed 4-layer SystemEvaluation, or a generic fallback.
-func firstSystemDiagnosticMessage(sysEval *designeval.SystemEvaluation) string {
-	if sysEval != nil {
-		for _, d := range sysEval.Diagnostics {
-			if d != nil && strings.TrimSpace(d.Message) != "" {
-				return d.Message
-			}
+// firstSystemFailure reuses the diagnostic classified by the system evaluator.
+func firstSystemFailure(sysEval *designeval.SystemEvaluation) *genhighbay.StudioDesignDiagnostic {
+	for _, d := range sysEval.Diagnostics {
+		if d != nil && strings.TrimSpace(d.Message) != "" {
+			return d
 		}
 	}
-	return "System design evaluation failed."
+	return &genhighbay.StudioDesignDiagnostic{Code: studioRefreshError, Message: "System design evaluation failed. Check the design again after resolving the problem."}
 }
 
 // requireRefreshForModule keeps pre-initialization intent available but never
@@ -799,7 +806,7 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 			res.Message += fmt.Sprintf(" %d system design diagnostic(s) reported in diagnostics.", len(res.Diagnostics))
 		}
 	case storyRefreshStateFailed:
-		diag := op.diagnostic
+		diag := op.diagnostic.Message + op.callerDetails
 		res.Diagnostic = &diag
 		res.Message = fmt.Sprintf(
 			"Story refresh %s failed for workspace snapshot %s.",
@@ -850,25 +857,36 @@ func (c *ControlPlane) readStoryRefreshResult(
 	return result, nil
 }
 
-// storyRefreshDiagnostic names the action that failed. The evaluator supplies
-// details about the design and known compiler phases when it could start work.
-func storyRefreshDiagnostic(err error, action string, timeout time.Duration, timedOut bool) string {
+// storyRefreshDiagnostic gives Studio and Agreement the failure and a safe
+// remedy. The refresh tool also receives the evaluator's additional detail.
+func storyRefreshDiagnostic(
+	err error, action string, timeout time.Duration, timedOut bool,
+) (*genhighbay.StudioDesignDiagnostic, string) {
 	message := "Story refresh failed"
-	var details string
+	var remedy, details string
 	if action == storyRefreshEvaluating {
 		message = "Story evaluation failed"
-		action, details = designeval.EvaluationDiagnostic(err)
+		action, remedy, details = designeval.EvaluationDiagnostic(err)
+	}
+	var sourceFailure *proposalSourceError
+	if errors.As(err, &sourceFailure) {
+		remedy = sourceFailure.recovery()
+		details = " If you changed the project commit, call update_draft. Call refresh_story again."
 	}
 	if timedOut {
 		message = fmt.Sprintf("Story refresh timed out after %s", timeout)
+		remedy = " Check the design again."
 	}
-	if details == "" {
-		details = " Call refresh_story again after resolving the problem."
-		if timedOut {
-			details = " Call refresh_story again."
-		}
+	return studioFailedDesignAction(message, action, remedy), details
+}
+
+// studioFailedDesignAction presents the failed phase and known remedy without
+// exposing command output to readers of the Studio snapshot.
+func studioFailedDesignAction(summary, action, remedy string) *genhighbay.StudioDesignDiagnostic {
+	if remedy == "" {
+		remedy = " Check the design again after resolving the problem."
 	}
-	return message + " while " + action + "." + details
+	return &genhighbay.StudioDesignDiagnostic{Code: studioRefreshError, Message: summary + " while " + action + "." + remedy}
 }
 
 // newStoryRefreshOpID returns a 32-character lowercase hex identifier.
