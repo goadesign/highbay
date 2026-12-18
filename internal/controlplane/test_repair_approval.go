@@ -88,7 +88,7 @@ func (c *ControlPlane) GetTestRepairDiff(
 		return nil, err
 	}
 	if !found || repair.ID != p.RepairID || repair.Candidate == nil || repair.State == "discarded" {
-		return nil, genhighbay.MakeNotFound(errors.New("this repair has no candidate diff"))
+		return nil, genhighbay.MakeNotFound(errors.New("this repair has no fix to show"))
 	}
 	commit := repair.Candidate.Commit
 	key := string(repair.ID) + "-" + string(commit)
@@ -104,7 +104,7 @@ func (c *ControlPlane) readRepositoryDiff(
 	if cursor != nil {
 		selectedKey, decoded, err := decodeCursor(*cursor)
 		if err != nil || selectedKey != key {
-			return nil, genhighbay.MakeUnprocessable(errors.New("open the current diff again; this cursor is invalid or belongs to an earlier candidate or check"))
+			return nil, genhighbay.MakeUnprocessable(errors.New("Reopen the diff. This page is invalid or belongs to an earlier commit or check."))
 		}
 		offset = decoded
 	}
@@ -114,7 +114,7 @@ func (c *ControlPlane) readRepositoryDiff(
 	}
 	defer file.Close()
 	if offset > size {
-		return nil, genhighbay.MakeUnprocessable(errors.New("the diff cursor is past the end of the candidate diff"))
+		return nil, genhighbay.MakeUnprocessable(errors.New("this page is past the end of the diff"))
 	}
 	end := offset + min(int64(maxCheckMessageBytes), size-offset)
 	raw := make([]byte, end-offset)
@@ -134,7 +134,7 @@ func (c *ControlPlane) readRepositoryDiff(
 func (c *ControlPlane) requireRepairApproval(ctx context.Context, repair testRepairRecord) error {
 	if repair.State != "ready_for_approval" || repair.Candidate == nil ||
 		repair.Candidate.CandidateCheck.State != "passed" || !originalRepairProofComplete(repair.Candidate.OriginalTestProof) {
-		return genhighbay.MakeUnprocessable(errors.New("the repair needs passing candidate tests and a complete original test proof before approval"))
+		return genhighbay.MakeUnprocessable(errors.New("the repair needs passing tests on the fix and a complete original test proof before approval"))
 	}
 	if repair.DependencyFloor != nil &&
 		(repair.Candidate.DesignCheck == nil || repair.Candidate.DesignCheck.State != "passed") {
@@ -178,7 +178,7 @@ func (c *ControlPlane) requireRepairApproval(ctx context.Context, repair testRep
 func (repair testRepairRecord) requireReviewedChanges(ctx context.Context) error {
 	saved := repair.Candidate.ChangedFiles
 	if len(saved) == 0 {
-		return genhighbay.MakeUnprocessable(errors.New("the candidate lists no changed files; discard it and start again"))
+		return genhighbay.MakeUnprocessable(errors.New("the fix lists no changed files; discard it and start again"))
 	}
 	unreadable := 0
 	for _, change := range saved {
@@ -228,7 +228,7 @@ func (c *ControlPlane) admitRepairApproval(
 		return testRepairRecord{}, false, genhighbay.MakeNotFound(errors.New("there is no saved repair with that ID"))
 	}
 	if repair.Candidate == nil || repair.Candidate.Commit != p.CandidateCommit {
-		return testRepairRecord{}, false, genhighbay.MakeConflict(errors.New("the checked candidate changed; open the repair diff again"))
+		return testRepairRecord{}, false, genhighbay.MakeConflict(errors.New("the checked fix changed; open the repair diff again"))
 	}
 	if repair.State == "merged" || repair.State == "merging" {
 		return repair, repair.State == "merging", nil
@@ -274,10 +274,10 @@ func (c *ControlPlane) applyTestRepair(
 	if expected != commit && repair.DependencyFloor != nil {
 		block, err := c.committedModuleFloors(ctx, repair.Repo, repair.Prefix, string(commit))
 		if err != nil {
-			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not confirm the candidate's dependency versions. Try applying the update again."))
+			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not confirm the fix's dependency versions. Try applying the update again."))
 		}
 		if block != nil {
-			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("the candidate is below the current dependency requirements. Check a new candidate before approving."))
+			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("the fix is below the current dependency requirements. Check a new fix before approving."))
 		}
 	}
 	if expected != commit {

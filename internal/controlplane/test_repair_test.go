@@ -511,9 +511,9 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	_, err = cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{
 		RepairID: started.RepairID, Cursor: diff.NextCursor,
 	})
-	require.ErrorContains(t, err, "earlier candidate")
+	require.ErrorContains(t, err, "earlier commit or check")
 	_, err = cp.ApproveTestRepair(user, approval)
-	require.ErrorContains(t, err, "candidate changed")
+	require.ErrorContains(t, err, "checked fix changed")
 	approval.CandidateCommit = genhighbay.RepositoryCommit(adoptionTestGit(t, worktree, "rev-parse", "HEAD"))
 
 	// A saved review can list a separate module's file the commit never changed.

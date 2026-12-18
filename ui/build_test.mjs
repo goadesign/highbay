@@ -1876,6 +1876,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       exports: module.exports,
       URLSearchParams,
       TextEncoder,
+      TextDecoder,
       document: { activeElement: null },
       HTMLElement: class {},
       require: (id) => {
@@ -2460,6 +2461,64 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.ok(staleDiffHtml.includes("This saved diff is out of date"));
   assert.equal(staleDiffHtml.includes("diff page 1"), false);
   assert.equal(staleDiffHtml.includes("Load more diff"), false);
+
+  // The current diff reads as the fix's or the cleanup's changes, one file at
+  // a time; a line the page boundary cut waits for the next page.
+  const diffDialog = (kind, text, nextCursor) => renderToStaticMarkup(React.createElement(RepairDiffDialog, {
+    diff: {
+      open: true, kind, subjectID: repairID, candidateCommit: candCommitA, loading: false,
+      text, nextCursor, error: null, staleCandidate: false,
+    },
+    latestCandidateCommit: candCommitA, disabled: false, onClose: () => {}, onLoadMore: () => {}, onReload: () => {},
+  }));
+  const firstPage = [
+    "diff --git a/internal/orders/price.go b/internal/orders/price.go",
+    "index 1111111..2222222 100644", "--- a/internal/orders/price.go", "+++ b/internal/orders/price.go",
+    "@@ -1,3 +1,3 @@", "-\treturn old()", "--- a/kept-as-a-removed-line",
+    "+++ b/kept-as-an-added-line", "+\treturn next()", " }",
+    "diff --git \"a/internal/orders/caf\\303\\251.go\" \"b/internal/orders/caf\\303\\251.go\"",
+    "@@ -1 +1 @@", "-old", "+new half",
+  ].join("\n");
+  const pageHtml = diffDialog("repair", firstPage, "cur-2");
+  const page = JSDOM.fragment(pageHtml);
+  assert.match(pageHtml, /Changes in the fix/);
+  assert.match(pageHtml, /Checked repair <code[^>]*>/);
+  assert.deepEqual(Array.from(page.querySelectorAll(".saved-patch-path"), (heading) => heading.textContent),
+    ["internal/orders/price.go", "internal/orders/café.go"]);
+  assert.deepEqual(Array.from(page.querySelectorAll(".saved-patch-file")[0].querySelectorAll("[data-mark]"),
+    (line) => line.dataset.mark), ["hunk", "removed", "removed", "added", "added"],
+    "hunk lines that read like headers keep their marks");
+  const listedFileText = page.querySelector(".saved-patch-file pre code")?.textContent ?? "";
+  assert.ok(listedFileText.includes("--- a/kept-as-a-removed-line") && listedFileText.includes("+++ b/kept-as-an-added-line"));
+  assert.doesNotMatch(listedFileText, /index 1111111|--- a\/internal\/orders\/price\.go|\+\+\+ b\/internal\/orders\/price\.go/);
+  assert.equal(pageHtml.includes("new half"), false, "the line the page cut waits for the next page");
+  assert.ok(pageHtml.includes("Load more diff"));
+  const lastPage = diffDialog("repair", firstPage + " done\n", undefined);
+  assert.ok(JSDOM.fragment(lastPage).querySelectorAll(".saved-patch-file")[1].textContent.includes("+new half done"));
+  const cleanupHtml = diffDialog("cleanup", firstPage + "\n", undefined);
+  assert.match(cleanupHtml, /Changes in the cleanup/);
+  assert.match(cleanupHtml, /Cleanup commit <code[^>]*>/);
+  assert.equal(cleanupHtml.includes("Candidate"), false);
+  const quotedEmoji = 'diff --git "a/total-😀\\t.go" "b/total-😀\\t.go"\n';
+  const quotedPage = JSDOM.fragment(diffDialog("repair", quotedEmoji, undefined));
+  assert.equal(quotedPage.querySelector(".saved-patch-path")?.textContent, String.raw`total-😀\t.go`);
+  const metadataPatch = [
+    "diff --git a/data.bin b/data.bin", "new file mode 100644", "index 0000000..2222222",
+    "--- /dev/null", "+++ b/data.bin", "Binary files /dev/null and b/data.bin differ",
+    "diff --git a/run b/run", "old mode 100644", "new mode 100755",
+    "diff --git a/link b/link", "index 1111111..2222222 120000",
+    "diff --git a/old.go b/new.go", "similarity index 100%", "rename from old.go", "rename to new.go",
+    "--- a/old.go", "+++ b/new.go",
+  ].join("\n") + "\n";
+  const metadataPage = JSDOM.fragment(diffDialog("repair", metadataPatch, undefined));
+  const [binary, mode, link, rename] = Array.from(metadataPage.querySelectorAll(".saved-patch-file pre code"),
+    (code) => code.textContent);
+  assert.match(binary, /new file mode 100644\n--- \/dev\/null\nBinary files \/dev\/null and b\/data\.bin differ/);
+  assert.equal(mode, "old mode 100644\nnew mode 100755\n");
+  assert.equal(link, "index 1111111..2222222 120000\n");
+  assert.match(rename, /similarity index 100%\nrename from old\.go\nrename to new\.go\n--- a\/old\.go\n\+\+\+ b\/new\.go/);
+
+
 
   // The selected file opens against the checked commit. The latest review or
   // selection may invalidate an in-flight split-file read.
@@ -14568,6 +14627,76 @@ function bundleForTest(entry) {
   });
   return module.exports;
 }
+
+test("a saved patch's Raw view shows the loaded text exactly, and Files keeps each path above its lines", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const ReactDOM = uiRequire("react-dom");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/features/project/saved-patch.tsx")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
+  });
+  const patchModule = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: patchModule, exports: patchModule.exports, URL, URLSearchParams, Intl, TextEncoder, TextDecoder,
+    navigator: { platform: "MacIntel" }, window: dom.window, document: dom.window.document,
+    require: (name) => uiRequire(name),
+  });
+  const globals = ["window", "document", "HTMLElement", "Element", "Node"];
+  const previous = Object.fromEntries(globals.map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, Object.fromEntries(globals.map((name) => [name, name === "window" ? dom.window : dom.window[name]])));
+  try {
+    const root = createRoot(dom.window.document.getElementById("root"));
+    // A page that ends inside a line: Files waits for the rest, Raw shows it.
+    const text = "diff --git a/go.mod b/go.mod\nindex 1111111..2222222 100644\n--- a/go.mod\n+++ b/go.mod\n@@ -1 +1 @@\n-go 1.24\n+go 1.2";
+    ReactDOM.flushSync(() => root.render(React.createElement(patchModule.exports.SavedPatch, {
+      title: "Changes in the fix", text, complete: false,
+    })));
+    const document = dom.window.document;
+    const section = document.querySelector(".saved-patch-file");
+    assert.equal(document.getElementById(section.getAttribute("aria-labelledby"))?.textContent, "go.mod");
+    assert.equal(section.querySelector("pre code").textContent, "@@ -1 +1 @@\n-go 1.24\n");
+    const raw = Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "Raw");
+    ReactDOM.flushSync(() => raw.click());
+    assert.equal(raw.getAttribute("aria-pressed"), "true");
+    assert.equal(document.querySelectorAll(".saved-patch-file").length, 0);
+    assert.equal(document.querySelector("pre code").textContent, text, "Raw is the loaded text, byte for byte");
+
+    const invalidHeader = String.raw`diff --git "a/docs/bad \377.md" "b/docs/bad \377.md"`;
+    const spacedInvalidHeader = String.raw`diff --git "a/docs/bad  \377.md" "b/docs/bad  \377.md"`;
+    const distinctPaths = [
+      "diff --git a/docs/notes one.md b/docs/notes one.md",
+      String.raw`diff --git "a/docs/notes\tone.md" "b/docs/notes\tone.md"`,
+      String.raw`diff --git "a/docs/notes\\tone.md" "b/docs/notes\\tone.md"`,
+      "diff --git a/docs/notes  one.md b/docs/notes  one.md",
+      'diff --git "a/ leading.md " "b/ leading.md "',
+      invalidHeader,
+      String.raw`--- "a/docs/bad \377.md"`,
+      String.raw`+++ "b/docs/bad \377.md"`,
+      spacedInvalidHeader,
+      "",
+    ].join("\n");
+    ReactDOM.flushSync(() => root.render(React.createElement(patchModule.exports.SavedPatch, {
+      key: "distinct-paths", title: "Changes in the fix", text: distinctPaths, complete: true,
+    })));
+    const headings = Array.from(document.querySelectorAll(".saved-patch-path"), (heading) => heading.textContent);
+    assert.deepEqual(headings, [
+      "docs/notes one.md", String.raw`docs/notes\tone.md`, String.raw`docs/notes\\tone.md`,
+      String.raw`docs/notes\x20\x20one.md`, String.raw`\x20leading.md\x20`, invalidHeader, spacedInvalidHeader,
+    ]);
+    const undecodable = document.querySelector(".saved-patch-file:nth-last-child(2) pre code");
+    assert.ok(undecodable.textContent.includes(String.raw`--- "a/docs/bad \377.md"`));
+    ReactDOM.flushSync(() => Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "Raw").click());
+    assert.equal(document.querySelector("pre code").textContent, distinctPaths);
+    ReactDOM.flushSync(() => root.unmount());
+  } finally {
+    Object.assign(globalThis, previous);
+  }
+});
 
 test("patch lines are read by their hunk's counts, so hunk text never becomes a file header", () => {
   const { patchLines } = bundleForTest("src/ui/patch-lines.ts");

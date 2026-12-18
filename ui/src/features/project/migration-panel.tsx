@@ -154,7 +154,7 @@ export function RepositoryMigrationPanel({
             {startShort === undefined ? null : <span>Starting <code>{startShort}</code></span>}
             {migrationShort === undefined ? null : <span>Migration <code>{migrationShort}</code></span>}
             {featureShort === undefined ? null : <span>Ready at <code>{featureShort}</code></span>}
-            {candidateShort === undefined ? null : <span>Candidate <code>{candidateShort}</code></span>}
+            {candidateShort === undefined ? null : <span>Cleanup commit <code>{candidateShort}</code></span>}
             {retiredCount > 0 ? (
               <span>{retiredCount === 1 ? "1 retired file" : `${retiredCount} retired files`}</span>
             ) : null}
@@ -469,7 +469,7 @@ export function CleanupStoryReportDialog({ report, onClose }: CleanupStoryReport
       ) : (
         <div className="repair-evidence">
           <div className="adoption-meta">
-            {candidateShort === undefined ? null : <span>Candidate <code>{candidateShort}</code></span>}
+            {candidateShort === undefined ? null : <span>Cleanup commit <code>{candidateShort}</code></span>}
             {suiteShort === undefined ? null : <span>Suite <code>{suiteShort}</code></span>}
             <span>Run <code>{run.run_id.slice(0, 8)}</code></span>
           </div>

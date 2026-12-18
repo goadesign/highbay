@@ -93,7 +93,7 @@ func (c *ControlPlane) GetLegacyCleanupDiff(
 	}
 	cleanup := feature.Delivery.Migration.Cleanup
 	if cleanup.Candidate == nil || cleanup.State == "discarded" {
-		return nil, genhighbay.MakeNotFound(errors.New("this cleanup has no candidate diff"))
+		return nil, genhighbay.MakeNotFound(errors.New("this cleanup has no commit to show"))
 	}
 	candidate := cleanup.Candidate
 	key := string(cleanup.ID) + "-" + string(candidate.Commit)
@@ -149,7 +149,7 @@ func (c *ControlPlane) requireLegacyCleanupApproval(
 		return err
 	}
 	if tip != candidate.Commit {
-		return genhighbay.MakeConflict(errors.New("the cleanup changed; check the new candidate before approving"))
+		return genhighbay.MakeConflict(errors.New("the cleanup changed; check its new commit before approving"))
 	}
 	_, original, err := c.migrationLanding(feature)
 	if err != nil {
@@ -175,7 +175,7 @@ func (migration repositoryMigration) requireReviewedDeletions(ctx context.Contex
 	cleanup := migration.Cleanup
 	candidate := cleanup.Candidate
 	if len(candidate.RetiredFiles) == 0 {
-		return genhighbay.MakeUnprocessable(errors.New("the candidate lists no changed files; discard it and start again"))
+		return genhighbay.MakeUnprocessable(errors.New("the cleanup commit lists no changed files; discard it and start again"))
 	}
 	retired, err := migration.retiredFiles(ctx, cleanup.Base, candidate.Commit)
 	if err != nil {
@@ -200,7 +200,7 @@ func (c *ControlPlane) admitLegacyCleanupApproval(
 	}
 	cleanup := feature.Delivery.Migration.Cleanup
 	if cleanup.Candidate == nil || cleanup.Candidate.Commit != p.CandidateCommit {
-		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("the checked cleanup candidate changed; open the current diff"))
+		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("the checked cleanup commit changed; open its current changes"))
 	}
 	if cleanup.State == "merged" || cleanup.State == "merging" {
 		return feature, cleanup.State == "merging", nil

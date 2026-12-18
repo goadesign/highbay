@@ -238,7 +238,7 @@ func checkRepairRetainsFindings(t *testing.T, shutdown bool) {
 	_, err = cp.ApproveTestRepair(user, &genhighbay.ApproveTestRepairPayload{
 		RepairID: repair.ID, CandidateCommit: view.TestRepair.Candidate.Commit,
 	})
-	assert.ErrorContains(t, err, "passing candidate tests and a complete original test proof")
+	assert.ErrorContains(t, err, "passing tests on the fix and a complete original test proof")
 	assert.Equal(t, string(target.Commit), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
 	output, err := cp.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{OpID: &opID})
 	require.NoError(t, err)
