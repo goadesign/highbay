@@ -10,9 +10,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -667,6 +669,30 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	state.list.Version = hex.EncodeToString(sum[:])
 	return state, nil
+}
+
+// currentDesignLayoutVersion reads the saved overlay digest and file metadata
+// without opening the diagram at each poll. Publishing replaces the file,
+// which changes the version even if a browser missed the staged overlay.
+func currentDesignLayoutVersion(dir string, dev, ino uint64, overlay string) (string, error) {
+	_, project, err := openModuleRootWithIdentity(dir, dev, ino)
+	if err != nil {
+		return "", err
+	}
+	info, statErr := project.Lstat(diagramLayoutPath)
+	if errors.Is(statErr, fs.ErrNotExist) {
+		statErr = nil
+	}
+	if err := errors.Join(statErr, project.Close()); err != nil {
+		return "", err
+	}
+	version := fmt.Sprintf("%d:%d:%s", dev, ino, overlay)
+	if info != nil {
+		stat := info.Sys().(*syscall.Stat_t)
+		version += fmt.Sprintf(":%d:%d:%d:%d", stat.Ino, info.Size(), info.ModTime().UnixNano(), info.Mode())
+	}
+	sum := sha256.Sum256([]byte(version))
+	return hex.EncodeToString(sum[:]), nil
 }
 
 // compare puts the newer original brief first and uses its change ID for equal times.

@@ -470,9 +470,9 @@ func (c *ControlPlane) advanceRepositoryBriefs(ctx context.Context, commit genhi
 	}
 }
 
-// notifyQueuedBriefs reports whether the selected commit can advance without
-// starting baseline tests. It starts authorized design checks and delivers only
-// requests queued for a commit that passed its required checks.
+// notifyQueuedBriefs starts authorized design checks and delivers requests
+// queued for the current commit once it passes its checks. The caller can
+// try running baseline tests when this returns false.
 func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay.RepositoryCommit) bool {
 	ctx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(c.serverCtx, cancel)
@@ -482,6 +482,18 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 	defer c.workspaceMu.RUnlock()
 	if c.serverCtx.Err() != nil {
 		return false
+	}
+	// A finished check for an older commit can update its saved result,
+	// but there is no work to advance for it in the current checkout.
+	_, _, head, err := currentProjectCommit(ctx, c.activeWorkspaceDir)
+	if err != nil {
+		if ctx.Err() == nil {
+			otel.Handle(err)
+		}
+		return false
+	}
+	if genhighbay.RepositoryCommit(head) != commit {
+		return true
 	}
 	c.mu.RLock()
 	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
@@ -504,7 +516,7 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 		return false
 	}
 	if target.Commit != commit {
-		return false
+		return true
 	}
 	authorizedDesign := slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool {
 		return brief.Delivery != nil && brief.Delivery.DesignTarget != nil && *brief.Delivery.DesignTarget == target

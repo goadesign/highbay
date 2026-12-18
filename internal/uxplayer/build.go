@@ -553,7 +553,8 @@ func (ws *workspace) refreshLibraryFlowTitle(ctx context.Context, service, title
 	return ws.refresh(ctx)
 }
 
-// passBaseline accepts a baseline check for the commit the user can see.
+// passBaseline runs the baseline check for the current commit and waits until
+// the dependency check it starts has settled before the Architect can act.
 func (ws *workspace) passBaseline(ctx context.Context) error {
 	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
 	if err != nil {
@@ -571,8 +572,16 @@ func (ws *workspace) passBaseline(ctx context.Context) error {
 		return fmt.Errorf("start baseline check: %w", err)
 	}
 	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
-		return view.Adoption != nil && view.Adoption.Baseline != nil &&
-			view.Adoption.Baseline.OpID == result.OpID && view.Adoption.Baseline.State != "running"
+		if view.Adoption == nil || view.Adoption.Baseline == nil ||
+			view.Adoption.Baseline.OpID != result.OpID || view.Adoption.Baseline.State == "running" {
+			return false
+		}
+		switch view.Adoption.NextAction {
+		case "check_design_dependencies", "checking_design_dependencies":
+			return false
+		default:
+			return true
+		}
 	}); err != nil {
 		return err
 	}
@@ -582,6 +591,9 @@ func (ws *workspace) passBaseline(ctx context.Context) error {
 	}
 	if view.Adoption.Baseline.State != "passed" {
 		return fmt.Errorf("fixture baseline ended %s: %s", view.Adoption.Baseline.State, textOrEmpty(view.Adoption.Baseline.Message))
+	}
+	if view.Adoption.NextAction != "send_request" {
+		return fmt.Errorf("fixture repository needs %s before starting design", view.Adoption.NextAction)
 	}
 	return nil
 }
