@@ -385,7 +385,9 @@ export interface RepairDiffDialogProps {
 // RepairDiffDialog displays pages from one saved check and asks the owner to
 // reload when that comparison becomes stale. A file opened from a heading
 // replaces the patch in the same sheet; the patch stays loaded behind it, and
-// Back to all changes returns to that file's heading.
+// Back to all changes returns to that file's heading. A diff an earlier build
+// saved names no file in its headings, so the sheet lists the candidate's
+// saved files above it to open the same way.
 export function RepairDiffDialog({
   diff,
   canReload,
@@ -400,21 +402,22 @@ export function RepairDiffDialog({
   const stale = diff.staleCandidate;
   const files = useMemo(() => new Set(diff.files.map((file) => file.path)), [diff.files]);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const patchRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const patchPlace = useRef<{ path: string; scrollTop: number } | undefined>(undefined);
+  const patchPlace = useRef<{ opener: Element | null; scrollTop: number } | undefined>(undefined);
   const openPath = diff.source?.file.path;
 
-  // A heading records the reader's place in the patch before its file
-  // replaces the patch; the patch is still showing at that moment.
+  // The heading or listed file that opens a file has focus; the sheet records
+  // it with the reader's place before the file replaces the patch, which is
+  // still showing at that moment.
   const openFile = (path: string) => {
-    patchPlace.current = { path, scrollTop: bodyRef.current?.scrollTop ?? 0 };
+    patchPlace.current = { opener: document.activeElement, scrollTop: bodyRef.current?.scrollTop ?? 0 };
     onOpenFile(path);
   };
 
   // An opened file starts at its top with focus on Back; returning puts the
-  // patch back at the recorded place, with focus on the heading that opened
-  // the file.
+  // patch back at the recorded place, with focus on what opened the file. The
+  // patch stays mounted behind the file, so that control and the list's
+  // filter and page are unchanged.
   useLayoutEffect(() => {
     const body = bodyRef.current;
     if (openPath !== undefined) {
@@ -426,8 +429,7 @@ export function RepairDiffDialog({
     patchPlace.current = undefined;
     if (place === undefined) return;
     if (body !== null) body.scrollTop = place.scrollTop;
-    Array.from(patchRef.current?.querySelectorAll<HTMLElement>("[data-patch-file]") ?? [])
-      .find((button) => button.dataset.patchFile === place.path)?.focus({ preventScroll: true });
+    if (place.opener instanceof HTMLElement) place.opener.focus({ preventScroll: true });
   }, [openPath]);
 
   const title = diff.kind === "cleanup" ? "Changes in the cleanup" : "Changes in the fix";
@@ -464,7 +466,11 @@ export function RepairDiffDialog({
       {stale ? null : diff.loading && diff.text === "" ? (
         <p role="status">Loading the changes…</p>
       ) : diff.text !== "" && diff.fileNames !== null ? (
-        <div ref={patchRef} hidden={diff.source !== null}>
+        <div className="saved-patch-view" hidden={diff.source !== null}>
+          {diff.fileNames.headings === "exact" || diff.files.length === 0 ? null : (
+            <ReviewFileGroup key={diff.checkOpID} heading={diff.kind === "cleanup" ? "Files to delete" : "Changed files"}
+              files={diff.files.map((file) => file.path)} disabled={disabled} onOpen={openFile} />
+          )}
           <SavedPatch key={diff.checkOpID} title={title} text={diff.text} complete={diff.nextCursor === undefined}
             fileNames={diff.fileNames} files={files} onOpenFile={openFile} />
         </div>

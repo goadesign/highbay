@@ -64,7 +64,7 @@ func TransplantServiceOntoBase(
 	ctx context.Context, project, prefix, serviceDir, oldBase, newBase, tipCommit string,
 ) (string, []string, error) {
 	return transplantOntoBase(ctx, project, oldBase, newBase, tipCommit, generatedReplay{
-		prefix: cleanRepoPrefix(prefix), serviceDir: serviceDir,
+		prefix: path.Clean(prefix), serviceDir: serviceDir,
 	})
 }
 
@@ -164,7 +164,7 @@ func CheckSliceOwnedPaths(
 		return nil, nil, treeDigest, nil
 	}
 	parts := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
-	cleanPrefix := cleanRepoPrefix(repoPrefix)
+	cleanPrefix := path.Clean(repoPrefix)
 	outputs, err := sliceBaseOutputs(ctx, project, cleanPrefix, b)
 	if err != nil {
 		return nil, nil, "", err
@@ -225,7 +225,7 @@ func CheckSliceWorkingTreePaths(
 	if out == "" {
 		return nil, nil, nil
 	}
-	cleanPrefix := cleanRepoPrefix(repoPrefix)
+	cleanPrefix := path.Clean(repoPrefix)
 	outputs, err := sliceBaseOutputs(ctx, project, cleanPrefix, b)
 	if err != nil {
 		return nil, nil, err
@@ -271,7 +271,7 @@ func SliceHighbayGeneratedFiles(
 	ctx context.Context, repo, repoPrefix, baseCommit string,
 	location importguard.ServiceLocation,
 ) ([]string, error) {
-	outputs, err := sliceBaseOutputs(ctx, repo, cleanRepoPrefix(repoPrefix), baseCommit)
+	outputs, err := sliceBaseOutputs(ctx, repo, repoPrefix, baseCommit)
 	if err != nil {
 		return nil, err
 	}
@@ -539,7 +539,7 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 	if err != nil {
 		return 0, "", CopyFacts{}, err
 	}
-	cleanPrefix := cleanRepoPrefix(projectRel)
+	cleanPrefix := filepath.ToSlash(projectRel)
 	var testerAuthored []string
 	// Even a clean Git status can hide an ignored file the target would overwrite.
 	if role == TestsRole {
@@ -624,9 +624,10 @@ func (w WorkingCopy) restorePreparedTests(ctx context.Context, branch, head stri
 	if err != nil {
 		return false, facts, err
 	}
+	moduleDir := filepath.ToSlash(projectRel)
 	for _, change := range changes {
-		local, inProject := stripRepoPrefix(change.Path, cleanRepoPrefix(projectRel))
-		if !inProject || change.Path != path.Join(filepath.ToSlash(projectRel), local) || !isTestOutput(local) {
+		local, inProject := stripRepoPrefix(change.Path, moduleDir)
+		if !inProject || change.Path != path.Join(moduleDir, local) || !isTestOutput(local) {
 			return false, facts, nil
 		}
 	}
@@ -649,23 +650,13 @@ func (w WorkingCopy) AdvanceCleanSliceToCommit(
 	return advanced, err
 }
 
-// cleanRepoPrefix normalizes repoPrefix to "" or a slash-separated prefix
-// without leading or trailing slashes.
-func cleanRepoPrefix(repoPrefix string) string {
-	cleanPrefix := strings.Trim(path.Clean(strings.ReplaceAll(repoPrefix, "\\", "/")), "/")
-	if cleanPrefix == "." {
-		return ""
+// stripRepoPrefix returns the exact module-relative name for a path Git
+// listed. A backslash within either name is a filename byte.
+func stripRepoPrefix(repoRel, moduleDir string) (string, bool) {
+	if moduleDir == "" || moduleDir == "." {
+		return repoRel, true
 	}
-	return cleanPrefix
-}
-
-// stripRepoPrefix strips cleanPrefix from a repository-relative path.
-func stripRepoPrefix(repoRel, cleanPrefix string) (string, bool) {
-	rel := strings.TrimPrefix(path.Clean(strings.ReplaceAll(repoRel, "\\", "/")), "./")
-	if cleanPrefix == "" {
-		return rel, true
-	}
-	return strings.CutPrefix(rel, cleanPrefix+"/")
+	return strings.CutPrefix(repoRel, moduleDir+"/")
 }
 
 // clientPackageSubpath returns the client package name and subpath inside
@@ -707,15 +698,12 @@ func isSlicePathAllowedInCommit(
 			return false, nil
 		}
 		if rest == "mocks/mock_gen.go" {
-			clientRel := path.Join(location.Implementation, "clients", pkg, "client.go")
-			if cleanPrefix != "" {
-				clientRel = cleanPrefix + "/" + clientRel
-			}
-			out, err := readGit(ctx, project, "ls-tree", "--name-only", commit, "--", clientRel)
+			clientRel := path.Join(cleanPrefix, location.Implementation, "clients", pkg, "client.go")
+			out, err := readGit(ctx, project, "--literal-pathspecs", "ls-tree", "--name-only", "-z", commit, "--", clientRel)
 			if err != nil {
 				return false, fmt.Errorf("check external client %s in commit %s: %w", clientRel, commit, err)
 			}
-			return strings.TrimSpace(out) == clientRel, nil
+			return out == clientRel+"\x00", nil
 		}
 	}
 	return IsSliceWritablePath(location, modRel, outputs), nil
@@ -731,10 +719,7 @@ func isSlicePathAllowedInWorktree(
 			return false, nil
 		}
 		if rest == "mocks/mock_gen.go" {
-			clientRel := path.Join(location.Implementation, "clients", pkg, "client.go")
-			if cleanPrefix != "" {
-				clientRel = cleanPrefix + "/" + clientRel
-			}
+			clientRel := path.Join(cleanPrefix, location.Implementation, "clients", pkg, "client.go")
 			info, statErr := os.Lstat(filepath.Join(copyRoot, filepath.FromSlash(clientRel)))
 			if statErr != nil {
 				if errors.Is(statErr, fs.ErrNotExist) {

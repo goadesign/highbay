@@ -364,6 +364,13 @@
   gap: var(--s3);
 }
 
+/* The patch, below the saved files when its headings open none. Hidden while
+   a file takes its place. */
+.saved-patch-view:not([hidden]) {
+  display: grid;
+  gap: var(--s3);
+}
+
 .saved-patch-path {
   position: sticky;
   inset-block-start: -1rem;

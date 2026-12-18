@@ -33,12 +33,15 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 		name        string
 		module      string
 		projectPath string // project folder relative to the repository root
+		siblingPath string // another module that may be confused with projectPath
 		wantService string
 		wantModule  string // service module folder relative to the repository root
 	}{
 		{name: "project at the repository root", module: "example.com/shop", projectPath: ".", wantService: "shop", wantModule: "."},
 		{name: "renamed folder with a space", module: "example.com/shop", projectPath: "renamed shop", wantService: "shop", wantModule: "renamed shop"},
 		{name: "project nested in a larger repository", module: "example.com/shop", projectPath: "services/shop", wantService: "shop", wantModule: "services/shop"},
+		{name: "folder name with a literal backslash", module: "example.com/shop", projectPath: "services\\shop",
+			siblingPath: "services/shop", wantService: "shop", wantModule: "services\\shop"},
 		{name: "service name reserved in generated Go", module: "example.com/errors", projectPath: ".", wantService: "errors", wantModule: "."},
 	}
 	for _, tc := range cases {
@@ -47,6 +50,9 @@ func TestStarterPlanReadsTheCommittedLayout(t *testing.T) {
 			gitForLayoutTest(t, repo, "init", "-q")
 			project := filepath.Join(repo, filepath.FromSlash(tc.projectPath))
 			writeStarterAt(t, project, tc.module)
+			if tc.siblingPath != "" {
+				writeStarterAt(t, filepath.Join(repo, tc.siblingPath), "example.com/sibling")
+			}
 			head := commitAllForLayoutTest(t, repo)
 
 			plan, err := planServer(t, project).starterPlanAt(t.Context(), head, head, head, testWriterActs)

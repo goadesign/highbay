@@ -50011,7 +50011,7 @@ components:
                     example: Quae sit commodi earum sit ut reprehenderit.
                 text:
                     type: string
-                    description: Page of the diff from the starting commit, exactly as saved.
+                    description: Page of the saved diff from the starting commit as UTF-8 text. Each saved byte that is not valid UTF-8 reads as U+FFFD.
                     example: Animi quibusdam sed.
             description: One bounded page of the changes a repair or cleanup check saved between its starting and candidate commits.
             example:

@@ -2718,6 +2718,15 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const gitHeadings = nestedPatch.split("\n").filter((line) => line.startsWith("diff --git "));
   assert.deepEqual(headings(earlierMarkup), gitHeadings.map((line) => [line, null]));
   assert.equal(JSDOM.fragment(earlierMarkup).querySelectorAll(".saved-patch-file pre code").length, gitHeadings.length);
+  // Above that diff the sheet lists the candidate's saved files, taken from
+  // the review rather than the headings; an exact diff lists none.
+  const listedFiles = (html) => Array.from(JSDOM.fragment(html).querySelectorAll(".repair-file-group"), (group) => [
+    group.querySelector("h3")?.textContent,
+    Array.from(group.querySelectorAll(".repair-file-row button"), (button) => button.getAttribute("aria-label")).sort(),
+  ]);
+  assert.deepEqual(listedFiles(earlierMarkup), [["Changed files (4)",
+    nestedRepair.candidate.changed_files.map((file) => `Open ${file.path}`).sort()]]);
+  assert.deepEqual(listedFiles(sheetMarkup()), [], "an exact diff opens files from its headings only");
 
   // The file opens in the same sheet at the patch's commit, with Back in place
   // of the patch's own actions; the patch stays loaded behind it.
@@ -4337,6 +4346,21 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
   }));
   assert.equal(JSDOM.fragment(cleanupMarkup()).querySelector("button[data-patch-file]")?.dataset.patchFile, "cmd/legacy/main.go");
+  // A cleanup diff an earlier build saved lists the files to delete instead.
+  const cleanupGroups = (html) => Array.from(JSDOM.fragment(html).querySelectorAll(".repair-file-group"), (group) => [
+    group.querySelector("h3")?.textContent,
+    Array.from(group.querySelectorAll(".repair-file-row button"), (button) => button.getAttribute("aria-label")),
+    Array.from(group.querySelectorAll("button:not(.repair-file-row button)"), (button) => button.textContent),
+  ]);
+  assert.deepEqual(cleanupGroups(cleanupMarkup()), []);
+  const earlierCleanup = renderToStaticMarkup(React.createElement(RepairDiffDialog, {
+    diff: { ...cleanupSheet.state.diff, fileNames: { moduleDirectory: ".", headings: "unproven" } }, canReload: true,
+    disabled: false, onClose: () => {}, onLoadMore: () => {}, onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
+  }));
+  const retiredFiles = readyCleanup.candidate.retired_files;
+  assert.deepEqual(cleanupGroups(earlierCleanup), [[`Files to delete (${retiredFiles.length})`,
+    retiredFiles.map((file) => `Open ${file}`), []]]);
+  assert.equal(JSDOM.fragment(earlierCleanup).querySelector("button[data-patch-file]"), null);
   const cleanupOpen = cleanupSheet.openDiffFile("cmd/legacy/main.go");
   assert.equal(cleanupReads[0].op, "get_legacy_cleanup_file_source");
   assert.deepEqual({ ...cleanupReads[0].payload },
