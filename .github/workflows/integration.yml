@@ -18,6 +18,7 @@ on:
         options:
           - all
           - ci
+          - profile-cost
           - native
           - cache
           - browser
@@ -66,6 +67,17 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       cold: ${{ inputs.cold == true }}
+
+  profile-cost:
+    name: Profile cost
+    # This comparison runs only from its disposable branch. PRs keep all checks.
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.suite == 'profile-cost' &&
+      github.ref == 'refs/heads/ci-profile-cost'
+    uses: ./.github/workflows/ci.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      profile-cost: true
 
   native-platform:
     name: macOS / native-${{ matrix.group }}
