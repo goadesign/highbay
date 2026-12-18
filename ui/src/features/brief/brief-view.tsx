@@ -138,7 +138,9 @@ export function BriefView({
     ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : undefined;
   const original = <OriginalBrief brief={brief} stale={staleDelivery}
     repairView={underway !== undefined || settledRepair !== undefined} />;
-  const showSavedStatus = check !== undefined || heldImportReview || (canStartSaved && notice !== undefined);
+  const startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline";
+  const showSavedStatus = check !== undefined || heldImportReview ||
+    (canStartSaved && (startingBaseline || notice !== undefined));
   const requestStatus = blockedByTests || settledRepair !== undefined
     ? null : architectWork ?? (showSavedStatus ? (
     <p className="stage-subtitle">Your request is saved.</p>
@@ -248,11 +250,6 @@ export function BriefView({
                 {migration.migration_commit === undefined
                   ? <>Tests passed on commit <code>{currentCommitShort}</code> with no service boundary exceptions left. Start designing your saved request now.</>
                   : <>Migration and cleanup settled on commit <code>{currentCommitShort}</code>. Start designing your saved request now.</>}
-              </p>
-            ) : adoption?.next_action === "run_baseline" && notice === undefined &&
-              savedServiceSelector === undefined && savedStrategySelector === undefined ? (
-              <p>
-                Start designing on commit <code>{currentCommitShort}</code> to run baseline checks and notify the Architect.
               </p>
             ) : null}
             {savedStrategySelector}

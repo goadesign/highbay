@@ -54,14 +54,14 @@ an operation, who may call it, what it returns and how it refuses.
 
 | Need | Why | How to get it |
 | --- | --- | --- |
-| **macOS or Linux** | Highbay runs the code the agents write (the design at each refresh, candidate builds, the candidate service, test listing, and the test program) as ordinary processes with your file and network access. Verification gives the Tester's accepted test program only `PATH`, `TMPDIR` and `HIGHBAY_BUILD_TOOLS_DIR`, the folder where `highbay up -protobuf` and `highbay up -temporal` install pinned tools; a live target also gives it a target key and a model gateway, without provider settings (see [`verify_change`](#verify_change) and [`start_live_target`](#start_live_target)). With stored verification settings, the operator's evaluator receives provider settings. Running as you, these programs can still read keys your other programs hold. `check_project` runs the project's tests in Linux containers (see **Docker** below). | — |
+| **macOS or Linux** | Highbay runs the code the agents write (the design at each refresh, candidate builds, the candidate service, test listing, and the test program) as ordinary processes with your file and network access. Verification gives the Tester's accepted test program only `PATH`, `TMPDIR` and `HIGHBAY_BUILD_TOOLS_DIR`, the folder where `highbay up -protobuf` and `highbay up -temporal` install pinned tools; a live target also gives it a target key and a model gateway, without provider settings (see [`verify_change`](#verify_change) and [`start_live_target`](#start_live_target)). With stored verification settings, the operator's evaluator receives provider settings. Running as you, these programs can still read keys your other programs hold. `check_project` runs the project's tests natively with your Go toolchain on a disposable copy. Docker runs only declared verification service dependencies backed by an approved image (see **Docker** below). | — |
 | **Go 1.27.3 or later** | `highbay` is a Go program, and the project's checks use Go. Highbay runs Goa with each module's own versions, so no `goa` binary is needed. | [go.dev/dl](https://go.dev/dl/) |
 | **Highbay** | The `highbay` command. | [Install](../README.md#install) lists Homebrew, npm, shell, and Go installation. |
 | **Herdr Core 0.1.22 or later** (`hc`) | Runs the agents' interactive terminals. | `highbay up` verifies and installs it if needed. |
 | **Chorus 1.11.3 or later** | Carries project messages and keeps agent handles through terminal replacements. An agent receives waiting messages when it calls Chorus `read`, `send` or `join`. A running `chorus watch` exits with a one-line notice as soon as a message addressed to it arrives; whether that starts the agent's next turn depends on its coding client. If a read fails partway, remaining messages stay available. | Installed by Homebrew or npm with Highbay. `highbay up` installs it if needed. |
 | **A coding agent** | The Architect helps you design a change. One installed agent family can fill every role; when another family is installed, Highbay prefers it for the Skeptic (other than the Architect's) and for the Tester (other than the Builder's). | Run `highbay up` to register Highbay with installed clients. |
 | **Git 2.45 or newer**, with a name and address | Startup requires support for `--no-lazy-fetch`, so Highbay's Git reads do not download missing objects. Every build needs the project in a Git repository with a first commit and a Git name and address, with or without stored verification settings, and so does verification, which needs the build. Without stored verification settings, live targets need the repository too. Highbay records accepted tests, and any uncommitted files a working copy holds when it joins a new build, as commits under your Git identity. | Install Git 2.45 or newer on `PATH`; `git config --global user.name …` and `user.email …` configure its identity. |
-| **Docker** (Docker Desktop, or another local engine on a `unix://` socket) | `check_project` and `update_dependencies` run Go in Linux containers. The first check pulls `golang:1.27.3`. | [docker.com](https://www.docker.com/) |
+| **Docker** (Docker Desktop, or another local engine on a `unix://` socket) | Only declared verification service dependencies backed by an approved image run in Docker. Baseline, Builder, repair and dependency checks run natively with your Go toolchain and need no Docker. | [docker.com](https://www.docker.com/) |
 | **Temporal development server** | Only for a system whose design declares Goa-AI agents. Its generated evaluator starts one local Temporal development server per run, when Highbay verifies the system or starts a live target of it. It uses the pinned server that `highbay up -temporal` installed, and `temporal` on `PATH` when no pinned server is installed. | `highbay up -temporal`, or `brew install temporal` |
 | **Redis or Valkey 7 or later** (`redis-server` or `valkey-server` on `PATH`) | Only for a system whose design declares Pulse streams or pools. Its generated evaluator starts one local server per run, when Highbay verifies the system or starts a live target of it, and gives each scenario its own namespace. Highbay never installs it and prints no installation step. When neither program is on `PATH`, the run fails with `resolve Pulse Redis: Pulse checks need redis-server or valkey-server 7 or later`; an older version fails with `version must be 7 or later`. | Install `redis-server` or `valkey-server` yourself. |
 | **Protobuf compiler and Go plugins** | Only for a design that declares gRPC transports. | `highbay up -protobuf` installs the pinned versions. |
@@ -111,7 +111,7 @@ list the commands`.
 <a id="hbay-up"></a>
 ### `highbay up`
 
-Run once after installing Highbay. It checks Go, Git, and Docker and installs
+Run once after installing Highbay. It checks Go and Git and installs
 missing or incompatible Herdr Core and Chorus with your permission. In a
 terminal, press Enter to accept the `[Y/n]` prompt. In a non-interactive
 session, run `highbay up --yes` to authorize installation. Homebrew manages
@@ -371,8 +371,7 @@ outside the folder, in
 the user's configuration folder (on macOS, `~/Library/Application Support`).
 It holds the owner's account identity, one saved `127.0.0.1` port, the Change
 Cards and builds (`cards/`), verification runs (`runs/`), reports
-(`reports/`), Docker dependency inputs (`check-modcache/`), Linux Go build
-cache (`check-gocache/`), agent credentials
+(`reports/`), agent credentials
 (`agents/`), stored settings, and the running server's record. Files and
 screenshots attached in the browser conversation are saved in a sibling
 `<UserConfigDir>/highbay/operator/attachments-<project_id>/` folder (`0700`
@@ -425,8 +424,8 @@ A folder without a Git repository remains a valid project folder.
 
 The command passes the discovered state folder to `highbay serve -state <dir>`.
 The foreground command also accepts this explicit state folder. A server
-started in Herdr inherits the Herdr core's environment. For example, Docker
-settings for that server must be available to the core. The detached process
+started in Herdr inherits the Herdr core's environment. For example, settings for a declared
+service dependency that uses Docker must be available to the core. The detached process
 inherits its launching shell's environment. For Highbay's live target and
 verification settings, the server clears inherited provider variables and
 uses those the CLI hands over. Coding agents can still use the credentials
@@ -1318,7 +1317,7 @@ inventory (applying [shared constants](#shared-constants) eligibility), saves
 any service-source findings with the check, and writes every finding
 (`Service import "<file>": <message>`) at the start of the captured output ahead
 of Go test logs. The check fails if truncation would drop a finding.
-Baseline tests run in Docker. If the inventory is absent, the baseline does
+Baseline tests run natively with your Go toolchain on a copy of the selected commit. If the inventory is absent, the baseline does
 not run the design to generate one. An existing Goa system design can then
 require [starting design](#start_repository_brief) to check its services. A Go file whose package clause
 or imports do not parse leaves a failing Go test result in place. If tests pass
@@ -1336,7 +1335,7 @@ recorded output. Returns `conflict` (`409`) if `HEAD` moved or another baseline
 check is already running, `unprocessable` (`422`) when repository blockers must
 be resolved first, `not_implemented` (`501`) when no check runner is configured,
 or `unavailable` (`503`) during shutdown.
-If setup fails because Docker cannot fetch a private module, see
+If setup fails because Go cannot fetch a private module, see
 [Using a local Go module proxy](#local-go-proxy).
 
 #### `get_baseline_test_failures`
@@ -3041,17 +3040,17 @@ error means nothing was written; a warning means the mocks were written.
 (`op_id` plus a `state`-discriminated outcome: `state: "completed"` carries
 `passed` and `message`; `state: "running"` carries `message`).
 
-Builds and tests the Builder's slice in Linux containers, without changing
-its files, as described [below](#check_project-on-a-slice). The server copies
-the files (leaving out `.git` and `.highbay*`, never following a link) into a
-private folder and uses the pinned `golang:1.27.3` image. Highbay prepares Go
-dependencies with your `GOPROXY`, `GOSUMDB`, `GOPRIVATE`, `GONOPROXY`,
-`GONOSUMDB` and `GOINSECURE` settings without forwarding credentials. You can
-supply private dependencies through a [local Go module proxy](#local-go-proxy).
-It then [prepares required test commands](#test-commands) and runs the tests
-with no network. A helper
-process, `highbay check-run`, owns the containers on the server's lifetime and
-finishes removing them even when the caller disconnects or the server stops.
+Builds and tests the Builder's slice natively with your Go toolchain,
+without changing its files, as described [below](#check_project-on-a-slice).
+The server copies the files (leaving out `.git` and `.highbay*`, never
+following a link) into a private disposable folder. Highbay prepares Go
+dependencies with the project server account's Go proxy and authentication
+settings. You can supply private dependencies through a
+[local Go module proxy](#local-go-proxy). Highbay then
+[checks for required commands](#test-commands) and runs the tests with module
+fetching and Go authentication disabled. The check continues if the caller
+disconnects. If the project server stops, its helper stops the Go processes
+and finishes the output.
 `check_project` waits up to 40 seconds for the check to finish; if the check is
 still running (or if an MCP client cancels sooner), the helper continues on the
 server and `check_project` returns `state: "running"` with `op_id`. Calling
@@ -3067,12 +3066,12 @@ notice in Project channel. `message` (at most 16 KiB) names the first failure; r
 entries or `go.mod` needs an update, call
 [`update_dependencies`](#update_dependencies).
 
-In Docker check output, `/src` names the private copy. For example, a
-Builder checking `services/shop` in a larger checkout sees
-`/src/services/shop`. A baseline check copies only the selected module, so
-it runs at `/src`. Test Repair discovers original test packages in `/src/base`
-and checks them against the fix in `/src/candidate` when the inputs match or
-`/src/hybrid` when the original tests need a separate run.
+In check output, paths name the disposable copy Highbay checked. For
+example, a Builder checking `services/shop` in a larger checkout sees
+`services/shop` under that copy. A baseline check copies only the selected
+module. Test Repair discovers original test packages in the starting copy
+and checks them against the fix in the candidate copy when the inputs match
+or a separate copy when the original tests need a separate run.
 
 <a id="check_project-on-a-slice"></a>
 
@@ -3123,84 +3122,56 @@ and checks them against the fix in `/src/candidate` when the inputs match or
    slice stays `active`, and calling `check_project` again retries it. When a queued slice is waiting, the
    message names it and asks the Builder to call `get_builder_assignment`.
 
-The project retains downloaded modules and toolchains in its private
-`check-modcache/` directory and compiled Linux build artifacts in its private
-`check-gocache/` directory across checks, dependency updates and server
-restarts. Only dependency preparation and tidy may write `check-modcache/`. Test
-containers mount `check-modcache/` read-only with `GOPROXY=off` and no network,
-and mount `check-gocache/` read-write at `/gocache` (`GOCACHE=/gocache`); their
-home and temporary files stay private to each command. Every call still loads
-the current module manifests and runs the tests. Cached downloads do not supply
-missing or replace incorrect `go.sum` entries. Go checks recorded download
-identity; reuse does not rehash extracted cached files or authenticate changes
-made by other same-user host programs. Operation cleanup never removes either
-retained cache directory. Projects keep separate caches.
+Checks and dependency updates share the developer's configured Go module
+and build caches. Dependency preparation can fetch modules. Tests reuse the
+prepared modules and use an operation-specific home and temporary directory
+for Go and test commands. Go checks recorded download identity when it loads
+the current manifests. Cache reuse does not rehash extracted files or
+authenticate changes made by programs running as the same account.
+Operation cleanup removes the private source and temporary directories.
+The developer's caches remain available to later checks.
 
 | Refusal | When |
 | --- | --- |
 | `no_build` (`409`), `assignment_unread` (`409`), `copy_off_branch` (`409`), `working_folder_missing` (`409`), `working_copy_busy` (`409`) | As for `generate_code`. |
 | `conflict` (`409`) | On a system's build: every slice assigned to this Builder's slot is already verified at the current base generation (Highbay starts verification when the sibling slices and tests are ready); for `update_dependencies`, also when the open build or the shared base changed while dependencies were resolved (read the current assignment, then retry). |
 | `unprocessable` (`422`) | The Builder's working folder has no Go module. |
-| `unavailable` (`503`) | A [local Go module proxy](#local-go-proxy) cannot be mounted safely, or Docker is missing, unreachable, remote or unable to pull the image. Correct the proxy directory or start Docker and call again. The server looks Docker up on every call. An engine other than the default needs `DOCKER_HOST` or the Docker context in the server's environment. |
-| An error naming a path or a container | The files changed while they were copied, or a container's removal could not be confirmed (`docker rm -f <name>`). The server checks again at every stop and start. |
+| `unavailable` (`503`) | Highbay could not read the host Go toolchain or cache settings. The error names the failed setup step. |
+| An error naming a path | The files changed while they were copied. The server checks again at every stop and start. |
 
 <a id="test-commands"></a>
 
 #### Commands required by Go tests
 
-When a selected Go test requires `jq`, Highbay checks for it in the Linux
-test image. If it is missing, Highbay prepares it and its libraries from the
-image's signed Debian archives before running the tests offline.
+Highbay uses the host tool search path when it runs Go tests. If a
+selected test immediately fails on the error from `exec.LookPath("jq")`,
+Highbay checks for `jq` before running the tests. When the command is
+missing, the output names it and the test that requires it. Install the
+command on the host and run the check again.
 
-Highbay recognizes `exec.LookPath("jq")` when the test immediately fails on
-its error with `t.Fatal`, `t.Fatalf`, or `require.NoError`. It also recognizes
-a selected test or a helper in the same package's test files that requires
-a literal command to succeed. That command may use `sh` or `bash` to start
-a local `.sh` script. A command name or script path can be a string literal
-passed to the helper. For example, a setup script can declare
-`apt-get install -y jq` while a Go test runs a script ending in `exec jq`.
-A literal declaration in a Make recipe or GitHub Actions step provides the
-same evidence. The package name must match the executable name. Highbay
-reads these files as source. Tests that skip when a tool is missing keep
-their skip behavior.
-
-Use the explicit Go lookup for computed commands, cross-package helpers,
-scripts with conditional command selection, or executables whose names
-differ from their package names. For a nested module, Highbay also reads
-tracked setup from the repository's root Makefiles, workflow files,
-`setup.sh`, `setup-test.sh`, and the `scripts/`, `ci/`, and `hack/` directories.
-
-This applies to baseline checks, Test Repair, Legacy cleanup, and Builder
-checks. A repair candidate and its original tests use the same prepared
-image. The check output records the source that required the command, any
-matching setup declaration, and the verified package versions and hashes.
-If the archive has no unique match or the command needs to replace a package
-in the original image, preparation stops and names the command. The check
-output identifies the test that required it.
+The same check applies to baseline checks, Test Repair, Legacy cleanup,
+and Builder checks. Go runs the selected tests with their usual conditions.
+For example, a test that skips when an optional tool is missing still skips.
 
 <a id="local-go-proxy"></a>
 
 #### Using a local Go module proxy
 
 If a baseline check, Test Repair, `check_project` or `update_dependencies`
-cannot fetch a private dependency directly, you can give Docker a local
-directory of approved modules. Highbay reads the Go settings from the shell
-that starts the project server. It does not forward your Git credentials.
-Local file proxies require [Docker CLI 25.0 or later](https://docs.docker.com/engine/release-notes/25.0/#2500)
-for the `bind-recursive=disabled` mount option.
+cannot fetch a private dependency directly, you can point your Go toolchain
+at a local directory of approved modules through a `file://` proxy.
+Dependency preparation can use Git credential helpers and the SSH agent
+available to the project server account. Test and package inventory commands
+use the prepared cache with `GOPROXY=off`. Highbay sets the flags for those
+commands independently of the terminal's `GOFLAGS`.
 
 1. Prepare a dedicated directory in the
    [Go module proxy format](https://go.dev/ref/mod#goproxy-protocol).
    Include the required versions and their `.info`, `.mod` and `.zip` files,
-   plus version lists for version queries. With only a file proxy, include
-   public dependencies and any required toolchains too.
-2. Use a physical directory you own with mode `0700` or `0500`, outside the
-   project, Highbay's private state and check directories. Use an absolute
-   path without symlinks that your local Docker engine can mount. Keep it
-   stable during checks. Dependency commands can read the **entire directory**
-   through a read-only mount that excludes nested mounts. Never point it at
-   your home, a checkout, a general Go cache or a directory with credentials.
-   Tests and test inventory commands cannot see this mount.
+   plus version lists for version queries. A file proxy used by itself
+   also needs the project's public dependencies.
+2. Use an absolute path readable by the project server account. Keep the
+   proxy available while Highbay prepares dependencies.
 3. Save any work in Highbay-managed terminals. In the project folder,
    [stop the project server](#highbay-and-highbay-stop) and start it from
    the configured shell. Replace the path and module prefix in this example.
@@ -3220,16 +3191,12 @@ for the `bind-recursive=disabled` mount option.
    checksum database verification. Preserve any other private prefixes you use.
 4. Retry the same check or resume Test Repair. To stop sharing the directory,
    restore your previous Go settings and restart the project server.
-   Modules already downloaded stay in this project's private cache.
+   Go keeps modules already downloaded in the developer's module cache.
 
-Use a `file:///` URL without a host, credentials, query or fragment. Encode
-commas and pipes in a path as `%2C` and `%7C`. The server can start even if a
-directory is unavailable. Before Go runs, Highbay checks every file entry up
-to the first `off` or `direct`. An invalid entry stops dependency setup even
-with a fallback. Correct the directory and retry, or change `GOPROXY` and
-restart the server.
+Use a `file:///` URL. Encode commas and pipes in a path as `%2C` and `%7C`.
+Go reports an unavailable proxy or module during dependency preparation.
 
-Once setup succeeds, Go tries proxies in order. A comma allows fallback for
+Go tries proxies in order. A comma allows fallback for
 a missing module and a pipe allows it on any error. **A fallback can send private module
 names to the next server.** Use only endpoints allowed to see those names.
 
@@ -3360,8 +3327,8 @@ occurrences that still exist in the build's starting project commit:
 `UpdateDependenciesResult` (`op_id`, `files_written`, `message`).
 
 Resolves the Go requirements and checksums of the Builder's working copy in
-the same kind of private copy and containers as `check_project`, with
-network and `GOWORK=off`. A module of the copy other than the root runs
+the same kind of private disposable copy as `check_project`, natively with
+your Go toolchain and `GOWORK=off`. A module of the copy other than the root runs
 `go mod tidy`, and only its `go.mod` and `go.sum` files whose bytes changed
 are written back. Without stored verification settings, `eval/` belongs to
 the Tester and is left out (`Left test module eval out (tests belong to the
@@ -3369,6 +3336,9 @@ test writer)`). A file that is a symlink, or that someone edited during the
 call, is not written, and `message` says why. Files are written one at a
 time, so a stopped call can leave a module with its updated `go.mod` and its
 earlier `go.sum`; `message` lists each file written and not written.
+If a local replacement or symbolic link points outside the copied source,
+Highbay stops before resolving dependencies. The result identifies the
+reference to fix and returns an empty `files_written` list.
 Refusals are those of `check_project`.
 
 For the slice's root module, Highbay resolves the root requirements and
@@ -5248,7 +5218,7 @@ product linking, every added build profile and generated-contract checks.
 [Integration](../.github/workflows/integration.yml) adds macOS process and
 filesystem checks to pull requests. Pushes to `main` run those native checks
 and the native verifier alongside the Linux checks, tagged journeys, real
-browser and Herdr suites, and Docker checks. Nightly runs at 07:17 UTC add the
+browser and Herdr suites, native Go checks, and declared dependency services. Nightly runs at 07:17 UTC add the
 complete macOS ordinary suite and run the portable tagged suites on macOS too.
 Linux checks and their compiler archive producer use the Ubuntu 24.04 runner
 image so that package installation and compiler artifacts share the same
@@ -5258,7 +5228,7 @@ operating system version.
 | --- | --- |
 | Root test groups | Control-plane page, lifecycle, build and review groups, compiler and generated service tests, the full CLI test package, and the complementary package groups. For each package split across groups, one runner checks Go's test list to ensure every test, example and fuzz target has exactly one owner. The plain root group also checks formatting and structural ownership. |
 | Story and Incidents | Separate steps run all ordinary tests in `story`, `examples/incidents/eval` and `examples/incidents` with each module's own Go toolchain. |
-| Build profiles | Ordinary product linking, then build and full vet for `e2e`, `scaffold`, `herdr`, `browser` and `e2e,docker`. The combined Docker profile includes its container tests. The `docker` tag alone adds none. The same runner uses the compiled Highbay packages to regenerate both Incidents modules and check for differences. |
+| Build profiles | Ordinary product linking, then build and full vet for `e2e`, `scaffold`, `herdr`, `browser` and `e2e,docker`. The combined profile vets tests that require both tags. The same runner uses the compiled Highbay packages to regenerate both Incidents modules and check for differences. |
 | Generated contracts | Regenerates the root and target-prompt Goa contracts and rejects changed or untracked files. |
 | Generated page and npm launcher | Checks TypeScript and page freshness, tests the page against the committed API, and exercises the npm launcher. This job runs independently of Go setup and compiler archives. |
 
@@ -5362,10 +5332,9 @@ production goroutines, synchronization imports or channel operations outside
 that list, and rejects listed owners that no longer contain them. It checks
 platform-specific files too, excluding generated code, test programs and
 fixtures. Other packages run without instrumentation. Generation, starter,
-whole-journey and Docker e2e jobs retain `-race` until comparable warm
-measurements justify a change. Verification's orchestration package has no
-production concurrency; its supervisor, candidate and suite owners retain
-race coverage.
+journey and approved dependency-service e2e jobs retain `-race` until
+comparable warm measurements justify a change. The supervisor, candidate and
+suite packages own verification concurrency and retain race coverage.
 
 The five-minute warm target starts when GitHub creates the workflow run. It
 includes runner allocation, setup, archive restores and tests. The full-root 20-minute package alarms and
@@ -5381,17 +5350,21 @@ To run one full-root group locally:
 CI=true bash .github/scripts/test-root.sh cli </dev/null
 ```
 
-The [Docker checks](../.github/workflows/integration.yml) run three independent
-jobs on Ubuntu for trusted pushes, nightly and manual Docker runs. They verify
-dependency repair through one server, local Go proxy access during setup,
-the three-service Studio journey, and
-the container owner's execution and lifecycle contracts. Each keeps
-`-tags=e2e,docker`, race instrumentation and its own package alarm. To run the
-journey locally with a running Docker engine:
+The [native check suite](../.github/workflows/integration.yml) runs dependency
+repair through one project server, verifies a local Go module proxy, and runs
+the three-service Studio journey.
+It runs on Linux after merges and on Linux and macOS each night. To run only
+these checks against a branch, choose `native-checks` for Linux or
+`native-checks-macos` for macOS in the workflow's manual dispatch. To run the
+dependency repair check locally:
 
 ```sh
-go test -race -count=1 -timeout 40m -tags=e2e,docker -run '^Test(CheckProjectRepairsDependenciesOnOneServer|CheckWithLocalModuleProxy)$' ./cmd/highbay ./internal/controlplane </dev/null
+go test -race -count=1 -timeout 40m -tags=e2e -run '^TestCheckProjectRepairsDependenciesOnOneServer$' ./cmd/highbay </dev/null
 ```
+
+The same workflow runs the approved dependency services suite with
+`-tags=e2e,docker`. It verifies that scenarios receive their own image-backed
+services and release them after execution.
 
 ### Committed test module profiles
 
@@ -5458,8 +5431,9 @@ jobs and the run link. A passing nightly closes the issue.
 
 Tagged jobs select named tests. Ordinary CLI, verifier and scaffold tests
 belong to the root partitions, and ordinary acceptance tests belong to the
-Incidents evaluator group. Separate Ubuntu jobs with Docker and Temporal
-run the whole-project journey and the stored-evaluator Studio journey. The
+Incidents evaluator group. Separate Ubuntu jobs run the whole-project journey
+and the stored-evaluator Studio journey with Temporal. The approved dependency
+services job uses Docker to start declared services from approved images. The
 verifier runs on macOS and Linux. The package alarm starts when Go launches the
 tests. The job limit also covers setup, archive downloads and compilation.
 Passing ordinary checks or compiling tagged files does not prove the tagged

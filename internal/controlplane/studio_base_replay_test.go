@@ -15,7 +15,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -24,29 +23,23 @@ import (
 // dependencies while the user drops the build. The older caller must stop at
 // the saved drop decision, before it can publish a new base or update a copy.
 func TestStudioDropWhileResolvingDependencies(t *testing.T) {
-	installFakeDocker(t)
+
 	resolving, resume := make(chan error, 1), make(chan struct{})
 	release := sync.OnceFunc(func() { close(resume) })
 	defer release()
-	daemon := newFakeDockerDaemon(t)
-	daemon.onStart = func(container *recordedContainer) (string, string, int) {
+	daemon := newFakeCheckGo(t)
+	daemon.onRun = func(container *checkGoCommand) (string, string, int) {
 		if len(container.Args) < 2 || container.Args[0] != "list" || container.Args[1] != "-mod=mod" {
 			return "", "", 0
 		}
-		for _, mount := range container.Mounts {
-			if mount.ReadOnly || mount.Target == containerModCache {
-				continue
-			}
-			mod := filepath.Join(mount.Source, "go.mod")
-			if raw, err := os.ReadFile(mod); err == nil {
-				resolving <- os.WriteFile(mod, append(raw, []byte("\n// dependency resolved before drop\n")...), 0o600)
-				<-resume
-				return "", "", 0
-			}
+		mod := filepath.Join(container.Dir, "go.mod")
+		if raw, err := os.ReadFile(mod); err == nil {
+			resolving <- os.WriteFile(mod, append(raw, []byte("\n// dependency resolved before drop\n")...), 0o600)
+			<-resume
+			return "", "", 0
 		}
 		return "", "no staged root module", 1
 	}
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
 
 	repo, _, cp := newStudioBuildHarness(t)
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
@@ -96,9 +89,7 @@ func TestStudioDropWhileResolvingDependencies(t *testing.T) {
 // TestStudioBaseReplayKeepsCheckedSlice retains the accepted proof on an
 // interrupted check and binds a completed replay to the actual branch tip.
 func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	newFakeCheckGo(t)
 
 	for _, caseName := range []string{"interrupted check", "already published slice"} {
 		t.Run(caseName, func(t *testing.T) {
@@ -157,7 +148,7 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 			require.NoError(t, cards.saveOpenBuild(saved))
 			cp := &ControlPlane{
 				cards: cards, activeWorkspaceDir: repo, checkWorkDir: realTempDir(t),
-				checker: candidate.NewContainerRunner(), checkHelper: testCheckHelper(t), checkTimeout: 30 * time.Second,
+				checkHelper: testCheckHelper(t), checkTimeout: 30 * time.Second,
 				serverCtx: t.Context(),
 			}
 

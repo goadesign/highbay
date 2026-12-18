@@ -60,18 +60,17 @@ func TestEnsureRequiresConsent(t *testing.T) {
 	}
 }
 
-// TestCheckSystem checks readiness using each tool's own version or capability.
+// TestCheckSystem checks Go and Git readiness on a machine without Docker.
 func TestCheckSystem(t *testing.T) {
 	for _, tc := range []struct {
 		name, missing, goVersion, gitVersion, want string
-		gitError, dockerError                      error
+		gitError                                   error
 	}{
 		{name: "future Go release candidate", goVersion: "go1.28rc1", gitVersion: "2.47.1.2"},
 		{name: "Git backport", goVersion: goMinimum, gitVersion: "2.39.5 (Apple Git-154)"},
 		{name: "Git release candidate", goVersion: goMinimum, gitVersion: "2.46.0.rc1"},
 		{name: "missing Go", missing: "go", want: "install go"},
 		{name: "missing Git", missing: "git", goVersion: goMinimum, want: "Git is required"},
-		{name: "missing Docker", missing: "docker", goVersion: goMinimum, want: "install docker"},
 		{name: "old Go", goVersion: "go1.27.2", want: "Highbay needs go1.27.3"},
 		{
 			name: "Git without required option", goVersion: goMinimum, gitVersion: "2.39.5",
@@ -81,10 +80,6 @@ func TestCheckSystem(t *testing.T) {
 		{
 			name: "Git process failed", goVersion: goMinimum,
 			gitError: errors.New("process failed"), want: "checking Git support for --no-lazy-fetch",
-		},
-		{
-			name: "Docker process failed", goVersion: goMinimum,
-			dockerError: errors.New("process failed"), want: "check docker",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -112,9 +107,6 @@ func TestCheckSystem(t *testing.T) {
 						assert.Equal(t, []string{"--version"}, args)
 					}
 					return []byte("git version " + tc.gitVersion), nil
-				case "/tools/docker":
-					assert.Equal(t, []string{"--version"}, args)
-					return []byte("Docker version 28.0.0"), tc.dockerError
 				default:
 					t.Fatalf("unexpected command %s", path)
 					return nil, os.ErrNotExist
@@ -375,12 +367,12 @@ func TestReleaseValidation(t *testing.T) {
 	assert.Empty(t, executable.Bytes())
 }
 
-// testInstaller provides the system tools and leaves companions uninstalled.
+// testInstaller provides Go and Git and leaves companions uninstalled.
 func testInstaller() installer {
 	return installer{
 		find: func(name string) (string, error) {
 			switch name {
-			case "go", "git", "docker":
+			case "go", "git":
 				return "/tools/" + name, nil
 			default:
 				return "", os.ErrNotExist
@@ -392,8 +384,6 @@ func testInstaller() installer {
 				return []byte("go version go1.27.3 darwin/arm64"), nil
 			case "/tools/git":
 				return []byte("git version 2.45.0"), nil
-			case "/tools/docker":
-				return []byte("Docker version 28.0.0"), nil
 			default:
 				return nil, os.ErrNotExist
 			}

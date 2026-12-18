@@ -1,12 +1,11 @@
-//go:build e2e && docker
+//go:build e2e
 
 // This file drives the dependency-repair journey an agent follows on one
 // running server: initialize and agree a build, read its builder assignment,
 // test that working copy, add a dependency, repair the module files and test
-// again, through authenticated MCP/HTTP and the local Docker engine. The
-// builder's edits remain uncommitted and the user's project stays unchanged.
-// It needs a running local Docker engine, so it builds only with the docker
-// tag as well: go test -tags e2e,docker.
+// again, through authenticated MCP/HTTP. The builder's edits remain
+// uncommitted and the user's project stays unchanged. It builds with the
+// e2e tag: go test -tags e2e.
 package main
 
 import (
@@ -36,10 +35,10 @@ import (
 
 const (
 	// journeyCallTimeout bounds initialization and output reads, which do not
-	// run the container check operation.
+	// start a Go check.
 	journeyCallTimeout = 10 * time.Minute
-	// journeyCheckTimeout outlasts the owner's check allowance, up to two
-	// minutes of container cancellation/removal, and result reporting.
+	// journeyCheckTimeout lets the check stop its Go processes and report a
+	// result after its own deadline.
 	journeyCheckTimeout = defaultCheckTimeout + 3*time.Minute
 )
 
@@ -64,7 +63,7 @@ func TestMatch(t *testing.T) {
 
 // TestCheckProjectRepairsDependenciesOnOneServer starts a Studio build through
 // the HTTP and MCP APIs. A missing service test dependency fails the read-only
-// Docker check. The dependency update commits repaired manifests on the next
+// Go check. The dependency update commits repaired manifests on the next
 // shared base and rebases the caller's clean service slice. It also leaves the
 // user's project and the test writer's evaluator alone.
 func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
@@ -91,7 +90,6 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 	opts.Team = &controlplane.TeamBinding{Owner: "operator@example.com", Service: team}
 	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
-	registerCheckModuleCacheCleanup(t, opts.CheckModuleCacheDir)
 	// Registered after the temporary directories, so it runs before they
 	// are removed.
 	t.Cleanup(func() { closeRetaining(cp, workspace, opts.CardsDir) })

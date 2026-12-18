@@ -17,7 +17,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -266,7 +265,7 @@ func saveLegacyPass(t *testing.T, files map[string]string) legacyPass {
 	team := testTeamBinding()
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 	}
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	cp := newControlPlane(t, opts)

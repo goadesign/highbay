@@ -18,7 +18,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -38,7 +37,6 @@ import (
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
 type (
@@ -116,14 +114,12 @@ func TestStudioBuildCombinesProjectAndDesignChecksums(t *testing.T) {
 // from committed slice proofs, pulls the queued second slice automatically, and
 // assembles highbay/build-<n>.
 func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
+
+	daemon := newFakeCheckGo(t)
 	var missingHostSum atomic.Bool
-	daemon.onStart = func(container *recordedContainer) (string, string, int) {
-		if missingHostSum.Load() && slices.Contains(container.Env, "GOOS="+runtime.GOOS) &&
-			slices.Contains(container.Env, "GOARCH="+runtime.GOARCH) &&
-			slices.Contains(container.Env, "CGO_ENABLED=0") {
-			if slices.Contains(container.Args, "-mod=mod") {
+	daemon.onRun = func(command *checkGoCommand) (string, string, int) {
+		if missingHostSum.Load() && command.Args[0] == "list" {
+			if slices.Contains(command.Args, "-mod=mod") {
 				missingHostSum.Store(false)
 				return "", "", 0
 			}
@@ -131,7 +127,6 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		}
 		return "", "", 0
 	}
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
 
 	repo, team, cp := newStudioBuildHarness(t)
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
@@ -404,11 +399,6 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	require.NoError(t, err)
 	snap2Beta, err := cp.prepareStudioSliceCheckSnapshot(t.Context(), ready2Beta)
 	require.NoError(t, err)
-	t.Cleanup(func() {
-		if snap2Beta.stageDir != "" {
-			assert.NoError(t, os.RemoveAll(snap2Beta.stageDir))
-		}
-	})
 	require.NoError(t, cp.saveFailedSliceCheck(ready2Beta.build.file.AttemptID, 0, "beta", 1, "pre-drop failure"))
 
 	cp.mu.RLock()
@@ -499,20 +489,15 @@ func TestStudioWorkerPlanUsesTheCurrentParallelLimit(t *testing.T) {
 //     DesignDeps-changing manifest edits;
 //   - PendingBaseGen startup crash recovery reconciles highbay/base-<n>-g<k+1>.
 func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
-	installFakeDocker(t)
+
 	var tidyMutate func(workDir string)
-	daemon := newFakeDockerDaemon(t)
-	daemon.onStart = func(c *recordedContainer) (string, string, int) {
+	daemon := newFakeCheckGo(t)
+	daemon.onRun = func(c *checkGoCommand) (string, string, int) {
 		if len(c.Args) >= 2 && c.Args[0] == "list" && c.Args[1] == "-mod=mod" && tidyMutate != nil {
-			for _, m := range c.Mounts {
-				if !m.ReadOnly && m.Target != containerModCache {
-					tidyMutate(m.Source)
-				}
-			}
+			tidyMutate(c.Dir)
 		}
 		return "", "", 0
 	}
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
 
 	repo, team, cp := newStudioBuildHarness(t)
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
@@ -688,7 +673,6 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 		CardsDir:      cardsDir,
 		WorkspaceDir:  repo,
 		Team:          &TeamBinding{Owner: studioOwner, Service: team},
-		Checker:       candidate.NewContainerRunner(),
 		CheckHelper:   testCheckHelper(t),
 		CheckTimeout:  3 * time.Minute,
 		BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
@@ -1228,7 +1212,6 @@ func newStudioBuildHarness(
 		CardsDir:      filepath.Join(baseDir, "cards"),
 		WorkspaceDir:  repo,
 		Team:          &TeamBinding{Owner: studioOwner, Service: tracker},
-		Checker:       candidate.NewContainerRunner(),
 		CheckHelper:   testCheckHelper(t),
 		CheckTimeout:  3 * time.Minute,
 		BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
@@ -1405,13 +1388,13 @@ func (tr *studioTeamTracker) lastRegisteredFolders() BuildFolders {
 	return tr.registered
 }
 
-// lastTestArgs returns the Go CLI arguments of the latest "test" container run on d.
-func (d *fakeDockerDaemon) lastTestArgs() []string {
+// lastTestArgs returns the Go CLI arguments of the latest native test command on d.
+func (d *fakeCheckGo) lastTestArgs() []string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	for i := len(d.containers) - 1; i >= 0; i-- {
-		if len(d.containers[i].Args) > 0 && d.containers[i].Args[0] == "test" {
-			return append([]string(nil), d.containers[i].Args...)
+	for i := len(d.commands) - 1; i >= 0; i-- {
+		if len(d.commands[i].Args) > 0 && d.commands[i].Args[0] == "test" {
+			return append([]string(nil), d.commands[i].Args...)
 		}
 	}
 	return nil

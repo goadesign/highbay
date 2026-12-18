@@ -271,7 +271,6 @@ export function createBriefController(host: BriefControllerHost) {
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
     const saveOnly = adoption?.next_action === "fix_tests";
     const selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : undefined;
-    const repoCommitShort = shortCommit(adoption?.repository.commit);
     const startNotice = state.draft.attempted
       ? undefined
       : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" });
@@ -284,15 +283,7 @@ export function createBriefController(host: BriefControllerHost) {
         ? savingForRepair
           ? "After you merge the fix, start your request here."
           : "After you commit a fix for the failing tests, start your saved request."
-        : canStartRepositoryBrief(adoption) && repoCommitShort !== undefined
-          ? selectedStrategy === "migrate_first"
-            ? startNotice === undefined
-              ? `Saves your request, checks commit ${repoCommitShort}, and migrates existing behavior to the Golden Path first.`
-              : undefined
-            : adoption?.next_action === "run_baseline" && startNotice === undefined
-              ? "Highbay runs your existing tests first."
-              : undefined
-          : undefined);
+        : undefined);
     return (
       <BriefComposer
         draft={state.draft}

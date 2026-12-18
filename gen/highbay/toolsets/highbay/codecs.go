@@ -6712,7 +6712,7 @@ var checkProjectPayloadFields = []tools.FieldMetadata{
 var checkProjectResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Outcome of running every Go module's tests in a protected copy of the working folder inside Linux containers.",
+		Description: "Outcome of testing the assigned Go modules with the developer's Go toolchain in private operation files.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("op_id")},

@@ -116,7 +116,7 @@ var (
 	chorusStartup     = requirement{name: "chorus", minimum: ChorusStartupMinimum, formula: "goadesign/tap/chorus"}
 )
 
-// Ensure checks Go, Git, Docker, Herdr Core, and Chorus. It installs a missing
+// Ensure checks Go, Git, Herdr Core, and Chorus. It installs a missing
 // or older companion only with authorization from opts, and returns the actual
 // binary paths even when the installation directory is outside PATH.
 func Ensure(ctx context.Context, opts Options) (Tools, error) {
@@ -387,11 +387,7 @@ func (i installer) checkSystem(ctx context.Context) error {
 	if !version.IsValid(got) || version.Compare(got, goMinimum) < 0 {
 		return fmt.Errorf("Highbay needs %s or later; found %s", goMinimum, strings.TrimSpace(string(out)))
 	}
-	if err := i.checkProjectGit(ctx); err != nil {
-		return err
-	}
-	_, err = i.probeTool(ctx, "docker", "--version")
-	return err
+	return i.checkProjectGit(ctx)
 }
 
 // probeTool checks the executable on PATH and names the tool when it fails.

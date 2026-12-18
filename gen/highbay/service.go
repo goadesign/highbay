@@ -285,20 +285,20 @@ type Service interface {
 	// working copy's client interfaces. It returns the files written and any
 	// publication warnings.
 	GenerateCode(context.Context, *GenerateCodePayload) (res *GenerateCodeResult, err error)
-	// Check the builder’s assigned working copy in a per-operation copy using Go
-	// modules with GOWORK=off and a Linux container with no network. A Studio
-	// slice runs tests under services/<service_key>/ and validates service
-	// imports. Highbay records a passing check of the clean slice commit at the
-	// current build base, assigns any next queued slice, and assembles
-	// highbay/build-<n> when all slices are checked. The returned result includes
-	// passed and a bounded message. Read the full output with read_check_output.
+	// Check the Builder’s assigned source with the developer’s Go toolchain and
+	// GOWORK=off in private operation files. A Studio slice runs tests under
+	// services/<service_key>/ and validates service imports. Highbay records a
+	// passing check of the clean slice commit at the current build base, assigns
+	// any next queued slice, and assembles highbay/build-<n> when all slices are
+	// checked. The returned result includes passed and a bounded message. Read the
+	// full output with read_check_output.
 	CheckProject(context.Context) (res *CheckProjectResult, err error)
-	// Resolve Go dependencies in a protected copy using GOWORK=off in a Linux
-	// container. Highbay validates changes to a Studio service slice’s root go.mod
-	// and go.sum against the agreed design, records them in the build base, and
-	// advances a clean working copy. Other assigned modules use go mod tidy and
-	// write changed module manifests back. When the test writer owns eval/, the
-	// Builder’s operation skips it.
+	// Resolve Go dependencies in private operation files with the developer’s Go
+	// toolchain and GOWORK=off. Highbay validates changes to a Studio service
+	// slice’s root go.mod and go.sum against the agreed design, records them in
+	// the build base, and advances a clean working copy. Other assigned modules
+	// use go mod tidy and write changed module manifests back. When the test
+	// writer owns eval/, the Builder’s operation skips it.
 	UpdateDependencies(context.Context) (res *UpdateDependenciesResult, err error)
 	// Return one page of at most 16 KiB of check output, with a cursor for the
 	// next page and the count of bytes not captured. A repair worker can read only
@@ -489,9 +489,9 @@ type Service interface {
 	// the new project commit.
 	ApproveAndMerge(context.Context, *ApproveAndMergePayload) (res *MergedBranch, err error)
 	// Start or rejoin a baseline check for the selected module and observed
-	// commit. The server runs tests in Docker and reads any committed service
-	// inventory without evaluating the design. Read the workspace for progress and
-	// the outcome, even after disconnecting.
+	// commit. The server runs the committed module’s Go tests and reads any
+	// committed service inventory without evaluating the design. Read the
+	// workspace for progress and the outcome, even after disconnecting.
 	RunBaselineCheck(context.Context, *RunBaselineCheckPayload) (res *BaselineCheck, err error)
 	// Read failed test names recorded by the baseline shown in Discover or the
 	// baseline pinned to the saved repair. A failure cursor opens retained output

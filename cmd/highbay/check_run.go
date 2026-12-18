@@ -5,23 +5,26 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/goadesign/highbay/internal/controlplane"
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
 // checkRunFlushTimeout bounds how long a check helper flushes its spans to a
 // configured exporter after the operation, as highbay serve does at shutdown.
 const checkRunFlushTimeout = 5 * time.Second
 
-// runCheckRun runs `highbay check-run`: it builds the helper's Docker runner
-// and its trace provider from the environment highbay serve passed on, runs
+// runCheckRun runs `highbay check-run`: it selects the developer's Go
+// toolchain and trace provider from the server's environment, runs
 // the operation highbay serve sent on stdin, and flushes the helper's spans.
 // It takes no arguments.
 func (runtime projectRuntime) runCheckRun(args []string) (err error) {
@@ -37,13 +40,56 @@ func (runtime projectRuntime) runCheckRun(args []string) (err error) {
 		defer cancel()
 		err = errors.Join(err, tracerProvider.Shutdown(flushCtx))
 	}()
-	// A helper invocation must not be able to name a different private
-	// storage root in its input and mount the real one as a file proxy.
-	operatorRoot, err := runtime.operatorRootCandidate("")
+	return controlplane.RunCheckHelper(checkGoToolchain, tracerProvider, os.Stdin, os.Stdout)
+}
+
+// checkGoToolchain reads the developer's local Go settings. Only module
+// preparation receives the Go module proxy and authentication configuration.
+func checkGoToolchain(ctx context.Context) (controlplane.CheckGo, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	common := []string{"GOROOT", "GOCACHE", "GOMODCACHE", "CGO_ENABLED", "CC", "CXX"}
+	resolve := []string{"GOPROXY", "GONOPROXY", "GOPRIVATE", "GOSUMDB", "GONOSUMDB", "GOINSECURE", "GOVCS", "GOAUTH"}
+	cmd := exec.CommandContext(ctx, "go", append(append([]string{"env", "-json"}, common...), resolve...)...)
+	cmd.Env = append(cmd.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", "GOFLAGS=",
+		"GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH)
+	out, err := cmd.Output()
 	if err != nil {
-		return err
+		return controlplane.CheckGo{}, fmt.Errorf("read the local Go toolchain and cache settings: %w", err)
 	}
-	return controlplane.RunCheckHelper(candidate.NewContainerRunner(), tracerProvider, operatorRoot, os.Stdin, os.Stdout)
+	var values map[string]string
+	if err := json.Unmarshal(out, &values); err != nil {
+		return controlplane.CheckGo{}, fmt.Errorf("decode the local Go settings: %w", err)
+	}
+	for _, name := range []string{"GOROOT", "GOCACHE", "GOMODCACHE"} {
+		if !filepath.IsAbs(values[name]) {
+			return controlplane.CheckGo{}, fmt.Errorf("Go must have an absolute %s directory to run project checks", name)
+		}
+	}
+	goBin := filepath.Join(values["GOROOT"], "bin")
+	toolPath := []string{goBin}
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		if filepath.IsAbs(dir) && dir != goBin {
+			toolPath = append(toolPath, dir)
+		}
+	}
+	env := []string{"GOENV=off", "GOWORK=off", "GOTOOLCHAIN=local", "GOTELEMETRY=off"}
+	for _, name := range common {
+		env = append(env, name+"="+values[name])
+	}
+	resolveEnv := []string{"GIT_TERMINAL_PROMPT=0"}
+	for _, name := range resolve {
+		resolveEnv = append(resolveEnv, name+"="+values[name])
+	}
+	for _, name := range []string{"HOME", "NETRC", "SSH_AUTH_SOCK", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR"} {
+		if value, ok := os.LookupEnv(name); ok {
+			resolveEnv = append(resolveEnv, name+"="+value)
+		}
+	}
+	return controlplane.CheckGo{
+		Executable: filepath.Join(goBin, "go"), Path: strings.Join(toolPath, string(os.PathListSeparator)),
+		Env: env, ResolveEnv: resolveEnv,
+	}, nil
 }
 
 // checkHelperCommand returns the controlplane.CheckHelper that starts

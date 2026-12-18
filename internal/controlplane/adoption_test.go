@@ -16,7 +16,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	"github.com/goadesign/highbay/internal/importguard"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goahttp "goa.design/goa/v3/http"
@@ -75,11 +74,11 @@ func TestWorkspaceReportsOutsideServiceDesignPackages(t *testing.T) {
 
 // TestAdoptionBaselineFollowsTheInspectedCommit exercises both Discover
 // mutations, concurrent branch advancement, brief recovery, and the actual
-// child-helper and container command boundary.
+// check helper and native Go command boundary.
 func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
+
 	repo := realTempDir(t)
 	node := filepath.Join(repo, "backend")
 	require.NoError(t, os.Mkdir(node, 0o700))
@@ -110,7 +109,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 			inspections.Add(1)
 			return ObserveLocalWorkspace(ctx, dir)
 		},
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	cp.changesWait, cp.changesPoll = 150*time.Millisecond, 25*time.Millisecond
@@ -139,8 +138,8 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	defer releaseOnce()
 	var first atomic.Bool
-	daemon.setBeforeCall(func(ctx context.Context, verb string) {
-		if verb != "create" || !first.CompareAndSwap(false, true) {
+	daemon.setBeforeRun(func(ctx context.Context, command string) {
+		if command != "test" || !first.CompareAndSwap(false, true) {
 			return
 		}
 		close(entered)
@@ -208,22 +207,19 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
 	assert.Nil(t, saved.ArchitectReadAt)
-	calls := daemon.createdContainers()
+	calls := daemon.recorded()
 	require.Len(t, calls, 2)
 	for _, call := range calls {
 		assert.True(t, slices.Contains(call.Env, "GOWORK=off"), call.Env)
 	}
-	assert.Equal(t, "bridge", calls[0].Network)
 	assert.Equal(t, []string{"mod", "download"}, calls[0].Args)
-	assert.Equal(t, filepath.Join(containerWork, "mod"), calls[0].WorkDir)
-	assert.Len(t, calls[0].Mounts, 2, "manifest download mounts only modcache and disposable work dir")
-	assert.Equal(t, "none", calls[1].Network)
+	assert.DirExists(t, filepath.Dir(calls[0].Dir))
+	assert.NotEqual(t, calls[0].source(), calls[0].Dir, "download reads a private manifest")
+	assert.Equal(t, calls[1].source(), calls[1].Dir)
+	assert.Contains(t, calls[1].Env, "GOPROXY=off")
 	assert.Contains(t, calls[1].Args, "./...")
 
 	require.NoError(t, cp.Close())
-	// The helper's grant is an exported snapshot. A valid private directory
-	// in a sibling module of the original checkout must still be refused.
-	opts.GoProxyEnv = []string{"GOPROXY=file://" + filepath.Join(repo, "sibling") + "|https://proxy.example.test"}
 	reopened := newControlPlane(t, opts)
 	resumed, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
@@ -231,20 +227,6 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	recovered, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, saved, recovered)
-
-	_, err = reopened.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: current})
-	require.NoError(t, err)
-	reopened.work.wait(checkWork)
-	refused, err := reopened.GetWorkspace(user)
-	require.NoError(t, err)
-	require.Equal(t, "setup_failed", refused.Adoption.Baseline.State)
-	require.NotNil(t, refused.Adoption.Baseline.Message)
-	assert.Contains(t, *refused.Adoption.Baseline.Message, "outside the project")
-	assert.NotContains(t, *refused.Adoption.Baseline.Message, repo)
-	assert.Len(t, daemon.createdContainers(), len(calls), "no fallback after a refused file proxy")
-	require.NoError(t, reopened.Close())
-	opts.GoProxyEnv = nil
-	reopened = newControlPlane(t, opts)
 
 	draftInput := filepath.Join(node, "go.sum")
 	require.NoError(t, os.WriteFile(draftInput, nil, 0o600))

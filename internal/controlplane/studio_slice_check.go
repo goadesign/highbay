@@ -28,7 +28,6 @@ import (
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
 type (
@@ -60,9 +59,6 @@ type (
 		replacementPackages []importguard.ReplacementPackage
 		// pathRefusal names an edit the slice cannot make.
 		pathRefusal string
-		// stageDir and treeDir hold the private exported commit tree when clean.
-		stageDir string
-		treeDir  string
 	}
 )
 
@@ -236,51 +232,6 @@ func computeSliceProofDigest(attemptID string, baseGen int, serviceKey, sliceCom
 	return hex.EncodeToString(sum[:])
 }
 
-// studioImportGuardEnv constructs the offline, read-only Go environment for
-// running importguard.CheckService inside a check helper. It pins GOOS=linux
-// so host-side package loading matches the Linux download/test containers. When
-// the download container populated modCacheDir, GOMODCACHE points to it with
-// GOENV=off; otherwise host GOMODCACHE is retained offline (GOPROXY=off) so
-// mocked-container unit tests resolve cached modules without network access.
-func studioImportGuardEnv(modCacheDir, goCacheDir string) []string {
-	useModCache := false
-	if modCacheDir != "" {
-		if info, err := os.Stat(filepath.Join(modCacheDir, "cache", "download")); err == nil && info.IsDir() {
-			useModCache = true
-		}
-	}
-	base := os.Environ()
-	env := make([]string, 0, len(base)+10)
-	for _, entry := range base {
-		key, _, ok := strings.Cut(entry, "=")
-		if !ok {
-			continue
-		}
-		switch key {
-		case "GOPROXY", "CGO_ENABLED", "GOCACHE", "GOTELEMETRY", "GOWORK", "GOFLAGS", "GOTOOLCHAIN", "GOPACKAGESDRIVER", "GOOS", "GOARCH", "GO111MODULE", "GOEXPERIMENT", "GOENV":
-			continue
-		case "GOMODCACHE":
-			if useModCache {
-				continue
-			}
-		}
-		env = append(env, entry)
-	}
-	env = append(env,
-		"GOOS=linux",
-		"GO111MODULE=on",
-		"GOEXPERIMENT=",
-		"GOPROXY=off",
-		"CGO_ENABLED=0",
-		"GOCACHE="+goCacheDir,
-		"GOTELEMETRY=off",
-	)
-	if useModCache {
-		env = append(env, "GOENV=off", "GOMODCACHE="+modCacheDir)
-	}
-	return env
-}
-
 // scrubCheckGuardText removes check-helper scratch roots (including symlink-
 // resolved variants such as macOS /private/var) and any remaining host absolute
 // paths from importguard diagnostics before writing them to captured output.
@@ -388,20 +339,7 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 	if facts.UncommittedCount != 0 || facts.Detached || facts.Branch != sliceBranch || facts.Operation != "none" {
 		return snap, nil
 	}
-	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-check-*")
-	if err != nil {
-		return nil, err
-	}
-	treeDir := filepath.Join(stageDir, "tree")
-	if err := os.MkdirAll(treeDir, 0o700); err != nil {
-		return nil, errors.Join(err, os.RemoveAll(stageDir))
-	}
-	if err := exportCommitToDir(work, ready.repo, headCommit, treeDir); err != nil {
-		return nil, errors.Join(err, os.RemoveAll(stageDir))
-	}
 	snap.clean = true
-	snap.stageDir = stageDir
-	snap.treeDir = treeDir
 	return snap, nil
 }
 
@@ -852,13 +790,13 @@ func (c *ControlPlane) saveFailedSliceCheck(attemptID string, slot int, svc stri
 }
 
 // preflightStudioSliceRoot checks the copied Studio module snapshot before any
-// download container, Test Writer eval/ filter, or host package loader runs.
+// dependency download, Test Writer eval/ filter, or package loading.
 // It verifies that root go.mod is present as a regular file byte-equal to the
 // Studio base generation's go.mod, refuses newly introduced Go modules, refuses
 // go.work/go.work.sum workspace files, and validates every symbolic link under
 // modRoot via importguard.CheckSymlinks so pre-existing relative in-root
 // fixture or dotfile links continue to work while out-of-root links, loops,
-// and symlinked Go inputs cannot poison containers or leak host files.
+// and symlinked Go inputs fail before the native check reads packages.
 func (op *checkOperation) preflightStudioSliceRoot(
 	ctx context.Context,
 ) (_ moduleOutcome, _ bool, retErr error) {
@@ -936,23 +874,6 @@ func (op *checkOperation) preflightStudioSliceRoot(
 	return moduleOutcome{}, true, nil
 }
 
-// checkStudioSliceInputs validates the modules needed on the verifier's host,
-// then checks the agreed package boundaries in the same read-only snapshot.
-func (op *checkOperation) checkStudioSliceInputs(ctx context.Context, modRoot string, targets []string) (moduleOutcome, bool, error) {
-	args := append([]string{"list", "-mod=readonly", "-deps", "-test", `-f={{""}}`}, targets...)
-	if f, ok, err := op.resolveStudioHostDeps(ctx, "download", true, args); err != nil || !ok {
-		return f, ok, err
-	}
-	return op.checkStudioImportGuard(ctx, modRoot)
-}
-
-// resolveStudioHostDeps checks or resolves imports using the same Go target as
-// candidate verification. Both operations keep their existing module mode.
-func (op *checkOperation) resolveStudioHostDeps(ctx context.Context, step string, readOnly bool, args []string) (moduleOutcome, bool, error) {
-	env := append(slices.Clone(op.goProxyEnv), candidate.HostBuildTargetEnv()...)
-	return op.runGo(ctx, ".", step, "bridge", readOnly, env, args...)
-}
-
 // checkStudioImportGuard checks import boundaries, client signatures and
 // external mocks on the private snapshot. Preflight already checked that the
 // snapshot uses the base go.mod and that its symbolic links stay within it.
@@ -965,11 +886,8 @@ func (op *checkOperation) checkStudioImportGuard(
 	fmt.Fprintf(op.out, "==> importguard .: checking Studio package boundaries and external client mocks for service %s\n", op.sliceServiceKey)
 	start := op.out.size()
 
-	guardCache := op.path("guard-gocache")
-	if err := os.MkdirAll(guardCache, 0o700); err != nil {
-		return moduleOutcome{}, false, fmt.Errorf("create importguard build cache: %w", err)
-	}
-	findings, err := importguard.CheckService(ctx, modRoot, studioImportGuardEnv(op.moduleCacheDir, guardCache),
+	env := append(op.goEnv(modRoot, "inventory"), "GOPACKAGESDRIVER=off")
+	findings, err := importguard.CheckService(ctx, modRoot, env,
 		op.studioImportInventory, op.sliceServiceKey, op.studioReplacementPackages, op.studioKnownImports)
 	if err != nil {
 		if ctx.Err() != nil {

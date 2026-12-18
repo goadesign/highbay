@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
 // unparsableShopTest is an owned service test file whose import header does
@@ -44,7 +43,7 @@ func TestBaselineKeepsGoVerdictForUnparsableServiceFile(t *testing.T) {
 			team := testTeamBinding()
 			cp := newControlPlane(t, Options{
 				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-				Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+				CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 			})
 			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 			commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
@@ -97,7 +96,7 @@ func TestRepairCandidateKeepsGoVerdictForUnparsableServiceFile(t *testing.T) {
 			team := testTeamBinding()
 			cp := newControlPlane(t, Options{
 				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-				Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+				CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 			})
 			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 			_, target, err := cp.inspectAdoption(user)
@@ -176,7 +175,7 @@ func TestApprovalCompletesLegacyCandidateImports(t *testing.T) {
 			team := testTeamBinding()
 			cp := newControlPlane(t, Options{
 				CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-				Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+				CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 			})
 			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 			_, target, err := cp.inspectAdoption(user)
@@ -303,10 +302,10 @@ func TestApprovalCompletesLegacyCandidateImports(t *testing.T) {
 // which prints output and exits with exit.
 func startFakeGoTests(t *testing.T, output string, exit int) {
 	t.Helper()
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
-	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+
+	daemon := newFakeCheckGo(t)
+
+	daemon.setOnRun(func(container *checkGoCommand) (string, string, int) {
 		if container.Args[0] != "test" {
 			return "", "", 0
 		}

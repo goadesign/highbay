@@ -608,13 +608,13 @@ func (c *ControlPlane) stopDependencyTarget(id, step string, failure error) erro
 }
 
 // verifyExportedSliceTest exports sliceCommit into a scratch tree and runs the
-// containerized check helper scoped to serviceKey with the new target's import
+// native check helper scoped to serviceKey with the new target's import
 // inventory, go.mod and assignments. A previous check cannot waive a new issue.
 func (c *ControlPlane) verifyExportedSliceTest(
 	ctx context.Context, repo, prefix string, next buildTargetTransition, sliceCommit, serviceKey string,
 	changed []string,
 ) (retErr error) {
-	if c.checker == nil || c.checkWorkDir == "" {
+	if c.checkHelper == nil || c.checkWorkDir == "" {
 		return errors.New("check_project is not configured on this server")
 	}
 	invBytes, goModBytes, baseModules, _, err := readStudioBaseCheckInputs(ctx, repo, prefix, next.BaseCommit, serviceKey)
@@ -632,34 +632,29 @@ func (c *ControlPlane) verifyExportedSliceTest(
 	if refusal != "" {
 		return errors.New(refusal)
 	}
-	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-recheck-*")
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if rmErr := os.RemoveAll(stageDir); rmErr != nil {
-			otel.Handle(rmErr)
-		}
-	}()
-	treeDir := filepath.Join(stageDir, "tree")
-	if err := os.MkdirAll(treeDir, 0o700); err != nil {
-		return err
-	}
-	if err := exportCommitToDir(ctx, repo, sliceCommit, treeDir); err != nil {
-		return err
-	}
-
 	op := &checkOperation{id: newOperationID(), grantFD: -1, workspaceFD: -1}
-	defer func() { retErr = errors.Join(retErr, op.closeLive()) }()
-	if err := op.openExportedSliceTree(treeDir, prefix); err != nil {
-		return err
-	}
-
 	op.dir = filepath.Join(c.checkWorkDir, op.id)
 	lock, err := lockNewOperationDir(op.dir)
 	if err != nil {
 		return err
 	}
+	defer func() {
+		retErr = errors.Join(retErr, op.closeLive())
+		if lock != nil {
+			retErr = errors.Join(retErr, removeOperationScratch(op.dir), lock.Close())
+		}
+	}()
+	source := op.path("src")
+	if err := os.Mkdir(source, 0o700); err != nil {
+		return err
+	}
+	if err := exportCommitToDir(ctx, repo, sliceCommit, source); err != nil {
+		return err
+	}
+	if err := op.openExportedSliceTree(source, prefix); err != nil {
+		return err
+	}
+
 	spec := checkHelperSpec{
 		Tool:                      checkToolProject,
 		OpID:                      op.id,
@@ -668,9 +663,6 @@ func (c *ControlPlane) verifyExportedSliceTest(
 		WorkspaceRel:              op.workspaceRel,
 		WorkspaceDev:              op.workspaceID.dev,
 		WorkspaceIno:              op.workspaceID.ino,
-		GoProxyEnv:                c.goProxyEnv,
-		ModuleCacheDir:            c.checkModuleCacheDir,
-		BuildCacheDir:             c.checkBuildCacheDir,
 		CheckTimeout:              c.checkTimeout,
 		StoredEvaluator:           c.storedEvaluator(),
 		SliceServiceKey:           serviceKey,
@@ -682,7 +674,9 @@ func (c *ControlPlane) verifyExportedSliceTest(
 		TraceContext:              map[string]string{},
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
-	result, err := c.startCheckHelper(ctx, spec, lock, op)
+	helperLock := lock
+	lock = nil
+	result, err := c.startCheckHelper(ctx, spec, helperLock, op)
 	if err != nil {
 		return err
 	}

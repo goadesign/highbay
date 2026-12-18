@@ -77,6 +77,12 @@ func TestMain(m *testing.M) {
 	if len(os.Args) == 2 && os.Args[1] == "check-run" {
 		os.Exit(runTestCheckHelper())
 	}
+	if len(os.Args) >= 4 && os.Args[1] == "check-go" {
+		if err := runFakeCheckGo(os.Args[2], os.Args[3:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
 	if len(os.Args) == 5 && os.Args[1] == "check-host" {
 		os.Exit(checkHost(os.Args[2], os.Args[3], os.Args[4]))
 	}

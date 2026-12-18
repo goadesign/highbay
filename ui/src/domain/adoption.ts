@@ -182,7 +182,7 @@ export interface DesignStartNoticeOptions {
   commit?: string;
 }
 
-// Starting design or migration can authorize the host check before or after Docker tests finish.
+// Service-boundary actions explain when Highbay runs committed design code.
 export function designStartNotice(
   adoption: WorkspaceAdoption | undefined,
   options?: DesignStartNoticeOptions,
@@ -190,17 +190,6 @@ export function designStartNotice(
   const migration = options?.migration === true;
   const commit = options?.commit;
   switch (adoption?.next_action) {
-    case "run_baseline":
-    case "wait_for_baseline":
-      if (adoption.repository.class !== "goa_golden_path" && adoption.repository.class !== "goa_off_path") return undefined;
-      if (commit !== undefined) {
-        return migration
-          ? `Start migration on commit ${commit} to run baseline tests in Docker. Highbay may also run committed design code on this computer with your file and network access to check service boundaries before migrating.`
-          : `Start designing on commit ${commit} to run baseline tests in Docker. Highbay may also run committed design code on this computer with your file and network access to check service boundaries.`;
-      }
-      return migration
-        ? "Baseline tests run in Docker. Starting migration may also run committed design code on this computer with your file and network access to check service boundaries before migrating."
-        : "Baseline tests run in Docker. Starting design may also run committed design code on this computer with your file and network access to check service boundaries.";
     case "prepare_service_imports":
       if (commit !== undefined) {
         return migration

@@ -273,7 +273,7 @@ store. Team operations and build operations therefore always have their
 project owner. A project may start with an empty folder and no registered
 agents.
 
-A project is one physical folder. `highbay` looks for the nearest folder that has a project record and otherwise creates a new, empty project, so moving or renaming the folder starts a new project. Each project has one private state folder under the user's configuration folder, outside the project. It holds the project record (its ID, folder, owning operating-system account, port, team name, and each registered agent's role and working folder), one credential file per agent, the Change Card folder, verification runs and reports, Docker dependency inputs, and the stored verification and promotion settings. The Skeptic's working folder is a private sibling of the state folder, so the Skeptic works outside both the project's repository and the folder of agent credentials; the folder does not confine it, because it runs as the user with the user's file access. Project servers share the account's compiled Go package cache. A new project saves a free loopback port that no other project of the account saved, and keeps it, so its agents can reuse their connection settings. When `highbay` cannot use a project's record, it names the project folder, the record's path and the repair; when it cannot use a state folder, it names that folder and the repair.
+A project is one physical folder. `highbay` looks for the nearest folder that has a project record and otherwise creates a new, empty project, so moving or renaming the folder starts a new project. Each project has one private state folder under the user's configuration folder, outside the project. It holds the project record (its ID, folder, owning operating-system account, port, team name, and each registered agent's role and working folder), one credential file per agent, the Change Card folder, verification runs and reports, and the stored verification and promotion settings. The Skeptic's working folder is a private sibling of the state folder, so the Skeptic works outside both the project's repository and the folder of agent credentials; the folder does not confine it, because it runs as the user with the user's file access. Project servers share the account's compiled Go package cache. A new project saves a free loopback port that no other project of the account saved, and keeps it, so its agents can reuse their connection settings. When `highbay` cannot use a project's record, it names the project folder, the record's path and the repair; when it cannot use a state folder, it names that folder and the repair.
 
 When the Architect first calls through `highbay stdio`, or an operator runs `highbay`:
 
@@ -398,7 +398,7 @@ has received other commits. [Verification and approval](REFERENCE.md#verificatio
 `cmd/highbay/setup.go` owns registration of the installed `highbay stdio`
 executable and bundled skill in detected coding-agent configuration. It
 preserves unrelated settings and leaves identical content untouched.
-`highbay up` uses `internal/depinstall` to check Go, Git, Docker, Herdr Core,
+`highbay up` uses `internal/depinstall` to check Go, Git, Herdr Core,
 and Chorus before starting services; `highbay up -protobuf` and
 `highbay up -temporal` install the pinned protobuf tools and Temporal
 development server. Highbay does not install Redis or Valkey: a system that
@@ -1207,50 +1207,28 @@ selected source would not produce. This joins the trusted module cache, toolchai
 Highbay's files. Deleting the build cache forces recompilation but does not
 authenticate those other inputs.
 
-For Docker `check_project` and `update_dependencies`, the project composition
-derives two private directories under project state — `check-modcache/`
-(`controlplane.Options.CheckModuleCacheDir`) and `check-gocache/`
-(`controlplane.Options.CheckBuildCacheDir`). The control plane validates both
-for ownership, `0700` permissions, symlink rejection, and separation from source
-and operation storage, then sends them only in the check helper's transient
-stdin specification. No model input or durable operation record contains either
-path. The helper validates that process input before Docker admission.
-Dependency preparation and tidy mount `check-modcache/` writable; test
-containers mount `check-modcache/` read-only with network disabled and
-`GOPROXY=off`, and mount `check-gocache/` read-write at `/gocache`
-(`GOCACHE=/gocache`) so repeated Linux slice checks reuse compiled standard
-library and dependency objects instead of recompiling cold. HOME, TMPDIR and
-work remain fresh for each command. Both retained directories survive
-cancellation, cleanup and restart; recovery removes only operation-owned
-scratch. Embedded checkers that omit the cache options keep operation-local
-caches and need no `BuildCacheDir`. Go's recorded download checks do not rehash
-extracted cached source, and Go's build cache trusts its compiled objects on
-disk. The read-only module mount preserves the dependency write boundary;
-neither cache confines other same-user host processes.
+`check_project` and `update_dependencies` run with the developer's Go
+installation for the host operating system and architecture. Baseline checks,
+repair, cleanup, and clean Studio slice checks export the selected committed
+files directly into their own operation directories. Checks of a live Builder
+tree copy the held directory. Dependency updates compare the live manifests
+with the copied input before writing the new manifests.
 
-The check helper uses Go's selected test files to identify required
-executables. An explicit lookup can declare a command. A required subprocess
-or local shell script can also identify a command when the copied setup,
-Make recipe, or workflow declares its package. For a nested committed
-module, the server reads additional regular setup files from the same Git
-commit and gives the helper the declarations. When the helper has the
-required command names, it passes them to the Docker runner. The preparation
-containers receive a private scratch directory and the pinned Go image. They use its
-Debian keyring and configured archives, verify the native package versions
-and hashes, and install only additional packages offline. The resulting
-image stays in the local Docker image store under an identity derived from
-the base image and requested commands. The test container uses the prepared
-image by digest with the same offline, read-only filesystem policy. For Test
-Repair the server discovers the test packages in the starting commit with its
-own dependency graph. The candidate's run must report a result for those
-packages when its committed tests and fixtures match the starting files,
-including Git modes. Otherwise, a second check runs the original tests against
-the candidate with the same prepared image. For a dependency update, the worker
-generates before committing. Evaluation reads the committed design and the
-candidate's test export contains the committed files. Tests in a prepared image
-keep their compiled Go files in operation scratch because the added system
-libraries are outside Go's cache key. See
-[Commands required by Go tests](REFERENCE.md#test-commands).
+A check helper supervises Go commands in process groups. The project server
+keeps the helper's input open while it owns the check. If the server stops,
+the helper stops its Go commands and finishes the saved output. It removes
+scratch after confirming the processes stopped. Go runs with the project
+server user's ordinary file and network access. Docker starts only declared
+verification service dependencies backed by an approved image.
+
+The helper checks for an explicitly required host command using the test
+files Go selects. It reports the first source location that needs a missing
+command and gives the owner a way to prepare the host before retrying.
+For a repair, the server discovers the starting commit's test packages
+with the starting manifests. One candidate run can cover those packages
+when committed tests and fixtures match. Otherwise, the original tests run
+with the candidate's source in a separate operation. Both paths require
+a recorded result for each applicable original package.
 
 When a starting check fails, the control plane keeps the Git root and module
 path used for the export in the check's private operation directory. Discover
@@ -1258,29 +1236,10 @@ and Repair use the same operation ID to reopen those committed files after
 the workspace changes. Without a saved location, the owner can still read the
 check log. See [Starting test source](REFERENCE.md#get_baseline_test_source).
 
-```mermaid
-flowchart LR
-    Tests[Go-selected tests] --> Check[Check helper]
-    Setup[Repository setup declarations] --> Check
-    Check -->|Required command names| Prepare[Source-free package preparation]
-    Archive[Signed Debian archives] --> Prepare
-    Prepare -->|Verified added packages| Image[Prepared Go image]
-    Image -->|Exact image ID| Candidate[Offline Go tests]
-    Candidate -->|Identical test inputs| Shared[One result with original package coverage]
-    Image -->|Same image ID when test inputs differ| Original[Separate offline original test run]
-```
-
-The project server reads Go proxy and checksum settings outside the checkout.
-It sends the original checkout and storage paths to the helper through
-private stdin, even for checks of exported snapshots. The helper also protects
-its own private state, source, scratch and cache directories. It validates
-each active [local Go module proxy](REFERENCE.md#local-go-proxy) immediately
-before a dependency command. A refusal stops that command and leaves the
-server available. The helper mounts an approved directory read-only without
-nested mounts and rewrites the URL to its container path. This applies to
-baseline and Test Repair downloads, Studio package loading, dependency
-resolution and tidy. Offline tests and test inventory receive no proxy
-mount. Neither the model nor the durable operation record supplies the path.
+The helper uses the developer's Go module and build caches. Module
+preparation can read the account's configured proxy and authentication
+settings, including a [local Go module proxy](REFERENCE.md#local-go-proxy).
+Tests and inventory reuse prepared modules with module fetching disabled.
 
 ### Project state cleanup
 

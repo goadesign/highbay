@@ -39,10 +39,6 @@ type (
 		buildCacheDir string
 		// toolsDir holds verified compiler and verification tools shared by projects.
 		toolsDir string
-		// checkModuleCacheDir retains trusted dependency inputs for Docker checks.
-		checkModuleCacheDir string
-		// checkBuildCacheDir retains compiled Linux Go build artifacts across Docker checks.
-		checkBuildCacheDir string
 		// runsDir is the protected verification runs directory.
 		runsDir string
 		// verification is the stored evaluator, from the project's stored
@@ -109,21 +105,19 @@ func configureProjectWorkspaceWithTimeout(
 	if err := markOperatorPrivateDir(buildCacheDir); err != nil {
 		return workspaceServeConfig{}, err
 	}
-	for _, name := range []string{"cards", "runs", "reports", "designeval-work", "check-modcache", "check-gocache"} {
+	for _, name := range []string{"cards", "runs", "reports", "designeval-work"} {
 		if err := markOperatorPrivateDir(filepath.Join(state.Dir, name)); err != nil {
 			return workspaceServeConfig{}, err
 		}
 	}
 	ws := workspaceServeConfig{
-		workspaceDir:        initial,
-		cardsDir:            state.CardsDir(),
-		runsDir:             filepath.Join(state.Dir, "runs"),
-		buildCacheDir:       buildCacheDir,
-		toolsDir:            toolsDir,
-		checkModuleCacheDir: filepath.Join(state.Dir, "check-modcache"),
-		checkBuildCacheDir:  filepath.Join(state.Dir, "check-gocache"),
-		initStageDir:        filepath.Join(state.Dir, "init-stage"),
-		evalWorkDir:         filepath.Join(state.Dir, "designeval-work"),
+		workspaceDir:  initial,
+		cardsDir:      state.CardsDir(),
+		runsDir:       filepath.Join(state.Dir, "runs"),
+		buildCacheDir: buildCacheDir,
+		toolsDir:      toolsDir,
+		initStageDir:  filepath.Join(state.Dir, "init-stage"),
+		evalWorkDir:   filepath.Join(state.Dir, "designeval-work"),
 	}
 	reports := filepath.Join(state.Dir, "reports")
 	// Read snapshots only at startup: later management writes apply after restart.

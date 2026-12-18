@@ -26,7 +26,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	const original = "# Order notes\n\nTimeout 5 minutes.\n\nRetry once.\n\nThe owner keeps receipts.\n"
 	var options Options
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
-		opts.Checker, opts.CheckHelper = nil, nil
+		opts.CheckHelper = nil
 		options = *opts
 	})
 	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
@@ -189,7 +189,7 @@ func TestDesignUpdatesHoldRestoreAfterInterveningEdit(t *testing.T) {
 	const reviewed = "# Order notes\n\nKeep receipts for fourteen days.\n"
 	const newer = "# Order notes\n\nKeep receipts for thirty days.\n"
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
-		opts.Checker, opts.CheckHelper = nil, nil
+		opts.CheckHelper = nil
 	})
 	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
 	files[path] = initial
@@ -270,7 +270,7 @@ func TestDesignUpdateKeepsLaterEditAfterCancellation(t *testing.T) {
 	const document = "docs/design/notes.md"
 	const original = "# Order notes\n\nTimeout 5 minutes.\n\nThe owner keeps receipts.\n\nRetry once.\n"
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
-		opts.Checker, opts.CheckHelper = nil, nil
+		opts.CheckHelper = nil
 	})
 	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
 	files[document] = original
@@ -309,7 +309,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	const decision = "where_to_send_receipt"
 	const words = "Send the receipt to both teams."
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
-		opts.Checker, opts.CheckHelper = nil, nil
+		opts.CheckHelper = nil
 	})
 	files := studioTwoServiceFiles()
 	module, goSum := studioManifests(t)
@@ -513,7 +513,7 @@ func TestOwnWordsDecisionHandoffAndStarterBaselineReadiness(t *testing.T) {
 	const words = "Send the receipt to both teams."
 	team := &teamServiceFixture{}
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
-		opts.Checker, opts.CheckHelper = nil, nil
+		opts.CheckHelper = nil
 		opts.Team = &TeamBinding{Owner: studioOwner, Service: team}
 	})
 	user := asCaller(studioOwner, CallerUser)

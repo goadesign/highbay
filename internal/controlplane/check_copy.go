@@ -1,9 +1,9 @@
-// This file copies the live grant (the workspace's enclosing Git working tree,
-// or the workspace itself) into one check operation's private directory, the
-// only source view any check or dependency-repair container ever sees.
+// This file snapshots live source and reads the private check inputs. A
+// committed export can use the same input discovery without copying any files.
 package controlplane
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"golang.org/x/mod/modfile"
 	"golang.org/x/sys/unix"
 
 	"github.com/goadesign/highbay/internal/abspath"
@@ -34,10 +35,6 @@ type (
 		// toolRequirements records declarations in copied Go tests. The Go
 		// package inventory decides which of these tests the check will run.
 		toolRequirements map[string][]checkToolRequirement
-		// toolInvocationFiles marks tests with possible subprocess calls.
-		toolInvocationFiles map[string]bool
-		// toolSetupFiles lists only copied regular files that can declare packages.
-		toolSetupFiles []string
 		// skipped lists grant-relative paths of entries that are neither
 		// regular files, directories nor symlinks (sockets, devices), which a
 		// copy cannot reproduce.
@@ -57,8 +54,10 @@ type (
 		// workspaceID is the verified workspace's identity; a directory at
 		// workspaceRel with any other identity was replaced.
 		workspaceID fileID
-		// out is the result being built.
-		out grantCopy
+		// manifests records the bytes to compare before publishing live updates.
+		manifests map[string][]byte
+		// skipped names entries with no regular-file, directory, or symlink copy.
+		skipped []string
 	}
 
 	// errSourceChanged reports that an entry vanished or was replaced while
@@ -92,6 +91,10 @@ type (
 // openDirFlags open a directory the walk holds without following a link.
 const openDirFlags = unix.O_RDONLY | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_CLOEXEC
 
+// errCheckSourceRefused marks source that cannot be checked without reading
+// outside the selected copy. A Builder can fix the source and check again.
+var errCheckSourceRefused = errors.New("the check source cannot be used")
+
 // copyGrant copies the grant held open as rootFD into dst, which must exist
 // and be empty. workspaceRel is the active workspace's slash path inside the
 // grant ("." when they are the same directory), workspaceID is the verified
@@ -107,11 +110,7 @@ func copyGrant(ctx context.Context, rootFD int, workspaceRel string, workspaceID
 		ctx:          ctx,
 		workspaceRel: workspaceRel,
 		workspaceID:  workspaceID,
-		out: grantCopy{
-			manifests:           map[string][]byte{},
-			toolRequirements:    map[string][]checkToolRequirement{},
-			toolInvocationFiles: map[string]bool{},
-		},
+		manifests:    make(map[string][]byte),
 	}
 	if c.workspaceRel == "." {
 		if err := c.requireWorkspace(rootFD, "."); err != nil {
@@ -121,11 +120,9 @@ func copyGrant(ctx context.Context, rootFD int, workspaceRel string, workspaceID
 	if err := c.copyDir(rootFD, ".", dst); err != nil {
 		return grantCopy{}, err
 	}
-	if err := c.recordIfModule(".", dst); err != nil {
-		return grantCopy{}, err
-	}
-	slices.Sort(c.out.modules)
-	return c.out, nil
+	inputs, err := readCheckSource(ctx, dst, workspaceRel, c.manifests)
+	inputs.skipped = c.skipped
+	return inputs, err
 }
 
 // Error implements error.
@@ -203,9 +200,6 @@ func (c *grantCopier) copyEntry(dirFD int, rel, name, dst string) error {
 		if err := c.copyDir(fd, rel, target); err != nil {
 			return err
 		}
-		if err := c.recordIfModule(rel, target); err != nil {
-			return err
-		}
 		return os.Chmod(target, info.Mode().Perm()|0o700)
 	case info.Mode()&fs.ModeSymlink != 0:
 		link, err := readlinkAt(dirFD, name)
@@ -216,51 +210,30 @@ func (c *grantCopier) copyEntry(dirFD int, rel, name, dst string) error {
 	case info.Mode().IsRegular():
 		return c.copyFile(f, rel, target, info.Mode().Perm())
 	default:
-		c.out.skipped = append(c.out.skipped, rel)
+		c.skipped = append(c.skipped, rel)
 		return nil
 	}
 }
 
-// copyFile copies the open regular file f to target with perm, keeping the
-// bytes of a Go manifest for the caller.
+// copyFile copies the already opened live file into private scratch.
 func (c *grantCopier) copyFile(f *os.File, rel, target string, perm fs.FileMode) error {
 	out, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm|0o600)
 	if err != nil {
-		return fmt.Errorf("create %s: %w", target, err)
+		return fmt.Errorf("create %s: %w", rel, err)
 	}
 	var w io.Writer = out
-	var source *strings.Builder
-	var hint checkToolHint
-	manifest := path.Base(rel) == "go.mod" || path.Base(rel) == "go.sum"
-	testFile, setupFile := strings.HasSuffix(rel, "_test.go"), checkSetupFile(rel)
-	if manifest {
-		source = &strings.Builder{}
-		w = io.MultiWriter(out, source)
-	} else if testFile || setupFile {
-		w = io.MultiWriter(out, &hint)
+	var manifest bytes.Buffer
+	name := path.Base(rel)
+	isManifest := name == "go.mod" || name == "go.sum"
+	if isManifest {
+		w = io.MultiWriter(out, &manifest)
 	}
-	if _, err := io.Copy(w, ctxReader{ctx: c.ctx, r: f}); err != nil {
-		return errors.Join(fmt.Errorf("copy %s: %w", rel, err), out.Close())
+	_, copyErr := io.Copy(w, ctxReader{ctx: c.ctx, r: f})
+	if err := errors.Join(copyErr, out.Close()); err != nil {
+		return err
 	}
-	if err := out.Close(); err != nil {
-		return fmt.Errorf("close %s: %w", target, err)
-	}
-	if manifest {
-		c.out.manifests[rel] = []byte(source.String())
-	} else if testFile && hint.found {
-		selected, err := os.ReadFile(target)
-		if err != nil {
-			return fmt.Errorf("read copied test tool declaration %s: %w", rel, err)
-		}
-		if tools := checkToolRequirements(rel, selected); len(tools) != 0 {
-			c.out.toolRequirements[rel] = tools
-		}
-	}
-	if testFile && hint.command {
-		c.out.toolInvocationFiles[rel] = true
-	}
-	if setupFile && hint.setup {
-		c.out.toolSetupFiles = append(c.out.toolSetupFiles, rel)
+	if isManifest {
+		c.manifests[rel] = manifest.Bytes()
 	}
 	return nil
 }
@@ -334,52 +307,144 @@ func sameEntry(a, b int, aStat unix.Stat_t) (bool, error) {
 	return filepath.Base(aPath) == filepath.Base(bPath), nil
 }
 
-// recordIfModule schedules the copied directory at grant-relative rel,
-// copied to target, for its own go commands when its copy holds a go.mod
-// entry, a regular file or a symlink, and it is the workspace or inside it,
-// not under testdata, vendor or a directory whose name starts with "." or
-// "_". It reads the finished copy, exactly what Go in the container
-// receives, and never follows a link on the host: resolving a linked go.mod,
-// deciding which module owns the directory's packages, and reporting any
-// error are left to Go in the container. It fails only when the copy itself
-// cannot be read.
-func (c *grantCopier) recordIfModule(rel, target string) error {
-	wsRel, ok := c.workspaceRelative(rel)
-	if !ok {
-		return nil
+// readCheckSource discovers modules and tool declarations from the private
+// source the Go commands will see. Source symlinks must resolve within this
+// tree. A missing in-tree target can remain a broken fixture link.
+func readCheckSource(
+	ctx context.Context, source, workspace string, manifests map[string][]byte,
+) (inputs grantCopy, retErr error) {
+	root, err := os.OpenRoot(source)
+	if err != nil {
+		return inputs, err
 	}
-	if wsRel != "." {
-		for _, part := range strings.Split(wsRel, "/") {
-			if part == "testdata" || part == "vendor" || strings.HasPrefix(part, ".") || strings.HasPrefix(part, "_") {
-				return nil
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+	inputs.manifests = manifests
+	inputs.toolRequirements = make(map[string][]checkToolRequirement)
+	err = fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		if entry.Type()&fs.ModeSymlink != 0 {
+			if err := validateCheckSourceLink(root, name); err != nil {
+				return err
 			}
 		}
+		if entry.Name() == "go.mod" {
+			if mod, found := checkSourceModule(path.Dir(name), workspace); found {
+				inputs.modules = append(inputs.modules, mod)
+			}
+		}
+		if !entry.Type().IsRegular() {
+			return nil
+		}
+		return inputs.readCheckToolHints(ctx, root, name)
+	})
+	slices.Sort(inputs.modules)
+	if err != nil {
+		return inputs, err
 	}
-	info, err := os.Lstat(filepath.Join(target, "go.mod"))
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil
-	case err != nil:
-		return fmt.Errorf("read the copied go.mod of %s: %w", rel, err)
-	case info.Mode().IsRegular() || info.Mode()&fs.ModeSymlink != 0:
-		c.out.modules = append(c.out.modules, wsRel)
+	return inputs, validateCheckModuleReplacements(root, workspace, inputs)
+}
+
+// validateCheckModuleReplacements keeps local dependency paths within the
+// operation's source. Go still owns syntax errors in the module file.
+func validateCheckModuleReplacements(root *os.Root, workspace string, inputs grantCopy) error {
+	for _, module := range inputs.modules {
+		dir := path.Join(workspace, module)
+		name := path.Join(dir, "go.mod")
+		data, copied := inputs.manifests[name]
+		if !copied {
+			var err error
+			data, err = root.ReadFile(name)
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+		}
+		manifest, err := modfile.Parse(name, data, nil)
+		if err != nil {
+			continue
+		}
+		for _, replacement := range manifest.Replace {
+			if replacement.New.Version != "" {
+				continue
+			}
+			destination := replacement.New.Path
+			if filepath.IsAbs(destination) || !filepath.IsLocal(filepath.Join(dir, destination)) {
+				return fmt.Errorf("%w: %s: local replacement for %s points outside the check source", errCheckSourceRefused, name, replacement.Old.Path)
+			}
+		}
 	}
 	return nil
 }
 
-// workspaceRelative returns rel relative to the workspace, and whether rel
-// is the workspace or inside it.
-func (c *grantCopier) workspaceRelative(rel string) (string, bool) {
-	if c.workspaceRel == "." {
-		return rel, true
+// validateCheckSourceLink refuses links that can bring live files into a check.
+func validateCheckSourceLink(root *os.Root, name string) error {
+	target, err := root.Readlink(name)
+	if err != nil {
+		return err
 	}
-	if rel == c.workspaceRel {
+	if filepath.IsAbs(target) || !filepath.IsLocal(filepath.Join(filepath.Dir(name), target)) {
+		return fmt.Errorf("%w: symbolic link %q points outside the check source", errCheckSourceRefused, name)
+	}
+	if _, err := root.Stat(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%w: resolve symbolic link %q inside the check source: %w", errCheckSourceRefused, name, err)
+	}
+	return nil
+}
+
+// checkSourceModule finds the module path relative to the checked workspace.
+func checkSourceModule(dir, workspace string) (string, bool) {
+	if dir == workspace {
 		return ".", true
 	}
-	if strings.HasPrefix(rel, c.workspaceRel+"/") {
-		return strings.TrimPrefix(rel, c.workspaceRel+"/"), true
+	if workspace != "." {
+		var inside bool
+		dir, inside = strings.CutPrefix(dir, workspace+"/")
+		if !inside {
+			return "", false
+		}
 	}
-	return "", false
+	for part := range strings.SplitSeq(dir, "/") {
+		if part == "testdata" || part == "vendor" || strings.HasPrefix(part, ".") || strings.HasPrefix(part, "_") {
+			return "", false
+		}
+	}
+	return dir, true
+}
+
+// readCheckToolHints scans Go test files for commands the tests require.
+func (inputs *grantCopy) readCheckToolHints(ctx context.Context, root *os.Root, name string) error {
+	if !strings.HasSuffix(name, "_test.go") {
+		return nil
+	}
+	file, err := root.Open(name)
+	if err != nil {
+		return err
+	}
+	var hint checkToolHint
+	_, err = io.Copy(&hint, ctxReader{ctx: ctx, r: file})
+	if err := errors.Join(err, file.Close()); err != nil {
+		return err
+	}
+	if hint.found {
+		data, err := root.ReadFile(name)
+		if err != nil {
+			return err
+		}
+		if tools := checkToolRequirements(name, data); len(tools) > 0 {
+			inputs.toolRequirements[name] = tools
+		}
+	}
+	return nil
 }
 
 // readDirNames returns the stored names in the held directory dirFD, sorted.
