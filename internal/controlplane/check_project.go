@@ -62,6 +62,8 @@ type (
 		copy grantCopy
 		// goTool describes the local Go toolchain and cache selected by the host.
 		goTool CheckGo
+		// goHomeReady records that telemetry is off in this operation's private home.
+		goHomeReady bool
 		// checkTimeout is the configured limit for the entire operation.
 		checkTimeout time.Duration
 		// storedEvaluator is true when the project verifies with stored
@@ -98,7 +100,7 @@ type (
 	moduleOutcome struct {
 		// dir is the workspace-relative module directory.
 		dir string
-		// step names what failed: "download", "importguard", "test", "tidy", or "resolve".
+		// step names the command or check that failed.
 		step string
 		// exitCode is the failing command's exit code.
 		exitCode int

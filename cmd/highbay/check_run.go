@@ -73,7 +73,7 @@ func checkGoToolchain(ctx context.Context) (controlplane.CheckGo, error) {
 			toolPath = append(toolPath, dir)
 		}
 	}
-	env := []string{"GOENV=off", "GOWORK=off", "GOTOOLCHAIN=local", "GOTELEMETRY=off"}
+	env := []string{"GOENV=off", "GOWORK=off", "GOTOOLCHAIN=local"}
 	for _, name := range common {
 		env = append(env, name+"="+values[name])
 	}

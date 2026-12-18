@@ -40,6 +40,8 @@ type (
 		Name string
 		// TraceID, SpanID and ParentSpanID link the span into its trace.
 		TraceID, SpanID, ParentSpanID string
+		// Step names the phase recorded on a Go command span.
+		Step string
 		// Events are the names of the span's events.
 		Events []string
 	}
@@ -173,10 +175,12 @@ func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {
 	root := byName["highbay.check.helper"][0]
 	assert.Equal(t, serve.TraceID().String(), root.TraceID)
 	assert.Equal(t, serve.SpanID().String(), root.ParentSpanID)
-	require.Len(t, byName["highbay.check.go"], 2, "prepare dependencies and run tests")
+	var steps []string
 	for _, command := range byName["highbay.check.go"] {
 		assert.Equal(t, root.SpanID, command.ParentSpanID)
+		steps = append(steps, command.Step)
 	}
+	assert.Equal(t, []string{"telemetry", "download", "test"}, steps)
 }
 
 // onlyOperationDir returns the single operation directory under cards.
@@ -355,6 +359,12 @@ func (e spanFileExporter) ExportSpans(_ context.Context, spans []sdktrace.ReadOn
 			TraceID:      s.SpanContext().TraceID().String(),
 			SpanID:       s.SpanContext().SpanID().String(),
 			ParentSpanID: s.Parent().SpanID().String(),
+		}
+		for _, attr := range s.Attributes() {
+			if attr.Key == "highbay.check.step" {
+				line.Step = attr.Value.AsString()
+				break
+			}
 		}
 		for _, ev := range s.Events() {
 			line.Events = append(line.Events, ev.Name)
