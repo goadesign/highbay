@@ -35,6 +35,45 @@ import (
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
+// TestCommitStagedModuleTreePreservesGitDirectory writes only the bound
+// module, including when a slash and a literal backslash name different trees.
+func TestCommitStagedModuleTreePreservesGitDirectory(t *testing.T) {
+	const selected = "svc\\v2"
+	const sibling = "svc/v2"
+	repo := t.TempDir()
+	writeWorkspaceFiles(t, repo, map[string]string{
+		selected + "/go.mod":    "module example.com/selected\n",
+		selected + "/stale.txt": "remove from selected module\n",
+		sibling + "/go.mod":     "module example.com/sibling\n",
+		sibling + "/keep.txt":   "keep in sibling module\n",
+	})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	root, prefix, err := resolveStarterRepo(t.Context(), filepath.Join(repo, selected))
+	require.NoError(t, err)
+	require.Equal(t, selected+"/", prefix)
+
+	scratch := t.TempDir()
+	stage := filepath.Join(scratch, "module")
+	writeWorkspaceFiles(t, stage, map[string]string{
+		"go.mod":  "module example.com/selected\n",
+		"new.txt": "generated in selected module\n",
+	})
+	generated, err := commitStagedModuleTree(t.Context(), root, prefix, base, stage,
+		filepath.Join(scratch, "index"), "Generate the selected module")
+	require.NoError(t, err)
+
+	changed := productionBuildGit(t, repo, "diff-tree", "-r", "--no-renames", "--name-only", "-z", base, generated)
+	assert.ElementsMatch(t, []string{selected + "/new.txt", selected + "/stale.txt"},
+		strings.Split(strings.TrimSuffix(changed, "\x00"), "\x00"))
+	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "HEAD"))
+	assert.Empty(t, productionBuildGit(t, repo, "status", "--porcelain"))
+
+	entries, err := lsCommittedTreeEntries(t.Context(), root, generated, prefix)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"go.mod", "new.txt"}, slices.Collect(maps.Keys(entries)))
+}
+
 // TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate verifies:
 //  1. A commit added while check_project runs against the private source is NEVER
 //     sealed with the earlier pre-check pass.

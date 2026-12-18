@@ -170,7 +170,7 @@ func (c *ControlPlane) readCommittedServicePackages(
 				err:  fmt.Errorf("committed %s must be a regular file", importguard.InventoryPath),
 			}
 		}
-		raw, _, err := readGitBlob(ctx, repo, commit, path.Join(cleanPrefixDir(prefix), importguard.InventoryPath))
+		raw, _, err := readGitBlob(ctx, repo, commit, path.Join(prefix, importguard.InventoryPath))
 		if err != nil {
 			return designeval.ProjectServiceLayout{}, &proposalSourceError{kind: proposalInventoryUnreadable, err: err}
 		}
@@ -272,9 +272,9 @@ func proposalPackageDirectories(
 	}
 	// A Go import string may spell a package path using numeric escapes.
 	args = append(args, "-e", `\\([xuU]|[0-7])`, commit, "--")
-	clean := cleanPrefixDir(prefix)
-	if clean != "." {
-		args = append(args, clean)
+	moduleDir := path.Clean(prefix)
+	if moduleDir != "." {
+		args = append(args, moduleDir)
 	}
 	data, err := gitread.Command(ctx, repo, args...).Output()
 	dirs := make(map[string]bool)
@@ -291,8 +291,8 @@ func proposalPackageDirectories(
 			return nil, errors.New("git grep returned a path outside the requested commit")
 		}
 		rel := name
-		if clean != "." {
-			rel, found = strings.CutPrefix(name, clean+"/")
+		if moduleDir != "." {
+			rel, found = strings.CutPrefix(name, moduleDir+"/")
 			if !found {
 				return nil, errors.New("git grep returned a path outside the project module")
 			}

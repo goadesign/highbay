@@ -32,13 +32,12 @@ import (
 func readBaseContractClosure(
 	ctx context.Context, wc WorkingCopy, baseCommit, projectRel string, designDeps map[string]string,
 ) (designeval.ContractFilesClosure, error) {
-	cleanPrefix := strings.Trim(path.Clean(strings.ReplaceAll(projectRel, "\\", "/")), "/")
-	if cleanPrefix == "." {
-		cleanPrefix = ""
+	if projectRel == "." {
+		projectRel = ""
 	}
 	nested := make(map[string]bool)
 	var specs []gitread.TreeEntry
-	err := gitread.WalkTree(ctx, wc.gitDir, baseCommit, cleanPrefix, func(entry gitread.TreeEntry) {
+	err := gitread.WalkTree(ctx, wc.gitDir, baseCommit, projectRel, func(entry gitread.TreeEntry) {
 		rel := entry.Path
 		if rel != "go.mod" && path.Base(rel) == "go.mod" {
 			nested[path.Dir(rel)] = true
