@@ -237,7 +237,8 @@ type (
 		CandidateCommit *RepositoryCommit
 		// Status of the candidate's test run.
 		CandidateCheck *RepairCheckStatus
-		// Status of the original test run against the candidate.
+		// Status of the original tests against the candidate. Shares the candidate
+		// check output ID when one execution supplied both results.
 		OriginalTestProof *RepairCheckStatus
 	}
 	// ConfigureModelPayload defines the JSON payload for the highbay.configure_model tool.
@@ -4769,7 +4770,8 @@ type (
 		CandidateCommit *RepositoryCommit
 		// Status of the candidate's test run.
 		CandidateCheck *RepairCheckStatus
-		// Status of the original test run against the candidate.
+		// Status of the original tests against the candidate. Shares the candidate
+		// check output ID when one execution supplied both results.
 		OriginalTestProof *RepairCheckStatus
 	}
 	// TestRepairState is a nested type used by the generated JSON contract.

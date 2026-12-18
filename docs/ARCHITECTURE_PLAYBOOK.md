@@ -1238,11 +1238,16 @@ and hashes, and install only additional packages offline. The resulting
 image stays in the local Docker image store under an identity derived from
 the base image and requested commands. The test container uses the prepared
 image by digest with the same offline, read-only filesystem policy. For Test
-Repair the server stages the candidate and both original-test trees together
-and passes the candidate's image to the second check through the helper's
-private protocol. Tests in a prepared image keep their compiled Go files in
-operation scratch because the added system libraries are outside Go's cache
-key. See [Commands required by Go tests](REFERENCE.md#test-commands).
+Repair the server discovers the test packages in the starting commit with its
+own dependency graph. The candidate's run must report a result for those
+packages when its committed tests and fixtures match the starting files,
+including Git modes. Otherwise, a second check runs the original tests against
+the candidate with the same prepared image. For a dependency update, the worker
+generates before committing. Evaluation reads the committed design and the
+candidate's test export contains the committed files. Tests in a prepared image
+keep their compiled Go files in operation scratch because the added system
+libraries are outside Go's cache key. See
+[Commands required by Go tests](REFERENCE.md#test-commands).
 
 When a starting check fails, the control plane keeps the Git root and module
 path used for the export in the check's private operation directory. Discover
@@ -1258,7 +1263,8 @@ flowchart LR
     Archive[Signed Debian archives] --> Prepare
     Prepare -->|Verified added packages| Image[Prepared Go image]
     Image -->|Exact image ID| Candidate[Offline Go tests]
-    Image -->|Same image ID| Original[Offline original-test proof]
+    Candidate -->|Identical test inputs| Shared[One result with original package coverage]
+    Image -->|Same image ID when test inputs differ| Original[Separate offline original test run]
 ```
 
 The project server reads Go proxy and checksum settings outside the checkout.

@@ -75,10 +75,10 @@ var RepairExampleLocation = Type("RepairExampleLocation", func() {
 	Required("declaration", "file", "line", "error_count")
 })
 
-// RepairDesignCheck reports whether a dependency update can generate its design.
+// RepairDesignCheck reports whether the committed design evaluates after an update.
 var RepairDesignCheck = Type("RepairDesignCheck", func() {
-	Description("Result of evaluating and regenerating the design on the exact dependency update candidate.")
-	Attribute("state", String, "Whether the design and generated sources passed their check.", func() { Enum("passed", "failed") })
+	Description("Result of evaluating the committed design with the updated dependencies.")
+	Attribute("state", String, "Whether the committed design passed evaluation.", func() { Enum("passed", "failed") })
 	Attribute("message", String, "Design check outcome for the project owner.")
 	Attribute("example_locations", ArrayOf(RepairExampleLocation), "Declarations where Goa rejected authored examples.")
 	Required("state", "message", "example_locations")
@@ -90,8 +90,8 @@ var RepairCandidate = Type("RepairCandidate", func() {
 	Attribute("commit", RepositoryCommit, "Candidate commit the owner approves after reading the diff.")
 	Attribute("changed_files", ArrayOf(RepairFileChange), "All changed paths, including added or removed tests, fixtures, and manifests.")
 	Attribute("candidate_check", RepairCheck, "Go test results using the candidate's own tests.")
-	Attribute("original_test_proof", RepairCheck, "Results using the starting commit's original tests and fixtures. Absent until candidate tests pass.")
-	Attribute("design_check", RepairDesignCheck, "Design and generation proof for a dependency update, once checked.")
+	Attribute("original_test_proof", RepairCheck, "Results using the starting commit's original tests and fixtures. Absent until candidate tests pass. Shares candidate_check.op_id when one execution supplied both results.")
+	Attribute("design_check", RepairDesignCheck, "Evaluation of the committed design for a dependency update, once checked.")
 	Required("commit", "changed_files", "candidate_check")
 })
 
@@ -181,7 +181,7 @@ var TestRepairProgress = Type("TestRepairProgress", func() {
 	Attribute("state", TestRepairState, "Progress of this worker's repair.")
 	Attribute("candidate_commit", RepositoryCommit, "Commit the latest check tested, if any.")
 	Attribute("candidate_check", RepairCheckStatus, "Status of the candidate's test run.")
-	Attribute("original_test_proof", RepairCheckStatus, "Status of the original test run against the candidate.")
+	Attribute("original_test_proof", RepairCheckStatus, "Status of the original tests against the candidate. Shares the candidate check output ID when one execution supplied both results.")
 	Required("state")
 })
 

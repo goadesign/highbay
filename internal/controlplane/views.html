@@ -116269,6 +116269,10 @@ return "Deleted";
 function originalProofDiverged(proof) {
 return proof !== void 0 && (proof.state === "failed" || proof.state === "build_failed");
 }
+function sharedOriginalTestProof(candidate) {
+let proof = candidate?.original_test_proof;
+return proof !== void 0 && proof.op_id === candidate?.candidate_check.op_id ? proof : void 0;
+}
 function requiresDeliberateRepairConfirmation(candidate) {
 return candidate.changed_files.some((file2) => file2.category === "test") || originalProofDiverged(candidate.original_test_proof);
 }
@@ -116302,13 +116306,13 @@ case "checking":
 return {
 badgeVariant: "accent",
 badgeLabel: dependencyUpdate ? "Checking update" : "Checking fix",
-detail: repair.candidate?.original_test_proof?.state === "running" ? "Tests in the fix passed on commit ".concat(candidateShort ?? "latest", ". Highbay is now running the original tests and fixtures against the fix.") : dependencyUpdate ? "Highbay checks the design and generated files before running the tests on commit ".concat(candidateShort ?? "latest", ".") : "Running the tests in the fix on isolated commit ".concat(candidateShort ?? "latest", " and saving the full diff.")
+detail: repair.candidate?.original_test_proof?.state === "running" ? "Tests in the fix passed on commit ".concat(candidateShort ?? "latest", ". Highbay is now running the original tests and fixtures against the fix.") : dependencyUpdate ? "Highbay evaluates the committed design before running tests on commit ".concat(candidateShort ?? "latest", ".") : "Running the tests in the fix on isolated commit ".concat(candidateShort ?? "latest", " and saving the full diff.")
 };
 case "ready_for_approval":
 return repair.approval.type === "available" ? {
 badgeVariant: "success",
 badgeLabel: "Ready to review",
-detail: "Review the candidate diff and ".concat(dependencyUpdate ? "its design and test results" : "both test results", " before merging commit ").concat(candidateShort ?? "", " onto ").concat(repair.target_branch, ".")
+detail: "Review the candidate diff and ".concat(dependencyUpdate ? "design and test results" : "test results", " before merging commit ").concat(candidateShort ?? "", " onto ").concat(repair.target_branch, ".")
 } : {
 badgeVariant: "warning",
 badgeLabel: "Cannot approve",
@@ -116353,7 +116357,7 @@ detail: "This repair was discarded without modifying your branch."
 }
 }
 function repairCheckSummary(check2, kind, commit) {
-let checked = shortCommit(commit), subject = kind === "candidate" ? "Tests on commit ".concat(checked) : "The original tests from commit ".concat(checked);
+let checked = shortCommit(commit), subject = kind === "original" ? "The original tests from commit ".concat(checked) : "Tests on commit ".concat(checked);
 switch (check2.state) {
 case "running":
 return {
@@ -116365,7 +116369,7 @@ case "passed":
 return {
 badgeVariant: "success",
 badgeLabel: "Passed",
-detail: kind === "candidate" ? "".concat(subject, " passed.") : "".concat(subject, " passed against the fix.")
+detail: kind === "shared" ? "One run passed using the original tests and fixtures." : kind === "original" ? "".concat(subject, " passed against the fix.") : "".concat(subject, " passed.")
 };
 case "failed":
 case "build_failed":
@@ -116377,8 +116381,8 @@ detail: kind === "original" ? "Used the original tests from commit ".concat(chec
 case "setup_failed":
 return {
 badgeVariant: "destructive",
-badgeLabel: kind === "original" ? "Incomplete proof" : "Setup failed",
-detail: check2.message ?? "".concat(subject, " could not run because the check could not be set up.")
+badgeLabel: kind === "candidate" ? "Setup failed" : "Incomplete proof",
+detail: kind === "shared" ? "The candidate tests passed. ".concat(check2.message ?? "Highbay could not verify coverage of the original test packages.") : check2.message ?? "".concat(subject, " could not run because the check could not be set up.")
 };
 case "interrupted":
 return {
@@ -121510,7 +121514,7 @@ onOpenOutput,
 onOpenBaselineOutput,
 onRefresh
 }) {
-let headingID2 = (0, import_react38.useId)(), confirmID = (0, import_react38.useId)(), status = repairStatusSummary(repair), dependencyUpdate = repair.reason.type === "dependency_floor", startingCheck = repair.reason.type === "failed_baseline" ? repair.reason.value : void 0, underwayCheck = underway ? startingCheck : void 0, baseShort = shortCommit(repair.base_commit), candidate = repair.candidate, candidateShort = shortCommit(candidate?.commit), partitioned = candidate === void 0 ? null : partitionRepairFiles(candidate.changed_files), hasModifiedOrDeletedTests = partitioned !== null && partitioned.tests.some((file2) => file2.change !== "added"), confirmKey = repairConfirmationKey(repair), needsConfirmation = candidate !== void 0 && requiresDeliberateRepairConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, canApproveNow = repair.state === "ready_for_approval" && repair.approval.type === "available" && candidate !== void 0, showUnavailableReason = repair.state === "ready_for_approval" && repair.approval.type === "unavailable", showResume = repair.worker_action !== "none", showDiscard = canDiscardTestRepair(repair), busy = disabled || pending !== null, checkingCandidate = candidate?.candidate_check.state === "running", canOpenDiff = candidate !== void 0 && !checkingCandidate && candidate.design_check?.state !== "failed", showTopResume = !canApproveNow && showResume, showTopDiscard = !canApproveNow && showDiscard, showTopActions = startingCheck !== void 0 || showTopResume || canOpenDiff || showTopDiscard, totalChangedFiles = candidate?.changed_files.length ?? 0, openFile = (path) => {
+let headingID2 = (0, import_react38.useId)(), confirmID = (0, import_react38.useId)(), status = repairStatusSummary(repair), dependencyUpdate = repair.reason.type === "dependency_floor", startingCheck = repair.reason.type === "failed_baseline" ? repair.reason.value : void 0, underwayCheck = underway ? startingCheck : void 0, baseShort = shortCommit(repair.base_commit), candidate = repair.candidate, sharedProof = sharedOriginalTestProof(candidate), candidateShort = shortCommit(candidate?.commit), partitioned = candidate === void 0 ? null : partitionRepairFiles(candidate.changed_files), hasModifiedOrDeletedTests = partitioned !== null && partitioned.tests.some((file2) => file2.change !== "added"), confirmKey = repairConfirmationKey(repair), needsConfirmation = candidate !== void 0 && requiresDeliberateRepairConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, canApproveNow = repair.state === "ready_for_approval" && repair.approval.type === "available" && candidate !== void 0, showUnavailableReason = repair.state === "ready_for_approval" && repair.approval.type === "unavailable", showResume = repair.worker_action !== "none", showDiscard = canDiscardTestRepair(repair), busy = disabled || pending !== null, checkingCandidate = candidate?.candidate_check.state === "running", canOpenDiff = candidate !== void 0 && !checkingCandidate && candidate.design_check?.state !== "failed", showTopResume = !canApproveNow && showResume, showTopDiscard = !canApproveNow && showDiscard, showTopActions = startingCheck !== void 0 || showTopResume || canOpenDiff || showTopDiscard, totalChangedFiles = candidate?.changed_files.length ?? 0, openFile = (path) => {
 candidate !== void 0 && onOpenFile({ repair_id: repair.repair_id, candidate_commit: candidate.commit, path });
 };
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(
@@ -121618,8 +121622,8 @@ candidate.design_check?.state === "failed" ? null : /* @__PURE__ */ (0, import_j
 RepairCheckCard,
 {
 heading: dependencyUpdate ? "Tests in the update" : "Tests in the fix",
-kind: "candidate",
-check: candidate.candidate_check,
+kind: sharedProof === void 0 ? "candidate" : "shared",
+check: sharedProof ?? candidate.candidate_check,
 commit: candidate.commit,
 outputButtonLabel: dependencyUpdate ? "View update test output" : "View fix test output",
 outputTitle: dependencyUpdate ? "Test output for the update" : "Test output for the fix",
@@ -121627,7 +121631,7 @@ disabled,
 onOpenOutput
 }
 ),
-candidate.original_test_proof === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(
+candidate.original_test_proof === void 0 || sharedProof !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(
 RepairCheckCard,
 {
 heading: "Original tests against the fix",

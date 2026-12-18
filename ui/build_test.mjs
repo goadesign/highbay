@@ -2047,7 +2047,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const checkingUpdate = { ...checkingRepair, reason: { type: "dependency_floor", value: { modules: [] } } };
   const updateHtml = renderRepair(checkingUpdate);
   assert.doesNotMatch(updateHtml, /Tests in the update|View update test output/);
-  assert.match(updateHtml, /checks the design and generated files before running the tests/);
+  assert.match(updateHtml, /evaluates the committed design before running tests/);
   assert.match(updateHtml, /go\.mod/);
 
   // A published result can identify which tests are running and expose completed output.
@@ -2064,6 +2064,34 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(proofHtml, /Tests in the fix passed/);
   assert.match(proofHtml, /View update test output/);
   assert.match(proofHtml, /The original tests from commit \w+ are running/);
+
+  // One execution has one output action, including when its original coverage is incomplete.
+  const unchangedCandidate = {
+    ...pureProdCandidate,
+    original_test_proof: { ...pureProdCandidate.original_test_proof, op_id: candOp },
+  };
+  const sharedHtml = renderRepair({ ...readyRepair, candidate: unchangedCandidate });
+  const sharedReview = JSDOM.fragment(sharedHtml);
+  assert.equal(sharedReview.querySelectorAll(".repair-check").length, 1);
+  assert.match(sharedHtml, /One run passed using the original tests and fixtures/);
+  assert.equal(sharedReview.querySelector('[data-kind="shared"] button').textContent, "View fix test output");
+  assert.doesNotMatch(sharedHtml, /View original test output/);
+  const incompleteHtml = renderRepair({
+    ...readyRepair,
+    state: "working",
+    approval: { type: "unavailable", value: { reason: "Original coverage is incomplete" } },
+    candidate: {
+      ...unchangedCandidate,
+      original_test_proof: {
+        ...unchangedCandidate.original_test_proof,
+        state: "setup_failed",
+        message: "The candidate no longer discovers an original test package.",
+      },
+    },
+  });
+  assert.match(incompleteHtml, /Incomplete proof/);
+  assert.match(incompleteHtml, /The candidate tests passed\. The candidate no longer discovers an original test package\./);
+  assert.doesNotMatch(incompleteHtml, /Approve and merge fix|View original test output/);
 
   // TestRepairPanel keeps Original tests, Changed tests and fixtures, and
   // Module dependencies changed distinct, labels build failures clearly, and

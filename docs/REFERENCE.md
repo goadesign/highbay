@@ -1472,8 +1472,8 @@ candidate passed its own tests, completed the starting commit's unmodified
 original-test proof, has a complete saved diff, changes no file of a separate
 module (a directory with its own `go.mod` at `base_commit`), and that the local
 branch is still clean at `base_commit`. A dependency update also needs a
-passing design and generation check. Dependency versions must still meet the
-current minimum for a dependency update. Approval stops the repair worker,
+passing evaluation of the committed design. Dependency versions must still
+meet the current minimum. Approval stops the repair worker,
 fast-forwards the original branch (`--ff-only`) to `candidate_commit`, and
 records the passing baseline for `candidate_commit` (including any
 service-import summary captured during `candidate_check`, which sets
@@ -1554,11 +1554,16 @@ case and either Unicode spelling. When `candidate_commit` contains a regular
 `gen/highbay_imports.json`, the server scans service sources on the exported
 candidate snapshot (never on the hybrid original-test proof tree) and writes any
 `Service import "<file>": <message>` lines at the start of `candidate_check`'s
-output. For a dependency update, the server first evaluates the committed design
-and checks its generated contracts in the exported copy. The server runs
-candidate tests (`go test -count=1 -json ./...`), and when they pass runs the
-starting commit's unmodified `*_test.go` and `testdata/**` files against the
-candidate production code. Returns `TestRepairProgress` (`202 Accepted`), or
+output. For a dependency update, the worker generates before committing. The
+server checks the replacement modules and evaluates the committed design with
+the updated dependencies. It runs `go test -count=1 -json ./...` on the
+committed candidate. If the paths, Git modes and content of `*_test.go` and
+`testdata/**` files are identical to the starting commit, the same execution
+supplies `candidate_check` and `original_test_proof` with one output ID. Highbay
+still discovers the packages at the starting commit and requires complete test
+results for them. If any test inputs differ, Highbay runs the original tests
+separately against the candidate source after the candidate tests pass.
+Returns `TestRepairProgress` (`202 Accepted`), or
 `not_found` (`404`), `conflict` (`409`), or `unprocessable` (`422`).
 
 #### `start_repository_brief`
@@ -3048,9 +3053,9 @@ entries or `go.mod` needs an update, call
 In Docker check output, `/src` names the private copy. For example, a
 Builder checking `services/shop` in a larger checkout sees
 `/src/services/shop`. A baseline check copies only the selected module, so
-it runs at `/src`. Test Repair compares the original test packages in
-`/src/base` with those in `/src/hybrid`, where it runs the original tests
-against the proposed production code.
+it runs at `/src`. Test Repair discovers original test packages in `/src/base`
+and checks them against the fix in `/src/candidate` when the inputs match or
+`/src/hybrid` when the original tests need a separate run.
 
 <a id="check_project-on-a-slice"></a>
 

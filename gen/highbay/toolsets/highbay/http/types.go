@@ -279,7 +279,8 @@ type (
 		CandidateCommit *RepositoryCommitTransport `json:"candidate_commit,omitempty"`
 		// Status of the candidate's test run.
 		CandidateCheck *RepairCheckStatusTransport `json:"candidate_check,omitempty"`
-		// Status of the original test run against the candidate.
+		// Status of the original tests against the candidate. Shares the candidate
+		// check output ID when one execution supplied both results.
 		OriginalTestProof *RepairCheckStatusTransport `json:"original_test_proof,omitempty"`
 	}
 	// ConfigureModelPayloadTransport is the internal JSON transport type for ConfigureModelPayload.
@@ -5891,7 +5892,8 @@ type (
 		CandidateCommit *RepositoryCommitTransport `json:"candidate_commit,omitempty"`
 		// Status of the candidate's test run.
 		CandidateCheck *RepairCheckStatusTransport `json:"candidate_check,omitempty"`
-		// Status of the original test run against the candidate.
+		// Status of the original tests against the candidate. Shares the candidate
+		// check output ID when one execution supplied both results.
 		OriginalTestProof *RepairCheckStatusTransport `json:"original_test_proof,omitempty"`
 	}
 	// TestRepairStateTransport is the internal JSON transport type for TestRepairStateTransport.

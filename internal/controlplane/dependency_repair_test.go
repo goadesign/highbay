@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,11 +27,23 @@ func TestDependencyUpdateRepairsTheSelectedDesign(t *testing.T) {
 	installFakeDocker(t)
 	daemon := newFakeDockerDaemon(t)
 	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	var repairRuns atomic.Int32
 	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
 		switch container.Args[0] {
 		case "mod", "list":
 			return "", "", 0
 		case "test":
+			if container.WorkDir != containerSource {
+				repairRuns.Add(1)
+				source := findMount(t, container, containerSource).Source
+				module := filepath.Base(container.WorkDir)
+				file, err := os.Stat(filepath.Join(source, module, "gen/orders/service.go"))
+				if err != nil {
+					return err.Error(), "", 1
+				}
+				assert.Equal(t, os.FileMode(0o600), file.Mode().Perm(),
+					"test the committed export without publishing generated files again")
+			}
 			return `{"Action":"pass","Package":"example.com/design/design"}` + "\n", "", 0
 		default:
 			return "unexpected command", "", 1
@@ -232,6 +245,10 @@ var _ = Service("orders", func() {
 	require.Equal(t, genhighbay.TestRepairState("ready_for_approval"), workspace.TestRepair.State,
 		"design: %+v, candidate tests: %+v, original tests: %+v",
 		candidateResult.DesignCheck, candidateResult.CandidateCheck, candidateResult.OriginalTestProof)
+	assert.Equal(t, "The committed design evaluated with the updated dependencies.", candidateResult.DesignCheck.Message)
+	require.NotNil(t, candidateResult.OriginalTestProof)
+	assert.Equal(t, candidateResult.CandidateCheck.OpID, candidateResult.OriginalTestProof.OpID)
+	assert.EqualValues(t, 1, repairRuns.Load(), "unchanged tests share the dependency update's one execution")
 	merged, err := cp.ApproveTestRepair(user, &genhighbay.ApproveTestRepairPayload{
 		RepairID: repair.RepairID, CandidateCommit: head,
 	})

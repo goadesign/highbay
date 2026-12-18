@@ -4640,9 +4640,10 @@ type RepairCandidate struct {
 	// Go test results using the candidate's own tests.
 	CandidateCheck *RepairCheck
 	// Results using the starting commit's original tests and fixtures. Absent
-	// until candidate tests pass.
+	// until candidate tests pass. Shares candidate_check.op_id when one execution
+	// supplied both results.
 	OriginalTestProof *RepairCheck
-	// Design and generation proof for a dependency update, once checked.
+	// Evaluation of the committed design for a dependency update, once checked.
 	DesignCheck *RepairDesignCheck
 }
 
@@ -4670,10 +4671,9 @@ type RepairCheckStatus struct {
 	Message *string
 }
 
-// Result of evaluating and regenerating the design on the exact dependency
-// update candidate.
+// Result of evaluating the committed design with the updated dependencies.
 type RepairDesignCheck struct {
-	// Whether the design and generated sources passed their check.
+	// Whether the committed design passed evaluation.
 	State string
 	// Design check outcome for the project owner.
 	Message string
@@ -7435,7 +7435,8 @@ type TestRepairProgress struct {
 	CandidateCommit *RepositoryCommit
 	// Status of the candidate's test run.
 	CandidateCheck *RepairCheckStatus
-	// Status of the original test run against the candidate.
+	// Status of the original tests against the candidate. Shares the candidate
+	// check output ID when one execution supplied both results.
 	OriginalTestProof *RepairCheckStatus
 }
 
@@ -19446,9 +19447,10 @@ type jsonRepairCandidateTransport struct {
 	// Go test results using the candidate's own tests.
 	CandidateCheck *jsonRepairCheckTransport `json:"candidate_check"`
 	// Results using the starting commit's original tests and fixtures. Absent
-	// until candidate tests pass.
+	// until candidate tests pass. Shares candidate_check.op_id when one execution
+	// supplied both results.
 	OriginalTestProof *jsonRepairCheckTransport `json:"original_test_proof,omitempty"`
-	// Design and generation proof for a dependency update, once checked.
+	// Evaluation of the committed design for a dependency update, once checked.
 	DesignCheck *jsonRepairDesignCheckTransport `json:"design_check,omitempty"`
 }
 
@@ -19587,7 +19589,7 @@ func validatejsonRepairCheckTransport(value *jsonRepairCheckTransport) (err erro
 
 // jsonRepairDesignCheckTransport stores JSON fields until they have been validated.
 type jsonRepairDesignCheckTransport struct {
-	// Whether the design and generated sources passed their check.
+	// Whether the committed design passed evaluation.
 	State *string `json:"state"`
 	// Design check outcome for the project owner.
 	Message *string `json:"message"`
@@ -27596,7 +27598,8 @@ type jsonTestRepairProgressTransport struct {
 	CandidateCommit *jsonRepositoryCommitTransport `json:"candidate_commit,omitempty"`
 	// Status of the candidate's test run.
 	CandidateCheck *jsonRepairCheckStatusTransport `json:"candidate_check,omitempty"`
-	// Status of the original test run against the candidate.
+	// Status of the original tests against the candidate. Shares the candidate
+	// check output ID when one execution supplied both results.
 	OriginalTestProof *jsonRepairCheckStatusTransport `json:"original_test_proof,omitempty"`
 }
 
@@ -150268,14 +150271,14 @@ func validateRepairCandidateJSONValue(path string, value any, description string
 		case "design_check":
 			if err := validateRepairCandidateJSONValue4(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Design and generation proof for a dependency update, once checked.",
+				typed[key], "Evaluation of the committed design for a dependency update, once checked.",
 			); err != nil {
 				return err
 			}
 		case "original_test_proof":
 			if err := validateLegacyCleanupJSONValue7(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Results using the starting commit's original tests and fixtures. Absent until candidate tests pass.",
+				typed[key], "Results using the starting commit's original tests and fixtures. Absent until candidate tests pass. Shares candidate_check.op_id when one execution supplied both results.",
 			); err != nil {
 				return err
 			}
@@ -150408,7 +150411,7 @@ func validateRepairCandidateJSONValue4(path string, value any, description strin
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the design and generated sources passed their check.",
+				typed[key], "Whether the committed design passed evaluation.",
 			); err != nil {
 				return err
 			}
@@ -160958,7 +160961,7 @@ func validateTestRepairAssignmentJSONValue2(path string, value any, description 
 		case "original_test_proof":
 			if err := validateRepairCheckStatusJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Status of the original test run against the candidate.",
+				typed[key], "Status of the original tests against the candidate. Shares the candidate check output ID when one execution supplied both results.",
 			); err != nil {
 				return err
 			}

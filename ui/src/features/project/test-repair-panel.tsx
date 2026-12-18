@@ -9,8 +9,8 @@ import { SavedPatch } from "./saved-patch";
 import {
   canDiscardTestRepair, partitionRepairFiles,
   repairCheckSummary, repairConfirmationKey, repairConfirmationLabel,
-  repairStatusSummary, requiresDeliberateRepairConfirmation,
-  type RepairDiffState,
+  repairStatusSummary, requiresDeliberateRepairConfirmation, sharedOriginalTestProof,
+  type RepairCheckKind, type RepairDiffState,
 } from "../../domain/test-repair";
 
 export interface RepairAttentionTerminal {
@@ -49,7 +49,7 @@ export function RepairCheckCard({
   onOpenOutput,
 }: {
   heading: string;
-  kind: "candidate" | "original";
+  kind: RepairCheckKind;
   check: RepairCheck;
   commit: string;
   outputButtonLabel: string;
@@ -102,8 +102,8 @@ export function RepairCheckCard({
   );
 }
 
-// TestRepairPanel displays the live progress, changed-file breakdown, dual test
-// verdicts, and server-gated owner approval controls for one baseline repair.
+// TestRepairPanel displays the live progress, changed files, test evidence,
+// and server-gated owner approval controls for one baseline repair.
 export function TestRepairPanel({
   repair,
   underway = false,
@@ -131,6 +131,7 @@ export function TestRepairPanel({
   const underwayCheck = underway ? startingCheck : undefined;
   const baseShort = shortCommit(repair.base_commit);
   const candidate = repair.candidate;
+  const sharedProof = sharedOriginalTestProof(candidate);
   const candidateShort = shortCommit(candidate?.commit);
   const partitioned = candidate === undefined ? null : partitionRepairFiles(candidate.changed_files);
   const hasModifiedOrDeletedTests = partitioned !== null &&
@@ -146,7 +147,7 @@ export function TestRepairPanel({
   const showResume = repair.worker_action !== "none";
   const showDiscard = canDiscardTestRepair(repair);
   const busy = disabled || pending !== null;
-  // A dependency update starts one check for design, generation, and tests.
+  // A dependency update evaluates the design before running the tests.
   // The server publishes the design and test results together.
   const checkingCandidate = candidate?.candidate_check.state === "running";
   const canOpenDiff = candidate !== undefined && !checkingCandidate &&
@@ -282,15 +283,15 @@ export function TestRepairPanel({
               )}
               {candidate.design_check?.state === "failed" ? null : <RepairCheckCard
                 heading={dependencyUpdate ? "Tests in the update" : "Tests in the fix"}
-                kind="candidate"
-                check={candidate.candidate_check}
+                kind={sharedProof === undefined ? "candidate" : "shared"}
+                check={sharedProof ?? candidate.candidate_check}
                 commit={candidate.commit}
                 outputButtonLabel={dependencyUpdate ? "View update test output" : "View fix test output"}
                 outputTitle={dependencyUpdate ? "Test output for the update" : "Test output for the fix"}
                 disabled={disabled}
                 onOpenOutput={onOpenOutput}
               />}
-              {candidate.original_test_proof === undefined ? null : (
+              {candidate.original_test_proof === undefined || sharedProof !== undefined ? null : (
                 <RepairCheckCard
                   heading="Original tests against the fix"
                   kind="original"

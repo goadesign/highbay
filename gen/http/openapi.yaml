@@ -49042,12 +49042,12 @@ definitions:
                 example: Qui magnam recusandae aperiam dignissimos ab.
             state:
                 type: string
-                description: Whether the design and generated sources passed their check.
+                description: Whether the committed design passed evaluation.
                 example: passed
                 enum:
                     - passed
                     - failed
-        description: Result of evaluating and regenerating the design on the exact dependency update candidate.
+        description: Result of evaluating the committed design with the updated dependencies.
         example:
             example_locations:
                 - declaration: 1h
