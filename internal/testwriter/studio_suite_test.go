@@ -63,6 +63,27 @@ func TestReadBaseContractClosureStreamsLargeModule(t *testing.T) {
 	assert.Equal(t, map[string]string{"services/last/design/design.go": contract}, closure.Files)
 }
 
+// TestReadBaseContractClosurePreservesGitDirectory keeps the Tester's base
+// manifests and design files in the same module its working copy names.
+func TestReadBaseContractClosurePreservesGitDirectory(t *testing.T) {
+	t.Parallel()
+	const selected = "svc\\v2"
+	const design = "design/design.go"
+	repo, _ := newProject(t, map[string]string{
+		selected + "/go.mod":    "module example.com/selected\n",
+		selected + "/" + design: "package selected\n",
+		"svc/v2/go.mod":         "module example.com/sibling\n",
+		"svc/v2/" + design:      "package sibling\n",
+	})
+	base := runGit(t, repo, "rev-parse", "HEAD")
+	gitDir := runGit(t, repo, "rev-parse", "--absolute-git-dir")
+	closure, err := readBaseContractClosure(t.Context(), WorkingCopy{dir: repo, gitDir: gitDir},
+		base, selected, nil)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"go.mod": "module example.com/selected\n"}, closure.Manifests)
+	assert.Equal(t, map[string]string{design: "package selected\n"}, closure.Files)
+}
+
 // TestStudioSuitePrepareAndCheckEnforcesIsolation verifies that when
 // The suite uses the agreed system base:
 //   - Prepare generates eval/ via GenerateSuite against the base commit's

@@ -163,19 +163,16 @@ func studioGoPackageName(serviceKey string, depsGen []byte) string {
 	return b.String()
 }
 
-// commitStagedModuleTree updates prefix inside baseCommit's tree with the files
-// in stageModuleDir via a private GIT_INDEX_FILE and creates a commit parented
-// on baseCommit without mutating repo's working tree or real index.
+// commitStagedModuleTree replaces the selected module in baseCommit with the
+// staged files and creates a child commit using a private Git index. Git's
+// prefix ends in a slash or is empty at the root. The real index and working
+// tree stay untouched.
 func commitStagedModuleTree(
 	ctx context.Context,
 	repo, prefix, baseCommit, stageModuleDir, indexPath, message string,
 ) (string, error) {
 	if _, err := runGitWithIndex(ctx, repo, indexPath, nil, "read-tree", baseCommit); err != nil {
 		return "", err
-	}
-	cleanPrefix := strings.Trim(path.Clean(strings.ReplaceAll(prefix, "\\", "/")), "/")
-	if cleanPrefix == "." {
-		cleanPrefix = ""
 	}
 	lsOut, err := runGitWithIndex(ctx, repo, indexPath, nil, "ls-files", "-z")
 	if err != nil {
@@ -186,7 +183,7 @@ func commitStagedModuleTree(
 		if entry == "" {
 			continue
 		}
-		if cleanPrefix == "" || strings.HasPrefix(entry, cleanPrefix+"/") {
+		if strings.HasPrefix(entry, prefix) {
 			existing[entry] = true
 		}
 	}
@@ -206,10 +203,7 @@ func commitStagedModuleTree(
 		if rErr != nil {
 			return rErr
 		}
-		repoRel := filepath.ToSlash(rel)
-		if cleanPrefix != "" {
-			repoRel = cleanPrefix + "/" + repoRel
-		}
+		repoRel := prefix + filepath.ToSlash(rel)
 		switch {
 		case d.Type()&fs.ModeSymlink != 0:
 			target, lErr := os.Readlink(full)
@@ -480,11 +474,7 @@ func (c *ControlPlane) agreedDesignMatchesCommit(
 	if len(authored) == 0 {
 		return false, nil
 	}
-	cleanPrefix := strings.Trim(path.Clean(strings.ReplaceAll(prefix, "\\", "/")), "/")
-	if cleanPrefix == "." {
-		cleanPrefix = ""
-	}
-	committed, err := lsCommittedTreeEntries(ctx, repo, commit, cleanPrefix)
+	committed, err := lsCommittedTreeEntries(ctx, repo, commit, prefix)
 	if err != nil {
 		return false, fmt.Errorf("list committed design files at %s: %w", commit, err)
 	}
@@ -513,7 +503,7 @@ func (c *ControlPlane) agreedDesignMatchesCommit(
 		}
 	}
 	designAssets := gitread.NewModuleSource(ctx, filepath.Join(c.cards.dir, designRepoName), "", revision.designCommit)
-	projectAssets := gitread.NewModuleSource(ctx, repo, cleanPrefix, commit)
+	projectAssets := gitread.NewModuleSource(ctx, repo, prefix, commit)
 	differences, err := changedEmbeddedDesignPaths(ctx, authored, designAssets, authored, projectAssets)
 	return len(differences) == 0, errors.Join(err, designAssets.Close(), projectAssets.Close())
 }

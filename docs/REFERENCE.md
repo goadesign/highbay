@@ -221,6 +221,22 @@ agent's next Highbay call can fail with *`"program_id" is missing from
 body`*. Reconnect the agent's `highbay` MCP server, or restart the agent,
 once. Agents that Highbay started are not affected.
 
+Projects created with v0.4.0 or earlier start fresh in v0.5.0. Their Git
+history stays available.
+
+If an earlier build wrote generated files to the wrong folder because the
+project folder name contains a literal backslash, end that build before
+approving it. Choose **Set aside** from the first request's actions and
+confirm **Set aside**. The working copies and commits stay available.
+Open **Set aside**, choose **Resume** for the request, then choose
+**Start build** when the agreements are ready. A new build generates its
+starting commit from the project branch. **Retry build setup** and
+**Rebuild from scratch** reuse the earlier build's generated commit.
+
+If you already merged an affected build, inspect both folders in that
+merge and correct any unintended changes in Git before starting a new
+build.
+
 <a id="hbay-setup--global"></a>
 ### `highbay setup -global`
 

@@ -378,6 +378,39 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 	}, dirtyDisallowed)
 }
 
+// TestSliceChecksPreserveGitDirectory permits an external client mock in the
+// selected module and refuses a change to the similarly named sibling.
+func TestSliceChecksPreserveGitDirectory(t *testing.T) {
+	t.Parallel()
+	const prefix = "svc\\v2/"
+	const client = "services/intake/clients/pagerduty/client.go"
+	const mock = "services/intake/clients/pagerduty/mocks/mock_gen.go"
+	const sibling = "svc/v2/services/intake/service.go"
+	repo, _ := newProject(t, map[string]string{
+		prefix + client: "package pagerduty\n",
+		sibling:         "package intake\n",
+	})
+	base := runGit(t, repo, "rev-parse", "HEAD")
+	writeFiles(t, repo, map[string]string{
+		prefix + mock: "package mocks\n",
+		sibling:       "package intake\n// changed outside the selected module\n",
+	})
+	location := importguard.HighbayServiceLocation("intake")
+
+	changed, disallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, repo, prefix, base, location)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{mock, sibling}, changed)
+	assert.Equal(t, []string{sibling}, disallowed)
+
+	runGit(t, repo, "add", "--", prefix+mock, sibling)
+	runGit(t, repo, "commit", "-m", "Update a mock and the sibling module")
+	tip := runGit(t, repo, "rev-parse", "HEAD")
+	changed, disallowed, _, err = CheckSliceOwnedPaths(t.Context(), repo, prefix, base, tip, location)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{mock, sibling}, changed)
+	assert.Equal(t, []string{sibling}, disallowed)
+}
+
 // TestTransplantNonAncestorAndAdvanceCleanSliceSafety verifies TransplantOntoBase
 // rejects commits that do not descend from oldBase and AdvanceCleanSliceToCommit
 // leaves dirty or moved worktrees untouched.

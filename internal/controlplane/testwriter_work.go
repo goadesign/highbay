@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -298,7 +299,7 @@ func (c *ControlPlane) testWriterWorkAt(
 		kind: genhighbay.TestWriterWorkKindStartup,
 		startup: &genhighbay.ServiceStartupAssignment{
 			TargetID: genhighbay.BuildTargetID(ready.inputs.targetID), Repository: ready.inputs.repo,
-			SourceCommit: ready.inputs.sourceCommit, ModuleDirectory: cleanPrefixDir(ready.inputs.prefix),
+			SourceCommit: ready.inputs.sourceCommit, ModuleDirectory: path.Clean(ready.inputs.prefix),
 			Commands: ready.inputs.commands,
 		},
 	}, nil

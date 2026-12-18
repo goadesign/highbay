@@ -7,8 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"path/filepath"
-	"strings"
 
 	"github.com/goadesign/highbay/internal/importguard"
 )
@@ -73,8 +71,7 @@ func readStudioBaseCheckInputs(
 	if !found {
 		return nil, nil, nil, location, fmt.Errorf("%s does not declare service %q", importguard.InventoryPath, serviceKey)
 	}
-	cleanPrefix := strings.Trim(filepath.ToSlash(prefix), "/")
-	goModPath := path.Join(cleanPrefix, "go.mod")
+	goModPath := path.Join(prefix, "go.mod")
 	goModBytes, hasGoMod, err := readGitBlob(ctx, repo, baseCommit, goModPath)
 	if err != nil {
 		return nil, nil, nil, location, err
@@ -82,7 +79,7 @@ func readStudioBaseCheckInputs(
 	if !hasGoMod {
 		return nil, nil, nil, location, fmt.Errorf("Studio base commit %s is missing go.mod", baseCommit[:min(12, len(baseCommit))])
 	}
-	files, err := lsCommittedTreeEntries(ctx, repo, baseCommit, cleanPrefix)
+	files, err := lsCommittedTreeEntries(ctx, repo, baseCommit, prefix)
 	if err != nil {
 		return nil, nil, nil, location, err
 	}
@@ -97,7 +94,7 @@ func readStudioImportInventory(
 	if baseCommit == "" {
 		return nil, nil, errors.New("Studio build is missing base commit")
 	}
-	invPath := path.Join(strings.Trim(filepath.ToSlash(prefix), "/"), importguard.InventoryPath)
+	invPath := path.Join(prefix, importguard.InventoryPath)
 	invBytes, found, err := readGitBlob(ctx, repo, baseCommit, invPath)
 	if err != nil {
 		return nil, nil, err

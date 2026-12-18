@@ -137,7 +137,7 @@ func (ready verificationReadiness) bind(plan *verify.Plan) {
 		return
 	}
 	plan.CandidateRepo = ready.inputs.repo
-	plan.CandidateModule = cleanPrefixDir(ready.inputs.prefix)
+	plan.CandidateModule = path.Clean(ready.inputs.prefix)
 	plan.Binaries = ready.inputs.binaries
 	plan.Startup = &ready.approved.Setup
 }
