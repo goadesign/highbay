@@ -302,6 +302,8 @@ export function WorkspaceOverlays({
         onClose={adoption.closeRepairDiff}
         onLoadMore={adoption.loadMoreRepairDiff}
         onReload={adoption.reloadRepairDiff}
+        onOpenFile={(path) => void adoption.openDiffFile(path)}
+        onCloseFile={adoption.closeDiffFile}
       />
       <CleanupStoryReportDialog
         report={adoption.state.storyReport}

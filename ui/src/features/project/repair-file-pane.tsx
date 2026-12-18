@@ -5,7 +5,7 @@ import { shortCommit } from "../../domain/adoption";
 import { displayFilePath } from "../../domain/file-paths";
 import { repairFileChangeLabel, type RepairFileState } from "../../domain/test-repair";
 import { Button, DetailPane, SourceCode, patchLines } from "../../ui";
-import type { CheckedFileSourceRead } from "../../workspace-adoption-controller";
+import type { CheckedFileSourceRead } from "../../domain/test-repair";
 import { CheckedFileSourceContent } from "./checked-file-source";
 
 // File kinds matter to the review when either version differs from a plain file.

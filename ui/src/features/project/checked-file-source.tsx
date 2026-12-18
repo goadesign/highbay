@@ -3,7 +3,7 @@ import React from "react";
 import { displayFilePath } from "../../domain/file-paths";
 import { shortCommit } from "../../domain/adoption";
 import { Button, SourceCode } from "../../ui";
-import type { CheckedFileSourceRead } from "../../workspace-adoption-controller";
+import type { CheckedFileSourceRead } from "../../domain/test-repair";
 
 interface CheckedFileSourceContentProps {
   read: CheckedFileSourceRead;

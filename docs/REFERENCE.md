@@ -1511,9 +1511,26 @@ request. Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict`
 #### `get_test_repair_diff`
 
 `GET /workspace/adoption/repairs/{repair_id}/diff?cursor=...`, the browser user.
-Returns one bounded `RepairDiffPage` (`candidate_commit`, `check_op_id`, `text`,
-optional `next_cursor`) of the saved diff between `base_commit` and
-`candidate_commit`. `TestRepair.diff_available` becomes true when the complete
+Returns one bounded `RepairDiffPage` (`candidate_commit`, `check_op_id`,
+`module_directory`, `file_headings`, `text`, optional `next_cursor`) of the
+saved diff between `base_commit` and `candidate_commit`. Git names the diff's
+files from the repository root, while the changed-file list and
+[`get_test_repair_file_source`](#get_test_repair_file_source) name them from
+the checked module. `module_directory` is that module's folder exactly as Git
+names it, `.` for the repository root: for a module in `svc`, the diff's
+`svc/internal/a.go` is the listed `internal/a.go`. Highbay saves the diff in
+one format whatever the repository's diff settings, so `file_headings` is
+`exact`: every file, a submodule included, starts with its own
+`diff --git a/<path> b/<path>` line, quoted when the name has bytes outside
+printable ASCII. A diff an earlier build saved returns `unproven`, because the
+repository's settings could have changed those lines. For example, with
+`diff.srcPrefix=a/x/` and `diff.dstPrefix=b/x/`, Git wrote the root `foo.go` as
+`diff --git a/x/foo.go b/x/foo.go`. In an `unproven` diff, each file keeps
+the line Git wrote as its heading and no heading opens a file; the sheet lists
+the candidate's saved files above the diff instead, and each opens at the
+checked commit. `text` is the saved diff as UTF-8 text: each saved byte that
+is not valid UTF-8 reads as U+FFFD.
+`TestRepair.diff_available` becomes true when the complete
 diff is saved, including while tests are still running. Approval still requires
 the applicable checks to finish and satisfy the repair's approval rules.
 Each cursor binds the repair, candidate commit, and check that saved the diff.
@@ -5121,7 +5138,10 @@ failures and open their retained output. **View source** uses
 line and test declaration from the checked commit. **Have Highbay fix tests first**
 starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
 diff** reads commit-bound diff pages via
-[`get_test_repair_diff`](#get_test_repair_diff), and **Approve and merge fix** /
+[`get_test_repair_diff`](#get_test_repair_diff), whose file headings (or, in a
+diff an earlier build saved, its list of saved files) open each listed file in
+the same sheet via
+[`get_test_repair_file_source`](#get_test_repair_file_source), and **Approve and merge fix** /
 **Discard repair** use [`approve_test_repair`](#approve_test_repair) and
 [`discard_test_repair`](#discard_test_repair). When `adoption.next_action` is
 `review_service_imports`, **Service boundary exceptions** opens the recorded
@@ -5136,7 +5156,10 @@ request with `strategy: "migrate_first"`, **Clean up legacy code** / **Keep
 legacy code**
 call [`start_legacy_cleanup`](#start_legacy_cleanup) /
 [`skip_legacy_cleanup`](#skip_legacy_cleanup), **View diff** reads
-[`get_legacy_cleanup_diff`](#get_legacy_cleanup_diff), **View Story verification
+[`get_legacy_cleanup_diff`](#get_legacy_cleanup_diff), whose file headings (or,
+in a diff an earlier build saved, its list of saved files) open each retired
+file via
+[`get_legacy_cleanup_file_source`](#get_legacy_cleanup_file_source), **View Story verification
 report** reads [`get_verification`](#get_verification), and **Approve and apply
 cleanup** / **Discard cleanup** call
 [`approve_legacy_cleanup`](#approve_legacy_cleanup) and

@@ -13,6 +13,17 @@ export function filePathGroups<T>(files: readonly T[], path: (file: T) => string
   return groups;
 }
 
+// moduleFilePath names a saved patch's repository-relative path relative to
+// the checked module by removing moduleDirectory exactly once, "." naming the
+// repository root. A path outside that folder has no module name.
+export function moduleFilePath(repositoryPath: string, moduleDirectory: string): string | undefined {
+  if (moduleDirectory === ".") return repositoryPath;
+  const folder = moduleDirectory + "/";
+  return repositoryPath.startsWith(folder) && repositoryPath.length > folder.length
+    ? repositoryPath.slice(folder.length)
+    : undefined;
+}
+
 // displayFilePath keeps significant whitespace and invisible path characters
 // distinguishable in a label. Callers keep the original path for file actions.
 export function displayFilePath(path: string): string {

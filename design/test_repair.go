@@ -143,9 +143,13 @@ var RepairDiffPage = Type("RepairDiffPage", func() {
 	Description("One bounded page of the changes a repair or cleanup check saved between its starting and candidate commits.")
 	Attribute("candidate_commit", RepositoryCommit, "Candidate these diff bytes describe.")
 	Attribute("check_op_id", String, "Operation that saved these diff bytes. A new check of the same commit has a different operation ID.", func() { Pattern("^[0-9a-f]{32}$") })
-	Attribute("text", String, "Page of the diff from the starting commit.")
+	Attribute("module_directory", String, "Folder of the checked Go module relative to the repository root, named exactly as Git names it. A dot names the root. The diff names files relative to the repository root; the review's file lists and file reads name them relative to this folder.", func() { MinLength(1) })
+	Attribute("file_headings", String, "Whether each file's \"diff --git\" line names its file exactly. exact: Highbay saved this diff in its fixed format, in which every file, a submodule included, starts with its own \"diff --git a/<path> b/<path>\" line naming it from the repository root, whatever the repository's diff settings. unproven: an earlier Highbay build saved this diff with the repository's diff settings, which can change the prefixes or summarize a submodule without that line, so a file line only shows the text Git wrote.", func() {
+		Enum("exact", "unproven")
+	})
+	Attribute("text", String, "Page of the saved diff from the starting commit as UTF-8 text. Each saved byte that is not valid UTF-8 reads as U+FFFD.")
 	Attribute("next_cursor", String, "Cursor for the next page of the diff captured by this same check.")
-	Required("candidate_commit", "check_op_id", "text")
+	Required("candidate_commit", "check_op_id", "module_directory", "file_headings", "text")
 })
 
 // RepairFileKind identifies the leaf at a changed path on one side of a repair.

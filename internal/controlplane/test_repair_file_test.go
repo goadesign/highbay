@@ -259,7 +259,15 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, candidate, diff.CandidateCommit)
 	assert.Equal(t, repair.Candidate.CandidateCheck.OpID, diff.CheckOpID)
+	assert.Equal(t, "backend", diff.ModuleDirectory, "the owner's view strips this folder from the diff's repository paths")
+	assert.Equal(t, "exact", diff.FileHeadings)
 	assert.NotEmpty(t, diff.Text)
+	// The page names a saved module folder exactly as Git does.
+	repair.Prefix = `back\end`
+	require.NoError(t, cp.cards.saveTestRepair(repair))
+	diff, err = client.GetTestRepairDiff(owner, diffRequest)
+	require.NoError(t, err)
+	assert.Equal(t, `back\end`, diff.ModuleDirectory)
 
 	repair.State = "discarding"
 	require.NoError(t, cp.cards.saveTestRepair(repair))
@@ -300,30 +308,60 @@ func TestRepositoryDiffRefusesCursorFromReplacedCheck(t *testing.T) {
 	firstOp, secondOp := newOperationID(), newOperationID()
 	for op, line := range map[string]string{firstOp: "-before\n", secondOp: "+after\n"} {
 		evidence := filepath.Join(cp.checkWorkDir, op)
-		writeTree(t, evidence, map[string]string{testRepairDiffFile: strings.Repeat(line, maxCheckMessageBytes)})
+		writeTree(t, evidence, map[string]string{repositoryDiffFile: strings.Repeat(line, maxCheckMessageBytes)})
 	}
 	commit := genhighbay.RepositoryCommit(strings.Repeat("a", 40))
 	key := newOperationID() + "-" + string(commit)
-	first, err := cp.readRepositoryDiff(firstOp, key, commit, nil)
+	first, err := cp.readRepositoryDiff(firstOp, key, "", commit, nil)
 	require.NoError(t, err)
 	require.NotNil(t, first.NextCursor)
 	assert.True(t, strings.HasPrefix(first.Text, "-before\n"))
 	assert.Equal(t, firstOp, first.CheckOpID)
-	next, err := cp.readRepositoryDiff(firstOp, key, commit, first.NextCursor)
+	next, err := cp.readRepositoryDiff(firstOp, key, "", commit, first.NextCursor)
 	require.NoError(t, err)
 	assert.NotEmpty(t, next.Text)
 	assert.Equal(t, first.CheckOpID, next.CheckOpID)
 
-	stale, err := cp.readRepositoryDiff(secondOp, key, commit, first.NextCursor)
+	stale, err := cp.readRepositoryDiff(secondOp, key, "", commit, first.NextCursor)
 	assert.Nil(t, stale)
 	assert.Equal(t, "unprocessable", goaErrorName(err))
 	savedWithoutCheck := encodeCursor(key, int64(len(first.Text)))
-	stale, err = cp.readRepositoryDiff(secondOp, key, commit, &savedWithoutCheck)
+	stale, err = cp.readRepositoryDiff(secondOp, key, "", commit, &savedWithoutCheck)
 	assert.Nil(t, stale)
 	assert.Equal(t, "unprocessable", goaErrorName(err))
 
-	reopened, err := cp.readRepositoryDiff(secondOp, key, commit, nil)
+	reopened, err := cp.readRepositoryDiff(secondOp, key, "", commit, nil)
 	require.NoError(t, err)
 	assert.True(t, strings.HasPrefix(reopened.Text, "+after\n"))
 	assert.Equal(t, secondOp, reopened.CheckOpID)
+}
+
+// TestRepositoryDiffNamesItsFormatAndModuleFolder keeps a diff an earlier
+// build saved readable while only the fixed format's headings name files,
+// and names the saved module folder exactly as Git does, a backslash included.
+func TestRepositoryDiffNamesItsFormatAndModuleFolder(t *testing.T) {
+	cp := newControlPlane(t, Options{})
+	cp.checkWorkDir = t.TempDir()
+	commit := genhighbay.RepositoryCommit(strings.Repeat("a", 40))
+	for _, tc := range []struct {
+		name, prefix, module, headings, text string
+		saved                                map[string]string
+	}{
+		{"fixed format at the repository root", "", ".", "exact", "fixed\n",
+			map[string]string{repositoryDiffFile: "fixed\n"}},
+		{"earlier build's diff in a folder with a backslash", `svc\v2`, `svc\v2`, "unproven", "earlier\n",
+			map[string]string{unprovenDiffFile: "earlier\n"}},
+		{"fixed format beside an earlier diff", "svc", "svc", "exact", "fixed\n",
+			map[string]string{repositoryDiffFile: "fixed\n", unprovenDiffFile: "earlier\n"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			op := newOperationID()
+			writeTree(t, filepath.Join(cp.checkWorkDir, op), tc.saved)
+			page, err := cp.readRepositoryDiff(op, newOperationID()+"-"+string(commit), tc.prefix, commit, nil)
+			require.NoError(t, err)
+			assert.Equal(t, tc.module, page.ModuleDirectory)
+			assert.Equal(t, tc.headings, page.FileHeadings)
+			assert.Equal(t, tc.text, page.Text)
+		})
+	}
 }

@@ -4706,7 +4706,21 @@ type RepairDiffPage struct {
 	// Operation that saved these diff bytes. A new check of the same commit has a
 	// different operation ID.
 	CheckOpID string
-	// Page of the diff from the starting commit.
+	// Folder of the checked Go module relative to the repository root, named
+	// exactly as Git names it. A dot names the root. The diff names files relative
+	// to the repository root; the review's file lists and file reads name them
+	// relative to this folder.
+	ModuleDirectory string
+	// Whether each file's "diff --git" line names its file exactly. exact: Highbay
+	// saved this diff in its fixed format, in which every file, a submodule
+	// included, starts with its own "diff --git a/<path> b/<path>" line naming it
+	// from the repository root, whatever the repository's diff settings. unproven:
+	// an earlier Highbay build saved this diff with the repository's diff
+	// settings, which can change the prefixes or summarize a submodule without
+	// that line, so a file line only shows the text Git wrote.
+	FileHeadings string
+	// Page of the saved diff from the starting commit as UTF-8 text. Each saved
+	// byte that is not valid UTF-8 reads as U+FFFD.
 	Text string
 	// Cursor for the next page of the diff captured by this same check.
 	NextCursor *string
@@ -19706,7 +19720,21 @@ type jsonRepairDiffPageTransport struct {
 	// Operation that saved these diff bytes. A new check of the same commit has a
 	// different operation ID.
 	CheckOpID *string `json:"check_op_id"`
-	// Page of the diff from the starting commit.
+	// Folder of the checked Go module relative to the repository root, named
+	// exactly as Git names it. A dot names the root. The diff names files relative
+	// to the repository root; the review's file lists and file reads name them
+	// relative to this folder.
+	ModuleDirectory *string `json:"module_directory"`
+	// Whether each file's "diff --git" line names its file exactly. exact: Highbay
+	// saved this diff in its fixed format, in which every file, a submodule
+	// included, starts with its own "diff --git a/<path> b/<path>" line naming it
+	// from the repository root, whatever the repository's diff settings. unproven:
+	// an earlier Highbay build saved this diff with the repository's diff
+	// settings, which can change the prefixes or summarize a submodule without
+	// that line, so a file line only shows the text Git wrote.
+	FileHeadings *string `json:"file_headings"`
+	// Page of the saved diff from the starting commit as UTF-8 text. Each saved
+	// byte that is not valid UTF-8 reads as U+FFFD.
 	Text *string `json:"text"`
 	// Cursor for the next page of the diff captured by this same check.
 	NextCursor *string `json:"next_cursor,omitempty"`
@@ -19723,6 +19751,12 @@ func validatejsonRepairDiffPageTransport(value *jsonRepairDiffPageTransport) (er
 	if value.CheckOpID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("check_op_id", "body"))
 	}
+	if value.ModuleDirectory == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_directory", "body"))
+	}
+	if value.FileHeadings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file_headings", "body"))
+	}
 	if value.Text == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
 	}
@@ -19731,6 +19765,16 @@ func validatejsonRepairDiffPageTransport(value *jsonRepairDiffPageTransport) (er
 	}
 	if value.CheckOpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.check_op_id", *value.CheckOpID, "^[0-9a-f]{32}$"))
+	}
+	if value.ModuleDirectory != nil {
+		if utf8.RuneCountInString(*value.ModuleDirectory) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.module_directory", *value.ModuleDirectory, utf8.RuneCountInString(*value.ModuleDirectory), 1, true))
+		}
+	}
+	if value.FileHeadings != nil {
+		if !(*value.FileHeadings == "exact" || *value.FileHeadings == "unproven") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.file_headings", *value.FileHeadings, []any{"exact", "unproven"}))
+		}
 	}
 	return err
 }
@@ -37813,6 +37857,12 @@ func validateRepairDiffOmissionOriginal(value RepairDiffOmission) (err error) {
 func validateRepairDiffPageOriginal(value *RepairDiffPage) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.candidate_commit", string(value.CandidateCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.check_op_id", value.CheckOpID, "^[0-9a-f]{32}$"))
+	if utf8.RuneCountInString(value.ModuleDirectory) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.module_directory", value.ModuleDirectory, utf8.RuneCountInString(value.ModuleDirectory), 1, true))
+	}
+	if !(value.FileHeadings == "exact" || value.FileHeadings == "unproven") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.file_headings", value.FileHeadings, []any{"exact", "unproven"}))
+	}
 	return err
 }
 
@@ -80431,9 +80481,11 @@ func EncodeRepairDiffPage(in *RepairDiffPage) ([]byte, error) {
 	var body *jsonRepairDiffPageTransport
 	{
 		body = &jsonRepairDiffPageTransport{
-			CheckOpID:  &in.CheckOpID,
-			Text:       &in.Text,
-			NextCursor: in.NextCursor,
+			CheckOpID:       &in.CheckOpID,
+			ModuleDirectory: &in.ModuleDirectory,
+			FileHeadings:    &in.FileHeadings,
+			Text:            &in.Text,
+			NextCursor:      in.NextCursor,
 		}
 		candidateCommit := jsonRepositoryCommitTransport(in.CandidateCommit)
 		body.CandidateCommit = &candidateCommit
@@ -80466,9 +80518,11 @@ func ValidateRepairDiffPageValue(in *RepairDiffPage) error {
 	var body *jsonRepairDiffPageTransport
 	{
 		body = &jsonRepairDiffPageTransport{
-			CheckOpID:  &in.CheckOpID,
-			Text:       &in.Text,
-			NextCursor: in.NextCursor,
+			CheckOpID:       &in.CheckOpID,
+			ModuleDirectory: &in.ModuleDirectory,
+			FileHeadings:    &in.FileHeadings,
+			Text:            &in.Text,
+			NextCursor:      in.NextCursor,
 		}
 		candidateCommit := jsonRepositoryCommitTransport(in.CandidateCommit)
 		body.CandidateCommit = &candidateCommit
@@ -80507,6 +80561,8 @@ func DecodeRepairDiffPage(data []byte) (out *RepairDiffPage, err error) {
 		out = &RepairDiffPage{
 			CandidateCommit: RepositoryCommit(*body.CandidateCommit),
 			CheckOpID:       *body.CheckOpID,
+			ModuleDirectory: *body.ModuleDirectory,
+			FileHeadings:    *body.FileHeadings,
 			Text:            *body.Text,
 			NextCursor:      body.NextCursor,
 		}
@@ -150923,6 +150979,20 @@ func validateRepairDiffPageJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "file_headings":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether each file's \"diff --git\" line names its file exactly. exact: Highbay saved this diff in its fixed format, in which every file, a submodule included, starts with its own \"diff --git a/<path> b/<path>\" line naming it from the repository root, whatever the repository's diff settings. unproven: an earlier Highbay build saved this diff with the repository's diff settings, which can change the prefixes or summarize a submodule without that line, so a file line only shows the text Git wrote.",
+			); err != nil {
+				return err
+			}
+		case "module_directory":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Folder of the checked Go module relative to the repository root, named exactly as Git names it. A dot names the root. The diff names files relative to the repository root; the review's file lists and file reads name them relative to this folder.",
+			); err != nil {
+				return err
+			}
 		case "next_cursor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -150933,7 +151003,7 @@ func validateRepairDiffPageJSONValue(path string, value any, description string)
 		case "text":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Page of the diff from the starting commit.",
+				typed[key], "Page of the saved diff from the starting commit as UTF-8 text. Each saved byte that is not valid UTF-8 reads as U+FFFD.",
 			); err != nil {
 				return err
 			}
@@ -150941,6 +151011,8 @@ func validateRepairDiffPageJSONValue(path string, value any, description string)
 			return unknownJSONFieldError(path, key, []string{
 				"candidate_commit",
 				"check_op_id",
+				"file_headings",
+				"module_directory",
 				"next_cursor",
 				"text",
 			})
@@ -178146,6 +178218,12 @@ func checkRepairDiffPageRepairDiffPageValue(in *RepairDiffPage, active map[any]b
 		}
 		if !utf8.ValidString(string(in.CheckOpID)) {
 			return generatedJSONChildPath("", "check_op_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.ModuleDirectory)) {
+			return generatedJSONChildPath("", "module_directory", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.FileHeadings)) {
+			return generatedJSONChildPath("", "file_headings", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Text)) {
 			return generatedJSONChildPath("", "text", false), fmt.Errorf("invalid UTF-8")

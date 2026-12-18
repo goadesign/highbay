@@ -1,0 +1,16 @@
+{
+ "about": "Repository paths and the \"diff --git\" line Git writes for each in Highbay's fixed diff format. captureRepositoryDiff in internal/controlplane/test_repair_diff.go writes these lines whatever the repository's diff settings, and SavedPatch in ui/src/features/project/saved-patch.tsx reads each line back to its path.",
+ "cases": [
+  {"path": " lead.md ", "heading": "diff --git a/ lead.md  b/ lead.md "},
+  {"path": "café.go", "heading": "diff --git \"a/caf\\303\\251.go\" \"b/caf\\303\\251.go\""},
+  {"path": "emoji-😀.go", "heading": "diff --git \"a/emoji-\\360\\237\\230\\200.go\" \"b/emoji-\\360\\237\\230\\200.go\""},
+  {"path": "foo.go", "heading": "diff --git a/foo.go b/foo.go"},
+  {"path": "new\nline.go", "heading": "diff --git \"a/new\\nline.go\" \"b/new\\nline.go\""},
+  {"path": "notes\tone.md", "heading": "diff --git \"a/notes\\tone.md\" \"b/notes\\tone.md\""},
+  {"path": "notes b/one.md", "heading": "diff --git a/notes b/one.md b/notes b/one.md"},
+  {"path": "notes\\tone.md", "heading": "diff --git \"a/notes\\\\tone.md\" \"b/notes\\\\tone.md\""},
+  {"path": "quote\"d.go", "heading": "diff --git \"a/quote\\\"d.go\" \"b/quote\\\"d.go\""},
+  {"path": "svc\\v2/foo.go", "heading": "diff --git \"a/svc\\\\v2/foo.go\" \"b/svc\\\\v2/foo.go\""},
+  {"path": "x/foo.go", "heading": "diff --git a/x/foo.go b/x/foo.go"}
+ ]
+}
