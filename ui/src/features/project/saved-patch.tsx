@@ -4,6 +4,7 @@
 // While more pages remain, a line cut by the page boundary waits for the next
 // page, so a file never shows half a line and a hunk is never misread.
 import React, { useId, useState } from "react";
+import { displayFilePath } from "../../domain/file-paths";
 import { PillSwitch, SourceCode, patchLines } from "../../ui";
 
 // SavedPatchFile is one file of the patch: its "diff --git" line, the path
@@ -43,7 +44,7 @@ export function SavedPatch({ title, text, complete }: { title: string; text: str
       ]} />
       {raw !== undefined ? <SourceCode label={title} lines={raw.lines} finalNewline={raw.finalNewline} /> : (
         patchFiles(complete ? text : text.slice(0, text.lastIndexOf("\n") + 1)).map((file, index) => {
-          const name = file.path ?? file.header;
+          const name = file.path === undefined ? file.header : displayFilePath(file.path);
           return (
             <section key={index} className="saved-patch-file" aria-labelledby={name === undefined ? undefined : `${id}-${index}`}>
               {name === undefined ? null : <h3 id={`${id}-${index}`} className="saved-patch-path"><code>{name}</code></h3>}
@@ -127,7 +128,15 @@ function unquoteGitPath(text: string): { path: string; end: number } | undefined
   const encoder = new TextEncoder();
   for (let at = 1; at < text.length; at++) {
     const char = text[at];
-    if (char === "\"") return { path: new TextDecoder().decode(new Uint8Array(bytes)), end: at + 1 };
+    if (char === "\"") {
+      try {
+        const path = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(new Uint8Array(bytes));
+        return { path, end: at + 1 };
+      } catch {
+        // Keep the original Git header when these bytes cannot name a Unicode path.
+        return undefined;
+      }
+    }
     if (char !== "\\") {
       // Encode the whole literal run so a non-BMP character keeps both halves.
       let end = at + 1;
@@ -139,7 +148,7 @@ function unquoteGitPath(text: string): { path: string; end: number } | undefined
       continue;
     }
     const next = text[at + 1] ?? "";
-    const octal = /^[0-7]{3}/.exec(text.slice(at + 1, at + 4));
+    const octal = /^[0-3][0-7]{2}/.exec(text.slice(at + 1, at + 4));
     if (octal !== null) {
       bytes.push(parseInt(octal[0], 8));
       at += 3;

@@ -2501,7 +2501,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(cleanupHtml.includes("Candidate"), false);
   const quotedEmoji = 'diff --git "a/total-😀\\t.go" "b/total-😀\\t.go"\n';
   const quotedPage = JSDOM.fragment(diffDialog("repair", quotedEmoji, undefined));
-  assert.equal(quotedPage.querySelector(".saved-patch-path")?.textContent, "total-😀\t.go");
+  assert.equal(quotedPage.querySelector(".saved-patch-path")?.textContent, String.raw`total-😀\t.go`);
   const metadataPatch = [
     "diff --git a/data.bin b/data.bin", "new file mode 100644", "index 0000000..2222222",
     "--- /dev/null", "+++ b/data.bin", "Binary files /dev/null and b/data.bin differ",
@@ -14665,6 +14665,31 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
     assert.equal(raw.getAttribute("aria-pressed"), "true");
     assert.equal(document.querySelectorAll(".saved-patch-file").length, 0);
     assert.equal(document.querySelector("pre code").textContent, text, "Raw is the loaded text, byte for byte");
+
+    const invalidHeader = String.raw`diff --git "a/docs/bad\377.md" "b/docs/bad\377.md"`;
+    const distinctPaths = [
+      "diff --git a/docs/notes one.md b/docs/notes one.md",
+      String.raw`diff --git "a/docs/notes\tone.md" "b/docs/notes\tone.md"`,
+      String.raw`diff --git "a/docs/notes\\tone.md" "b/docs/notes\\tone.md"`,
+      "diff --git a/docs/notes  one.md b/docs/notes  one.md",
+      'diff --git "a/ leading.md " "b/ leading.md "',
+      invalidHeader,
+      String.raw`--- "a/docs/bad\377.md"`,
+      String.raw`+++ "b/docs/bad\377.md"`,
+      "",
+    ].join("\n");
+    ReactDOM.flushSync(() => root.render(React.createElement(patchModule.exports.SavedPatch, {
+      key: "distinct-paths", title: "Changes in the fix", text: distinctPaths, complete: true,
+    })));
+    const headings = Array.from(document.querySelectorAll(".saved-patch-path"), (heading) => heading.textContent);
+    assert.deepEqual(headings, [
+      "docs/notes one.md", String.raw`docs/notes\tone.md`, String.raw`docs/notes\\tone.md`,
+      String.raw`docs/notes\x20\x20one.md`, String.raw`\x20leading.md\x20`, invalidHeader,
+    ]);
+    const undecodable = document.querySelector(".saved-patch-file:last-child pre code");
+    assert.ok(undecodable.textContent.includes(String.raw`--- "a/docs/bad\377.md"`));
+    ReactDOM.flushSync(() => Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "Raw").click());
+    assert.equal(document.querySelector("pre code").textContent, distinctPaths);
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);

@@ -12,3 +12,18 @@ export function filePathGroups<T>(files: readonly T[], path: (file: T) => string
   }
   return groups;
 }
+
+// displayFilePath keeps significant whitespace and invisible path characters
+// distinguishable in a label. Callers keep the original path for file actions.
+export function displayFilePath(path: string): string {
+  return path.replace(/\\|[\p{Cc}\p{Cf}]|[^\S ]|^ +| +$| {2,}/gu, (text) => {
+    switch (text) {
+      case "\\": return "\\\\";
+      case "\t": return "\\t";
+      case "\n": return "\\n";
+      case "\r": return "\\r";
+    }
+    if (text[0] === " ") return "\\x20".repeat(text.length);
+    return text.split("").map((unit) => "\\u" + unit.charCodeAt(0).toString(16).padStart(4, "0")).join("");
+  });
+}

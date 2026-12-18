@@ -121118,6 +121118,21 @@ siblings === void 0 ? groups.set(directory, [file2]) : siblings.push(file2);
 }
 return groups;
 }
+function displayFilePath(path) {
+return path.replace(/\\|[\p{Cc}\p{Cf}]|[^\S ]|^ +| +$| {2,}/gu, (text) => {
+switch (text) {
+case "\\":
+return "\\\\";
+case "	":
+return "\\t";
+case "\n":
+return "\\n";
+case "\r":
+return "\\r";
+}
+return text[0] === " " ? "\\x20".repeat(text.length) : text.split("").map((unit) => "\\u" + unit.charCodeAt(0).toString(16).padStart(4, "0")).join("");
+});
+}
 
 var import_react36 = __toESM(require_react());
 var import_jsx_runtime60 = __toESM(require_jsx_runtime()), fileHeader = "diff --git ", ordinaryIndexHeader = /^index [0-9a-f]{4,64}\.\.[0-9a-f]{4,64}(?: 100644)?$/;
@@ -121129,7 +121144,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "saved
 { key: "raw", label: "Raw", selected: view === "raw", onSelect: () => setView("raw") }
 ] }),
 raw !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(SourceCode, { label: title, lines: raw.lines, finalNewline: raw.finalNewline }) : patchFiles(complete ? text : text.slice(0, text.lastIndexOf("\n") + 1)).map((file2, index2) => {
-let name = file2.path ?? file2.header;
+let name = file2.path === void 0 ? file2.header : displayFilePath(file2.path);
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("section", { className: "saved-patch-file", "aria-labelledby": name === void 0 ? void 0 : "".concat(id, "-").concat(index2), children: [
 name === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h3", { id: "".concat(id, "-").concat(index2), className: "saved-patch-path", children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { children: name }) }),
 file2.lines.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(SourceCode, { label: name ?? title, lines: file2.lines, finalNewline: file2.finalNewline })
@@ -121179,7 +121194,12 @@ function unquoteGitPath(text) {
 let escapes = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, "\\": 92 }, bytes = [], encoder = new TextEncoder();
 for (let at4 = 1; at4 < text.length; at4++) {
 let char = text[at4];
-if (char === '"') return { path: new TextDecoder().decode(new Uint8Array(bytes)), end: at4 + 1 };
+if (char === '"')
+try {
+return { path: new TextDecoder("utf-8", { fatal: !0, ignoreBOM: !0 }).decode(new Uint8Array(bytes)), end: at4 + 1 };
+} catch {
+return;
+}
 if (char !== "\\") {
 let end = at4 + 1;
 for (; end < text.length && text[end] !== '"' && text[end] !== "\\"; )
@@ -121187,7 +121207,7 @@ end++;
 bytes.push(...encoder.encode(text.slice(at4, end))), at4 = end - 1;
 continue;
 }
-let next = text[at4 + 1] ?? "", octal = /^[0-7]{3}/.exec(text.slice(at4 + 1, at4 + 4));
+let next = text[at4 + 1] ?? "", octal = /^[0-3][0-7]{2}/.exec(text.slice(at4 + 1, at4 + 4));
 if (octal !== null)
 bytes.push(parseInt(octal[0], 8)), at4 += 3;
 else if (next in escapes)
