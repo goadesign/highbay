@@ -303,15 +303,17 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	// inherit the original service design's permission after a restart.
 	locations := map[string]importguard.ServiceLocation{"shop": importguard.HighbayServiceLocation("shop")}
 	draft := map[string]string{shopFile: existing + "// Edited\n"}
-	diagnostic, err := resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), draft, mod, locations)
+	diagnostic, details, err := resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), draft, mod, locations)
 	require.NoError(t, err)
 	assert.Empty(t, diagnostic)
+	assert.Empty(t, details)
 	const added = "services/shop/design/added.go"
 	draft[added] = existing
-	diagnostic, err = resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), draft, mod, locations)
+	diagnostic, details, err = resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), draft, mod, locations)
 	require.NoError(t, err)
 	assert.Contains(t, diagnostic, added)
 	assert.NotContains(t, diagnostic, shopFile)
+	assert.Empty(t, details)
 	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", string(base))
 	require.NoError(t, err)
 	assert.Empty(t, known, "an older branch cannot inherit a later decision")
