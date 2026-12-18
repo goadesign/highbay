@@ -5805,6 +5805,11 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Result or recovery instructions after the operation ends.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check_failure")},
+		JSONType:    "string",
+		Description: "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure")},
 		JSONType:    "object",
 		Description: "Why the service check stopped. Present when the next action is retry_service_imports.",
@@ -6323,6 +6328,11 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Result or recovery instructions after the operation ends.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check_failure")},
+		JSONType:    "string",
+		Description: "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure")},
@@ -13895,6 +13905,11 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Result or recovery instructions after the operation ends.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check_failure")},
+		JSONType:    "string",
+		Description: "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("import_check_failure")},
@@ -80722,6 +80737,13 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
+		case "dependency_check_failure":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.",
+			); err != nil {
+				return err
+			}
 		case "import_check_failure":
 			if err := validateBeginChangeResultServiceImportCheckFailureTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -80753,6 +80775,7 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"baseline",
+				"dependency_check_failure",
 				"import_check_failure",
 				"next_action",
 				"repository",
@@ -96100,7 +96123,8 @@ func encodePersonQuestionAnswerToPersonQuestionAnswerTransport(v *PersonQuestion
 }
 func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *toolhttp.WorkspaceAdoptionTransport) *WorkspaceAdoption {
 	res := &WorkspaceAdoption{
-		NextAction: WorkspaceNextAction(*v.NextAction),
+		DependencyCheckFailure: v.DependencyCheckFailure,
+		NextAction:             WorkspaceNextAction(*v.NextAction),
 	}
 	res.Repository = decodeRepositoryInspectionTransportToRepositoryInspection(v.Repository)
 	if v.Baseline != nil {
@@ -96401,7 +96425,9 @@ func decodeBriefWorkspaceActionTransportToBriefWorkspaceAction(v *toolhttp.Brief
 	return res
 }
 func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *toolhttp.WorkspaceAdoptionTransport {
-	res := &toolhttp.WorkspaceAdoptionTransport{}
+	res := &toolhttp.WorkspaceAdoptionTransport{
+		DependencyCheckFailure: v.DependencyCheckFailure,
+	}
 	nextAction := toolhttp.WorkspaceNextActionTransport(v.NextAction)
 	res.NextAction = &nextAction
 	res.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(v.Repository)

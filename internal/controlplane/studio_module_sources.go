@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"path"
 	"path/filepath"
@@ -16,13 +17,14 @@ import (
 	"github.com/goadesign/highbay/internal/gitread"
 )
 
+// errCommittedModuleManifestMissing means the selected commit must supply a manifest before Go can select its dependencies.
+var errCommittedModuleManifestMissing = errors.New("committed module manifest missing")
+
 // committedModuleFloors checks the exact dependency graph from one committed
 // module, without staging or evaluating its authored design.
 func (c *ControlPlane) committedModuleFloors(
 	ctx context.Context, repo, prefix, commit string,
 ) (_ *genhighbay.DependencyFloorBlock, err error) {
-	ctx, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
-	defer cancel()
 	manifests := make(map[string]string, 2)
 	for _, name := range []string{"go.mod", "go.sum"} {
 		raw, found, err := readGitBlob(ctx, repo, commit, path.Join(prefix, name))
@@ -30,7 +32,7 @@ func (c *ControlPlane) committedModuleFloors(
 			return nil, err
 		}
 		if !found {
-			return nil, errors.New("the selected commit has no " + name)
+			return nil, fmt.Errorf("%w: the selected commit has no %s", errCommittedModuleManifestMissing, name)
 		}
 		manifests[name] = string(raw)
 	}

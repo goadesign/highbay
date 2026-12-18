@@ -273,8 +273,11 @@ func (c *ControlPlane) applyTestRepair(
 			return testRepairRecord{}, err
 		}
 	}
-	if expected != commit && repair.DependencyFloor != nil {
-		block, err := c.committedModuleFloors(ctx, repair.Repo, repair.Prefix, string(commit))
+	checkedDependencies := expected != commit && repair.DependencyFloor != nil
+	if checkedDependencies {
+		probe, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
+		block, err := c.committedModuleFloors(probe, repair.Repo, repair.Prefix, string(commit))
+		cancel()
 		if err != nil {
 			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not confirm the fix's dependency versions. Try applying the update again."))
 		}
@@ -309,14 +312,27 @@ func (c *ControlPlane) applyTestRepair(
 	if err := validateAdoptionCommit(insp, target, commit); err != nil {
 		return testRepairRecord{}, err
 	}
-	c.mu.Lock()
-	_, err = c.saveCheckedAdoption(savedAdoption{
+	saved := savedAdoption{
 		BaselineTarget: target,
 		Baseline: &genhighbay.BaselineCheck{
 			OpID: repair.Candidate.CandidateCheck.OpID, Commit: commit, ModulePath: target.Module, State: "passed",
 			Message: new("Tests passed in the selected Go module on the repair commit."),
 		},
-	})
+	}
+	c.mu.Lock()
+	if checkedDependencies {
+		saved.Dependencies = &adoptionDependencies{
+			Target: target, Policy: c.moduleFloorPolicy, OpID: repair.Candidate.CandidateCheck.OpID, State: "passed",
+		}
+	} else {
+		prior, readErr := c.cards.loadAdoption()
+		if readErr != nil {
+			c.mu.Unlock()
+			return testRepairRecord{}, readErr
+		}
+		saved.Dependencies = c.adoptionDependencyResult(prior, target)
+	}
+	_, err = c.saveCheckedAdoption(saved)
 	c.mu.Unlock()
 	if err != nil {
 		return testRepairRecord{}, err

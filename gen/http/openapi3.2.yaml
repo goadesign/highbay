@@ -710,9 +710,10 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
+                                    dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: send_request
+                                    next_action: fix_tests
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -842,6 +843,10 @@ paths:
                                       id: 592dfbd056af2253afdd30b581624d0a
                                       project_branch: o
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                                current_design_source:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    layout_version: Magnam qui libero.
+                                    verified: true
                                 designing:
                                     - action: none
                                       change_id: Amet vitae.
@@ -1759,9 +1764,10 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
+                                    dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: send_request
+                                    next_action: fix_tests
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -1894,6 +1900,10 @@ paths:
                                       id: 592dfbd056af2253afdd30b581624d0a
                                       project_branch: o
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                                current_design_source:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    layout_version: Magnam qui libero.
+                                    verified: true
                                 designing:
                                     - action: none
                                       change_id: Amet vitae.
@@ -8783,9 +8793,10 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
+                                    dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: send_request
+                                    next_action: fix_tests
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -8918,6 +8929,10 @@ paths:
                                       id: 592dfbd056af2253afdd30b581624d0a
                                       project_branch: o
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                                current_design_source:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    layout_version: Magnam qui libero.
+                                    verified: true
                                 designing:
                                     - action: none
                                       change_id: Amet vitae.
@@ -12872,9 +12887,10 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
+                                    dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: send_request
+                                    next_action: fix_tests
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -13283,9 +13299,10 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
+                                    dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: send_request
+                                    next_action: fix_tests
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -16562,9 +16579,10 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
+                                    dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: send_request
+                                    next_action: fix_tests
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -24976,6 +24994,19 @@ paths:
                                 name: unprocessable
                                 temporary: false
                                 timeout: false
+                "503":
+                    description: 'unavailable: The committed design evaluation exceeded its time budget. The caller can retry.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /studio/source-index:
         post:
             tags:
@@ -27780,7 +27811,7 @@ paths:
             tags:
                 - highbay
             summary: start_repository_brief highbay
-            description: Save the owner's request for the observed commit and start or join its baseline. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. The Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, and choices returns the saved brief.
+            description: Save the owner's request for the observed commit and schedule its repository checks. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. The Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, and choices returns the saved brief.
             operationId: highbay#start_repository_brief
             requestBody:
                 description: Request body for start_repository_brief.
@@ -27911,19 +27942,6 @@ paths:
                                 name: unprocessable
                                 temporary: false
                                 timeout: false
-                "501":
-                    description: 'not_implemented: The project server has no configured check runner.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: not_implemented
-                                temporary: false
-                                timeout: false
                 "503":
                     description: |-
                         team_unavailable: Highbay could not check a selected design client's launch options or save its preference before accepting the brief.
@@ -27955,7 +27973,7 @@ paths:
             tags:
                 - highbay
             summary: start_saved_repository_brief highbay
-            description: Start design for a saved request, retry a failed service check, or choose a newer commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.
+            description: Start design for a saved request, retry a failed dependency or service check, or choose a newer commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.
             operationId: highbay#start_saved_repository_brief
             parameters:
                 - name: change_id
@@ -28086,19 +28104,6 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: unprocessable
-                                temporary: false
-                                timeout: false
-                "501":
-                    description: 'not_implemented: The project server has no configured check runner.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: not_implemented
                                 temporary: false
                                 timeout: false
                 "503":
@@ -31211,9 +31216,10 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
+                                    dependency_check_failure: fc
                                     import_check_failure:
                                         message: f
-                                    next_action: send_request
+                                    next_action: fix_tests
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -31323,6 +31329,10 @@ paths:
                                       id: 592dfbd056af2253afdd30b581624d0a
                                       project_branch: o
                                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                                current_design_source:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    layout_version: Magnam qui libero.
+                                    verified: true
                                 designing:
                                     - action: none
                                       change_id: Amet vitae.
@@ -33645,9 +33655,10 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
+                    dependency_check_failure: fc
                     import_check_failure:
                         message: f
-                    next_action: send_request
+                    next_action: fix_tests
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -34573,9 +34584,10 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
+                    dependency_check_failure: fc
                     import_check_failure:
                         message: f
-                    next_action: send_request
+                    next_action: fix_tests
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -35039,7 +35051,7 @@ components:
                     $ref: '#/components/schemas/WorkspaceNextAction'
             description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
             example:
-                action: send_request
+                action: fix_tests
             required:
                 - action
         BrowserLinkResponseBody:
@@ -42085,6 +42097,28 @@ components:
             required:
                 - status
                 - steps
+        CurrentDesignSource:
+            type: object
+            properties:
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                layout_version:
+                    type: string
+                    description: Version of the project's working-tree diagram layout and any saved overlay.
+                    example: Magnam qui libero.
+                verified:
+                    type: boolean
+                    description: Whether passing verification or a saved approval covers the design commit.
+                    example: true
+            description: The committed source, local diagram layout and verification state displayed in Current design.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                layout_version: Magnam qui libero.
+                verified: true
+            required:
+                - commit
+                - layout_version
+                - verified
         CurrentLocalFile:
             type: object
             description: The server read the current file in the selected folder, which has no committed HEAD.
@@ -77238,6 +77272,11 @@ components:
             properties:
                 baseline:
                     $ref: '#/components/schemas/BaselineCheck'
+                dependency_check_failure:
+                    type: string
+                    description: Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.
+                    example: fc
+                    minLength: 1
                 import_check_failure:
                     $ref: '#/components/schemas/ServiceImportCheckFailure'
                 next_action:
@@ -77254,9 +77293,10 @@ components:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
+                dependency_check_failure: fc
                 import_check_failure:
                     message: f
-                next_action: send_request
+                next_action: fix_tests
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -77735,7 +77775,7 @@ components:
         WorkspaceNextAction:
             type: string
             description: The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one.
-            example: send_request
+            example: fix_tests
             enum:
                 - write_request
                 - resolve_findings
@@ -77743,6 +77783,9 @@ components:
                 - wait_for_baseline
                 - fix_tests
                 - prepare_dependency_update
+                - check_design_dependencies
+                - checking_design_dependencies
+                - retry_design_dependencies
                 - prepare_service_imports
                 - checking_service_imports
                 - retry_service_imports
@@ -78089,6 +78132,8 @@ components:
                           id: 592dfbd056af2253afdd30b581624d0a
                           project_branch: o
                           project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                current_design_source:
+                    $ref: '#/components/schemas/CurrentDesignSource'
                 designing:
                     type: array
                     items:
@@ -78424,9 +78469,10 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
+                    dependency_check_failure: fc
                     import_check_failure:
                         message: f
-                    next_action: send_request
+                    next_action: fix_tests
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -78536,6 +78582,10 @@ components:
                       id: 592dfbd056af2253afdd30b581624d0a
                       project_branch: o
                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                current_design_source:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    layout_version: Magnam qui libero.
+                    verified: true
                 designing:
                     - action: none
                       change_id: Amet vitae.

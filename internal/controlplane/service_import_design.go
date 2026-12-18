@@ -41,10 +41,21 @@ func (c *ControlPlane) acceptDesignCheckRetry(delivery *briefDelivery) error {
 		return nil
 	}
 	saved, err := c.cards.loadAdoption()
-	if err != nil || saved.ImportCheckFailure == nil || saved.BaselineTarget != *delivery.DesignTarget {
+	if err != nil {
 		return err
 	}
-	saved.ImportCheckFailure = nil
+	changed := false
+	if result := c.adoptionDependencyResult(saved, *delivery.DesignTarget); result != nil && result.State == "failed" {
+		saved.Dependencies = nil
+		changed = true
+	}
+	if saved.ImportCheckFailure != nil && saved.BaselineTarget == *delivery.DesignTarget {
+		saved.ImportCheckFailure = nil
+		changed = true
+	}
+	if !changed {
+		return nil
+	}
 	return c.cards.saveAdoption(saved)
 }
 
@@ -84,6 +95,7 @@ func (c *ControlPlane) startDesignImports(
 func (c *ControlPlane) finishDesignImports(
 	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, opID string,
 ) (retErr error) {
+	defer c.advanceBriefsAfterCheckoutChange(target.Commit)
 	ctx, cancel := c.checkDeadline(ctx)
 	defer cancel()
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.check_design_imports")

@@ -166,7 +166,9 @@ func (c *ControlPlane) admitTestRepair(
 	var floor *genhighbay.DependencyFloorBlock
 	var floorErr error
 	if err == nil && insp.Class.IsGoa() && insp.ScanComplete && target.Commit == commit && commit != "" {
-		floor, floorErr = c.committedModuleFloors(ctx, insp.GitRoot, insp.ModulePrefix, string(commit))
+		probe, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
+		floor, floorErr = c.committedModuleFloors(probe, insp.GitRoot, insp.ModulePrefix, string(commit))
+		cancel()
 	}
 	c.mu.Lock()
 	if err != nil {

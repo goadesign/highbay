@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/client"
+	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -40,6 +42,196 @@ func (f *repositoryBriefTeam) WakeArchitect(
 		return f.teamServiceFixture.WakeArchitect(ctx, changeID, adoption)
 	case <-ctx.Done():
 		return ctx.Err()
+	}
+}
+
+// TestRepositoryBriefSavesWithoutCheckRunner keeps the owner's words and files
+// readable while that commit waits for a baseline runner.
+func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod":  "module example.com/service\n\ngo 1.27\n",
+		"main.go": "package main\nfunc main() {}\n",
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "go.mod", "main.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Existing Go service")
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	team := testTeamBinding()
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	cp := newControlPlane(t, Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+	})
+
+	saved, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "03bef682-f061-4806-95e9-741bf76d9bcc", Commit: commit,
+		Brief: "Add a readiness endpoint.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+		Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
+		Attachments: []*genhighbay.TeamMessageAttachment{
+			{Name: "sample.txt", MediaType: "text/plain", Data: []byte("Ready only after startup.")},
+		},
+	})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	reopened, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, "Add a readiness endpoint.", reopened.Brief)
+	require.Len(t, reopened.Attachments, 1)
+	assert.Equal(t, "sample.txt", reopened.Attachments[0].Name)
+	require.NotNil(t, reopened.Delivery)
+	assert.Equal(t, commit, reopened.Delivery.Commit)
+	assert.EqualValues(t, "queued", reopened.Delivery.State)
+}
+
+// TestRepositoryBriefReportsMissingDesignManifest verifies the workspace can
+// show the recovery action after saving an existing Goa repository request.
+func TestRepositoryBriefReportsMissingDesignManifest(t *testing.T) {
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod": "module example.com/orders\n\ngo 1.27\n\nrequire goa.design/goa/v3 v3.37.1\n",
+		"design/design.go": `package design
+import . "goa.design/goa/v3/dsl"
+var _ = API("orders", func() {})
+var _ = Service("orders", func() {})
+`,
+	})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	team := testTeamBinding()
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	cp := newControlPlane(t, Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+	})
+	saved, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "91fd7b28-c86b-4b8e-9fff-5b8746fa8792", Commit: commit,
+		Brief: "Add a receipt for each order.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+		Attachments: []*genhighbay.TeamMessageAttachment{},
+	})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+
+	overview, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NoError(t, genhighbay.ValidateWorkspaceOverviewValue(overview))
+	require.NotNil(t, overview.Adoption)
+	assert.EqualValues(t, "resolve_findings", overview.Adoption.NextAction)
+	assert.True(t, slices.ContainsFunc(overview.Adoption.Repository.Findings, func(finding *genhighbay.RepositoryFinding) bool {
+		return finding.Code == "dependency_resolution" && strings.Contains(finding.Detail, "Commit go.mod and go.sum")
+	}))
+	reopened, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, saved.Brief, reopened.Brief)
+}
+
+// TestRepositoryBriefRecoversAfterCheckoutChange checks that a dependency
+// check cannot deliver a request for another commit or strand an accepted one.
+func TestRepositoryBriefRecoversAfterCheckoutChange(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		startOnNewCommit bool
+	}{
+		{name: "resume the original request after returning"},
+		{name: "save a request on the new commit while checking", startOnNewCommit: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			startFakeGoTests(t, `{"Action":"pass","Package":"example.com/shop/design"}`+"\n", 0)
+			repo := realTempDir(t)
+			files := testmodule.Module(t, "example.com/shop", "", map[string]string{
+				"design/design.go": `package design
+import . "goa.design/goa/v3/dsl"
+var _ = API("shop", func() {})
+var _ = Service("shop", func() {})
+`,
+				"gen/highbay_imports.json": shopInventoryFixture,
+				"services/shop/shop.go":    "package shop\n",
+			})
+			writeWorkspaceFiles(t, repo, files)
+			require.NoError(t, initCommittedFixtureGit(repo))
+			team := testTeamBinding()
+			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+			cp := newControlPlane(t, Options{
+				WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+				Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+			})
+			insp, original, err := cp.inspectAdoption(user)
+			require.NoError(t, err)
+			baseline := saveServiceImportCheck(t, cp, original, nil)
+
+			// Leave the operation live until the person commits a change.
+			pending := adoptionDependencies{
+				Target: original, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "checking",
+			}
+			adoption, err := cp.cards.loadAdoption()
+			require.NoError(t, err)
+			adoption.Dependencies = &pending
+			require.NoError(t, cp.cards.saveAdoption(adoption))
+			cp.activeAdoptionBaseline = pending.OpID
+			first := &genhighbay.StartRepositoryBriefPayload{
+				SubmissionKey: "1ba14067-0aae-49c8-8265-ec0d7da86e09",
+				Brief:         "Add an order lookup.", Commit: original.Commit,
+				Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+				Attachments: []*genhighbay.TeamMessageAttachment{
+					{Name: "example.txt", MediaType: "text/plain", Data: []byte("Use the public order number.")},
+				},
+			}
+			saved, err := cp.StartRepositoryBrief(user, first)
+			require.NoError(t, err)
+			cp.work.wait(checkWork)
+			adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance while checking dependencies")
+			current := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+			expectedCommit, expectedID := original.Commit, saved.ChangeID
+			if tc.startOnNewCommit {
+				next := *first
+				next.Commit, next.SubmissionKey = current, "97ab95da-05fd-4c7d-a739-16701d8d15ea"
+				second, err := cp.StartRepositoryBrief(user, &next)
+				require.NoError(t, err, "a busy check on another commit must not block saving the request")
+				assert.EqualValues(t, "queued", second.Delivery.State)
+				expectedCommit, expectedID = current, second.ChangeID
+				cp.work.wait(checkWork)
+			}
+			require.ErrorContains(t, cp.finishAdoptionDependencyCheck(user, insp, pending), "workspace commit changed")
+			cp.work.wait(checkWork)
+
+			if !tc.startOnNewCommit {
+				adoptionTestGit(t, repo, "switch", "--detach", string(original.Commit))
+				reopened, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
+				require.NoError(t, err)
+				require.EqualValues(t, "start", reopened.Action)
+				_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+					ChangeID: saved.ChangeID, Commit: original.Commit, Strategy: first.Strategy,
+				})
+				require.NoError(t, err)
+				cp.work.wait(checkWork)
+			}
+			reopened, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: expectedID})
+			require.NoError(t, err)
+			require.NotNil(t, reopened.Delivery)
+			assert.EqualValues(t, "sent", reopened.Delivery.State)
+			assert.Equal(t, expectedCommit, reopened.Delivery.Commit)
+			assert.Equal(t, first.Brief, reopened.Brief)
+			require.Len(t, reopened.Attachments, 1)
+			assert.Equal(t, first.Attachments[0].Name, reopened.Attachments[0].Name)
+			latest, err := cp.cards.loadAdoption()
+			require.NoError(t, err)
+			require.NotNil(t, latest.Dependencies)
+			assert.Equal(t, "passed", latest.Dependencies.State)
+			assert.Equal(t, expectedCommit, latest.Dependencies.Target.Commit)
+			assert.NotEqual(t, pending.OpID, latest.Dependencies.OpID)
+			require.NotNil(t, latest.Baseline)
+			if tc.startOnNewCommit {
+				assert.Equal(t, current, latest.Baseline.Commit)
+				assert.NotEqual(t, baseline, latest.Baseline.OpID)
+				firstAgain, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
+				require.NoError(t, err)
+				assert.EqualValues(t, "queued", firstAgain.Delivery.State)
+			} else {
+				assert.Equal(t, baseline, latest.Baseline.OpID)
+			}
+			fixture := team.Service.(*teamServiceFixture)
+			fixture.mu.Lock()
+			defer fixture.mu.Unlock()
+			assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+expectedID))
+		})
 	}
 }
 

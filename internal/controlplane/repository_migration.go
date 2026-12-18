@@ -190,10 +190,7 @@ func (c *ControlPlane) migrationReady(
 	if err != nil || ref != migration.Ref {
 		return nil, migrationStartingPointChanged()
 	}
-	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, c.activeAdoptionBaseline)
-	if err != nil {
-		return nil, err
-	}
+	adoption := c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)
 	if adoption.NextAction == "send_request" {
 		return adoption, nil
 	}
@@ -227,16 +224,16 @@ func (c *ControlPlane) prepareMigrationRestart(
 	if delivery.Commit != saved.BaselineTarget.Commit {
 		return nil, genhighbay.MakeConflict(errors.New("use the current commit that passed its baseline"))
 	}
-	if saved.needsDesignCheck() {
+	result := c.adoptionDependencyResult(saved, saved.BaselineTarget)
+	if saved.needsDesignCheck() || (saved.BaselineTarget.Class.IsGoa() && (result == nil || result.State != "passed")) {
 		insp, err := c.migrationRestartCheckout(ctx, *migration, saved)
 		if err != nil {
 			return nil, err
 		}
-		adoption, err := c.adoptionForDesign(ctx, insp, saved.BaselineTarget, saved, c.activeAdoptionBaseline)
-		if err != nil {
-			return nil, err
-		}
+		adoption := c.adoptionForDesign(insp, saved.BaselineTarget, saved, c.activeAdoptionBaseline)
 		switch adoption.NextAction {
+		case "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies":
+			return &saved.BaselineTarget, nil
 		case "prepare_service_imports", "checking_service_imports", "retry_service_imports":
 			return &saved.BaselineTarget, nil
 		default:
@@ -304,10 +301,7 @@ func (c *ControlPlane) migrationRestartPoint(
 	if goldenPath && saved.ImportScan != importsChecked {
 		return repoclass.Inspection{}, false, migrationHoldsFeature()
 	}
-	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, c.activeAdoptionBaseline)
-	if err != nil {
-		return repoclass.Inspection{}, false, err
-	}
+	adoption := c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)
 	if adoption.NextAction != "send_request" && adoption.NextAction != "review_service_imports" {
 		return repoclass.Inspection{}, false, migrationHoldsFeature()
 	}
