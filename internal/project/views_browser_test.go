@@ -35,7 +35,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
 type (
@@ -477,9 +476,9 @@ rl.once("line", async (line) => {
 	vp := startViewsProject(t, controlplane.Options{
 		WorkspaceDir:     repo,
 		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
-		Checker:          candidate.NewContainerRunner(),
-		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript, modeFile) },
-		CheckTimeout:     time.Minute,
+
+		CheckHelper:  func() *exec.Cmd { return exec.Command(node, helperScript, modeFile) },
+		CheckTimeout: time.Minute,
 	})
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

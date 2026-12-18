@@ -22,7 +22,6 @@ import (
 	genhighbayclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/codes"
@@ -36,13 +35,13 @@ import (
 // root and in a nested module. The verdict belongs to the slice, and the
 // object's candidate is published only after a clean check of a commit.
 func TestBuilderCheckUsesOnlyItsSliceCopy(t *testing.T) {
-	installFakeDocker(t)
+
 	for _, prefix := range []string{".", "apps/shop"} {
 		t.Run(prefix, func(t *testing.T) {
 			project, cp, card, assignment := builderCheckCopyFixture(t, prefix)
 			configureBuilderCopyCheck(t, cp)
-			daemon := newFakeDockerDaemon(t)
-			t.Setenv("DOCKER_HOST", daemon.hostURI)
+			daemon := newFakeCheckGo(t)
+
 			working := assignment.WorkingFolder
 			_, _, grant, err := builderSlotCopyFolder(t.Context(), project, 0)
 			require.NoError(t, err)
@@ -52,11 +51,10 @@ func TestBuilderCheckUsesOnlyItsSliceCopy(t *testing.T) {
 			writeBuildDesignFixture(t, project, "go.sum", "user sum\n")
 			writeBuildDesignFixture(t, project, "go.work", "user workspace\n")
 			writeWorkspaceFiles(t, working, map[string]string{marker: "builder copy\n"})
-			daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
-				mount := findMount(t, c, "/src")
-				assert.Equal(t, filepath.Join("/src", moduleRel), c.WorkDir)
-				assertFileContent(t, filepath.Join(mount.Source, moduleRel, marker), "builder copy\n")
-				assert.NoFileExists(t, filepath.Join(mount.Source, moduleRel, "go.work"))
+			daemon.setOnRun(func(c *checkGoCommand) (string, string, int) {
+				assert.Equal(t, filepath.Join(c.source(), moduleRel), c.Dir)
+				assertFileContent(t, filepath.Join(c.Dir, marker), "builder copy\n")
+				assert.NoFileExists(t, filepath.Join(c.Dir, "go.work"))
 				return "checked builder copy\n", "", 0
 			})
 			checked, err := cp.CheckProject(asCaller("alice@example.com", CallerBuilder))
@@ -160,22 +158,21 @@ func TestBuilderCopyCheckRefusesBeforeStarting(t *testing.T) {
 	}
 }
 
-// TestBuilderCopyCheckTurnCoversCleanup holds the real helper during container
-// cleanup; neither another tool nor cancellation can release its builder turn.
+// TestBuilderCopyCheckTurnCoversCleanup holds the real helper during a native command; neither another tool nor cancellation can release its builder turn.
 func TestBuilderCopyCheckTurnCoversCleanup(t *testing.T) {
-	installFakeDocker(t)
+
 	for _, canceled := range []bool{false, true} {
 		t.Run(fmt.Sprintf("canceled=%t", canceled), func(t *testing.T) {
-			daemon := newFakeDockerDaemon(t)
-			t.Setenv("DOCKER_HOST", daemon.hostURI)
+			daemon := newFakeCheckGo(t)
+
 			_, cp, _, _ := builderCheckCopyFixture(t, ".")
 			configureBuilderCopyCheck(t, cp)
 			held, release := make(chan struct{}), make(chan struct{})
 			releaseOnce := sync.OnceFunc(func() { close(release) })
 			defer releaseOnce()
 			var first atomic.Bool
-			daemon.setBeforeCall(func(ctx context.Context, verb string) {
-				if verb != "rm" || !first.CompareAndSwap(false, true) {
+			daemon.setBeforeRun(func(ctx context.Context, verb string) {
+				if verb != "test" || !first.CompareAndSwap(false, true) {
 					return
 				}
 				close(held)
@@ -341,7 +338,7 @@ func TestBuilderCopyCheckSpanOutcomes(t *testing.T) {
 			t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
 			cp := newControlPlane(t, Options{
 				WorkspaceDir: newShopModule(t, nil), TracerProvider: provider,
-				Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+				CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 			})
 			working := readCheckBuilderFixture(t, cp)
 			switch state {
@@ -406,18 +403,18 @@ func TestBuilderCopyCheckSpanOutcomes(t *testing.T) {
 // is still held, and the next check, of the later start's copy, is recorded
 // on that start.
 func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
-	installFakeDocker(t)
+
 	_, cp, _, assignment := builderCheckCopyFixture(t, ".")
 	configureBuilderCopyCheck(t, cp)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	daemon := newFakeCheckGo(t)
+
 	writeWorkspaceFiles(t, assignment.WorkingFolder, map[string]string{"services/shop/work.txt": "builder work\n"})
 	first, found, err := cp.cards.loadOpenBuild()
 	require.NoError(t, err)
 	require.True(t, found)
 	later := first.StartedAt.Add(time.Hour)
 	var replace sync.Once
-	daemon.setOnStart(func(*recordedContainer) (string, string, int) {
+	daemon.setOnRun(func(*checkGoCommand) (string, string, int) {
 		replace.Do(func() {
 			assert.Len(t, cp.builderCopyTurn, 1, "the check holds the copy's turn")
 			cp.mu.Lock()
@@ -457,12 +454,11 @@ func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
 // holds no path. A refusal whose tool error instructs the caller stays an
 // outcome with the history's own wording.
 func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
-	installFakeDocker(t)
+
 	const (
-		timeLimit = "Stopped at its time limit of 500ms. Call it again; a first run downloads modules and images."
+		timeLimit = "Stopped at its time limit of 500ms. Call it again; a first run may download modules."
 		deadline  = "Stopped at the caller's deadline before it finished. Call it again with more time."
 		canceled  = "Canceled before it finished: the caller went away or the server was stopping."
-		engine    = "The local container engine could not be used. The tool error says what to do; then call again."
 		helper    = "The check helper failed before it produced a result. Call it again."
 		outcome   = "Operation ended; consult its result for the outcome."
 	)
@@ -475,29 +471,24 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 		{"time limit", timeLimit, "error"},
 		{"caller deadline", deadline, "error"},
 		{"canceled", canceled, "error"},
-		{"engine unavailable", engine, "error"},
 		{"helper failed", helper, "error"},
 		{"busy", outcome, "unset"},
 	} {
 		t.Run(tc.state, func(t *testing.T) {
-			daemon := newFakeDockerDaemon(t)
-			t.Setenv("DOCKER_HOST", daemon.hostURI)
-			if tc.state == "engine unavailable" {
-				t.Setenv("DOCKER_HOST", "unix://"+filepath.Join(t.TempDir(), "missing.sock"))
-			}
+			daemon := newFakeCheckGo(t)
 			// cancelCall ends the call in flight, as a caller going away does.
 			var cancelCall atomic.Pointer[context.CancelFunc]
 			switch tc.state {
 			case "time limit":
-				daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
-					if verb == "start" {
+				daemon.setBeforeRun(func(reqCtx context.Context, verb string) {
+					if verb == "list" || verb == "mod" {
 						<-reqCtx.Done()
 					}
 				})
 			case "caller deadline":
 				// Caller timeout closes check-run stdin, canceling runCtx and reqCtx.
-				daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
-					if verb == "start" {
+				daemon.setBeforeRun(func(reqCtx context.Context, verb string) {
+					if verb == "list" || verb == "mod" {
 						select {
 						case <-reqCtx.Done():
 						case <-daemon.stopCh:
@@ -505,8 +496,8 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 					}
 				})
 			case "canceled":
-				daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
-					if verb == "start" {
+				daemon.setBeforeRun(func(reqCtx context.Context, verb string) {
+					if verb == "list" || verb == "mod" {
 						if cancel := cancelCall.Load(); cancel != nil {
 							(*cancel)()
 						}
@@ -522,7 +513,7 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 				t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
 				cp := newControlPlane(t, Options{
 					WorkspaceDir: newShopModule(t, nil), TracerProvider: provider,
-					Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+					CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 				})
 				readCheckBuilderFixture(t, cp)
 				switch tc.state {
@@ -577,7 +568,7 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 // build fixture without rebuilding its already-read numbered assignment.
 func configureBuilderCopyCheck(t *testing.T, cp *ControlPlane) {
 	t.Helper()
-	cp.checker = candidate.NewContainerRunner()
+
 	cp.checkHelper = testCheckHelper(t)
 	cp.checkTimeout = time.Minute
 	cp.checkWorkDir = filepath.Join(cp.cards.dir, "check-work")

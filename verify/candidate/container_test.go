@@ -66,7 +66,7 @@ func TestEngineCreateReportsOnlyAnAnsweredCreate(t *testing.T) {
 		wantErr string
 	}{
 		{name: "created"},
-		{name: "engine refuses", stderr: "Error response from daemon: Conflict", err: errors.New("exit status 1"), wantErr: "create container highbay-check-op1-0"},
+		{name: "engine refuses", stderr: "Error response from daemon: Conflict", err: errors.New("exit status 1"), wantErr: "create container dependency-op1-0"},
 		{name: "connection lost", stderr: "error during connect: EOF", err: errors.New("exit status 1"), wantErr: "error during connect: EOF"},
 	}
 	for _, tc := range cases {
@@ -74,7 +74,7 @@ func TestEngineCreateReportsOnlyAnAnsweredCreate(t *testing.T) {
 			e, s := newScriptedEngine(func([]string) (string, string, error) {
 				return "", tc.stderr, tc.err
 			})
-			err := e.Create(context.Background(), ContainerSpec{Name: "highbay-check-op1-0", Operation: "op1", Network: "none", User: "501:20", WorkDir: "/w"})
+			err := e.create(context.Background(), "dependency-op1-0", []string{"create", "--name", "dependency-op1-0"}, nil)
 			if tc.wantErr == "" {
 				require.NoError(t, err)
 			} else {
@@ -102,7 +102,7 @@ func TestEngineCreateIsNotAbandonedWhenItsContextEnds(t *testing.T) {
 		return nil
 	}}
 	e := r.Reopen("/usr/local/bin/docker", "unix:///var/run/docker.sock", "/ops/check-work/op1/docker-config")
-	require.NoError(t, e.Create(ctx, ContainerSpec{Name: "highbay-check-op1-0", Operation: "op1", Network: "none", User: "501:20", WorkDir: "/w"}))
+	require.NoError(t, e.create(ctx, "dependency-op1-0", []string{"create", "--name", "dependency-op1-0"}, nil))
 	assert.NoError(t, during, "the create kept its context after the operation's ended")
 }
 
@@ -205,7 +205,6 @@ func TestMountOptionKeepsCommaAndQuotePathsAsOneField(t *testing.T) {
 		{name: "comma in source and target", mount: Mount{Source: "/Users/dev/shop,old", Target: "/Users/dev/shop,old"}},
 		{name: "quote in source", mount: Mount{Source: `/Users/dev/"quoted"`, Target: "/w", ReadOnly: true}},
 		{name: "plain paths are unchanged", mount: Mount{Source: "/ops/src", Target: "/w"}},
-		{name: "exclude submounts", mount: Mount{Source: "/ops/proxy", Target: "/p", ReadOnly: true, NonRecursive: true}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -217,9 +216,6 @@ func TestMountOptionKeepsCommaAndQuotePathsAsOneField(t *testing.T) {
 			want := []string{"type=bind", "source=" + tc.mount.Source, "target=" + tc.mount.Target}
 			if tc.mount.ReadOnly {
 				want = append(want, "readonly")
-			}
-			if tc.mount.NonRecursive {
-				want = append(want, "bind-recursive=disabled")
 			}
 			assert.Equal(t, want, fields)
 		})
@@ -295,7 +291,7 @@ func TestEngineListReturnsTheLabelledNames(t *testing.T) {
 			e, s := newScriptedEngine(func([]string) (string, string, error) {
 				return tc.stdout, "", tc.err
 			})
-			names, err := e.List("op1")
+			names, err := e.ListDependencies("op1")
 			if tc.wantErr != "" {
 				require.Error(t, err)
 				assert.Contains(t, err.Error(), tc.wantErr)
@@ -304,51 +300,8 @@ func TestEngineListReturnsTheLabelledNames(t *testing.T) {
 				require.NoError(t, err)
 				assert.Equal(t, tc.wantNames, names)
 			}
-			assert.Equal(t, []string{"--host", "unix:///var/run/docker.sock", "container", "ls", "--all", "--filter", "label=highbay.check=op1", "--format", "{{.Names}}"}, s.calls[0])
+			assert.Equal(t, []string{"--host", "unix:///var/run/docker.sock", "container", "ls", "--all", "--filter", "label=highbay.verification=op1", "--format", "{{.Names}}"}, s.calls[0])
 		})
-	}
-}
-
-func TestEngineCreateArgsAndPrivateConfig(t *testing.T) {
-	e, s := newScriptedEngine(func([]string) (string, string, error) {
-		return "", "", nil
-	})
-	spec := ContainerSpec{
-		Name: "highbay-check-op1-0", Operation: "op1", Network: "none", User: "501:20",
-		WorkDir: "/Users/dev/repo/shop",
-		Mounts: []Mount{
-			{Source: "/ops/check-work/op1/src", Target: "/Users/dev/repo"},
-			{Source: "/ops/check-work/op1/modcache", Target: "/gomodcache", ReadOnly: true},
-		},
-		Env:  []string{"GOMODCACHE=/gomodcache", "GOPROXY=off"},
-		Args: []string{"test", "./..."},
-	}
-	require.NoError(t, e.Create(context.Background(), spec))
-	assert.Equal(t, []string{
-		"--host", "unix:///var/run/docker.sock",
-		"create",
-		"--name", "highbay-check-op1-0",
-		"--label", "highbay.check=op1",
-		"--read-only",
-		"--cap-drop", "ALL",
-		"--security-opt", "no-new-privileges",
-		"--pids-limit", "4096",
-		"--log-driver", "none",
-		"--network", "none",
-		"--user", "501:20",
-		"--entrypoint", "/usr/local/go/bin/go",
-		"--workdir", "/Users/dev/repo/shop",
-		"--mount", "type=bind,source=/ops/check-work/op1/src,target=/Users/dev/repo",
-		"--mount", "type=bind,source=/ops/check-work/op1/modcache,target=/gomodcache,readonly",
-		"--env", "GOMODCACHE=/gomodcache",
-		"--env", "GOPROXY=off",
-		CheckImage,
-		"test", "./...",
-	}, s.calls[0])
-	for _, env := range s.envs {
-		require.Len(t, env, 2)
-		assert.Equal(t, "DOCKER_CONFIG=/ops/check-work/op1/docker-config", env[0])
-		assert.True(t, strings.HasPrefix(env[1], "PATH="))
 	}
 }
 
@@ -401,6 +354,7 @@ func TestContainerRunnerOpen(t *testing.T) {
 }
 
 func TestEngineEnsureImage(t *testing.T) {
+	const image = "dependency/image@sha256:fixture"
 	cases := []struct {
 		name     string
 		present  bool
@@ -426,7 +380,7 @@ func TestEngineEnsureImage(t *testing.T) {
 				}
 				return "", "", nil
 			})
-			err := e.EnsureImage(context.Background())
+			err := e.ensureImage(context.Background(), image)
 			if tc.wantErr {
 				require.ErrorIs(t, err, ErrEngineUnavailable)
 			} else {
@@ -436,7 +390,7 @@ func TestEngineEnsureImage(t *testing.T) {
 			for _, c := range s.calls {
 				if verb(c) == "pull" {
 					pulled = true
-					assert.Equal(t, CheckImage, c[len(c)-1])
+					assert.Equal(t, image, c[len(c)-1])
 				}
 			}
 			assert.Equal(t, tc.wantPull, pulled)

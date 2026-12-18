@@ -1,7 +1,6 @@
-// This file runs each check_project and update_dependencies operation in a
-// check helper process, so the operation's containers are removed and its
-// record and output finished even when highbay serve dies.
-//
+// This file supervises native Go commands for each project check operation.
+// When highbay serve exits, the helper stops its commands and finishes output.
+
 // highbay serve binds the workspace, creates the operation directory and takes
 // an exclusive flock on it, then starts the helper the composition root
 // bound (CheckHelper, `highbay check-run`) in its own session:
@@ -14,9 +13,9 @@
 //	fd 4    the live grant directory serve verified
 //	fd 5    the identity-verified workspace directory
 //
-// The helper is the only writer of the operation's owner.json, output and
-// scratch while it runs. Recovery skips a directory whose lock is held, so
-// it acts only once the helper has exited.
+// The helper is the only writer of the operation's output and
+// scratch while it runs. A later server opens a new operation directory and
+// cannot discard files that a previous command might still be using.
 package controlplane
 
 import (
@@ -30,13 +29,11 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
@@ -47,7 +44,6 @@ import (
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
 type (
@@ -57,7 +53,7 @@ type (
 	// streams, extra descriptors and session before starting it, so the
 	// returned command must not set them; it inherits the server's
 	// environment unless it sets one. The composition root binds it: highbay
-	// serve binds `highbay check-run`. New requires one with a Checker.
+	// serve binds `highbay check-run`.
 	CheckHelper func() *exec.Cmd
 
 	// checkHelperSpec is what highbay serve sends a check helper on stdin: the
@@ -77,28 +73,11 @@ type (
 		// WorkspaceDev and WorkspaceIno identify the workspace, descriptor 5.
 		WorkspaceDev uint64 `json:"workspace_dev"`
 		WorkspaceIno uint64 `json:"workspace_ino"`
-		// GoProxyEnv is the operator's module proxy settings.
-		GoProxyEnv []string `json:"go_proxy_env"`
-		// ProxyExclusions lists project and external storage directories
-		// that the helper cannot infer from a detached snapshot.
-		ProxyExclusions []string `json:"proxy_exclusions"`
-		// ModuleCacheDir is the optional server-owned retained dependency cache.
-		// It is transient helper input, never part of the operation record.
-		ModuleCacheDir string `json:"module_cache_dir,omitempty"`
-		// BuildCacheDir is the optional server-owned retained Linux GOCACHE.
-		// It is transient helper input, never part of the operation record.
-		BuildCacheDir string `json:"build_cache_dir,omitempty"`
 		// CheckTimeout is the configured check timeout, named in messages.
 		CheckTimeout time.Duration `json:"check_timeout"`
 		// OriginalTestModule names the export containing original tests against
 		// the fix. An empty name means no paired repair.
 		OriginalTestModule string `json:"original_test_module,omitempty"`
-		// ToolsImage is the exact image received from the candidate check for
-		// the same repair. An empty identity means it used the pinned base.
-		ToolsImage string `json:"tools_image,omitempty"`
-		// ToolSetup holds package declarations read from the same committed
-		// repository outside a nested exported module.
-		ToolSetup map[string]checkToolSource `json:"tool_setup,omitempty"`
 		// StoredEvaluator is true when the project verifies with stored
 		// verification settings, so check_project and update_dependencies
 		// include eval/.
@@ -138,9 +117,6 @@ type (
 		Repair *genhighbay.RepairCheck `json:"repair,omitempty"`
 		// OriginalTestProof records original package coverage of a shared run.
 		OriginalTestProof *genhighbay.RepairCheck `json:"original_test_proof,omitempty"`
-		// ToolsImage accompanies a successful candidate repair check so the
-		// original-tests check uses the identical prepared image.
-		ToolsImage string `json:"tools_image,omitempty"`
 		// Update is update_dependencies' result.
 		Update *genhighbay.UpdateDependenciesResult `json:"update,omitempty"`
 		// StudioManifests holds a changed root manifest pair from private scratch.
@@ -161,17 +137,6 @@ type (
 		Timeout   bool `json:"timeout"`
 		Temporary bool `json:"temporary"`
 		Fault     bool `json:"fault"`
-		// EngineUnavailable carries that the error is the container engine's
-		// absence, which the name unavailable alone does not say.
-		EngineUnavailable bool `json:"engine_unavailable,omitempty"`
-	}
-
-	// engineUnavailableError is the unavailable refusal of a check whose
-	// container engine could not be used. Callers get the same service
-	// error and status as before; the operation's spans record it as a
-	// failure, since nothing in the project or the call caused it.
-	engineUnavailableError struct {
-		*goa.ServiceError
 	}
 
 	// boundedBuffer keeps the first n bytes written to it and accepts the
@@ -209,20 +174,11 @@ var errServeReleased = errors.New("highbay serve canceled the operation or exite
 // a deadline the caller set.
 var errCheckTimeLimit = errors.New("the check reached its configured time limit")
 
-// RunCheckHelper runs as `highbay check-run`, the check helper process of one
-// check_project or update_dependencies operation. runner resolves the
-// engine; tp receives the helper's spans. The caller resolves operatorRoot
-// independently of stdin to protect private state. It reads the spec from stdin,
-// verifies the descriptors it inherited, and runs the operation; when stdin
-// ends before the operation does, the operation is canceled: no container
-// is started and no manifest file begun afterwards, every container is
-// removed or kept recorded, and the output and record are finished. It
-// writes one result to stdout and returns, which releases the operation
-// directory's lock. It returns an error, and the process should exit
-// non-zero, only when the spec or descriptors are unusable, before any
-// docker command, or when the result could not be written.
+// RunCheckHelper runs checks for the project server. It validates its source
+// and operation descriptors, supervises native commands until they finish or
+// the server lease ends, and returns the result on the helper's output stream.
 func RunCheckHelper(
-	runner *candidate.ContainerRunner, tp trace.TracerProvider, operatorRoot string,
+	resolveGo func(context.Context) (CheckGo, error), tp trace.TracerProvider,
 	stdin io.Reader, stdout io.Writer,
 ) error {
 	// A write to a closed stdout or stderr must not kill the helper before
@@ -237,17 +193,12 @@ func RunCheckHelper(
 	if err := spec.validate(); err != nil {
 		return err
 	}
-	op, dir, err := openCheckHelperOperation(spec, runner)
+	op, dir, err := openCheckHelperOperation(spec)
 	if err != nil {
 		return err
 	}
 	// Closing the directory, last, releases the operation's lock.
 	defer dir.Close()
-	// The helper protects its own private state, grant, operation storage
-	// and caches even when invoked directly without the server's exclusions.
-	op.proxyExclusions = append(spec.ProxyExclusions, operatorRoot, op.grantRoot,
-		filepath.Dir(filepath.Dir(op.dir)), op.moduleCacheDir, op.buildCacheDir)
-
 	ctx := propagation.TraceContext{}.Extract(context.Background(), propagation.MapCarrier(spec.TraceContext))
 	ctx, stopSignals := signal.NotifyContext(ctx, syscall.SIGTERM)
 	defer stopSignals()
@@ -260,15 +211,21 @@ func RunCheckHelper(
 		attribute.String("highbay.check.op_id", spec.OpID),
 	))
 	var result checkHelperResult
-	switch spec.Tool {
-	case checkToolProject:
-		result.Check, err = op.checkProject(ctx)
-	case checkToolDependencies:
-		result, err = op.updateDependencies(ctx)
-	case checkToolBaseline:
-		result.Baseline, err = op.checkBaseline(ctx)
-	case checkToolRepair, checkToolOriginalTests:
-		result, err = op.checkRepair(ctx, spec.Tool == checkToolOriginalTests, spec.OriginalTestModule, spec.ToolsImage)
+	op.goTool, err = resolveGo(ctx)
+	if err != nil {
+		cleanupErr := errors.Join(op.closeLive(), removeOperationScratch(op.dir))
+		err = genhighbay.MakeUnavailable(errors.Join(err, cleanupErr))
+	} else {
+		switch spec.Tool {
+		case checkToolProject:
+			result.Check, err = op.checkProject(ctx)
+		case checkToolDependencies:
+			result, err = op.updateDependencies(ctx)
+		case checkToolBaseline:
+			result.Baseline, err = op.checkBaseline(ctx)
+		case checkToolRepair, checkToolOriginalTests:
+			result, err = op.checkRepair(ctx, spec.Tool == checkToolOriginalTests, spec.OriginalTestModule)
+		}
 	}
 	// A stopped test provides partial evidence as well as a private error.
 	// The helper traces the error while the result carries the observed failures.
@@ -325,11 +282,11 @@ func dupDirectory(fd int, name string) (*os.File, error) {
 }
 
 // openCheckHelperOperation binds the descriptors a check helper inherited
-// to spec: it marks them close-on-exec, so no docker command inherits the
+// to spec: it marks them close-on-exec, so no Go command inherits the
 // lock or the live directories, and checks that descriptor 3 is spec.Dir,
 // 4 is spec.GrantRoot and 5 is the workspace spec identifies. It returns
 // the operation and the directory whose closing releases its lock.
-func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerRunner) (*checkOperation, *os.File, error) {
+func openCheckHelperOperation(spec checkHelperSpec) (*checkOperation, *os.File, error) {
 	for _, fd := range []int{checkHelperDirFD, checkHelperGrantFD, checkHelperWorkspaceFD} {
 		syscall.CloseOnExec(fd)
 	}
@@ -366,12 +323,7 @@ func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerR
 		workspaceFD:               checkHelperWorkspaceFD,
 		workspaceID:               fileID{dev: spec.WorkspaceDev, ino: spec.WorkspaceIno},
 		workspaceRel:              spec.WorkspaceRel,
-		checker:                   runner,
 		checkTimeout:              spec.CheckTimeout,
-		goProxyEnv:                spec.GoProxyEnv,
-		moduleCacheDir:            spec.ModuleCacheDir,
-		buildCacheDir:             spec.BuildCacheDir,
-		toolSetup:                 spec.ToolSetup,
 		storedEvaluator:           spec.StoredEvaluator,
 		sliceServiceKey:           spec.SliceServiceKey,
 		studioImportInventory:     inventory,
@@ -468,8 +420,6 @@ func newCheckHelperError(err error) *checkHelperError {
 	if errors.As(err, &serviceErr) {
 		e.Name, e.Timeout, e.Temporary, e.Fault = serviceErr.Name, serviceErr.Timeout, serviceErr.Temporary, serviceErr.Fault
 	}
-	var engine *engineUnavailableError
-	e.EngineUnavailable = errors.As(err, &engine)
 	return e
 }
 
@@ -510,9 +460,6 @@ func stageModuleManifest(ctx context.Context, srcDir, dstDir string) (retErr err
 	}
 	return designeval.StageContractPackageInputs(ctx, dstDir, nil, map[string]string{"go.mod": goMod}, designeval.SourceFromRoot(root))
 }
-
-// Unwrap gives transports the service error they encode.
-func (e *engineUnavailableError) Unwrap() error { return e.ServiceError }
 
 // runCheckHelper runs tool for the open build's builder copy. The workspace
 // lifetime gate and builder turn cover readiness, binding, the helper's whole
@@ -584,13 +531,6 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 		if err != nil {
 			return checkHelperResult{}, err
 		}
-		if sliceSnap != nil && sliceSnap.stageDir != "" {
-			defer func() {
-				if rmErr := os.RemoveAll(sliceSnap.stageDir); rmErr != nil {
-					otel.Handle(rmErr)
-				}
-			}()
-		}
 		inventoryBytes = sliceSnap.importInventory
 		// Only the saved target can identify approved imports or another
 		// Builder's migration work. The checked copy never supplies either.
@@ -612,27 +552,37 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 			return checkHelperResult{}, err
 		}
 	}
-	_, project, err := openModuleRootWithIdentity(wsDir, c.boundWorkspaceDev, c.boundWorkspaceIno)
-	if err != nil {
-		return checkHelperResult{}, err
-	}
-	op := &checkOperation{id: opID, grantFD: -1, workspaceFD: -1}
-	var openErr error
-	if sliceSnap != nil && sliceSnap.clean && sliceSnap.treeDir != "" {
-		openErr = errors.Join(op.openExportedSliceTree(sliceSnap.treeDir, sliceSnap.prefix), project.Close())
-	} else {
-		openErr = errors.Join(op.openBuilderLive(project, ready), project.Close())
-	}
-	if openErr != nil {
-		return checkHelperResult{}, errors.Join(openErr, op.closeLive())
-	}
-	// The helper receives its own copies of the held directories.
-	defer func() { retErr = errors.Join(retErr, op.closeLive()) }()
-	op.dir = filepath.Join(c.checkWorkDir, op.id)
+	op := &checkOperation{id: opID, dir: filepath.Join(c.checkWorkDir, opID), grantFD: -1, workspaceFD: -1}
 	trace.SpanFromContext(ctx).SetAttributes(attribute.String("highbay.check.op_id", op.id))
 	lock, err := lockNewOperationDir(op.dir)
 	if err != nil {
 		return checkHelperResult{}, err
+	}
+	defer func() {
+		retErr = errors.Join(retErr, op.closeLive())
+		if lock != nil {
+			retErr = errors.Join(retErr, removeOperationScratch(op.dir), lock.Close())
+		}
+	}()
+	if sliceSnap != nil && sliceSnap.clean {
+		source := op.path("src")
+		if err := os.Mkdir(source, 0o700); err != nil {
+			return checkHelperResult{}, err
+		}
+		if err := exportCommitToDir(ctx, ready.repo, sliceSnap.commit, source); err != nil {
+			return checkHelperResult{}, err
+		}
+		if err := op.openExportedSliceTree(source, sliceSnap.prefix); err != nil {
+			return checkHelperResult{}, err
+		}
+	} else {
+		_, project, err := openModuleRootWithIdentity(wsDir, c.boundWorkspaceDev, c.boundWorkspaceIno)
+		if err != nil {
+			return checkHelperResult{}, err
+		}
+		if err := errors.Join(op.openBuilderLive(project, ready), project.Close()); err != nil {
+			return checkHelperResult{}, err
+		}
 	}
 	spec := checkHelperSpec{
 		Tool:                  tool,
@@ -642,9 +592,6 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 		WorkspaceRel:          op.workspaceRel,
 		WorkspaceDev:          op.workspaceID.dev,
 		WorkspaceIno:          op.workspaceID.ino,
-		GoProxyEnv:            c.goProxyEnv,
-		ModuleCacheDir:        c.checkModuleCacheDir,
-		BuildCacheDir:         c.checkBuildCacheDir,
 		CheckTimeout:          c.checkTimeout,
 		StoredEvaluator:       c.storedEvaluator(),
 		SliceServiceKey:       ready.sliceServiceKey,
@@ -659,7 +606,9 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 		spec.StudioPathRefusal = sliceSnap.pathRefusal
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
-	result, err := c.startCheckHelper(ctx, spec, lock, op)
+	helperLock := lock
+	lock = nil
+	result, err := c.startCheckHelper(ctx, spec, helperLock, op)
 	if err == nil && result.Check != nil {
 		// The verdict belongs to the build whose copy was just checked, and
 		// is saved before the copy's turn passes to another check.
@@ -681,7 +630,7 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 
 // openExportedSliceTree binds op to Highbay's private immutable export of a
 // clean slice commit so concurrent Builder edits or commits cannot alter the
-// sources tested inside the check container.
+// sources tested by the helper.
 func (op *checkOperation) openExportedSliceTree(treeDir, prefix string) error {
 	var err error
 	op.grantFD, err = unix.Openat(unix.AT_FDCWD, treeDir, openDirFlags, 0)
@@ -750,22 +699,21 @@ func (op *checkOperation) openBuilderLive(project *os.Root, ready builderReadyCo
 func (c *ControlPlane) startCheckHelper(
 	ctx context.Context, spec checkHelperSpec, lock *os.File, op *checkOperation,
 ) (checkHelperResult, error) {
-	spec.ProxyExclusions = checkProtectedDirs(c.protectedDirs, c.runsDir, c.initStageDir, c.buildCacheDir, c.verifier)
 	raw, err := json.Marshal(spec)
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, os.Remove(spec.Dir), lock.Close())
+		return checkHelperResult{}, errors.Join(err, removeOperationScratch(spec.Dir), lock.Close())
 	}
 	grant, err := dupDirectory(op.grantFD, "grant")
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, os.Remove(spec.Dir), lock.Close())
+		return checkHelperResult{}, errors.Join(err, removeOperationScratch(spec.Dir), lock.Close())
 	}
 	workspace, err := dupDirectory(op.workspaceFD, "workspace")
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, grant.Close(), os.Remove(spec.Dir), lock.Close())
+		return checkHelperResult{}, errors.Join(err, grant.Close(), removeOperationScratch(spec.Dir), lock.Close())
 	}
 	stdinR, stdinW, err := os.Pipe()
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), os.Remove(spec.Dir), lock.Close())
+		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), removeOperationScratch(spec.Dir), lock.Close())
 	}
 	var stdout bytes.Buffer
 	stderr := &boundedBuffer{n: maxCheckMessageBytes}
@@ -774,7 +722,7 @@ func (c *ControlPlane) startCheckHelper(
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdinR, &stdout, stderr
 	cmd.ExtraFiles = []*os.File{lock, grant, workspace}
 	if err := cmd.Start(); err != nil {
-		return checkHelperResult{}, errors.Join(fmt.Errorf("start the check helper: %w", err), os.Remove(spec.Dir),
+		return checkHelperResult{}, errors.Join(fmt.Errorf("start the check helper: %w", err), removeOperationScratch(spec.Dir),
 			lock.Close(), grant.Close(), workspace.Close(), stdinR.Close(), stdinW.Close())
 	}
 	// From here the helper alone holds the operation's lock.
@@ -825,16 +773,6 @@ func (s checkHelperSpec) validate() error {
 	case s.OriginalTestModule != "" && (s.Tool != checkToolRepair ||
 		(s.OriginalTestModule != repairCandidateModule && s.OriginalTestModule != repairHybridModule)):
 		return errors.New("check helper original test module is only valid for a paired repair check")
-	case s.ToolsImage != "" && s.Tool != checkToolOriginalTests:
-		return errors.New("the candidate's prepared tools are only valid for its original-tests check")
-	}
-	if s.ModuleCacheDir != "" {
-		if err := validateCheckModuleCacheDir(s.ModuleCacheDir, s.GrantRoot, filepath.Dir(s.Dir), s.BuildCacheDir); err != nil {
-			return err
-		}
-	}
-	if s.BuildCacheDir != "" {
-		return validateCheckBuildCacheDir(s.BuildCacheDir, s.GrantRoot, filepath.Dir(s.Dir), s.ModuleCacheDir)
 	}
 	return nil
 }
@@ -845,149 +783,21 @@ func (e *checkHelperError) err() error {
 	if e.Name == "" {
 		return errors.New(e.Message)
 	}
-	service := goa.NewServiceError(errors.New(e.Message), e.Name, e.Timeout, e.Temporary, e.Fault)
-	if e.EngineUnavailable {
-		return &engineUnavailableError{service}
-	}
-	return service
+	return goa.NewServiceError(errors.New(e.Message), e.Name, e.Timeout, e.Temporary, e.Fault)
 }
 
-// prepareContainerWork reserves the next container name and creates its
-// writable work and temporary directories.
-func (op *checkOperation) prepareContainerWork() (string, string, error) {
-	work := op.path(fmt.Sprintf("work-%d", op.containers))
-	name := op.nextContainerName()
-	if err := os.MkdirAll(filepath.Join(work, "tmp"), 0o700); err != nil {
-		return "", "", fmt.Errorf("create container work directory: %w", err)
-	}
-	return name, work, nil
-}
-
-// nextContainerName reserves an operation-scoped name for durable recovery.
-func (op *checkOperation) nextContainerName() string {
-	name := fmt.Sprintf("highbay-check-%s-%d", op.id, op.containers)
-	op.containers++
-	return name
-}
-
-// downloadModuleManifest populates the shared module cache by running
-// `go mod download` (without `all`) against disposable root and replacement
-// manifests inside the container's writable work directory. That
-// leaves the exported source snapshot unmounted and untouched, avoids EROFS
-// when Go loads pruned Go 1.17+ module graphs, and does not parse Go source or
-// test files (so broken tests still reach `go test` as tests_failed or
-// build_failed instead of setup_failed).
+// downloadModuleManifest prepares dependency inputs without loading Go source,
+// so a broken test can still reach the test runner and report a build failure.
 func (op *checkOperation) downloadModuleManifest(
 	ctx context.Context, mod string,
 ) (moduleOutcome, bool, error) {
-	if err := ctx.Err(); err != nil {
-		return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled before download of %s: %w", op.checkTimeout, mod, err)
-	}
-	name, work, err := op.prepareContainerWork()
+	work, err := os.MkdirTemp(op.dir, "manifest-")
 	if err != nil {
 		return moduleOutcome{}, false, err
 	}
-	srcModDir := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
-	if err := stageModuleManifest(ctx, srcModDir, filepath.Join(work, "mod")); err != nil {
+	src := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
+	if err := stageModuleManifest(ctx, src, work); err != nil {
 		return moduleOutcome{}, false, err
 	}
-	mounts := []candidate.Mount{
-		{Source: op.moduleCacheDir, Target: containerModCache, ReadOnly: false},
-		{Source: work, Target: containerWork},
-	}
-	return op.runGoContainer(
-		ctx, name, mod, "download", "bridge",
-		filepath.Join(containerWork, "mod"), mounts, op.goProxyEnv, "mod", "download",
-	)
-}
-
-// runGoContainer executes one containerized `go` invocation, recording
-// container ownership before create, tracing its lifecycle, and settling the
-// container on every exit path.
-func (op *checkOperation) runGoContainer(
-	ctx context.Context, name, mod, step, network, workDir string,
-	mounts []candidate.Mount, extraEnv []string, args ...string,
-) (moduleOutcome, bool, error) {
-	ctx, span := checkTracer(ctx).Start(ctx, "highbay.check.container", trace.WithAttributes(
-		attribute.String("highbay.check.container", name),
-		attribute.String("highbay.check.module", mod),
-		attribute.String("highbay.check.step", step),
-	))
-	// Only dependency commands use the network and the operator's proxies.
-	// Check physical paths immediately before Docker uses them, even if
-	// preparation or an earlier command in this operation took a long time.
-	if network == "bridge" {
-		env, proxies, err := dockerGoProxy(extraEnv, op.proxyExclusions...)
-		if err != nil {
-			err = fmt.Errorf("%w. Correct the directory or restart the project server with a different GOPROXY, then retry", err)
-			fmt.Fprintln(op.out, err)
-			endCheckSpan(span, err)
-			return moduleOutcome{}, false, genhighbay.MakeUnavailable(err)
-		}
-		mounts = append(mounts, proxies...)
-		extraEnv = env
-	}
-	op.owner.Containers = append(op.owner.Containers, ownedContainer{Name: name, State: stateCreationPending})
-	if err := op.writeOwner(); err != nil {
-		endCheckSpan(span, err)
-		return moduleOutcome{}, false, err
-	}
-	goCache := containerWork + "/gocache"
-	if slices.ContainsFunc(mounts, func(m candidate.Mount) bool { return m.Target == containerBuildCache }) {
-		goCache = containerBuildCache
-	}
-	env := append([]string{
-		"HOME=" + containerWork,
-		"TMPDIR=" + containerWork + "/tmp",
-		"GOCACHE=" + goCache,
-		"GOPATH=" + containerWork + "/gopath",
-		"GOMODCACHE=" + containerModCache,
-		"GOTOOLCHAIN=auto",
-		"GOWORK=off",
-		"GOTELEMETRY=off",
-		"PATH=/usr/local/go/bin:/usr/bin:/bin",
-	}, extraEnv...)
-	spec := candidate.ContainerSpec{
-		Name:      name,
-		Operation: op.id,
-		Network:   network,
-		User:      fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
-		WorkDir:   workDir,
-		Mounts:    mounts,
-		Env:       env,
-		Args:      args,
-	}
-	if step == "test" {
-		spec.ToolsImage = op.toolsImage
-	}
-	fmt.Fprintf(op.out, "==> %s %s: go %s\n", step, mod, strings.Join(args, " "))
-	start := op.out.size()
-	code, err := op.runContainer(ctx, spec)
-	end := op.out.size()
-	if err != nil && ctx.Err() != nil {
-		err = fmt.Errorf("check exceeded check timeout (%s) or was canceled during %s of %s: %w", op.checkTimeout, step, mod, err)
-	}
-	if kept := op.settle(ctx, name); kept != nil {
-		// The container may still exist or still appear; owner.json keeps
-		// its entry for Close and the next startup, and finish keeps the
-		// scratch while an entry may have run.
-		err = errors.Join(err, kept)
-		endCheckSpan(span, err)
-		return moduleOutcome{}, false, err
-	}
-	if err != nil {
-		endCheckSpan(span, err)
-		return moduleOutcome{}, false, err
-	}
-	fmt.Fprintf(op.out, "<== %s %s: exit %d\n", step, mod, code)
-	span.AddEvent("go_command_exited", trace.WithAttributes(
-		attribute.String("highbay.check.module", mod),
-		attribute.String("highbay.check.step", step),
-		attribute.Int("highbay.check.exit_code", code),
-	))
-	span.End()
-	if code != 0 {
-		return moduleOutcome{dir: mod, step: step, exitCode: code, start: start, end: end}, false, nil
-	}
-	return moduleOutcome{}, true, nil
+	return op.runGoAt(ctx, mod, "download", work, "mod", "download")
 }

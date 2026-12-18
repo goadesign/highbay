@@ -23,16 +23,6 @@ type baselineOutcome struct {
 	Message string `json:"message"`
 }
 
-// exportedModuleSnapshot is the immutable grant tested by one helper. A
-// paired repair borrows the proof's grant and shares its image if the
-// original tests need a separate execution.
-type exportedModuleSnapshot struct {
-	root               string
-	originalTestModule string
-	toolsImage         string
-	toolSetup          map[string]checkToolSource
-}
-
 // RunBaselineCheck accepts testing of the currently selected Go module and
 // commit. The server owns completion, including saving the final outcome.
 func (c *ControlPlane) RunBaselineCheck(
@@ -50,7 +40,7 @@ func (c *ControlPlane) runBaselineCheck(
 ) (*genhighbay.BaselineCheck, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
-	if c.checker == nil || c.checkWorkDir == "" {
+	if c.checkHelper == nil || c.checkWorkDir == "" {
 		return nil, genhighbay.MakeNotImplemented(errors.New("the project server has no configured check runner"))
 	}
 	if c.serverCtx.Err() != nil {
@@ -165,7 +155,7 @@ func (c *ControlPlane) saveBaselineOutcome(accepted genhighbay.BaselineCheck, ou
 }
 
 // runBaselineHelper opens a detached snapshot rooted at the selected module.
-// The helper owns all container and operation cleanup after it starts. The
+// The helper owns the subprocesses and operation cleanup after it starts. The
 // service import scan reads the sealed snapshot first, so its findings precede
 // the Go logs. A file it cannot parse leaves Go's verdict in place, and a
 // passing verdict without complete import evidence is not a pass.
@@ -173,16 +163,16 @@ func (c *ControlPlane) runBaselineHelper(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
 ) (*baselineOutcome, error) {
 	var unparsable error
-	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot string) (map[string]checkToolSource, error) {
+	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot string) (string, error) {
 		commit := string(accepted.Commit)
 		if err := exportBaselineModule(ctx, repo, prefix, commit, snapshot); err != nil {
-			return nil, err
+			return "", err
 		}
 		var err error
 		if unparsable, err = captureServiceImports(ctx, snapshot, filepath.Dir(snapshot)); err != nil {
-			return nil, err
+			return "", err
 		}
-		return committedCheckToolSetup(ctx, repo, prefix, commit)
+		return "", nil
 	})
 	if err == nil && unparsable != nil && result.Baseline != nil && result.Baseline.State == "passed" {
 		return nil, incompleteImportReview(unparsable)
@@ -196,10 +186,10 @@ func incompleteImportReview(unparsable error) error {
 	return fmt.Errorf("the tests passed, but Highbay could not check this commit's service imports: %w", unparsable)
 }
 
-// runExportedModuleCheck lends one private immutable check snapshot to the
-// supervised helper without exposing the live or worker checkout.
+// runExportedModuleCheck writes the committed input directly into the
+// operation's private source before starting its supervisor.
 func (c *ControlPlane) runExportedModuleCheck(
-	ctx context.Context, operationID, tool string, export func(string) (map[string]checkToolSource, error),
+	ctx context.Context, operationID, tool string, export func(string) (string, error),
 ) (_ checkHelperResult, retErr error) {
 	op := &checkOperation{id: operationID, grantFD: -1, workspaceFD: -1}
 	op.dir = filepath.Join(c.checkWorkDir, op.id)
@@ -207,23 +197,22 @@ func (c *ControlPlane) runExportedModuleCheck(
 	if err != nil {
 		return checkHelperResult{}, err
 	}
-	snapshot := op.path("committed-module")
-	if err := os.Mkdir(snapshot, 0o700); err != nil {
+	source := op.path("src")
+	if err := os.Mkdir(source, 0o700); err != nil {
 		return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
 	}
-	toolSetup, err := export(snapshot)
+	originalModule, err := export(source)
 	if err != nil {
 		return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
 	}
-	return c.runBoundModuleCheck(ctx, op, tool, lock, exportedModuleSnapshot{root: snapshot, toolSetup: toolSetup})
+	return c.runBoundModuleCheck(ctx, op, tool, lock, originalModule)
 }
 
-// runBoundModuleCheck lends the helper a sealed grant while the running
-// operation owns only its own output, container names and scratch.
+// runBoundModuleCheck hands the helper the source written for this operation.
 func (c *ControlPlane) runBoundModuleCheck(
-	ctx context.Context, op *checkOperation, tool string, lock *os.File, snapshot exportedModuleSnapshot,
+	ctx context.Context, op *checkOperation, tool string, lock *os.File, originalModule string,
 ) (_ checkHelperResult, retErr error) {
-	if err := op.openExportedSliceTree(snapshot.root, ""); err != nil {
+	if err := op.openExportedSliceTree(op.path("src"), ""); err != nil {
 		return checkHelperResult{}, errors.Join(err, op.closeLive(), lock.Close(), removeOperationScratch(op.dir))
 	}
 	defer func() { retErr = errors.Join(retErr, op.closeLive()) }()
@@ -231,9 +220,8 @@ func (c *ControlPlane) runBoundModuleCheck(
 		Tool: tool, OpID: op.id, Dir: op.dir,
 		GrantRoot: op.grantRoot, WorkspaceRel: op.workspaceRel,
 		WorkspaceDev: op.workspaceID.dev, WorkspaceIno: op.workspaceID.ino,
-		GoProxyEnv: c.goProxyEnv, ModuleCacheDir: c.checkModuleCacheDir, BuildCacheDir: c.checkBuildCacheDir,
 		CheckTimeout: c.checkTimeout, TraceContext: map[string]string{},
-		OriginalTestModule: snapshot.originalTestModule, ToolsImage: snapshot.toolsImage, ToolSetup: snapshot.toolSetup,
+		OriginalTestModule: originalModule,
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	return c.startCheckHelper(ctx, spec, lock, op)
@@ -262,13 +250,12 @@ func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, 
 	if err != nil {
 		return nil, op.finish(err)
 	}
-	op.toolsImage, err = op.prepareCheckTools(ctx, needs)
-	if err != nil {
+	if err := op.requireCheckTools(needs); err != nil {
 		return nil, op.finish(err)
 	}
-	capture := baselineTestCapture{output: op.out}
+	capture := baselineTestCapture{output: op.out, source: op.path("src")}
 	op.commandOutput = &capture
-	failure, ok, err := op.runGo(ctx, ".", "test", "none", false, []string{"GOPROXY=off"},
+	failure, ok, err := op.runGo(ctx, ".", "test",
 		"test", "-count=1", "-json", "-fullpath", "./...")
 	op.commandOutput = nil
 	// Evidence capture does not decide whether the tests passed. A lost

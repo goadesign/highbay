@@ -302,7 +302,6 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 	state, err := fixtureProjectState(j.dir)
 	require.NoError(t, err)
 	j.state = state
-	registerCheckModuleCacheCleanup(j.t, filepath.Join(state.Dir, "check-modcache"))
 	j.t.Chdir(j.dir)
 	j.startServer(t, runtime)
 

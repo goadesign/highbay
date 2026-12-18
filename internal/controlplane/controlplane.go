@@ -35,7 +35,6 @@ import (
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/traceview"
 	"github.com/goadesign/highbay/internal/verify"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/gorilla/websocket"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -127,25 +126,11 @@ type (
 		// outside WorkspaceDir on the same filesystem device used by
 		// init_project before atomic publication.
 		InitStageDir string
-		// Checker runs check_project and update_dependencies containers on
-		// the local Docker engine. When nil, both tools return
-		// not_implemented.
-		Checker *candidate.ContainerRunner
-		// CheckHelper starts the check helper process that runs each
-		// check_project and update_dependencies operation, so its containers
-		// are removed even if this server dies. It is required when Checker
-		// is set; the composition root binds it (see CheckHelper).
+		// CheckHelper starts the process that owns native Go commands for a
+		// check, even when the server exits. If absent, checks are unavailable.
 		CheckHelper CheckHelper
-		// CheckTimeout bounds one whole check or dependency operation. It
-		// must be positive when Checker is set; New rejects zero or a
-		// negative value. Per-operation directories live under CardsDir; each
-		// is owned by the check helper that holds its lock, and this server's
-		// recovery acts on one only once that lock is free.
+		// CheckTimeout bounds the entire check and must be positive when enabled.
 		CheckTimeout time.Duration
-		// GoProxyEnv holds the operator's GOPROXY, GOSUMDB, GOPRIVATE,
-		// GONOPROXY, GONOSUMDB and GOINSECURE settings as KEY=value, passed
-		// to dependency-download containers and nothing else.
-		GoProxyEnv []string
 		// Evaluator evaluates Goa design snapshots for refresh_story and
 		// diff. When nil, New constructs a default designeval.Evaluator (using
 		// <CardsDir>/designeval as its protected temporary parent). A host-supplied
@@ -196,18 +181,6 @@ type (
 		// outside the workspace. Concurrent operations share it on one machine
 		// using a local filesystem; operation cleanup never removes it.
 		BuildCacheDir string
-		// CheckModuleCacheDir is an optional retained Go module cache for Docker
-		// checks and dependency updates. Supply an existing, private 0700 directory
-		// owned by this account, outside source and operation storage. Only trusted
-		// preparation/tidy containers may write it; tests mount it read-only.
-		// Cleanup never removes it. Empty keeps the operation-local cache default;
-		// Checker alone requires neither this directory nor BuildCacheDir.
-		CheckModuleCacheDir string
-		// CheckBuildCacheDir is an optional retained Linux Go build cache (GOCACHE)
-		// for Docker checks. Supply an existing, private 0700 directory owned by
-		// this account, outside source, operation storage, and CheckModuleCacheDir.
-		// Cleanup never removes it. Empty keeps the per-container scratch cache.
-		CheckBuildCacheDir string
 		// WrittenTestRuns lets verify_change run, in RunsDir, the tests
 		// accepted for each change's build, in a project without a stored
 		// evaluator. start_live_target uses the same accepted tests, both
@@ -435,10 +408,7 @@ type (
 		runsDir string
 		// buildCacheDir is the project-owned package cache, independent of run cleanup.
 		buildCacheDir string
-		// checkModuleCacheDir is retained dependency input, never operation scratch.
-		checkModuleCacheDir string
-		// checkBuildCacheDir retains Linux GOCACHE artifacts across Docker checks.
-		checkBuildCacheDir string
+
 		// evaluator evaluates designs for preview_architecture and diff. It
 		// creates its build workspace on the first evaluation, and Close
 		// removes it.
@@ -467,11 +437,9 @@ type (
 		boundWorkspaceIno uint64
 		// initStageDir is Options.InitStageDir.
 		initStageDir string
-		// checker is Options.Checker.
-		checker *candidate.ContainerRunner
 		// checkHelper is Options.CheckHelper.
 		checkHelper CheckHelper
-		// checkWorkDir is <cards dir>/check-work when Checker is set, the
+		// checkWorkDir is <cards dir>/check-work when CheckHelper is set, the
 		// parent of per-operation directories; empty otherwise. The card
 		// store's exclusive lock keeps other servers out of it; each
 		// operation directory is owned by the check helper that holds its
@@ -486,8 +454,7 @@ type (
 		activeChecksMu sync.Mutex
 		// activeChecks tracks per-slot server-owned check_project operations.
 		activeChecks map[int]*activeProjectCheck
-		// goProxyEnv is Options.GoProxyEnv.
-		goProxyEnv []string
+
 		// work tracks finite operations before they start so Close and idle shutdown can observe them.
 		work ownedWork
 		// activeAdoptionBaseline identifies the check this server owns. A saved
@@ -718,17 +685,8 @@ func newWithWorkspaceGitTimeout(
 			return nil, errors.Join(fmt.Errorf("resolve build cache directory: %w", err), cleanupFailedNew())
 		}
 	}
-	if opts.CheckModuleCacheDir, err = resolveStartupCheckCache("check module cache directory", opts.CheckModuleCacheDir); err != nil {
-		return nil, errors.Join(err, cleanupFailedNew())
-	}
-	if opts.CheckBuildCacheDir, err = resolveStartupCheckCache("check build cache directory", opts.CheckBuildCacheDir); err != nil {
-		return nil, errors.Join(err, cleanupFailedNew())
-	}
 	runsDir, initStageDir, verif, protectedDirs, err := normalizeAndValidateStartupPaths(opts, wsRoot, withTimeout)
 	if err != nil {
-		return nil, errors.Join(err, cleanupFailedNew())
-	}
-	if err := validateStartupCheckCaches(opts, runsDir, initStageDir, verif, protectedDirs); err != nil {
 		return nil, errors.Join(err, cleanupFailedNew())
 	}
 	cards, err := openCardStore(opts.CardsDir)
@@ -764,8 +722,6 @@ func newWithWorkspaceGitTimeout(
 		verificationEnv:          slices.Clone(opts.VerificationEnv),
 		runsDir:                  runsDir,
 		buildCacheDir:            opts.BuildCacheDir,
-		checkModuleCacheDir:      opts.CheckModuleCacheDir,
-		checkBuildCacheDir:       opts.CheckBuildCacheDir,
 		evaluator:                eval,
 		moduleFloorPolicy:        moduleFloorPolicy,
 		initialWorkspaceRoot:     wsRoot,
@@ -778,10 +734,8 @@ func newWithWorkspaceGitTimeout(
 		boundWorkspaceDev:        wsDev,
 		boundWorkspaceIno:        wsIno,
 		initStageDir:             initStageDir,
-		checker:                  opts.Checker,
 		checkHelper:              opts.CheckHelper,
 		checkTimeout:             opts.CheckTimeout,
-		goProxyEnv:               opts.GoProxyEnv,
 		newGenerator:             opts.NewGenerator,
 		resolveProtobuf:          opts.ResolveProtobuf,
 		initRunner:               opts.InitRunner,
@@ -810,22 +764,14 @@ func newWithWorkspaceGitTimeout(
 	if err := validateStartupSeparation(cards.dir, runsDir, initStageDir, opts.BuildCacheDir, verifierRuns(verif), protectedDirs...); err != nil {
 		return nil, errors.Join(err, cp.Close())
 	}
-	if opts.Checker != nil {
+	if opts.CheckHelper != nil {
 		if opts.CheckTimeout <= 0 {
 			return nil, errors.Join(fmt.Errorf("check timeout must be positive, got %s", opts.CheckTimeout), cp.Close())
-		}
-		if opts.CheckHelper == nil {
-			return nil, errors.Join(errors.New("check operations need Options.CheckHelper when Options.Checker is set: they run in a helper process the composition root binds"), cp.Close())
 		}
 		cp.checkWorkDir = filepath.Join(cards.dir, checkWorkFolder)
 		if err := os.MkdirAll(cp.checkWorkDir, 0o700); err != nil {
 			return nil, errors.Join(fmt.Errorf("create check work directory: %w", err), cp.Close())
 		}
-		// Retry removal of containers that a previous server with this card
-		// store could not confirm. A failed retry keeps its directory for
-		// Close and the next start, and its span records the failure, so it
-		// does not stop this server from starting.
-		cp.recoverCheckOperations()
 	}
 	if err := cp.reconcilePendingBaseGeneration(cp.serverCtx); err != nil {
 		return nil, errors.Join(err, cp.Close())
@@ -1221,18 +1167,17 @@ func (c *ControlPlane) Close() error {
 	// Running checks see the server context end, remove their containers
 	// and return; then any container still unconfirmed gets one more try.
 	c.work.wait(checkWork)
-	checkErr := c.recoverCheckOperations()
 	c.closeStoryRefreshes()
 	liveErr := c.closeLive()
 	evalErr := c.evaluator.Close()
 	if liveErr != nil || teamErr != nil {
-		return errors.Join(evalErr, checkErr, fmt.Errorf("stop project processes; cards directory %s stays locked: %w", c.cards.dir, errors.Join(liveErr, teamErr)))
+		return errors.Join(evalErr, fmt.Errorf("stop project processes; cards directory %s stays locked: %w", c.cards.dir, errors.Join(liveErr, teamErr)))
 	}
 	c.workspaceMu.Lock()
 	defer c.workspaceMu.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return errors.Join(evalErr, checkErr, c.traces.Close(), c.cards.close())
+	return errors.Join(evalErr, c.traces.Close(), c.cards.close())
 }
 
 // GetChange returns the owner's current card and any waiting proposal, with

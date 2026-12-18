@@ -14,7 +14,6 @@ import (
 	"io"
 	"net"
 	"os"
-	"os/exec"
 	"os/signal"
 	"slices"
 	"strings"
@@ -30,10 +29,9 @@ import (
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
-// defaultCheckTimeout bounds one project check, including copy and containers.
+// defaultCheckTimeout bounds one project check, including source preparation and Go commands.
 const defaultCheckTimeout = 20 * time.Minute
 
 // binaryFlags collects repeated `-binary name=pkg` flags for `highbay verify`
@@ -613,10 +611,6 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 		live.Command = ws.verification.Command
 		live.StartTimeout = ws.verification.Timeout
 	}
-	goProxyEnv, err := operatorGoProxyEnv(ws.evalWorkDir)
-	if err != nil {
-		return controlplane.Options{}, err
-	}
 	return controlplane.Options{
 		CardsDir:               ws.cardsDir,
 		WorkspaceDir:           ws.workspaceDir,
@@ -627,47 +621,16 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 		VerificationEnv:        []string{toolsEnv},
 		RunsDir:                ws.runsDir,
 		BuildCacheDir:          ws.buildCacheDir,
-		CheckModuleCacheDir:    ws.checkModuleCacheDir,
-		CheckBuildCacheDir:     ws.checkBuildCacheDir,
 		WrittenTestRuns:        ws.writtenTestRuns,
 		PromotionTarget:        ws.promotionTarget,
 		ResolvePromotionTarget: ws.resolvePromotionTarget,
 		Live:                   live,
-		Checker:                candidate.NewContainerRunner(),
 		CheckHelper:            checkHelperCommand(self),
 		CheckTimeout:           defaultCheckTimeout,
-		GoProxyEnv:             goProxyEnv,
 		ResolveProtobuf: func(ctx context.Context) (string, error) {
 			return depinstall.ResolveBuildTools(ctx, ws.toolsDir, depinstall.Protobuf, depinstall.Options{})
 		},
 	}, nil
-}
-
-// operatorGoProxyEnv returns the operator's module proxy and checksum
-// settings as KEY=value for dependency-download containers. It runs the
-// trusted go command in dir, an operator-owned directory with no Go files,
-// so no workspace go.mod, go.work or go.env influences the values. Empty
-// values are omitted so the container's Go uses its defaults.
-func operatorGoProxyEnv(dir string) ([]string, error) {
-	names := []string{"GOPROXY", "GOSUMDB", "GOPRIVATE", "GONOPROXY", "GONOSUMDB", "GOINSECURE"}
-	cmd := exec.Command("go", append([]string{"env", "-json"}, names...)...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=")
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("read the operator's Go proxy settings with go env: %w", err)
-	}
-	var values map[string]string
-	if err := json.Unmarshal(out, &values); err != nil {
-		return nil, fmt.Errorf("decode go env output: %w", err)
-	}
-	var env []string
-	for _, name := range names {
-		if v := values[name]; v != "" {
-			env = append(env, name+"="+v)
-		}
-	}
-	return env, nil
 }
 
 // writeLeftoverLiveDirs names the live target directories an earlier serve

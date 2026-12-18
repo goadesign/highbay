@@ -90,7 +90,7 @@ func readStudioBaseCheckInputs(
 }
 
 // readStudioImportInventory decodes the authority for a build's paths and
-// returns the pinned encoding for the containerized import check.
+// returns the pinned encoding for the Studio import check.
 func readStudioImportInventory(
 	ctx context.Context, repo, prefix, baseCommit string,
 ) ([]byte, importguard.Inventory, error) {

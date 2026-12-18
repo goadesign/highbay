@@ -24,7 +24,6 @@ import (
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/testmodule"
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
 // checkDependencyUpdateInBrowser opens the same outdated commit in Discover
@@ -67,8 +66,8 @@ var _ = Service("Orders", func() { Method("Get", func() {}) })
 
 	vp := startViewsProject(t, controlplane.Options{
 		WorkspaceDir: repo, ObserveWorkspace: controlplane.ObserveLocalWorkspace,
-		Checker: candidate.NewContainerRunner(), CheckTimeout: time.Minute,
-		CheckHelper: func() *exec.Cmd { return exec.Command("false") },
+		CheckTimeout: time.Minute,
+		CheckHelper:  func() *exec.Cmd { return exec.Command("false") },
 	})
 	link, err := vp.link()
 	require.NoError(t, err)
@@ -117,7 +116,6 @@ func checkTestRepairInBrowser(t *testing.T) {
 	vp := startViewsProject(t, controlplane.Options{
 		WorkspaceDir:     repo,
 		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
-		Checker:          candidate.NewContainerRunner(),
 		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript, checkRelease) },
 		CheckTimeout:     time.Minute,
 	})

@@ -11,21 +11,20 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// TestRepositoryBriefChecksUnindexedDesign uses real generation and a fake
-// Docker daemon. The first host evaluation records itself and fails. Only an
+// TestRepositoryBriefChecksUnindexedDesign uses real generation and a check
+// command fixture. The first host evaluation records itself and fails. Only an
 // owner retry can complete the check, and it must read the original commit.
 func TestRepositoryBriefChecksUnindexedDesign(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the staged Go generator")
 	}
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
+
 	repo := realTempDir(t)
 	evaluations := t.TempDir()
 	first := filepath.Join(evaluations, "first")
@@ -51,7 +50,7 @@ func init() {
 	team := testTeamBinding()
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
+		CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
@@ -181,7 +180,7 @@ func init() {
 	require.NoError(t, err)
 	assert.Contains(t, out.Text, source)
 	assert.NoFileExists(t, filepath.Join(repo, importguard.InventoryPath))
-	assert.Len(t, daemon.createdContainers(), 2)
+	assert.Len(t, daemon.recorded(), 2)
 	teamCalls := team.Service.(*teamServiceFixture)
 	assert.NotContains(t, teamCalls.calls, "wake:"+brief.ChangeID)
 	request.Strategy = new(genhighbay.RepositoryStrategy("leave_as_is"))

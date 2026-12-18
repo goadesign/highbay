@@ -37,7 +37,7 @@ func (c *ControlPlane) StartTestRepair(
 	if c.serverCtx.Err() != nil {
 		return nil, genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
 	}
-	if c.checker == nil || c.checkWorkDir == "" {
+	if c.checkHelper == nil || c.checkWorkDir == "" {
 		return nil, genhighbay.MakeNotImplemented(errors.New("the project server has no configured check runner"))
 	}
 	repair, err := c.admitTestRepair(ctx, p.Commit)

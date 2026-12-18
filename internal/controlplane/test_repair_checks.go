@@ -18,7 +18,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
-	"go.opentelemetry.io/otel"
 	"golang.org/x/mod/modfile"
 )
 
@@ -38,61 +37,51 @@ var goaValidationLocation = regexp.MustCompile(`^\[(.+\.go):([0-9]+)\] (.+?): (.
 func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRecord) {
 	candidate := *repair.Candidate
 	var designOutput *string
-	// The export can outlive the candidate check when the original tests need
-	// their own operation. The borrowing helper cannot modify the export.
-	checkID, originalID := candidate.CandidateCheck.OpID, newOperationID()
-	proofOp := &checkOperation{id: originalID, dir: filepath.Join(c.checkWorkDir, originalID), grantFD: -1, workspaceFD: -1}
-	root := proofOp.path("committed-module")
-	var proofLock *os.File
-	defer func() {
-		if proofLock != nil {
-			if err := errors.Join(removeOperationScratch(proofOp.dir), proofLock.Close()); err != nil {
-				otel.Handle(err)
-			}
-		}
-	}()
-	// The candidate's import evidence belongs to its own operation. As for a
-	// baseline, a file the scan cannot parse fails only a passing verdict.
+	checkID := candidate.CandidateCheck.OpID
+	// Preserve the accepted Git objects for the separate original check, if
+	// one is required. No mutable source is shared by two executions.
+	var originalFiles, candidateFiles, originalTests []baselineFile
+	var shared bool
 	var unparsable error
-	var originalModule string
 	checked := c.runRepairVerdict(ctx, checkID, func(work context.Context) (checkHelperResult, error) {
-		var err error
-		proofLock, err = lockNewOperationDir(proofOp.dir)
-		if err != nil {
-			return checkHelperResult{}, err
-		}
-		if err := os.Mkdir(root, 0o700); err != nil {
-			return checkHelperResult{}, err
-		}
-		originalModule, err = exportRepairProofTrees(work, repair, root)
-		if err != nil {
-			return checkHelperResult{}, err
-		}
-		op := &checkOperation{id: checkID, dir: filepath.Join(c.checkWorkDir, checkID), grantFD: -1, workspaceFD: -1}
-		lock, err := lockNewOperationDir(op.dir)
-		if err != nil {
-			return checkHelperResult{}, err
-		}
-		if err := captureRepositoryDiff(work, repair.Repo, string(repair.Target.Commit), string(repair.Candidate.Commit), op.dir); err != nil {
-			return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
-		}
-		if unparsable, err = captureServiceImports(work, filepath.Join(root, repairCandidateModule), op.dir); err != nil {
-			return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
-		}
-		if repair.DependencyFloor != nil {
-			candidate.DesignCheck, designOutput = c.checkRepairDesign(work, repair, filepath.Join(root, repairCandidateModule))
-			if candidate.DesignCheck.State == "failed" {
-				return checkHelperResult{}, errors.Join(errors.New(candidate.DesignCheck.Message),
-					lock.Close(), removeOperationScratch(op.dir))
+		return c.runExportedModuleCheck(work, checkID, checkToolRepair, func(root string) (string, error) {
+			if err := captureRepositoryDiff(work, repair.Repo, string(repair.Target.Commit),
+				string(repair.Candidate.Commit), filepath.Dir(root)); err != nil {
+				return "", err
 			}
-		}
-		toolSetup, err := committedCheckToolSetup(work, repair.Repo, repair.Prefix,
-			string(repair.Target.Commit), string(repair.Candidate.Commit))
-		if err != nil {
-			return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
-		}
-		return c.runBoundModuleCheck(work, op, checkToolRepair, lock,
-			exportedModuleSnapshot{root: root, originalTestModule: originalModule, toolSetup: toolSetup})
+			var err error
+			originalFiles, err = listBaselineFiles(work, repair.Repo, repair.Prefix, string(repair.Target.Commit))
+			if err != nil {
+				return "", err
+			}
+			candidateFiles, err = listBaselineFiles(work, repair.Repo, repair.Prefix, string(repair.Candidate.Commit))
+			if err != nil {
+				return "", err
+			}
+			originalTests = repairTestFiles(originalFiles)
+			shared = slices.Equal(originalTests, repairTestFiles(candidateFiles))
+			module := filepath.Join(root, repairCandidateModule)
+			if err := exportRepairTree(work, repair.Repo, candidateFiles, module); err != nil {
+				return "", err
+			}
+			if unparsable, err = captureServiceImports(work, module, filepath.Dir(root)); err != nil {
+				return "", err
+			}
+			if repair.DependencyFloor != nil {
+				candidate.DesignCheck, designOutput = c.checkRepairDesign(work, repair, module)
+				if candidate.DesignCheck.State == "failed" {
+					return "", errors.New(candidate.DesignCheck.Message)
+				}
+			}
+			originalModule := repairHybridModule
+			if shared {
+				if err := exportRepairTree(work, repair.Repo, originalFiles, filepath.Join(root, "base")); err != nil {
+					return "", err
+				}
+				originalModule = repairCandidateModule
+			}
+			return originalModule, nil
+		})
 	})
 	check := checked.Repair
 	if unparsable != nil && check.State == "passed" {
@@ -111,15 +100,28 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 		return
 	}
 	proof := checked.OriginalTestProof
-	if originalModule == repairHybridModule {
+	if !shared {
+		originalID := newOperationID()
 		candidate.OriginalTestProof = repairSetupFailure(originalID, "Checking the starting commit's original tests and fixtures.")
 		candidate.OriginalTestProof.State = "running"
 		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) { current.Candidate = &candidate })
 		original := c.runRepairVerdict(ctx, originalID, func(work context.Context) (checkHelperResult, error) {
-			lock := proofLock
-			proofLock = nil
-			return c.runBoundModuleCheck(work, proofOp, checkToolOriginalTests, lock,
-				exportedModuleSnapshot{root: root, toolsImage: checked.ToolsImage})
+			return c.runExportedModuleCheck(work, originalID, checkToolOriginalTests, func(root string) (string, error) {
+				if err := exportRepairTree(work, repair.Repo, originalFiles, filepath.Join(root, "base")); err != nil {
+					return "", err
+				}
+				hybrid := make([]baselineFile, 0, len(candidateFiles))
+				for _, file := range candidateFiles {
+					if repairFileCategory(file.name) != "test" {
+						hybrid = append(hybrid, file)
+					}
+				}
+				hybrid = append(hybrid, originalTests...)
+				if err := exportRepairTree(work, repair.Repo, hybrid, filepath.Join(root, repairHybridModule)); err != nil {
+					return "", err
+				}
+				return "", nil
+			})
 		})
 		proof = original.Repair
 	}
@@ -137,10 +139,10 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 
 // runRepairModuleCheck runs the committed Go module for Legacy cleanup.
 func (c *ControlPlane) runRepairModuleCheck(
-	ctx context.Context, opID, tool string, export func(context.Context, string) (map[string]checkToolSource, error),
+	ctx context.Context, opID, tool string, export func(context.Context, string) (string, error),
 ) *genhighbay.RepairCheck {
 	checked := c.runRepairVerdict(ctx, opID, func(work context.Context) (checkHelperResult, error) {
-		return c.runExportedModuleCheck(work, opID, tool, func(dir string) (map[string]checkToolSource, error) {
+		return c.runExportedModuleCheck(work, opID, tool, func(dir string) (string, error) {
 			return export(work, dir)
 		})
 	})
@@ -292,46 +294,16 @@ func repairExampleLocations(output, module string, authored map[string]string) [
 	return locations
 }
 
-// exportRepairProofTrees returns the module in which the original suite runs.
-// Identical test paths, modes and blobs make the candidate itself that module.
-func exportRepairProofTrees(
-	ctx context.Context, repair testRepairRecord, destination string,
-) (string, error) {
-	original, err := listBaselineFiles(ctx, repair.Repo, repair.Prefix, string(repair.Target.Commit))
-	if err != nil {
-		return "", err
-	}
-	candidate, err := listBaselineFiles(ctx, repair.Repo, repair.Prefix, string(repair.Candidate.Commit))
-	if err != nil {
-		return "", err
-	}
-	if err := exportRepairTree(ctx, repair.Repo, original, filepath.Join(destination, "base")); err != nil {
-		return "", err
-	}
-	if err := exportRepairTree(ctx, repair.Repo, candidate, filepath.Join(destination, repairCandidateModule)); err != nil {
-		return "", err
-	}
-	tests := func(files []baselineFile) []baselineFile {
-		var entries []baselineFile
-		for _, file := range files {
-			if repairFileCategory(file.name) == "test" {
-				entries = append(entries, file)
-			}
-		}
-		return entries
-	}
-	originalTests := tests(original)
-	if slices.Equal(originalTests, tests(candidate)) {
-		return repairCandidateModule, nil
-	}
-	hybrid := make([]baselineFile, 0, len(candidate))
-	for _, file := range candidate {
-		if repairFileCategory(file.name) != "test" {
-			hybrid = append(hybrid, file)
+// repairTestFiles selects the committed fixtures and tests whose exact path,
+// mode and blob determine whether the two proofs can use one execution.
+func repairTestFiles(files []baselineFile) []baselineFile {
+	var tests []baselineFile
+	for _, file := range files {
+		if repairFileCategory(file.name) == "test" {
+			tests = append(tests, file)
 		}
 	}
-	hybrid = append(hybrid, originalTests...)
-	return repairHybridModule, exportRepairTree(ctx, repair.Repo, hybrid, filepath.Join(destination, repairHybridModule))
+	return tests
 }
 
 // exportRepairTree creates a private root before writing its committed entries.
@@ -346,7 +318,7 @@ func exportRepairTree(ctx context.Context, repo string, files []baselineFile, di
 // A test run covering the original suite checks package discovery on both
 // trees before executing the tests, even when the candidate already has them.
 func (op *checkOperation) checkRepair(
-	ctx context.Context, original bool, originalTestModule, preparedImage string,
+	ctx context.Context, original bool, originalTestModule string,
 ) (checkHelperResult, error) {
 	if err := op.start(ctx); err != nil {
 		return checkHelperResult{}, err
@@ -379,30 +351,12 @@ func (op *checkOperation) checkRepair(
 	if outcome, err := op.downloadRepairModules(ctx, module); err != nil || outcome != nil {
 		return checkHelperResult{Repair: outcome}, op.finish(err)
 	}
-	if original {
-		op.toolsImage = preparedImage
-		if preparedImage != "" {
-			fmt.Fprintf(op.out, "using the candidate's prepared test tools image %s\n", preparedImage)
-		}
-	} else {
-		needs, err := op.checkModuleToolRequirements(ctx, module)
-		if err != nil {
-			return checkHelperResult{}, op.finish(err)
-		}
-		if originalTestModule == repairHybridModule {
-			originalNeeds, outcome, err := op.checkRepairOriginalToolRequirements(ctx)
-			if err != nil {
-				return checkHelperResult{}, op.finish(err)
-			}
-			if outcome != nil {
-				return checkHelperResult{Repair: outcome}, op.finish(nil)
-			}
-			needs = append(needs, originalNeeds...)
-		}
-		op.toolsImage, err = op.prepareCheckTools(ctx, needs)
-		if err != nil {
-			return checkHelperResult{}, op.finish(err)
-		}
+	needs, err := op.checkModuleToolRequirements(ctx, module)
+	if err != nil {
+		return checkHelperResult{}, op.finish(err)
+	}
+	if err := op.requireCheckTools(needs); err != nil {
+		return checkHelperResult{}, op.finish(err)
 	}
 	var expected []string
 	if (original || shared) && coverageFailure == nil {
@@ -418,7 +372,7 @@ func (op *checkOperation) checkRepair(
 
 	events := &repairTestEvents{}
 	op.commandOutput = io.MultiWriter(op.out, events)
-	_, passed, err := op.runGo(ctx, module, "test", "none", false, []string{"GOPROXY=off"},
+	_, passed, err := op.runGo(ctx, module, "test",
 		"test", "-count=1", "-json", "./...")
 	op.commandOutput = nil
 	if err != nil && ctx.Err() == nil {
@@ -443,9 +397,6 @@ func (op *checkOperation) checkRepair(
 		if coverageFailure != nil {
 			result.OriginalTestProof = coverageFailure
 		}
-	}
-	if originalTestModule == repairHybridModule && result.Repair.State == "passed" {
-		result.ToolsImage = op.toolsImage
 	}
 	return result, op.finish(nil)
 }
@@ -488,22 +439,6 @@ func (op *checkOperation) matchOriginalRepairPackages(
 	return expected, nil, nil
 }
 
-// checkRepairOriginalToolRequirements inventories the hybrid only when
-// the original tests may require a command in the paired image.
-func (op *checkOperation) checkRepairOriginalToolRequirements(
-	ctx context.Context,
-) ([]checkToolRequirement, *genhighbay.RepairCheck, error) {
-	needed, err := op.moduleNeedsToolInventory(repairHybridModule)
-	if err != nil || !needed {
-		return nil, nil, err
-	}
-	if outcome, err := op.downloadRepairModules(ctx, repairHybridModule); err != nil || outcome != nil {
-		return nil, outcome, err
-	}
-	needs, err := op.inventoryModuleCheckTools(ctx, repairHybridModule)
-	return needs, nil, err
-}
-
 // downloadRepairModules separates dependency preparation from test outcomes.
 func (op *checkOperation) downloadRepairModules(ctx context.Context, module string) (*genhighbay.RepairCheck, error) {
 	_, ok, err := op.downloadModuleManifest(ctx, module)
@@ -522,7 +457,7 @@ func (op *checkOperation) downloadRepairModules(ctx context.Context, module stri
 func (op *checkOperation) repairTestPackages(ctx context.Context, module string) (map[string]string, error) {
 	capture := &cappedBuffer{limit: gitReadMaxOutput}
 	op.commandOutput = io.MultiWriter(op.out, capture)
-	_, passed, err := op.runGo(ctx, module, "inventory", "none", true, []string{"GOPROXY=off"},
+	_, passed, err := op.runGo(ctx, module, "inventory",
 		"list", "-e", "-json=Dir,ImportPath,TestGoFiles,XTestGoFiles,InvalidGoFiles", "./...")
 	op.commandOutput = nil
 	if err != nil {
@@ -532,7 +467,7 @@ func (op *checkOperation) repairTestPackages(ctx context.Context, module string)
 		return nil, errors.New("Go did not produce a complete test package inventory")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(capture.buf.Bytes()))
-	root := op.containerModuleDir(module)
+	root := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(module)))
 	packages := make(map[string]string)
 	for {
 		var pkg struct {

@@ -27,7 +27,6 @@ import (
 	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/traceview"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel"
@@ -66,7 +65,7 @@ func TestCloseKeepsTracingUntilCheckRequestEnds(t *testing.T) {
 	cp, err := newControlPlaneFixture(Options{
 		Team:     testTeamBinding(),
 		CardsDir: cardsDir, WorkspaceDir: newShopModule(t, nil),
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 		TracerProvider: tp,
 	})
 	require.NoError(t, err)

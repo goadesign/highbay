@@ -9,7 +9,6 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -132,11 +131,11 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 // while the engine has already sent test events but has not sent its exit status.
 func checkRepairRetainsFindings(t *testing.T, shutdown bool) {
 	t.Helper()
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
+
 	var testingStarted atomic.Bool
-	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+	daemon.setOnRun(func(container *checkGoCommand) (string, string, int) {
 		if container.Args[0] != "test" {
 			return "", "", 0
 		}
@@ -147,7 +146,7 @@ func checkRepairRetainsFindings(t *testing.T, shutdown bool) {
 	})
 	// The helper has received the events by the time it asks for the exit status.
 	waiting := make(chan struct{}, 1)
-	daemon.setBeforeCall(func(ctx context.Context, verb string) {
+	daemon.setBeforeRun(func(ctx context.Context, verb string) {
 		if verb == "wait" && testingStarted.Load() {
 			select {
 			case waiting <- struct{}{}:
@@ -171,7 +170,7 @@ func checkRepairRetainsFindings(t *testing.T, shutdown bool) {
 	team := testTeamBinding()
 	options := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: 3 * time.Second,
+		CheckHelper: testCheckHelper(t), CheckTimeout: 3 * time.Second,
 	}
 	if shutdown {
 		options.CheckTimeout = time.Minute

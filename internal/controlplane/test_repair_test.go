@@ -15,7 +15,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -153,9 +152,9 @@ func TestTestRepairAssignmentReturnsPendingProgress(t *testing.T) {
 // TestTestRepairChecksOriginalTestsAndApprovesOneCommit follows the owner
 // from a failed baseline through repair, recheck, and exact local approval.
 func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
+
 	repo := realTempDir(t)
 	module := filepath.Join(repo, "backend")
 	require.NoError(t, os.MkdirAll(filepath.Join(module, "testdata"), 0o700))
@@ -181,70 +180,61 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	adoptionTestGit(t, repo, "commit", "-m", "Starting Go module")
 	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 
-	// The fake engine distinguishes the old baseline, candidate, and hybrid
-	// trees. A wrong test or fixture in a mounted snapshot cannot pass this proof.
+	// The Go command fixture distinguishes the baseline, candidate, and hybrid
+	// trees. The original test proves the exact source and fixtures it receives.
 	var originalProof atomic.Int32
 	var unchangedTests atomic.Bool
 	var repairRuns atomic.Int32
-	proxy := newCheckModuleCache(t)
-	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
-		if container.Args[0] != "mod" {
-			assert.Equal(t, "none", container.Network)
-			assert.Contains(t, container.Env, "GOPROXY=off")
-			for _, mount := range container.Mounts {
-				assert.NotEqual(t, proxy, mount.Source, "inventory and tests cannot read the proxy")
-			}
+	proxy := realTempDir(t)
+	t.Setenv("GOPROXY", "file://"+proxy)
+	daemon.setOnRun(func(command *checkGoCommand) (string, string, int) {
+		if command.Args[0] != "mod" {
+			assert.Contains(t, command.Env, "GOPROXY=off")
 		}
-		switch container.Args[0] {
+		switch command.Args[0] {
 		case "mod":
-			if !slices.Equal(container.Args, []string{"mod", "download"}) ||
-				container.WorkDir != filepath.Join(containerWork, "mod") ||
-				len(container.Mounts) != 3 {
-				return "unexpected manifest download", "", 1
-			}
-			assert.Equal(t, proxy, findMount(t, container, "/highbay-goproxy/0").Source)
-			workMount := findMount(t, container, containerWork)
-			if _, err := os.Stat(filepath.Join(workMount.Source, "mod", "go.mod")); err != nil {
-				return "missing staged go.mod", "", 1
-			}
+			assert.Equal(t, []string{"mod", "download"}, command.Args)
+			assert.Contains(t, command.Env, "GOPROXY=file://"+proxy)
+			assert.NotEqual(t, command.source(), command.Dir)
+			assert.FileExists(t, filepath.Join(command.Dir, "go.mod"))
 			return "", "", 0
 		case "list":
-			allowed := []string{"/src/base", "/src/hybrid"}
+			module := filepath.Base(command.Dir)
+			allowed := []string{"base", "hybrid"}
 			if unchangedTests.Load() {
-				allowed = append(allowed, "/src/candidate")
+				allowed = append(allowed, "candidate")
 			}
-			assert.Contains(t, allowed, container.WorkDir)
-			if originalProof.Load() == 1 && container.WorkDir != "/src/base" {
-				return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service"}`, container.WorkDir) + "\n", "", 0
+			assert.Contains(t, allowed, module)
+			if originalProof.Load() == 1 && module != "base" {
+				return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service"}`, command.Dir) + "\n", "", 0
 			}
-			if originalProof.Load() == 3 && container.WorkDir == "/src/hybrid" {
-				return `{"Dir":"/src/base","ImportPath":"example.com/service","TestGoFiles":["starting_test.go"]}` + "\n", "", 0
+			if originalProof.Load() == 3 && module == "hybrid" {
+				return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service","TestGoFiles":["starting_test.go"]}`, filepath.Join(command.source(), "base")) + "\n", "", 0
 			}
 			return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service","TestGoFiles":["starting_test.go"]}`,
-				container.WorkDir) + "\n", "", 0
+				command.Dir) + "\n", "", 0
 		case "test":
 			const begin = "{\"Action\":\"start\",\"Package\":\"example.com/service\"}\n"
-			assert.Contains(t, container.Args, "-json")
-			if container.WorkDir == containerSource {
+			assert.Contains(t, command.Args, "-json")
+			if command.Dir == command.source() {
 				const original = `{"Action":"output","Package":"example.com/service","Test":"TestStartingBehavior","Output":"the original baseline failed\n"}
 {"Action":"fail","Package":"example.com/service","Test":"TestStartingBehavior"}
 {"Action":"fail","Package":"example.com/service"}
 `
 				return begin + original, "", 1
 			}
-			module, err := filepath.Rel(containerSource, container.WorkDir)
 			repairRuns.Add(1)
-			if err != nil || !filepath.IsLocal(module) {
-				return "test working directory is outside the mounted source", "", 1
-			}
-			src := filepath.Join(findMount(t, container, containerSource).Source, module)
+			module := filepath.Base(command.Dir)
+			src := command.Dir
 			if unchangedTests.Load() {
+				assert.Equal(t, "candidate", module)
 				if _, err := os.Stat(filepath.Join(src, "starting_test.go")); err != nil {
 					return "missing starting test", "", 1
 				}
 				return begin + "{\"Action\":\"pass\",\"Package\":\"example.com/service\"}\n", "", 0
 			}
 			if module == "hybrid" {
+				assert.NoFileExists(t, filepath.Join(command.source(), "test-scratch"))
 				fixture, err := os.ReadFile(filepath.Join(src, "testdata", "starting.txt"))
 				info, infoErr := os.Stat(filepath.Join(src, "testdata", "starting.txt"))
 				_, originalErr := os.Stat(filepath.Join(src, "starting_test.go"))
@@ -262,6 +252,9 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(src, "candidate_test.go")); err != nil {
 				return "missing candidate test", "", 1
 			}
+			if err := os.WriteFile(filepath.Join(command.source(), "test-scratch"), []byte("candidate test output"), 0o600); err != nil {
+				return "", err.Error(), 1
+			}
 			output := fmt.Sprintf("{\"Action\":\"output\",\"Package\":\"example.com/service\",\"Output\":%q}\n",
 				strings.Repeat("Candidate test log. ", maxCheckMessageBytes/16))
 			return begin + output + "{\"Action\":\"pass\",\"Package\":\"example.com/service\"}\n", "", 0
@@ -274,8 +267,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	options := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		GoProxyEnv: []string{"GOPROXY=file://" + proxy},
-		Checker:    candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, options)
 	request := &genhighbay.StartTestRepairPayload{Commit: base}
@@ -408,8 +400,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	cp.work.wait(checkWork)
 	incomplete, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
+	require.Equal(t, "passed", incomplete.TestRepair.Candidate.CandidateCheck.State, incomplete.TestRepair.Candidate.CandidateCheck.Message)
 	require.NotNil(t, incomplete.TestRepair.Candidate.OriginalTestProof)
-	assert.Equal(t, "passed", incomplete.TestRepair.Candidate.CandidateCheck.State)
 	assert.Equal(t, "setup_failed", incomplete.TestRepair.Candidate.OriginalTestProof.State)
 	assert.Equal(t, genhighbay.TestRepairState("working"), incomplete.TestRepair.State)
 	_, incompleteAvailable := incomplete.TestRepair.Approval.AsAvailable()

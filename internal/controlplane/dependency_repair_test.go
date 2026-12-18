@@ -13,7 +13,6 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/testmodule"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -24,20 +23,18 @@ func TestDependencyUpdateRepairsTheSelectedDesign(t *testing.T) {
 	if testing.Short() {
 		t.Skip("evaluates and regenerates a real Goa design")
 	}
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
+
 	var repairRuns atomic.Int32
-	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+	daemon.setOnRun(func(container *checkGoCommand) (string, string, int) {
 		switch container.Args[0] {
 		case "mod", "list":
 			return "", "", 0
 		case "test":
-			if container.WorkDir != containerSource {
+			if container.Dir != container.source() {
 				repairRuns.Add(1)
-				source := findMount(t, container, containerSource).Source
-				module := filepath.Base(container.WorkDir)
-				file, err := os.Stat(filepath.Join(source, module, "gen/orders/service.go"))
+				file, err := os.Stat(filepath.Join(container.Dir, "gen/orders/service.go"))
 				if err != nil {
 					return err.Error(), "", 1
 				}
@@ -92,7 +89,7 @@ var _ = Service("orders", func() {
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	options := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
+		CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
 	}
 	cp := newControlPlane(t, options)
 

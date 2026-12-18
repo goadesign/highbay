@@ -19,7 +19,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goahttp "goa.design/goa/v3/http"
@@ -415,7 +414,6 @@ func TestCheckAdmissionIsOrderedWithClose(t *testing.T) {
 		CardsDir:     cardsDir,
 		WorkspaceDir: realTempDir(t),
 		Team:         testTeamBinding(),
-		Checker:      candidate.NewContainerRunner(),
 		CheckHelper:  testCheckHelper(t),
 		CheckTimeout: time.Minute,
 	})
@@ -440,7 +438,7 @@ func TestCheckAdmissionIsOrderedWithClose(t *testing.T) {
 	}
 	cp.work.finish(checkWork)
 	require.NoError(t, <-closed)
-	assert.NoDirExists(t, filepath.Join(cp.checkWorkDir, id, "src"), "recovery ran after the operation ended")
+	assert.DirExists(t, filepath.Join(cp.checkWorkDir, id, "src"), "Close must leave scratch it cannot attribute to a stopped command")
 
 	// Calls after Close are refused before any work.
 	ctx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
@@ -453,58 +451,37 @@ func TestCheckAdmissionIsOrderedWithClose(t *testing.T) {
 	assert.Len(t, entries, 1, "no new operation directory")
 }
 
-// TestCheckOperationsInUse checks a detached helper, an unconfirmed container,
-// and a damaged recovery record without contacting an engine.
+// TestCheckOperationsInUse protects a project with commands still using it.
 func TestCheckOperationsInUse(t *testing.T) {
-	t.Parallel()
 	cards := realTempDir(t)
-	id := strings.Repeat("a", 32)
-	dir := filepath.Join(cards, checkWorkFolder, id)
-	require.NoError(t, os.MkdirAll(dir, 0o700))
-
+	work := filepath.Join(cards, checkWorkFolder)
+	require.NoError(t, os.Mkdir(work, 0o700))
+	dir := filepath.Join(work, strings.Repeat("a", 32))
+	lock, err := lockNewOperationDir(dir)
+	require.NoError(t, err)
 	inUse, err := CheckOperationsInUse(cards)
 	require.NoError(t, err)
-	assert.False(t, inUse)
-	fd, err := syscall.Open(dir, openDirFlags, 0)
-	require.NoError(t, err)
-	require.NoError(t, syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB))
-	inUse, probeErr := CheckOperationsInUse(cards)
-	require.NoError(t, syscall.Flock(fd, syscall.LOCK_UN))
-	require.NoError(t, syscall.Close(fd))
-	require.NoError(t, probeErr)
-	assert.True(t, inUse, "a helper may hold the lock before writing its recovery record")
-
-	owner := checkOwner{
-		Version:    ownerVersion,
-		Docker:     "/fake/docker",
-		Host:       "unix:///fake/docker.sock",
-		Containers: []ownedContainer{{Name: "highbay-check-" + id + "-1", State: stateCreationAnswered}},
-	}
-	require.NoError(t, writeOwnerRecord(dir, owner))
+	assert.True(t, inUse)
+	active := filepath.Join(dir, activeCheckFile)
+	require.NoError(t, os.WriteFile(active, nil, 0o600))
+	require.NoError(t, lock.Close())
 	inUse, err = CheckOperationsInUse(cards)
 	require.NoError(t, err)
-	assert.True(t, inUse, "an exited helper may leave a container behind")
-	owner.Containers = []ownedContainer{}
-	require.NoError(t, writeOwnerRecord(dir, owner))
+	assert.True(t, inUse, "an abruptly stopped supervisor can leave a running command")
+	require.NoError(t, os.Remove(active))
 	inUse, err = CheckOperationsInUse(cards)
 	require.NoError(t, err)
 	assert.False(t, inUse)
-
-	path := filepath.Join(dir, ownerFile)
-	require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
-	_, err = CheckOperationsInUse(cards)
-	assert.ErrorContains(t, err, "kept the operation directory")
-	assert.FileExists(t, path)
 }
 
 // TestCheckFinishPreservesFailureCauses verifies that output recovery leaves
-// named error flags, joined capture and container failures, and timeout causes
+// named error flags, joined capture and process failures, and timeout causes
 // available to callers without changing scratch retention.
 func TestCheckFinishPreservesFailureCauses(t *testing.T) {
 	t.Parallel()
 	for _, named := range []bool{false, true} {
-		for _, keepContainer := range []bool{false, true} {
-			t.Run(fmt.Sprintf("named=%t/keep_container=%t", named, keepContainer), func(t *testing.T) {
+		for _, keepScratch := range []bool{false, true} {
+			t.Run(fmt.Sprintf("named=%t/keep_scratch=%t", named, keepScratch), func(t *testing.T) {
 				dir := realTempDir(t)
 				require.NoError(t, os.Mkdir(filepath.Join(dir, "src"), 0o700))
 				out, err := newCapWriter(filepath.Join(dir, outputFile))
@@ -523,10 +500,9 @@ func TestCheckFinishPreservesFailureCauses(t *testing.T) {
 					id: strings.Repeat("ab", 16), dir: dir, out: out,
 					grantFD: -1, workspaceFD: -1,
 				}
-				var cleanupErr *candidate.CleanupError
-				if keepContainer {
-					cleanupErr = &candidate.CleanupError{Name: "highbay-check-" + op.id + "-0", Err: errors.New("removal failed")}
-					op.owner.Containers = []ownedContainer{{Name: cleanupErr.Name, State: stateCreationAnswered}}
+				cleanupErr := errors.New("could not stop the Go command group")
+				if keepScratch {
+					op.keepScratch = true
 					cause = errors.Join(cause, cleanupErr)
 				}
 				err = op.finish(cause)
@@ -546,11 +522,8 @@ func TestCheckFinishPreservesFailureCauses(t *testing.T) {
 					assert.Equal(t, original.Fault, serviceErr.Fault)
 					assert.Equal(t, err.Error(), serviceErr.Message)
 				}
-				if keepContainer {
-					var got *candidate.CleanupError
-					require.ErrorAs(t, err, &got)
-					assert.Same(t, cleanupErr, got)
-					assert.Contains(t, err.Error(), "removal failed")
+				if keepScratch {
+					assert.ErrorIs(t, err, cleanupErr)
 					assert.DirExists(t, filepath.Join(dir, "src"))
 				} else {
 					assert.NoDirExists(t, filepath.Join(dir, "src"))
@@ -567,7 +540,7 @@ func TestReadCheckOutputBudgetsTheTextTheCallerReceives(t *testing.T) {
 	// multi-byte characters and ASCII, read through the generated HTTP
 	// client so the budget is checked after transport.
 	raw := append(bytes.Repeat([]byte{0xff}, maxCheckMessageBytes), []byte(strings.Repeat("é", 5000)+"ok")...)
-	cp := newControlPlane(t, Options{Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute})
+	cp := newControlPlane(t, Options{CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute})
 	id := strings.Repeat("ab", 16)
 	writeTree(t, filepath.Join(cp.checkWorkDir, id), map[string]string{
 		outputFile:     string(raw),
@@ -657,71 +630,6 @@ func TestReadCheckOutputIgnoresRemovedMetaField(t *testing.T) {
 	assert.EqualValues(t, 1, page.CapturedBytes)
 }
 
-func TestRecoverCheckOperationsKeepsScratchItCannotAttribute(t *testing.T) {
-	t.Parallel()
-	id := strings.Repeat("ef", 16)
-	cases := []struct {
-		name      string
-		owner     string
-		wantKept  bool
-		wantError string
-	}{
-		{name: "null", owner: `null`, wantKept: true, wantError: "not a JSON object"},
-		{name: "removed field ignored", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[],"extra":1}`},
-		{name: "trailing data", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[]} {}`, wantKept: true, wantError: "trailing data"},
-		{name: "missing containers", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock"}`, wantKept: true, wantError: "containers is required"},
-		{name: "relative docker", owner: `{"version":2,"docker":"docker","host":"unix:///var/run/docker.sock","containers":[]}`, wantKept: true, wantError: "not an absolute path"},
-		{name: "remote engine", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"tcp://build.example:2376","containers":[]}`, wantKept: true, wantError: "not a local engine endpoint"},
-		{name: "foreign container", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[{"name":"production-db","state":"creation_answered"}]}`, wantKept: true, wantError: "does not belong to operation"},
-		{name: "completed operation", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[]}`},
-		{name: "names only", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":["highbay-check-efefefefefefefefefefefefefefefef-0"]}`, wantKept: true, wantError: "cannot unmarshal"},
-		{name: "an unknown state", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[{"name":"highbay-check-efefefefefefefefefefefefefefefef-0","state":"running"}]}`, wantKept: true, wantError: `state "running"`},
-		{name: "a name listed twice", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[{"name":"highbay-check-efefefefefefefefefefefefefefefef-0","state":"creation_answered"},{"name":"highbay-check-efefefefefefefefefefefefefefefef-0","state":"creation_answered"}]}`, wantKept: true, wantError: "listed twice"},
-		{name: "unknown version", owner: `{"version":3,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[]}`, wantKept: true, wantError: "version 3 is not supported"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			workDir := realTempDir(t)
-			writeTree(t, filepath.Join(workDir, id), map[string]string{
-				"src/go.mod": "module example.com/shop\n",
-				ownerFile:    tc.owner,
-				outputFile:   "out\n",
-			})
-			// A zero runner has no command: any engine action would panic,
-			// so passing proves recovery took none.
-			c := &ControlPlane{checker: &candidate.ContainerRunner{}, checkWorkDir: workDir}
-			err := c.recoverCheckOperations()
-			if tc.wantError != "" {
-				require.Error(t, err)
-				assert.Contains(t, err.Error(), tc.wantError)
-				assert.Contains(t, err.Error(), "kept the operation directory")
-			} else {
-				require.NoError(t, err)
-			}
-			if tc.wantKept {
-				assert.FileExists(t, filepath.Join(workDir, id, "src", "go.mod"))
-			} else {
-				assert.NoDirExists(t, filepath.Join(workDir, id, "src"))
-			}
-			assert.FileExists(t, filepath.Join(workDir, id, outputFile))
-		})
-	}
-}
-
-// TestDecodeCheckOwnerIgnoresRemovedFields proves an owner record carrying
-// fields a later build removed — at the top level and inside a container
-// entry — still decodes: owner.json is written only by the control plane.
-// Restoring DisallowUnknownFields in decodeObject or decodeArray makes
-// this fail.
-func TestDecodeCheckOwnerIgnoresRemovedFields(t *testing.T) {
-	t.Parallel()
-	id := strings.Repeat("ef", 16)
-	owner, err := decodeCheckOwner([]byte(`{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","extra":1,"containers":[{"name":"highbay-check-efefefefefefefefefefefefefefefef-0","state":"creation_answered","pid":7}]}`), id)
-	require.NoError(t, err)
-	require.Len(t, owner.Containers, 1)
-	assert.Equal(t, stateCreationAnswered, owner.Containers[0].State)
-}
-
 // TestPublishManifestRefusesALinkedGoModInTheCopy verifies that
 // update_dependencies refuses to publish a go.mod that is a symlink and
 // leaves both the live link and its target unchanged.
@@ -759,23 +667,6 @@ func runGitForTest(t *testing.T, dir string, args ...string) {
 	require.NoError(t, err, string(out))
 }
 
-func TestRecoverCheckOperationsRemovesScratchOfOperationsWithoutContainers(t *testing.T) {
-	t.Parallel()
-	// The server stopped after copying but before saving owner.json, so no
-	// container was ever created: the scratch goes, the output stays.
-	workDir := realTempDir(t)
-	id := strings.Repeat("ef", 16)
-	writeTree(t, filepath.Join(workDir, id), map[string]string{
-		"src/go.mod":   "module example.com/shop\n",
-		outputFile:     "copied\n",
-		outputMetaFile: `{"captured":7,"dropped":0}`,
-	})
-	writeTree(t, workDir, map[string]string{"not-an-operation/keep.txt": "x"})
-	c := &ControlPlane{checker: &candidate.ContainerRunner{}, checkWorkDir: workDir}
-	require.NoError(t, c.recoverCheckOperations())
-	assert.ElementsMatch(t, []string{id + "/" + outputFile, id + "/" + outputMetaFile, "not-an-operation/keep.txt"}, copiedFiles(t, workDir))
-}
-
 func TestNewRejectsANonPositiveCheckTimeout(t *testing.T) {
 	t.Parallel()
 	for _, timeout := range []time.Duration{0, -time.Second} {
@@ -783,8 +674,8 @@ func TestNewRejectsANonPositiveCheckTimeout(t *testing.T) {
 			CardsDir:     filepath.Join(realTempDir(t), "cards"),
 			WorkspaceDir: realTempDir(t),
 			Team:         testTeamBinding(),
-			Checker:      candidate.NewContainerRunner(),
-			CheckTimeout: timeout,
+
+			CheckHelper: testCheckHelper(t), CheckTimeout: timeout,
 		})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "check timeout must be positive")
@@ -864,25 +755,10 @@ func TestPublishManifestsStopsBeforeEachFileOnceCanceled(t *testing.T) {
 	}
 }
 
-// TestNewRequiresACheckHelperWithAChecker checks that a control plane that
-// runs checks cannot be built without the launcher of its check helper.
-func TestNewRequiresACheckHelperWithAChecker(t *testing.T) {
-	t.Parallel()
-	_, err := newControlPlaneFixture(Options{
-		CardsDir:     filepath.Join(realTempDir(t), "cards"),
-		WorkspaceDir: realTempDir(t),
-		Team:         testTeamBinding(),
-		Checker:      candidate.NewContainerRunner(),
-		CheckTimeout: time.Minute,
-	})
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "check operations need Options.CheckHelper")
-}
-
-// TestNewNeedsNoCheckHelperWithoutAChecker checks that a control plane that
+// TestEmbeddedServerWithoutCheckHelperRefusesChecks checks that a control plane that
 // does not run checks starts without a check helper, and that its check
 // tools then report not_implemented.
-func TestNewNeedsNoCheckHelperWithoutAChecker(t *testing.T) {
+func TestEmbeddedServerWithoutCheckHelperRefusesChecks(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, Options{CardsDir: filepath.Join(realTempDir(t), "cards")})
 	ctx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})

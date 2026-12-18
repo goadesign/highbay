@@ -18,32 +18,27 @@ import (
 // TestStudioDependencyTargetCarriesIntoAgreedDesign checks that tidying a
 // runtime dependency creates a target and a later design carries its manifests.
 func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
+
 	const requirement = "golang.org/x/time v0.16.0"
 	const checksums = "golang.org/x/time v0.16.0 h1:vMb6ptszcQMkcwiRTAuNNU50gom6++Q/6gY2hDM6VDE=\n" +
 		"golang.org/x/time v0.16.0/go.mod h1:rVKOqvZeKvrDKTQiAHJ7wmwP0RzleSphoEA9RcdLA0s=\n"
-	daemon.onStart = func(container *recordedContainer) (string, string, int) {
+	daemon.onRun = func(container *checkGoCommand) (string, string, int) {
 		if len(container.Args) < 2 || container.Args[0] != "list" || container.Args[1] != "-mod=mod" {
 			return "", "", 0
 		}
-		for _, mount := range container.Mounts {
-			if mount.ReadOnly || mount.Target == containerModCache || mount.Target == containerWork {
-				continue
+		for name, extra := range map[string]string{
+			"go.mod": "\nrequire " + requirement + "\n", "go.sum": checksums,
+		} {
+			file := filepath.Join(container.Dir, name)
+			before, err := os.ReadFile(file)
+			if err != nil && (name != "go.sum" || !errors.Is(err, os.ErrNotExist)) {
+				return "", err.Error(), 1
 			}
-			for name, extra := range map[string]string{
-				"go.mod": "\nrequire " + requirement + "\n", "go.sum": checksums,
-			} {
-				file := filepath.Join(mount.Source, name)
-				before, err := os.ReadFile(file)
-				if err != nil && (name != "go.sum" || !errors.Is(err, os.ErrNotExist)) {
+			if !strings.Contains(string(before), strings.TrimSpace(extra)) {
+				if err := os.WriteFile(file, append(before, []byte(extra)...), 0o600); err != nil {
 					return "", err.Error(), 1
-				}
-				if !strings.Contains(string(before), strings.TrimSpace(extra)) {
-					if err := os.WriteFile(file, append(before, []byte(extra)...), 0o600); err != nil {
-						return "", err.Error(), 1
-					}
 				}
 			}
 		}

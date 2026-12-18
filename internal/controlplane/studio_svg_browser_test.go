@@ -20,7 +20,7 @@ import (
 // layout and the evaluated flow's sequence.
 func TestExportAgreedDesignViewUsesSavedDesign(t *testing.T) {
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
-		opts.Checker, opts.CheckHelper = nil, nil
+		opts.CheckHelper = nil
 	})
 	const spatial = "containers"
 	const layout = `{"containers":{

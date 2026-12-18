@@ -648,7 +648,7 @@ func (c *Client) GenerateCode(ctx context.Context, p *GenerateCodePayload) (res 
 //   - "conflict" (type *goa.ServiceError): All Studio service slices assigned to this Builder slot are already verified at the current base_generation; wait for sibling slices and tests to finish before calling verify_change.
 //   - "unprocessable" (type *goa.ServiceError): The working folder contains no Go module.
 //   - "not_implemented" (type *goa.ServiceError): This control plane has no check runner configured.
-//   - "unavailable" (type *goa.ServiceError): No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.
+//   - "unavailable" (type *goa.ServiceError): The Go toolchain is unavailable or the project server is stopping.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) CheckProject(ctx context.Context) (res *CheckProjectResult, err error) {
@@ -671,7 +671,7 @@ func (c *Client) CheckProject(ctx context.Context) (res *CheckProjectResult, err
 //   - "conflict" (type *goa.ServiceError): All Studio service slices assigned to this Builder slot are already verified, or the open build or shared Studio base changed while resolving dependencies; read the current assignment before retrying.
 //   - "unprocessable" (type *goa.ServiceError): The working folder contains no Go module.
 //   - "not_implemented" (type *goa.ServiceError): This control plane has no check runner configured.
-//   - "unavailable" (type *goa.ServiceError): No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.
+//   - "unavailable" (type *goa.ServiceError): The Go toolchain is unavailable or the project server is stopping.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) UpdateDependencies(ctx context.Context) (res *UpdateDependenciesResult, err error) {

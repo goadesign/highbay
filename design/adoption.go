@@ -328,7 +328,7 @@ var BriefNextActionOutcome = Type("BriefNextActionOutcome", func() {
 // adoptionMethods declares the project owner's Discover operations.
 func adoptionMethods() {
 	Method("run_baseline_check", func() {
-		Description("Start or rejoin a baseline check for the selected module and observed commit. The server runs tests in Docker and reads any committed service inventory without evaluating the design. Read the workspace for progress and the outcome, even after disconnecting.")
+		Description("Start or rejoin a baseline check for the selected module and observed commit. The server runs the committed module’s Go tests and reads any committed service inventory without evaluating the design. Read the workspace for progress and the outcome, even after disconnecting.")
 		Payload(func() {
 			Attribute("commit", RepositoryCommit, "Current commit returned by get_workspace.")
 			Required("commit")

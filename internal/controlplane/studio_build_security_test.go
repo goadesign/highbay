@@ -36,12 +36,12 @@ import (
 )
 
 // TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate verifies:
-//  1. A commit added while check_project runs inside the container is NEVER
+//  1. A commit added while check_project runs against the private source is NEVER
 //     sealed with the earlier pre-check pass.
 //  2. A dirty caller running update_dependencies stays on prevGen with
 //     PendingBaseGen set until it commits and re-runs check_project.
 func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
-	installFakeDocker(t)
+
 	var (
 		mu             sync.Mutex
 		pauseCheckOnce bool
@@ -49,8 +49,8 @@ func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
 		releaseCheck   = make(chan struct{})
 		mutateGoMod    func(srcDir string)
 	)
-	daemon := newFakeDockerDaemon(t)
-	daemon.onStart = func(c *recordedContainer) (string, string, int) {
+	daemon := newFakeCheckGo(t)
+	daemon.onRun = func(c *checkGoCommand) (string, string, int) {
 		mu.Lock()
 		pause := pauseCheckOnce && len(c.Args) >= 1 && c.Args[0] == "test"
 		if pause {
@@ -63,15 +63,10 @@ func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
 			<-releaseCheck
 		}
 		if len(c.Args) >= 2 && c.Args[0] == "list" && c.Args[1] == "-mod=mod" && mut != nil {
-			for _, m := range c.Mounts {
-				if !m.ReadOnly && m.Target != containerModCache {
-					mut(m.Source)
-				}
-			}
+			mut(c.Dir)
 		}
 		return "", "", 0
 	}
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
 
 	repo, _, cp := newStudioBuildHarness(t)
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
@@ -92,7 +87,7 @@ func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
 	require.Equal(t, "alpha", *assign.ServiceKey)
 
 	// 1. Check-to-seal TOCTOU: commit impl_before.go, start CheckProject, pause
-	// inside container, commit impl_after.go mid-check -> must NOT seal!
+	// in the private source, commit impl_after.go mid-check -> must NOT seal!
 	commitSliceWork(t, assign.WorkingFolder, "alpha", "before")
 	mu.Lock()
 	pauseCheckOnce = true
@@ -326,7 +321,7 @@ func waitForStudioGitMarker(ctx context.Context, marker string) error {
 //     populated, preserves its prior commits on the slice branch, and invalidates
 //     superseded g0 verification plans in verificationInputsCurrent.
 func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
-	installFakeDocker(t)
+
 	const platform = "example.com/studiobuild/platform"
 	const platformDir = "services/s1/platform"
 	var (
@@ -334,25 +329,20 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 		failS1Test  bool
 		mutateGoMod func(srcDir string)
 	)
-	daemon := newFakeDockerDaemon(t)
-	daemon.onStart = func(c *recordedContainer) (string, string, int) {
+	daemon := newFakeCheckGo(t)
+	daemon.onRun = func(c *checkGoCommand) (string, string, int) {
 		mu.Lock()
 		failS1 := failS1Test
 		mut := mutateGoMod
 		mu.Unlock()
 		if len(c.Args) >= 2 && c.Args[0] == "list" && c.Args[1] == "-mod=mod" && mut != nil {
-			for _, m := range c.Mounts {
-				if !m.ReadOnly && m.Target != containerModCache {
-					mut(m.Source)
-				}
-			}
+			mut(c.Dir)
 		}
 		if failS1 && len(c.Args) >= 2 && c.Args[0] == "test" && slices.Contains(c.Args[1:], platform) {
 			return "", "FAIL " + platform + ": broken under g1\n", 1
 		}
 		return "", "", 0
 	}
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
 
 	repo, _, cp := newStudioBuildHarness(t)
 
@@ -467,7 +457,7 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 		},
 	}), "unassembled Studio build must not mark verification inputs current")
 
-	// Trigger g0 -> g1 via slot 3 while s1's containerized recheck FAILS!
+	// Trigger g0 -> g1 via slot 3 while s1's Go recheck FAILS!
 	mu.Lock()
 	failS1Test = true
 	mutateGoMod = func(srcDir string) {
@@ -606,9 +596,8 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 //     without modifying the stale mock or sealing the slice; and
 //   - regenerating via generate_code causes check_project to pass and seal.
 func TestStudioSliceGenerateCodeRefreshesExternalMocksOnly(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
 
 	repo, _, cp := newStudioBuildHarness(t)
 	const platform = "example.com/studiobuild/platform"
@@ -715,20 +704,16 @@ var _ = Design("Studio Build System", "Minimal 2-service Studio build design wit
 	assert.Contains(t, importResult.Message, "from another service")
 	require.NoError(t, os.Remove(ilegalImport))
 
-	// The fake container forwards this one selected package test to the real
+	// The fixture forwards this one selected package test to the real
 	// Go command in the exact copied source tree. Its failure reaches the slice.
 	brokenTest := filepath.Join(assign.WorkingFolder, platformDir, "platform_test.go")
 	require.NoError(t, os.WriteFile(brokenTest, []byte("package platform\nimport \"testing\"\nfunc TestPlatform(t *testing.T) { t.Fatal(\"changed platform test failed\") }\n"), 0o600))
-	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+	daemon.setOnRun(func(container *checkGoCommand) (string, string, int) {
 		if len(container.Args) == 0 || container.Args[0] != "test" || !slices.Contains(container.Args, platform) {
 			return "", "", 0
 		}
-		workRel, err := filepath.Rel(container.Mounts[0].Target, container.WorkDir)
-		if err != nil {
-			return "", err.Error(), 1
-		}
 		cmd := exec.CommandContext(t.Context(), "go", "test", "-count=1", platform)
-		cmd.Dir = filepath.Join(container.Mounts[0].Source, workRel)
+		cmd.Dir = container.Dir
 		cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=readonly", "GOPROXY=off")
 		output, err := cmd.CombinedOutput()
 		if err != nil {
@@ -737,7 +722,7 @@ var _ = Design("Studio Build System", "Minimal 2-service Studio build design wit
 		return string(output), "", 0
 	})
 	testCheck, err := cp.CheckProject(builderCtx)
-	daemon.setOnStart(nil)
+	daemon.setOnRun(nil)
 	require.NoError(t, err)
 	testResult := requireCheckCompleted(t, testCheck)
 	assert.False(t, testResult.Passed)
@@ -914,21 +899,21 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	productionBuildGit(t, assign.WorkingFolder, "rm", "services/alpha/cross_service_leak.go")
 	productionBuildGit(t, assign.WorkingFolder, "commit", "-m", "Remove cross-service import leak")
 
-	// 5c. Working-tree security preflight runs BEFORE any download/test container:
+	// 5c. Working-tree security preflight runs BEFORE any Go command:
 	// tampered go.mod, deleted go.mod (even while eval/go.mod exists), and
-	// symlinks outside services/ are all refused with zero new containers and
+	// symlinks outside services/ are all refused before starting Go and
 	// zero host file content leakage.
-	containerCount := func() int {
+	commandCount := func() int {
 		daemon.mu.Lock()
 		defer daemon.mu.Unlock()
-		return len(daemon.containers)
+		return len(daemon.commands)
 	}
-	beforePreflight := containerCount()
+	beforePreflight := commandCount()
 	require.NoError(t, os.WriteFile(sliceGoModPath, append(sliceGoModBefore, []byte("\nreplace example.com/probe => /etc\n")...), 0o600))
 	tamperedModChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
 	assert.False(t, requireCheckCompleted(t, tamperedModChk).Passed)
-	assert.Equal(t, beforePreflight, containerCount(), "tampered working-tree go.mod must fail preflight before running any container")
+	assert.Equal(t, beforePreflight, commandCount(), "tampered working-tree go.mod must fail preflight before starting Go")
 	assert.Empty(t, mustOpenBuildFile(t, cp).CopyReviews, "an out-of-scope path on the assigned branch remains a failed check")
 	require.NoError(t, os.WriteFile(sliceGoModPath, sliceGoModBefore, 0o600))
 
@@ -936,7 +921,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	deletedModChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
 	assert.False(t, requireCheckCompleted(t, deletedModChk).Passed)
-	assert.Equal(t, beforePreflight, containerCount(), "deleted working-tree go.mod must fail preflight without running eval/ containers")
+	assert.Equal(t, beforePreflight, commandCount(), "deleted working-tree go.mod must fail preflight without running Go in eval/")
 	require.NoError(t, os.WriteFile(sliceGoModPath, sliceGoModBefore, 0o600))
 
 	outsideSecret := filepath.Join(t.TempDir(), "host_secret.txt")
@@ -948,13 +933,13 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, err)
 	symlinkDone := requireCheckCompleted(t, symlinkChk)
 	assert.False(t, symlinkDone.Passed)
-	assert.Equal(t, beforePreflight, containerCount(), "symlink outside services/ must fail preflight before any container or host loader")
+	assert.Equal(t, beforePreflight, commandCount(), "symlink outside services/ must fail preflight before running any Go command or package loader")
 	assert.NotContains(t, symlinkDone.Message, "UNIQUE_HOST_SECRET_DO_NOT_LEAK")
 	require.NoError(t, os.RemoveAll(docsLeakDir))
 
 	// Nested go.mod under services/alpha/sub/ and uncommitted go.work must both
-	// fail preflight with zero new containers; tampered eval/go.mod must never
-	// launch containers for eval/ and must still fail slice ownership.
+	// fail preflight before starting Go; tampered eval/go.mod must never
+	// run Go in eval/ and must still fail slice ownership.
 	nestedDir := filepath.Join(assign.WorkingFolder, "services", "alpha", "sub")
 	require.NoError(t, os.MkdirAll(nestedDir, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(nestedDir, "go.mod"), []byte("module example.com/rogue\n\ngo 1.24\n"), 0o600))
@@ -966,7 +951,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	nestedOut, err := cp.ReadCheckOutput(builderCtx, &genhighbay.ReadCheckOutputPayload{OpID: new(nestedModChk.OpID)})
 	require.NoError(t, err)
 	assert.Contains(t, nestedOut.Text, "nested Go modules are not allowed")
-	assert.Equal(t, beforePreflight, containerCount(), "nested go.mod under services/ must fail preflight with zero containers")
+	assert.Equal(t, beforePreflight, commandCount(), "nested go.mod under services/ must fail preflight before starting Go")
 	assert.False(t, testwriter.IsSliceWritablePath(importguard.HighbayServiceLocation("alpha"), "services/alpha/sub/go.mod", nil))
 	assert.False(t, testwriter.IsSliceWritablePath(importguard.HighbayServiceLocation("alpha"), "services/alpha/go.work", nil))
 	require.NoError(t, os.RemoveAll(nestedDir))
@@ -983,47 +968,27 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	goWorkOut, err := cp.ReadCheckOutput(builderCtx, &genhighbay.ReadCheckOutputPayload{OpID: new(goWorkChk.OpID)})
 	require.NoError(t, err)
 	assert.Contains(t, goWorkOut.Text, "Go workspace files are not allowed")
-	assert.Equal(t, beforePreflight, containerCount(), "working-tree go.work must fail preflight with zero containers")
+	assert.Equal(t, beforePreflight, commandCount(), "working-tree go.work must fail preflight before starting Go")
 	require.NoError(t, os.Remove(goWorkPath))
 
 	evalGoModPath := filepath.Join(assign.WorkingFolder, "eval", "go.mod")
 	evalGoModBefore, err := os.ReadFile(evalGoModPath)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(evalGoModPath, []byte("module example.com/tampered-eval\n\ngo 1.24\n"), 0o600))
-	beforeEvalTamper := containerCount()
+	beforeEvalTamper := commandCount()
 	tamperedEvalChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
 	assert.False(t, requireCheckCompleted(t, tamperedEvalChk).Passed)
 	daemon.mu.Lock()
-	for _, c := range daemon.containers[beforeEvalTamper:] {
-		assert.NotContains(t, c.WorkDir, "/eval", "Studio slice check must never execute containers inside eval/")
-		assert.Contains(t, c.Env, "GOWORK=off", "Studio slice containers must enforce GOWORK=off")
+	for _, c := range daemon.commands[beforeEvalTamper:] {
+		assert.NotContains(t, c.Dir, "/eval", "Studio slice check must never execute Go commands inside eval/")
+		assert.Contains(t, c.Env, "GOWORK=off", "Studio slice commands must enforce GOWORK=off")
 	}
 	daemon.mu.Unlock()
 	require.NoError(t, os.WriteFile(evalGoModPath, evalGoModBefore, 0o600))
 
-	// Unit proof of studioImportGuardEnv (populated vs unpopulated cache) and
-	// scrubCheckGuardText (including symlink-resolved paths).
-	t.Run("studioImportGuardEnv_and_scrub", func(t *testing.T) {
-		populatedCache := t.TempDir()
-		require.NoError(t, os.MkdirAll(filepath.Join(populatedCache, "cache", "download"), 0o700))
-		guardCacheDir := t.TempDir()
-		t.Setenv("GOOS", "darwin")
-		t.Setenv("GOARCH", "wasm")
-		t.Setenv("GO111MODULE", "off")
-		t.Setenv("GOEXPERIMENT", "rangefunc")
-		popEnv := studioImportGuardEnv(populatedCache, guardCacheDir)
-		assert.Contains(t, popEnv, "GOOS=linux")
-		assert.Contains(t, popEnv, "GO111MODULE=on")
-		assert.Contains(t, popEnv, "GOEXPERIMENT=")
-		assert.Contains(t, popEnv, "GOENV=off")
-		assert.Contains(t, popEnv, "GOMODCACHE="+populatedCache)
-		assert.NotContains(t, popEnv, "GOARCH=wasm")
-		unpopEnv := studioImportGuardEnv(t.TempDir(), guardCacheDir)
-		assert.Contains(t, unpopEnv, "GOOS=linux")
-		assert.Contains(t, unpopEnv, "GO111MODULE=on")
-		assert.Contains(t, unpopEnv, "GOEXPERIMENT=")
-		assert.NotContains(t, unpopEnv, "GOENV=off")
+	// Diagnostics use source-relative names even when the scratch path is a link.
+	t.Run("relative_import_diagnostics", func(t *testing.T) {
 		realScratch := realTempDir(t)
 		linkScratch := filepath.Join(t.TempDir(), "link-mod")
 		require.NoError(t, os.Symlink(realScratch, linkScratch))
