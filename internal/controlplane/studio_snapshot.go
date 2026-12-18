@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/scanner"
 	"maps"
 	"slices"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designeval/designdoc"
+	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
@@ -288,10 +290,9 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 
 	authored, err := committedDesignAt(ctx, wsDir, repo, prefix, commit)
 	if err != nil {
-		diagMsg := err.Error()
 		res := buildStudioSnapshotFromEval(
 			"repository_head", nil, storyRefreshStateFailed, false,
-			[]*genhighbay.StudioDesignDiagnostic{{Code: "compile_error", Message: diagMsg}},
+			[]*genhighbay.StudioDesignDiagnostic{committedStudioDiagnostic(err)},
 			layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, nil, nil,
 		)
 		res.HeadCommit = &commit
@@ -338,15 +339,13 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 				refreshState = sysEval.Outcome
 			} else {
 				sysEval = nil
-				floorBlock = dependencyFloorBlock(designeval.ModuleFloorBlocks(err))
-			}
-			if err != nil {
 				refreshState = storyRefreshStateFailed
+				floorBlock = dependencyFloorBlock(designeval.ModuleFloorBlocks(err))
 				if floorBlock == nil {
-					extraDiags = []*genhighbay.StudioDesignDiagnostic{{
-						Code:    "compile_error",
-						Message: designeval.GenerationDiagnostic(err),
-					}}
+					action, remedy, _ := designeval.EvaluationDiagnostic(err)
+					extraDiags = []*genhighbay.StudioDesignDiagnostic{
+						studioFailedDesignAction("System design evaluation failed", action, remedy),
+					}
 				}
 			}
 		}
@@ -370,6 +369,32 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	// documentation requirements for untouched services stay out of this view.
 	res.Diagnostics = studioPersonDiagnostics(res.Diagnostics, map[string]bool{}, unfinishedFlowKeysOf(sysEval))
 	return res, nil
+}
+
+// committedStudioDiagnostic reports whether Current design could read its
+// committed files. A parser rejection carries the file and any known line.
+func committedStudioDiagnostic(err error) *genhighbay.StudioDesignDiagnostic {
+	diagnostic := studioFailedDesignAction("System design check failed", "reading the committed design", "")
+	var source *committedDesignCanonicalError
+	if !errors.As(err, &source) {
+		if errors.Is(err, errCommittedDesignNotRegular) {
+			diagnostic.Message = "A committed design file is a symbolic link or submodule. Replace it with a regular file and commit the change, then check the design again."
+		}
+		return diagnostic
+	}
+	diagnostic.File = &source.file
+	var syntax scanner.ErrorList
+	switch {
+	case errors.As(err, &syntax) && len(syntax) > 0:
+		diagnostic.Code = "compile_error"
+		if line := syntax[0].Pos.Line; line > 0 {
+			diagnostic.Line = &line
+		}
+		diagnostic.Message = "The committed Go design file has a syntax error. Correct the file and commit the change, then check the design again."
+	case errors.Is(err, designversion.ErrInvalidGeneratedMarkdown):
+		diagnostic.Message = "The committed design document has invalid generated Markdown markers. Correct the markers and commit the change, then check the design again."
+	}
+	return diagnostic
 }
 
 // studioChangeCardSnapshot builds the 4-layer StudioSnapshot for an owned
@@ -612,10 +637,7 @@ func (c *ControlPlane) storyOpStateAt(
 	if op == nil {
 		return "", nil
 	}
-	if op.state != storyRefreshStateFailed || op.diagnostic == "" {
-		return op.state, nil
-	}
-	return op.state, &genhighbay.StudioDesignDiagnostic{Code: "compile_error", Message: op.diagnostic}
+	return op.state, op.diagnostic
 }
 
 // ownedStudioCard reads a Change Card for both the snapshot and source index.

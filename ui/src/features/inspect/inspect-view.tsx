@@ -1,7 +1,7 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
 import {
-  architectureViews, compileFailureRow, designChangePosition, designCheckFactRows, designCheckLeadLine, designChecked, designPath,
+  architectureViews, evaluationFailureRow, designChangePosition, designCheckFactRows, designCheckLeadLine, designChecked, designPath,
   diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent, type DesignCheckRow,
 } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
@@ -109,9 +109,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
   // why the design could not be evaluated; the generic failure texts stay
   // hidden so the same cause is never explained twice.
   const explainedByUpdate = snapshot.dependency_floor_block !== undefined;
-  // compileRow is the failed-evaluation card's compile fact, present when
-  // a compile_error diagnostic carries the compile location.
-  const compileRow = compileFailureRow(snapshot.diagnostics, snapshot);
+  const failureRow = evaluationFailureRow(snapshot.diagnostics, snapshot);
   const evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts";
   const hasSourceFiles = tabHasContent(snapshot, "source");
   const hasDesignDocs = tabHasContent(snapshot, "document");
@@ -173,8 +171,8 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
         <section className="inspect-status surface-card" role="status" aria-label="Design checks">
           <h2>Design checks</h2>
           {explainedByUpdate ? null : <p>This design could not be evaluated.</p>}
-          {compileRow === null ? null : (
-            <ul><li>{checkRow(compileRow)}</li></ul>
+          {failureRow === null ? null : (
+            <ul><li>{checkRow(failureRow)}</li></ul>
           )}
           {hasSourceFiles || hasDesignDocs ? (
             <div className="workspace-actions">

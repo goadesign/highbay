@@ -4,7 +4,6 @@ package importguard
 
 import (
 	"errors"
-	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -19,6 +18,16 @@ import (
 )
 
 type (
+	// SharedContractSourceError identifies a checked package entry that prevents
+	// import inspection. Its message contains only a relative path and a fixed
+	// reason, so a caller can display it without parser or filesystem output.
+	SharedContractSourceError struct {
+		// path names the entry relative to the checked module.
+		path string
+		// reason describes the source condition that prevents inspection.
+		reason string
+	}
+
 	// contractSource lists direct children without following links and opens
 	// regular files. A missing path wraps fs.ErrNotExist.
 	contractSource interface {
@@ -30,6 +39,11 @@ type (
 	// localContracts reads service checks' packages under the held module root.
 	localContracts struct{ root *os.Root }
 )
+
+// Error explains which checked entry must be repaired and why.
+func (e *SharedContractSourceError) Error() string {
+	return e.path + " " + e.reason
+}
 
 // FileMode reports an entry's own type without following a link.
 func (s localContracts) FileMode(name string) (fs.FileMode, error) {
@@ -92,14 +106,14 @@ func (m moduleImports) inspectContract(rel string) (bool, error) {
 				return false, err
 			}
 			if mode&fs.ModeSymlink != 0 {
-				return false, fmt.Errorf("%s is a symbolic link", dir)
+				return false, &SharedContractSourceError{path: dir, reason: "is a symbolic link"}
 			}
 			if !mode.IsDir() {
 				return false, nil
 			}
 			if mode, err := m.source.FileMode(path.Join(dir, "go.mod")); err == nil {
 				if !mode.IsRegular() {
-					return false, fmt.Errorf("%s/go.mod must be a regular file", dir)
+					return false, &SharedContractSourceError{path: path.Join(dir, "go.mod"), reason: "must be a regular file"}
 				}
 				return false, nil
 			} else if !errors.Is(err, fs.ErrNotExist) {
@@ -121,7 +135,7 @@ func (m moduleImports) inspectContract(rel string) (bool, error) {
 		}
 		source := path.Join(dir, name)
 		if !entry.Type.IsRegular() {
-			return false, fmt.Errorf("%s must be a regular file", source)
+			return false, &SharedContractSourceError{path: source, reason: "must be a regular file"}
 		}
 		if !strings.HasSuffix(name, ".go") {
 			eligible = false
@@ -137,7 +151,7 @@ func (m moduleImports) inspectContract(rel string) (bool, error) {
 		}
 		file, err := parser.ParseFile(token.NewFileSet(), source, data, parser.SkipObjectResolution)
 		if err != nil {
-			return false, fmt.Errorf("%s contains invalid Go syntax", source)
+			return false, &SharedContractSourceError{path: source, reason: "contains invalid Go syntax"}
 		}
 		if file.Name.Name == "main" || pkg != "" && pkg != file.Name.Name {
 			eligible = false

@@ -30015,7 +30015,7 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Plain-English explanation and fix guidance.",
+		Description: "Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements")},
@@ -31006,7 +31006,7 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Plain-English explanation and fix guidance.",
+		Description: "Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("model_json")},
@@ -45524,7 +45524,7 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Plain-English explanation and fix guidance.",
+		Description: "Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements")},
@@ -78890,7 +78890,7 @@ func validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue(path str
 		case "message":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Plain-English explanation and fix guidance.",
+				typed[key], "Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.",
 			); err != nil {
 				return err
 			}

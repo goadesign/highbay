@@ -113,6 +113,8 @@ export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, snapsh
     }
     case "compile_error":
       return "The design's Goa source doesn't compile.";
+    case "refresh_error":
+      return diagnostic.message;
     default:
       return unknownCheckSentence;
   }
@@ -208,13 +210,12 @@ export function designCheckFactRows(diagnostics: readonly StudioDesignDiagnostic
   return factRowsWithSpans(diagnostics, snapshot).map((row) => ({ fact: row.fact, source: row.source }));
 }
 
-// compileFailureRow writes the one row the failed-evaluation card shows
-// for a compile_error diagnostic: evaluation states stand alone, so that
-// card carries no lead line and no per-diagnostic list; the compile
-// location stays as plain context beside the fact.
-export function compileFailureRow(diagnostics: readonly StudioDesignDiagnostic[], snapshot: StudioSnapshot):
+// evaluationFailureRow uses the failed action reported by the refresh.
+// Compiler output stays with the Architect, and the row keeps the source
+// location when the compiler reported one.
+export function evaluationFailureRow(diagnostics: readonly StudioDesignDiagnostic[], snapshot: StudioSnapshot):
     DesignCheckRow | null {
-  const diagnostic = diagnostics.find((item) => item.code === "compile_error");
+  const diagnostic = diagnostics.find((item) => item.code === "compile_error" || item.code === "refresh_error");
   if (diagnostic === undefined) return null;
   return { fact: designCheckPersonText(diagnostic, snapshot), source: diagnosticSource(diagnostic) };
 }
@@ -225,15 +226,15 @@ export function compileFailureRow(diagnostics: readonly StudioDesignDiagnostic[]
 // diagnostic, matched within their family by target in snapshot order
 // (blockers carry no diagnostic code) and grouped through the same row
 // builder the Current design card uses. An evaluation blocker stands
-// alone: its agreementBlockerPersonText sentence, no lead line and no
-// list. Every other kind goes through agreementBlockerPersonText, so no
-// pane line is a blocker's raw message.
+// alone, using the same failed-action row as the design or a status sentence
+// when there is no diagnostic.
 export function designCheckLines(blockers: readonly StudioAgreementBlocker[], snapshot: StudioSnapshot):
     { lead: string | null; lines: DesignCheckRow[] } {
   const evaluation = blockers.find((blocker) =>
     blocker.kind === "evaluation_failed" || blocker.kind === "evaluation_not_run" || blocker.kind === "evaluation_running");
   if (evaluation !== undefined) {
-    return { lead: null, lines: [{ fact: agreementBlockerPersonText(evaluation), source: null }] };
+    const failure = evaluation.kind === "evaluation_failed" ? evaluationFailureRow(snapshot.diagnostics, snapshot) : null;
+    return { lead: null, lines: [failure ?? { fact: agreementBlockerPersonText(evaluation), source: null }] };
   }
   const used = new Set<number>();
   const match = (blocker: StudioAgreementBlocker, inFamily: (diagnostic: StudioDesignDiagnostic) => boolean) => {
@@ -246,7 +247,8 @@ export function designCheckLines(blockers: readonly StudioAgreementBlocker[], sn
   const matched = blockers.map((blocker) => {
     if (blocker.kind === "missing_specification") return match(blocker, (item) => item.code === "missing_service_doc");
     if (blocker.kind === "diagnostic") {
-      return match(blocker, (item) => item.code !== "missing_service_doc" && item.code !== "compile_error");
+      return match(blocker, (item) => item.code !== "missing_service_doc" && item.code !== "compile_error" &&
+        item.code !== "refresh_error");
     }
     return undefined;
   });

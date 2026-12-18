@@ -6453,8 +6453,8 @@ type StudioDecisionOption struct {
 	NoStructuralChange bool
 }
 
-// Issue found while checking how the system design fits together or what its
-// architecture views describe.
+// Issue in a system design or work that prevented the selected design from
+// being evaluated.
 type StudioDesignDiagnostic struct {
 	// Diagnostic category.
 	Code string
@@ -6469,7 +6469,8 @@ type StudioDesignDiagnostic struct {
 	TargetKey *string
 	// Structured naming failure; present exactly when code is client_package_name.
 	ClientPackage *ClientPackageNaming
-	// Plain-English explanation and fix guidance.
+	// Plain-English explanation and fix guidance. A refresh_error names the failed
+	// action and any known remedy without including compiler or Git output.
 	Message string
 }
 
@@ -24470,7 +24471,8 @@ type jsonStudioDesignDiagnosticTransport struct {
 	TargetKey *string `json:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
 	ClientPackage *jsonClientPackageNamingTransport `json:"client_package,omitempty"`
-	// Plain-English explanation and fix guidance.
+	// Plain-English explanation and fix guidance. A refresh_error names the failed
+	// action and any known remedy without including compiler or Git output.
 	Message *string `json:"message"`
 }
 
@@ -24486,8 +24488,8 @@ func validatejsonStudioDesignDiagnosticTransport(value *jsonStudioDesignDiagnost
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*value.Code == "compile_error" || *value.Code == "refresh_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if value.Line != nil {
@@ -38702,8 +38704,8 @@ func validateStoryRefreshOriginal(value *StoryRefresh) (err error) {
 
 // validateStudioDesignDiagnosticOriginal checks the original typed value before JSON conversion.
 func validateStudioDesignDiagnosticOriginal(value *StudioDesignDiagnostic) (err error) {
-	if !(value.Code == "compile_error" || value.Code == "unresolved_key" || value.Code == "missing_c4_edge" || value.Code == "incomplete_c4_notation" || value.Code == "option_mismatch" || value.Code == "missing_doc_anchor" || value.Code == "missing_service_doc" || value.Code == "client_package_name" || value.Code == "service_location") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+	if !(value.Code == "compile_error" || value.Code == "refresh_error" || value.Code == "unresolved_key" || value.Code == "missing_c4_edge" || value.Code == "incomplete_c4_notation" || value.Code == "option_mismatch" || value.Code == "missing_doc_anchor" || value.Code == "missing_service_doc" || value.Code == "client_package_name" || value.Code == "service_location") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 	}
 	if value.Line != nil {
 		if *value.Line < 1 {
@@ -154028,7 +154030,7 @@ func validateStoryRefreshJSONValue5(path string, value any, description string) 
 		case "message":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Plain-English explanation and fix guidance.",
+				typed[key], "Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.",
 			); err != nil {
 				return err
 			}

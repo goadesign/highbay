@@ -523,8 +523,19 @@ func evaluateFailedDesign(ctx context.Context, ws *workspace) error {
 		return fmt.Errorf("expected failed non-stale snapshot, got refresh_state=%q stale=%t",
 			result.RefreshState, result.Stale)
 	}
-	if len(result.Diagnostics) == 0 || !strings.Contains(result.Diagnostics[0].Message, "MissingStatusType") {
-		return fmt.Errorf("expected MissingStatusType diagnostic, got %+v", result.Diagnostics)
+	if len(result.Diagnostics) != 1 {
+		return fmt.Errorf("expected one Current design diagnostic, got %d", len(result.Diagnostics))
+	}
+	diagnostic := result.Diagnostics[0]
+	message, reportsAction := strings.CutPrefix(diagnostic.Message, "System design evaluation failed while ")
+	action, _, endsAction := strings.Cut(message, ".")
+	if !reportsAction || !endsAction || strings.ContainsAny(action, "\r\n") {
+		action = ""
+	}
+	rawSymbol := strings.Contains(diagnostic.Message, "MissingStatusType")
+	if diagnostic.Code != "refresh_error" || action != "compiling the design" || rawSymbol {
+		return fmt.Errorf("expected compilation failure without compiler output, got code %q, action %q, raw symbol %t",
+			diagnostic.Code, action, rawSymbol)
 	}
 	ws.run.summary = "Design evaluation reported diagnostics cleanly across evaluated tabs."
 	return nil

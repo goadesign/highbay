@@ -321,13 +321,6 @@ type (
 		Bytes []byte `json:"bytes"`
 	}
 
-	// buildError reports a harness program that did not compile. Its message
-	// carries the compiler's diagnostics unchanged.
-	buildError struct {
-		// err is the raw compile failure, including any compiler output.
-		err error
-	}
-
 	// stuckGroupError reports an evaluation command, its build or its design
 	// program, whose process group did not empty after the command ended. Its
 	// processes may still use the evaluation's temporary directory, so
@@ -440,16 +433,6 @@ func (r Result) Summary() string {
 	)
 }
 
-// Error returns the compile error and its diagnostics.
-func (e *buildError) Error() string {
-	return e.err.Error()
-}
-
-// Unwrap returns the compile error.
-func (e *buildError) Unwrap() error {
-	return e.err
-}
-
 // Error describes the processes left running.
 func (e *stuckGroupError) Error() string {
 	return "processes did not exit: " + e.err.Error()
@@ -548,7 +531,7 @@ func evaluateWithMatrix(
 // Everything happens in a temporary directory of its own, with workDir as the
 // build's TMPDIR and buildCacheDir as its package cache. releaseTemp removes
 // scratch, or keeps it after a stuck build or program. It returns the resolved
-// Studio design dependencies and a *buildError when compilation fails.
+// Studio design dependencies or the failed phase and original error.
 func runProgram(
 	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string,
 	program harnessProgram,
@@ -699,11 +682,11 @@ func runProgram(
 		}
 		logBytes, readErr := os.ReadFile(buildLog)
 		if readErr != nil {
-			return nil, &buildError{err: fmt.Errorf("compile Goa design: %w", err)}
+			return nil, fmt.Errorf("compile Goa design: %w", err)
 		}
-		return nil, &buildError{err: &commandOutputError{
+		return nil, &commandOutputError{
 			err: fmt.Errorf("compile Goa design: %w", err), output: strings.TrimSpace(string(logBytes)), paths: paths,
-		}}
+		}
 	}
 
 	phase = "starting the design generator"

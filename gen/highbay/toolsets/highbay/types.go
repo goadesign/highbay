@@ -4370,7 +4370,8 @@ type (
 		TargetKey *string
 		// Structured naming failure; present exactly when code is client_package_name.
 		ClientPackage *ClientPackageNaming
-		// Plain-English explanation and fix guidance.
+		// Plain-English explanation and fix guidance. A refresh_error names the failed
+		// action and any known remedy without including compiler or Git output.
 		Message string
 	}
 	// StudioDesignDocRef is a nested type used by the generated JSON contract.
