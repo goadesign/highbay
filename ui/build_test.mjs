@@ -14666,7 +14666,8 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
     assert.equal(document.querySelectorAll(".saved-patch-file").length, 0);
     assert.equal(document.querySelector("pre code").textContent, text, "Raw is the loaded text, byte for byte");
 
-    const invalidHeader = String.raw`diff --git "a/docs/bad\377.md" "b/docs/bad\377.md"`;
+    const invalidHeader = String.raw`diff --git "a/docs/bad \377.md" "b/docs/bad \377.md"`;
+    const spacedInvalidHeader = String.raw`diff --git "a/docs/bad  \377.md" "b/docs/bad  \377.md"`;
     const distinctPaths = [
       "diff --git a/docs/notes one.md b/docs/notes one.md",
       String.raw`diff --git "a/docs/notes\tone.md" "b/docs/notes\tone.md"`,
@@ -14674,8 +14675,9 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
       "diff --git a/docs/notes  one.md b/docs/notes  one.md",
       'diff --git "a/ leading.md " "b/ leading.md "',
       invalidHeader,
-      String.raw`--- "a/docs/bad\377.md"`,
-      String.raw`+++ "b/docs/bad\377.md"`,
+      String.raw`--- "a/docs/bad \377.md"`,
+      String.raw`+++ "b/docs/bad \377.md"`,
+      spacedInvalidHeader,
       "",
     ].join("\n");
     ReactDOM.flushSync(() => root.render(React.createElement(patchModule.exports.SavedPatch, {
@@ -14684,10 +14686,10 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
     const headings = Array.from(document.querySelectorAll(".saved-patch-path"), (heading) => heading.textContent);
     assert.deepEqual(headings, [
       "docs/notes one.md", String.raw`docs/notes\tone.md`, String.raw`docs/notes\\tone.md`,
-      String.raw`docs/notes\x20\x20one.md`, String.raw`\x20leading.md\x20`, invalidHeader,
+      String.raw`docs/notes\x20\x20one.md`, String.raw`\x20leading.md\x20`, invalidHeader, spacedInvalidHeader,
     ]);
-    const undecodable = document.querySelector(".saved-patch-file:last-child pre code");
-    assert.ok(undecodable.textContent.includes(String.raw`--- "a/docs/bad\377.md"`));
+    const undecodable = document.querySelector(".saved-patch-file:nth-last-child(2) pre code");
+    assert.ok(undecodable.textContent.includes(String.raw`--- "a/docs/bad \377.md"`));
     ReactDOM.flushSync(() => Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "Raw").click());
     assert.equal(document.querySelector("pre code").textContent, distinctPaths);
     ReactDOM.flushSync(() => root.unmount());
