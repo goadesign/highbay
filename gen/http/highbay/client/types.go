@@ -16845,7 +16845,10 @@ type TestWriterNoWorkResponseBody struct {
 type WorkingCopyFileResponseBody struct {
 	// Identity to send when the owner opens this file.
 	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
-	// Repository-relative display name with unusual bytes escaped.
+	// Repository-relative label to show as is. Each part between slashes doubles
+	// backslashes and escapes control, format, default-ignorable and non-space
+	// whitespace characters, spaces at its edges or in runs, and bytes that are
+	// not UTF-8, so two paths never share a label.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// Git's first status column, describing the index or a merge conflict.
 	IndexStatus *string `form:"index_status,omitempty" json:"index_status,omitempty" xml:"index_status,omitempty"`

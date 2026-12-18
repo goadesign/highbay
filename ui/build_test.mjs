@@ -16215,3 +16215,162 @@ test("repository finding paths page from the selected finding and offer a rechec
     dom.window.close();
   }
 });
+
+test("file path labels keep look-alike names apart in every Build and Discover list", async () => {
+  const entry = `
+    export { displayFilePath } from "./src/domain/file-paths.ts";
+    export { RepositoryFindingFiles, RepositoryFindingFilePane } from "./src/features/project/repository-finding-files.tsx";
+    export { ServiceImportFiles } from "./src/features/project/service-import-files.tsx";
+    export { BaselineTestSourceView } from "./src/features/project/baseline-test-source.tsx";
+    export { BuildView } from "./src/features/build/build-view.tsx";
+    export { BuildDetailPane } from "./src/features/build/build-detail.tsx";
+    export { ServiceStartupReviewCard } from "./src/features/build/service-startup-review.tsx";
+    export { WorkingCopyFilesPane } from "./src/features/build/working-copy-files.tsx";
+  `;
+  const built = buildSync({
+    stdin: { contents: entry, resolveDir: dirname, loader: "tsx", sourcefile: "file-path-labels-test.tsx" },
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+  });
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
+  // The server renderer cannot place portals; Build's overlays render in place here.
+  const testRequire = (id) => {
+    if (id === "react-dom") return { ...uiRequire("react-dom"), createPortal: (node) => node };
+    if (id === "@goadesign/model-viewer") return { ModelViewer: () => null };
+    if (id === "@xterm/xterm") return { Terminal: class {} };
+    if (id === "@xterm/addon-fit") return { FitAddon: class {} };
+    return uiRequire(id);
+  };
+  const view = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: view, exports: view.exports, require: testRequire, console, AbortController, URL, URLSearchParams, Intl,
+    TextEncoder, window: dom.window, document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
+  });
+  const labels = view.exports;
+
+  // The server's working-copy labels read the same cases (builder_copy_files_test.go).
+  const { cases } = JSON.parse(fs.readFileSync(path.join(dirname, "testing/file_path_labels.json"), "utf8"));
+  for (const { path: name, label } of cases) {
+    assert.equal(labels.displayFilePath(name), label, JSON.stringify(name));
+    assert.deepEqual(label.split("/"), name.split("/").map(labels.displayFilePath), `${JSON.stringify(name)} splits like its label`);
+  }
+  const labelOf = Object.fromEntries(cases.map((item) => [item.path, item.label]));
+  const [plain, trailing, edge] = ["internal/a.go", "internal/a.go ", "internal /a.go"];
+  const [plainLabel, trailingLabel] = [labelOf[plain], labelOf[trailing]];
+  const texts = (root, selector) => Array.from(root.querySelectorAll(selector), (node) => node.textContent);
+
+  // Build: the last check's files, a service's conflicts, and startup sources.
+  const buildHtml = renderToStaticMarkup(React.createElement(labels.BuildView, {
+    heading: "Building", phase: "implementing", preparationSteps: [], services: [], included: [], waiting: [],
+    proposals: [], busy: false, onNavigate: () => {},
+    copyReviews: {
+      requests: [{ review: { id: "review-1", path_count: 2, paths: [plain, trailing] }, title: "Check the copy", handle: "builder" }],
+      filePane: null, openFiles: () => {}, recheck: () => {},
+    },
+  }));
+  const build = JSDOM.fragment(buildHtml);
+  assert.deepEqual(texts(build, '[aria-label="Files from the last check"] button'), [plainLabel, trailingLabel]);
+  const conflicts = JSDOM.fragment(renderToStaticMarkup(React.createElement(labels.BuildDetailPane, {
+    selectedRow: { kind: "service", key: "service:orders", status: "active", pulse: false }, phase: "implementing",
+    services: [{ id: "orders", title: "Orders", detail: "Building", checked: false, active: true, conflicts: [plain, trailing] }],
+  })));
+  assert.deepEqual(texts(conflicts, '[aria-label="Conflicting files"] code'), [plainLabel, trailingLabel]);
+
+  const launch = (file) => ({
+    env: { ORDERS_TOKEN: [{ source: { kind: "development_env", value: "ORDERS_TOKEN" } }] }, args: [], listeners: ["http"],
+    readiness: { listener: "http", check: { kind: "http", value: "/healthz" } },
+    sources: [{ file, section: "run" }, { file: edge, section: "env" }],
+  });
+  const proposal = (file) => ({
+    version: "v-" + file.length, target_id: "target", source_commit: "a".repeat(40),
+    commands: { orders: "cmd/orders" }, development_sources: { [edge]: ["ORDERS_TOKEN"] },
+    source_revisions: { [edge]: "r1", [file]: "r2" },
+    setup: { services: { orders: launch(file) }, dependencies: {} },
+  });
+  const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(globals).map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, globals);
+  const root = createRoot(dom.window.document.getElementById("root"));
+  const document = dom.window.document;
+  try {
+    await React.act(async () => root.render(React.createElement(labels.ServiceStartupReviewCard, {
+      review: { state: "first_review", proposal: proposal(trailing) }, busy: false,
+    })));
+    assert.equal(document.querySelector(".startup-resource-source").textContent,
+      `From ${trailingLabel} and ${labelOf[edge]}`);
+    await React.act(async () => document.querySelector("[data-startup-resource]").click());
+    assert.deepEqual(texts(document, ".startup-field-source code"), [labelOf[edge]], "the file naming the variable");
+    assert.deepEqual(texts(document, ".startup-resource-details > dd:last-of-type code"), [trailingLabel], "Sources");
+
+    // Build's working copy: rows show the server's label once, and a last-check
+    // path, which is the exact printable path, is escaped in the browser.
+    const [tab, slash] = ["internal/a\tb.go", String.raw`internal/a\tb.go`];
+    const copyRequest = async (operation, payload) => operation === "list_build_working_copy_files"
+      ? { ok: true, result: { revision: "e".repeat(64), total: 2, last_check_matches: [{ name: trailing, key: "trailing" }],
+        files: [tab, slash].map((name) => ({ key: name, name: labelOf[name], index_status: "?", worktree_status: "?" })) } }
+      : { ok: true, result: { head: "f".repeat(40), current: { type: "text", value: "package a\n" },
+        file: { key: payload.file, name: labelOf[trailing], index_status: "?", worktree_status: "?" },
+        staged: { content: { type: "unchanged", value: {} } }, unstaged: { content: { type: "unchanged", value: {} } } } };
+    await React.act(async () => root.render(React.createElement(labels.WorkingCopyFilesPane, {
+      review: { target_id: "target", review_id: "review", lastCheckPath: trailing }, request: copyRequest, onClose: () => {},
+    })));
+    assert.equal(document.querySelector(".build-copy-file-detail h3").textContent, trailingLabel);
+    assert.deepEqual(texts(document, ".build-copy-directory code"), ["internal/"]);
+    assert.deepEqual(texts(document, ".build-copy-file-row code"), [tab, slash].map((name) => labelOf[name].slice("internal/".length)));
+    assert.deepEqual(Array.from(document.querySelectorAll(".build-copy-file-row button"), (row) => row.getAttribute("aria-label")),
+      [tab, slash].map((name) => "Open " + labelOf[name]));
+    await React.act(async () => root.render(React.createElement(labels.WorkingCopyFilesPane, {
+      review: { target_id: "target", review_id: "review", lastCheckPath: edge }, request: copyRequest, onClose: () => {},
+    })));
+    assert.equal(document.querySelector(".build-copy-missing-match code").textContent, labelOf[edge]);
+
+    // Discover: a finding's files, the refused imports, and the starting test source.
+    await React.act(async () => root.render(React.createElement(React.Fragment, null,
+      React.createElement(labels.RepositoryFindingFiles, {
+        files: { selection: "warn-gen", preview: [{ path: trailing, regular: true }, { path: edge, regular: false }], total: 2 },
+        selected: undefined, disabled: false, request: async () => ({ ok: false, status: 503, message: "unused" }),
+        onOpen: () => {}, onRecheck: () => {},
+      }),
+      React.createElement(labels.RepositoryFindingFilePane, {
+        read: { selected: { selection: "warn-gen", path: trailing }, status: "ready",
+          file: { path: trailing, version: { type: "committed", value: "b".repeat(40) }, content: { type: "text", value: "package a\n" } } },
+        disabled: false, onClose: () => {}, onRetry: () => {}, onRecheck: () => {},
+      }),
+    )));
+    assert.deepEqual(texts(document, ".adoption-file-list code"), [trailingLabel, labelOf[edge]]);
+    assert.equal(document.querySelector(".dp-head h2")?.textContent, trailingLabel);
+    assert.equal(document.querySelector(".source-code").getAttribute("aria-label"), trailingLabel);
+
+    await React.act(async () => root.render(React.createElement(labels.ServiceImportFiles, {
+      opID: "op-1", commit: "c".repeat(40), selected: trailing, disabled: false,
+      summary: [{ policy: "Services import only their own packages", file: plain, count: 1, detail: "" },
+        { policy: "Generated code stays generated", file: trailing, count: 1, detail: "" }],
+      request: async (operation) => operation === "get_service_import_file"
+        ? { ok: true, result: { op_id: "op-1", commit: "c".repeat(40), path: trailing, findings: [],
+          content: { type: "source", value: { text: "package a\n", refused_lines: [] } } } }
+        : { ok: true, result: { groups: [] } },
+      onOpen: () => {}, onClose: () => {},
+    })));
+    assert.deepEqual(texts(document, ".adoption-file-list code"), [plainLabel, trailingLabel]);
+    assert.equal(document.querySelector(".dp-head h2")?.textContent, trailingLabel);
+    assert.equal(document.querySelector(".source-code").getAttribute("aria-label"), trailingLabel);
+
+    await React.act(async () => root.render(React.createElement(labels.BaselineTestSourceView, {
+      source: { package: "./internal", test: "TestA", state: "ready",
+        result: { commit: "d".repeat(40), files: [{ path: trailing, text: "package a\n", locations: [] }] } },
+      onRetry: () => {},
+    })));
+    assert.equal(document.querySelector(".baseline-source-file h4").textContent, trailingLabel);
+    assert.equal(document.querySelector(".source-code").getAttribute("aria-label"), trailingLabel);
+  } finally {
+    await React.act(async () => root.unmount());
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
+});

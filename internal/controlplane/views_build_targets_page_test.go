@@ -591,6 +591,12 @@ func (fixture *buildOperationsPageFixture) ListBuildWorkingCopyFiles(
 		{Key: "cmF0ZS50eHQ", Name: "rate.txt", IndexStatus: "M", WorktreeStatus: "M"},
 		{Key: workingCopyFileKey("other/notes.txt"), Name: "other/notes.txt", IndexStatus: "?", WorktreeStatus: "?"},
 	}
+	// A tab name and a typed backslash-t name, whose labels differ only by one backslash.
+	for _, path := range []string{"other/notes\tone.txt", `other/notes\tone.txt`} {
+		files = append(files, &genhighbay.WorkingCopyFile{
+			Key: workingCopyFileKey(path), Name: workingCopyDisplayName(path), IndexStatus: "?", WorktreeStatus: "?",
+		})
+	}
 	for n := range 16 {
 		path := fmt.Sprintf("services/shipments/testdata/sample%02d.txt", n)
 		files = append(files, &genhighbay.WorkingCopyFile{
@@ -627,7 +633,7 @@ func (fixture *buildOperationsPageFixture) GetBuildWorkingCopyFile(
 		Staged: &genhighbay.WorkingCopyPatch{}, Unstaged: &genhighbay.WorkingCopyPatch{},
 	}
 	if file.IndexStatus == "?" {
-		detail.Current.SetText("fixture text\n")
+		detail.Current.SetText(genhighbay.WorkingCopyFileTextBranchText("fixture text for " + file.Name + "\n"))
 		detail.Staged.Content.SetUnchanged(&genhighbay.UnchangedWorkingCopyFile{})
 		detail.Unstaged.Content.SetUnchanged(&genhighbay.UnchangedWorkingCopyFile{})
 		return detail, nil

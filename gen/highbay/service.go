@@ -3676,7 +3676,7 @@ type ListBuildWorkingCopyFilesPayload struct {
 	TargetID BuildTargetID
 	// Unresolved review whose working copy the owner needs to inspect.
 	ReviewID WorkingCopyReviewID
-	// Case-insensitive text to find in the displayed path.
+	// Case-insensitive text to find in the displayed label or the exact path.
 	Query *string
 	// Continuation if the owner is reading more matches from this listing.
 	Cursor *string
@@ -8322,7 +8322,10 @@ type WorkingCopyBranch struct {
 type WorkingCopyFile struct {
 	// Identity to send when the owner opens this file.
 	Key WorkingCopyFileKey
-	// Repository-relative display name with unusual bytes escaped.
+	// Repository-relative label to show as is. Each part between slashes doubles
+	// backslashes and escapes control, format, default-ignorable and non-space
+	// whitespace characters, spaces at its edges or in runs, and bytes that are
+	// not UTF-8, so two paths never share a label.
 	Name string
 	// Git's first status column, describing the index or a merge conflict.
 	IndexStatus string
@@ -30476,7 +30479,10 @@ func validatejsonWorkingCopyFileTextBranchTextTransport(value jsonWorkingCopyFil
 type jsonWorkingCopyFileTransport struct {
 	// Identity to send when the owner opens this file.
 	Key *jsonWorkingCopyFileKeyTransport `json:"key"`
-	// Repository-relative display name with unusual bytes escaped.
+	// Repository-relative label to show as is. Each part between slashes doubles
+	// backslashes and escapes control, format, default-ignorable and non-space
+	// whitespace characters, spaces at its edges or in runs, and bytes that are
+	// not UTF-8, so two paths never share a label.
 	Name *string `json:"name"`
 	// Git's first status column, describing the index or a merge conflict.
 	IndexStatus *string `json:"index_status"`
@@ -163330,7 +163336,7 @@ func validateWorkingCopyFileJSONValue(path string, value any, description string
 		case "name":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Repository-relative display name with unusual bytes escaped.",
+				typed[key], "Repository-relative label to show as is. Each part between slashes doubles backslashes and escapes control, format, default-ignorable and non-space whitespace characters, spaces at its edges or in runs, and bytes that are not UTF-8, so two paths never share a label.",
 			); err != nil {
 				return err
 			}

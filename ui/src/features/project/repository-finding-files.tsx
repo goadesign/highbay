@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { Button, DetailPane, LinkButton, SourceCode } from "../../ui";
 import { shortCommit } from "../../domain/adoption";
+import { displayFilePath } from "../../domain/file-paths";
 import type { Transport } from "../../transport";
 import type { GetRepositoryFindingFileRequest, RepositoryFindingFilePage, RepositoryFindingFileSummary } from "../../types";
 import type { RepositoryFindingRead } from "../../workspace-adoption-controller";
@@ -57,11 +58,11 @@ export function RepositoryFindingFiles({ files, selected, request, disabled, onO
             {regular ? (
               <LinkButton variant="text" disabled={disabled || failed?.stale === true} aria-current={selected === path || undefined}
                 onClick={() => onOpen({ selection, path })}>
-                <code>{path}</code>
+                <code>{displayFilePath(path)}</code>
               </LinkButton>
             ) : (
               <div className="adoption-path-only">
-                <code>{path}</code>
+                <code>{displayFilePath(path)}</code>
                 <span className="adoption-baseline-copy">Non-regular file</span>
               </div>
             )}
@@ -108,7 +109,7 @@ export function RepositoryFindingFilePane({ read, disabled, onClose, onRetry, on
   const version = file === undefined ? undefined
     : file.version.type === "committed" ? `Commit ${shortCommit(file.version.value)}` : "Current local file";
   return (
-    <DetailPane place="side" title={read.selected.path} sub={version} returnTo="the affected files" onClose={onClose}>
+    <DetailPane place="side" title={displayFilePath(read.selected.path)} sub={version} returnTo="the affected files" onClose={onClose}>
       {read.status === "loading" ? <p role="status">Loading file…</p> : null}
       {read.status === "stale" || read.status === "unavailable" ? (
         <>
@@ -122,7 +123,7 @@ export function RepositoryFindingFilePane({ read, disabled, onClose, onRetry, on
       {file?.content.type === "omitted" ? (
         <p>{file.content.value === "too_large" ? "This file is too large to show here." : "This file isn’t text."}</p>
       ) : text === "" ? <p>This file is empty.</p> : text === undefined || file === undefined ? null : (
-        <SourceCode label={file.path} lines={lines.map((text, index) => ({ text, number: index + 1 }))}
+        <SourceCode label={displayFilePath(file.path)} lines={lines.map((text, index) => ({ text, number: index + 1 }))}
           finalNewline={finalNewline} />
       )}
     </DetailPane>

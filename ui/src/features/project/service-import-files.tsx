@@ -3,6 +3,7 @@
 // and the committed source, refused import lines marked.
 import React, { useEffect, useState } from "react";
 import { Button, DetailPane, LinkButton, SourceCode } from "../../ui";
+import { displayFilePath } from "../../domain/file-paths";
 import type { Transport } from "../../transport";
 import type { ServiceImportFile, ServiceImportFileGroup, ServiceImportGroup } from "../../types";
 
@@ -81,7 +82,7 @@ export function ServiceImportFiles({ opID, commit, summary, selected, disabled, 
                 <li key={path}>
                   <LinkButton variant="text" aria-current={selected === path || undefined}
                     onClick={() => { if (selected !== path) onOpen(path); }}>
-                    <code>{path}</code>
+                    <code>{displayFilePath(path)}</code>
                   </LinkButton>
                 </li>
               ))}
@@ -101,7 +102,7 @@ export function ServiceImportFiles({ opID, commit, summary, selected, disabled, 
       {selected === undefined ? null : (
         // A new key per file gives each pane its own opener, so closing
         // returns focus to the row that opened the file now shown.
-        <DetailPane key={selected} place="side" title={selected} returnTo="the affected files" onClose={onClose}>
+        <DetailPane key={selected} place="side" title={displayFilePath(selected)} returnTo="the affected files" onClose={onClose}>
           <ServiceImportFileDetail read={read?.path === selected ? read : { path: selected, error: null }}
             onRetry={() => setFileAttempt((n) => n + 1)} />
         </DetailPane>
@@ -134,7 +135,7 @@ function ServiceImportFileDetail({ read, onRetry }: { read: FileRead; onRetry: (
         ))}
       </ul>
       {file.content.type === "source" ? (
-        <SourceCode label={file.path} lines={sourceLines(file.content.value.text, file.content.value.refused_lines)}
+        <SourceCode label={displayFilePath(file.path)} lines={sourceLines(file.content.value.text, file.content.value.refused_lines)}
           finalNewline={file.content.value.text.endsWith("\n")} />
       ) : (
         <p className="adoption-baseline-copy">

@@ -4,6 +4,7 @@
 // verification reasons visible through repair, and shows an in-place completion hero.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { displayFilePath } from "../../domain/file-paths";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { unexpectedCopyFiles } from "../../domain/roles";
 import { compareStartup } from "../../domain/service-startup";
@@ -772,7 +773,7 @@ export function BuildView({
                       <li key={index}>
                         <LinkButton variant="text" disabled={busy || offline}
                           onClick={() => copyReviews.openFiles(review.id, path)}>
-                          <code>{path}</code>
+                          <code>{displayFilePath(path)}</code>
                         </LinkButton>
                       </li>
                     ))}

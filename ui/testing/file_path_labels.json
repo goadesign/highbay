@@ -1,0 +1,22 @@
+{
+ "about": "Repository paths and the label each must show. displayFilePath in ui/src/domain/file-paths.ts and workingCopyDisplayName in internal/controlplane/builder_copy_files.go both produce these labels.",
+ "cases": [
+  {"path": "internal/a.go", "label": "internal/a.go"},
+  {"path": "internal/a b.go", "label": "internal/a b.go"},
+  {"path": "internal/a  b.go", "label": "internal/a\\x20\\x20b.go"},
+  {"path": "internal/a.go ", "label": "internal/a.go\\x20"},
+  {"path": "internal /a.go", "label": "internal\\x20/a.go"},
+  {"path": "internal/ a.go", "label": "internal/\\x20a.go"},
+  {"path": "internal/a\tb.go", "label": "internal/a\\tb.go"},
+  {"path": "internal/a\\tb.go", "label": "internal/a\\\\tb.go"},
+  {"path": "internal/a\u00a0b.go", "label": "internal/a\\u00a0b.go"},
+  {"path": "internal/a\u200bb.go", "label": "internal/a\\u200bb.go"},
+  {"path": "internal/a\u001bb.go", "label": "internal/a\\u001bb.go"},
+  {"path": "internal/a\udb40\udc01b.go", "label": "internal/a\\udb40\\udc01b.go"},
+  {"path": "internal/a\u034f.go", "label": "internal/a\\u034f.go"},
+  {"path": "internal/a\u3164.go", "label": "internal/a\\u3164.go"},
+  {"path": "internal/a\ufe0f.go", "label": "internal/a\\ufe0f.go"},
+  {"path": "internal/a\udb40\udd00.go", "label": "internal/a\\udb40\\udd00.go"},
+  {"path": "internal/e\u0301.go", "label": "internal/e\u0301.go"}
+ ]
+}

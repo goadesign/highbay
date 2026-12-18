@@ -2,6 +2,7 @@
 import React, { useLayoutEffect, useRef } from "react";
 import { Button, LinkButton, SourceCode } from "../../ui";
 import { shortCommit, type BaselineSourceRead } from "../../domain/adoption";
+import { displayFilePath } from "../../domain/file-paths";
 import type { BaselineSourceLocation, BaselineTestSourceFile } from "../../types";
 
 const locationNames: Record<BaselineSourceLocation["kind"], string> = {
@@ -54,7 +55,7 @@ function BaselineSourceFile({ file }: { file: BaselineTestSourceFile }) {
 
   return (
     <section ref={content} className="baseline-source-file">
-      <h4><code>{file.path}</code></h4>
+      <h4><code>{displayFilePath(file.path)}</code></h4>
       <div className="adoption-actions">
         {file.locations.map(({ line, kind }) => (
           <LinkButton key={line} variant="text" onClick={() => showSourceLine(content.current, line)}>
@@ -62,7 +63,7 @@ function BaselineSourceFile({ file }: { file: BaselineTestSourceFile }) {
           </LinkButton>
         ))}
       </div>
-      <SourceCode label={file.path} finalNewline={finalNewline} lines={rows.map((text, index) => ({
+      <SourceCode label={displayFilePath(file.path)} finalNewline={finalNewline} lines={rows.map((text, index) => ({
         text, number: index + 1, mark: marks.get(index + 1),
       }))} />
     </section>

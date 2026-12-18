@@ -13,6 +13,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"golang.org/x/sys/unix"
 
@@ -222,7 +225,9 @@ func (read workingCopyFilesRead) confirmRoot(ctx context.Context) error {
 	return nil
 }
 
-// page filters display names, keeping each file's raw identity and both status columns.
+// page keeps files whose label or exact path contains the search, with each
+// file's raw identity and both status columns. A path that is not UTF-8 is
+// searched by its label alone, so a typed U+FFFD never matches a bad byte.
 func (read workingCopyFilesRead) page(query, cursor *string) (*genhighbay.WorkingCopyFiles, error) {
 	search := ""
 	if query != nil {
@@ -254,7 +259,8 @@ func (read workingCopyFilesRead) page(query, cursor *string) (*genhighbay.Workin
 			})
 		}
 		name := workingCopyDisplayName(path.Path)
-		if !strings.Contains(strings.ToLower(name), search) {
+		if !strings.Contains(strings.ToLower(name), search) &&
+			!(utf8.ValidString(path.Path) && strings.Contains(strings.ToLower(path.Path), search)) {
 			continue
 		}
 		page.Total++
@@ -283,12 +289,24 @@ func validWorkingCopyPath(name string) bool {
 	return true
 }
 
-// workingCopyDisplayName quotes unusual paths without changing the identity used to select them.
+// workingCopyDisplayName labels a path for the browser, which shows the label
+// as is and groups it at "/". Each part between slashes follows the browser's
+// displayFilePath rule (ui/src/domain/file-paths.ts): a backslash is doubled,
+// a tab, line feed or carriage return reads \t, \n or \r, any other control,
+// format, default-ignorable or non-space whitespace character reads \uXXXX for
+// each UTF-16 unit,
+// and spaces at a part's edge or in a run read \x20. A byte that is not UTF-8,
+// which the browser never receives, reads \xNN. Every escape starts with a
+// backslash, so two paths never share a label. The key selects the file.
 func workingCopyDisplayName(name string) string {
-	if testwriter.CleanName(name) == name {
-		return name
+	var label strings.Builder
+	for i, part := range strings.Split(name, "/") {
+		if i > 0 {
+			label.WriteByte('/')
+		}
+		writePathPartLabel(&label, part)
 	}
-	return strconv.QuoteToGraphic(name)
+	return label.String()
 }
 
 // workingCopyFileKey preserves the exact path bytes in browser selections.
@@ -303,5 +321,55 @@ func describeWorkingCopyPath(path testwriter.CopyPathChange, name string) *genhi
 		Name:           name,
 		IndexStatus:    string(path.Index),
 		WorktreeStatus: string(path.Worktree),
+	}
+}
+
+// isHiddenPathRune reports whether r would read as nothing, or as some other
+// character, in a label: a control or format character, a Unicode
+// default-ignorable code point, or whitespace. Go has no table for the derived
+// Default_Ignorable_Code_Point property the browser rule matches: Unicode
+// defines it as Other_Default_Ignorable_Code_Point, Cf and Variation_Selector,
+// less white space and a few format characters that stay visible. This rule
+// escapes every format character and all white space too, so both rules escape
+// the same characters.
+func isHiddenPathRune(r rune) bool {
+	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point,
+		unicode.Variation_Selector) || unicode.IsSpace(r)
+}
+
+// writePathPartLabel writes the label of one path part for
+// workingCopyDisplayName. A single space between other characters stays.
+func writePathPartLabel(label *strings.Builder, part string) {
+	for i := 0; i < len(part); {
+		if part[i] == ' ' {
+			run := len(part[i:]) - len(strings.TrimLeft(part[i:], " "))
+			if run == 1 && i > 0 && i+1 < len(part) {
+				label.WriteByte(' ')
+			} else {
+				label.WriteString(strings.Repeat(`\x20`, run))
+			}
+			i += run
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(part[i:])
+		switch {
+		case r == utf8.RuneError && size == 1:
+			fmt.Fprintf(label, `\x%02x`, part[i])
+		case r == '\\':
+			label.WriteString(`\\`)
+		case r == '\t':
+			label.WriteString(`\t`)
+		case r == '\n':
+			label.WriteString(`\n`)
+		case r == '\r':
+			label.WriteString(`\r`)
+		case isHiddenPathRune(r):
+			for _, unit := range utf16.Encode([]rune{r}) {
+				fmt.Fprintf(label, `\u%04x`, unit)
+			}
+		default:
+			label.WriteString(part[i : i+size])
+		}
+		i += size
 	}
 }

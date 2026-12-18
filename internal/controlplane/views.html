@@ -6239,6 +6239,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin: 0 auto 0 0;
     font: 700 20px/1.25 var(--font);
     letter-spacing: -.012em;
+    overflow-wrap: anywhere;
   }
   .dp-titlerow h2:focus-visible {
     outline: 2px solid var(--accent);
@@ -6433,6 +6434,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     height: 24px;
   }
   .dp[data-place=sheet] .dp-titlerow h2 {
+    margin-block: 6px;
     font-weight: 700;
     line-height: 1.3;
     letter-spacing: -.01em;
@@ -6485,6 +6487,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       height: 24px;
     }
     .dp .dp-titlerow h2 {
+      margin-block: 6px;
       font: 700 18px/1.3 var(--font);
       letter-spacing: -.01em;
     }
@@ -119119,6 +119122,36 @@ page?.next_cursor === void 0 && error62 === null ? null : /* @__PURE__ */ (0, im
 }
 
 var import_react31 = __toESM(require_react());
+
+function filePathGroups(files, path) {
+let groups = /* @__PURE__ */ new Map();
+for (let file2 of files) {
+let name = path(file2), directory = name.slice(0, name.lastIndexOf("/") + 1), siblings = groups.get(directory);
+siblings === void 0 ? groups.set(directory, [file2]) : siblings.push(file2);
+}
+return groups;
+}
+function moduleFilePath(repositoryPath, moduleDirectory) {
+if (moduleDirectory === ".") return repositoryPath;
+let folder = moduleDirectory + "/";
+return repositoryPath.startsWith(folder) && repositoryPath.length > folder.length ? repositoryPath.slice(folder.length) : void 0;
+}
+function displayFilePath(path) {
+return path.replace(/\\|[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]|[^\S ]|(?<=^|\/) +| +(?=\/|$)| {2,}/gu, (text) => {
+switch (text) {
+case "\\":
+return "\\\\";
+case "	":
+return "\\t";
+case "\n":
+return "\\n";
+case "\r":
+return "\\r";
+}
+return text[0] === " " ? "\\x20".repeat(text.length) : text.split("").map((unit) => "\\u" + unit.charCodeAt(0).toString(16).padStart(4, "0")).join("");
+});
+}
+
 var import_jsx_runtime53 = __toESM(require_jsx_runtime()), locationNames = {
 reported_failure: "Reported failure",
 test_declaration: "Test declaration",
@@ -119145,13 +119178,13 @@ return finalNewline && rows.pop(), (0, import_react31.useLayoutEffect)(() => {
 let first = file2.locations[0];
 first !== void 0 && showSourceLine(content.current, first.line);
 }, [file2]), /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("section", { ref: content, className: "baseline-source-file", children: [
-/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("h4", { children: /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("code", { children: file2.path }) }),
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("h4", { children: /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("code", { children: displayFilePath(file2.path) }) }),
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("div", { className: "adoption-actions", children: file2.locations.map(({ line, kind }) => /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(LinkButton, { variant: "text", onClick: () => showSourceLine(content.current, line), children: [
 locationNames[kind],
 " \xB7 line ",
 line
 ] }, line)) }),
-/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(SourceCode, { label: file2.path, finalNewline, lines: rows.map((text, index2) => ({
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(SourceCode, { label: displayFilePath(file2.path), finalNewline, lines: rows.map((text, index2) => ({
 text,
 number: index2 + 1,
 mark: marks.get(index2 + 1)
@@ -119200,7 +119233,7 @@ variant: "text",
 onClick: () => {
 selected !== path && onOpen(path);
 },
-children: /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("code", { children: path })
+children: /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("code", { children: displayFilePath(path) })
 }
 ) }, path)) })
 ] }, group.key)) }),
@@ -119217,7 +119250,7 @@ children: list2.loading ? "Loading\u2026" : list2.error === null ? "Show more fi
 selected === void 0 ? null : (
 // A new key per file gives each pane its own opener, so closing
 // returns focus to the row that opened the file now shown.
-/* @__PURE__ */ (0, import_jsx_runtime54.jsx)(DetailPane, { place: "side", title: selected, returnTo: "the affected files", onClose, children: /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime54.jsx)(DetailPane, { place: "side", title: displayFilePath(selected), returnTo: "the affected files", onClose, children: /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(
 ServiceImportFileDetail,
 {
 read: read?.path === selected ? read : { path: selected, error: null },
@@ -119243,7 +119276,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("div", { className: "servi
 file2.content.type === "source" ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(
 SourceCode,
 {
-label: file2.path,
+label: displayFilePath(file2.path),
 lines: sourceLines(file2.content.value.text, file2.content.value.refused_lines),
 finalNewline: file2.content.value.text.endsWith("\n")
 }
@@ -120280,7 +120313,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("section", { className: "s
 all.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("strong", { children: list.format(all.map(label)) }),
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("p", { className: "build-detail-note", children: review.state === "update_review" ? "Review the changes before Highbay uses this setup for the current and later builds." : "The Tester used your repository\u2019s own files to prepare this setup. Later builds use it until it changes." }),
 all.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("ul", { className: "startup-resources", children: all.map((item) => {
-let sources = list.format([...new Set(item.launch.sources.map(({ file: file2 }) => file2))]), dependencies = startupDependencies(item);
+let sources = list.format([...new Set(item.launch.sources.map(({ file: file2 }) => file2))].map(displayFilePath)), dependencies = startupDependencies(item);
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(
 LinkButton,
 {
@@ -120377,7 +120410,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(StartupResourceDetails, 
 ] });
 }
 function StartupFileList({ files }) {
-return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(import_jsx_runtime57.Fragment, { children: list.formatToParts(files).map((part, index2) => part.type === "element" ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("code", { children: part.value }, index2) : part.value) });
+return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(import_jsx_runtime57.Fragment, { children: list.formatToParts(files.map(displayFilePath)).map((part, index2) => part.type === "element" ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("code", { children: part.value }, index2) : part.value) });
 }
 function StartupFieldValue({ fact }) {
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
@@ -120413,7 +120446,7 @@ title,
 sources.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("dt", { children: "Sources" }),
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("ul", { children: sources.map(({ file: file2, section }) => /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("li", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime57.jsx)("code", { children: file2 }),
+/* @__PURE__ */ (0, import_jsx_runtime57.jsx)("code", { children: displayFilePath(file2) }),
 " \xB7 ",
 section
 ] }, file2 + " " + section)) }) })
@@ -120580,7 +120613,7 @@ flowLabels
 ) : null,
 service.conflicts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(Alert, { variant: "warning", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("p", { children: "Conflicting files to resolve:" }),
-/* @__PURE__ */ (0, import_jsx_runtime58.jsx)("ul", { className: "build-conflicts", "aria-label": "Conflicting files", children: service.conflicts.map((file2) => /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("code", { children: file2 }) }, file2)) })
+/* @__PURE__ */ (0, import_jsx_runtime58.jsx)("ul", { className: "build-conflicts", "aria-label": "Conflicting files", children: service.conflicts.map((file2) => /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("code", { children: displayFilePath(file2) }) }, file2)) })
 ] })
 ] }),
 service.activity === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(
@@ -121356,7 +121389,7 @@ LinkButton,
 variant: "text",
 disabled: busy || offline,
 onClick: () => copyReviews.openFiles(review.id, path),
-children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("code", { children: path })
+children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("code", { children: displayFilePath(path) })
 }
 ) }, index2)),
 review.path_count > review.paths.length ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("li", { children: [
@@ -121484,36 +121517,6 @@ var import_react39 = __toESM(require_react());
 var import_react38 = __toESM(require_react());
 
 var import_react36 = __toESM(require_react());
-
-function filePathGroups(files, path) {
-let groups = /* @__PURE__ */ new Map();
-for (let file2 of files) {
-let name = path(file2), directory = name.slice(0, name.lastIndexOf("/") + 1), siblings = groups.get(directory);
-siblings === void 0 ? groups.set(directory, [file2]) : siblings.push(file2);
-}
-return groups;
-}
-function moduleFilePath(repositoryPath, moduleDirectory) {
-if (moduleDirectory === ".") return repositoryPath;
-let folder = moduleDirectory + "/";
-return repositoryPath.startsWith(folder) && repositoryPath.length > folder.length ? repositoryPath.slice(folder.length) : void 0;
-}
-function displayFilePath(path) {
-return path.replace(/\\|[\p{Cc}\p{Cf}]|[^\S ]|^ +| +$| {2,}/gu, (text) => {
-switch (text) {
-case "\\":
-return "\\\\";
-case "	":
-return "\\t";
-case "\n":
-return "\\n";
-case "\r":
-return "\\r";
-}
-return text[0] === " " ? "\\x20".repeat(text.length) : text.split("").map((unit) => "\\u" + unit.charCodeAt(0).toString(16).padStart(4, "0")).join("");
-});
-}
-
 var import_jsx_runtime60 = __toESM(require_jsx_runtime()), previewFileCount = 5, pageFileCount = 8, fileChangeBadgeVariant = {
 added: "success",
 modified: "warning",
@@ -122547,10 +122550,10 @@ variant: "text",
 disabled: disabled || failed?.stale === !0,
 "aria-current": selected === path || void 0,
 onClick: () => onOpen({ selection, path }),
-children: /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { children: path })
+children: /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { children: displayFilePath(path) })
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "adoption-path-only", children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { children: path }),
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("code", { children: displayFilePath(path) }),
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("span", { className: "adoption-baseline-copy", children: "Non-regular file" })
 ] }) }, path)) }),
 failed === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { className: "workspace-error", role: "alert", children: failed.stale ? "The repository changed since these files were listed." : failed.message }),
@@ -122575,7 +122578,7 @@ function RepositoryFindingFilePane({ read, disabled, onClose, onRetry, onRecheck
 let file2 = read.status === "ready" ? read.file : void 0, text = file2?.content.type === "text" ? file2.content.value : void 0, lines = text === void 0 ? [] : text.split("\n"), finalNewline = text?.endsWith("\n") === !0;
 finalNewline && lines.pop();
 let version2 = file2 === void 0 ? void 0 : file2.version.type === "committed" ? "Commit ".concat(shortCommit(file2.version.value)) : "Current local file";
-return /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(DetailPane, { place: "side", title: read.selected.path, sub: version2, returnTo: "the affected files", onClose, children: [
+return /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(DetailPane, { place: "side", title: displayFilePath(read.selected.path), sub: version2, returnTo: "the affected files", onClose, children: [
 read.status === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { role: "status", children: "Loading file\u2026" }) : null,
 read.status === "stale" || read.status === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { className: "workspace-error", role: "alert", children: read.status === "stale" ? "This file is no longer available for the finding you opened." : read.message }),
@@ -122584,7 +122587,7 @@ read.status === "stale" || read.status === "unavailable" ? /* @__PURE__ */ (0, i
 file2?.content.type === "omitted" ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: file2.content.value === "too_large" ? "This file is too large to show here." : "This file isn\u2019t text." }) : text === "" ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: "This file is empty." }) : text === void 0 || file2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
 SourceCode,
 {
-label: file2.path,
+label: displayFilePath(file2.path),
 lines: lines.map((text2, index2) => ({ text: text2, number: index2 + 1 })),
 finalNewline
 }
@@ -127280,10 +127283,10 @@ let [search, setSearch] = (0, import_react57.useState)(""), [query, setQuery] = 
 requestRef.current?.abort();
 let controller = new AbortController();
 return requestRef.current = controller, setError(void 0), setStale(!1), setBusy(!0), controller.signal;
-}, []), openFile = (0, import_react57.useCallback)(async (name, key, revision, trigger) => {
+}, []), openFile = (0, import_react57.useCallback)(async (label, key, revision, trigger) => {
 opener.current = trigger, listScrollTop.current = body.current?.scrollTop ?? 0;
 let signal = beginRead();
-setFile(void 0), setSelection(name);
+setFile(void 0), setSelection(label);
 let outcome = await request("get_build_working_copy_file", {
 target_id: review.target_id,
 review_id: review.review_id,
@@ -127310,7 +127313,7 @@ if (setPage((previous) => cursor === void 0 || previous === void 0 ? outcome.res
 files: [...previous.files, ...outcome.result.files]
 }), lastCheckPath !== void 0) {
 let match = outcome.result.last_check_matches.find((item) => item.name === lastCheckPath);
-match === void 0 ? setMissingPath(lastCheckPath) : openFile(match.name, match.key, outcome.result.revision, searchInput.current);
+match === void 0 ? setMissingPath(lastCheckPath) : openFile(displayFilePath(match.name), match.key, outcome.result.revision, searchInput.current);
 }
 }
 }, [beginRead, openFile, request, review.target_id, review.review_id]);
@@ -127338,7 +127341,7 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { hidden: selection !== void 0, children: [
 missingPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("p", { className: "build-copy-missing-match", role: "status", children: [
 "No exact match for ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: missingPath }),
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: displayFilePath(missingPath) }),
 " in the current changes."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("form", { className: "build-copy-search", onSubmit: (event) => {
