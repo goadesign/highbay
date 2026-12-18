@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -41,30 +43,14 @@ func (c wakeCore) Attach(ctx context.Context, request hc.AttachRequest) (Termina
 
 // TestHCWake runs two addressed messages through the same idle managed
 // Architect by watcher alone: the terminal's watcher signals each one and
-// the agent script rearms it immediately, in the order every agent follows
-// (signal, read, restart the watch at once, then act).
+// the agent script rearms it immediately.
 func TestHCWake(t *testing.T) {
 	if testing.Short() {
 		t.Skip("real isolated Herdr wake")
 	}
-	program, err := exec.LookPath("hc")
-	if err != nil {
-		home, homeErr := os.UserHomeDir()
-		require.NoError(t, homeErr)
-		program = filepath.Join(home, ".local", "bin", "hc")
-		if _, err := os.Stat(program); err != nil {
-			t.Skip("Herdr hc executable unavailable")
-		}
-	}
-	chorusBin, err := exec.LookPath("chorus")
-	if err != nil {
-		home, homeErr := os.UserHomeDir()
-		require.NoError(t, homeErr)
-		chorusBin = filepath.Join(home, ".local", "bin", "chorus")
-		if _, err := os.Stat(chorusBin); err != nil {
-			t.Skip("Chorus executable unavailable")
-		}
-	}
+	program := wakeExecutable(t, "hc")
+	chorusBin := wakeExecutable(t, "chorus")
+	redisBin := wakeExecutable(t, "redis-server")
 	root := t.TempDir()
 	t.Setenv("HC_SOCKET", filepath.Join(root, "s"))
 	t.Setenv("HC_SESSION", fmt.Sprintf("wake-%d", time.Now().UnixNano()))
@@ -74,8 +60,9 @@ func TestHCWake(t *testing.T) {
 	for _, key := range []string{"XDG_RUNTIME_DIR", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"} {
 		t.Setenv(key, root)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 120*time.Second)
-	defer cancel()
+	// Stop Chorus before Redis during cleanup. One deadline bounds both.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 120*time.Second)
+	t.Cleanup(cancel)
 	out, err := exec.CommandContext(ctx, program, "server", "start").CombinedOutput()
 	require.NoError(t, err, "%s", out)
 	t.Cleanup(func() {
@@ -92,35 +79,30 @@ func TestHCWake(t *testing.T) {
 	record, roles := server.currentTeam()
 	role := server.guide(record, roles)
 
-	// An isolated Chorus daemon on a free loopback port and a scratch Redis
-	// database, so the run never touches the developer's swarm state.
+	// The private socket disables Chorus's loopback Redis auto-start and lets
+	// the fixture keep the developer's HOME. Redis persists no swarm data.
+	redisSocket := filepath.Join(root, "r")
+	startWakeProcess(t, ctx, redisBin, "--port", "0", "--unixsocket", redisSocket,
+		"--unixsocketperm", "700", "--save", "", "--appendonly", "no", "--dir", root)
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		conn, err := net.DialTimeout("unix", redisSocket, 100*time.Millisecond)
+		if assert.NoError(c, err) {
+			assert.NoError(c, conn.Close())
+		}
+	}, 5*time.Second, 25*time.Millisecond, "wait for the private Redis socket")
+
+	// The Chorus daemon leaves with this test, along with its backing Redis.
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	daemonAddr := listener.Addr().String()
 	require.NoError(t, listener.Close())
-	daemonCtx, stopDaemon := context.WithCancel(ctx)
-	daemon := exec.CommandContext(daemonCtx, chorusBin, "serve",
-		"-addr", daemonAddr, "-redis-db", fmt.Sprint(1+time.Now().UnixNano()%14))
-	daemon.Env = append(os.Environ(), "HOME="+root)
-	daemon.Stdout = os.Stderr
-	daemon.Stderr = os.Stderr
-	require.NoError(t, daemon.Start())
-	t.Cleanup(func() {
-		stopDaemon()
-		_ = daemon.Wait()
-	})
-	ready := false
-	for range 40 {
-		if exec.CommandContext(ctx, chorusBin, "status", "-addr", daemonAddr, "-json").
-			Run() == nil {
-			ready = true
-			break
-		}
-		time.Sleep(250 * time.Millisecond)
-	}
-	if !ready {
-		t.Skip("isolated Chorus daemon unavailable")
-	}
+	startWakeProcess(t, ctx, chorusBin, "serve", "-addr", daemonAddr, "-redis-addr", redisSocket)
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		probe, cancel := context.WithTimeout(ctx, time.Second)
+		defer cancel()
+		out, err := exec.CommandContext(probe, chorusBin, "status", "-addr", daemonAddr, "-json").CombinedOutput()
+		assert.NoError(c, err, "%s", out)
+	}, 10*time.Second, 250*time.Millisecond, "wait for the isolated Chorus daemon")
 
 	// Join and send exist only as MCP tools (the generated HTTP client has
 	// no join, and its post refuses an agent-kind sender), so the fixture
@@ -170,9 +152,10 @@ func TestHCWake(t *testing.T) {
 	signals := filepath.Join(root, "signals.log")
 	// The stand-in agent keeps exactly one watcher running. Each signal is
 	// recorded, then the watch restarts at once before anything else runs.
-	const watchLoop = `stty -echo
+	const watchLoop = `set -e
+stty -echo
 while true; do
-	out=$("$1" watch -agent "$3" -addr "$2" -wait 24h 2>&1)
+	out=$("$1" watch "$3" -addr "$2" 2>&1) || { printf '%s\n' "$out" >> "$4"; exit 1; }
 	printf '%s\n' "$out" >> "$4"
 	case "$out" in
 	*"Call read"*) echo rearmed >> "$4" ;;
@@ -228,4 +211,42 @@ done`
 	require.NoError(t, err)
 	assert.Equal(t, terminal.Address, result.Address)
 	assert.Equal(t, hc.StateLive, result.State, "the managed Architect stays live on watcher wake-ups alone")
+}
+
+// wakeExecutable finds a local prerequisite. The hosted job checks the tools
+// before running and requires an explicit pass for TestHCWake.
+func wakeExecutable(t *testing.T, name string) string {
+	t.Helper()
+	program, err := exec.LookPath(name)
+	if err == nil {
+		return program
+	}
+	home, err := os.UserHomeDir()
+	require.NoError(t, err)
+	program, err = exec.LookPath(filepath.Join(home, ".local", "bin", name))
+	if err != nil {
+		t.Skipf("%s executable unavailable", name)
+	}
+	return program
+}
+
+// startWakeProcess starts a foreground service and reaps it during test cleanup.
+// An unexpected exit is a test failure, with diagnostics from the child.
+func startWakeProcess(t *testing.T, ctx context.Context, name string, args ...string) {
+	t.Helper()
+	ctx, stop := context.WithCancel(ctx)
+	process := exec.CommandContext(ctx, name, args...)
+	process.Stdout, process.Stderr = os.Stderr, os.Stderr
+	process.Cancel = func() error { return process.Process.Signal(syscall.SIGTERM) }
+	process.WaitDelay = 5 * time.Second
+	t.Cleanup(func() {
+		stop()
+		if process.Process != nil {
+			err := process.Wait()
+			if !errors.Is(err, context.Canceled) {
+				assert.NoError(t, err, "%s", name)
+			}
+		}
+	})
+	require.NoError(t, process.Start())
 }

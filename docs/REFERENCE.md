@@ -5463,19 +5463,19 @@ go test -race -count=1 -tags e2e ./cmd/highbay </dev/null
 go test -race -count=1 -timeout 60m -tags scaffold ./internal/scaffold </dev/null
 ```
 
-The **Full / opt-in (Linux)** job runs the named native browser tests and the
-isolated Herdr server lifecycle on integration-branch pushes, nightly and on
-manual full runs. The Linux PR profile job compiles and vets both tagged profiles. The scheduled job requires
-hosted Chrome, Node 26 and digest-checked Herdr Core 0.1.22. Missing tools fail setup.
-Its explicit browser roots cover page policy and sessions, phone layout, build
-and test review, keyboard access, and browser cleanup after its parent ends.
-They execute independently of ordinary project tests. The Herdr root, `TestHC`,
-runs Herdr Core and Highbay server with isolated state and fixture
-window and team effects; it starts no coding agent or model. Each package command
-has a five-minute alarm and the job has a ten-minute backstop. These bounds are
-not measured completion times. The complete selected set is in
+The **Full / opt-in (Linux)** job runs the isolated Herdr server lifecycle on
+pushes to `main`, nightly runs, and manual `opt-in` or `all` runs. It installs
+digest-checked Herdr Core and Chorus and requires a Redis executable. `TestHCWake`
+starts Redis on a private socket and requires both addressed messages to wake
+the managed Architect through Chorus. The test stops its own services.
+Developers can opt in with the `herdr` build tag. With `hc`, `chorus`, and
+`redis-server` installed, the tagged test starts its own Redis process.
+
+The separate **Full / browser (Linux)** job runs native browser tests for
+sessions, phone layout, build and test review, keyboard access, and browser
+cleanup. The page-policy journey checks browser session recovery, vertical
+Story journeys, and layouts down to 375 pixels. See the exact selections in
 [the integration workflow](../.github/workflows/integration.yml).
-The page-policy journey covers browser session recovery, vertical Story journeys without horizontal overflow, and phone-width layout down to 375 pixels.
 
 Local native checks need Chrome or Chromium and Node 22 or later. Set
 `HIGHBAY_TEST_BROWSER` when the browser is not installed in a standard place.
