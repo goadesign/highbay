@@ -80,7 +80,7 @@ function emptyDiff(): RepairDiffState {
     subjectID: null,
     candidateCommit: null,
     checkOpID: null,
-    moduleDirectory: null,
+    fileNames: null,
     files: [],
     source: null,
     loading: false,
@@ -638,7 +638,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       subjectID,
       candidateCommit: current.commit,
       checkOpID: current.checkOpID,
-      moduleDirectory: append ? state.diff.moduleDirectory : null,
+      fileNames: append ? state.diff.fileNames : null,
       files: current.files,
       source: null,
       loading: true,
@@ -676,7 +676,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     }
     state.diff = {
       ...state.diff,
-      moduleDirectory: result.result.module_directory,
+      fileNames: { moduleDirectory: result.result.module_directory, headings: result.result.file_headings },
       loading: false,
       text: append ? state.diff.text + result.result.text : result.result.text,
       nextCursor: result.result.next_cursor,

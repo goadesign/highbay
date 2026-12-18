@@ -285,6 +285,21 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, checked.Candidate.ModuleCheck.OpID, diff.CheckOpID)
 	assert.Equal(t, ".", diff.ModuleDirectory, "a module at the repository root is named by a dot")
+	assert.Equal(t, "exact", diff.FileHeadings)
+	// The page names a saved module folder exactly as Git does.
+	cp.mu.Lock()
+	rootDirectory := saved.Delivery.Migration.Target.Directory
+	saved.Delivery.Migration.Prefix = `svc\v2`
+	saved.Delivery.Migration.Target.Directory = filepath.Join(rootDirectory, `svc\v2`)
+	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	cp.mu.Unlock()
+	diff, err = cp.GetLegacyCleanupDiff(user, &genhighbay.GetLegacyCleanupDiffPayload{CleanupID: started.CleanupID})
+	require.NoError(t, err)
+	assert.Equal(t, `svc\v2`, diff.ModuleDirectory)
+	cp.mu.Lock()
+	saved.Delivery.Migration.Prefix, saved.Delivery.Migration.Target.Directory = "", rootDirectory
+	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	cp.mu.Unlock()
 	unrelated := *selectedSource
 	unrelated.Path = "tools/old.go"
 	_, err = cp.GetLegacyCleanupFileSource(user, &unrelated)

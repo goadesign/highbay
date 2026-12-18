@@ -28442,6 +28442,7 @@ paths:
                             example:
                                 candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 check_op_id: 5c3e764602bfb00e3fbbc0dc98b0ecab
+                                file_headings: exact
                                 module_directory: sy
                                 next_cursor: Quae sit commodi earum sit ut reprehenderit.
                                 text: Animi quibusdam sed.
@@ -29484,6 +29485,7 @@ paths:
                             example:
                                 candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 check_op_id: 9cad622fcf95b26964127dd8d0688285
+                                file_headings: unproven
                                 module_directory: t
                                 next_cursor: Dolores enim consequatur consequatur pariatur.
                                 text: Veritatis necessitatibus.
@@ -50132,9 +50134,16 @@ components:
                     description: Operation that saved these diff bytes. A new check of the same commit has a different operation ID.
                     example: 5c3e764602bfb00e3fbbc0dc98b0ecab
                     pattern: ^[0-9a-f]{32}$
+                file_headings:
+                    type: string
+                    description: 'Whether each file''s "diff --git" line names its file exactly. exact: Highbay saved this diff in its fixed format, in which every file, a submodule included, starts with its own "diff --git a/<path> b/<path>" line naming it from the repository root, whatever the repository''s diff settings. unproven: an earlier Highbay build saved this diff with the repository''s diff settings, which can change the prefixes or summarize a submodule without that line, so a file line only shows the text Git wrote.'
+                    example: exact
+                    enum:
+                        - exact
+                        - unproven
                 module_directory:
                     type: string
-                    description: Folder of the checked Go module relative to the repository root. A dot names the root. The diff names files relative to the repository root; the review's file lists and file reads name them relative to this folder.
+                    description: Folder of the checked Go module relative to the repository root, named exactly as Git names it. A dot names the root. The diff names files relative to the repository root; the review's file lists and file reads name them relative to this folder.
                     example: sy
                     minLength: 1
                 next_cursor:
@@ -50143,12 +50152,13 @@ components:
                     example: Quae sit commodi earum sit ut reprehenderit.
                 text:
                     type: string
-                    description: Page of the diff from the starting commit.
+                    description: Page of the diff from the starting commit, exactly as saved.
                     example: Animi quibusdam sed.
             description: One bounded page of the changes a repair or cleanup check saved between its starting and candidate commits.
             example:
                 candidate_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 check_op_id: 5c3e764602bfb00e3fbbc0dc98b0ecab
+                file_headings: exact
                 module_directory: sy
                 next_cursor: Quae sit commodi earum sit ut reprehenderit.
                 text: Animi quibusdam sed.
@@ -50156,6 +50166,7 @@ components:
                 - candidate_commit
                 - check_op_id
                 - module_directory
+                - file_headings
                 - text
         RepairExampleLocation:
             type: object

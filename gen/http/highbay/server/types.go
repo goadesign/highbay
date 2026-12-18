@@ -2476,11 +2476,20 @@ type GetLegacyCleanupDiffResponseBody struct {
 	// Operation that saved these diff bytes. A new check of the same commit has a
 	// different operation ID.
 	CheckOpID string `form:"check_op_id" json:"check_op_id" xml:"check_op_id"`
-	// Folder of the checked Go module relative to the repository root. A dot names
-	// the root. The diff names files relative to the repository root; the review's
-	// file lists and file reads name them relative to this folder.
+	// Folder of the checked Go module relative to the repository root, named
+	// exactly as Git names it. A dot names the root. The diff names files relative
+	// to the repository root; the review's file lists and file reads name them
+	// relative to this folder.
 	ModuleDirectory string `form:"module_directory" json:"module_directory" xml:"module_directory"`
-	// Page of the diff from the starting commit.
+	// Whether each file's "diff --git" line names its file exactly. exact: Highbay
+	// saved this diff in its fixed format, in which every file, a submodule
+	// included, starts with its own "diff --git a/<path> b/<path>" line naming it
+	// from the repository root, whatever the repository's diff settings. unproven:
+	// an earlier Highbay build saved this diff with the repository's diff
+	// settings, which can change the prefixes or summarize a submodule without
+	// that line, so a file line only shows the text Git wrote.
+	FileHeadings string `form:"file_headings" json:"file_headings" xml:"file_headings"`
+	// Page of the diff from the starting commit, exactly as saved.
 	Text string `form:"text" json:"text" xml:"text"`
 	// Cursor for the next page of the diff captured by this same check.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
@@ -2622,11 +2631,20 @@ type GetTestRepairDiffResponseBody struct {
 	// Operation that saved these diff bytes. A new check of the same commit has a
 	// different operation ID.
 	CheckOpID string `form:"check_op_id" json:"check_op_id" xml:"check_op_id"`
-	// Folder of the checked Go module relative to the repository root. A dot names
-	// the root. The diff names files relative to the repository root; the review's
-	// file lists and file reads name them relative to this folder.
+	// Folder of the checked Go module relative to the repository root, named
+	// exactly as Git names it. A dot names the root. The diff names files relative
+	// to the repository root; the review's file lists and file reads name them
+	// relative to this folder.
 	ModuleDirectory string `form:"module_directory" json:"module_directory" xml:"module_directory"`
-	// Page of the diff from the starting commit.
+	// Whether each file's "diff --git" line names its file exactly. exact: Highbay
+	// saved this diff in its fixed format, in which every file, a submodule
+	// included, starts with its own "diff --git a/<path> b/<path>" line naming it
+	// from the repository root, whatever the repository's diff settings. unproven:
+	// an earlier Highbay build saved this diff with the repository's diff
+	// settings, which can change the prefixes or summarize a submodule without
+	// that line, so a file line only shows the text Git wrote.
+	FileHeadings string `form:"file_headings" json:"file_headings" xml:"file_headings"`
+	// Page of the diff from the starting commit, exactly as saved.
 	Text string `form:"text" json:"text" xml:"text"`
 	// Cursor for the next page of the diff captured by this same check.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
@@ -37562,6 +37580,7 @@ func NewGetLegacyCleanupDiffResponseBody(res *highbay.RepairDiffPage) *GetLegacy
 		CandidateCommit: string(res.CandidateCommit),
 		CheckOpID:       res.CheckOpID,
 		ModuleDirectory: res.ModuleDirectory,
+		FileHeadings:    res.FileHeadings,
 		Text:            res.Text,
 		NextCursor:      res.NextCursor,
 	}
@@ -37823,6 +37842,7 @@ func NewGetTestRepairDiffResponseBody(res *highbay.RepairDiffPage) *GetTestRepai
 		CandidateCommit: string(res.CandidateCommit),
 		CheckOpID:       res.CheckOpID,
 		ModuleDirectory: res.ModuleDirectory,
+		FileHeadings:    res.FileHeadings,
 		Text:            res.Text,
 		NextCursor:      res.NextCursor,
 	}

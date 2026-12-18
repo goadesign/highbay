@@ -446,7 +446,7 @@ func removeOperationScratch(dir string) error {
 	var keptEvidence bool
 	for _, e := range entries {
 		if slices.Contains([]string{
-			outputFile, outputMetaFile, testRepairDiffFile, serviceImportsFile, importReportFile,
+			outputFile, outputMetaFile, repositoryDiffFile, unprovenDiffFile, serviceImportsFile, importReportFile,
 			baselineTestFailuresFile, baselineSourceFile,
 		}, e.Name()) {
 			keptEvidence = true

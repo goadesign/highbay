@@ -463,10 +463,10 @@ export function RepairDiffDialog({
       ) : null}
       {stale ? null : diff.loading && diff.text === "" ? (
         <p role="status">Loading the changes…</p>
-      ) : diff.text !== "" && diff.moduleDirectory !== null ? (
+      ) : diff.text !== "" && diff.fileNames !== null ? (
         <div ref={patchRef} hidden={diff.source !== null}>
           <SavedPatch key={diff.checkOpID} title={title} text={diff.text} complete={diff.nextCursor === undefined}
-            moduleDirectory={diff.moduleDirectory} files={files} onOpenFile={openFile} />
+            fileNames={diff.fileNames} files={files} onOpenFile={openFile} />
         </div>
       ) : diff.error === null ? (
         <p className="adoption-baseline-copy">This commit changes no files.</p>

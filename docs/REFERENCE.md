@@ -1496,13 +1496,23 @@ request. Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict`
 
 `GET /workspace/adoption/repairs/{repair_id}/diff?cursor=...`, the browser user.
 Returns one bounded `RepairDiffPage` (`candidate_commit`, `check_op_id`,
-`module_directory`, `text`, optional `next_cursor`) of the saved diff between
-`base_commit` and `candidate_commit`. Git names the diff's files from the
-repository root, while the changed-file list and
+`module_directory`, `file_headings`, `text`, optional `next_cursor`) of the
+saved diff between `base_commit` and `candidate_commit`. Git names the diff's
+files from the repository root, while the changed-file list and
 [`get_test_repair_file_source`](#get_test_repair_file_source) name them from
-the checked module. `module_directory` is that module's folder, `.` for the
-repository root: for a module in `svc`, the diff's `svc/internal/a.go` is the
-listed `internal/a.go`. `TestRepair.diff_available` becomes true when the complete
+the checked module. `module_directory` is that module's folder exactly as Git
+names it, `.` for the repository root: for a module in `svc`, the diff's
+`svc/internal/a.go` is the listed `internal/a.go`. Highbay saves the diff in
+one format whatever the repository's diff settings, so `file_headings` is
+`exact`: every file, a submodule included, starts with its own
+`diff --git a/<path> b/<path>` line, quoted when the name has bytes outside
+printable ASCII. A diff an earlier build saved returns `unproven`, because the
+repository's settings could have changed those lines. For example, with
+`diff.srcPrefix=a/x/` and `diff.dstPrefix=b/x/`, Git wrote the root `foo.go` as
+`diff --git a/x/foo.go b/x/foo.go`. In an `unproven` diff, each file keeps
+the line Git wrote as its heading and no heading opens a file; the
+changed-file list still opens each file at the checked commit.
+`TestRepair.diff_available` becomes true when the complete
 diff is saved, including while tests are still running. Approval still requires
 the applicable checks to finish and satisfy the repair's approval rules.
 Each cursor binds the repair, candidate commit, and check that saved the diff.

@@ -1826,7 +1826,7 @@ test("Discover views derive manual actions strictly from server brief.action and
         cleanup: { pending: null, error: null },
         confirmedCleanupKey: null,
         evidence: null,
-        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, moduleDirectory: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
+        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, fileNames: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
       runBaseline: noop,
@@ -2550,7 +2550,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       subjectID: repairID,
       candidateCommit: candCommitA,
       checkOpID: candOp,
-      moduleDirectory: ".",
+      fileNames: { moduleDirectory: ".", headings: "exact" },
       files: [],
       source: null,
       loading: false,
@@ -2576,7 +2576,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   // a time; a line the page boundary cut waits for the next page.
   const diffDialog = (kind, text, nextCursor) => renderToStaticMarkup(React.createElement(RepairDiffDialog, {
     diff: {
-      open: true, kind, subjectID: repairID, candidateCommit: candCommitA, checkOpID: candOp, moduleDirectory: ".",
+      open: true, kind, subjectID: repairID, candidateCommit: candCommitA, checkOpID: candOp,
+      fileNames: { moduleDirectory: ".", headings: "exact" },
       files: [], source: null, loading: false, text, nextCursor, error: null, staleCandidate: false,
     },
     canReload: false, disabled: false, onClose: () => {}, onLoadMore: () => {}, onReload: () => {},
@@ -2676,7 +2677,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const settle = () => new Promise((resolve) => setImmediate(resolve));
   sheet.openRepairDiff(repairID);
   sheetReads.shift().resolve({ ok: true, result: {
-    candidate_commit: candCommitA, check_op_id: candOp, module_directory: "svc", text: nestedPatch, next_cursor: "cur-2",
+    candidate_commit: candCommitA, check_op_id: candOp, module_directory: "svc", file_headings: "exact", text: nestedPatch,
+    next_cursor: "cur-2",
   } });
   await settle();
   assert.deepEqual(headings(sheetMarkup()), [
@@ -2689,9 +2691,33 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   ], "only the module's folder comes off, once, and only saved files open");
   assert.equal(sheet.state.diff.text, nestedPatch, "the saved diff keeps Git's repository paths");
   assert.deepEqual(headings(renderToStaticMarkup(React.createElement(RepairDiffDialog, {
-    diff: { ...sheet.state.diff, moduleDirectory: "." }, canReload: true, disabled: false, onClose: () => {},
-    onLoadMore: () => {}, onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
+    diff: { ...sheet.state.diff, fileNames: { moduleDirectory: ".", headings: "exact" } }, canReload: true, disabled: false,
+    onClose: () => {}, onLoadMore: () => {}, onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
   }))).slice(0, 2), [["svc/svc/a.go", null], ["svc/a.go", "svc/a.go"]], "a root module keeps the repository path");
+  // A diff an earlier build saved proves no file names, so each file keeps
+  // the line Git wrote as its heading, with all of its lines, and opens nothing.
+  const earlierReads = [];
+  const earlierSheet = createAdoptionController({
+    closeReference: () => {},
+    getCheckedReviews: () => ({ repair: nestedRepair, cleanup: undefined }),
+    request: (op, payload) => new Promise((resolve) => earlierReads.push({ op, payload, resolve })),
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    announceStatus: () => {},
+  });
+  earlierSheet.openRepairDiff(repairID);
+  earlierReads.shift().resolve({ ok: true, result: {
+    candidate_commit: candCommitA, check_op_id: candOp, module_directory: "svc", file_headings: "unproven", text: nestedPatch,
+  } });
+  await settle();
+  const earlierMarkup = renderToStaticMarkup(React.createElement(RepairDiffDialog, {
+    diff: earlierSheet.state.diff, canReload: true, disabled: false, onClose: () => {}, onLoadMore: () => {},
+    onReload: () => {}, onOpenFile: () => {}, onCloseFile: () => {},
+  }));
+  const gitHeadings = nestedPatch.split("\n").filter((line) => line.startsWith("diff --git "));
+  assert.deepEqual(headings(earlierMarkup), gitHeadings.map((line) => [line, null]));
+  assert.equal(JSDOM.fragment(earlierMarkup).querySelectorAll(".saved-patch-file pre code").length, gitHeadings.length);
 
   // The file opens in the same sheet at the patch's commit, with Back in place
   // of the patch's own actions; the patch stays loaded behind it.
@@ -2788,7 +2814,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   // A read the server refuses because the candidate moved makes the sheet stale.
   sheet.reloadRepairDiff();
   sheetReads.shift().resolve({ ok: true, result: {
-    candidate_commit: candCommitA, check_op_id: replacementOp, module_directory: "svc", text: nestedPatch,
+    candidate_commit: candCommitA, check_op_id: replacementOp, module_directory: "svc", file_headings: "exact", text: nestedPatch,
   } });
   await settle();
   assert.equal(sheet.state.diff.staleCandidate, false);
@@ -4302,7 +4328,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   cleanupSheet.openCleanupDiff(cleanupID);
   cleanupReads.shift().resolve({ ok: true, result: {
-    candidate_commit: cleanupCommitA, check_op_id: modOp, module_directory: ".",
+    candidate_commit: cleanupCommitA, check_op_id: modOp, module_directory: ".", file_headings: "exact",
     text: "diff --git a/cmd/legacy/main.go b/cmd/legacy/main.go\ndeleted file mode 100644\n@@ -1 +0,0 @@\n-package main\n",
   } });
   await new Promise((resolve) => setImmediate(resolve));
@@ -7670,7 +7696,7 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
         baseline: { pending: null, error: null }, repair: { pending: null, error: null }, confirmedRepairKey: null,
         cleanup: { pending: null, error: null }, confirmedCleanupKey: null,
         evidence: null,
-        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, moduleDirectory: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
+        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, fileNames: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
       runBaseline: noop, openOutput: noop, closeEvidence: noop, loadMoreOutput: noop,
@@ -15092,7 +15118,7 @@ function bundleForTest(entry) {
   return module.exports;
 }
 
-test("a saved patch's Raw view shows the loaded text exactly, and Files keeps each path above its lines", () => {
+test("a saved patch's Raw view shows the loaded text exactly, and Files keeps each path above its lines and opens only exactly named files", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const ReactDOM = uiRequire("react-dom");
@@ -15117,8 +15143,9 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
     const root = createRoot(dom.window.document.getElementById("root"));
     // A page that ends inside a line: Files waits for the rest, Raw shows it.
     const text = "diff --git a/go.mod b/go.mod\nindex 1111111..2222222 100644\n--- a/go.mod\n+++ b/go.mod\n@@ -1 +1 @@\n-go 1.24\n+go 1.2";
+    const allExact = { moduleDirectory: ".", headings: "exact" };
     ReactDOM.flushSync(() => root.render(React.createElement(patchModule.exports.SavedPatch, {
-      title: "Changes in the fix", text, complete: false,
+      title: "Changes in the fix", text, complete: false, fileNames: allExact, files: new Set(), onOpenFile: () => {},
     })));
     const document = dom.window.document;
     const section = document.querySelector(".saved-patch-file");
@@ -15138,6 +15165,7 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
       String.raw`diff --git "a/docs/notes\\tone.md" "b/docs/notes\\tone.md"`,
       "diff --git a/docs/notes  one.md b/docs/notes  one.md",
       'diff --git "a/ leading.md " "b/ leading.md "',
+      "diff --git c/x.go w/x.go",
       invalidHeader,
       String.raw`--- "a/docs/bad \377.md"`,
       String.raw`+++ "b/docs/bad \377.md"`,
@@ -15146,16 +15174,46 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
     ].join("\n");
     ReactDOM.flushSync(() => root.render(React.createElement(patchModule.exports.SavedPatch, {
       key: "distinct-paths", title: "Changes in the fix", text: distinctPaths, complete: true,
+      fileNames: allExact, files: new Set(), onOpenFile: () => {},
     })));
     const headings = Array.from(document.querySelectorAll(".saved-patch-path"), (heading) => heading.textContent);
     assert.deepEqual(headings, [
       "docs/notes one.md", String.raw`docs/notes\tone.md`, String.raw`docs/notes\\tone.md`,
-      String.raw`docs/notes\x20\x20one.md`, String.raw`\x20leading.md\x20`, invalidHeader, spacedInvalidHeader,
-    ]);
+      String.raw`docs/notes\x20\x20one.md`, String.raw`\x20leading.md\x20`, "diff --git c/x.go w/x.go",
+      invalidHeader, spacedInvalidHeader,
+    ], "a line outside the a/ b/ format names no file");
     const undecodable = document.querySelector(".saved-patch-file:nth-last-child(2) pre code");
     assert.ok(undecodable.textContent.includes(String.raw`--- "a/docs/bad \377.md"`));
     ReactDOM.flushSync(() => Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "Raw").click());
     assert.equal(document.querySelector("pre code").textContent, distinctPaths);
+
+    // Every heading Git writes in the fixed format, as the capture test saves
+    // it, opens exactly its own file: foo.go and x/foo.go stay apart.
+    const { cases } = JSON.parse(fs.readFileSync(path.join(dirname, "testing/saved_patch_headings.json"), "utf8"));
+    const fixed = cases.map(({ heading }) => `${heading}\n@@ -1 +1 @@\n-before\n+after\n`).join("");
+    const opened = [];
+    const showFixed = (key, fileNames, files) => ReactDOM.flushSync(() => root.render(React.createElement(
+      patchModule.exports.SavedPatch, {
+        key, title: "Changes in the fix", text: fixed, complete: true, fileNames, files: new Set(files),
+        onOpenFile: (file) => opened.push(file),
+      })));
+    const links = () => Array.from(document.querySelectorAll(".saved-patch-file"),
+      (section) => section.querySelector("button[data-patch-file]")?.dataset.patchFile ?? null);
+    const savedPaths = cases.map(({ path: file }) => file);
+    showFixed("fixed", allExact, savedPaths);
+    assert.deepEqual(links(), savedPaths);
+    showFixed("module", { moduleDirectory: String.raw`svc\v2`, headings: "exact" }, ["foo.go"]);
+    assert.deepEqual(links(), savedPaths.map((file) => file === String.raw`svc\v2/foo.go` ? "foo.go" : null),
+      "a module folder with a backslash comes off its own files only");
+    ReactDOM.flushSync(() => document.querySelector("button[data-patch-file]").click());
+    assert.deepEqual(opened, ["foo.go"]);
+    // The same bytes from an earlier build prove nothing: with configured
+    // prefixes a/x/ and b/x/, "a/x/foo.go b/x/foo.go" named foo.go.
+    showFixed("earlier", { moduleDirectory: ".", headings: "unproven" }, savedPaths);
+    assert.deepEqual(links(), savedPaths.map(() => null));
+    assert.deepEqual(Array.from(document.querySelectorAll(".saved-patch-path"), (heading) => heading.textContent),
+      cases.map(({ heading }) => heading), "each file keeps the line Git wrote");
+    assert.equal(document.querySelectorAll(".saved-patch-file pre code").length, cases.length);
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);
