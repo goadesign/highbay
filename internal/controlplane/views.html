@@ -127261,10 +127261,10 @@ let [search, setSearch] = (0, import_react57.useState)(""), [query, setQuery] = 
 requestRef.current?.abort();
 let controller = new AbortController();
 return requestRef.current = controller, setError(void 0), setStale(!1), setBusy(!0), controller.signal;
-}, []), openFile = (0, import_react57.useCallback)(async (name, key, revision, trigger) => {
+}, []), openFile = (0, import_react57.useCallback)(async (label, key, revision, trigger) => {
 opener.current = trigger, listScrollTop.current = body.current?.scrollTop ?? 0;
 let signal = beginRead();
-setFile(void 0), setSelection(name);
+setFile(void 0), setSelection(label);
 let outcome = await request("get_build_working_copy_file", {
 target_id: review.target_id,
 review_id: review.review_id,
@@ -127291,7 +127291,7 @@ if (setPage((previous) => cursor === void 0 || previous === void 0 ? outcome.res
 files: [...previous.files, ...outcome.result.files]
 }), lastCheckPath !== void 0) {
 let match = outcome.result.last_check_matches.find((item) => item.name === lastCheckPath);
-match === void 0 ? setMissingPath(lastCheckPath) : openFile(match.name, match.key, outcome.result.revision, searchInput.current);
+match === void 0 ? setMissingPath(lastCheckPath) : openFile(displayFilePath(match.name), match.key, outcome.result.revision, searchInput.current);
 }
 }
 }, [beginRead, openFile, request, review.target_id, review.review_id]);
@@ -127319,7 +127319,7 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { hidden: selection !== void 0, children: [
 missingPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("p", { className: "build-copy-missing-match", role: "status", children: [
 "No exact match for ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: missingPath }),
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: displayFilePath(missingPath) }),
 " in the current changes."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("form", { className: "build-copy-search", onSubmit: (event) => {

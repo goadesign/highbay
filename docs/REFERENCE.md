@@ -3818,8 +3818,13 @@ no card has this `change_id`.
 
 The project owner calls `GET /build/target/{target_id}/working-copy-reviews/{review_id}/files`
 to list paths currently affected in an unresolved review. Use `query` to
-search or `cursor` to continue the same listing and search. The result carries
-the listing `revision`, file keys and the current Git status for each path.
+search or `cursor` to continue the same listing and search. A search matches
+a file's label or its exact path, ignoring case. The result carries the
+listing `revision`, and a label, file key and current Git status for each
+path. A label escapes characters a reader can't tell apart, one path part at
+a time. For example, `docs/notes.md` followed by a space reads
+`docs/notes.md\x20`, and a tab reads `\t`. Show the label as it is and open
+the file by its key.
 The first unfiltered page also returns exact current matches for the paths
 named by the last check. Each match carries its current file key. A name
 the check could not display safely has no match.

@@ -1453,9 +1453,20 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await setViewport(tab, 1440, 900);
   await evaluate(tab, `(${browse}).focus(), (${browse}).click()`);
   const row = `Array.from(document.querySelectorAll('.dp li button')).find(button => button.textContent.trim() === 'rate.txt')`;
-  await wait(`document.querySelectorAll('.dp li button').length === 18 && Boolean(${row})`, "The live list did not show all affected paths");
+  await wait(`new Set(Array.from(document.querySelectorAll('.dp li button'), (button) => button.getAttribute('aria-label'))).size === 20 &&
+    Boolean(${row})`, "The live list did not show all affected paths apart");
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-files");
   await setViewport(tab, 1440, 900);
+  // A tab name and a typed backslash-t name stay two rows; each opens its own file.
+  const slashLabel = String.raw`other/notes\\tone.txt`;
+  const slashRow = `Array.from(document.querySelectorAll('.dp li button'))
+    .find(button => button.getAttribute('aria-label') === ${JSON.stringify("Open " + slashLabel)})`;
+  await evaluate(tab, `(${slashRow}).focus(), (${slashRow}).click()`);
+  await wait(`document.querySelector('.build-copy-file-detail h3')?.textContent === ${JSON.stringify(slashLabel)} &&
+    document.querySelector('.build-copy-file-detail pre code')?.textContent === ${JSON.stringify(`fixture text for ${slashLabel}\n`)}`,
+    "The typed backslash-t row did not open its own file");
+  await evaluate(tab, `document.querySelector('.dp-head button[aria-label="Back to files"]').click()`);
+  await wait(`document.activeElement === (${slashRow})`, "Back did not return to the typed backslash-t row");
   await evaluate(tab, `(${row}).focus(), (${row}).click()`);
   await wait(`Array.from(document.querySelectorAll('.dp pre code')).map(code => code.textContent).join('|') ===
     '7\\n|@@ -1 +1 @@\\n-7\\n+8\\n|@@ -1 +1 @@\\n-8\\n+7\\n'`, "The file pane did not preserve all three versions");

@@ -5,7 +5,7 @@ import type {
   WorkingCopyFile, WorkingCopyFileDetail, WorkingCopyFiles, WorkingCopyPatch,
 } from "../../types";
 import { Button, DetailPane, LinkButton, SourceCode, TextInput, patchLines } from "../../ui";
-import { filePathGroups } from "../../domain/file-paths";
+import { displayFilePath, filePathGroups } from "../../domain/file-paths";
 import type { WorkingCopySelection } from "../../workspace-adoption-controller";
 import type { WorkspaceRequest } from "../../workspace-route";
 
@@ -59,7 +59,7 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
   }, []);
 
   const openFile = useCallback(async (
-    name: string,
+    label: string,
     key: WorkingCopyFile["key"],
     revision: WorkingCopyFiles["revision"],
     trigger: HTMLButtonElement | HTMLInputElement | null,
@@ -68,7 +68,7 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
     listScrollTop.current = body.current?.scrollTop ?? 0;
     const signal = beginRead();
     setFile(undefined);
-    setSelection(name);
+    setSelection(label);
     const outcome = await request("get_build_working_copy_file", {
       target_id: review.target_id, review_id: review.review_id, revision, file: key,
     }, signal);
@@ -103,7 +103,7 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
     if (lastCheckPath !== undefined) {
       const match = outcome.result.last_check_matches.find((item) => item.name === lastCheckPath);
       if (match === undefined) setMissingPath(lastCheckPath);
-      else void openFile(match.name, match.key, outcome.result.revision, searchInput.current);
+      else void openFile(displayFilePath(match.name), match.key, outcome.result.revision, searchInput.current);
     }
   }, [beginRead, openFile, request, review.target_id, review.review_id]);
 
@@ -147,7 +147,7 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
       onClose={onClose}>
       <div hidden={selection !== undefined}>
         {missingPath === undefined ? null : (
-          <p className="build-copy-missing-match" role="status">No exact match for <code>{missingPath}</code> in the current changes.</p>
+          <p className="build-copy-missing-match" role="status">No exact match for <code>{displayFilePath(missingPath)}</code> in the current changes.</p>
         )}
         <form className="build-copy-search" onSubmit={(event) => {
           event.preventDefault();

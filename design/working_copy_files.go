@@ -21,7 +21,7 @@ var WorkingCopyListingRevision = Type("WorkingCopyListingRevision", String, func
 var WorkingCopyFile = Type("WorkingCopyFile", func() {
 	Description("A path currently affected in the reviewed Builder working copy.")
 	Attribute("key", WorkingCopyFileKey, "Identity to send when the owner opens this file.")
-	Attribute("name", String, "Repository-relative display name with unusual bytes escaped.", func() { MinLength(1) })
+	Attribute("name", String, "Repository-relative label to show as is. Each part between slashes doubles backslashes and escapes control, format and non-space whitespace characters, spaces at its edges or in runs, and bytes that are not UTF-8, so two paths never share a label.", func() { MinLength(1) })
 	Attribute("index_status", String, "Git's first status column, describing the index or a merge conflict.", workingCopyStatusColumn)
 	Attribute("worktree_status", String, "Git's second status column, describing the file in the working copy or a merge conflict.", workingCopyStatusColumn)
 	Required("key", "name", "index_status", "worktree_status")

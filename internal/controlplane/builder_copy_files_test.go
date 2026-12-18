@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -146,6 +147,43 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, genhighbay.WorkingCopyTextOmission("non_regular"), why)
 
+	// A typed backslash-t finds both the file named with one and the tab file
+	// whose label shows one. Their rows differ, and each key opens its own file.
+	tabLabel, slashLabel := `notes\tone.txt`, `notes\\tone.txt`
+	writeWorkspaceFiles(t, dir, map[string]string{"notes\tone.txt": "tab\n", `notes\tone.txt`: "backslash\n"})
+	for _, query := range []struct {
+		text  string
+		names []string
+	}{
+		{`notes\tone`, []string{tabLabel, slashLabel}},
+		{"notes\tone", []string{tabLabel}},
+		{`notes\\tone`, []string{slashLabel}},
+	} {
+		search = query.text
+		listed, err = cp.ListBuildWorkingCopyFiles(user, list)
+		require.NoError(t, err)
+		names := []string{}
+		for _, item := range listed.Files {
+			names = append(names, item.Name)
+		}
+		assert.Equal(t, query.names, names, "%q", query.text)
+	}
+	search = `notes\tone`
+	listed, err = cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	require.Len(t, listed.Files, 2)
+	for _, item := range listed.Files {
+		open.Revision, open.File = listed.Revision, item.Key
+		file, err = cp.GetBuildWorkingCopyFile(user, open)
+		require.NoError(t, err)
+		current, ok = file.Current.AsText()
+		require.True(t, ok)
+		assert.Equal(t, map[string]string{tabLabel: "tab\n", slashLabel: "backslash\n"}[item.Name], string(current))
+	}
+	for _, name := range []string{"notes\tone.txt", `notes\tone.txt`} {
+		require.NoError(t, os.Remove(filepath.Join(dir, name)))
+	}
+
 	require.NoError(t, os.Remove(filepath.Join(dir, "removed.txt")))
 	search = "removed.txt"
 	listed, err = cp.ListBuildWorkingCopyFiles(user, list)
@@ -168,4 +206,40 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	assertRefused(t, err, "not_found")
 	_, err = cp.ListBuildWorkingCopyFiles(user, list)
 	assertRefused(t, err, "not_found")
+}
+
+// TestWorkingCopyDisplayNameMatchesTheBrowserRule checks the server's labels
+// against the cases the browser's displayFilePath test reads, plus bytes that
+// are not UTF-8, which only the server sees, and how search treats them.
+func TestWorkingCopyDisplayNameMatchesTheBrowserRule(t *testing.T) {
+	t.Parallel()
+	type labelCase struct {
+		Path  string `json:"path"`
+		Label string `json:"label"`
+	}
+	raw, err := os.ReadFile("../../ui/testing/file_path_labels.json")
+	require.NoError(t, err)
+	var shared struct {
+		Cases []labelCase `json:"cases"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &shared))
+	require.NotEmpty(t, shared.Cases)
+	cases := append(shared.Cases,
+		labelCase{Path: "internal/bad\xff.go", Label: `internal/bad\xff.go`},
+		labelCase{Path: `internal/bad\xff.go`, Label: `internal/bad\\xff.go`},
+		labelCase{Path: "internal/bad\ufffd.go", Label: "internal/bad\ufffd.go"},
+	)
+	for _, c := range cases {
+		assert.Equal(t, c.Label, workingCopyDisplayName(c.Path), "%q", c.Path)
+	}
+	// A path that is not UTF-8 is found by its label, never by a typed U+FFFD.
+	read := workingCopyFilesRead{revision: "r", paths: []testwriter.CopyPathChange{{Path: "internal/bad\xff.go"}}}
+	for _, search := range []struct {
+		query string
+		total int
+	}{{`bad\xff`, 1}, {"bad\ufffd", 0}} {
+		page, err := read.page(&search.query, nil)
+		require.NoError(t, err)
+		assert.Equal(t, search.total, page.Total, "%q", search.query)
+	}
 }

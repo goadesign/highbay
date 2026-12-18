@@ -451,7 +451,7 @@ func buildTargetMethods() {
 		Payload(func() {
 			Attribute("target_id", BuildTargetID, "Current build target containing the review.")
 			Attribute("review_id", WorkingCopyReviewID, "Unresolved review whose working copy the owner needs to inspect.")
-			Attribute("query", String, "Case-insensitive text to find in the displayed path.", func() { MaxLength(512) })
+			Attribute("query", String, "Case-insensitive text to find in the displayed label or the exact path.", func() { MaxLength(512) })
 			Attribute("cursor", String, "Continuation if the owner is reading more matches from this listing.", func() { MaxLength(256) })
 			Required("target_id", "review_id")
 		})

@@ -1377,7 +1377,7 @@ paths:
             parameters:
                 - name: query
                   in: query
-                  description: Case-insensitive text to find in the displayed path.
+                  description: Case-insensitive text to find in the displayed label or the exact path.
                   required: false
                   type: string
                   maxLength: 512
@@ -73223,7 +73223,7 @@ definitions:
                 maxLength: 8192
             name:
                 type: string
-                description: Repository-relative display name with unusual bytes escaped.
+                description: Repository-relative label to show as is. Each part between slashes doubles backslashes and escapes control, format and non-space whitespace characters, spaces at its edges or in runs, and bytes that are not UTF-8, so two paths never share a label.
                 example: 4s
                 minLength: 1
             worktree_status:
