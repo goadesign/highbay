@@ -15,6 +15,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/depinstall"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/project"
@@ -26,8 +27,10 @@ type (
 	// external output in errors. Every command runs with an explicit
 	// environment.
 	teamCommands struct {
-		// chorus is the Chorus program name, resolved on the server's PATH or ~/.local/bin.
-		chorus string
+		// resolveChorus selects a compatible Chorus executable when the team needs it.
+		resolveChorus func(context.Context) (depinstall.Executable, error)
+		// chorusStatus checks the daemon with the selected executable.
+		chorusStatus func(context.Context, []string, string) (runningChorus, error)
 		// run executes one bounded command. Only Claude's catalog supplies input.
 		run func(ctx context.Context, env []string, input, program string, args ...string) ([]byte, error)
 		// resolveHC optionally locates hc so auto-started Chorus daemons inherit its directory on PATH.
@@ -114,9 +117,17 @@ func runTeamCommand(ctx context.Context, env []string, input, program string, ar
 // original login environment. Nothing runs here: herdr-core is dialed and
 // Chorus resolved when the team is first used.
 func projectTeamDependencies(ctx context.Context, loginEnv []string) (project.TeamDependencies, error) {
+	chorusEnv := withoutProviderFamilies(loginEnv)
 	commands := teamCommands{
-		chorus: "chorus", run: runServerTeamCommand, resolveHC: projectHerdrProgram,
-		agentEnv: loginEnv, chorusEnv: withoutProviderFamilies(loginEnv),
+		resolveChorus: func(ctx context.Context) (depinstall.Executable, error) {
+			installDir, err := upInstallDir()
+			if err != nil {
+				return depinstall.Executable{}, err
+			}
+			return depinstall.ResolveChorus(ctx, chorusEnv, installDir)
+		},
+		chorusStatus: readRunningChorus, run: runServerTeamCommand, resolveHC: projectHerdrProgram,
+		agentEnv: loginEnv, chorusEnv: chorusEnv,
 	}
 	return project.TeamDependencies{
 		Lifetime:           ctx,
@@ -127,9 +138,25 @@ func projectTeamDependencies(ctx context.Context, loginEnv []string) (project.Te
 		DiscoverAgents:     commands.discoverAgents,
 		PrepareWorkerTrust: bindPrepareWorkerTrust(loginEnv),
 		AgentCommand:       buildAgentCommand,
-		AgentEnv:           agentEnvironment(loginEnv),
+		AgentEnv:           commands.managedAgentEnv,
 		Shell:              os.Getenv("SHELL"),
 	}, nil
+}
+
+// managedAgentEnv only changes how a new managed terminal finds Chorus. The
+// role can still work through Highbay if it has no compatible Chorus CLI.
+func (c teamCommands) managedAgentEnv(ctx context.Context, state *project.State) (map[string]string, error) {
+	env := agentEnvironment(c.agentEnv)
+	searchPath, hasPath := env["PATH"]
+	if !hasPath {
+		return env, nil
+	}
+	chorus, err := c.resolveChorus(ctx)
+	if err != nil {
+		return env, ctx.Err()
+	}
+	env["PATH"], err = state.ManagedChorusPath(searchPath, chorus.Path)
+	return env, err
 }
 
 // dialTerminals returns the team's herdr-core dialer. Each dial finds the hc

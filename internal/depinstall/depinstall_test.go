@@ -178,13 +178,7 @@ func TestEnsureInstallsVerifiedCompanions(t *testing.T) {
 	i.goos, i.goarch = "darwin", "arm64"
 	dir := t.TempDir()
 	var signer []string
-	find := i.find
-	i.find = func(name string) (string, error) {
-		if name == "chorus" {
-			return "/tools/chorus", nil
-		}
-		return find(name)
-	}
+	t.Setenv("PATH", "/tools")
 	probe := i.run
 	i.run = func(ctx context.Context, path string, args ...string) ([]byte, error) {
 		if path == "/tools/chorus" {
@@ -210,14 +204,16 @@ func TestEnsureInstallsVerifiedCompanions(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Contains(t, prompt.String(), "[Y/n]")
-	require.Equal(t, Tools{HC: filepath.Join(dir, "hc"), Chorus: filepath.Join(dir, "chorus")}, got)
+	require.Equal(t, Tools{
+		HC: filepath.Join(dir, "hc"), Chorus: Executable{Path: filepath.Join(dir, "chorus"), Version: ChorusMinimum},
+	}, got)
 	require.Len(t, signer, 5)
 	assert.Equal(t, []string{"--verify", "--strict", "-R", herdrSigner}, signer[:4])
 	hcPath := got.HC
 	hcContent, err := os.ReadFile(hcPath)
 	require.NoError(t, err)
 	assert.Equal(t, "Herdr executable", string(hcContent))
-	chorusContent, err := os.ReadFile(got.Chorus)
+	chorusContent, err := os.ReadFile(got.Chorus.Path)
 	require.NoError(t, err)
 	assert.Equal(t, "Chorus executable", string(chorusContent))
 
@@ -347,7 +343,9 @@ func TestBrewOwnedInstall(t *testing.T) {
 	tools, err := i.ensure(t.Context(), Options{Yes: true, InstallDir: installDir, HighbayPath: link})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"upgrade " + chorusRequirement.formula}, actions)
-	assert.Equal(t, Tools{HC: filepath.Join(installDir, "hc"), Chorus: "/brew/opt/chorus/bin/chorus"}, tools)
+	assert.Equal(t, Tools{
+		HC: filepath.Join(installDir, "hc"), Chorus: Executable{Path: "/brew/opt/chorus/bin/chorus", Version: ChorusMinimum},
+	}, tools)
 }
 
 // TestReleaseValidation rejects ambiguous metadata and non-executable members.

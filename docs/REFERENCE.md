@@ -139,7 +139,7 @@ later on `PATH` (see [Prerequisites](#prerequisites)).
 
 | Setting | Effect |
 | --- | --- |
-| `HIGHBAY_NO_DEPS=1` | Skip dependency checks and installation. |
+| `HIGHBAY_NO_DEPS=1` | Skip dependency setup and installation. Highbay starts services using installed executables and requires a compatible Chorus command. |
 | `HIGHBAY_NO_SETUP=1` | Skip global coding agent registration. |
 | `HIGHBAY_NO_START=1` | Finish after checking and installing dependencies, before global registration or service startup. |
 | `HIGHBAY_VERSION` | Select the shell installer's stable release tag. The installer defaults to the latest release. |

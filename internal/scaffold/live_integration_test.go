@@ -316,6 +316,7 @@ func starterTeam(t *testing.T, dir string) *project.Server {
 		AgentCommand: func(*genhighbay.RoleAgentChoice, []string, string) ([]string, error) {
 			return nil, errors.New("the starter integration test starts no agent")
 		},
+		AgentEnv: func(context.Context, *project.State) (map[string]string, error) { return nil, nil },
 	})
 	require.NoError(t, err)
 	return server

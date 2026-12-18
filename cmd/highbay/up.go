@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/goadesign/highbay/internal/depinstall"
+	"golang.org/x/mod/semver"
 )
 
 const (
@@ -114,12 +115,15 @@ func (runtime projectRuntime) up(
 		return nil
 	}
 
+	cleanEnv := withoutProviderFamilies(os.Environ())
 	if noDeps {
 		tools.HC, err = upCompanion("hc", installDir)
 		if err != nil {
 			return err
 		}
-		tools.Chorus, err = upCompanion("chorus", installDir)
+		ctx, cancel := context.WithTimeout(context.Background(), dependencySetupTimeout)
+		tools.Chorus, err = depinstall.ResolveChorus(ctx, cleanEnv, installDir)
+		cancel()
 		if err != nil {
 			return err
 		}
@@ -138,10 +142,10 @@ func (runtime projectRuntime) up(
 	}
 	// Chorus can use the verified hc even when it lives outside the shell's PATH.
 	chorusPath := append([]string{filepath.Dir(tools.HC)}, filepath.SplitList(os.Getenv("PATH"))...)
-	chorusEnv := append(withoutProviderFamilies(os.Environ()),
+	chorusEnv := append(cleanEnv,
 		"CHORUS_NO_SETUP=1", "PATH="+strings.Join(chorusPath, string(os.PathListSeparator)),
 	)
-	if err := startUpCompanion(tools.Chorus, chorusEnv, out, "up"); err != nil {
+	if err := startUpChorus(tools.Chorus, chorusEnv, out); err != nil {
 		return fmt.Errorf("start Chorus: %w", err)
 	}
 	if err := runtime.sweepStartupState(context.Background(), out, tools.HC, dial); err != nil {
@@ -150,6 +154,16 @@ func (runtime projectRuntime) up(
 		}
 	}
 	_, err = fmt.Fprintln(out, "Highbay is ready. Run highbay in your project folder.")
+	return err
+}
+
+// startUpChorus starts a stopped daemon or explicitly upgrades an older one.
+// An unreadable status or a running version at least as new forbids replacement.
+func startUpChorus(chorus depinstall.Executable, env []string, out io.Writer) error {
+	running, err := readRunningChorus(context.Background(), env, chorus.Path)
+	if errors.Is(err, errChorusStopped) || err == nil && semver.Compare(running.version, chorus.Version) < 0 {
+		return startUpCompanion(chorus.Path, env, out, "up")
+	}
 	return err
 }
 

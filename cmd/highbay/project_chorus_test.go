@@ -5,31 +5,32 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
 	genchorusserver "github.com/goadesign/chorus/gen/http/view/server"
 	genchorus "github.com/goadesign/chorus/gen/view"
 	"github.com/goadesign/highbay/internal/depinstall"
+	"github.com/goadesign/highbay/internal/project"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goahttp "goa.design/goa/v3/http"
 	goa "goa.design/goa/v3/pkg"
 )
 
-// chorusVersionedStatus models an installed CLI reporting its running daemon.
-const chorusVersionedStatus = `{"base_url":"http://localhost:9550","version":"` + depinstall.ChorusMinimum + `","future_field":true}`
-
 // TestChorusManagedAddressRefusals keeps malformed output and command failures
 // from becoming a client.
 func TestChorusManagedAddressRefusals(t *testing.T) {
+	program := writeChorusStatusProgram(t)
 	for _, test := range []struct {
 		name, raw string
-		err       error
+		exit      string
 	}{
-		{name: "command failure", err: assert.AnError},
+		{name: "command failure", exit: "2"},
 		{name: "invalid JSON", raw: "private invalid reply"},
 		{name: "null", raw: "null"},
 		{name: "missing origin", raw: `{}`},
@@ -39,38 +40,58 @@ func TestChorusManagedAddressRefusals(t *testing.T) {
 		{name: "path", raw: `{"base_url":"http://localhost:9550/mcp"}`},
 		{name: "empty query", raw: `{"base_url":"http://localhost:9550?"}`},
 		{name: "empty fragment", raw: `{"base_url":"http://localhost:9550#"}`},
+		{name: "missing version", raw: `{"base_url":"http://localhost:9550"}`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			commands := teamCommands{run: func(context.Context, []string, string, string, ...string) ([]byte, error) {
-				return []byte(test.raw), test.err
-			}}
-			connection, err := commands.connectChorus(t.Context())
+			status, err := readRunningChorus(t.Context(), []string{
+				"TEST_CHORUS_STATUS=" + test.raw, "TEST_CHORUS_EXIT=" + test.exit,
+			}, program)
 			require.Error(t, err)
 			assert.NotContains(t, err.Error(), "private")
-			assert.Nil(t, connection)
+			assert.Zero(t, status)
+			assert.NotErrorIs(t, err, errChorusStopped)
 		})
 	}
+}
+
+// TestChorusFailedStatusDoesNotMeanStopped keeps an answering listener safe
+// even when the compatible CLI failed to identify it as healthy Chorus.
+func TestChorusFailedStatusDoesNotMeanStopped(t *testing.T) {
+	listener := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(listener.Close)
+	env := []string{
+		"TEST_CHORUS_EXIT=1", "TEST_CHORUS_STDERR=chorus: chorus is not running at " + listener.URL,
+	}
+	program := writeChorusStatusProgram(t)
+	_, err := readRunningChorus(t.Context(), env, program)
+	require.ErrorContains(t, err, "status is unavailable")
+	assert.NotErrorIs(t, err, errChorusStopped)
+
+	listener.Close()
+	_, err = readRunningChorus(t.Context(), env, program)
+	assert.ErrorIs(t, err, errChorusStopped)
 }
 
 // TestChorusRejectsAnOldRunningServer checks the daemon version even when the
 // installed CLI supports machine-readable version output. Connecting cannot
 // restart a server that other local projects may be using.
 func TestChorusRejectsAnOldRunningServer(t *testing.T) {
-	for _, status := range []string{
-		`{"base_url":"http://localhost:9550","version":"1.11.2"}`,
-		`{"base_url":"http://localhost:9550","version":""}`,
-	} {
-		var calls [][]string
-		commands := teamCommands{run: func(_ context.Context, _ []string, _, _ string, args ...string) ([]byte, error) {
-			calls = append(calls, args)
-			return []byte(status), nil
-		}}
-		client, err := commands.connectChorus(t.Context())
-		require.EqualError(t, err,
-			"Highbay needs Chorus "+depinstall.ChorusMinimum+" or later. Run highbay up, then try again")
-		assert.Nil(t, client)
-		assert.Equal(t, [][]string{{"status", "-json"}}, calls)
+	commands := teamCommands{
+		resolveChorus: fakeChorusExecutable,
+		chorusStatus: func(context.Context, []string, string) (runningChorus, error) {
+			return runningChorus{host: "localhost:9550", version: "v1.11.2"}, nil
+		},
+		run: func(context.Context, []string, string, string, ...string) ([]byte, error) {
+			t.Fatal("connecting attempted to replace a running Chorus")
+			return nil, nil
+		},
 	}
+	client, err := commands.connectChorus(t.Context())
+	require.EqualError(t, err,
+		"Highbay needs Chorus "+depinstall.ChorusMinimum+" or later. Run highbay up, then try again")
+	assert.Nil(t, client)
 }
 
 // TestChorusManagedAddressAutoStartsWhenStopped starts Chorus with
@@ -81,27 +102,29 @@ func TestChorusManagedAddressAutoStartsWhenStopped(t *testing.T) {
 	var envs [][]string
 	running := false
 	commands := teamCommands{
-		chorus:    "chorus",
-		chorusEnv: []string{"PATH=/usr/bin", "CHORUS_NO_SETUP=0"},
+		resolveChorus: fakeChorusExecutable,
+		chorusEnv:     []string{"PATH=/usr/bin", "CHORUS_NO_SETUP=0"},
+		chorusStatus: func(_ context.Context, env []string, program string) (runningChorus, error) {
+			envs = append(envs, env)
+			seen = append(seen, []string{program, "status", "-json"})
+			if !running {
+				return runningChorus{}, errChorusStopped
+			}
+			return runningChorus{host: "localhost:9550", version: depinstall.ChorusMinimum}, nil
+		},
 		run: func(_ context.Context, env []string, _ string, program string, args ...string) ([]byte, error) {
 			envs = append(envs, append([]string(nil), env...))
 			seen = append(seen, append([]string{program}, args...))
-			if len(args) == 1 && args[0] == "up" {
-				running = true
-				return []byte("ready\n"), nil
-			}
-			if !running {
-				return nil, assert.AnError
-			}
-			return []byte(chorusVersionedStatus), nil
+			running = true
+			return nil, nil
 		},
 	}
 	connection, err := commands.connectChorus(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, [][]string{
-		{"chorus", "status", "-json"},
-		{"chorus", "up"},
-		{"chorus", "status", "-json"},
+		{"/bin/chorus", "status", "-json"},
+		{"/bin/chorus", "up"},
+		{"/bin/chorus", "status", "-json"},
 	}, seen)
 	assert.Equal(t, [][]string{
 		{"PATH=/usr/bin", "CHORUS_NO_SETUP=0"},
@@ -121,32 +144,34 @@ func TestChorusAutoStartAndServerCompanionFallbackUseLocalBin(t *testing.T) {
 	require.NoError(t, os.MkdirAll(localBin, 0o755))
 	chorusPath := filepath.Join(localBin, "chorus")
 	hcPath := filepath.Join(localBin, "hc")
-	require.NoError(t, os.WriteFile(chorusPath, []byte("#!/bin/sh\nprintf '%s\\n' \"$PATH\"\n"), 0o755))
+	require.NoError(t, os.WriteFile(chorusPath,
+		[]byte("#!/bin/sh\nprintf 'chorus "+depinstall.ChorusMinimum+"\\n'\n"), 0o755))
 	require.NoError(t, os.WriteFile(hcPath, []byte("#!/bin/sh\nexit 0\n"), 0o755))
 
 	t.Setenv("HOME", home)
 	t.Setenv("PATH", "/usr/bin")
 
-	out, err := runServerTeamCommand(t.Context(), []string{"PATH=/usr/bin"}, "", "chorus", "version")
+	executable, err := depinstall.ResolveChorus(t.Context(), []string{"PATH=/usr/bin"}, localBin)
 	require.NoError(t, err)
-	assert.Equal(t, "/usr/bin\n", string(out))
+	assert.Equal(t, chorusPath, executable.Path)
 
 	var upEnv []string
 	running := false
 	commands := teamCommands{
-		chorus:    "chorus",
-		resolveHC: projectHerdrProgram,
-		chorusEnv: []string{"PATH=/usr/bin"},
-		run: func(_ context.Context, env []string, _, _ string, args ...string) ([]byte, error) {
-			if len(args) == 1 && args[0] == "up" {
-				upEnv = append([]string(nil), env...)
-				running = true
-				return []byte("ready\n"), nil
-			}
+		resolveChorus: func(context.Context) (depinstall.Executable, error) { return executable, nil },
+		resolveHC:     projectHerdrProgram,
+		chorusEnv:     []string{"PATH=/usr/bin"},
+		chorusStatus: func(context.Context, []string, string) (runningChorus, error) {
 			if !running {
-				return nil, assert.AnError
+				return runningChorus{}, errChorusStopped
 			}
-			return []byte(chorusVersionedStatus), nil
+			return runningChorus{host: "localhost:9550", version: depinstall.ChorusMinimum}, nil
+		},
+		run: func(_ context.Context, env []string, _, program string, _ ...string) ([]byte, error) {
+			assert.Equal(t, chorusPath, program)
+			upEnv = append([]string(nil), env...)
+			running = true
+			return nil, nil
 		},
 	}
 	connection, err := commands.connectChorus(t.Context())
@@ -156,6 +181,74 @@ func TestChorusAutoStartAndServerCompanionFallbackUseLocalBin(t *testing.T) {
 		"PATH=" + localBin + string(os.PathListSeparator) + "/usr/bin",
 		"CHORUS_NO_SETUP=1",
 	}, upEnv)
+}
+
+// TestManagedAgentUsesCompatibleChorusWithoutShadowingOtherCommands verifies
+// the environment consumed by a launched shell. It also verifies that a
+// later server process can refresh the one binding without recreating state.
+func TestManagedAgentUsesCompatibleChorusWithoutShadowingOtherCommands(t *testing.T) {
+	isolateServeWorkspace(t)
+	state, err := fixtureProjectState(t.TempDir())
+	require.NoError(t, err)
+	oldBin, localBin, updatedBin := t.TempDir(), t.TempDir(), t.TempDir()
+	for _, fixture := range []struct{ dir, version, output string }{
+		{oldBin, "v1.3.3", "old"},
+		{localBin, "v1.14.0", "compatible"},
+		{updatedBin, "v1.15.0", "updated"},
+	} {
+		script := "#!/bin/sh\nif [ \"$1\" = version ]; then printf 'chorus " + fixture.version +
+			"\\n'; else printf '" + fixture.output + "\\n'; fi\n"
+		require.NoError(t, os.WriteFile(filepath.Join(fixture.dir, "chorus"), []byte(script), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(fixture.dir, "helper"),
+			[]byte("#!/bin/sh\nprintf '"+fixture.output+" helper\\n'\n"), 0o755))
+	}
+	t.Setenv("HIGHBAY_INSTALL_DIR", localBin)
+	loginEnv := []string{"PATH=" + oldBin, "OPENAI_API_KEY=sentinel"}
+	dependencies, err := projectTeamDependencies(t.Context(), loginEnv)
+	require.NoError(t, err)
+	env, err := dependencies.AgentEnv(t.Context(), state)
+	require.NoError(t, err)
+	assert.Equal(t, "sentinel", env["OPENAI_API_KEY"])
+	assert.Equal(t, []string{"PATH=" + oldBin, "OPENAI_API_KEY=sentinel"}, loginEnv)
+	assert.Equal(t, "compatible\nold helper\n", runManagedChorusProbe(t, env["PATH"]))
+
+	// The old terminal's PATH keeps working when the reopened server binds a new target.
+	t.Setenv("HIGHBAY_INSTALL_DIR", updatedBin)
+	reopened, err := project.Open(state.Dir)
+	require.NoError(t, err)
+	dependencies, err = projectTeamDependencies(t.Context(), loginEnv)
+	require.NoError(t, err)
+	refreshed, err := dependencies.AgentEnv(t.Context(), reopened)
+	require.NoError(t, err)
+	assert.Equal(t, env["PATH"], refreshed["PATH"])
+	assert.Equal(t, "updated\nold helper\n", runManagedChorusProbe(t, env["PATH"]))
+}
+
+// runManagedChorusProbe asks a child process to resolve two bare commands.
+func runManagedChorusProbe(t *testing.T, searchPath string) string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", "chorus watch test-agent && helper")
+	cmd.Env = []string{"PATH=" + searchPath}
+	output, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", output)
+	return string(output)
+}
+
+// fakeChorusExecutable supplies an already verified path without launching Chorus.
+func fakeChorusExecutable(context.Context) (depinstall.Executable, error) {
+	return depinstall.Executable{Path: "/bin/chorus", Version: depinstall.ChorusMinimum}, nil
+}
+
+// writeChorusStatusProgram returns a process whose status is controlled by the test.
+func writeChorusStatusProgram(t *testing.T) string {
+	t.Helper()
+	program := filepath.Join(t.TempDir(), "chorus")
+	require.NoError(t, os.WriteFile(program, []byte(`#!/bin/sh
+printf '%s' "$TEST_CHORUS_STATUS"
+printf '%s' "$TEST_CHORUS_STDERR" >&2
+exit "${TEST_CHORUS_EXIT:-0}"
+`), 0o755))
+	return program
 }
 
 // chorusService stands in for Chorus behind its own generated server.

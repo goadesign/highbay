@@ -85,6 +85,7 @@ func (t *Team) Dependencies(lifetime context.Context) project.TeamDependencies {
 		AgentCommand: func(choice *genhighbay.RoleAgentChoice, _ []string, _ string) ([]string, error) {
 			return []string{choice.Program}, nil
 		},
+		AgentEnv: func(context.Context, *project.State) (map[string]string, error) { return nil, nil },
 	}
 }
 
