@@ -47,7 +47,15 @@ type (
 		// HC is the executable used for the Herdr Core command.
 		HC string
 		// Chorus is the executable used for the Chorus command.
-		Chorus string
+		Chorus Executable
+	}
+
+	// Executable identifies a companion checked against its minimum CLI version.
+	Executable struct {
+		// Path is the absolute invocation path, including any package-manager link.
+		Path string
+		// Version is the semantic version printed by that executable, with a v prefix.
+		Version string
 	}
 
 	// installer owns the file and process operations used by Ensure.
@@ -84,6 +92,9 @@ const (
 	// release that ends a stopped watch promptly and preserves unread messages
 	// across partial read failures.
 	ChorusMinimum = "v1.11.3"
+	// ChorusStartupMinimum is the first release that refuses to replace a newer
+	// running daemon while holding the lifecycle lock.
+	ChorusStartupMinimum = "v1.14.1"
 
 	// The published manifests and archives are small enough to check locally.
 	maxMetadata = 1 << 20
@@ -101,22 +112,25 @@ const (
 
 var (
 	herdrRequirement  = requirement{name: "hc", minimum: herdrMinimum}
-	chorusRequirement = requirement{name: "chorus", minimum: ChorusMinimum, formula: "goadesign/tap/chorus"}
+	chorusRequirement = requirement{name: "chorus", minimum: ChorusMinimum}
+	chorusStartup     = requirement{name: "chorus", minimum: ChorusStartupMinimum, formula: "goadesign/tap/chorus"}
 )
 
 // Ensure checks Go, Git, Herdr Core, and Chorus. It installs a missing
 // or older companion only with authorization from opts, and returns the actual
 // binary paths even when the installation directory is outside PATH.
 func Ensure(ctx context.Context, opts Options) (Tools, error) {
-	i := installer{
-		client: NewReleaseClient(),
-		find:   exec.LookPath,
-		run:    commandOutput,
-		goos:   runtime.GOOS, goarch: runtime.GOARCH,
-		herdrURL:  "https://releases.herdr.dev",
-		chorusURL: "https://github.com/goadesign/chorus/releases/download",
+	return newInstaller().ensure(ctx, opts)
+}
+
+// InstallChorusForStartup installs a guarded Chorus with the user's permission
+// when an explicit Highbay startup needs to start or upgrade the daemon.
+func InstallChorusForStartup(ctx context.Context, opts Options) (Executable, error) {
+	if err := authorizeInstall(opts, []string{"chorus " + ChorusStartupMinimum + " or later"}, "highbay up --yes"); err != nil {
+		return Executable{}, err
 	}
-	return i.ensure(ctx, opts)
+	i := newInstaller()
+	return i.install(ctx, opts.InstallDir, i.homebrew(ctx, opts.HighbayPath), chorusStartup)
 }
 
 // CheckProjectGit verifies the Git capability a project reader needs. Callers
@@ -205,6 +219,18 @@ func StageReleaseExecutable(
 		writeErr = output.Sync()
 	}
 	return errors.Join(writeErr, output.Close())
+}
+
+// newInstaller binds companion checks and downloads to the local machine.
+func newInstaller() installer {
+	return installer{
+		client: NewReleaseClient(),
+		find:   exec.LookPath,
+		run:    commandOutput,
+		goos:   runtime.GOOS, goarch: runtime.GOARCH,
+		herdrURL:  "https://releases.herdr.dev",
+		chorusURL: "https://github.com/goadesign/chorus/releases/download",
+	}
 }
 
 // commandOutput keeps process diagnostics out of values parsed from stdout.
@@ -316,13 +342,13 @@ func (i installer) ensure(ctx context.Context, opts Options) (Tools, error) {
 		return Tools{}, err
 	}
 	hc := i.readyCompanion(ctx, herdrRequirement, opts.InstallDir)
-	chorus := i.readyCompanion(ctx, chorusRequirement, opts.InstallDir)
+	chorus := i.readyChorus(ctx, os.Getenv("PATH"), opts.InstallDir, chorusRequirement, "")
 	var missing []string
 	if hc == "" {
 		missing = append(missing, "hc "+herdrMinimum+" or later")
 	}
-	if chorus == "" {
-		missing = append(missing, "chorus "+ChorusMinimum+" or later")
+	if chorus.Path == "" {
+		missing = append(missing, "chorus "+ChorusStartupMinimum+" or later")
 	}
 	if len(missing) == 0 {
 		return Tools{HC: hc, Chorus: chorus}, nil
@@ -334,14 +360,16 @@ func (i installer) ensure(ctx context.Context, opts Options) (Tools, error) {
 	brew := i.homebrew(ctx, opts.HighbayPath)
 	if hc == "" {
 		var err error
-		hc, err = i.install(ctx, opts.InstallDir, brew, herdrRequirement)
+		var installed Executable
+		installed, err = i.install(ctx, opts.InstallDir, brew, herdrRequirement)
 		if err != nil {
 			return Tools{}, fmt.Errorf("install Herdr Core: %w", err)
 		}
+		hc = installed.Path
 	}
-	if chorus == "" {
+	if chorus.Path == "" {
 		var err error
-		chorus, err = i.install(ctx, opts.InstallDir, brew, chorusRequirement)
+		chorus, err = i.install(ctx, opts.InstallDir, brew, chorusStartup)
 		if err != nil {
 			return Tools{}, fmt.Errorf("install Chorus: %w", err)
 		}
@@ -401,20 +429,20 @@ func (i installer) checkProjectGit(ctx context.Context) error {
 // readyCompanion accepts a compatible PATH executable or a prior local install.
 func (i installer) readyCompanion(ctx context.Context, dep requirement, dir string) string {
 	path, err := i.find(dep.name)
-	if err == nil && i.compatible(ctx, dep, path) {
+	if err == nil && i.compatibleVersion(ctx, dep, path) != "" {
 		return path
 	}
 	if dir != "" {
 		local := filepath.Join(dir, dep.name)
-		if local != path && i.compatible(ctx, dep, local) {
+		if local != path && i.compatibleVersion(ctx, dep, local) != "" {
 			return local
 		}
 	}
 	return ""
 }
 
-// compatible checks the version through the executable's documented command.
-func (i installer) compatible(ctx context.Context, dep requirement, path string) bool {
+// compatibleVersion returns the version reported by an executable that meets the minimum.
+func (i installer) compatibleVersion(ctx context.Context, dep requirement, path string) string {
 	flag := "--version"
 	if dep.name == "chorus" {
 		flag = "version"
@@ -424,7 +452,10 @@ func (i installer) compatible(ctx context.Context, dep requirement, path string)
 	defer cancel()
 	out, err := i.run(ctx, path, flag)
 	got := "v" + strings.TrimPrefix(versionToken(out, dep.name+" "), "v")
-	return err == nil && semver.Compare(got, dep.minimum) >= 0
+	if err != nil || semver.Compare(got, dep.minimum) < 0 {
+		return ""
+	}
+	return got
 }
 
 // probe bounds commands that read local state and never need standard input.
@@ -467,22 +498,22 @@ func (i installer) homebrew(ctx context.Context, highbay string) string {
 }
 
 // install delegates formula-backed updates to Homebrew or stages a verified archive.
-func (i installer) install(ctx context.Context, dir, brew string, dep requirement) (string, error) {
+func (i installer) install(ctx context.Context, dir, brew string, dep requirement) (Executable, error) {
 	if brew != "" && dep.formula != "" {
 		return i.installBrew(ctx, brew, dep)
 	}
 	if !filepath.IsAbs(dir) {
-		return "", errors.New("dependency installation requires an absolute install directory")
+		return Executable{}, errors.New("dependency installation requires an absolute install directory")
 	}
 	bundle, err := i.releaseArchive(ctx, dep)
 	if err != nil {
-		return "", err
+		return Executable{}, err
 	}
 	return i.installArchive(ctx, dir, dep, bundle)
 }
 
 // installBrew updates a formula Homebrew already owns or installs a missing one.
-func (i installer) installBrew(ctx context.Context, brew string, dep requirement) (string, error) {
+func (i installer) installBrew(ctx context.Context, brew string, dep requirement) (Executable, error) {
 	action := "install"
 	if out, err := i.probe(ctx, brew, "list", "--versions", dep.formula); err == nil && len(strings.Fields(string(out))) > 0 {
 		action = "upgrade"
@@ -490,17 +521,18 @@ func (i installer) installBrew(ctx context.Context, brew string, dep requirement
 	installCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	if out, err := i.run(installCtx, brew, action, dep.formula); err != nil {
-		return "", fmt.Errorf("brew %s %s: %w\n%s", action, dep.formula, err, commandDiagnostics(out, err))
+		return Executable{}, fmt.Errorf("brew %s %s: %w\n%s", action, dep.formula, err, commandDiagnostics(out, err))
 	}
 	out, err := i.probe(ctx, brew, "--prefix", dep.formula)
 	if err != nil {
-		return "", fmt.Errorf("locate installed formula: %w", err)
+		return Executable{}, fmt.Errorf("locate installed formula: %w", err)
 	}
 	path := filepath.Join(strings.TrimSpace(string(out)), "bin", dep.name)
-	if !i.compatible(ctx, dep, path) {
-		return "", fmt.Errorf("Homebrew did not install %s %s or later", dep.name, dep.minimum)
+	version := i.compatibleVersion(ctx, dep, path)
+	if version == "" {
+		return Executable{}, fmt.Errorf("Homebrew did not install %s %s or later", dep.name, dep.minimum)
 	}
-	return path, nil
+	return Executable{Path: path, Version: version}, nil
 }
 
 // releaseArchive reads each publisher's owning distribution format.
@@ -597,32 +629,35 @@ func openRelease(ctx context.Context, client *http.Client, endpoint string, limi
 
 // installArchive verifies the archive, signature, and version before replacing
 // an executable. A failed download or extraction leaves the installed file intact.
-func (i installer) installArchive(ctx context.Context, dir string, dep requirement, bundle ReleaseArchive) (string, error) {
+func (i installer) installArchive(
+	ctx context.Context, dir string, dep requirement, bundle ReleaseArchive,
+) (Executable, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
+		return Executable{}, err
 	}
 	stage, err := os.MkdirTemp(dir, ".highbay-install-")
 	if err != nil {
-		return "", err
+		return Executable{}, err
 	}
 	defer os.RemoveAll(stage)
 	staged := filepath.Join(stage, dep.name)
 	if err := StageReleaseExecutable(ctx, i.client, bundle, staged); err != nil {
-		return "", err
+		return Executable{}, err
 	}
 	if dep.name == "hc" && i.goos == "darwin" {
 		if out, err := i.probe(ctx, "/usr/bin/codesign", "--verify", "--strict", "-R", herdrSigner, staged); err != nil {
-			return "", fmt.Errorf("Herdr Core signature verification failed: %w\n%s", err, commandDiagnostics(out, err))
+			return Executable{}, fmt.Errorf("Herdr Core signature verification failed: %w\n%s", err, commandDiagnostics(out, err))
 		}
 	}
-	if !i.compatible(ctx, dep, staged) {
-		return "", fmt.Errorf("verified archive does not contain %s %s or later", dep.name, dep.minimum)
+	version := i.compatibleVersion(ctx, dep, staged)
+	if version == "" {
+		return Executable{}, fmt.Errorf("verified archive does not contain %s %s or later", dep.name, dep.minimum)
 	}
 	dst := filepath.Join(dir, dep.name)
 	if err := os.Rename(staged, dst); err != nil {
-		return "", err
+		return Executable{}, err
 	}
-	return dst, nil
+	return Executable{Path: dst, Version: version}, nil
 }
 
 // downloadRelease hashes the stored bytes before an archive can be opened.

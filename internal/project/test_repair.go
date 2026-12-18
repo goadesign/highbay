@@ -60,6 +60,10 @@ func (s *Server) startRepositoryWorker(
 	if err != nil {
 		return err
 	}
+	env, err := s.team.dependencies.AgentEnv(ctx, s.state)
+	if err != nil {
+		return userTeamError(stateUnavailable(ctx, "agent_environment", err))
+	}
 	launch := choices[clientRole]
 	if err := s.prepareWorkerTrust(ctx, record, []teamRole{role},
 		map[string]roleLaunch{role.Role: launch}, true); err != nil {
@@ -71,7 +75,7 @@ func (s *Server) startRepositoryWorker(
 	if _, err := s.registerSlotAgent(handle, false, agentRecord{Role: role.Role, Folder: folder}); err != nil {
 		return userTeamError(stateUnavailable(ctx, "register_repository_worker", err))
 	}
-	return s.startRole(ctx, client, record, role, launch)
+	return s.startRole(ctx, client, record, role, launch, env)
 }
 
 // RepositoryWorkerNeedsResume uses the same terminal observation as the

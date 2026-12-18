@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/depinstall"
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -51,6 +52,8 @@ func TestServeEntryRemovesProviderFamiliesAndKeepsHerdrsCopy(t *testing.T) {
 		t.Setenv(name, value)
 	}
 	writePresenceStandIn(t, filepath.Join(bin, "hc"), `not herdr-core`)
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "chorus"),
+		[]byte("#!/bin/sh\nprintf 'chorus "+depinstall.ChorusMinimum+"\\n'\n"), 0o755))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	herdrEnv, err := takeProviderFamilies()
@@ -63,8 +66,12 @@ func TestServeEntryRemovesProviderFamiliesAndKeepsHerdrsCopy(t *testing.T) {
 
 	deps, err := projectTeamDependencies(t.Context(), herdrEnv)
 	require.NoError(t, err)
+	state, err := fixtureProjectState(t.TempDir())
+	require.NoError(t, err)
+	agentEnv, err := deps.AgentEnv(t.Context(), state)
+	require.NoError(t, err)
 	for name, value := range coreFamily {
-		assert.Equal(t, value, deps.AgentEnv[name], "each agent starts with %s", name)
+		assert.Equal(t, value, agentEnv[name], "each agent starts with %s", name)
 	}
 	// The stand-in is not herdr-core, so the dial fails at the handshake; it
 	// has reported its environment by then.

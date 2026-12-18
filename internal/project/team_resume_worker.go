@@ -105,7 +105,11 @@ func (s *Server) resumeWorker(
 	if err := s.checkRoleFolder(ctx, role); err != nil {
 		return attempt, err
 	}
-	if err := s.runRole(ctx, client, record, role, choices[role.Role]); err != nil {
+	env, err := s.team.dependencies.AgentEnv(ctx, s.state)
+	if err != nil {
+		return attempt, err
+	}
+	if err := s.runRole(ctx, client, record, role, choices[role.Role], env); err != nil {
 		return attempt, err
 	}
 	attempt.replaced = terminals[0].Address

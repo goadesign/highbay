@@ -140,7 +140,7 @@ func TestEnsureInstallsVerifiedCompanions(t *testing.T) {
 	hc := makeArchive(t, "herdr-core", "Herdr executable")
 	chorus := makeArchive(t, "chorus", "Chorus executable")
 	hcWant := strings.TrimPrefix(herdrMinimum, "v")
-	chWant := strings.TrimPrefix(ChorusMinimum, "v")
+	chWant := strings.TrimPrefix(ChorusStartupMinimum, "v")
 	chFilename := "chorus_" + chWant + "_darwin_arm64.tar.gz"
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -170,13 +170,7 @@ func TestEnsureInstallsVerifiedCompanions(t *testing.T) {
 	i.goos, i.goarch = "darwin", "arm64"
 	dir := t.TempDir()
 	var signer []string
-	find := i.find
-	i.find = func(name string) (string, error) {
-		if name == "chorus" {
-			return "/tools/chorus", nil
-		}
-		return find(name)
-	}
+	t.Setenv("PATH", "/tools")
 	probe := i.run
 	i.run = func(ctx context.Context, path string, args ...string) ([]byte, error) {
 		if path == "/tools/chorus" {
@@ -202,14 +196,16 @@ func TestEnsureInstallsVerifiedCompanions(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Contains(t, prompt.String(), "[Y/n]")
-	require.Equal(t, Tools{HC: filepath.Join(dir, "hc"), Chorus: filepath.Join(dir, "chorus")}, got)
+	require.Equal(t, Tools{
+		HC: filepath.Join(dir, "hc"), Chorus: Executable{Path: filepath.Join(dir, "chorus"), Version: ChorusStartupMinimum},
+	}, got)
 	require.Len(t, signer, 5)
 	assert.Equal(t, []string{"--verify", "--strict", "-R", herdrSigner}, signer[:4])
 	hcPath := got.HC
 	hcContent, err := os.ReadFile(hcPath)
 	require.NoError(t, err)
 	assert.Equal(t, "Herdr executable", string(hcContent))
-	chorusContent, err := os.ReadFile(got.Chorus)
+	chorusContent, err := os.ReadFile(got.Chorus.Path)
 	require.NoError(t, err)
 	assert.Equal(t, "Chorus executable", string(chorusContent))
 
@@ -318,7 +314,7 @@ func TestBrewOwnedInstall(t *testing.T) {
 			case "--prefix":
 				return []byte("/brew/opt/" + filepath.Base(args[1]) + "\n"), nil
 			case "list":
-				if args[2] == chorusRequirement.formula {
+				if args[2] == chorusStartup.formula {
 					return []byte("chorus 1.1.0\n"), nil
 				}
 				return nil, errors.New("formula missing")
@@ -331,15 +327,17 @@ func TestBrewOwnedInstall(t *testing.T) {
 				return []byte("hc " + hcWant), nil
 			}
 		case path == "/brew/opt/chorus/bin/chorus":
-			return []byte("chorus " + ChorusMinimum), nil
+			return []byte("chorus " + ChorusStartupMinimum), nil
 		}
 		return probe(ctx, path, args...)
 	}
 	assert.Empty(t, i.homebrew(t.Context(), standalone))
 	tools, err := i.ensure(t.Context(), Options{Yes: true, InstallDir: installDir, HighbayPath: link})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"upgrade " + chorusRequirement.formula}, actions)
-	assert.Equal(t, Tools{HC: filepath.Join(installDir, "hc"), Chorus: "/brew/opt/chorus/bin/chorus"}, tools)
+	assert.Equal(t, []string{"upgrade " + chorusStartup.formula}, actions)
+	assert.Equal(t, Tools{
+		HC: filepath.Join(installDir, "hc"), Chorus: Executable{Path: "/brew/opt/chorus/bin/chorus", Version: ChorusStartupMinimum},
+	}, tools)
 }
 
 // TestReleaseValidation rejects ambiguous metadata and non-executable members.
