@@ -91912,6 +91912,8 @@ return name !== void 0 ? "A design document links to a section of ".concat(name,
 }
 case "compile_error":
 return "The design's Goa source doesn't compile.";
+case "refresh_error":
+return diagnostic.message;
 default:
 return unknownCheckSentence;
 }
@@ -91951,14 +91953,14 @@ rows.push({ fact: designCheckPersonText(diagnostic, snapshot), source: diagnosti
 function designCheckFactRows(diagnostics, snapshot) {
 return factRowsWithSpans(diagnostics, snapshot).map((row) => ({ fact: row.fact, source: row.source }));
 }
-function compileFailureRow(diagnostics, snapshot) {
-let diagnostic = diagnostics.find((item) => item.code === "compile_error");
+function evaluationFailureRow(diagnostics, snapshot) {
+let diagnostic = diagnostics.find((item) => item.code === "compile_error" || item.code === "refresh_error");
 return diagnostic === void 0 ? null : { fact: designCheckPersonText(diagnostic, snapshot), source: diagnosticSource(diagnostic) };
 }
 function designCheckLines(blockers, snapshot) {
 let evaluation = blockers.find((blocker) => blocker.kind === "evaluation_failed" || blocker.kind === "evaluation_not_run" || blocker.kind === "evaluation_running");
 if (evaluation !== void 0)
-return { lead: null, lines: [{ fact: agreementBlockerPersonText(evaluation), source: null }] };
+return { lead: null, lines: [(evaluation.kind === "evaluation_failed" ? evaluationFailureRow(snapshot.diagnostics, snapshot) : null) ?? { fact: agreementBlockerPersonText(evaluation), source: null }] };
 let used = /* @__PURE__ */ new Set(), match = (blocker, inFamily) => {
 let index2 = snapshot.diagnostics.findIndex((diagnostic, at4) => !used.has(at4) && inFamily(diagnostic) && diagnostic.target_key === blocker.target_key);
 if (!(index2 < 0))
@@ -91966,7 +91968,7 @@ return used.add(index2), snapshot.diagnostics[index2];
 }, matched = blockers.map((blocker) => {
 if (blocker.kind === "missing_specification") return match(blocker, (item) => item.code === "missing_service_doc");
 if (blocker.kind === "diagnostic")
-return match(blocker, (item) => item.code !== "missing_service_doc" && item.code !== "compile_error");
+return match(blocker, (item) => item.code !== "missing_service_doc" && item.code !== "compile_error" && item.code !== "refresh_error");
 }), matchedDiagnostics = matched.filter((diagnostic) => diagnostic !== void 0), rowByStart = new Map(factRowsWithSpans(matchedDiagnostics, snapshot).map((row) => [row.start, row])), lines = [], matchedIndex = -1;
 return blockers.forEach((blocker, index2) => {
 if (blocker.kind === "missing_flow_or_example") {
@@ -110093,6 +110095,7 @@ code: {
 type: "string",
 enum: [
 "compile_error",
+"refresh_error",
 "unresolved_key",
 "missing_c4_edge",
 "incomplete_c4_notation",
@@ -129517,7 +129520,7 @@ proposal: { revision: subject.latestRevision, design: resolved }
 { label: "Design doc", view: { kind: "document" } }
 ];
 hasDesignComparison(snapshot) && navigation.push({ label: "Before and after", view: { kind: "changes" } });
-let overviewAddress = subject === void 0 ? { kind: "project-design", design: { kind: "overview" } } : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } }, overviewViewKey = snapshot.services_views[0]?.view_key ?? snapshot.proposal_view_key, evalFailed = snapshot.refresh_state === "failed" && !snapshot.stale, explainedByUpdate = snapshot.dependency_floor_block !== void 0, compileRow = compileFailureRow(snapshot.diagnostics, snapshot), evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts", hasSourceFiles = tabHasContent(snapshot, "source"), hasDesignDocs = tabHasContent(snapshot, "document"), checkRow = (row) => /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
+let overviewAddress = subject === void 0 ? { kind: "project-design", design: { kind: "overview" } } : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } }, overviewViewKey = snapshot.services_views[0]?.view_key ?? snapshot.proposal_view_key, evalFailed = snapshot.refresh_state === "failed" && !snapshot.stale, explainedByUpdate = snapshot.dependency_floor_block !== void 0, failureRow = evaluationFailureRow(snapshot.diagnostics, snapshot), evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts", hasSourceFiles = tabHasContent(snapshot, "source"), hasDesignDocs = tabHasContent(snapshot, "document"), checkRow = (row) => /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
 row.fact,
 row.source === null ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(
 DesignCheckLocation,
@@ -129561,7 +129564,7 @@ snapshot.refresh_state === "running" && !snapshot.stale ? /* @__PURE__ */ (0, im
 evalFailed && evaluatedTab ? /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("section", { className: "inspect-status surface-card", role: "status", "aria-label": "Design checks", children: [
 /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("h2", { children: "Design checks" }),
 explainedByUpdate ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { children: "This design could not be evaluated." }),
-compileRow === null ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("ul", { children: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("li", { children: checkRow(compileRow) }) }),
+failureRow === null ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("ul", { children: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("li", { children: checkRow(failureRow) }) }),
 hasSourceFiles || hasDesignDocs ? /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "workspace-actions", children: [
 hasSourceFiles ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(WorkspaceLink, { variant: "accent", address: address({ kind: "source" }), onNavigate, children: "Browse Goa source" }) : null,
 hasDesignDocs ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(WorkspaceLink, { variant: "accent", address: address({ kind: "document" }), onNavigate, children: "Read Design doc" }) : null

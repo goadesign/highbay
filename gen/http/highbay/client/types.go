@@ -14342,7 +14342,8 @@ type StudioDesignDiagnosticResponseBody struct {
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
 	ClientPackage *ClientPackageNamingResponseBody `form:"client_package,omitempty" json:"client_package,omitempty" xml:"client_package,omitempty"`
-	// Plain-English explanation and fix guidance.
+	// Plain-English explanation and fix guidance. A refresh_error names the failed
+	// action and any known remedy without including compiler or Git output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -73036,8 +73037,8 @@ func ValidateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*body.Code == "compile_error" || *body.Code == "refresh_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if body.Line != nil {
@@ -73073,8 +73074,8 @@ func validateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*body.Code == "compile_error" || *body.Code == "refresh_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if body.Line != nil {

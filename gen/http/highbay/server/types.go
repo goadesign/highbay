@@ -14342,7 +14342,8 @@ type StudioDesignDiagnosticResponseBody struct {
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
 	ClientPackage *ClientPackageNamingResponseBody `form:"client_package,omitempty" json:"client_package,omitempty" xml:"client_package,omitempty"`
-	// Plain-English explanation and fix guidance.
+	// Plain-English explanation and fix guidance. A refresh_error names the failed
+	// action and any known remedy without including compiler or Git output.
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
