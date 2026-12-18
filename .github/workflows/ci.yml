@@ -212,14 +212,9 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 20m -json -- ./... </dev/null
 
   profiles:
-    name: ${{ inputs.profile-cost && format('Linux / profile cost ({0})', matrix.compiled-cache) || 'Linux / build profiles' }}
+    name: ${{ inputs.profile-cost && 'Linux / profile cost (single runner)' || 'Linux / build profiles' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        compiled-cache: ${{ inputs.profile-cost && fromJSON('["restored","empty"]') || fromJSON('["restored"]') }}
+    timeout-minutes: ${{ inputs.profile-cost && 20 || 10 }}
     env:
       PROFILE_COST: ${{ inputs.profile-cost }}
       # The measured checkout also supplies the reviewed restore-only cache action.
@@ -231,7 +226,7 @@ jobs:
           COLD: ${{ inputs.cold }}
         run: |
           if [[ "$COLD" == true ]]; then
-            echo 'Profile timing requires the module archive in both jobs. Disable cold mode.' >&2
+            echo 'Profile timing requires the module archive in both arms. Disable cold mode.' >&2
             exit 1
           fi
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -249,44 +244,73 @@ jobs:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
           reuse-compatible: 'true'
-          restore-compiled-packages: ${{ matrix.compiled-cache == 'restored' }}
-      - name: Verify and record measured inputs
-        id: measured-inputs
+          restore-compiled-packages: ${{ !inputs.profile-cost }}
+      - name: Prepare the empty-cache arm
         if: inputs.profile-cost
         env:
-          COMPILED_CACHE: ${{ matrix.compiled-cache }}
           MODULES_HIT: ${{ steps.compiler-cache.outputs.modules-hit }}
           MODULES_KEY: ${{ steps.compiler-cache.outputs.modules-key }}
-          BUILD_HIT: ${{ steps.compiler-cache.outputs.build-hit }}
-          BUILD_KEY: ${{ steps.compiler-cache.outputs.build-key }}
+          MODULES_DIR: ${{ steps.compiler-cache.outputs.modules-dir }}
+          RESTORE_DIR: ${{ steps.compiler-cache.outputs.build-dir }}
         run: |
-          commit=$(git rev-parse HEAD </dev/null)
-          tree=$(git rev-parse 'HEAD^{tree}' </dev/null)
-          cache_file=$(find "$GOCACHE" -type f -print -quit </dev/null)
-          printf 'commit=%s tree=%s compiled-cache=%s\n' "$commit" "$tree" "$COMPILED_CACHE"
-          printf 'module-key=%s module-exact-hit=%s build-key=%s build-exact-hit=%s\n' \
-            "$MODULES_KEY" "$MODULES_HIT" "$BUILD_KEY" "$BUILD_HIT"
-          if [[ "$commit" != "$PROFILE_COMMIT" || "$MODULES_HIT" != true ]] ||
-             [[ "$COMPILED_CACHE" == restored && -z "$cache_file" ]] ||
-             [[ "$COMPILED_CACHE" == empty && -n "$cache_file" ]]; then
-            echo 'The checkout or initial Go caches do not match the profile cost inputs.' >&2
+          modules_dir=$(go env GOMODCACHE </dev/null)
+          reserved_entry=$(find "$RESTORE_DIR" -mindepth 1 -print -quit </dev/null)
+          if [[ "$MODULES_HIT" != true || "$modules_dir" != "$MODULES_DIR" || -n "$reserved_entry" ]]; then
+            echo 'Profile timing requires the exact module archive and an unused compiled-cache destination.' >&2
             exit 1
           fi
+          scratch=$(mktemp -d "$RUNNER_TEMP/highbay-profile-cost.XXXXXX" </dev/null)
+          mkdir -- "$scratch/empty-build" "$scratch/empty-bin"
+          {
+            printf 'PROFILE_SCRATCH=%s\nPROFILE_ARM=empty\n' "$scratch"
+            printf 'GOMODCACHE=%s\n' "$MODULES_DIR"
+            printf 'GOCACHE=%s\nHIGHBAY_TEST_BUILD_CACHE=%s\nPROFILE_BIN=%s\n' \
+              "$scratch/empty-build" "$scratch/empty-build" "$scratch/empty-bin"
+          } >> "$GITHUB_ENV"
+          printf 'module-key=%s module-exact-hit=%s\n' "$MODULES_KEY" "$MODULES_HIT"
           printf 'image=%s version=%s workers=%s GOMAXPROCS=%s\n' \
             "$ImageOS" "$ImageVersion" "$(nproc </dev/null)" "${GOMAXPROCS:-auto}"
           awk -F ': ' '/^model name/ {print $2; exit}' /proc/cpuinfo </dev/null
           awk '/^MemTotal:/ {print; exit}' /proc/meminfo </dev/null
-          go env -json GOVERSION GOOS GOARCH GOAMD64 GOWORK GOFLAGS GOEXPERIMENT GOTOOLCHAIN \
-            CGO_ENABLED CC CXX CGO_CFLAGS CGO_CPPFLAGS CGO_CXXFLAGS CGO_FFLAGS CGO_LDFLAGS </dev/null
           cc --version </dev/null | sed -n '1p'
           ld --version </dev/null | sed -n '1p'
+      - name: Verify the empty-cache starting inputs
+        id: empty-inputs
+        if: inputs.profile-cost
+        env:
+          PROFILE_BOUNDARY: before
+        run: &profile_boundary |
+          commit=$(git rev-parse HEAD </dev/null)
+          tree=$(git rev-parse 'HEAD^{tree}' </dev/null)
+          changes=$(git status --porcelain=v1 --untracked-files=all </dev/null)
+          if [[ "$commit" != "$PROFILE_COMMIT" || -n "$changes" ]]; then
+            echo "The $PROFILE_ARM checkout is dirty or does not match the pinned commit." >&2
+            exit 1
+          fi
+          # Hash the shared module contents and metadata without keeping a second copy.
+          modules=$(tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - \
+            -C "$GOMODCACHE" . </dev/null | sha256sum)
+          go_inputs=$(go env -json GOVERSION GOOS GOARCH GOAMD64 GOWORK GOFLAGS GOEXPERIMENT GOTOOLCHAIN \
+            CGO_ENABLED CC CXX CGO_CFLAGS CGO_CPPFLAGS CGO_CXXFLAGS CGO_FFLAGS CGO_LDFLAGS </dev/null)
+          toolchain=$(printf '%s\n' "$go_inputs" | sha256sum)
+          fingerprint="${modules%% *} ${toolchain%% *}"
+          printf 'arm=%s boundary=%s commit=%s tree=%s modules=%s toolchain=%s\n' \
+            "$PROFILE_ARM" "$PROFILE_BOUNDARY" "$commit" "$tree" "${modules%% *}" "${toolchain%% *}"
+          if [[ "$PROFILE_ARM-$PROFILE_BOUNDARY" == empty-before ]]; then
+            printf '%s\n' "$go_inputs"
+            printf 'PROFILE_INPUTS=%s\n' "$fingerprint" >> "$GITHUB_ENV"
+          elif [[ "$fingerprint" != "$PROFILE_INPUTS" ]]; then
+            echo "The module archive or Go settings changed at the $PROFILE_ARM $PROFILE_BOUNDARY boundary." >&2
+            exit 1
+          fi
       - name: Build products and vet every added profile
+        id: profile-build
         # Preserve product linking and test-file vet for every profile.
         # docker alone adds no files: the real container profile needs both tags.
-        run: |
+        run: &profile_builds |
           timer=()
           if [[ "$PROFILE_COST" == true ]]; then
-            timer=(/usr/bin/time -f 'profile wall-seconds=%e status=%x command=%C')
+            timer=(/usr/bin/time -f "profile arm=$PROFILE_ARM wall-seconds=%e status=%x command=%C")
           fi
           "${timer[@]}" go build ./... </dev/null
           for profile in e2e scaffold herdr browser e2e,docker; do
@@ -296,27 +320,30 @@ jobs:
       - name: Regenerate and compare Incidents modules
         if: >-
           ${{ !cancelled() && steps.compiler-cache.outcome == 'success' &&
-          (!inputs.profile-cost || steps.measured-inputs.outcome == 'success') }}
+          (!inputs.profile-cost || (steps.empty-inputs.outcome == 'success' && steps.profile-build.outcome == 'success')) }}
         timeout-minutes: 5
         # The ordinary product build already compiled Highbay's CLI packages.
-        run: |
+        run: &profile_regeneration |
           timer=()
           if [[ "$PROFILE_COST" == true ]]; then
-            timer=(/usr/bin/time -f 'profile wall-seconds=%e status=%x command=%C')
+            timer=(/usr/bin/time -f "profile arm=$PROFILE_ARM wall-seconds=%e status=%x command=%C")
           fi
-          mkdir -p "$RUNNER_TEMP/gen-bin"
-          "${timer[@]}" go build -o "$RUNNER_TEMP/gen-bin/highbay" ./cmd/highbay </dev/null
-          "${timer[@]}" "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents </dev/null
-          "${timer[@]}" "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents/eval </dev/null
+          bin="${PROFILE_BIN:-$RUNNER_TEMP/gen-bin}"
+          mkdir -p "$bin"
+          "${timer[@]}" go build -o "$bin/highbay" ./cmd/highbay </dev/null
+          "${timer[@]}" "$bin/highbay" gen -yes -dir examples/incidents </dev/null
+          "${timer[@]}" "$bin/highbay" gen -yes -dir examples/incidents/eval </dev/null
           if [ -n "$(git status --porcelain)" ]; then
             echo "Generated Incidents files differ from the committed ones:"
             git status --porcelain; git diff --stat; exit 1
           fi
-      - name: Compare production input selections after timing
+      - name: Record production input selections from the empty-cache arm
         if: inputs.profile-cost
         # These hashes describe selected package inputs. Link build information
         # can still differ with tags even when both selections have the same hash.
-        run: |
+        run: &profile_selections |
+          selections="$PROFILE_SCRATCH/$PROFILE_ARM.selections"
+          : > "$selections"
           for profile in ordinary e2e scaffold herdr browser e2e,docker; do
             tags=()
             if [[ "$profile" != ordinary ]]; then
@@ -330,8 +357,77 @@ jobs:
                    FFiles, SFiles, SwigFiles, SwigCXXFiles, SysoFiles, EmbedFiles,
                    CgoCFLAGS, CgoCPPFLAGS, CgoCXXFLAGS, CgoFFLAGS, CgoLDFLAGS, CgoPkgConfig})
               | sort_by(.ImportPath)' | sha256sum)
-            printf 'profile=%s selected-inputs=%s\n' "$profile" "${digest%% *}"
+            printf 'profile=%s selected-inputs=%s\n' "$profile" "${digest%% *}" | tee -a "$selections"
           done
+          if [[ "$PROFILE_ARM" == restored ]]; then
+            diff -u "$PROFILE_SCRATCH/empty.selections" "$selections" </dev/null
+          fi
+      - name: Verify the empty-cache ending inputs
+        if: inputs.profile-cost
+        env:
+          PROFILE_BOUNDARY: after
+        run: *profile_boundary
+      - name: Prepare a fresh checkout at the same workspace path
+        if: inputs.profile-cost
+        env:
+          RESTORE_DIR: ${{ steps.compiler-cache.outputs.build-dir }}
+        run: |
+          reserved_entry=$(find "$RESTORE_DIR" -mindepth 1 -print -quit </dev/null)
+          if [[ "$GOCACHE" != "$PROFILE_SCRATCH/empty-build" || -n "$reserved_entry" ]]; then
+            echo 'The empty-cache arm did not leave the compiled archive destination untouched.' >&2
+            exit 1
+          fi
+          # Preserve the first arm's checkout. A fresh worktree at the original
+          # absolute path gives Go and both Incidents generations the same inputs.
+          cd "$RUNNER_TEMP"
+          mv -- "$GITHUB_WORKSPACE" "$PROFILE_SCRATCH/empty-source" </dev/null
+          git -C "$PROFILE_SCRATCH/empty-source" worktree add --detach -- "$GITHUB_WORKSPACE" "$PROFILE_COMMIT" </dev/null
+          mkdir -- "$PROFILE_SCRATCH/restored-bin"
+          {
+            printf 'PROFILE_ARM=restored\n'
+            printf 'GOCACHE=%s\nHIGHBAY_TEST_BUILD_CACHE=%s\nPROFILE_BIN=%s\n' \
+              "$RESTORE_DIR" "$RESTORE_DIR" "$PROFILE_SCRATCH/restored-bin"
+          } >> "$GITHUB_ENV"
+      - name: Restore the exact compiled archive for the second arm
+        id: restored-archive
+        if: inputs.profile-cost
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ steps.compiler-cache.outputs.build-dir }}
+          # This is the recorded archive for the pinned checkout in the first pair.
+          key: highbay-go-v4-native-race-plain-Linux-X64-ubuntu24-1.27.3-6b89fb870443d31038318b292ca9f4e1c30cc436f1cf9901cacb1d6c7172e22d-adfd5c485407daa1a51f595911142ac58dc163fce1b33fa55f8095b330c2754b
+          fail-on-cache-miss: true
+      - name: Require an exact compiled archive restore
+        if: inputs.profile-cost
+        env:
+          RESTORED_HIT: ${{ steps.restored-archive.outputs.cache-hit }}
+          RESTORE_DIR: ${{ steps.compiler-cache.outputs.build-dir }}
+        run: |
+          restored_entry=$(find "$GOCACHE" -type f -print -quit </dev/null)
+          if [[ "$RESTORED_HIT" != true || "$GOCACHE" != "$RESTORE_DIR" || -z "$restored_entry" ]]; then
+            echo 'The second arm requires the exact compiled archive in the reserved cache.' >&2
+            exit 1
+          fi
+      - name: Verify the restored-cache starting inputs
+        if: inputs.profile-cost
+        env:
+          PROFILE_BOUNDARY: before
+        run: *profile_boundary
+      - name: Build products and vet every added profile with the compiled archive
+        if: inputs.profile-cost
+        run: *profile_builds
+      - name: Regenerate and compare Incidents modules with the compiled archive
+        if: inputs.profile-cost
+        timeout-minutes: 5
+        run: *profile_regeneration
+      - name: Compare both production input selections
+        if: inputs.profile-cost
+        run: *profile_selections
+      - name: Verify the restored-cache ending inputs
+        if: inputs.profile-cost
+        env:
+          PROFILE_BOUNDARY: after
+        run: *profile_boundary
 
   generated:
     name: Linux / generated contracts
