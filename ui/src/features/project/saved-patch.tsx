@@ -1,6 +1,6 @@
 // SavedPatch shows a saved unified diff, the full changes of a repair or a
 // cleanup, in the shared code view: one section per file, whose path stays
-// above its lines while they scroll, or Raw, the loaded text exactly as saved.
+// above its lines while they scroll, or Raw, the loaded pages as they arrived.
 // Git names files from the repository root. When the server proves the
 // diff's fixed format, each heading names its file from the checked module,
 // as the review's lists do, and opens it when the candidate saved that exact
@@ -71,7 +71,10 @@ export function SavedPatch({ title, text, complete, fileNames, files, onOpenFile
               {name === undefined ? null : (
                 <h3 id={`${id}-${index}`} className="saved-patch-path">
                   {openable === undefined ? <code>{name}</code> : (
-                    <LinkButton variant="text" data-patch-file={openable} onClick={() => onOpenFile(openable)}>
+                    <LinkButton variant="text" data-patch-file={openable} onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true });
+                      onOpenFile(openable);
+                    }}>
                       <code>{name}</code>
                     </LinkButton>
                   )}

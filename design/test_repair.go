@@ -147,7 +147,7 @@ var RepairDiffPage = Type("RepairDiffPage", func() {
 	Attribute("file_headings", String, "Whether each file's \"diff --git\" line names its file exactly. exact: Highbay saved this diff in its fixed format, in which every file, a submodule included, starts with its own \"diff --git a/<path> b/<path>\" line naming it from the repository root, whatever the repository's diff settings. unproven: an earlier Highbay build saved this diff with the repository's diff settings, which can change the prefixes or summarize a submodule without that line, so a file line only shows the text Git wrote.", func() {
 		Enum("exact", "unproven")
 	})
-	Attribute("text", String, "Page of the diff from the starting commit, exactly as saved.")
+	Attribute("text", String, "Page of the saved diff from the starting commit as UTF-8 text. Each saved byte that is not valid UTF-8 reads as U+FFFD.")
 	Attribute("next_cursor", String, "Cursor for the next page of the diff captured by this same check.")
 	Required("candidate_commit", "check_op_id", "module_directory", "file_headings", "text")
 })

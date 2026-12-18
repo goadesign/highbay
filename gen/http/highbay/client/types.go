@@ -2489,7 +2489,8 @@ type GetLegacyCleanupDiffResponseBody struct {
 	// settings, which can change the prefixes or summarize a submodule without
 	// that line, so a file line only shows the text Git wrote.
 	FileHeadings *string `form:"file_headings,omitempty" json:"file_headings,omitempty" xml:"file_headings,omitempty"`
-	// Page of the diff from the starting commit, exactly as saved.
+	// Page of the saved diff from the starting commit as UTF-8 text. Each saved
+	// byte that is not valid UTF-8 reads as U+FFFD.
 	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
 	// Cursor for the next page of the diff captured by this same check.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
@@ -2644,7 +2645,8 @@ type GetTestRepairDiffResponseBody struct {
 	// settings, which can change the prefixes or summarize a submodule without
 	// that line, so a file line only shows the text Git wrote.
 	FileHeadings *string `form:"file_headings,omitempty" json:"file_headings,omitempty" xml:"file_headings,omitempty"`
-	// Page of the diff from the starting commit, exactly as saved.
+	// Page of the saved diff from the starting commit as UTF-8 text. Each saved
+	// byte that is not valid UTF-8 reads as U+FFFD.
 	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
 	// Cursor for the next page of the diff captured by this same check.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`

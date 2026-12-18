@@ -4719,7 +4719,8 @@ type RepairDiffPage struct {
 	// settings, which can change the prefixes or summarize a submodule without
 	// that line, so a file line only shows the text Git wrote.
 	FileHeadings string
-	// Page of the diff from the starting commit, exactly as saved.
+	// Page of the saved diff from the starting commit as UTF-8 text. Each saved
+	// byte that is not valid UTF-8 reads as U+FFFD.
 	Text string
 	// Cursor for the next page of the diff captured by this same check.
 	NextCursor *string
@@ -19732,7 +19733,8 @@ type jsonRepairDiffPageTransport struct {
 	// settings, which can change the prefixes or summarize a submodule without
 	// that line, so a file line only shows the text Git wrote.
 	FileHeadings *string `json:"file_headings"`
-	// Page of the diff from the starting commit, exactly as saved.
+	// Page of the saved diff from the starting commit as UTF-8 text. Each saved
+	// byte that is not valid UTF-8 reads as U+FFFD.
 	Text *string `json:"text"`
 	// Cursor for the next page of the diff captured by this same check.
 	NextCursor *string `json:"next_cursor,omitempty"`
@@ -151001,7 +151003,7 @@ func validateRepairDiffPageJSONValue(path string, value any, description string)
 		case "text":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Page of the diff from the starting commit, exactly as saved.",
+				typed[key], "Page of the saved diff from the starting commit as UTF-8 text. Each saved byte that is not valid UTF-8 reads as U+FFFD.",
 			); err != nil {
 				return err
 			}

@@ -121600,7 +121600,9 @@ return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "saved
 raw !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(SourceCode, { label: title, lines: raw.lines, finalNewline: raw.finalNewline }) : patchFiles(loaded, fileNames.headings === "exact").map((file2, index2) => {
 let modulePath = file2.path === void 0 ? void 0 : moduleFilePath(file2.path, fileNames.moduleDirectory), openable = modulePath !== void 0 && files.has(modulePath) ? modulePath : void 0, name = file2.path === void 0 ? file2.header : displayFilePath(modulePath ?? file2.path);
 return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("section", { className: "saved-patch-file", "aria-labelledby": name === void 0 ? void 0 : "".concat(id, "-").concat(index2), children: [
-name === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h3", { id: "".concat(id, "-").concat(index2), className: "saved-patch-path", children: openable === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("code", { children: name }) : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(LinkButton, { variant: "text", "data-patch-file": openable, onClick: () => onOpenFile(openable), children: /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("code", { children: name }) }) }),
+name === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h3", { id: "".concat(id, "-").concat(index2), className: "saved-patch-path", children: openable === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("code", { children: name }) : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(LinkButton, { variant: "text", "data-patch-file": openable, onClick: (event) => {
+event.currentTarget.focus({ preventScroll: !0 }), onOpenFile(openable);
+}, children: /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("code", { children: name }) }) }),
 file2.lines.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(SourceCode, { label: name ?? title, lines: file2.lines, finalNewline: file2.finalNewline })
 ] }, index2);
 })
@@ -121973,8 +121975,8 @@ onReload,
 onOpenFile,
 onCloseFile
 }) {
-let commitShort = shortCommit(diff.candidateCommit ?? void 0), stale = diff.staleCandidate, files = (0, import_react38.useMemo)(() => new Set(diff.files.map((file2) => file2.path)), [diff.files]), bodyRef = (0, import_react38.useRef)(null), patchRef = (0, import_react38.useRef)(null), backRef = (0, import_react38.useRef)(null), patchPlace = (0, import_react38.useRef)(void 0), openPath = diff.source?.file.path, openFile = (path) => {
-patchPlace.current = { path, scrollTop: bodyRef.current?.scrollTop ?? 0 }, onOpenFile(path);
+let commitShort = shortCommit(diff.candidateCommit ?? void 0), stale = diff.staleCandidate, files = (0, import_react38.useMemo)(() => new Set(diff.files.map((file2) => file2.path)), [diff.files]), bodyRef = (0, import_react38.useRef)(null), backRef = (0, import_react38.useRef)(null), patchPlace = (0, import_react38.useRef)(void 0), openPath = diff.source?.file.path, openFile = (path) => {
+patchPlace.current = { opener: document.activeElement, scrollTop: bodyRef.current?.scrollTop ?? 0 }, onOpenFile(path);
 };
 (0, import_react38.useLayoutEffect)(() => {
 let body = bodyRef.current;
@@ -121983,7 +121985,7 @@ body !== null && (body.scrollTop = 0), backRef.current?.focus();
 return;
 }
 let place = patchPlace.current;
-patchPlace.current = void 0, place !== void 0 && (body !== null && (body.scrollTop = place.scrollTop), Array.from(patchRef.current?.querySelectorAll("[data-patch-file]") ?? []).find((button) => button.dataset.patchFile === place.path)?.focus({ preventScroll: !0 }));
+patchPlace.current = void 0, place !== void 0 && (body !== null && (body.scrollTop = place.scrollTop), place.opener instanceof HTMLElement && place.opener.focus({ preventScroll: !0 }));
 }, [openPath]);
 let title = diff.kind === "cleanup" ? "Changes in the cleanup" : "Changes in the fix";
 return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)(
@@ -122006,7 +122008,18 @@ stale ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Alert, { variant: "warning
 canReload ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: onReload, children: "Reload current diff" }) : null
 ] }) }) : null,
 diff.error !== null && !stale ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "workspace-error", role: "alert", children: diff.error }) : null,
-stale ? null : diff.loading && diff.text === "" ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { role: "status", children: "Loading the changes\u2026" }) : diff.text !== "" && diff.fileNames !== null ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("div", { ref: patchRef, hidden: diff.source !== null, children: /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
+stale ? null : diff.loading && diff.text === "" ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { role: "status", children: "Loading the changes\u2026" }) : diff.text !== "" && diff.fileNames !== null ? /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { hidden: diff.source !== null, children: [
+diff.fileNames.headings === "exact" || diff.files.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
+ReviewFileGroup,
+{
+heading: diff.kind === "cleanup" ? "Files to delete" : "Changed files",
+files: diff.files.map((file2) => file2.path),
+disabled,
+onOpen: openFile
+},
+diff.checkOpID
+),
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
 SavedPatch,
 {
 title,
@@ -122017,7 +122030,8 @@ files,
 onOpenFile: openFile
 },
 diff.checkOpID
-) }) : diff.error === null ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "adoption-baseline-copy", children: "This commit changes no files." }) : null,
+)
+] }) : diff.error === null ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "adoption-baseline-copy", children: "This commit changes no files." }) : null,
 stale || diff.source === null ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("section", { className: "saved-patch-source", "aria-labelledby": "workspace-repair-diff-file", children: [
 /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Button, { ref: backRef, variant: "secondary", onClick: onCloseFile, children: "Back to all changes" }) }),
 /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("h3", { id: "workspace-repair-diff-file", className: "saved-patch-path", children: /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("code", { children: displayFilePath(diff.source.file.path) }) }),
