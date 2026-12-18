@@ -3,8 +3,8 @@
 // This test exercises Highbay's managed terminal startup against an isolated
 // real Herdr core and a real Chorus daemon. The managed Architect runs its
 // own Chorus watcher in its terminal: each posted mention makes the watcher
-// exit with a signal, and the agent script rearms it at once. No prompt is
-// typed into the terminal; the watcher is the wake path.
+// exit with a signal. The test reads that message before allowing the script
+// to rearm the watcher. No prompt is typed into the terminal.
 package project
 
 import (
@@ -43,7 +43,7 @@ func (c wakeCore) Attach(ctx context.Context, request hc.AttachRequest) (Termina
 
 // TestHCWake runs two addressed messages through the same idle managed
 // Architect by watcher alone: the terminal's watcher signals each one and
-// the agent script rearms it immediately.
+// the test reads each message before the next watch begins.
 func TestHCWake(t *testing.T) {
 	if testing.Short() {
 		t.Skip("real isolated Herdr wake")
@@ -70,6 +70,10 @@ func TestHCWake(t *testing.T) {
 		defer stop()
 		out, err := exec.CommandContext(cleanup, program, "server", "stop").CombinedOutput()
 		assert.NoError(t, err, "%s", out)
+		assert.Eventually(t, func() bool {
+			_, err := os.Stat(filepath.Join(root, "s"))
+			return errors.Is(err, os.ErrNotExist)
+		}, 5*time.Second, 25*time.Millisecond, "wait for the isolated Herdr socket to be removed")
 	})
 	client, err := hc.Dial(ctx, hc.ExecConnector(program, nil))
 	require.NoError(t, err)
@@ -96,7 +100,8 @@ func TestHCWake(t *testing.T) {
 	require.NoError(t, err)
 	daemonAddr := listener.Addr().String()
 	require.NoError(t, listener.Close())
-	startWakeProcess(t, ctx, chorusBin, "serve", "-addr", daemonAddr, "-redis-addr", redisSocket)
+	startWakeProcess(t, ctx, chorusBin, "serve", "-addr", daemonAddr,
+		"-redis-addr", redisSocket, "-redis-password=")
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		probe, cancel := context.WithTimeout(ctx, time.Second)
 		defer cancel()
@@ -107,7 +112,7 @@ func TestHCWake(t *testing.T) {
 	// Join and send exist only as MCP tools (the generated HTTP client has
 	// no join, and its post refuses an agent-kind sender), so the fixture
 	// speaks MCP directly.
-	mcpCall := func(name string, arguments map[string]any) {
+	mcpCall := func(name string, arguments map[string]any) string {
 		body, err := json.Marshal(map[string]any{
 			"jsonrpc": "2.0", "id": 1, "method": "tools/call",
 			"params": map[string]any{
@@ -135,9 +140,19 @@ func TestHCWake(t *testing.T) {
 			Error *struct {
 				Message string `json:"message"`
 			} `json:"error"`
+			Result struct {
+				Content []struct {
+					Text string `json:"text"`
+				} `json:"content"`
+				IsError bool `json:"isError"`
+			} `json:"result"`
 		}
 		require.NoError(t, json.NewDecoder(response.Body).Decode(&rpc))
 		require.Nil(t, rpc.Error, "%s failed: %+v", name, rpc.Error)
+		require.Len(t, rpc.Result.Content, 1, "%s result", name)
+		message := rpc.Result.Content[0].Text
+		require.False(t, rpc.Result.IsError, "%s failed: %s", name, message)
+		return message
 	}
 	join := func(agent, title string) {
 		mcpCall("join", map[string]any{
@@ -150,19 +165,27 @@ func TestHCWake(t *testing.T) {
 	join(poster, "Tester")
 
 	signals := filepath.Join(root, "signals.log")
-	// The stand-in agent keeps exactly one watcher running. Each signal is
-	// recorded, then the watch restarts at once before anything else runs.
+	// The pipe releases the next watch only after this test reads the message.
+	// A fresh watch can signal an addressed message again while it is unread.
+	rearmPath := filepath.Join(root, "rearm")
+	require.NoError(t, syscall.Mkfifo(rearmPath, 0o600))
+	rearm, err := os.OpenFile(rearmPath, os.O_RDWR, 0)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, rearm.Close()) })
 	const watchLoop = `set -e
 stty -echo
 while true; do
 	out=$("$1" watch "$3" -addr "$2" 2>&1) || { printf '%s\n' "$out" >> "$4"; exit 1; }
 	printf '%s\n' "$out" >> "$4"
 	case "$out" in
-	*"Call read"*) echo rearmed >> "$4" ;;
+	*"Call read."*) IFS= read -r acknowledgment < "$5" ;;
+	*) exit 1 ;;
 	esac
 done`
 	server.team.dependencies.AgentCommand = func(*genhighbay.RoleAgentChoice, []string, string) ([]string, error) {
-		return []string{"/bin/sh", "-c", watchLoop, "wake-fixture", chorusBin, daemonAddr, role.Handle, signals}, nil
+		return []string{
+			"/bin/sh", "-c", watchLoop, "wake-fixture", chorusBin, daemonAddr, role.Handle, signals, rearmPath,
+		}, nil
 	}
 	server.team.dependencies.DialTerminals = func(context.Context) (TeamTerminals, error) {
 		return wakeCore{client}, nil
@@ -191,21 +214,25 @@ done`
 			"agent": poster, "to": "#" + record.Team, "text": "@" + role.Handle + " " + text,
 		})
 	}
-	awaitRearmed := func(count int) {
+	readAfterWake := func(count int, message string) {
 		t.Helper()
 		require.EventuallyWithT(t, func(c *assert.CollectT) {
 			output, err := os.ReadFile(signals)
 			if assert.NoError(c, err) {
-				assert.Contains(c, string(output), "Call read")
-				assert.GreaterOrEqual(c, strings.Count(string(output), "rearmed"), count)
+				assert.Equal(c, count, strings.Count(string(output), "Call read."), "%s", output)
 			}
-		}, 40*time.Second, 25*time.Millisecond)
+		}, 40*time.Second, 25*time.Millisecond, "wait for the signal for %q", message)
+		unread := mcpCall("read", map[string]any{"agent": role.Handle, "from": "#" + record.Team})
+		require.Contains(t, unread, "@"+role.Handle+" "+message)
+		t.Logf("received the watcher signal and read %q", message)
+		_, err := fmt.Fprintln(rearm, "read")
+		require.NoError(t, err)
 	}
 
-	post("first")
-	awaitRearmed(1)
-	post("second")
-	awaitRearmed(2)
+	post("first addressed message")
+	readAfterWake(1, "first addressed message")
+	post("second addressed message")
+	readAfterWake(2, "second addressed message")
 
 	result, err := client.Get(ctx, terminal.Address)
 	require.NoError(t, err)
