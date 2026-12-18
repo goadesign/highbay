@@ -88,9 +88,9 @@ type (
 		// agent interactively with any discovered launch switches and prompt as
 		// its first message.
 		AgentCommand func(choice *genhighbay.RoleAgentChoice, launchArgs []string, prompt string) ([]string, error)
-		// AgentEnv is the login environment each agent starts with, so its
-		// client finds the user's sign-in and model provider settings.
-		AgentEnv map[string]string
+		// AgentEnv prepares one managed launch's environment in the project state.
+		// The coding client still receives the user's own sign-in and provider settings.
+		AgentEnv func(context.Context, *State) (map[string]string, error)
 		// Shell is the server login shell used by the running-agent predicate.
 		Shell string
 	}

@@ -25,17 +25,30 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-// chorusStatus describes the origin and version of the running server.
-type chorusStatus struct {
-	// BaseURL is the HTTP origin shared by Chorus's view and MCP endpoints.
-	BaseURL string `json:"base_url"`
-	// ServerVersion comes from the actual daemon's health check.
-	ServerVersion string `json:"version"`
-}
+type (
+	// chorusStatus describes the origin and version of the running server.
+	chorusStatus struct {
+		// BaseURL is the HTTP origin shared by Chorus's view and MCP endpoints.
+		BaseURL string `json:"base_url"`
+		// ServerVersion comes from the actual daemon's health check.
+		ServerVersion string `json:"version"`
+	}
+
+	// runningChorus is the validated address and version returned by status.
+	runningChorus struct {
+		// host is the hostname and port used by the generated Chorus client.
+		host string
+		// version is the daemon's semantic version, with a v prefix.
+		version string
+	}
+)
 
 // chorusRequestTimeout bounds one request to Chorus. Reading the swarm waits
 // up to 60 seconds for a change, so the bound leaves room after that wait.
 const chorusRequestTimeout = 65 * time.Second
+
+// errChorusStopped requires a connection refusal at the address Chorus reports.
+var errChorusStopped = errors.New("Chorus is not running")
 
 // chorusClient binds Chorus's generated view client to the server at host,
 // over a private transport that uses no proxy and follows no redirect.
@@ -89,35 +102,63 @@ func parseChorusOriginHost(rawURL string) (string, error) {
 	return origin.Host, nil
 }
 
-// connectChorus resolves the healthy local Chorus server and returns Chorus's
-// generated client for it. When Chorus is not running it starts it with
-// `CHORUS_NO_SETUP=1 chorus up` (without model provider settings or repeating
-// global client setup), so users never have to run `chorus up` themselves.
-// The team calls it when it first needs Chorus and again after a failed call.
-func (c teamCommands) connectChorus(ctx context.Context) (project.TeamChorus, error) {
-	raw, err := c.run(ctx, c.chorusEnv, "", c.chorus, "status", "-json")
+// readRunningChorus distinguishes a stopped daemon from an unreadable status.
+// A failed status command alone never authorizes replacing a listener.
+func readRunningChorus(ctx context.Context, env []string, executable string) (runningChorus, error) {
+	ctx, cancel := context.WithTimeout(ctx, companionProbeTimeout)
+	defer cancel()
+	raw, stderr, err := probeChorusStatus(ctx, env, executable)
 	if err != nil {
-		if _, upErr := c.run(ctx, c.chorusUpEnv(), "", c.chorus, "up"); upErr != nil {
-			return nil, errors.New("Chorus managed address is unavailable")
+		if host, stopped := chorusNotRunningHost(stderr, err); stopped {
+			if _, absent, probeErr := probeChorusHealthz(ctx, host); probeErr == nil && absent {
+				return runningChorus{}, errChorusStopped
+			}
 		}
-		raw, err = c.run(ctx, c.chorusEnv, "", c.chorus, "status", "-json")
-		if err != nil {
-			return nil, errors.New("Chorus managed address is unavailable")
-		}
+		return runningChorus{}, errors.New("Chorus status is unavailable")
 	}
 	status, err := decodeChorusStatus(raw)
 	if err != nil {
-		return nil, err
+		return runningChorus{}, err
 	}
 	host, err := parseChorusOriginHost(status.BaseURL)
 	if err != nil {
-		return nil, err
+		return runningChorus{}, err
 	}
 	version := "v" + strings.TrimPrefix(status.ServerVersion, "v")
-	if semver.Compare(version, depinstall.ChorusMinimum) < 0 {
+	if !semver.IsValid(version) {
+		return runningChorus{}, errors.New("Chorus did not report a valid running version")
+	}
+	return runningChorus{host: host, version: version}, nil
+}
+
+// connectChorus resolves the healthy local Chorus server and returns Chorus's
+// generated client for it. When Chorus is not running it starts it with
+// `CHORUS_NO_SETUP=1 chorus up` using a Chorus with the lifecycle guard. It
+// leaves provider settings and global client setup out of the startup command.
+// The team calls it when it first needs Chorus and again after a failed call.
+func (c teamCommands) connectChorus(ctx context.Context) (project.TeamChorus, error) {
+	chorus, err := c.resolveChorus(ctx)
+	if err != nil {
+		return nil, err
+	}
+	status, err := c.chorusStatus(ctx, c.chorusEnv, chorus.Path)
+	if errors.Is(err, errChorusStopped) {
+		startup, resolveErr := c.resolveChorusForStartup(ctx, chorus)
+		if resolveErr != nil {
+			return nil, resolveErr
+		}
+		if _, upErr := c.run(ctx, c.chorusUpEnv(), "", startup.Path, "up"); upErr != nil {
+			return nil, errors.New("Chorus managed address is unavailable")
+		}
+		status, err = c.chorusStatus(ctx, c.chorusEnv, startup.Path)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if semver.Compare(status.version, depinstall.ChorusMinimum) < 0 {
 		return nil, fmt.Errorf("Highbay needs Chorus %s or later. Run highbay up, then try again", depinstall.ChorusMinimum)
 	}
-	return chorusClient(host), nil
+	return chorusClient(status.host), nil
 }
 
 // chorusUpEnv builds the environment for auto-starting Chorus (`CHORUS_NO_SETUP=1`)

@@ -690,6 +690,10 @@ func (s *Server) startDesignRole(
 	if err != nil {
 		return false, nil, err
 	}
+	env, err := s.team.dependencies.AgentEnv(ctx, s.state)
+	if err != nil {
+		return false, nil, userTeamError(stateUnavailable(ctx, "agent_environment", err))
+	}
 	if err := s.pruneStaleWorkerTerminals(ctx, client, roles); err != nil {
 		return false, nil, userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 	}
@@ -710,7 +714,7 @@ func (s *Server) startDesignRole(
 	launch := choices[role.Role]
 	launch.firstTask = &task
 	choices[role.Role] = launch
-	if err := s.launchRoles(ctx, client, record, []teamRole{role}, choices, explicit); err != nil {
+	if err := s.launchRoles(ctx, client, record, []teamRole{role}, choices, explicit, env); err != nil {
 		return false, nil, err
 	}
 	return carriesRequestedTask, nil, nil

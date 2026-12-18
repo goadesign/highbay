@@ -88,8 +88,9 @@ func BuildIdentity() (string, error) { return buildIdentity() }
 // The herdr-core dialer and the Chorus connector are required but are called
 // only when the team is first used.
 func NewServer(state *State, stop func(), team TeamDependencies) (*Server, error) {
-	if team.Lifetime == nil || team.DialTerminals == nil || team.ConnectChorus == nil || team.AgentCommand == nil {
-		return nil, errors.New("project server requires a team lifetime, a herdr-core dialer, a Chorus connector, an agent command builder and a process reader")
+	if team.Lifetime == nil || team.DialTerminals == nil || team.ConnectChorus == nil ||
+		team.AgentCommand == nil || team.AgentEnv == nil {
+		return nil, errors.New("project server requires a team lifetime, a terminal dialer, a Chorus connector, an agent command builder and an agent environment")
 	}
 	state.mu.Lock()
 	loadErr := state.loadManagedSessions()

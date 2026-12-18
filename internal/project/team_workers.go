@@ -239,7 +239,11 @@ func (s *Server) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePaylo
 	if err != nil {
 		return err
 	}
-	return s.launchRoles(ctx, client, record, wanted, choices, requested)
+	env, err := s.team.dependencies.AgentEnv(ctx, s.state)
+	if err != nil {
+		return userTeamError(stateUnavailable(ctx, "agent_environment", err))
+	}
+	return s.launchRoles(ctx, client, record, wanted, choices, requested, env)
 }
 
 // RestartRole ends the terminal Highbay started for role, if any, and starts
@@ -443,13 +447,17 @@ func (s *Server) restartTargetLocked(
 	}
 	launch.firstTask = &task
 	choices[target.Role] = launch
+	env, err := s.team.dependencies.AgentEnv(ctx, s.state)
+	if err != nil {
+		return userTeamError(stateUnavailable(ctx, "agent_environment", err))
+	}
 	if err := s.removeManagedWorkerTerminals(ctx, client, target); err != nil {
 		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 	}
 	if err := s.pruneStaleWorkerTerminals(ctx, client, roles); err != nil {
 		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 	}
-	return s.launchRoles(ctx, client, record, []teamRole{target}, choices, explicit)
+	return s.launchRoles(ctx, client, record, []teamRole{target}, choices, explicit, env)
 }
 
 // startRoles starts a terminal for each wanted role that has no running
@@ -485,7 +493,11 @@ func (s *Server) startRoles(
 	if len(missing) == 0 {
 		return nil
 	}
-	return s.launchRoles(ctx, client, record, missing, choices, requested)
+	env, err := s.team.dependencies.AgentEnv(ctx, s.state)
+	if err != nil {
+		return userTeamError(stateUnavailable(ctx, "agent_environment", err))
+	}
+	return s.launchRoles(ctx, client, record, missing, choices, requested, env)
 }
 
 // launchRoles registers and starts the roles whose eligibility and terminal
@@ -493,6 +505,7 @@ func (s *Server) startRoles(
 func (s *Server) launchRoles(
 	ctx context.Context, client TeamTerminals, record Record, missing []teamRole,
 	choices map[string]roleLaunch, requested map[string]*genhighbay.RoleAgentChoice,
+	env map[string]string,
 ) error {
 	if err := s.prepareWorkerTrust(ctx, record, missing, choices, true); err != nil {
 		return err
@@ -517,7 +530,7 @@ func (s *Server) launchRoles(
 		return err
 	}
 	for _, role := range missing {
-		if err := s.startRole(ctx, client, record, role, choices[role.Role]); err != nil {
+		if err := s.startRole(ctx, client, record, role, choices[role.Role], env); err != nil {
 			return err
 		}
 	}
@@ -559,6 +572,7 @@ func (s *Server) startableRole(
 // server restart.
 func (s *Server) startRole(
 	ctx context.Context, client TeamTerminals, record Record, role teamRole, launch roleLaunch,
+	env map[string]string,
 ) error {
 	if err := s.checkRoleFolder(ctx, role); err != nil {
 		return err
@@ -571,7 +585,7 @@ func (s *Server) startRole(
 	if err := s.replaceWorkerTerminals(ctx, client, record, role, ""); err != nil {
 		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
 	}
-	return s.runRole(ctx, client, record, role, launch)
+	return s.runRole(ctx, client, record, role, launch, env)
 }
 
 // checkRoleFolder verifies the terminal's working directory before launch.
@@ -613,6 +627,7 @@ func (s *Server) forgetPreviousProgram(role teamRole, choice *genhighbay.RoleAge
 // terminal's lifetime and hold the team lock throughout.
 func (s *Server) runRole(
 	ctx context.Context, client TeamTerminals, record Record, role teamRole, launch roleLaunch,
+	launchEnv map[string]string,
 ) (err error) {
 	choice := launch.choice
 	message := roleFirstMessage(role, record.Team)
@@ -662,8 +677,8 @@ func (s *Server) runRole(
 		finish := s.team.observed.beginManagedLaunch(role, tasked)
 		defer func() { finish(observedAddress) }()
 	}
-	env := make(map[string]string, len(s.team.dependencies.AgentEnv)+1)
-	maps.Copy(env, s.team.dependencies.AgentEnv)
+	env := make(map[string]string, len(launchEnv)+1)
+	maps.Copy(env, launchEnv)
 	env[ManagedProgramEnv] = start.after.Program
 	started := time.Now()
 	created, err := client.Run(ctx, hc.RunRequest{

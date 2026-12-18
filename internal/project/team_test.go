@@ -172,7 +172,9 @@ func fixtureTeam(lifetime context.Context) (*teamFakes, TeamDependencies) {
 			argv := append([]string{choice.Program}, launchArgs...)
 			return append(argv, "--", prompt), nil
 		},
-		AgentEnv: map[string]string{"LOGIN": "yes"},
+		AgentEnv: func(context.Context, *State) (map[string]string, error) {
+			return map[string]string{"LOGIN": "yes"}, nil
+		},
 	}
 }
 

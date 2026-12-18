@@ -120,10 +120,13 @@ downloads verify the publisher's release checksums (and macOS Developer ID
 signature for Herdr Core) before replacing an executable.
 
 The command then runs [`highbay setup -global`](#highbay-setup--global) and starts
-the companion services. When an older managed Chorus server is running,
-Chorus restarts it on the selected version with its saved settings. Running
-watches reconnect after the restart. Run `highbay` in a project folder to open
-the workspace.
+the companion services. Highbay can connect to a running Chorus v1.11.3 or
+later. Starting or upgrading the daemon requires an installed Chorus v1.14.1
+or later. An explicit `highbay up` can upgrade an older daemon and reuse its
+saved settings. Chorus checks the running version again before making changes
+and preserves a daemon on an equal or newer version. Watches reconnect after
+an upgrade.
+Run `highbay` in a project folder to open the workspace.
 If you added a coding agent, rerun `highbay up` and reload the client.
 
 Run `highbay up -protobuf` to install the pinned protobuf compiler and Go
@@ -139,7 +142,7 @@ later on `PATH` (see [Prerequisites](#prerequisites)).
 
 | Setting | Effect |
 | --- | --- |
-| `HIGHBAY_NO_DEPS=1` | Skip dependency checks and installation. |
+| `HIGHBAY_NO_DEPS=1` | Skip dependency setup and installation. To start or upgrade the Chorus daemon, install Chorus v1.14.1 or later before running `highbay up`. |
 | `HIGHBAY_NO_SETUP=1` | Skip global coding agent registration. |
 | `HIGHBAY_NO_START=1` | Finish after checking and installing dependencies, before global registration or service startup. |
 | `HIGHBAY_VERSION` | Select the shell installer's stable release tag. The installer defaults to the latest release. |
