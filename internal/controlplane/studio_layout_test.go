@@ -58,6 +58,11 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	assert.NotEmpty(t, snap.Flows)
 	assert.NotEmpty(t, snap.Decisions)
 	assert.False(t, snap.BaselineLayoutDirty)
+	beforeLayout, err := cp.GetWorkspace(userCtx)
+	require.NoError(t, err)
+	require.NotNil(t, beforeLayout.CurrentDesignSource)
+	assert.EqualValues(t, *snap.HeadCommit, beforeLayout.CurrentDesignSource.Commit)
+	assert.Equal(t, snap.HeadVerified, beforeLayout.CurrentDesignSource.Verified)
 
 	// Save a repository_head C4 layout to baseline_layout.json.
 	savedSnap, err := cp.SaveDiagramLayout(userCtx, &genhighbay.SaveDiagramLayoutPayload{
@@ -97,6 +102,12 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "diagram/layout.json", written.Path)
 	assert.False(t, written.BaselineLayoutDirty)
+	withLayout, err := cp.GetWorkspace(userCtx)
+	require.NoError(t, err)
+	require.NotNil(t, withLayout.CurrentDesignSource)
+	assert.Equal(t, beforeLayout.CurrentDesignSource.Commit, withLayout.CurrentDesignSource.Commit)
+	assert.NotEqual(t, beforeLayout.CurrentDesignSource.LayoutVersion, withLayout.CurrentDesignSource.LayoutVersion)
+	assert.NotEqual(t, beforeLayout.Version, withLayout.Version)
 
 	diskRaw, err := os.ReadFile(filepath.Join(repoDir, "diagram", "layout.json"))
 	require.NoError(t, err)

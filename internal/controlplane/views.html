@@ -104100,6 +104100,26 @@ $ref: "#/$defs/ProgressStep"
 },
 additionalProperties: !1
 },
+CurrentDesignSource: {
+type: "object",
+required: [
+"commit",
+"layout_version",
+"verified"
+],
+properties: {
+commit: {
+type: "string"
+},
+layout_version: {
+type: "string"
+},
+verified: {
+type: "boolean"
+}
+},
+additionalProperties: !1
+},
 CurrentLocalFile: {
 type: "object",
 additionalProperties: !1
@@ -114405,6 +114425,9 @@ properties: {
 baseline: {
 $ref: "#/$defs/BaselineCheck"
 },
+dependency_check_failure: {
+type: "string"
+},
 import_check_failure: {
 $ref: "#/$defs/ServiceImportCheckFailure"
 },
@@ -114417,6 +114440,9 @@ enum: [
 "wait_for_baseline",
 "fix_tests",
 "prepare_dependency_update",
+"check_design_dependencies",
+"checking_design_dependencies",
+"retry_design_dependencies",
 "prepare_service_imports",
 "checking_service_imports",
 "retry_service_imports",
@@ -114897,6 +114923,9 @@ type: "array",
 items: {
 $ref: "#/$defs/BuildTarget"
 }
+},
+current_design_source: {
+$ref: "#/$defs/CurrentDesignSource"
 },
 designing: {
 type: "array",
@@ -116728,7 +116757,7 @@ function adoptionBlocksStart(adoption) {
 return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
 }
 function adoptionLeadsProjectHome(adoption, hasActiveRepair, hasMigration) {
-return hasActiveRepair || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "fix_tests" || adoption.next_action === "retry_service_imports");
+return hasActiveRepair || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "fix_tests" || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
 }
 function isGoRepositoryClass(cls) {
 return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
@@ -116754,7 +116783,7 @@ return serviceCheckStep(adoption, migration) !== void 0;
 function serviceCheckStep(adoption, migration) {
 if (migration !== void 0 && migration.state !== "waiting_for_baseline") return;
 let action = adoption?.next_action;
-if (action === "prepare_service_imports" || action === "checking_service_imports" || action === "retry_service_imports")
+if (action === "prepare_service_imports" || action === "checking_service_imports" || action === "retry_service_imports" || action === "check_design_dependencies" || action === "checking_design_dependencies" || action === "retry_design_dependencies")
 return action;
 }
 function designStartNotice(adoption, options) {
@@ -116769,6 +116798,11 @@ case "retry_service_imports":
 return "To retry the service boundary check".concat(commit === void 0 ? "" : " on commit ".concat(commit)).concat(migration ? " before migrating" : "", ", Highbay will run the committed design code on this computer with your file and network access.");
 case "checking_service_imports":
 return "Highbay is running the committed design code on this computer with your file and network access.";
+case "check_design_dependencies":
+case "retry_design_dependencies":
+return "Highbay checks the committed Go dependencies before notifying the Architect. To check service boundaries, Highbay may also run committed design code on this computer with your file and network access.";
+case "checking_design_dependencies":
+return "Highbay is checking the dependencies of this commit before notifying the Architect.";
 }
 }
 function shortCommit(commit) {
@@ -116802,6 +116836,12 @@ case "wait_for_baseline":
 return { variant: "accent", label: "Checking baseline" };
 case "run_baseline":
 return { variant: "warning", label: "Baseline needed" };
+case "check_design_dependencies":
+return { variant: "warning", label: "Check design dependencies" };
+case "checking_design_dependencies":
+return { variant: "accent", label: "Checking design dependencies" };
+case "retry_design_dependencies":
+return { variant: "warning", label: "Dependency check failed" };
 case "prepare_service_imports":
 return { variant: "warning", label: "Check service boundaries" };
 case "checking_service_imports":
@@ -119224,7 +119264,7 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), findings = hideServiceNotice ? repository.findings.filter((finding) => finding.code !== "no_serving_entrypoint") : repository.findings, summary = showBaseline ? baselineSummary(adoption, requestSaved) : null, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry baseline check" : summary?.stale ? "Check commit ".concat(commitShort) : "Check baseline tests", canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "", baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test output" : baselineOnlyOutput ? "View baseline test output" : "View check output", outputPaneTitle = baselineOnlyOutput ? "Baseline test output" : "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), showHomeServiceFailure = serviceCheckAction !== void 0 && next === "retry_service_imports", homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null;
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), findings = hideServiceNotice ? repository.findings.filter((finding) => finding.code !== "no_serving_entrypoint") : repository.findings, summary = showBaseline ? baselineSummary(adoption, requestSaved) : null, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry baseline check" : summary?.stale ? "Check commit ".concat(commitShort) : "Check baseline tests", canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "", baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test output" : baselineOnlyOutput ? "View baseline test output" : "View check output", outputPaneTitle = baselineOnlyOutput ? "Baseline test output" : "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null;
 return /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(
 "section",
 {
@@ -119265,8 +119305,8 @@ finding.files.type === "listed" ? renderFindingFiles(finding.files.value) : null
 })
 }
 ) : null,
-showHomeServiceFailure ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-baseline", "aria-label": "Service boundary check", children: [
-adoption.import_check_failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "workspace-error", role: "alert", children: adoption.import_check_failure.message }),
+showHomeServiceFailure ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-baseline", "aria-label": retryDependencies ? "Design dependency check" : "Service boundary check", children: [
+checkFailure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "workspace-error", role: "alert", children: checkFailure }),
 retryBrief === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("p", { className: "adoption-baseline-copy", children: [
 "Saved request: ",
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("strong", { children: retryBrief.summary }),
@@ -119282,7 +119322,7 @@ variant: "primary",
 "aria-describedby": homeServiceNotice === void 0 ? void 0 : serviceNoticeID,
 disabled: disabled || retryStarting,
 onClick: serviceCheckAction.onRetry,
-children: retryStarting ? "Starting\u2026" : "Retry boundary check"
+children: retryStarting ? "Starting\u2026" : retryDependencies ? "Retry dependency check" : "Retry boundary check"
 }
 ),
 retryBrief !== void 0 && serviceCheckAction?.onNavigate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
@@ -119294,7 +119334,7 @@ onNavigate: serviceCheckAction.onNavigate,
 children: serviceCheckAction.onRetry === void 0 ? "Open saved request to retry" : "Open saved request"
 }
 ) : null,
-/* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Button, { variant: "ghost", disabled: disabled || retryStarting, onClick: onRefresh, children: "Check again" })
+retryDependencies ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Button, { variant: "ghost", disabled: disabled || retryStarting, onClick: onRefresh, children: "Check again" })
 ] })
 ] }) : null,
 showBaseline && summary !== null ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-baseline", children: [
@@ -120073,6 +120113,36 @@ saveDiagramLayout,
 openSupport,
 readSupport
 };
+}
+
+function createCurrentDesignReader(request, render) {
+let state = { snapshot: null, error: null }, read = null, source;
+function stopRead() {
+read?.abort(), read = null;
+}
+function reset() {
+stopRead(), source = void 0, state.snapshot = null, state.error = null;
+}
+function selectionChanged(wasSelected, isSelected) {
+wasSelected !== isSelected && (isSelected ? reset() : stopRead());
+}
+function retry() {
+state.snapshot === null && state.error === null || (reset(), render());
+}
+function observe(next) {
+if (read !== null && source?.commit === next?.commit && source?.layout_version === next?.layout_version) {
+source = next, state.snapshot !== null && next !== void 0 && state.snapshot.head_verified !== next.verified && (state.snapshot = { ...state.snapshot, head_verified: next.verified });
+return;
+}
+reset(), source = next;
+let controller = new AbortController();
+read = controller, load(controller);
+}
+async function load(controller) {
+let result = await request("get_studio_snapshot", {}, controller.signal);
+controller.signal.aborted || (result.ok ? source !== void 0 && result.result.head_commit !== source.commit ? state.error = "The checked-out commit changed while the design was opening." : state.snapshot = source === void 0 ? result.result : { ...result.result, head_verified: source.verified } : state.error = result.message, render());
+}
+return { state, observe, reset, retry, selectionChanged };
 }
 
 var import_react55 = __toESM(require_react());
@@ -121822,7 +121892,7 @@ retainedCleanup === void 0 || candidate === void 0 || onOpenCleanupSource(
 { cleanup_id: retainedCleanup.cleanup_id, candidate_commit: candidate.commit, path },
 retainedCleanup.base_commit
 );
-}, confirmKey = activeCleanup === void 0 ? null : cleanupConfirmationKey(activeCleanup), needsConfirmation = candidate !== void 0 && requiresDeliberateCleanupConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, showTopResume = !canApproveCleanup && showCleanupResume, showTopDiscard = !canApproveCleanup && showCleanupDiscard, showMigrationLink = migration.migration_change_id !== void 0 && (migration.state === "designing" || migration.state === "waiting_for_architect"), showFeatureLink = !inFeatureBrief && (migration.state === "ready" || migration.state === "restart" || migration.state === "unowned_files" || serviceCheck !== void 0), showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== void 0 && (serviceCheck.action === "retry_service_imports" || serviceCheck.action === "prepare_service_imports"), showRetryButton = !inFeatureBrief && migration.state === "retry_architect" && onRetryArchitect !== void 0, showTopActions = showCleanupChoice || showTopResume || canOpenCleanupDiff || showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showRetryButton, storySummary = candidate === void 0 ? null : cleanupStoryCheckSummary(candidate), storyRunID = candidate?.story_run_id;
+}, confirmKey = activeCleanup === void 0 ? null : cleanupConfirmationKey(activeCleanup), needsConfirmation = candidate !== void 0 && requiresDeliberateCleanupConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, showTopResume = !canApproveCleanup && showCleanupResume, showTopDiscard = !canApproveCleanup && showCleanupDiscard, showMigrationLink = migration.migration_change_id !== void 0 && (migration.state === "designing" || migration.state === "waiting_for_architect"), showFeatureLink = !inFeatureBrief && (migration.state === "ready" || migration.state === "restart" || migration.state === "unowned_files" || serviceCheck !== void 0), checkingDesign = serviceCheck?.action === "checking_service_imports" || serviceCheck?.action === "checking_design_dependencies", showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== void 0 && !checkingDesign, showRetryButton = !inFeatureBrief && migration.state === "retry_architect" && onRetryArchitect !== void 0, showTopActions = showCleanupChoice || showTopResume || canOpenCleanupDiff || showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showRetryButton, storySummary = candidate === void 0 ? null : cleanupStoryCheckSummary(candidate), storyRunID = candidate?.story_run_id;
 return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)(
 "section",
 {
@@ -121862,7 +121932,7 @@ retiredCount > 0 ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("span", { child
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "repair-copy", children: serviceCheck?.summary ?? status.detail }),
 serviceCheck?.failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "workspace-error", role: "alert", children: serviceCheck.failure }),
-serviceCheck?.notice !== void 0 && (showServiceAction || serviceCheck.action === "checking_service_imports") ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "repair-copy", id: serviceNoticeID, children: serviceCheck.notice }) : null,
+serviceCheck?.notice !== void 0 && (showServiceAction || checkingDesign) ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "repair-copy", id: serviceNoticeID, children: serviceCheck.notice }) : null,
 serviceCheck?.retryError !== void 0 && serviceCheck.retryError !== null ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "workspace-error", role: "alert", children: serviceCheck.retryError }) : null,
 showCheckoutMoved ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Alert, { variant: "warning", children: /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "repair-alert-row", children: [
 /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("span", { children: [
@@ -121900,7 +121970,7 @@ variant: "primary",
 "aria-describedby": serviceCheck.notice === void 0 ? void 0 : serviceNoticeID,
 disabled: busy || serviceCheck.starting === !0,
 onClick: serviceCheck.onRetry,
-children: serviceCheck.starting === !0 ? "Starting\u2026" : serviceCheck.action === "retry_service_imports" ? "Retry boundary check" : "Check service boundaries"
+children: serviceCheck.starting === !0 ? "Starting\u2026" : serviceCheck.action === "retry_design_dependencies" ? "Retry dependency check" : serviceCheck.action === "check_design_dependencies" ? "Check design dependencies" : serviceCheck.action === "retry_service_imports" ? "Retry boundary check" : "Check service boundaries"
 }
 ) : null,
 showFeatureLink ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
@@ -121909,7 +121979,7 @@ WorkspaceLink,
 variant: showServiceAction ? void 0 : "accent",
 address: { kind: "change", id: migration.feature_change_id },
 onNavigate,
-children: !showServiceAction && serviceCheck?.action === "retry_service_imports" ? "Open saved request to retry" : "Open saved request"
+children: !showServiceAction && (serviceCheck?.action === "retry_service_imports" || serviceCheck?.action === "retry_design_dependencies") ? "Open saved request to retry" : "Open saved request"
 }
 ) : null,
 showRetryButton ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
@@ -126730,7 +126800,7 @@ reloadPage
 function createWorkspaceNavigation(host) {
 function navigate(next, content = null, arrival) {
 host.clearAnswerHandoff(), host.setProposalArrival(arrival);
-let address = host.getAddress(), selected = host.getSelected(), currentWalk = address.kind === "change" ? address.proposal?.walk : void 0, nextWalk = next.kind === "change" ? next.proposal?.walk : void 0, inspect = address.kind === "change" && address.proposal?.design !== void 0 || next.kind === "change" && next.proposal?.design !== void 0, sameDesignRead = (currentWalk !== void 0 || nextWalk !== void 0 || inspect) && next.kind === "change" && content?.brief.change_id === next.id && next.proposal !== void 0 && (next.proposal.revision === content.design?.revision.request_revision || next.proposal.design !== void 0 && next.proposal.revision === content.earlierDesign?.request_revision), sameMergedRead = address.kind === "project-design" && next.kind === "project-design" && host.getMergedDesign() !== null && host.getSubjectError() === null, sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" && currentWalk.flowKey === nextWalk.flowKey;
+let address = host.getAddress(), selected = host.getSelected(), currentWalk = address.kind === "change" ? address.proposal?.walk : void 0, nextWalk = next.kind === "change" ? next.proposal?.walk : void 0, inspect = address.kind === "change" && address.proposal?.design !== void 0 || next.kind === "change" && next.proposal?.design !== void 0, sameDesignRead = (currentWalk !== void 0 || nextWalk !== void 0 || inspect) && next.kind === "change" && content?.brief.change_id === next.id && next.proposal !== void 0 && (next.proposal.revision === content.design?.revision.request_revision || next.proposal.design !== void 0 && next.proposal.revision === content.earlierDesign?.request_revision), sameMergedRead = address.kind === "project-design" && next.kind === "project-design" && host.getMergedDesign() !== null, sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" && currentWalk.flowKey === nextWalk.flowKey;
 workspaceURL(next) !== workspaceURL(address) && window.history.pushState(null, "", workspaceURL(next)), host.setAddress(next), next.kind !== "project" && host.clearMergeNotice(), host.setSelected(content), host.clearNavigationErrors(), host.clearWakeMessage(), host.render(), sameWalkFlow || host.focusStage(), !sameDesignRead && !sameMergedRead && host.refresh();
 }
 function replaceAddress(next) {
@@ -126826,6 +126896,7 @@ staleDelivery && (!blockedByTests || underway !== void 0) && settledRepair === v
 "."
 ] }) : null,
 check2?.import_check_failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { role: "alert", className: "workspace-error", children: check2.import_check_failure.message }),
+check2?.dependency_check_failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { role: "alert", className: "workspace-error", children: check2.dependency_check_failure }),
 check2 !== void 0 && !canStartSaved ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { className: "stage-subtitle", role: "status", children: notice }) : null,
 waitingOnAdoption && !canStartSaved ? adoptionPanel : null,
 canStartSaved && currentCommitShort !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "brief-delivery", children: [
@@ -129854,7 +129925,7 @@ serviceCheckCommit,
 serviceCheckBrief?.delivery?.service,
 migration !== void 0 ? void 0 : serviceCheckBrief?.delivery?.strategy
 );
-} : void 0, checkedCommit = shortCommit(migrationCheck?.baseline?.commit), homeServiceAction = !options?.inFeatureBrief && migration === void 0 && workspaceAdoption?.next_action === "retry_service_imports" ? {
+} : void 0, checkedCommit = shortCommit(migrationCheck?.baseline?.commit), homeServiceAction = !options?.inFeatureBrief && migration === void 0 && (workspaceAdoption?.next_action === "retry_service_imports" || workspaceAdoption?.next_action === "retry_design_dependencies") ? {
 brief: serviceCheckBrief,
 starting: startingSavedBrief,
 error: startSavedBriefMessage,
@@ -129893,11 +129964,11 @@ pending: adoption.state.cleanup.pending,
 error: adoption.state.cleanup.error,
 confirmedKey: adoption.state.confirmedCleanupKey,
 baselineFailed: workspaceAdoption?.next_action === "fix_tests",
-serviceCheck: migrationCheck === void 0 || migrationCheckAction === void 0 || checkedCommit === void 0 ? void 0 : {
+serviceCheck: migrationCheck === void 0 || migrationCheckAction === void 0 ? void 0 : {
 ...adoptionReadinessBadge(migrationCheck),
 action: migrationCheckAction,
-summary: "Tests passed on commit ".concat(checkedCommit, ". Your request stays saved while you check its service boundaries."),
-failure: migrationCheck.import_check_failure?.message,
+summary: migrationCheckAction === "check_design_dependencies" || migrationCheckAction === "checking_design_dependencies" || migrationCheckAction === "retry_design_dependencies" ? "Your request stays saved while Highbay checks its design dependencies." : "Tests passed on commit ".concat(checkedCommit, ". Your request stays saved while you check its service boundaries."),
+failure: migrationCheck.dependency_check_failure ?? migrationCheck.import_check_failure?.message,
 notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
 starting: startingSavedBrief,
 retryError: startSavedBriefMessage,
@@ -130080,7 +130151,7 @@ disabled: disabled || disconnected,
 sending: waking,
 message: wakeMessage,
 startingSaved: startingSavedBrief,
-startSavedLabel: savedScope !== void 0 && serviceStep === "retry_service_imports" ? "Retry boundary check" : migrationForBrief !== void 0 && serviceStep === "prepare_service_imports" ? "Check service boundaries" : migrationRestart ? "Restart migration" : !postMigrationReady && migrationForBrief !== void 0 || resolvedSavedStrategy === "migrate_first" ? "Start migration" : "Start designing",
+startSavedLabel: serviceStep === "retry_design_dependencies" ? "Retry dependency check" : savedScope !== void 0 && serviceStep === "retry_service_imports" ? "Retry boundary check" : migrationForBrief !== void 0 && serviceStep === "prepare_service_imports" ? "Check service boundaries" : migrationRestart ? "Restart migration" : !postMigrationReady && migrationForBrief !== void 0 || resolvedSavedStrategy === "migrate_first" ? "Start migration" : "Start designing",
 startSavedMessage: startSavedBriefMessage,
 activeNote,
 sendingNote,
@@ -131650,8 +131721,8 @@ saving: companionState.savingLayout,
 error: companionState.layoutError
 }
 }
-) : /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(WorkspaceStage, { children: subjectError === null ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { children: "Opening the merged design\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("h1", { children: "The merged design could not be read." }),
+) : /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(WorkspaceStage, { children: subjectError === null ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { role: "status", children: "Opening Current design\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("h1", { children: "Current design could not be opened" }),
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { role: "alert", children: subjectError }),
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Button, { variant: "primary", onClick: onRefresh, disabled, children: "Retry" })
 ] }) });
@@ -132206,7 +132277,7 @@ link !== null && sessionCtrl.signIn(link);
 }), viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { className: "workspace-status", children: "Opening Highbay\u2026" })), sessionCtrl.signIn(readLink());
 }
 function openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, notices) {
-let address = addressFromURL(window.location.search), review = createReviewOpenState(address, render), lastScrollKey = null, workspace = null, buildDetails = null, buildDesign = null, testFindings = null, testFindingsError, buildPending = !1, buildError, buildStartFailure, buildOutcome, buildToPause, verdictRead = null, verdictError = null, verdictActionError, verdictPending = !1, verdictSetAside, mergeNotice, mergedDesign = null, selected = null, readError = null, subjectError = null, proposalError = null, proposalPending = !1, answerHandoff, proposalArrival, answerDraft = null, reconnecting = !1, refreshRequest = null, followRequest = null, buildLaunchDraft = null, request = sessionCtrl.request, canAct = () => sessionCtrl.isActive() && !reconnecting, adoption = createAdoptionController({
+let address = addressFromURL(window.location.search), review = createReviewOpenState(address, render), lastScrollKey = null, workspace = null, buildDetails = null, buildDesign = null, testFindings = null, testFindingsError, buildPending = !1, buildError, buildStartFailure, buildOutcome, buildToPause, verdictRead = null, verdictError = null, verdictActionError, verdictPending = !1, verdictSetAside, mergeNotice, selected = null, readError = null, subjectError = null, proposalError = null, proposalPending = !1, answerHandoff, proposalArrival, answerDraft = null, reconnecting = !1, refreshRequest = null, followRequest = null, buildLaunchDraft = null, request = sessionCtrl.request, currentDesign = createCurrentDesignReader(request, () => render(!0)), canAct = () => sessionCtrl.isActive() && !reconnecting, adoption = createAdoptionController({
 request,
 refresh: () => refresh(!1, "workspace"),
 render,
@@ -132253,9 +132324,9 @@ announceStatus: (text) => {
 status.textContent = text;
 },
 openChannel: () => agents.openChannel(),
-getMergedDesign: () => mergedDesign,
+getMergedDesign: () => currentDesign.state.snapshot,
 setMergedDesign: (next) => {
-mergedDesign = next;
+currentDesign.state.snapshot = next;
 }
 }), documentDrafts = keepDocumentDrafts({
 draftScope,
@@ -132272,14 +132343,13 @@ return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.d
 let { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
 getAddress: () => address,
 setAddress: (next) => {
-adoption.followAddress(workspaceURL(address), workspaceURL(next)), address = next, review.syncAddress(next);
+currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design"), adoption.followAddress(workspaceURL(address), workspaceURL(next)), address = next, review.syncAddress(next);
 },
 getSelected: () => selected,
 setSelected: (content) => {
 selected = content;
 },
-getMergedDesign: () => mergedDesign,
-getSubjectError: () => subjectError,
+getMergedDesign: () => currentDesign.state.snapshot,
 clearAnswerHandoff: () => {
 answerHandoff = void 0;
 },
@@ -132319,18 +132389,12 @@ function editingProposal(current) {
 return current.kind !== "change" || current.proposal === void 0 ? !1 : proposalPending || selected?.brief.change_id === current.id && selected.newerProposal !== void 0 || hasUnsentProposalDraft(draftScope, current, answerDraft) || companion.state.designNote?.changeID === current.id || !!document.activeElement?.closest(".ui-question-card") || current.proposal.design?.kind === "document" && (document.activeElement?.matches("textarea[data-document-offset]") || documentDrafts.hasUnsent(current.id, current.proposal.design.file));
 }
 async function refreshOnce(current, controller, preserveStage) {
-let repository = current.kind === "project-design" ? request("get_studio_snapshot", {}, controller.signal) : null, [overview, latestDesign] = await Promise.all([request("get_workspace", {}, controller.signal), repository]);
+let overview = await request("get_workspace", {}, controller.signal);
 if (controller.signal.aborted) return !1;
 if (!overview.ok)
 return overview.kind !== "session" && (reconnecting = !0, readError = overview.message), render(), !1;
 let latest = overview.result;
-if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal)) return !1;
-if (latestDesign?.ok)
-mergedDesign = latestDesign.result, subjectError = null;
-else if (latestDesign !== null) {
-if (latestDesign.kind === "session") return !1;
-subjectError = latestDesign.message;
-}
+if (current.kind === "project-design" && (currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render())), !await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal)) return !1;
 let openBuild = latest.open_build, showsBuild = showsOpenBuild(current, openBuild);
 if (showsBuild && openBuild !== void 0) {
 let loaded = await readOpenBuild(openBuild, buildDesign, controller.signal, request);
@@ -132517,7 +132581,7 @@ followRequest = null, controller.signal.aborted && !document.hidden && follow();
 }
 }
 function render(preserveScroll = !1) {
-let sessionState = sessionCtrl.state, sessionStatus = sessionState.status, session = sessionState.session, briefState = brief.state;
+let mergedDesign = currentDesign.state.snapshot, sessionState = sessionCtrl.state, sessionStatus = sessionState.status, session = sessionState.session, briefState = brief.state;
 root.dataset.session = sessionStatus;
 let disabled = sessionStatus !== "active" || reconnecting || sessionCtrl.isUpdating(), answerKey = proposalAnswerKey(draftScope, address), questionDraft = answerDraft?.key === answerKey ? answerDraft.value : readProposalAnswer(answerKey), unsentAnswer = unsentProposalDraftText(draftScope, address, answerDraft), channelFiles = agents.state.channelFiles;
 if (notices.render(
@@ -132733,7 +132797,7 @@ verdictSetAside = selection, render();
 onMergeVerdict: (op, payload, before) => void mergeVerdict(op, payload, before),
 onCheckTargetAgain: (targetID, before) => void checkTargetAgain(targetID, before),
 selected,
-subjectError,
+subjectError: address.kind === "project-design" ? currentDesign.state.error : subjectError,
 proposalError,
 proposalPending,
 currentChangeID: current,
@@ -132770,7 +132834,7 @@ singleServiceKey,
 agents,
 companion,
 onNavigate: navigate,
-onRefresh: () => refresh(),
+onRefresh: () => (address.kind === "project-design" && currentDesign.retry(), refresh()),
 onRender: render,
 onUpdateBuild: (action, before) => void updateBuild(action, before)
 }
@@ -132840,7 +132904,7 @@ followRequest?.abort();
 },
 pauseDocumentSaves: documentDrafts.pause,
 onSessionChanged: () => {
-reconnecting = workspace !== null, followRequest?.abort(), refreshRequest?.controller.abort(), refreshRequest = null, buildStartFailure = void 0, verdictRead = null, mergeNotice = void 0, proposalArrival = void 0, adoption.resetSession(), agents.resetSession(), render();
+reconnecting = workspace !== null, followRequest?.abort(), refreshRequest?.controller.abort(), refreshRequest = null, currentDesign.reset(), buildStartFailure = void 0, verdictRead = null, mergeNotice = void 0, proposalArrival = void 0, adoption.resetSession(), agents.resetSession(), render();
 },
 onInitialRefreshSucceeded: brief.recoverDraft
 };

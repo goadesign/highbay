@@ -1314,15 +1314,31 @@ async function runDesignUpdateScenario(dt, input) {
   const showsBlock = `document.querySelector('[aria-label="${label}"]')?.innerText.includes(${JSON.stringify(reason)})
     && ${getButton}.length === 1`;
   const genericFailure = `document.querySelector("main")?.innerText.includes("This design could not be evaluated.")`;
-  if ((await until(tab, showsBlock)).timed_out) throw new Error("Discover did not show one dependency update action");
+  const words = "Add an order lookup.";
+  const submit = "document.querySelector('[data-brief-form] button[type=submit]')";
+  if ((await until(tab, "Boolean(document.querySelector('textarea[name=brief]'))")).timed_out) {
+    throw new Error("Discover did not open the request composer");
+  }
   await evaluate(tab, `(() => {
     const field = document.querySelector('textarea[name=brief]');
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Add an order lookup.");
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, ${JSON.stringify(words)});
     field.dispatchEvent(new Event("input", { bubbles: true }));
     return true;
   })()`);
-  if (!await evaluate(tab, `document.querySelector('[data-brief-form] button[type=submit]')?.disabled`)) {
-    throw new Error("Discover allowed design to start before updating its dependencies");
+  const canStart = `${submit}?.textContent.trim() === "Start designing" && !${submit}.disabled`;
+  if ((await until(tab, canStart)).timed_out || await evaluate(tab, `${getButton}.length !== 0`)) {
+    throw new Error("Discover did not let the person save a request before checking dependencies");
+  }
+  await evaluate(tab, `${submit}.click(), true`);
+  const saved = `location.search.startsWith("?change=") &&
+    document.querySelector('.brief-original p')?.textContent === ${JSON.stringify(words)}`;
+  if ((await until(tab, `(${saved}) && (${showsBlock})`)).timed_out) {
+    throw new Error("The saved request did not show one dependency update action: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText.slice(0, 800)"));
+  }
+  await reload(tab);
+  if ((await until(tab, `(${saved}) && (${showsBlock})`)).timed_out) {
+    throw new Error("Reopening lost the saved words or the dependency update action");
   }
   await captureBriefScreens(tab, input.capture_directory, `${capture}-discover`);
   await navigate(tab, input.origin + "/views?view=current");

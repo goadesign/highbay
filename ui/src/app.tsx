@@ -30,6 +30,7 @@ import { createAdoptionController } from "./workspace-adoption-controller";
 import { createAgentsController } from "./workspace-agents-controller";
 import { createBriefController } from "./workspace-brief-controller";
 import { createCompanionController } from "./workspace-companion-controller";
+import { createCurrentDesignReader } from "./workspace-current-design";
 import { WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
 import {
   addressForBuildTarget, browserLink, browserPause, buildVerdictAddress, buildWorkspaceAgreementLists,
@@ -89,8 +90,7 @@ export function bootstrapViewsPage() {
   void sessionCtrl.signIn(readLink());
 }
 
-// openWorkspace creates draft owners only after the project authenticated this
-// page. A fresh credential for that project keeps these same owners and editors.
+// openWorkspace keeps draft owners and editors across credentials for this project.
 function openWorkspace(
   sessionCtrl: SessionController, draftScope: string, root: HTMLElement, view: HTMLElement,
   status: HTMLElement, viewRoot: ReturnType<typeof createRoot>, notices: ReturnType<typeof createRoot>,
@@ -114,7 +114,6 @@ function openWorkspace(
   let verdictPending = false;
   let verdictSetAside: SetAsideSelection | undefined;
   let mergeNotice: { summary: string; branch: string; commit: string; designDocPath?: string } | undefined;
-  let mergedDesign: StudioSnapshot | null = null;
   let selected: SelectedChangeContent | null = null;
   let readError: string | null = null;
   let subjectError: string | null = null;
@@ -124,13 +123,12 @@ function openWorkspace(
   let proposalArrival: ProposalArrival | undefined;
   let answerDraft: { key: string; value: QuestionDraft } | null = null;
   let reconnecting = false;
-  // Keep the active read and its cancellation together so callers can wait
-  // for the read that replaces it.
   let refreshRequest: { address: WorkspaceAddress; controller: AbortController; result: Promise<boolean> } | null = null;
   let followRequest: AbortController | null = null;
   let buildLaunchDraft: { revision: string; choices: AgentChoices } | null = null;
 
   const request = sessionCtrl.request;
+  const currentDesign = createCurrentDesignReader(request, () => render(true));
   const canAct = () => sessionCtrl.isActive() && !reconnecting;
   const adoption = createAdoptionController({
     request,
@@ -177,8 +175,8 @@ function openWorkspace(
     readError: () => readError,
     announceStatus: (text) => { status.textContent = text; },
     openChannel: () => agents.openChannel(),
-    getMergedDesign: () => mergedDesign,
-    setMergedDesign: (next) => { mergedDesign = next; },
+    getMergedDesign: () => currentDesign.state.snapshot,
+    setMergedDesign: (next) => { currentDesign.state.snapshot = next; },
   });
   const documentDrafts = keepDocumentDrafts({
     draftScope,
@@ -196,11 +194,15 @@ function openWorkspace(
 
   const { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
     getAddress: () => address,
-    setAddress: (next) => { adoption.followAddress(workspaceURL(address), workspaceURL(next)); address = next; review.syncAddress(next); },
+    setAddress: (next) => {
+      currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design");
+      adoption.followAddress(workspaceURL(address), workspaceURL(next));
+      address = next;
+      review.syncAddress(next);
+    },
     getSelected: () => selected,
     setSelected: (content) => { selected = content; },
-    getMergedDesign: () => mergedDesign,
-    getSubjectError: () => subjectError,
+    getMergedDesign: () => currentDesign.state.snapshot,
     clearAnswerHandoff: () => { answerHandoff = undefined; },
     setProposalArrival: (arrival) => { proposalArrival = arrival; },
     clearMergeNotice: () => { mergeNotice = undefined; },
@@ -256,10 +258,8 @@ function openWorkspace(
           documentDrafts.hasUnsent(current.id, current.proposal.design.file)));
   }
 
-  // Refresh one address from the workspace and the reads its view requires.
   async function refreshOnce(current: WorkspaceAddress, controller: AbortController, preserveStage: boolean): Promise<boolean> {
-    const repository = current.kind === "project-design" ? request("get_studio_snapshot", {}, controller.signal) : null;
-    const [overview, latestDesign] = await Promise.all([request("get_workspace", {}, controller.signal), repository]);
+    const overview = await request("get_workspace", {}, controller.signal);
     if (controller.signal.aborted) return false;
     if (!overview.ok) {
       if (overview.kind !== "session") {
@@ -270,14 +270,11 @@ function openWorkspace(
       return false;
     }
     const latest = overview.result;
-    if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal)) return false;
-    if (latestDesign?.ok) {
-      mergedDesign = latestDesign.result;
-      subjectError = null;
-    } else if (latestDesign !== null) {
-      if (latestDesign.kind === "session") return false;
-      subjectError = latestDesign.message;
+    if (current.kind === "project-design") {
+      currentDesign.observe(latest.current_design_source);
+      if (workspace === null) { workspace = latest; render(); }
     }
+    if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal)) return false;
 
     const openBuild = latest.open_build;
     const showsBuild = showsOpenBuild(current, openBuild);
@@ -599,6 +596,7 @@ function openWorkspace(
   }
 
   function render(preserveScroll = false) {
+    const mergedDesign = currentDesign.state.snapshot;
     const sessionState = sessionCtrl.state;
     const sessionStatus = sessionState.status;
     const session = sessionState.session;
@@ -870,7 +868,7 @@ function openWorkspace(
           onMergeVerdict={(op, payload, before) => void mergeVerdict(op, payload, before)}
           onCheckTargetAgain={(targetID, before) => void checkTargetAgain(targetID, before)}
           selected={selected}
-          subjectError={subjectError}
+          subjectError={address.kind === "project-design" ? currentDesign.state.error : subjectError}
           proposalError={proposalError}
           proposalPending={proposalPending}
           currentChangeID={current}
@@ -911,7 +909,10 @@ function openWorkspace(
           agents={agents}
           companion={companion}
           onNavigate={navigate}
-          onRefresh={() => refresh()}
+          onRefresh={() => {
+            if (address.kind === "project-design") currentDesign.retry();
+            return refresh();
+          }}
           onRender={render}
           onUpdateBuild={(action, before) => void updateBuild(action, before)}
         />
@@ -982,6 +983,7 @@ function openWorkspace(
       followRequest?.abort();
       refreshRequest?.controller.abort();
       refreshRequest = null;
+      currentDesign.reset();
       buildStartFailure = undefined;
       verdictRead = null;
       mergeNotice = undefined;

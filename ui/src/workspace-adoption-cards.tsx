@@ -141,7 +141,7 @@ export function WorkspaceAdoptionCards({
     : undefined;
   const checkedCommit = shortCommit(migrationCheck?.baseline?.commit);
   const homeServiceAction = !options?.inFeatureBrief && migration === undefined &&
-    workspaceAdoption?.next_action === "retry_service_imports"
+    (workspaceAdoption?.next_action === "retry_service_imports" || workspaceAdoption?.next_action === "retry_design_dependencies")
     ? {
       brief: serviceCheckBrief,
       starting: startingSavedBrief,
@@ -181,13 +181,16 @@ export function WorkspaceAdoptionCards({
           error={adoption.state.cleanup.error}
           confirmedKey={adoption.state.confirmedCleanupKey}
           baselineFailed={workspaceAdoption?.next_action === "fix_tests"}
-          serviceCheck={migrationCheck === undefined || migrationCheckAction === undefined || checkedCommit === undefined
+          serviceCheck={migrationCheck === undefined || migrationCheckAction === undefined
             ? undefined
             : {
               ...adoptionReadinessBadge(migrationCheck),
               action: migrationCheckAction,
-              summary: `Tests passed on commit ${checkedCommit}. Your request stays saved while you check its service boundaries.`,
-              failure: migrationCheck.import_check_failure?.message,
+              summary: migrationCheckAction === "check_design_dependencies" || migrationCheckAction === "checking_design_dependencies" ||
+                migrationCheckAction === "retry_design_dependencies"
+                ? "Your request stays saved while Highbay checks its design dependencies."
+                : `Tests passed on commit ${checkedCommit}. Your request stays saved while you check its service boundaries.`,
+              failure: migrationCheck.dependency_check_failure ?? migrationCheck.import_check_failure?.message,
               notice: designStartNotice(migrationCheck, { commit: checkedCommit }),
               starting: startingSavedBrief,
               retryError: startSavedBriefMessage,
@@ -403,7 +406,8 @@ export function WorkspaceBriefStage({
       sending={waking}
       message={wakeMessage}
       startingSaved={startingSavedBrief}
-      startSavedLabel={savedScope !== undefined && serviceStep === "retry_service_imports"
+      startSavedLabel={serviceStep === "retry_design_dependencies" ? "Retry dependency check"
+        : savedScope !== undefined && serviceStep === "retry_service_imports"
         ? "Retry boundary check"
         : migrationForBrief !== undefined && serviceStep === "prepare_service_imports"
           ? "Check service boundaries"

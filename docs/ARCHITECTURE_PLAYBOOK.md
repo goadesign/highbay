@@ -238,10 +238,13 @@ evaluated design and its agreement inputs.
 
 These files own the design and build steps in the control plane and evaluator.
 
-Discover resolves the selected commit's Go dependency graph from its
-manifests. Current design uses the evaluator's check against the same
-minimum versions. If a version is too low, the control plane can open an
-isolated repository repair with that evidence. The repair store saves
+Discover saves the request and its selected commit before the control plane
+resolves the commit's Go dependencies from its manifests. The saved check
+applies to the selected module, commit, and compatibility requirements.
+Current design opens from the workspace overview and reads its evaluated
+snapshot independently of project and agent activity. It uses the evaluator's
+check against the same minimum versions. If a version is too low, the control
+plane can open an isolated repository repair with that evidence. The repair store saves
 exactly one starting reason and ties the design, generation, and test
 results to the candidate commit. [Repair API](REFERENCE.md#start_test_repair).
 

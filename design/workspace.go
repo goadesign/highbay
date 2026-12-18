@@ -130,6 +130,15 @@ var WorkspaceAttention = Type("WorkspaceAttention", func() {
 	Required("request")
 })
 
+// CurrentDesignSource identifies the committed design and its saved diagram arrangement.
+var CurrentDesignSource = Type("CurrentDesignSource", func() {
+	Description("The committed source, local diagram layout and verification state displayed in Current design.")
+	Attribute("commit", RepositoryCommit, "Commit that supplies the project's authored design and documents.")
+	Attribute("layout_version", String, "Version of the project's working-tree diagram layout and any saved overlay.")
+	Attribute("verified", Boolean, "Whether passing verification or a saved approval covers the design commit.")
+	Required("commit", "layout_version", "verified")
+})
+
 // WorkspaceOverview is the project state the browser reads together.
 var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Description("The project owner's readable changes, team, open build, and requests for attention at one read.")
@@ -146,6 +155,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("agreement_summaries", ArrayOf(AgreedChangeSummary), "Saved titles for the exact agreements shown by this read.")
 	Attribute("merged", ArrayOf(MergedChange), "Agreed changes whose passing result is present in the project branch, newest landing first, with ties by change ID.")
 	Attribute("has_current_design", Boolean, "True when the project has a merged change or a committed Goa Golden Path repository design readable under Current design.")
+	Attribute("current_design_source", CurrentDesignSource, "Source read by Current design when the checked-out workspace has a commit.")
 	Attribute("waiting", ArrayOf(WorkspaceAttention), "Actual requests requiring the project owner's attention, drawn from readable project state. Open person questions appear in the order they were asked.")
 	Attribute("unreadable", ArrayOf(UnreadableWorkspaceChange), "Saved Change Cards and pending briefs that could not be read.")
 	Attribute("open_build", WorkspaceOpenBuild, "The build that currently accepts work, including its newest target.")
