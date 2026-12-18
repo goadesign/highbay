@@ -12,11 +12,11 @@ require (
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.72.0
 	go.opentelemetry.io/otel v1.47.0
 	go.temporal.io/sdk v1.52.0
-	goa.design/clue v1.3.1-0.20261109061747-50e17733ab62
-	goa.design/goa-ai v0.92.8
-	goa.design/goa/v3 v3.37.2-0.20261214233037-fa6fb2f7120b
-	goa.design/model v1.16.12-0.20261217003226-68941433c780
-	goa.design/pulse v1.11.2-0.20261123230349-30f952eba62c
+	goa.design/clue v1.3.0
+	goa.design/goa-ai v0.92.9
+	goa.design/goa/v3 v3.38.0
+	goa.design/model v1.17.0
+	goa.design/pulse v1.11.2
 	golang.org/x/sync v0.25.0
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
@@ -113,6 +113,6 @@ require (
 	google.golang.org/genai v1.79.1 // indirect
 	google.golang.org/genproto v0.0.0-20261026165753-2ffab32bce7e // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261123191846-1e707ab9fbc2 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

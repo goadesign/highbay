@@ -28,7 +28,7 @@
     "gen/correlator/client.go": "ec4f39851ea1982c9e8da02810438f24598f18370bb1b041ed9404aa62efa983",
     "gen/correlator/endpoints.go": "0949c29007949bf5c86f37e1f799d99be8e27f75524a12bb3fa5d01c26011bfc",
     "gen/correlator/service.go": "bcab43a68e58ef3cb46aaa0b09974c54c20b0582f082d957c510d46329fe9ba3",
-    "gen/goa.json": "83ca8824f388e762dfc5e51fcd962d6db3cf0a5092ca3353a3071971111eec6b",
+    "gen/goa.json": "8ac8af14969c1b43686a6877a975f9fa7470ad11fa2a77282cb40d6485f55bf8",
     "gen/grpc/cli/incidents/cli.go": "5630b00210031490d22995e02d00ad27c902e1536c017970912d7d69898ad50b",
     "gen/grpc/commander/client/cli.go": "bed1a0803ec8fabe3a15a02c954dcf51069451e71f04876bb414abb97947abb6",
     "gen/grpc/commander/client/client.go": "e47e4dcdf525dbdf80abde482fbdbcf9eb028bb28d7b56e296adf3d14910951e",
