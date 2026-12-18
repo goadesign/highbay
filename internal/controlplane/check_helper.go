@@ -90,9 +90,9 @@ type (
 		BuildCacheDir string `json:"build_cache_dir,omitempty"`
 		// CheckTimeout is the configured check timeout, named in messages.
 		CheckTimeout time.Duration `json:"check_timeout"`
-		// RepairModule locates the candidate in a grant containing both test
-		// proofs. A single exported module still runs at the grant root.
-		RepairModule string `json:"repair_module,omitempty"`
+		// OriginalTestModule names the export containing original tests against
+		// the fix. An empty name means no paired repair.
+		OriginalTestModule string `json:"original_test_module,omitempty"`
 		// ToolsImage is the exact image received from the candidate check for
 		// the same repair. An empty identity means it used the pinned base.
 		ToolsImage string `json:"tools_image,omitempty"`
@@ -136,6 +136,8 @@ type (
 		Baseline *baselineOutcome `json:"baseline,omitempty"`
 		// Repair is a complete result or a setup failure for one repair check.
 		Repair *genhighbay.RepairCheck `json:"repair,omitempty"`
+		// OriginalTestProof records original package coverage of a shared run.
+		OriginalTestProof *genhighbay.RepairCheck `json:"original_test_proof,omitempty"`
 		// ToolsImage accompanies a successful candidate repair check so the
 		// original-tests check uses the identical prepared image.
 		ToolsImage string `json:"tools_image,omitempty"`
@@ -266,10 +268,7 @@ func RunCheckHelper(
 	case checkToolBaseline:
 		result.Baseline, err = op.checkBaseline(ctx)
 	case checkToolRepair, checkToolOriginalTests:
-		result.Repair, err = op.checkRepair(ctx, spec.Tool == checkToolOriginalTests, spec.RepairModule, spec.ToolsImage)
-		if spec.RepairModule != "" && result.Repair != nil && result.Repair.State == "passed" {
-			result.ToolsImage = op.toolsImage
-		}
+		result, err = op.checkRepair(ctx, spec.Tool == checkToolOriginalTests, spec.OriginalTestModule, spec.ToolsImage)
 	}
 	// A stopped test provides partial evidence as well as a private error.
 	// The helper traces the error while the result carries the observed failures.
@@ -413,6 +412,9 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return checkHelperResult{}, fmt.Errorf("decode the check result: %w", errors.New("trailing data after the record"))
 	}
+	if r.OriginalTestProof != nil && r.Repair == nil {
+		return checkHelperResult{}, errors.New("a shared original test proof requires a candidate repair result")
+	}
 	if r.Baseline != nil {
 		switch r.Baseline.State {
 		case "passed", "setup_failed", "tests_failed":
@@ -426,6 +428,15 @@ func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error)
 	if r.Repair != nil {
 		if (tool == checkToolRepair || tool == checkToolOriginalTests) && r.Check == nil && r.Update == nil &&
 			r.StudioManifests == nil && r.Error == nil && r.Repair.State != "running" {
+			if proof := r.OriginalTestProof; proof != nil {
+				if tool != checkToolRepair || r.Repair.State != "passed" || proof.OpID != r.Repair.OpID ||
+					(proof.State != "passed" && proof.State != "setup_failed") {
+					return checkHelperResult{}, errors.New("the check helper did not return a valid shared original test proof")
+				}
+				if err := genhighbay.ValidateRepairCheckValue(proof); err != nil {
+					return checkHelperResult{}, err
+				}
+			}
 			return r, genhighbay.ValidateRepairCheckValue(r.Repair)
 		}
 		return checkHelperResult{}, errors.New("the check helper did not return a valid repair result")
@@ -811,8 +822,9 @@ func (s checkHelperSpec) validate() error {
 		return errors.New("approved service imports apply only to a Studio slice check")
 	case s.Tool == checkToolProject && s.SliceServiceKey != "" && len(s.StudioBaseGoMod) == 0:
 		return errors.New("Studio slice check helper requires the base go.mod")
-	case s.RepairModule != "" && (s.Tool != checkToolRepair || s.RepairModule != repairCandidateModule):
-		return errors.New("check helper candidate module is only valid for a paired repair check")
+	case s.OriginalTestModule != "" && (s.Tool != checkToolRepair ||
+		(s.OriginalTestModule != repairCandidateModule && s.OriginalTestModule != repairHybridModule)):
+		return errors.New("check helper original test module is only valid for a paired repair check")
 	case s.ToolsImage != "" && s.Tool != checkToolOriginalTests:
 		return errors.New("the candidate's prepared tools are only valid for its original-tests check")
 	}

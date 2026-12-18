@@ -6865,7 +6865,7 @@ var checkTestRepairResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("original_test_proof")},
 		JSONType:    "object",
-		Description: "Status of the original test run against the candidate.",
+		Description: "Status of the original tests against the candidate. Shares the candidate check output ID when one execution supplied both results.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("original_test_proof"), tools.FixedField("op_id")},
@@ -36202,7 +36202,7 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("progress"), tools.FixedField("original_test_proof")},
 		JSONType:    "object",
-		Description: "Status of the original test run against the candidate.",
+		Description: "Status of the original tests against the candidate. Shares the candidate check output ID when one execution supplied both results.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("progress"), tools.FixedField("original_test_proof"), tools.FixedField("op_id")},
@@ -82909,7 +82909,7 @@ func validateGetTestRepairAssignmentResultTestRepairProgressTransportJSONValue(p
 		case "original_test_proof":
 			if err := validateGetTestRepairAssignmentResultRepairCheckStatusTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Status of the original test run against the candidate.",
+				typed[key], "Status of the original tests against the candidate. Shares the candidate check output ID when one execution supplied both results.",
 			); err != nil {
 				return err
 			}

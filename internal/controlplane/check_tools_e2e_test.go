@@ -90,7 +90,7 @@ func TestScript(t *testing.T) {
 	checkLock, err := lockNewOperationDir(check.dir)
 	require.NoError(t, err)
 	result, err := cp.runBoundModuleCheck(t.Context(), check, checkToolRepair, checkLock,
-		exportedModuleSnapshot{root: root, repairModule: repairCandidateModule, toolSetup: toolSetup})
+		exportedModuleSnapshot{root: root, originalTestModule: repairHybridModule, toolSetup: toolSetup})
 	if err != nil {
 		output, readErr := os.ReadFile(check.path(outputFile))
 		require.NoError(t, err, "check output (%v)\n%s", readErr, output[max(0, len(output)-6000):])

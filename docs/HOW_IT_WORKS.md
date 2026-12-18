@@ -84,8 +84,10 @@ observed repository class, module path, commit, and any readiness findings:
   **Discover** and **Current design** show each selected version and the
   version Highbay prepares for the update. Select **Prepare dependency update**
   to start a separate agent on an isolated branch. The agent uses the
-  Architect settings in **Models** when available. If Goa rejects an authored
-  example, the update shows the owning declaration so the agent can correct it
+  Architect settings in **Models** when available and regenerates the service
+  code before committing. Highbay evaluates the committed design with the
+  updated dependencies. If Goa rejects an authored example, the update shows
+  the owning declaration so the agent can correct it
   on the same branch. Review the diff, design check, and test results before
   choosing **Approve and merge**.
 - **Check baseline tests** runs `GOWORK=off go test ./...` in Docker on a copy
@@ -164,11 +166,12 @@ observed repository class, module path, commit, and any readiness findings:
   The repair may change only the selected module. It can use a nested module
   with its own `go.mod`,
   such as a local `replace` target, but not change it, because the selected
-  module's tests never run that module's tests. When the repair worker
-  checks a candidate commit, Highbay runs the candidate's own tests and then
-  runs the starting commit's unmodified tests and fixtures against the candidate
-  production code. Discover shows both test results and lists changed files
-  by category. Select a file path to compare that file with the starting commit
+  module's tests never run that module's tests. Highbay checks the candidate's
+  tests and verifies that the starting commit's test packages were checked
+  against the fix. One execution supplies both results when the tests and fixtures
+  are identical. Changed tests or fixtures require a separate run with the
+  originals. Discover shows the evidence and lists changed files by category.
+  Select a file path to compare that file with the starting commit
   beside the review. Select **Open complete file** to read the checked version,
   including lines outside the changes. For a deleted file, this opens the
   starting version. Select **View diff** to read the full saved patch with a

@@ -2657,7 +2657,8 @@ type CheckTestRepairResponseBody struct {
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
 	// Status of the candidate's test run.
 	CandidateCheck *RepairCheckStatusResponseBody `form:"candidate_check,omitempty" json:"candidate_check,omitempty" xml:"candidate_check,omitempty"`
-	// Status of the original test run against the candidate.
+	// Status of the original tests against the candidate. Shares the candidate
+	// check output ID when one execution supplied both results.
 	OriginalTestProof *RepairCheckStatusResponseBody `form:"original_test_proof,omitempty" json:"original_test_proof,omitempty" xml:"original_test_proof,omitempty"`
 }
 
@@ -15769,9 +15770,10 @@ type RepairCandidateResponseBody struct {
 	// Go test results using the candidate's own tests.
 	CandidateCheck *RepairCheckResponseBody `form:"candidate_check,omitempty" json:"candidate_check,omitempty" xml:"candidate_check,omitempty"`
 	// Results using the starting commit's original tests and fixtures. Absent
-	// until candidate tests pass.
+	// until candidate tests pass. Shares candidate_check.op_id when one execution
+	// supplied both results.
 	OriginalTestProof *RepairCheckResponseBody `form:"original_test_proof,omitempty" json:"original_test_proof,omitempty" xml:"original_test_proof,omitempty"`
-	// Design and generation proof for a dependency update, once checked.
+	// Evaluation of the committed design for a dependency update, once checked.
 	DesignCheck *RepairDesignCheckResponseBody `form:"design_check,omitempty" json:"design_check,omitempty" xml:"design_check,omitempty"`
 }
 
@@ -15812,7 +15814,7 @@ type TestPackageFailureResponseBody struct {
 // RepairDesignCheckResponseBody is used to define fields on response body
 // types.
 type RepairDesignCheckResponseBody struct {
-	// Whether the design and generated sources passed their check.
+	// Whether the committed design passed evaluation.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Design check outcome for the project owner.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
@@ -16167,7 +16169,8 @@ type TestRepairProgressResponseBody struct {
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
 	// Status of the candidate's test run.
 	CandidateCheck *RepairCheckStatusResponseBody `form:"candidate_check,omitempty" json:"candidate_check,omitempty" xml:"candidate_check,omitempty"`
-	// Status of the original test run against the candidate.
+	// Status of the original tests against the candidate. Shares the candidate
+	// check output ID when one execution supplied both results.
 	OriginalTestProof *RepairCheckStatusResponseBody `form:"original_test_proof,omitempty" json:"original_test_proof,omitempty" xml:"original_test_proof,omitempty"`
 }
 

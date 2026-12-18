@@ -5099,7 +5099,8 @@ type CheckTestRepairResultTransport struct {
 	CandidateCommit *CheckTestRepairResultRepositoryCommitTransport `json:"candidate_commit,omitempty"`
 	// Status of the candidate's test run.
 	CandidateCheck *CheckTestRepairResultRepairCheckStatusTransport `json:"candidate_check,omitempty"`
-	// Status of the original test run against the candidate.
+	// Status of the original tests against the candidate. Shares the candidate
+	// check output ID when one execution supplied both results.
 	OriginalTestProof *CheckTestRepairResultRepairCheckStatusTransport `json:"original_test_proof,omitempty"`
 }
 
@@ -23817,7 +23818,8 @@ type GetTestRepairAssignmentResultTestRepairProgressTransport struct {
 	CandidateCommit *GetTestRepairAssignmentResultRepositoryCommitTransport `json:"candidate_commit,omitempty"`
 	// Status of the candidate's test run.
 	CandidateCheck *GetTestRepairAssignmentResultRepairCheckStatusTransport `json:"candidate_check,omitempty"`
-	// Status of the original test run against the candidate.
+	// Status of the original tests against the candidate. Shares the candidate
+	// check output ID when one execution supplied both results.
 	OriginalTestProof *GetTestRepairAssignmentResultRepairCheckStatusTransport `json:"original_test_proof,omitempty"`
 }
 

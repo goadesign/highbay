@@ -24,13 +24,13 @@ type baselineOutcome struct {
 }
 
 // exportedModuleSnapshot is the immutable grant tested by one helper. A
-// paired repair borrows the proof operation's grant while it checks the
-// candidate, then lends the resolved image to the original-tests operation.
+// paired repair borrows the proof's grant and shares its image if the
+// original tests need a separate execution.
 type exportedModuleSnapshot struct {
-	root         string
-	repairModule string
-	toolsImage   string
-	toolSetup    map[string]checkToolSource
+	root               string
+	originalTestModule string
+	toolsImage         string
+	toolSetup          map[string]checkToolSource
 }
 
 // RunBaselineCheck accepts testing of the currently selected Go module and
@@ -231,7 +231,7 @@ func (c *ControlPlane) runBoundModuleCheck(
 		WorkspaceDev: op.workspaceID.dev, WorkspaceIno: op.workspaceID.ino,
 		GoProxyEnv: c.goProxyEnv, ModuleCacheDir: c.checkModuleCacheDir, BuildCacheDir: c.checkBuildCacheDir,
 		CheckTimeout: c.checkTimeout, TraceContext: map[string]string{},
-		RepairModule: snapshot.repairModule, ToolsImage: snapshot.toolsImage, ToolSetup: snapshot.toolSetup,
+		OriginalTestModule: snapshot.originalTestModule, ToolsImage: snapshot.toolsImage, ToolSetup: snapshot.toolSetup,
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	return c.startCheckHelper(ctx, spec, lock, op)

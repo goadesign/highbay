@@ -184,6 +184,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	// The fake engine distinguishes the old baseline, candidate, and hybrid
 	// trees. A wrong test or fixture in a mounted snapshot cannot pass this proof.
 	var originalProof atomic.Int32
+	var unchangedTests atomic.Bool
+	var repairRuns atomic.Int32
 	proxy := newCheckModuleCache(t)
 	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
 		if container.Args[0] != "mod" {
@@ -207,8 +209,12 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 			}
 			return "", "", 0
 		case "list":
-			assert.Contains(t, []string{"/src/base", "/src/hybrid"}, container.WorkDir)
-			if originalProof.Load() == 1 && filepath.Base(container.WorkDir) == "hybrid" {
+			allowed := []string{"/src/base", "/src/hybrid"}
+			if unchangedTests.Load() {
+				allowed = append(allowed, "/src/candidate")
+			}
+			assert.Contains(t, allowed, container.WorkDir)
+			if originalProof.Load() == 1 && container.WorkDir != "/src/base" {
 				return fmt.Sprintf(`{"Dir":%q,"ImportPath":"example.com/service"}`, container.WorkDir) + "\n", "", 0
 			}
 			if originalProof.Load() == 3 && container.WorkDir == "/src/hybrid" {
@@ -227,10 +233,17 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 				return begin + original, "", 1
 			}
 			module, err := filepath.Rel(containerSource, container.WorkDir)
+			repairRuns.Add(1)
 			if err != nil || !filepath.IsLocal(module) {
 				return "test working directory is outside the mounted source", "", 1
 			}
 			src := filepath.Join(findMount(t, container, containerSource).Source, module)
+			if unchangedTests.Load() {
+				if _, err := os.Stat(filepath.Join(src, "starting_test.go")); err != nil {
+					return "missing starting test", "", 1
+				}
+				return begin + "{\"Action\":\"pass\",\"Package\":\"example.com/service\"}\n", "", 0
+			}
 			if module == "hybrid" {
 				fixture, err := os.ReadFile(filepath.Join(src, "testdata", "starting.txt"))
 				info, infoErr := os.Stat(filepath.Join(src, "testdata", "starting.txt"))
@@ -385,6 +398,48 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	_, err = cp.CheckTestRepair(worker)
 	require.ErrorContains(t, err, "outside the selected module")
 	adoptionTestGit(t, worktree, "rm", "outside.txt")
+	writeTree(t, assignment.Folder, map[string]string{"service.go": "package service\n\nconst repaired = true\n"})
+	adoptionTestGit(t, worktree, "add", "backend/service.go")
+	adoptionTestGit(t, worktree, "commit", "--amend", "-m", "Repair production only")
+	unchangedTests.Store(true)
+	originalProof.Store(1)
+	_, err = cp.CheckTestRepair(worker)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	incomplete, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, incomplete.TestRepair.Candidate.OriginalTestProof)
+	assert.Equal(t, "passed", incomplete.TestRepair.Candidate.CandidateCheck.State)
+	assert.Equal(t, "setup_failed", incomplete.TestRepair.Candidate.OriginalTestProof.State)
+	assert.Equal(t, genhighbay.TestRepairState("working"), incomplete.TestRepair.State)
+	_, incompleteAvailable := incomplete.TestRepair.Approval.AsAvailable()
+	assert.False(t, incompleteAvailable, "one test run cannot hide a missing starting test package")
+	originalProof.Store(0)
+	repairRuns.Store(0)
+	_, err = cp.CheckTestRepair(worker)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	shared, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, shared.TestRepair.Candidate.OriginalTestProof)
+	assert.Equal(t, genhighbay.TestRepairState("ready_for_approval"), shared.TestRepair.State)
+	assert.Equal(t, shared.TestRepair.Candidate.CandidateCheck.OpID, shared.TestRepair.Candidate.OriginalTestProof.OpID)
+	assert.EqualValues(t, 1, repairRuns.Load(), "identical inputs require one actual test invocation")
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, options)
+	reopenedShared, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, reopenedShared.TestRepair)
+	assert.Equal(t, shared.TestRepair.Candidate, reopenedShared.TestRepair.Candidate)
+	_, reopenedAvailable := reopenedShared.TestRepair.Approval.AsAvailable()
+	assert.True(t, reopenedAvailable)
+	sharedOutput, err := cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{
+		OpID: &shared.TestRepair.Candidate.OriginalTestProof.OpID,
+	})
+	require.NoError(t, err)
+	assert.Contains(t, sharedOutput.Text, "example.com/service")
+	unchangedTests.Store(false)
+
 	adoptionTestGit(t, worktree, "rm", "backend/starting_test.go", "backend/testdata/starting.txt")
 	require.NoError(t, os.WriteFile(filepath.Join(assignment.Folder, "candidate_test.go"), []byte("package service\n"), 0o600))
 	long := "package service\n" + strings.Repeat("// Candidate changed production behavior.\n", 16000)
@@ -420,6 +475,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 		assert.False(t, available)
 	}
 	originalProof.Store(0)
+	repairRuns.Store(0)
 	initialCheck, err := cp.CheckTestRepair(worker)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestRepairState("checking"), initialCheck.State)
@@ -428,6 +484,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, view.TestRepair)
 	require.Equal(t, genhighbay.TestRepairState("ready_for_approval"), view.TestRepair.State)
+	assert.EqualValues(t, 2, repairRuns.Load(), "changed tests require a distinct original execution")
 
 	// A cursor for retained output does not grant the repair worker access
 	// after a newer check replaces that operation in its assignment.
