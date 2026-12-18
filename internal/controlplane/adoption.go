@@ -221,7 +221,7 @@ func (c *ControlPlane) adoptionForDesign(
 			state.NextAction = "retry_design_dependencies"
 		case result != nil && result.State == "missing_manifest":
 			state.Repository.Findings = append(state.Repository.Findings, &genhighbay.RepositoryFinding{
-				Code: "missing_design_manifest", Severity: "blocker", Title: "Commit the Go module files", Detail: result.Message,
+				Code: "dependency_resolution", Severity: "blocker", Title: "Commit the Go module files", Detail: result.Message,
 				Files: genhighbay.NewRepositoryFindingFilesNone(&genhighbay.NoRepositoryFindingFiles{}),
 			})
 			state.NextAction = "resolve_findings"

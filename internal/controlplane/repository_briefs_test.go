@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -79,6 +80,46 @@ func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
 	require.NotNil(t, reopened.Delivery)
 	assert.Equal(t, commit, reopened.Delivery.Commit)
 	assert.EqualValues(t, "queued", reopened.Delivery.State)
+}
+
+// TestRepositoryBriefReportsMissingDesignManifest verifies the workspace can
+// show the recovery action after saving an existing Goa repository request.
+func TestRepositoryBriefReportsMissingDesignManifest(t *testing.T) {
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod": "module example.com/orders\n\ngo 1.27\n\nrequire goa.design/goa/v3 v3.37.1\n",
+		"design/design.go": `package design
+import . "goa.design/goa/v3/dsl"
+var _ = API("orders", func() {})
+var _ = Service("orders", func() {})
+`,
+	})
+	require.NoError(t, initCommittedFixtureGit(repo))
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	team := testTeamBinding()
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	cp := newControlPlane(t, Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+	})
+	saved, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "91fd7b28-c86b-4b8e-9fff-5b8746fa8792", Commit: commit,
+		Brief: "Add a receipt for each order.", Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+		Attachments: []*genhighbay.TeamMessageAttachment{},
+	})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+
+	overview, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NoError(t, genhighbay.ValidateWorkspaceOverviewValue(overview))
+	require.NotNil(t, overview.Adoption)
+	assert.EqualValues(t, "resolve_findings", overview.Adoption.NextAction)
+	assert.True(t, slices.ContainsFunc(overview.Adoption.Repository.Findings, func(finding *genhighbay.RepositoryFinding) bool {
+		return finding.Code == "dependency_resolution" && strings.Contains(finding.Detail, "Commit go.mod and go.sum")
+	}))
+	reopened, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, saved.Brief, reopened.Brief)
 }
 
 // TestRepositoryBriefCompletesAfterBrowserDisconnect checks one HTTP acceptance,
