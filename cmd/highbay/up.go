@@ -68,7 +68,8 @@ func (runtime projectRuntime) runUp(args []string, stdout io.Writer) error {
 		}
 		return nil
 	}
-	return runtime.up(yes, stdout, depinstall.Ensure, processSetupEnvironment, dialHerdrCore)
+	return runtime.up(yes, stdout, depinstall.Ensure, depinstall.InstallChorusForStartup,
+		processSetupEnvironment, dialHerdrCore)
 }
 
 // up owns the order of installation, registration, and startup. ensure returns
@@ -78,6 +79,7 @@ func (runtime projectRuntime) up(
 	yes bool,
 	out io.Writer,
 	ensure func(context.Context, depinstall.Options) (depinstall.Tools, error),
+	installChorus func(context.Context, depinstall.Options) (depinstall.Executable, error),
 	setup func() (setupEnvironment, error),
 	dial func(context.Context, string, []string) (herdrDownClient, error),
 ) error {
@@ -92,20 +94,15 @@ func (runtime projectRuntime) up(
 	}
 
 	var tools depinstall.Tools
+	opts := depinstall.Options{Input: os.Stdin, Output: out, Yes: yes, InstallDir: installDir}
 	if !noDeps {
-		exe, err := os.Executable()
+		opts.HighbayPath, err = os.Executable()
 		if err != nil {
 			return fmt.Errorf("locate Highbay executable: %w", err)
 		}
+		opts.Interactive = upInteractive(os.Stdin)
 		ctx, cancel := context.WithTimeout(context.Background(), dependencySetupTimeout)
-		tools, err = ensureUpDependencies(ctx, depinstall.Options{
-			Input:       os.Stdin,
-			Output:      out,
-			Interactive: upInteractive(os.Stdin),
-			Yes:         yes,
-			HighbayPath: exe,
-			InstallDir:  installDir,
-		}, ensure)
+		tools, err = ensureUpDependencies(ctx, opts, ensure)
 		cancel()
 		if err != nil {
 			return err
@@ -145,7 +142,18 @@ func (runtime projectRuntime) up(
 	chorusEnv := append(cleanEnv,
 		"CHORUS_NO_SETUP=1", "PATH="+strings.Join(chorusPath, string(os.PathListSeparator)),
 	)
-	if err := startUpChorus(tools.Chorus, chorusEnv, out); err != nil {
+	resolveStartup := func(ctx context.Context) (depinstall.Executable, error) {
+		searchEnv := cleanEnv
+		if !noDeps {
+			searchEnv = append(slices.Clone(cleanEnv), "PATH="+persistentUpPath(os.Getenv("PATH")))
+		}
+		startup, err := depinstall.ResolveChorusForStartup(ctx, searchEnv, installDir, tools.Chorus)
+		if err == nil || noDeps || ctx.Err() != nil {
+			return startup, err
+		}
+		return installChorus(ctx, opts)
+	}
+	if err := startUpChorus(tools.Chorus, chorusEnv, out, resolveStartup); err != nil {
 		return fmt.Errorf("start Chorus: %w", err)
 	}
 	if err := runtime.sweepStartupState(context.Background(), out, tools.HC, dial); err != nil {
@@ -158,13 +166,23 @@ func (runtime projectRuntime) up(
 }
 
 // startUpChorus starts a stopped daemon or explicitly upgrades an older one.
-// An unreadable status or a running version at least as new forbids replacement.
-func startUpChorus(chorus depinstall.Executable, env []string, out io.Writer) error {
+// Chorus checks for a newer daemon again under its lifecycle lock.
+func startUpChorus(
+	chorus depinstall.Executable, env []string, out io.Writer,
+	resolveStartup func(context.Context) (depinstall.Executable, error),
+) error {
 	running, err := readRunningChorus(context.Background(), env, chorus.Path)
-	if errors.Is(err, errChorusStopped) || err == nil && semver.Compare(running.version, chorus.Version) < 0 {
-		return startUpCompanion(chorus.Path, env, out, "up")
+	if err != nil && !errors.Is(err, errChorusStopped) ||
+		err == nil && semver.Compare(running.version, chorus.Version) >= 0 {
+		return err
 	}
-	return err
+	ctx, cancel := context.WithTimeout(context.Background(), dependencySetupTimeout)
+	defer cancel()
+	startup, err := resolveStartup(ctx)
+	if err != nil {
+		return err
+	}
+	return startUpCompanion(startup.Path, env, out, "up")
 }
 
 // sweepStartupState preserves projects whose managed local terminals are still
@@ -240,19 +258,30 @@ func ensureUpDependencies(
 	opts depinstall.Options,
 	ensure func(context.Context, depinstall.Options) (depinstall.Tools, error),
 ) (tools depinstall.Tools, err error) {
+	path, hadPath := os.LookupEnv("PATH")
+	persistent := persistentUpPath(path)
+	if !hadPath || persistent == path {
+		return ensure(ctx, opts)
+	}
+	if err := os.Setenv("PATH", persistent); err != nil {
+		return depinstall.Tools{}, fmt.Errorf("exclude temporary npm companions from PATH: %w", err)
+	}
+	defer func() { err = errors.Join(err, os.Setenv("PATH", path)) }()
+	return ensure(ctx, opts)
+}
+
+// persistentUpPath removes temporary npm paths while selecting executables
+// for an explicit Highbay startup with dependency management enabled.
+func persistentUpPath(path string) string {
 	launcher := strings.ReplaceAll(os.Getenv("HIGHBAY_NPM_LAUNCHER"), "\\", "/")
 	companionDir := os.Getenv("HIGHBAY_COMPANION_BIN_DIR")
 	cacheRoot, cacheInstall, transient := strings.Cut(launcher, "/_npx/")
 	if !transient && (companionDir == "" || launcher != "") {
-		return ensure(ctx, opts)
+		return path
 	}
 	var npmBin string
 	if key, _, ok := strings.Cut(cacheInstall, "/"); transient && ok && key != "" {
 		npmBin = cacheRoot + "/_npx/" + key + "/node_modules/.bin"
-	}
-	path, hadPath := os.LookupEnv("PATH")
-	if !hadPath {
-		return ensure(ctx, opts)
 	}
 	temporary := make([]string, 0, 4)
 	for _, bin := range []string{companionDir, filepath.FromSlash(npmBin)} {
@@ -273,11 +302,7 @@ func ensureUpDependencies(
 		physical, err := filepath.EvalSymlinks(clean)
 		return err == nil && slices.Contains(temporary, physical)
 	})
-	if err := os.Setenv("PATH", strings.Join(dirs, string(os.PathListSeparator))); err != nil {
-		return depinstall.Tools{}, fmt.Errorf("exclude temporary npm companions from PATH: %w", err)
-	}
-	defer func() { err = errors.Join(err, os.Setenv("PATH", path)) }()
-	return ensure(ctx, opts)
+	return strings.Join(dirs, string(os.PathListSeparator))
 }
 
 // upCompanion locates a tool to start when the caller skipped dependency checks.

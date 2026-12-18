@@ -133,8 +133,8 @@ func readRunningChorus(ctx context.Context, env []string, executable string) (ru
 
 // connectChorus resolves the healthy local Chorus server and returns Chorus's
 // generated client for it. When Chorus is not running it starts it with
-// `CHORUS_NO_SETUP=1 chorus up` (without model provider settings or repeating
-// global client setup), so users never have to run `chorus up` themselves.
+// `CHORUS_NO_SETUP=1 chorus up` using a Chorus with the lifecycle guard. It
+// leaves provider settings and global client setup out of the startup command.
 // The team calls it when it first needs Chorus and again after a failed call.
 func (c teamCommands) connectChorus(ctx context.Context) (project.TeamChorus, error) {
 	chorus, err := c.resolveChorus(ctx)
@@ -143,10 +143,14 @@ func (c teamCommands) connectChorus(ctx context.Context) (project.TeamChorus, er
 	}
 	status, err := c.chorusStatus(ctx, c.chorusEnv, chorus.Path)
 	if errors.Is(err, errChorusStopped) {
-		if _, upErr := c.run(ctx, c.chorusUpEnv(), "", chorus.Path, "up"); upErr != nil {
+		startup, resolveErr := c.resolveChorusForStartup(ctx, chorus)
+		if resolveErr != nil {
+			return nil, resolveErr
+		}
+		if _, upErr := c.run(ctx, c.chorusUpEnv(), "", startup.Path, "up"); upErr != nil {
 			return nil, errors.New("Chorus managed address is unavailable")
 		}
-		status, err = c.chorusStatus(ctx, c.chorusEnv, chorus.Path)
+		status, err = c.chorusStatus(ctx, c.chorusEnv, startup.Path)
 	}
 	if err != nil {
 		return nil, err
