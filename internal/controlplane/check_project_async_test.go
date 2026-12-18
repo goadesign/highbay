@@ -1,4 +1,4 @@
-// These tests own the persistent Linux GOCACHE mount and server-owned async
+// These tests cover the server-owned async
 // check_project contract: slow checks return state="running", survive caller
 // disconnects, complete on the server, deliver their verdict once on reattach,
 // and discard stale detached verdicts after working-copy edits.
@@ -7,9 +7,7 @@ package controlplane
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -17,70 +15,19 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// TestCheckProjectMountsPersistentBuildCache verifies that a configured
-// CheckBuildCacheDir is mounted read-write at /gocache with GOCACHE=/gocache,
-// while leaving it unconfigured keeps the per-container scratch cache.
-func TestCheckProjectMountsPersistentBuildCache(t *testing.T) {
-	installFakeDocker(t)
-	builder := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder})
-
-	t.Run("configured build cache mounts at /gocache", func(t *testing.T) {
-		daemon := newFakeDockerDaemon(t)
-		t.Setenv("DOCKER_HOST", daemon.hostURI)
-		modCache := newCheckModuleCache(t)
-		buildCache := newCheckModuleCache(t)
-		cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), newShopModule(t, nil), modCache, buildCache)
-		defer func() { assert.NoError(t, cp.Close()) }()
-		readAsyncCheckSlice(t, cp)
-
-		res, err := cp.CheckProject(builder)
-		require.NoError(t, err)
-		assert.True(t, requireCheckCompleted(t, res).Passed)
-
-		created := daemon.createdContainers()
-		require.NotEmpty(t, created)
-		last := created[len(created)-1]
-		assert.Contains(t, last.Env, "GOCACHE="+containerBuildCache)
-		assert.True(t, slices.ContainsFunc(last.Mounts, func(m candidate.Mount) bool {
-			return m.Target == containerBuildCache && m.Source == buildCache && !m.ReadOnly
-		}), "expected rw mount of CheckBuildCacheDir at /gocache, got %+v", last.Mounts)
-	})
-
-	t.Run("unconfigured build cache keeps container-local GOCACHE", func(t *testing.T) {
-		daemon := newFakeDockerDaemon(t)
-		t.Setenv("DOCKER_HOST", daemon.hostURI)
-		cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), newShopModule(t, nil), newCheckModuleCache(t), "")
-		defer func() { assert.NoError(t, cp.Close()) }()
-		readAsyncCheckSlice(t, cp)
-
-		res, err := cp.CheckProject(builder)
-		require.NoError(t, err)
-		assert.True(t, requireCheckCompleted(t, res).Passed)
-
-		created := daemon.createdContainers()
-		require.NotEmpty(t, created)
-		last := created[len(created)-1]
-		assert.Contains(t, last.Env, "GOCACHE=/work/gocache")
-		assert.False(t, slices.ContainsFunc(last.Mounts, func(m candidate.Mount) bool {
-			return m.Target == containerBuildCache
-		}), "unexpected /gocache mount when CheckBuildCacheDir is empty")
-	})
-}
-
 // TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce verifies that a check
-// exceeding checkWait returns state="running" without canceling the container,
+// exceeding checkWait returns state="running" without canceling the command,
 // a follow-up call reattaches and receives the completed verdict once, and a
 // third call starts a fresh check operation.
 func TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
-	cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), newShopModule(t, nil), newCheckModuleCache(t), newCheckModuleCache(t))
+
+	daemon := newFakeCheckGo(t)
+
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), newShopModule(t, nil))
 	cp.checkWait = 80 * time.Millisecond
 	defer func() { assert.NoError(t, cp.Close()) }()
 	readAsyncCheckSlice(t, cp)
@@ -89,8 +36,8 @@ func TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce(t *testing.T) {
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	defer releaseOnce()
 	var first atomic.Bool
-	daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
-		if verb != "create" || !first.CompareAndSwap(false, true) {
+	daemon.setBeforeRun(func(reqCtx context.Context, command string) {
+		if command != "test" || !first.CompareAndSwap(false, true) {
 			return
 		}
 		close(blocked)
@@ -108,7 +55,7 @@ func TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce(t *testing.T) {
 	assert.Contains(t, runningOutcome.Message, running.OpID)
 	assert.Equal(t, []genhighbay.BuilderNextAction{"check_project"}, runningOutcome.NextActions)
 
-	// Reattaching while still running and releasing Docker delivers the exact completed check.
+	// Reattaching while still running and releasing go test delivers the exact completed check.
 	cp.checkWait = 10 * time.Second
 	var completedErr error
 	completedCh := make(chan string, 1)
@@ -128,7 +75,7 @@ func TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce(t *testing.T) {
 			completedCh <- ""
 		}
 	}()
-	waitForCheckContainer(t, blocked)
+	waitForGoCommand(t, blocked)
 	releaseOnce()
 	select {
 	case gotOpID := <-completedCh:
@@ -147,12 +94,12 @@ func TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce(t *testing.T) {
 
 // TestCheckProjectSurvivesCallerDisconnectAndReattaches simulates a 60s MCP
 // client canceling check_project mid-flight. The server-owned check must finish
-// without killing the container and return its completed verdict on retry.
+// without killing the command and return its completed verdict on retry.
 func TestCheckProjectSurvivesCallerDisconnectAndReattaches(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
-	cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), newShopModule(t, nil), newCheckModuleCache(t), newCheckModuleCache(t))
+
+	daemon := newFakeCheckGo(t)
+
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), newShopModule(t, nil))
 	defer func() { assert.NoError(t, cp.Close()) }()
 	readAsyncCheckSlice(t, cp)
 
@@ -160,8 +107,8 @@ func TestCheckProjectSurvivesCallerDisconnectAndReattaches(t *testing.T) {
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	defer releaseOnce()
 	var first atomic.Bool
-	daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
-		if verb != "create" || !first.CompareAndSwap(false, true) {
+	daemon.setBeforeRun(func(reqCtx context.Context, command string) {
+		if command != "test" || !first.CompareAndSwap(false, true) {
 			return
 		}
 		close(blocked)
@@ -181,7 +128,7 @@ func TestCheckProjectSurvivesCallerDisconnectAndReattaches(t *testing.T) {
 	select {
 	case <-blocked:
 	case <-time.After(10 * time.Second):
-		require.FailNow(t, "check_project never reached docker create")
+		require.FailNow(t, "check_project never reached go test")
 	}
 
 	// Cancel only the caller request (like an MCP client 60s timeout).
@@ -193,28 +140,28 @@ func TestCheckProjectSurvivesCallerDisconnectAndReattaches(t *testing.T) {
 		require.FailNow(t, "canceled caller did not return promptly")
 	}
 
-	// Release Docker; the server-owned check finishes in the background.
+	// Release go test; the server-owned check finishes in the background.
 	releaseOnce()
 	builder := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder})
 	res, err := cp.CheckProject(builder)
 	require.NoError(t, err)
 	assert.True(t, requireCheckCompleted(t, res).Passed)
-	created := daemon.createdContainers()
-	require.Len(t, created, 3, "one slice check prepares dependencies, validates the project, and tests offline")
+	created := daemon.recorded()
+	require.Len(t, created, 2, "one slice check prepares dependencies and tests offline")
 	for _, c := range created {
-		assert.Equal(t, "highbay.check="+res.OpID, c.Label, "caller disconnect must reuse the completed server-owned run")
+		assert.Equal(t, res.OpID, filepath.Base(filepath.Dir(c.source())), "caller disconnect must reuse the completed server-owned run")
 	}
 }
 
 // TestCheckProjectDiscardsDetachedResultAfterWorkingCopyEdit ensures that if a
 // Builder edits files after a detached check completes, the next check_project
-// runs a fresh container instead of delivering the stale completed verdict.
+// runs a fresh command instead of delivering the stale completed verdict.
 func TestCheckProjectDiscardsDetachedResultAfterWorkingCopyEdit(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
+
 	workspace := newShopModule(t, nil)
-	cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), workspace, newCheckModuleCache(t), newCheckModuleCache(t))
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace)
 	cp.checkWait = 80 * time.Millisecond
 	defer func() { assert.NoError(t, cp.Close()) }()
 	builderCopy := readAsyncCheckSlice(t, cp)
@@ -223,8 +170,8 @@ func TestCheckProjectDiscardsDetachedResultAfterWorkingCopyEdit(t *testing.T) {
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	defer releaseOnce()
 	var first atomic.Bool
-	daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
-		if verb != "create" || !first.CompareAndSwap(false, true) {
+	daemon.setBeforeRun(func(reqCtx context.Context, command string) {
+		if command != "test" || !first.CompareAndSwap(false, true) {
 			return
 		}
 		close(blocked)
@@ -239,7 +186,7 @@ func TestCheckProjectDiscardsDetachedResultAfterWorkingCopyEdit(t *testing.T) {
 	require.NoError(t, err)
 	requireCheckRunning(t, running)
 
-	waitForCheckContainer(t, blocked)
+	waitForGoCommand(t, blocked)
 	releaseOnce()
 	require.Eventually(t, func() bool {
 		cp.activeChecksMu.Lock()
@@ -264,7 +211,7 @@ func TestCheckProjectDiscardsDetachedResultAfterWorkingCopyEdit(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, requireCheckCompleted(t, fresh).Passed)
 	assert.NotEqual(t, running.OpID, fresh.OpID, "editing the builder copy must invalidate an unconsumed detached result")
-	assert.Len(t, daemon.createdContainers(), 6, "second fresh check_project run must execute after working-copy edit")
+	assert.Len(t, daemon.recorded(), 4, "second fresh check_project run must execute after working-copy edit")
 }
 
 // TestCheckProjectDiscardsInFlightResultAfterWorkingCopyEdit proves that when a
@@ -272,11 +219,11 @@ func TestCheckProjectDiscardsDetachedResultAfterWorkingCopyEdit(t *testing.T) {
 // running, and calls check_project again before the first check finishes, the
 // reattached call discards the stale pre-edit verdict and runs a fresh check.
 func TestCheckProjectDiscardsInFlightResultAfterWorkingCopyEdit(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
+
 	workspace := newShopModule(t, nil)
-	cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), workspace, newCheckModuleCache(t), newCheckModuleCache(t))
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace)
 	cp.checkWait = 80 * time.Millisecond
 	defer func() { assert.NoError(t, cp.Close()) }()
 	builderCopy := readAsyncCheckSlice(t, cp)
@@ -285,8 +232,8 @@ func TestCheckProjectDiscardsInFlightResultAfterWorkingCopyEdit(t *testing.T) {
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	defer releaseOnce()
 	var first atomic.Bool
-	daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
-		if verb != "create" || !first.CompareAndSwap(false, true) {
+	daemon.setBeforeRun(func(reqCtx context.Context, command string) {
+		if command != "test" || !first.CompareAndSwap(false, true) {
 			return
 		}
 		close(blocked)
@@ -301,12 +248,12 @@ func TestCheckProjectDiscardsInFlightResultAfterWorkingCopyEdit(t *testing.T) {
 	require.NoError(t, err)
 	requireCheckRunning(t, running)
 
-	// Wait until the first check is actively paused in Docker create, then edit
+	// Wait until the first check is actively paused in go test, then edit
 	// the working copy WHILE the first check is still running.
-	waitForCheckContainer(t, blocked)
+	waitForGoCommand(t, blocked)
 	require.NoError(t, os.WriteFile(filepath.Join(builderCopy, "services", "shop", "edited_in_flight.go"), []byte("package shop\n"), 0o600))
 
-	// Join while check #1 is still running, then release Docker: the second call
+	// Join while check #1 is still running, then release go test: the second call
 	// must discard check #1's stale verdict and run a fresh check #2.
 	cp.checkWait = 10 * time.Second
 	type checkReply struct {
@@ -332,18 +279,18 @@ func TestCheckProjectDiscardsInFlightResultAfterWorkingCopyEdit(t *testing.T) {
 	require.NoError(t, reply.err)
 	assert.True(t, requireCheckCompleted(t, reply.res).Passed)
 	assert.NotEqual(t, running.OpID, reply.res.OpID, "editing while a check runs must discard the stale in-flight verdict and start a fresh check")
-	assert.Len(t, daemon.createdContainers(), 6, "discarding the stale in-flight check must execute a fresh second run")
+	assert.Len(t, daemon.recorded(), 4, "discarding the stale in-flight check must execute a fresh second run")
 }
 
 // TestCheckProjectDiscardsDetachedResultAfterGitCommit verifies that committing
 // an already-existing uncommitted file in the Builder copy (which leaves file
 // sizes and mtimes unchanged) invalidates an unconsumed detached check result.
 func TestCheckProjectDiscardsDetachedResultAfterGitCommit(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
+
 	workspace := newShopModule(t, nil)
-	cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), workspace, newCheckModuleCache(t), newCheckModuleCache(t))
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace)
 	cp.checkWait = 80 * time.Millisecond
 	defer func() { assert.NoError(t, cp.Close()) }()
 	builderCopy := readAsyncCheckSlice(t, cp)
@@ -354,8 +301,8 @@ func TestCheckProjectDiscardsDetachedResultAfterGitCommit(t *testing.T) {
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	defer releaseOnce()
 	var first atomic.Bool
-	daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
-		if verb != "create" || !first.CompareAndSwap(false, true) {
+	daemon.setBeforeRun(func(reqCtx context.Context, command string) {
+		if command != "test" || !first.CompareAndSwap(false, true) {
 			return
 		}
 		close(blocked)
@@ -370,7 +317,7 @@ func TestCheckProjectDiscardsDetachedResultAfterGitCommit(t *testing.T) {
 	require.NoError(t, err)
 	requireCheckRunning(t, running)
 
-	waitForCheckContainer(t, blocked)
+	waitForGoCommand(t, blocked)
 	releaseOnce()
 	require.Eventually(t, func() bool {
 		cp.activeChecksMu.Lock()
@@ -396,18 +343,15 @@ func TestCheckProjectDiscardsDetachedResultAfterGitCommit(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, requireCheckCompleted(t, fresh).Passed)
 	assert.NotEqual(t, running.OpID, fresh.OpID, "committing inside the builder copy must invalidate an unconsumed detached result")
-	assert.Len(t, daemon.createdContainers(), 6, "committing must trigger a fresh check_project run")
+	assert.Len(t, daemon.recorded(), 4, "committing must trigger a fresh check_project run")
 }
 
 // TestCheckProjectReturnsNoBuildWhileTargetPreparing verifies that a Studio
 // Builder calling check_project while TargetSetup is still preparing receives
 // no_build rather than forbidden before WorkerSlots are populated.
 func TestCheckProjectReturnsNoBuildWhileTargetPreparing(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
 	repo, _, cp := newStudioBuildHarness(t)
-	cp.checker = candidate.NewContainerRunner()
+
 	cp.checkHelper = testCheckHelper(t)
 	cp.checkWorkDir = filepath.Join(cp.cards.dir, "check-work")
 	require.NoError(t, os.MkdirAll(cp.checkWorkDir, 0o700))
@@ -452,11 +396,11 @@ func TestCheckProjectReturnsNoBuildWhileTargetPreparing(t *testing.T) {
 // check shares the remaining entry deadline rather than waiting another full
 // checkWait window.
 func TestCheckProjectReattachStaleSharesSingleWaitDeadline(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
+
 	workspace := newShopModule(t, nil)
-	cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), workspace, newCheckModuleCache(t), newCheckModuleCache(t))
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace)
 	cp.checkWait = 80 * time.Millisecond
 	defer func() { assert.NoError(t, cp.Close()) }()
 	builderCopy := readAsyncCheckSlice(t, cp)
@@ -467,19 +411,19 @@ func TestCheckProjectReattachStaleSharesSingleWaitDeadline(t *testing.T) {
 	secondBlocked, releaseSecond := make(chan struct{}), make(chan struct{})
 	releaseSecondOnce := sync.OnceFunc(func() { close(releaseSecond) })
 	defer releaseSecondOnce()
-	var creates atomic.Int32
-	daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
-		if verb != "create" {
+	var testRuns atomic.Int32
+	daemon.setBeforeRun(func(reqCtx context.Context, command string) {
+		if command != "test" {
 			return
 		}
-		switch creates.Add(1) {
+		switch testRuns.Add(1) {
 		case 1:
 			close(firstBlocked)
 			select {
 			case <-releaseFirst:
 			case <-reqCtx.Done():
 			}
-		case 4:
+		case 2:
 			close(secondBlocked)
 			select {
 			case <-releaseSecond:
@@ -492,7 +436,7 @@ func TestCheckProjectReattachStaleSharesSingleWaitDeadline(t *testing.T) {
 	running, err := cp.CheckProject(builder)
 	require.NoError(t, err)
 	requireCheckRunning(t, running)
-	waitForCheckContainer(t, firstBlocked)
+	waitForGoCommand(t, firstBlocked)
 
 	// Mutate the working copy so the first check becomes stale on completion.
 	require.NoError(t, os.WriteFile(filepath.Join(builderCopy, "services", "shop", "stale.go"), []byte("package shop\n"), 0o600))
@@ -518,7 +462,7 @@ func TestCheckProjectReattachStaleSharesSingleWaitDeadline(t *testing.T) {
 	select {
 	case <-secondBlocked:
 	case <-time.After(10 * time.Second):
-		require.FailNow(t, "fresh second check never reached docker create")
+		require.FailNow(t, "fresh second check never reached go test")
 	}
 	releaseSecondOnce()
 }
@@ -528,11 +472,11 @@ func TestCheckProjectReattachStaleSharesSingleWaitDeadline(t *testing.T) {
 // state="running" still holds checkWork and refuses StopWhileIdle until the
 // server-owned check completes.
 func TestCheckProjectDetachedRefusesStopWhileIdle(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
+
 	workspace := newShopModule(t, nil)
-	cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), workspace, newCheckModuleCache(t), newCheckModuleCache(t))
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace)
 	cp.checkWait = 80 * time.Millisecond
 	defer func() { assert.NoError(t, cp.Close()) }()
 	readAsyncCheckSlice(t, cp)
@@ -541,8 +485,8 @@ func TestCheckProjectDetachedRefusesStopWhileIdle(t *testing.T) {
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	defer releaseOnce()
 	var held atomic.Bool
-	daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
-		if verb != "create" || !held.CompareAndSwap(false, true) {
+	daemon.setBeforeRun(func(reqCtx context.Context, command string) {
+		if command != "test" || !held.CompareAndSwap(false, true) {
 			return
 		}
 		close(blocked)
@@ -556,7 +500,7 @@ func TestCheckProjectDetachedRefusesStopWhileIdle(t *testing.T) {
 	running, err := cp.CheckProject(builder)
 	require.NoError(t, err)
 	requireCheckRunning(t, running)
-	waitForCheckContainer(t, blocked)
+	waitForGoCommand(t, blocked)
 
 	// Caller returned state="running", but the server-owned check still holds checkWork.
 	stopCalled := false
@@ -601,11 +545,11 @@ func TestCheckProjectDetachedRefusesStopWhileIdle(t *testing.T) {
 // and never triggering an unnecessary duplicate run), while any subsequent call
 // after delivery starts fresh.
 func TestCheckProjectConcurrentWaitersBothReceiveVerdict(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
+
 	workspace := newShopModule(t, nil)
-	cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), workspace, newCheckModuleCache(t), newCheckModuleCache(t))
+	cp := openCheckCP(t, filepath.Join(realTempDir(t), "cards"), workspace)
 	cp.checkWait = 10 * time.Second
 	defer func() { assert.NoError(t, cp.Close()) }()
 	builderCopy := readAsyncCheckSlice(t, cp)
@@ -614,8 +558,8 @@ func TestCheckProjectConcurrentWaitersBothReceiveVerdict(t *testing.T) {
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	defer releaseOnce()
 	var first atomic.Bool
-	daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
-		if verb != "create" || !first.CompareAndSwap(false, true) {
+	daemon.setBeforeRun(func(reqCtx context.Context, command string) {
+		if command != "test" || !first.CompareAndSwap(false, true) {
 			return
 		}
 		close(blocked)
@@ -635,7 +579,7 @@ func TestCheckProjectConcurrentWaitersBothReceiveVerdict(t *testing.T) {
 		res, err := cp.CheckProject(builder)
 		firstCh <- reply{res: res, err: err}
 	}()
-	waitForCheckContainer(t, blocked)
+	waitForGoCommand(t, blocked)
 
 	// Start a concurrent second check_project on the same slot while check #1 is
 	// still blocked and wait until it attaches (marking active.detached = true).
@@ -676,7 +620,7 @@ func TestCheckProjectConcurrentWaitersBothReceiveVerdict(t *testing.T) {
 	assert.True(t, requireCheckCompleted(t, r1.res).Passed)
 	assert.True(t, requireCheckCompleted(t, r2.res).Passed)
 	assert.Equal(t, r1.res.OpID, r2.res.OpID, "both concurrent waiters must receive the same operation verdict")
-	assert.Len(t, daemon.createdContainers(), 3, "concurrent waiters on an unchanged folder must not start a duplicate run")
+	assert.Len(t, daemon.recorded(), 2, "concurrent waiters on an unchanged folder must not start a duplicate run")
 
 	// Deterministically verify reverse completion order: if the reattached waiter
 	// consumes first, the original waiter still receives its completed verdict
@@ -728,13 +672,13 @@ func readAsyncCheckSlice(t *testing.T, cp *ControlPlane) string {
 	return folder
 }
 
-// waitForCheckContainer bounds the rendezvous with the check helper.
-func waitForCheckContainer(t *testing.T, started <-chan struct{}) {
+// waitForGoCommand bounds the rendezvous with the check helper.
+func waitForGoCommand(t *testing.T, started <-chan struct{}) {
 	t.Helper()
 	select {
 	case <-started:
 	case <-time.After(10 * time.Second):
-		t.Fatal("the Builder's check did not reach Docker create")
+		t.Fatal("the Builder's check did not reach go test")
 	}
 }
 
@@ -756,22 +700,4 @@ func requireCheckRunning(t *testing.T, res *genhighbay.CheckProjectResult) *genh
 	running, ok := res.Outcome.AsRunning()
 	require.True(t, ok, "expected running check_project outcome, got %q", res.Outcome.Kind())
 	return running
-}
-
-// openCheckCPWithCaches opens a check-helper control plane with explicit
-// module and Linux build caches.
-func openCheckCPWithCaches(t *testing.T, cards, workspace, moduleCache, buildCache string) *ControlPlane {
-	t.Helper()
-	self, err := os.Executable()
-	require.NoError(t, err)
-	cp, err := newControlPlaneFixture(Options{
-		Team: testTeamBinding(), CardsDir: cards, WorkspaceDir: workspace,
-		Checker:             candidate.NewContainerRunner(),
-		CheckHelper:         func() *exec.Cmd { return exec.Command(self, "check-run") },
-		CheckModuleCacheDir: moduleCache,
-		CheckBuildCacheDir:  buildCache,
-		CheckTimeout:        time.Minute,
-	})
-	require.NoError(t, err)
-	return cp
 }

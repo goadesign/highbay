@@ -90,10 +90,10 @@ observed repository class, module path, commit, and any readiness findings:
   the owning declaration so the agent can correct it
   on the same branch. Review the diff, design check, and test results before
   choosing **Approve and merge**.
-- **Check baseline tests** runs `GOWORK=off go test ./...` in Docker on a copy
-  of the selected commit. Highbay can [prepare commands the tests require](REFERENCE.md#test-commands)
-  before running them offline. You can check the tests before writing a request.
-  This action does not run the design on your computer or wake the Architect.
+- **Check baseline tests** runs `GOWORK=off go test ./...` with your installed
+  Go toolchain on a copy of the selected commit. You can run this check before
+  writing a request. If a required command is missing, Highbay reports which
+  command to install. [Commands required by Go tests](REFERENCE.md#test-commands)
 - **Start designing** saves your request, files, and selected commit first.
   You can reopen the request while Highbay checks the commit's Goa
   dependencies and runs or joins its baseline tests. If Highbay cannot

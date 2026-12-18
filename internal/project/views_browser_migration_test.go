@@ -21,7 +21,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/internal/controlplane"
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
 // checkRepositoryMigrationInBrowser drives Discover on a custom-layout Goa repo
@@ -79,9 +78,9 @@ rl.once("line", (line) => {
 	vp := startViewsProject(t, controlplane.Options{
 		WorkspaceDir:     repo,
 		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
-		Checker:          candidate.NewContainerRunner(),
-		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript) },
-		CheckTimeout:     time.Minute,
+
+		CheckHelper:  func() *exec.Cmd { return exec.Command(node, helperScript) },
+		CheckTimeout: time.Minute,
 	})
 	guideToken := vp.agent(t, "guide")
 

@@ -23,11 +23,11 @@ import (
 
 // TestStudioBuildMigrationRepairsEachService leaves the design unchanged.
 // Each Builder still has to repair its own service on an isolated branch.
-// The Docker daemon is a fixture. Git assembly and import checks are real.
+// The final Go command is supplied by a fixture. Git assembly and import checks are real.
 func TestStudioBuildMigrationRepairsEachService(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	newFakeCheckGo(t)
+
 	repo, _, cp := newStudioBuildHarness(t)
 	files := studioTwoServiceFiles()
 	files["design/stories/flows.go"] = strings.Replace(

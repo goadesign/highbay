@@ -302,7 +302,6 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 	state, err := fixtureProjectState(j.dir)
 	require.NoError(t, err)
 	j.state = state
-	registerCheckModuleCacheCleanup(j.t, filepath.Join(state.Dir, "check-modcache"))
 	j.t.Chdir(j.dir)
 	j.startServer(t, runtime)
 
@@ -363,9 +362,8 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 	assert.Equal(t, j.dir, folder, "the guide works in the project")
 }
 
-// completeBaselineCheck runs Discover's baseline test check on the committed
-// repository through the user's browser session and waits until it passes so
-// the Architect can open its draft.
+// completeBaselineCheck uses Discover to check the committed starter. The
+// Architect can open its draft after the baseline and design dependencies pass.
 func (j *wholeJourney) completeBaselineCheck(t *testing.T) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), defaultCheckTimeout+3*time.Minute)
@@ -391,8 +389,16 @@ func (j *wholeJourney) completeBaselineCheck(t *testing.T) {
 			}
 			require.Equal(t, "passed", ws.Adoption.Baseline.State,
 				"baseline check %s ended in %s: %s", started.OpID, ws.Adoption.Baseline.State, msg)
-			require.Equal(t, genhighbay.WorkspaceNextAction("send_request"), ws.Adoption.NextAction)
-			return
+			switch ws.Adoption.NextAction {
+			case "send_request":
+				return
+			case "check_design_dependencies", "checking_design_dependencies":
+				// The baseline result is visible while the server checks the
+				// committed Go dependencies for this same starter.
+			default:
+				require.FailNowf(t, "the starter must become ready to send its request",
+					"Discover reported %q after the baseline passed", ws.Adoption.NextAction)
+			}
 		}
 		_, err = j.user.WaitForChanges(ctx, &genhighbay.WaitForChangesPayload{Since: ws.Version})
 		require.NoError(t, err)

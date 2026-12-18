@@ -15,7 +15,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
 // TestServiceImportSummaryOffersMigrationOnlyForOwnedFiles derives migration
@@ -81,7 +80,7 @@ func TestMigrateFirstRefusedForFilesWithoutOwner(t *testing.T) {
 	team := testTeamBinding()
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 	}
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	cp := newControlPlane(t, opts)
@@ -255,10 +254,10 @@ const heldMigrationStray = "services/stray/helper.go"
 // whose finding has none. Baselines pass through a fake container engine.
 func newHeldMigrationProject(t *testing.T) (*ControlPlane, string, *teamServiceFixture) {
 	t.Helper()
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
-	daemon.setOnStart(func(*recordedContainer) (string, string, int) { return "ok", "", 0 })
+
+	daemon := newFakeCheckGo(t)
+
+	daemon.setOnRun(func(*checkGoCommand) (string, string, int) { return "ok", "", 0 })
 	repo := realTempDir(t)
 	writeWorkspaceFiles(t, repo, map[string]string{
 		"go.mod":                   "module example.com/migration\n\ngo 1.27\n",
@@ -274,7 +273,7 @@ func newHeldMigrationProject(t *testing.T) (*ControlPlane, string, *teamServiceF
 	fixture := &teamServiceFixture{}
 	cp := newControlPlane(t, Options{
 		WorkspaceDir: repo, Team: &TeamBinding{Owner: "owner", Service: fixture}, ObserveWorkspace: ObserveLocalWorkspace,
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 	})
 	return cp, repo, fixture
 }
@@ -376,8 +375,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	fixture := &teamServiceFixture{}
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: &TeamBinding{Owner: "owner", Service: fixture},
-		ObserveWorkspace: ObserveLocalWorkspace, Checker: candidate.NewContainerRunner(),
-		CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
+		ObserveWorkspace: ObserveLocalWorkspace, CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	user := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerUser})

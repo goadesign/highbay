@@ -264,8 +264,8 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(calls.length, 6, "a previous Start cannot authorize code from a newer commit");
   assert.equal(composer().startNotice, undefined, "a plain Go baseline never triggers a design evaluation");
 
-  // A baseline can finish before or after the owner starts design. Both
-  // paths disclose the host check and bind the request to the observed commit.
+  // Starting binds the request to the observed commit. Dedicated service
+  // boundary checks explain when they run the committed design code.
   for (const next_action of ["run_baseline", "wait_for_baseline", "prepare_service_imports", "checking_service_imports", "retry_service_imports"]) {
     host.getAdoption = () => ({
       repository: adoption.repository, next_action,
@@ -273,8 +273,12 @@ test("the Work brief shows saved Models choices and submits only draft overrides
         : next_action === "wait_for_baseline" ? { ...adoption.baseline, state: "running" } : adoption.baseline,
       import_check_failure: next_action === "retry_service_imports" ? { message: "Fix the design." } : undefined,
     });
-    assert.match(composer().startNotice, /your file and network access/);
-    if (next_action === "run_baseline") assert.match(composer().startNotice, /Docker/);
+    if (next_action === "run_baseline" || next_action === "wait_for_baseline") {
+      assert.equal(composer().startNotice, undefined);
+      assert.equal(composer().submitHint, undefined);
+    } else {
+      assert.match(composer().startNotice, /your file and network access/);
+    }
     const count = calls.length;
     await submit();
     assert.equal(calls.length, count + 1);
@@ -285,7 +289,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   host.getAdoption = () => ({ repository: { ...adoption.repository, class: "goa_off_path" }, next_action: "run_baseline" });
   composer().strategySelector.props.onChange("migrate_first");
   assert.equal(composer().submitLabel, "Start migration");
-  assert.match(composer().startNotice, /Starting migration may also run committed design code/);
+  assert.equal(composer().startNotice, undefined);
   assert.equal(composer().submitHint, undefined);
 
   // Saving on a failed commit keeps the chosen strategy. The service check
@@ -3395,7 +3399,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     { ...blockedBrief, state: "brief_saved" }, checkedCommit.workspaceAdoption, undefined, wrongBranch,
   ), "Branch moved");
 
-  // Changed-commit recovery names the new target commit alongside the accurate Docker/host notice.
+  // Changed-commit recovery names the new commit and keeps the Start action.
   const staleGoaMarkup = renderToStaticMarkup(WorkspaceBriefStage({
     ...checkedCommit,
     workspaceAdoption: {
@@ -3404,7 +3408,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       next_action: "run_baseline",
     },
   }));
-  assert.match(staleGoaMarkup, new RegExp(`Start designing on commit ${cleanupCommitA.slice(0, 7)} to run baseline tests in Docker[\\s\\S]*your file and network access[\\s\\S]*>Start designing<`));
+  assert.match(staleGoaMarkup, /This request was saved for commit/);
+  assert.ok(staleGoaMarkup.includes(`the repository is now at <code>${cleanupCommitA.slice(0, 7)}</code>`));
+  assert.match(staleGoaMarkup, />Start designing</);
+  assert.doesNotMatch(staleGoaMarkup, /Saved\. Choose Start designing|run baseline checks and notify|your file and network access|Docker/);
 
   const heldRetry = WorkspaceBriefStage({
     ...failed, brief: heldCheckBrief,

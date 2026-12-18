@@ -1,5 +1,5 @@
 // This file owns server-lifetime check_project execution so MCP client timeouts
-// never kill an in-flight container check. Callers wait boundedly, receive
+// never kill an in-flight Go check. Callers wait boundedly, receive
 // state="running" when a check outlasts the wait, and reattach on retry.
 package controlplane
 
@@ -53,7 +53,7 @@ const defaultCheckWait = 40 * time.Second
 
 // CheckProject copies the open build's builder working files into a protected
 // per-operation copy and runs go test ./... for every Go module in it in
-// Linux containers (except the starter test module eval when the project has no
+// private native check files (except the starter test module eval when the project has no
 // stored verification settings, because those tests belong to the test writer),
 // never changing the workspace. The work runs in a server-owned check helper
 // process that finishes and records its verdict even if the caller disconnects

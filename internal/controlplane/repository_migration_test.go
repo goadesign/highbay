@@ -12,7 +12,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/repoclass"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -20,9 +19,9 @@ import (
 // TestMigrationHoldsTheFeatureAndOpensOneMigration follows a browser decision
 // through a real linked repository, the baseline helper, and Architect replay.
 func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	daemon := newFakeCheckGo(t)
+
 	repo := realTempDir(t)
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/migration\n\ngo 1.27\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
@@ -40,7 +39,7 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	running, release := make(chan struct{}), make(chan struct{})
 	unblock := sync.OnceFunc(func() { close(release) })
 	defer unblock()
-	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+	daemon.setOnRun(func(container *checkGoCommand) (string, string, int) {
 		if container.Args[0] == "test" {
 			close(running)
 			<-release
@@ -51,7 +50,7 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	team := &TeamBinding{Owner: "owner", Service: fixture}
 	cp := newControlPlane(t, Options{
 		WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 	})
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})

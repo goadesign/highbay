@@ -57,8 +57,7 @@ func TestServeOptionsDerivesLiveTargetsFromVerification(t *testing.T) {
 // TestServeOptionsBindsTheCheckHelperOnEveryServePath checks that both ways
 // the project server finds its verification, stored verification settings and
 // the workspace's starter, bind the check runner and its helper launcher.
-// Projects of the same operator share compiled Go packages and keep separate
-// Docker dependency inputs.
+// Projects of the same operator share compiled Go packages.
 func TestServeOptionsBindsTheCheckHelperOnEveryServePath(t *testing.T) {
 	self, err := selfCommand()
 	require.NoError(t, err)
@@ -72,24 +71,15 @@ func TestServeOptionsBindsTheCheckHelperOnEveryServePath(t *testing.T) {
 		{name: "workspace starter"},
 	}
 	isolateServeWorkspace(t)
-	proxyDir, err := filepath.EvalSymlinks(t.TempDir())
-	require.NoError(t, err)
-	require.NoError(t, os.Chmod(proxyDir, 0o700))
-	t.Setenv("GOPRIVATE", "example.test")
-	t.Setenv("GONOPROXY", "none")
-	t.Setenv("GONOSUMDB", "example.test")
-	var previousCache, previousBuildCache, sharedBuildCache string
+	var sharedBuildCache string
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Chdir(t.TempDir())
-			t.Setenv("GOPROXY", "off")
 			if tc.name == "verification config" {
 				require.NoError(t, runProjectSettings("verification", []string{"set", verificationPath}, io.Discard))
 			}
 			opts, err := serveOptions(nil)
 			require.NoError(t, err)
-			assert.Contains(t, opts.GoProxyEnv, "GOPROXY=off")
-			require.NotNil(t, opts.Checker)
 			require.NotNil(t, opts.CheckHelper)
 			operatorRoot := filepath.Dir(filepath.Dir(opts.CardsDir))
 			assert.Equal(t, filepath.Join(operatorRoot, "build-cache"), opts.BuildCacheDir)
@@ -98,30 +88,6 @@ func TestServeOptionsBindsTheCheckHelperOnEveryServePath(t *testing.T) {
 				sharedBuildCache = opts.BuildCacheDir
 			}
 			assert.Equal(t, sharedBuildCache, opts.BuildCacheDir, "projects share compiled Go packages")
-			cache := opts.CheckModuleCacheDir
-			assert.Equal(t, filepath.Join(filepath.Dir(opts.CardsDir), "check-modcache"), cache)
-			assert.NoError(t, validateOperatorPrivateDir(cache))
-			assert.NotEqual(t, previousCache, cache, "projects keep separate dependency inputs")
-			previousCache = cache
-			checkBuildCache := opts.CheckBuildCacheDir
-			assert.Equal(t, filepath.Join(filepath.Dir(opts.CardsDir), "check-gocache"), checkBuildCache)
-			assert.NoError(t, validateOperatorPrivateDir(checkBuildCache))
-			assert.NotEqual(t, previousBuildCache, checkBuildCache, "projects keep separate Linux Docker build caches")
-			previousBuildCache = checkBuildCache
-			marker := filepath.Join(cache, "retained")
-			require.NoError(t, os.WriteFile(marker, []byte("input"), 0o600))
-			buildMarker := filepath.Join(checkBuildCache, "retained")
-			require.NoError(t, os.WriteFile(buildMarker, []byte("compiled"), 0o600))
-			// A fresh server reads the new shell's Go settings, including
-			// an explicit override of GOPRIVATE's direct-fetch default.
-			t.Setenv("GOPROXY", "file://"+proxyDir)
-			again, err := serveOptions(nil)
-			require.NoError(t, err)
-			assert.Subset(t, again.GoProxyEnv, []string{"GOPROXY=file://" + proxyDir, "GOPRIVATE=example.test", "GONOPROXY=none"})
-			assert.Equal(t, cache, again.CheckModuleCacheDir)
-			assert.Equal(t, checkBuildCache, again.CheckBuildCacheDir)
-			assert.FileExists(t, marker, "recomposing the server preserves dependency inputs")
-			assert.FileExists(t, buildMarker, "recomposing the server preserves Linux Docker build cache")
 			cmd := opts.CheckHelper()
 			assert.Equal(t, self[0], cmd.Path)
 			assert.Equal(t, []string{self[0], "check-run"}, cmd.Args)

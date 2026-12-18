@@ -380,14 +380,14 @@ Locally, run the narrowest checks that prove the changed contract: the
 focused tests for the changed behavior and the mutations that show they can
 fail. Pull request CI then runs every root partition, the Story, Incidents,
 generated-contract and browser checks, and compiles every tagged profile,
-within the 5-minute PR budget. The Integration suites `docker-check`,
+within the 5-minute PR budget. The Integration suites `native-checks`, `dependency-services`,
 `journey`, `pulse-redis`, `verifier`, `generation`, `starter`,
 `incidents-acceptance` and `opt-in` run only on `main` after merge and nightly,
 and the macOS root suites only nightly. When a change touches an area one of
 them covers, run that suite on the branch before review with
 `gh workflow run integration.yml --ref <branch> -f suite=<suite> </dev/null`.
-For example, a change to dependency repair, the three-service Studio journey or
-container lifecycle needs `docker-check`. The table names each area's check.
+For example, dependency repair and the three-service Studio journey use
+`native-checks`. Image-backed dependency ownership uses `dependency-services`.
 Close stdin (`</dev/null`) on all commands:
 
 | Changed area | Check |

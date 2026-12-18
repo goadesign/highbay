@@ -20,7 +20,6 @@ import (
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/internal/uxplayer/teamfixture"
-	"github.com/goadesign/highbay/verify/candidate"
 	goahttp "goa.design/goa/v3/http"
 )
 
@@ -140,7 +139,6 @@ func (p *Player) startWorkspace(ws *workspace) (err error) {
 		HighbayVersion:    scenarios[ws.run.name].suiteVersion,
 		Team:              &controlplane.TeamBinding{Owner: ws.owner, Service: server},
 		OperationObserver: server.BeginOperation,
-		Checker:           candidate.NewContainerRunner(),
 		CheckHelper:       checkCommand(p.config.Executable),
 		CheckTimeout:      30 * time.Second,
 		BuildCacheDir:     p.config.BuildCache,

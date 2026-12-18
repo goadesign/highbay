@@ -22,26 +22,20 @@ import (
 //   - the copied check snapshot preserves the relative link so tests reading it
 //     observe the same-directory target bytes;
 //   - out-of-root non-Go links, in-root .go links, and in-root directory links
-//     exposing Go packages fail preflight before any container launches; and
+//     exposing Go packages fail preflight before any Go command starts; and
 //   - Builder-introduced in-root non-Go links still fail slice ownership.
 func TestStudioSlicePreexistingSymlinksAndGoInputProtection(t *testing.T) {
-	installFakeDocker(t)
+
 	var observedFixture string
-	daemon := newFakeDockerDaemon(t)
-	daemon.onStart = func(container *recordedContainer) (string, string, int) {
+	daemon := newFakeCheckGo(t)
+	daemon.onRun = func(container *checkGoCommand) (string, string, int) {
 		if len(container.Args) > 0 && container.Args[0] == "test" {
-			for _, mount := range container.Mounts {
-				if mount.Target == containerModCache {
-					continue
-				}
-				if raw, err := os.ReadFile(filepath.Join(mount.Source, "services", "alpha", "testdata", "fixture_link.txt")); err == nil {
-					observedFixture = string(raw)
-				}
+			if raw, err := os.ReadFile(filepath.Join(container.source(), "services", "alpha", "testdata", "fixture_link.txt")); err == nil {
+				observedFixture = string(raw)
 			}
 		}
 		return "", "", 0
 	}
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
 
 	repo, _, cp := newStudioBuildHarness(t)
 	// Commit a pre-existing relative same-directory fixture link under
@@ -111,12 +105,12 @@ func TestInheritedFixtureLink(t *testing.T) {
 	assert.True(t, wtChkDone.Passed, "working-tree check_project must allow inherited in-root links: %s", wtChkDone.Message)
 	assert.Equal(t, "inherited-fixture-payload\n", observedFixture)
 
-	// 2. Security checks still fail preflight before launching any container:
+	// 2. Security checks still fail preflight before starting Go:
 	// out-of-root non-Go link, in-root .go link, and in-root Go-dir link.
-	containerCount := func() int {
+	commandCount := func() int {
 		daemon.mu.Lock()
 		defer daemon.mu.Unlock()
-		return len(daemon.containers)
+		return len(daemon.commands)
 	}
 	outsideSecret := filepath.Join(t.TempDir(), "secret.txt")
 	require.NoError(t, os.WriteFile(outsideSecret, []byte("HOST_SECRET_STAY_OUT\n"), 0o600))
@@ -125,13 +119,13 @@ func TestInheritedFixtureLink(t *testing.T) {
 	require.NoError(t, err)
 	escapeLink := filepath.Join(assign.WorkingFolder, "services", "alpha", "escape.txt")
 	require.NoError(t, os.Symlink(relOutside, escapeLink))
-	before := containerCount()
+	before := commandCount()
 	escapeChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
-	escapeChkDone := requireCheckCompleted(t, escapeChk)
-	assert.False(t, escapeChkDone.Passed)
-	assert.Equal(t, before, containerCount(), "out-of-root non-Go symlink must fail preflight with zero containers")
-	assert.NotContains(t, escapeChkDone.Message, "HOST_SECRET_STAY_OUT")
+	escapeDone := requireCheckCompleted(t, escapeChk)
+	assert.False(t, escapeDone.Passed)
+	assert.Equal(t, before, commandCount(), "out-of-root links must fail before starting Go")
+	assert.NotContains(t, escapeDone.Message, "HOST_SECRET_STAY_OUT")
 	require.NoError(t, os.Remove(escapeLink))
 
 	inRootGoLink := filepath.Join(assign.WorkingFolder, "services", "alpha", "aliased.go")
@@ -139,7 +133,7 @@ func TestInheritedFixtureLink(t *testing.T) {
 	inRootGoChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
 	assert.False(t, requireCheckCompleted(t, inRootGoChk).Passed)
-	assert.Equal(t, before, containerCount(), "in-root .go symlink must fail preflight with zero containers")
+	assert.Equal(t, before, commandCount(), "in-root .go symlink must fail preflight before starting Go")
 	require.NoError(t, os.Remove(inRootGoLink))
 
 	betaAlias := filepath.Join(assign.WorkingFolder, "services", "alpha", "beta_alias")
@@ -147,7 +141,7 @@ func TestInheritedFixtureLink(t *testing.T) {
 	betaAliasChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
 	assert.False(t, requireCheckCompleted(t, betaAliasChk).Passed)
-	assert.Equal(t, before, containerCount(), "in-root directory symlink exposing Go packages must fail preflight with zero containers")
+	assert.Equal(t, before, commandCount(), "in-root directory symlink exposing Go packages must fail preflight before starting Go")
 	require.NoError(t, os.Remove(betaAlias))
 
 	// 3. Builder-introduced in-root non-Go link is rejected by slice ownership.

@@ -1,4 +1,4 @@
-// This file defines the Goa contracts for containerized project checks,
+// This file defines the Goa contracts for native Go project checks,
 // dependency updates, and paged check output.
 package design
 
@@ -23,7 +23,7 @@ var ProjectCheckRunning = Type("ProjectCheckRunning", func() {
 
 // CheckProjectResult reports one check_project operation.
 var CheckProjectResult = Type("CheckProjectResult", func() {
-	Description("Outcome of running every Go module's tests in a protected copy of the working folder inside Linux containers.")
+	Description("Outcome of testing the assigned Go modules with the developer's Go toolchain in private operation files.")
 	Attribute("op_id", String, "Operation identifier; pass it to read_check_output to read the full output.")
 	OneOf("outcome", "Either completed with the final pass/fail verdict, or running while the server-owned check continues in the background.", func() {
 		TypeName("ProjectCheckOutcome")

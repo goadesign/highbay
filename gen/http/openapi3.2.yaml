@@ -27530,7 +27530,7 @@ paths:
             tags:
                 - highbay
             summary: run_baseline_check highbay
-            description: Start or rejoin a baseline check for the selected module and observed commit. The server runs tests in Docker and reads any committed service inventory without evaluating the design. Read the workspace for progress and the outcome, even after disconnecting.
+            description: Start or rejoin a baseline check for the selected module and observed commit. The server runs the committed module’s Go tests and reads any committed service inventory without evaluating the design. Read the workspace for progress and the outcome, even after disconnecting.
             operationId: highbay#run_baseline_check
             requestBody:
                 description: Request body for run_baseline_check.
@@ -30410,7 +30410,7 @@ paths:
             tags:
                 - highbay
             summary: check_project highbay
-            description: Check the builder’s assigned working copy in a per-operation copy using Go modules with GOWORK=off and a Linux container with no network. A Studio slice runs tests under services/<service_key>/ and validates service imports. Highbay records a passing check of the clean slice commit at the current build base, assigns any next queued slice, and assembles highbay/build-<n> when all slices are checked. The returned result includes passed and a bounded message. Read the full output with read_check_output.
+            description: Check the Builder’s assigned source with the developer’s Go toolchain and GOWORK=off in private operation files. A Studio slice runs tests under services/<service_key>/ and validates service imports. Highbay records a passing check of the clean slice commit at the current build base, assigns any next queued slice, and assembles highbay/build-<n> when all slices are checked. The returned result includes passed and a bounded message. Read the full output with read_check_output.
             operationId: highbay#check_project
             responses:
                 "200":
@@ -30542,7 +30542,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'unavailable: No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.'
+                    description: 'unavailable: The Go toolchain is unavailable or the project server is stopping.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -30627,7 +30627,7 @@ paths:
             tags:
                 - highbay
             summary: update_dependencies highbay
-            description: Resolve Go dependencies in a protected copy using GOWORK=off in a Linux container. Highbay validates changes to a Studio service slice’s root go.mod and go.sum against the agreed design, records them in the build base, and advances a clean working copy. Other assigned modules use go mod tidy and write changed module manifests back. When the test writer owns eval/, the Builder’s operation skips it.
+            description: Resolve Go dependencies in private operation files with the developer’s Go toolchain and GOWORK=off. Highbay validates changes to a Studio service slice’s root go.mod and go.sum against the agreed design, records them in the build base, and advances a clean working copy. Other assigned modules use go mod tidy and write changed module manifests back. When the test writer owns eval/, the Builder’s operation skips it.
             operationId: highbay#update_dependencies
             responses:
                 "200":
@@ -30756,7 +30756,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'unavailable: No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.'
+                    description: 'unavailable: The Go toolchain is unavailable or the project server is stopping.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -41689,7 +41689,7 @@ components:
                             - message
                             - next_actions
                             - state
-            description: Outcome of running every Go module's tests in a protected copy of the working folder inside Linux containers.
+            description: Outcome of testing the assigned Go modules with the developer's Go toolchain in private operation files.
             example:
                 op_id: Necessitatibus vel ducimus aliquam ipsa.
                 outcome:

@@ -15,7 +15,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/client"
 	"github.com/goadesign/highbay/internal/testmodule"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goahttp "goa.design/goa/v3/http"
@@ -151,7 +150,7 @@ var _ = Service("shop", func() {})
 			user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 			cp := newControlPlane(t, Options{
 				WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-				Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+				CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 			})
 			insp, original, err := cp.inspectAdoption(user)
 			require.NoError(t, err)
@@ -238,9 +237,7 @@ var _ = Service("shop", func() {})
 // TestRepositoryBriefCompletesAfterBrowserDisconnect checks one HTTP acceptance,
 // exact baseline reuse, and one Architect notification per queued request.
 func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	goCommands := newFakeCheckGo(t)
 	repo := realTempDir(t)
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/service\n\ngo 1.27\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
@@ -251,8 +248,8 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	checkStarted, releaseCheck := make(chan struct{}), make(chan struct{})
 	unblockCheck := sync.OnceFunc(func() { close(releaseCheck) })
 	var announceCheck sync.Once
-	daemon.setBeforeCall(func(ctx context.Context, verb string) {
-		if verb != "create" {
+	goCommands.setBeforeRun(func(ctx context.Context, command string) {
+		if command != "test" {
 			return
 		}
 		announceCheck.Do(func() { close(checkStarted) })
@@ -271,7 +268,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	team.Service = fixture
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 	}
 	cp := newControlPlane(t, opts)
 	defer unblockCheck()
@@ -382,7 +379,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	workspace, err := client.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, "passed", workspace.Adoption.Baseline.State)
-	assert.Len(t, daemon.createdContainers(), 2, "one baseline checks the shared commit")
+	assert.Len(t, goCommands.recorded(), 2, "one baseline checks the shared commit")
 	fixture.mu.Lock()
 	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+first.ChangeID))
 	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+second.ChangeID))
@@ -423,8 +420,8 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	unblockLaterCheck := sync.OnceFunc(func() { close(releaseLaterCheck) })
 	defer unblockLaterCheck()
 	var announceLater sync.Once
-	daemon.setBeforeCall(func(ctx context.Context, verb string) {
-		if verb == "create" {
+	goCommands.setBeforeRun(func(ctx context.Context, command string) {
+		if command == "test" {
 			announceLater.Do(func() { close(laterCheck) })
 			select {
 			case <-releaseLaterCheck:

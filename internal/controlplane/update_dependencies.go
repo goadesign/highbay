@@ -1,5 +1,5 @@
 // This file implements update_dependencies: run go mod tidy for every
-// builder-owned workspace module in a protected copy inside Linux containers
+// builder-owned workspace module in a protected copy inside private native check files
 // (leaving out the starter test module eval when the project's tests belong to
 // the test writer), then write only changed go.mod and go.sum files back
 // through descriptors that never follow a link.
@@ -112,20 +112,15 @@ func (op *checkOperation) updateDependencies(ctx context.Context) (checkHelperRe
 			modRoot := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
 			targets := sliceTestTargets(modRoot, op.sliceServiceKey, op.studioImportInventory)
 			listArgs := append([]string{"list", "-mod=mod", "-deps", "-test", `-f={{""}}`}, targets...)
-			if f, ok, err := op.runGo(ctx, mod, "resolve", "bridge", false, op.goProxyEnv, listArgs...); err != nil {
+			if f, ok, err := op.runGo(ctx, mod, "resolve", listArgs...); err != nil {
 				return checkHelperResult{}, op.finish(err)
 			} else if !ok {
 				failures = append(failures, f)
 				continue
 			}
-			if f, ok, err := op.resolveStudioHostDeps(ctx, "resolve", false, listArgs); err != nil {
-				return checkHelperResult{}, op.finish(err)
-			} else if !ok {
-				failures = append(failures, f)
-			}
 			continue
 		}
-		if f, ok, err := op.runGo(ctx, mod, "tidy", "bridge", false, op.goProxyEnv, "mod", "tidy"); err != nil {
+		if f, ok, err := op.runGo(ctx, mod, "tidy", "mod", "tidy"); err != nil {
 			return checkHelperResult{}, op.finish(err)
 		} else if !ok {
 			failures = append(failures, f)

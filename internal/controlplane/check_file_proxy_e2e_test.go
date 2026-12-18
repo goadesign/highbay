@@ -1,10 +1,11 @@
-//go:build e2e && docker
+//go:build e2e
 
-// This test exercises real Docker bind mounts and Go's file proxy reader.
+// This test exercises the native check helper and Go's file proxy reader.
 package controlplane
 
 import (
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -16,13 +17,11 @@ import (
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/sumdb/dirhash"
 	modzip "golang.org/x/mod/zip"
-
-	"github.com/goadesign/highbay/verify/candidate"
 )
 
 // TestCheckWithLocalModuleProxy proves an uncached private download can
 // succeed with no other proxy or direct fetch, then the offline Go test
-// imports that module without access to the operator's proxy. Test Repair
+// imports that module with Go module fetching disabled. Test Repair
 // must find and run the same package under its two snapshot directories.
 func TestCheckWithLocalModuleProxy(t *testing.T) {
 	const dependency = "example.test/labels"
@@ -52,13 +51,28 @@ func TestCheckWithLocalModuleProxy(t *testing.T) {
 	require.NoError(t, err)
 
 	fileURL := (&url.URL{Scheme: "file", Path: proxy}).String()
+	t.Setenv("GOPROXY", strings.ReplaceAll(fileURL, ",", "%2C"))
+	t.Setenv("GOPRIVATE", "example.test")
+	t.Setenv("GONOPROXY", "none")
+	t.Setenv("GONOSUMDB", "example.test")
+	// Go makes downloaded module directories read-only. Make only this
+	// fixture's cache writable again before TempDir removes it.
+	cache := t.TempDir()
+	t.Setenv("GOMODCACHE", cache)
+	t.Cleanup(func() {
+		require.NoError(t, filepath.WalkDir(cache, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if entry.IsDir() {
+				return os.Chmod(path, 0o700)
+			}
+			return nil
+		}))
+	})
 	cp := newControlPlane(t, Options{
-		CardsDir: filepath.Join(realTempDir(t), "project data, one"),
-		Checker:  candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: 3 * time.Minute,
-		GoProxyEnv: []string{
-			"GOPROXY=" + strings.ReplaceAll(fileURL, ",", "%2C"),
-			"GOPRIVATE=example.test", "GONOPROXY=none", "GONOSUMDB=example.test",
-		},
+		CardsDir:    filepath.Join(realTempDir(t), "project data, one"),
+		CheckHelper: testCheckHelper(t), CheckTimeout: 3 * time.Minute,
 	})
 	export := func(dir string) error {
 		writeTree(t, dir, map[string]string{
@@ -71,6 +85,7 @@ func TestCheckWithLocalModuleProxy(t *testing.T) {
 			"api/shop_test.go": `package shop
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"example.test/labels"
@@ -79,14 +94,15 @@ import (
 
 func TestPrivateModule(t *testing.T) {
 	dir, err := os.Getwd()
-	if err != nil || dir != "/src/api" && dir != "/src/hybrid/api" {
+	parent := filepath.Base(filepath.Dir(dir))
+	if err != nil || filepath.Base(dir) != "api" || parent != "src" && parent != "hybrid" {
 		t.Fatalf("unexpected test directory %q: %v", dir, err)
 	}
 	if labels.Name != local.Name || os.Getenv("GOPROXY") != "off" {
 		t.Fatal("expected the cached module with downloads disabled")
 	}
-	if _, err := os.Stat("/highbay-goproxy/0"); !os.IsNotExist(err) {
-		t.Fatal("the offline test can see the file proxy")
+	if os.Getenv("GOPRIVATE") != "" {
+		t.Fatal("the test received the developer's private module settings")
 	}
 }
 `,
@@ -95,24 +111,23 @@ func TestPrivateModule(t *testing.T) {
 	}
 	// A failed download must leave the same source checkable by a new
 	// helper once the operator supplies the missing version.
-	exportBaseline := func(dir string) (map[string]checkToolSource, error) { return nil, export(dir) }
+	exportBaseline := func(dir string) (string, error) { return "", export(dir) }
 	first, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolBaseline, exportBaseline)
 	require.NoError(t, err)
 	require.NotNil(t, first.Baseline)
 	require.Equal(t, "setup_failed", first.Baseline.State)
 	require.Contains(t, first.Baseline.Message, version+".zip")
-	require.NotContains(t, first.Baseline.Message, proxy)
 	require.NoError(t, os.Rename(archive.Name(), filepath.Join(versions, version+".zip")))
 	result, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolBaseline, exportBaseline)
 	require.NoError(t, err)
 	require.NotNil(t, result.Baseline)
 	require.Equal(t, "passed", result.Baseline.State, result.Baseline.Message)
 
-	proof, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolOriginalTests, func(dir string) (map[string]checkToolSource, error) {
+	proof, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolOriginalTests, func(dir string) (string, error) {
 		if err := export(filepath.Join(dir, "base")); err != nil {
-			return nil, err
+			return "", err
 		}
-		return nil, export(filepath.Join(dir, "hybrid"))
+		return "", export(filepath.Join(dir, repairHybridModule))
 	})
 	require.NoError(t, err)
 	require.NotNil(t, proof.Repair)

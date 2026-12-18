@@ -21,7 +21,6 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.1
 	go.temporal.io/api v1.64.6
 	go.temporal.io/sdk v1.53.0
-	go.yaml.in/yaml/v3 v3.0.6
 	goa.design/goa-ai v0.92.8
 	goa.design/goa/v3 v3.37.2-0.20261214233037-fa6fb2f7120b
 	goa.design/model v1.16.12-0.20261217003226-68941433c780
@@ -33,7 +32,6 @@ require (
 	golang.org/x/tools v0.54.0
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
-	mvdan.cc/sh/v3 v3.15.0
 )
 
 require (
@@ -107,6 +105,7 @@ require (
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
 	go.opentelemetry.io/otel/metric v1.48.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	goa.design/clue v1.3.1-0.20261109061747-50e17733ab62 // indirect
 	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/image v0.49.0 // indirect

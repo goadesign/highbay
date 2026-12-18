@@ -24,7 +24,7 @@ func (c *ControlPlane) StartLegacyCleanup(
 	defer c.workspaceMu.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.checker == nil || c.checkWorkDir == "" || verifierRuns(c.verifier) == nil || c.serverCtx.Err() != nil {
+	if c.checkHelper == nil || c.checkWorkDir == "" || verifierRuns(c.verifier) == nil || c.serverCtx.Err() != nil {
 		return nil, genhighbay.MakeUnavailable(errors.New("the project needs module checks and Story verification to start cleanup"))
 	}
 	feature, err := c.loadMigrationFeature(p.FeatureChangeID)

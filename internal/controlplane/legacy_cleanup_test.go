@@ -12,7 +12,6 @@ import (
 	"github.com/goadesign/highbay/internal/repoclass"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
-	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -20,10 +19,10 @@ import (
 // TestLegacyCleanupRequiresTheMigrationStory follows a verified landing through
 // the real isolated Git operations and run store. Only the check engines are faked.
 func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
-	installFakeDocker(t)
-	daemon := newFakeDockerDaemon(t)
-	t.Setenv("DOCKER_HOST", daemon.hostURI)
-	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+
+	daemon := newFakeCheckGo(t)
+
+	daemon.setOnRun(func(container *checkGoCommand) (string, string, int) {
 		if container.Args[0] == "test" {
 			return "{\"Action\":\"pass\",\"Package\":\"example.com/migration\"}\n", "", 0
 		}
@@ -59,7 +58,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	}
 	cp := newControlPlane(t, Options{
 		WorkspaceDir: repo, Team: team, Verification: cfg,
-		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 	})
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	service := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "cmd/old"})

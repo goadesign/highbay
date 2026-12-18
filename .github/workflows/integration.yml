@@ -22,7 +22,8 @@ on:
           - cache
           - browser
           - opt-in
-          - docker-check
+          - native-checks
+          - dependency-services
           - journey
           - verifier
           - starter
@@ -296,18 +297,19 @@ jobs:
       - name: Vet the native browser profile
         run: go vet -tags browser ./internal/project </dev/null
 
-  docker-check:
-    name: Full / docker-check (${{ matrix.check.name }})
+  native-checks:
+    name: Full / native checks (${{ matrix.check.name }}, ${{ matrix.os }})
     if: >-
       github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","docker-check"]'), inputs.suite))
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","native","native-checks"]'), inputs.suite))
     strategy:
       fail-fast: false
       matrix:
+        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-24.04","macos-latest"]' || '["ubuntu-24.04"]') }}
         check:
           - name: dependency repair
             packages: ./cmd/highbay ./internal/controlplane
-            tests: '^Test(CheckProjectRepairsDependenciesOnOneServer|CheckWithLocalModuleProxy|RepairChecksSharePreparedTools)$'
+            tests: '^Test(CheckProjectRepairsDependenciesOnOneServer|CheckWithLocalModuleProxy)$'
             test-timeout: 40m
             job-timeout: 50
           - name: three-service Studio
@@ -315,23 +317,31 @@ jobs:
             tests: '^TestStudioThreeServiceJourney$'
             test-timeout: 25m
             job-timeout: 30
-          - name: container lifecycle
-            packages: ./verify/candidate ./verify/suite
-            # Both runners pull their pinned images on the local engine.
-            tests: '^Test(ContainerEngineEndToEnd|LocalEngineContainerLifecycleFacts|ApprovedStartupKeepsRealDependenciesScoped)$'
-            test-timeout: 20m
-            job-timeout: 25
+    uses: ./.github/workflows/integration-go.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      runner: ${{ matrix.os }}
+      packages: ${{ matrix.check.packages }}
+      tests: ${{ matrix.check.tests }}
+      tags: e2e
+      test-timeout: ${{ matrix.check.test-timeout }}
+      job-timeout: ${{ matrix.check.job-timeout }}
+
+  dependency-services:
+    name: Full / approved dependency services
+    if: >-
+      github.event_name == 'push' || github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","dependency-services"]'), inputs.suite))
     uses: ./.github/workflows/integration-go.yml
     with:
       cold: ${{ inputs.cold == true }}
       runner: ubuntu-24.04
-      packages: ${{ matrix.check.packages }}
-      tests: ${{ matrix.check.tests }}
+      packages: ./verify/suite
+      tests: '^TestApprovedStartupKeepsRealDependenciesScoped$'
       tags: e2e,docker
-      test-timeout: ${{ matrix.check.test-timeout }}
-      job-timeout: ${{ matrix.check.job-timeout }}
+      test-timeout: 20m
+      job-timeout: 25
       docker: true
-
 
   browser:
     name: Full / browser (Linux)
@@ -594,10 +604,9 @@ jobs:
       runner: ubuntu-24.04
       packages: ./cmd/highbay
       tests: ${{ matrix.check.tests }}
-      tags: e2e,docker
+      tags: e2e
       test-timeout: 40m
       job-timeout: 50
-      docker: true
       temporal: true
 
   starter:
@@ -659,7 +668,8 @@ jobs:
       - native-small-modules
       - native-incidents
       - native-generated
-      - docker-check
+      - native-checks
+      - dependency-services
       - browser
       - ux-scenarios
       - opt-in

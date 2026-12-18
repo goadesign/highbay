@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -53,11 +54,12 @@ type (
 		ambiguous bool
 	}
 
-	// baselineTestCapture consumes only the original test container's stream.
+	// baselineTestCapture consumes only the original test command's stream.
 	// It tracks retained offsets for tests in packages that have not finished.
 	baselineTestCapture struct {
 		mu            sync.Mutex
 		output        *capWriter
+		source        string
 		line          []byte
 		unframed      bool
 		packages      map[string]map[string]baselineTestOutput
@@ -170,7 +172,8 @@ func (capture *baselineTestCapture) record(line []byte) error {
 			failure := baselineTestFailure{
 				Package: event.Package, Test: event.Test, Offset: output.offset,
 			}
-			if name, found := strings.CutPrefix(output.reported.Path, containerSource+"/"); !output.ambiguous && found && fs.ValidPath(name) && !strings.ContainsRune(name, 0) {
+			name, err := filepath.Rel(capture.source, output.reported.Path)
+			if !output.ambiguous && err == nil && filepath.IsLocal(name) && name != "." && fs.ValidPath(name) && !strings.ContainsRune(name, 0) {
 				failure.Reported = &baselineTestSite{Path: name, Line: output.reported.Line}
 			}
 			if err := capture.keepFailure(failure); err != nil {

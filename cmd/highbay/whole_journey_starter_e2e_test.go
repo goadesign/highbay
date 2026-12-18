@@ -1,4 +1,4 @@
-//go:build e2e && docker
+//go:build e2e
 
 // This journey checks, verifies, and merges a worked starter through the real project server.
 package main
@@ -55,8 +55,8 @@ func TestWholeJourneyThroughTheProjectServer(t *testing.T) {
 	}
 }
 
-// checkWholeJourneySlice implements the price and checks its clean commit
-// through Docker. The resulting assembly is the candidate Highbay verifies.
+// checkWholeJourneySlice implements the price and checks its clean commit.
+// The resulting assembly is the candidate Highbay verifies.
 func (j *wholeJourney) checkWholeJourneySlice(t *testing.T) {
 	replaceOnce(t, filepath.Join(j.builderFolder, journeyServicePath),
 		journeyCookiePrice, journeyCookiePrice+journeySconePrice)

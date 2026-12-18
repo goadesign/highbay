@@ -1,0 +1,109 @@
+// This file runs check commands with the developer's Go toolchain on private
+// operation files. Commands run as the project server's operating-system user.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/goadesign/highbay/internal/procgroup"
+)
+
+// CheckGo is the developer's Go executable and environment selected by the
+// check helper's composition root. Dependency resolution uses the developer's
+// configured module downloads. Test and inventory commands use the same
+// caches without receiving those download settings or credentials.
+type CheckGo struct {
+	// Executable is the absolute path of the selected Go binary.
+	Executable string
+	// Path is the absolute directory list used to find host tools.
+	Path string
+	// Env contains the compiler and Go cache settings.
+	Env []string
+	// ResolveEnv contains only the environment for dependency resolution.
+	ResolveEnv []string
+}
+
+const (
+	// checkGoGrace bounds the time a canceled command gets to flush output.
+	checkGoGrace = time.Second
+	// checkGoStopTimeout bounds the wait for the command's whole process group.
+	checkGoStopTimeout = 5 * time.Second
+)
+
+// runGo executes a command from its selected module in the operation's source.
+func (op *checkOperation) runGo(
+	ctx context.Context, mod, step string, args ...string,
+) (moduleOutcome, bool, error) {
+	dir := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
+	return op.runGoAt(ctx, mod, step, dir, args...)
+}
+
+// runGoAt supervises one Go invocation, keeps its output with the check, and
+// distinguishes a Go verdict from a command that could not run or clean up.
+func (op *checkOperation) runGoAt(
+	ctx context.Context, mod, step, dir string, args ...string,
+) (_ moduleOutcome, _ bool, retErr error) {
+	ctx, span := checkTracer(ctx).Start(ctx, "highbay.check.go", trace.WithAttributes(
+		attribute.String("highbay.check.module", mod),
+		attribute.String("highbay.check.step", step),
+	))
+	defer func() { endCheckSpan(span, retErr) }()
+	if err := ctx.Err(); err != nil {
+		return moduleOutcome{}, false, fmt.Errorf("check was canceled before %s of %s: %w", step, mod, err)
+	}
+	cmd := exec.CommandContext(ctx, op.goTool.Executable, args...)
+	cmd.Dir = dir
+	cmd.Env = op.goEnv(dir, step)
+	output := op.commandOutput
+	if output == nil {
+		output = op.out
+	}
+	cmd.Stdout, cmd.Stderr = output, output
+
+	fmt.Fprintf(op.out, "==> %s %s: go %s\n", step, mod, strings.Join(args, " "))
+	start := op.out.size()
+	runErr, stopErr := procgroup.Run(cmd, syscall.SIGTERM, checkGoGrace, checkGoStopTimeout)
+	end := op.out.size()
+	if stopErr != nil {
+		op.keepScratch = true
+		return moduleOutcome{}, false, errors.Join(runErr, stopErr)
+	}
+	if err := ctx.Err(); err != nil {
+		return moduleOutcome{}, false, fmt.Errorf("check was canceled during %s of %s: %w", step, mod, err)
+	}
+	var exit *exec.ExitError
+	if runErr != nil && !errors.As(runErr, &exit) {
+		return moduleOutcome{}, false, fmt.Errorf("run Go %s for %s: %w", step, mod, runErr)
+	}
+	code := cmd.ProcessState.ExitCode()
+	fmt.Fprintf(op.out, "<== %s %s: exit %d\n", step, mod, code)
+	span.SetAttributes(attribute.Int("highbay.check.exit_code", code))
+	if code != 0 {
+		return moduleOutcome{dir: mod, step: step, exitCode: code, start: start, end: end}, false, nil
+	}
+	return moduleOutcome{}, true, nil
+}
+
+// goEnv is shared by the Go runner and the Studio package loader.
+func (op *checkOperation) goEnv(dir, step string) []string {
+	env := append(slices.Clone(op.goTool.Env),
+		"PATH="+op.goTool.Path, "HOME="+op.path("home"), "TMPDIR="+op.path("tmp"), "PWD="+dir,
+		"GOPROXY=off", "GONOPROXY=none", "GOSUMDB=off", "GOAUTH=off",
+	)
+	switch step {
+	case "download", "resolve", "tidy":
+		env = append(env, op.goTool.ResolveEnv...)
+	}
+	return env
+}

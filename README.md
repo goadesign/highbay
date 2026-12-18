@@ -46,7 +46,7 @@ Or with Node.js 20+: `npx @goadesign/highbay up` · Shell installer: `curl -fsSL
 
 Run `highbay` in an empty folder, an existing Go or Goa repository, or an existing Highbay project. In **Discover**, describe what you want to build or change and attach any files the Architect should read. If Highbay needs to start the Architect, you can choose its coding agent and model here. Select **Start designing** to save the request. Highbay contacts the Architect once any repository checks and reviews are complete. Reopen the request from the workspace to see whether the Architect has read it.
 
-In an existing Go or Goa repository, **Discover** inspects the committed source and reports blockers or notices. **Check baseline tests** runs `GOWORK=off go test ./...` in Docker. **Start designing** saves your request and runs or joins those tests. If Highbay needs to identify the services in an existing Goa design, starting design also lets it run the committed design code on your computer with your file and network access. Review any [service boundary exceptions](docs/HOW_IT_WORKS.md#existing-go-and-goa-repositories) before the Architect starts.
+In an existing Go or Goa repository, **Discover** inspects the committed source and reports blockers or notices. **Check baseline tests** runs `GOWORK=off go test ./...` with your Go toolchain on a copy of the committed source. **Start designing** saves your request and runs or joins those tests. If Highbay needs to identify the services in an existing Goa design, starting design also lets it run the committed design code on your computer with your file and network access. Review any [service boundary exceptions](docs/HOW_IT_WORKS.md#existing-go-and-goa-repositories) before the Architect starts.
 
 On an existing Go or custom-layout Goa module outside the Golden Path, choose **Design my change** to review your request and the repository changes it needs together. Choose **Plan a separate migration first** to review a migration that preserves existing behavior, optionally review isolated legacy cleanup, and start your saved request after the migration merges. When Highbay finds Goa service designs outside its service layout, Discover names an example folder beside those choices. If baseline tests fail, you can fix them yourself or select **Have Highbay fix tests first** to run an isolated repair branch and review the diff, candidate tests, and original-test results before merging the fix onto your branch. If no server or worker entrypoint is detected automatically, choose per request whether to adopt an existing `main` package or add a new Goa service. On a non-Go folder, Highbay explains why the folder cannot be adopted and stops before creating a project record.
 
@@ -253,7 +253,7 @@ In Incidents, the generated service commands set up OpenTelemetry with Clue. The
 Highbay runs on **macOS or Linux** and requires:
 
 - **Go 1.27.3+** and **Git 2.45+** (with `user.name` and `user.email` configured; Highbay commits accepted tests under your Git identity).
-- **Docker** (Docker Desktop or another local Docker engine) for containerized Builder compile and unit-test checks.
+- **Docker** (Docker Desktop or another local Docker engine) only for declared verification service dependencies backed by an approved image. The native Go checks need no Docker.
 - **An MCP-capable coding agent** such as Claude Code, Codex, Cursor, Antigravity, Windsurf, Copilot, or VS Code. See [`highbay setup`](docs/REFERENCE.md#highbay-setup--global).
 - **Redis or Valkey 7+** (`redis-server` or `valkey-server` on `PATH`) only when your design declares Pulse streams or worker pools. Verification starts an isolated local instance per run and stops with `"Pulse checks need redis-server or valkey-server 7 or later"` if neither is installed.
 
@@ -273,7 +273,7 @@ go install github.com/goadesign/highbay/cmd/highbay@latest
 highbay up
 ```
 
-`highbay up` verifies Go, Git, and Docker, installs compatible Herdr Core and Chorus binaries with your consent, and registers Highbay with your detected coding agents. Reload already-open coding agents once to pick up `/highbay`, and rerun `highbay up` after installing a new agent. Optional pinned build/test tools install on demand:
+`highbay up` verifies Go and Git, installs compatible Herdr Core and Chorus binaries with your consent, and registers Highbay with your detected coding agents. Reload already-open coding agents once to pick up `/highbay`, and rerun `highbay up` after installing a new agent. Optional pinned build/test tools install on demand:
 
 - `highbay up -protobuf` installs the pinned `protoc` compiler and Go plugins required by gRPC designs.
 - `highbay up -temporal` installs the pinned Temporal dev server used when verifying systems with Goa-AI product agents (otherwise `temporal` on `PATH` is used).
@@ -319,7 +319,7 @@ To try generation and end-to-end verification on the reference platform in this 
 
 ## Runtime and review boundaries
 
-- **Local permissions.** Agents and candidate binaries run as ordinary processes with your file and network access. Agent roles control access to Highbay operations. Builder compile and unit-test checks run in a local Docker container. See [`check_project`](docs/REFERENCE.md#check_project).
+- **Local permissions.** Agents and candidate binaries run as ordinary processes with your file and network access. Agent roles control access to Highbay operations. Builder compile and unit-test checks run natively with your Go toolchain on a disposable copy, with the same file and network access. See [`check_project`](docs/REFERENCE.md#check_project).
 - **Scenario review.** Highbay checks that each finished flow has an acceptance scenario and that the suite passes against the running services. Review what each scenario asserts in **Validate** before you approve.
 - **Go services.** Highbay generates backends from Goa designs. Clients in other languages call the generated APIs over HTTP, gRPC, or MCP.
 - **Release.** Approval merges the verified commits into your local Git branch. Use your CI/CD pipeline to release and deploy the result.

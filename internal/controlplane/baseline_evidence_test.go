@@ -19,15 +19,16 @@ func TestBaselineTestEvidenceAnchorsTheOriginalLog(t *testing.T) {
 	dir := t.TempDir()
 	output, err := newCapWriter(filepath.Join(dir, outputFile))
 	require.NoError(t, err)
-	capture := baselineTestCapture{output: output}
+	const source = "/operation/src"
+	capture := baselineTestCapture{output: output, source: source}
 	const stream = `{"Action":"start","Package":"example.com/a"}
 {"Action":"start","Package":"example.com/b"}
 {"Action":"output","Package":"example.com/a","Test":"TestPass","Output":"a passing test's diagnostic\n"}
 {"Action":"pass","Package":"example.com/a","Test":"TestPass"}
-{"Action":"output","Package":"example.com/a","Test":"TestRun/one","Output":"    /src/a/run_test.go:8: first failure\n","OutputType":"error"}
-{"Action":"output","Package":"example.com/b","Test":"TestRun/one","Output":"    /src/b/run_test.go:4: second failure\n","OutputType":"error"}
-{"Action":"output","Package":"example.com/a","Test":"TestRun/one","Output":"    /src/a/run_test.go:9: another failure\n","OutputType":"error"}
-{"Action":"output","Package":"example.com/b","Test":"TestRun/one","Output":"    /src/a/run_test.go:9: ordinary log\n"}
+{"Action":"output","Package":"example.com/a","Test":"TestRun/one","Output":"    ` + source + `/a/run_test.go:8: first failure\n","OutputType":"error"}
+{"Action":"output","Package":"example.com/b","Test":"TestRun/one","Output":"    ` + source + `/b/run_test.go:4: second failure\n","OutputType":"error"}
+{"Action":"output","Package":"example.com/a","Test":"TestRun/one","Output":"    ` + source + `/a/run_test.go:9: another failure\n","OutputType":"error"}
+{"Action":"output","Package":"example.com/b","Test":"TestRun/one","Output":"    ` + source + `/a/run_test.go:9: ordinary log\n"}
 {"Action":"fail","Package":"example.com/b","Test":"TestRun/one"}
 {"Action":"fail","Package":"example.com/a","Test":"TestRun/one"}
 {"Action":"fail","Package":"example.com/b"}
@@ -48,9 +49,9 @@ plain fallback diagnostic
 	log, err := os.ReadFile(filepath.Join(dir, outputFile))
 	require.NoError(t, err)
 	const passingOutput = "a passing test's diagnostic\n"
-	const firstFailure = "    /src/a/run_test.go:8: first failure\n"
-	assert.Equal(t, passingOutput+firstFailure+"    /src/b/run_test.go:4: second failure\n"+
-		"    /src/a/run_test.go:9: another failure\n    /src/a/run_test.go:9: ordinary log\n"+
+	const firstFailure = "    " + source + "/a/run_test.go:8: first failure\n"
+	assert.Equal(t, passingOutput+firstFailure+"    "+source+"/b/run_test.go:4: second failure\n"+
+		"    "+source+"/a/run_test.go:9: another failure\n    "+source+"/a/run_test.go:9: ordinary log\n"+
 		"cannot compile\nplain fallback diagnostic\n"+
 		`{"Action":"fail","Package":"example.com/a","Test":"TestIncomplete"`, string(log))
 	record, err := readBaselineTestFailures(dir)

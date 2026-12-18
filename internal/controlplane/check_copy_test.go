@@ -105,7 +105,7 @@ func TestCopyGrantCopiesLiveTree(t *testing.T) {
 		".highbay-gen-123/gen.go":     "package gen\n",
 		"reports/public-fixture.json": "{}\n",
 	})
-	require.NoError(t, os.Symlink("/etc/hosts", filepath.Join(grant, "hosts-link")))
+	require.NoError(t, os.Symlink("testdata/fixture.json", filepath.Join(grant, "fixture-link")))
 	dst := realTempDir(t)
 
 	got, err := copyGrantPath(t, context.Background(), grant, grant, dst)
@@ -113,13 +113,13 @@ func TestCopyGrantCopiesLiveTree(t *testing.T) {
 
 	assert.Equal(t, []string{".", "eval"}, got.modules)
 	assert.Equal(t, []string{
-		".gitignore", "_tools/go.mod", "bin/ignored.out", "eval/acceptance/a_test.go", "eval/go.mod",
-		"go.mod", "go.sum", "go.work", "go.work.sum", "hosts-link", "main_test.go", "reports/public-fixture.json",
+		".gitignore", "_tools/go.mod", "bin/ignored.out", "eval/acceptance/a_test.go", "eval/go.mod", "fixture-link",
+		"go.mod", "go.sum", "go.work", "go.work.sum", "main_test.go", "reports/public-fixture.json",
 		"testdata/fixture.json", "testdata/mod/go.mod",
 	}, copiedFiles(t, dst))
-	link, err := os.Readlink(filepath.Join(dst, "hosts-link"))
+	link, err := os.Readlink(filepath.Join(dst, "fixture-link"))
 	require.NoError(t, err)
-	assert.Equal(t, "/etc/hosts", link, "symlinks keep their raw target")
+	assert.Equal(t, "testdata/fixture.json", link, "symlinks keep their raw target")
 	assert.Equal(t, "sum\n", string(got.manifests["go.sum"]))
 	assert.NotContains(t, got.manifests, "go.work")
 	assert.NotContains(t, got.manifests, "go.work.sum")
@@ -147,7 +147,7 @@ func TestCopyEntryReportsVanishedEntry(t *testing.T) {
 	fd, err := syscall.Open(grant, openDirFlags, 0)
 	require.NoError(t, err)
 	defer syscall.Close(fd)
-	c := &grantCopier{ctx: context.Background(), workspaceRel: ".", out: grantCopy{manifests: map[string][]byte{}}}
+	c := &grantCopier{ctx: context.Background(), workspaceRel: ".", manifests: map[string][]byte{}}
 	err = c.copyEntry(fd, "gone.txt", "gone.txt", realTempDir(t))
 	var changed *errSourceChanged
 	require.True(t, errors.As(err, &changed))
@@ -266,7 +266,7 @@ func TestCopyEntryDecidesProtectedAliasWhenItOpensTheEntry(t *testing.T) {
 	writeTree(t, grant, map[string]string{".HIGHBAY/runs/work/suite/main.go": "package main\n"})
 
 	dst := realTempDir(t)
-	c := &grantCopier{ctx: context.Background(), workspaceRel: ".", out: grantCopy{manifests: map[string][]byte{}}}
+	c := &grantCopier{ctx: context.Background(), workspaceRel: ".", manifests: map[string][]byte{}}
 	require.NoError(t, c.copyEntry(fd, ".HIGHBAY", ".HIGHBAY", dst))
 	assert.Empty(t, copiedFiles(t, dst))
 }
@@ -297,7 +297,7 @@ func TestCopyGrantRefusesAReplacedNestedWorkspace(t *testing.T) {
 func TestCopyGrantTreatsSymlinkedGoModAsAModule(t *testing.T) {
 	t.Parallel()
 	// A directory with a go.mod symlink gets its own go commands; the link is
-	// copied raw, and Go in the container resolves it and decides which
+	// copied raw, and Go resolves it and decides which
 	// module owns the directory's packages.
 	grant := realTempDir(t)
 	writeTree(t, grant, map[string]string{
@@ -312,7 +312,7 @@ func TestCopyGrantTreatsSymlinkedGoModAsAModule(t *testing.T) {
 
 	got, err := copyGrantPath(t, context.Background(), grant, grant, dst)
 	require.NoError(t, err)
-	assert.Equal(t, []string{".", "eval", "other"}, got.modules, "every copied go.mod entry is scheduled; Go in the container resolves the link")
+	assert.Equal(t, []string{".", "eval", "other"}, got.modules, "every copied go.mod entry is scheduled; Go resolves the link")
 	link, err := os.Readlink(filepath.Join(dst, "eval", "go.mod"))
 	require.NoError(t, err)
 	assert.Equal(t, "../manifests/eval.mod", link, "the link is copied raw")

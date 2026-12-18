@@ -1136,14 +1136,14 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("check_project", func() {
-		Description("Check the builder’s assigned working copy in a per-operation copy using Go modules with GOWORK=off and a Linux container with no network. A Studio slice runs tests under services/<service_key>/ and validates service imports. Highbay records a passing check of the clean slice commit at the current build base, assigns any next queued slice, and assembles highbay/build-<n> when all slices are checked. The returned result includes passed and a bounded message. Read the full output with read_check_output.")
+		Description("Check the Builder’s assigned source with the developer’s Go toolchain and GOWORK=off in private operation files. A Studio slice runs tests under services/<service_key>/ and validates service imports. Highbay records a passing check of the clean slice commit at the current build base, assigns any next queued slice, and assembles highbay/build-<n> when all slices are checked. The returned result includes passed and a bounded message. Read the full output with read_check_output.")
 		Result(CheckProjectResult)
 		builderCopyRefusals()
 		Error("conflict", ErrorResult, "All Studio service slices assigned to this Builder slot are already verified at the current base_generation; wait for sibling slices and tests to finish before calling verify_change.")
 		Error("unprocessable", ErrorResult, "The working folder contains no Go module.")
 		Error("not_implemented", ErrorResult, "This control plane has no check runner configured.")
-		Error("unavailable", ErrorResult, "No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.")
-		Tool("check_project", "Run Go tests in a Linux container. Highbay owns the check and keeps running it even if a short wait returns state running; when state is running, call check_project again to wait for the same check's result. Commit your changes under services/<service_key>/ on the branch in your assignment before checking a Studio slice for assembly. A passing check of that commit records the slice. Read more output with read_check_output(op_id). If the check reports missing Go requirements or checksums, call update_dependencies before checking again.")
+		Error("unavailable", ErrorResult, "The Go toolchain is unavailable or the project server is stopping.")
+		Tool("check_project", "Run the assigned module's tests with the project's local Go toolchain. If the result says running, call check_project again to wait for this check. The completed result includes the verdict and an operation ID for reading the output. Commit your changes under services/<service_key>/ on the branch in your assignment before checking a Studio slice for assembly. A passing check of that commit records the slice. Read more output with read_check_output(op_id). If the check reports missing Go requirements or checksums, call update_dependencies before checking again.")
 		HTTP(func() {
 			POST("/workspace/check")
 			Response(StatusOK)
@@ -1156,13 +1156,13 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("update_dependencies", func() {
-		Description("Resolve Go dependencies in a protected copy using GOWORK=off in a Linux container. Highbay validates changes to a Studio service slice’s root go.mod and go.sum against the agreed design, records them in the build base, and advances a clean working copy. Other assigned modules use go mod tidy and write changed module manifests back. When the test writer owns eval/, the Builder’s operation skips it.")
+		Description("Resolve Go dependencies in private operation files with the developer’s Go toolchain and GOWORK=off. Highbay validates changes to a Studio service slice’s root go.mod and go.sum against the agreed design, records them in the build base, and advances a clean working copy. Other assigned modules use go mod tidy and write changed module manifests back. When the test writer owns eval/, the Builder’s operation skips it.")
 		Result(UpdateDependenciesResult)
 		builderCopyRefusals()
 		Error("conflict", ErrorResult, "All Studio service slices assigned to this Builder slot are already verified, or the open build or shared Studio base changed while resolving dependencies; read the current assignment before retrying.")
 		Error("unprocessable", ErrorResult, "The working folder contains no Go module.")
 		Error("not_implemented", ErrorResult, "This control plane has no check runner configured.")
-		Error("unavailable", ErrorResult, "No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.")
+		Error("unavailable", ErrorResult, "The Go toolchain is unavailable or the project server is stopping.")
 		Tool("update_dependencies", "Resolve missing Go requirements or checksums that check_project reported. Read your current assignment first. For a Studio slice the result tells you whether Highbay advanced your working copy to the new build base. Commit your service changes before checking the slice for assembly.")
 		HTTP(func() {
 			POST("/workspace/dependencies")

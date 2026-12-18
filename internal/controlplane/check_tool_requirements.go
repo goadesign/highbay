@@ -22,14 +22,12 @@ type checkToolRequirement struct {
 	line    int
 }
 
-// checkToolHint screens copied files for relevant tool or setup spellings.
+// checkToolHint screens test files for an explicit command lookup.
 // It keeps only enough bytes to match a word split across two writes.
 type checkToolHint struct {
-	found   bool
-	command bool
-	setup   bool
-	tail    [len(checkToolLookupName) - 1]byte
-	size    int
+	found bool
+	tail  [len(checkToolLookupName) - 1]byte
+	size  int
 }
 
 // checkToolLookupName is the os/exec selector the syntax check recognizes.
@@ -93,7 +91,7 @@ func checkToolTestName(name string) bool {
 
 // Write observes one chunk of copied source without keeping its contents.
 func (hint *checkToolHint) Write(chunk []byte) (int, error) {
-	if hint.found && hint.command && hint.setup || len(chunk) == 0 {
+	if hint.found || len(chunk) == 0 {
 		return len(chunk), nil
 	}
 	var boundary [2 * len(hint.tail)]byte
@@ -101,9 +99,6 @@ func (hint *checkToolHint) Write(chunk []byte) (int, error) {
 	n += copy(boundary[n:], chunk[:min(len(chunk), len(hint.tail))])
 	hint.found = hint.found || bytes.Contains(chunk, []byte(checkToolLookupName)) ||
 		bytes.Contains(boundary[:n], []byte(checkToolLookupName))
-	hint.command = hint.command || bytes.Contains(chunk, []byte("Command")) ||
-		bytes.Contains(boundary[:n], []byte("Command"))
-	hint.setup = hint.setup || bytes.Contains(chunk, []byte("apt")) || bytes.Contains(boundary[:n], []byte("apt"))
 	if len(chunk) >= len(hint.tail) {
 		hint.size = copy(hint.tail[:], chunk[len(chunk)-len(hint.tail):])
 	} else {
@@ -197,8 +192,8 @@ func checkToolLookup(stmt *ast.AssignStmt, execPkg string) (string, *ast.Object)
 	return command, lookupError.Obj
 }
 
-// checkCommandName accepts executable names for an archive lookup. Paths and
-// leading punctuation cannot name tools to add to the check environment.
+// checkCommandName accepts executable names for lookup on the host tool
+// path. An explicit file path is left to the test to handle.
 func checkCommandName(name string) bool {
 	return len(name) > 0 && !strings.ContainsRune("-.+_", rune(name[0])) &&
 		strings.IndexFunc(name, checkCommandDelimiter) < 0
@@ -212,7 +207,7 @@ func checkCommandDelimiter(r rune) bool {
 
 // missingCheckToolFails recognizes immediate failure on the lookup's result
 // through testing.T or require.NoError. A skip or expected error cannot
-// turn a lookup into an installation request.
+// establish a required command.
 func missingCheckToolFails(stmt ast.Stmt, test, lookupError *ast.Object, requirePkg string) bool {
 	switch next := stmt.(type) {
 	case *ast.ExprStmt:
