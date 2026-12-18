@@ -36,6 +36,9 @@ export interface RepairCheckSummary {
   detail: string;
 }
 
+// RepairCheckKind identifies which test evidence the card presents.
+export type RepairCheckKind = "candidate" | "original" | "shared";
+
 export interface PartitionedRepairFiles {
   tests: RepairFileChange[];
   manifests: RepairFileChange[];
@@ -117,6 +120,13 @@ export function originalProofDiverged(proof: RepairCheck | undefined): boolean {
   return proof !== undefined && (proof.state === "failed" || proof.state === "build_failed");
 }
 
+// sharedOriginalTestProof identifies original coverage from the candidate's
+// own execution. Historic and distinct runs have separate output IDs.
+export function sharedOriginalTestProof(candidate: RepairCandidate | undefined): RepairCheck | undefined {
+  const proof = candidate?.original_test_proof;
+  return proof !== undefined && proof.op_id === candidate?.candidate_check.op_id ? proof : undefined;
+}
+
 // requiresDeliberateRepairConfirmation reports whether the owner must explicitly
 // acknowledge changed tests/fixtures or diverging original tests before approving.
 export function requiresDeliberateRepairConfirmation(candidate: RepairCandidate): boolean {
@@ -180,7 +190,7 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
         detail: repair.candidate?.original_test_proof?.state === "running"
           ? `Tests in the fix passed on commit ${candidateShort ?? "latest"}. Highbay is now running the original tests and fixtures against the fix.`
           : dependencyUpdate
-            ? `Highbay checks the design and generated files before running the tests on commit ${candidateShort ?? "latest"}.`
+            ? `Highbay evaluates the committed design before running tests on commit ${candidateShort ?? "latest"}.`
             : `Running the tests in the fix on isolated commit ${candidateShort ?? "latest"} and saving the full diff.`,
       };
     case "ready_for_approval":
@@ -188,7 +198,7 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
         return {
           badgeVariant: "success",
           badgeLabel: "Ready to review",
-          detail: `Review the candidate diff and ${dependencyUpdate ? "its design and test results" : "both test results"} before merging commit ${candidateShort ?? ""} onto ${repair.target_branch}.`,
+          detail: `Review the candidate diff and ${dependencyUpdate ? "design and test results" : "test results"} before merging commit ${candidateShort ?? ""} onto ${repair.target_branch}.`,
         };
       }
       return {
@@ -235,17 +245,16 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
   }
 }
 
-// repairCheckSummary explains either the candidate's own test run or the
-// starting commit's unmodified tests run against the candidate production code.
+// repairCheckSummary describes the evidence and any missing original coverage.
 export function repairCheckSummary(
   check: RepairCheck,
-  kind: "candidate" | "original",
+  kind: RepairCheckKind,
   commit: string,
 ): RepairCheckSummary {
   const checked = shortCommit(commit);
-  const subject = kind === "candidate"
-    ? `Tests on commit ${checked}`
-    : `The original tests from commit ${checked}`;
+  const subject = kind === "original"
+    ? `The original tests from commit ${checked}`
+    : `Tests on commit ${checked}`;
   switch (check.state) {
     case "running":
       return {
@@ -257,9 +266,8 @@ export function repairCheckSummary(
       return {
         badgeVariant: "success",
         badgeLabel: "Passed",
-        detail: kind === "candidate"
-          ? `${subject} passed.`
-          : `${subject} passed against the fix.`,
+        detail: kind === "shared" ? "One run passed using the original tests and fixtures."
+          : kind === "original" ? `${subject} passed against the fix.` : `${subject} passed.`,
       };
     case "failed":
     case "build_failed":
@@ -273,8 +281,10 @@ export function repairCheckSummary(
     case "setup_failed":
       return {
         badgeVariant: "destructive",
-        badgeLabel: kind === "original" ? "Incomplete proof" : "Setup failed",
-        detail: check.message ?? `${subject} could not run because the check could not be set up.`,
+        badgeLabel: kind === "candidate" ? "Setup failed" : "Incomplete proof",
+        detail: kind === "shared"
+          ? `The candidate tests passed. ${check.message ?? "Highbay could not verify coverage of the original test packages."}`
+          : check.message ?? `${subject} could not run because the check could not be set up.`,
       };
     case "interrupted":
       return {
