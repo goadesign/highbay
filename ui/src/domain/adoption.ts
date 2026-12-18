@@ -117,6 +117,14 @@ export function needsAdoptionStrategy(adoption: WorkspaceAdoption | undefined): 
   return adoption.repository.class === "go" || adoption.repository.class === "goa_off_path";
 }
 
+// firstRequestStrategyRepository returns the inspected repository when the
+// composer can offer its choice between joint and separate adoption.
+export function firstRequestStrategyRepository(adoption: WorkspaceAdoption | undefined): RepositoryInspection | undefined {
+  if (adoption === undefined || adoptionBlocksStart(adoption) ||
+    !canStartRepositoryBrief(adoption) || !needsAdoptionStrategy(adoption)) return undefined;
+  return adoption.repository;
+}
+
 // resolveStrategySelection returns the explicit strategy sent to the server,
 // defaulting to adopt_with_request when no choice has been saved yet.
 export function resolveStrategySelection(choice: AdoptionStrategy | undefined): AdoptionStrategy {
@@ -297,20 +305,20 @@ function baselineNotReadyDetail(adoption: WorkspaceAdoption): string {
 
 // baselineSummary explains the latest baseline check, keeping earlier-commit
 // evidence distinct from the current commit and setup failures distinct from test failures.
-export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = false): BaselineSummary {
+// An available check with no previous result needs only its action.
+export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = false): BaselineSummary | undefined {
   const { repository, baseline } = adoption;
   const currentCommit = repository.commit;
   const currentShort = shortCommit(currentCommit);
   if (baseline === undefined) {
+    if (currentShort !== undefined && adoption.next_action === "run_baseline") return undefined;
     return {
       badgeVariant: "outline",
       badgeLabel: "Not checked",
       heading: "Baseline tests",
       detail: currentShort === undefined
         ? "Create an initial Git commit before running baseline tests."
-        : adoption.next_action === "run_baseline"
-          ? "Highbay runs your existing tests when you start designing, or you can check them now."
-          : baselineNotReadyDetail(adoption),
+        : baselineNotReadyDetail(adoption),
       stale: false,
     };
   }
@@ -343,8 +351,8 @@ export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = fals
         badgeLabel: "Running",
         heading: "Baseline tests",
         detail: requestSaved
-          ? `Running existing tests on commit ${checkedShort}.`
-          : `Running existing tests on commit ${checkedShort}. You can write and save your request while checks finish.`,
+          ? `Checking commit ${checkedShort} for existing test failures.`
+          : `Checking commit ${checkedShort} for existing test failures. You can write and save your request while checks finish.`,
         stale: false,
       };
     case "passed":

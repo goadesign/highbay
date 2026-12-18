@@ -91,9 +91,10 @@ observed repository class, module path, commit, and any readiness findings:
   on the same branch. Review the diff, design check, and test results before
   choosing **Approve and merge**.
 - **Check baseline tests** runs `GOWORK=off go test ./...` with your installed
-  Go toolchain on a copy of the selected commit. You can run this check before
-  writing a request. If a required command is missing, Highbay reports which
-  command to install. [Commands required by Go tests](REFERENCE.md#test-commands)
+  Go toolchain on a copy of the selected commit to find test failures before
+  you change the repository. You can run this check before writing a request.
+  If a required command is missing, Highbay reports which command to install.
+  [Commands required by Go tests](REFERENCE.md#test-commands)
 - **Start designing** saves your request, files, and selected commit first.
   You can reopen the request while Highbay checks the commit's Goa
   dependencies and runs or joins its baseline tests. If Highbay cannot
@@ -116,9 +117,11 @@ observed repository class, module path, commit, and any readiness findings:
 - **Adoption approach (`Design my change` vs. `Plan a separate migration first`):** For an
   existing Go module or custom-layout Goa repository outside the Golden Path,
   Discover lets you either adopt the module while designing your request or
-  choose **Plan a separate migration first** (**Start migration**). If Highbay finds Goa service
-  definitions outside the service layout, Discover names an example folder
-  beside this choice. If you migrate separately,
+  choose **Plan a separate migration first** (**Start migration**). Beside the
+  choice, Discover explains what Highbay found in the selected module. It may
+  name a service design folder outside the layout, show which expected design
+  locations Highbay did not find, or report that it did not find a Goa v3
+  design. If you migrate separately,
   Highbay holds your feature request safely queued while the Architect frames a
   separate migration preserving existing behavior on the Golden Path
   (if a baseline test repair lands a newer passing commit on that branch before

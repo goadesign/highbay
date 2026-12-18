@@ -27,6 +27,7 @@ import type { DesignNoteDraft } from "./workspace-route";
 
 export interface AdoptionCardsOptions {
   hideServiceNotice?: boolean;
+  strategyChoiceShown?: boolean;
   requestSaved?: boolean;
   hasUnsavedRequest?: boolean;
   inFeatureBrief?: boolean;
@@ -224,6 +225,7 @@ export function WorkspaceAdoptionCards({
           repairError={adoption.state.repair.error}
           primaryBaselineAction={primaryBaselineAction}
           hideServiceNotice={options?.hideServiceNotice}
+          strategyChoiceShown={options?.strategyChoiceShown}
           requestSaved={options?.requestSaved}
           hasUnsavedRequest={options?.hasUnsavedRequest}
           serviceCheckAction={homeServiceAction}
@@ -311,10 +313,10 @@ export function WorkspaceBriefStage({
   // Retrying the check cannot change an already accepted service or start a second migration.
   const savedScope = serviceStep !== undefined &&
     (brief.delivery?.commit === currentCommit || migrationForBrief !== undefined) ? brief.delivery : undefined;
-  const showSavedStrategy = savedScope === undefined && !postMigrationReady && !migrationRestart && brief.action === "start" &&
-    needsAdoptionStrategy(workspaceAdoption);
+  const strategyRepository = savedScope === undefined && !postMigrationReady && !migrationRestart && brief.action === "start" &&
+    needsAdoptionStrategy(workspaceAdoption) ? workspaceAdoption?.repository : undefined;
   const chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy;
-  const resolvedSavedStrategy = showSavedStrategy ? resolveStrategySelection(chosenSavedStrategy)
+  const resolvedSavedStrategy = strategyRepository !== undefined ? resolveStrategySelection(chosenSavedStrategy)
     : migrationForBrief === undefined ? savedScope?.strategy : undefined;
   const showSavedService = savedScope === undefined && !postMigrationReady && brief.action === "start" && workspaceAdoption !== undefined &&
     needsServiceChoice(workspaceAdoption);
@@ -347,6 +349,7 @@ export function WorkspaceBriefStage({
           hideServiceNotice: showSavedService || (brief.delivery?.service !== undefined &&
             (workspaceAdoption?.repository.commit === undefined ||
               brief.delivery.commit === workspaceAdoption.repository.commit)),
+          strategyChoiceShown: strategyRepository !== undefined,
           requestSaved: true,
           inFeatureBrief: true,
           placement: canStartSaved ? "below" : "above",
@@ -382,15 +385,15 @@ export function WorkspaceBriefStage({
           onOpenOutput={adoption.openOutput}
           onChoose={(strategy) => onStartSavedBrief(changeID, review.baseline.commit, resolvedSavedService, strategy)} />
       )}
-      savedStrategySelector={showSavedStrategy ? (
+      savedStrategySelector={strategyRepository === undefined ? undefined : (
         <StrategyChoiceSection
-          outsideServiceDesignPackages={workspaceAdoption?.repository.outside_service_design_packages}
+          repository={strategyRepository}
           value={chosenSavedStrategy}
           disabled={disabled || startingSavedBrief}
           embedded
           onChange={(strategy) => onChangeSavedStrategy(changeID, strategy)}
         />
-      ) : undefined}
+      )}
       savedServiceSelector={showSavedService && workspaceAdoption !== undefined ? (
         <ServiceChoiceSection
           mainPackages={workspaceAdoption.repository.main_packages}

@@ -5,8 +5,8 @@ import { Badge, Button, DetailPane, PillSwitch, Select, WorkspaceLink } from "..
 import { formatBytes } from "../../domain/attachments";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type {
-  BaselineTestFailure, DependencyFloorBlock, OutsideServiceDesignPackages, RepositoryFinding,
-  RepositoryFindingFileSummary, WorkspaceAdoption, WorkspaceChange,
+  BaselineTestFailure, DependencyFloorBlock, RepositoryFinding,
+  RepositoryFindingFileSummary, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
   adoptionReadinessBadge, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
@@ -39,6 +39,7 @@ interface AdoptionPanelProps {
   repairError?: string | null;
   primaryBaselineAction?: boolean;
   hideServiceNotice?: boolean;
+  strategyChoiceShown?: boolean;
   requestSaved?: boolean;
   hasUnsavedRequest?: boolean;
   serviceCheckAction?: ServiceCheckActionState;
@@ -105,6 +106,7 @@ export function AdoptionPanel({
   repairError = null,
   primaryBaselineAction = false,
   hideServiceNotice = false,
+  strategyChoiceShown = false,
   requestSaved = false,
   hasUnsavedRequest = false,
   serviceCheckAction,
@@ -142,10 +144,10 @@ export function AdoptionPanel({
   const commitShort = shortCommit(currentCommit);
   const showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== undefined;
   const servicePending = hasServiceCheck(adoption);
-  const findings = hideServiceNotice
-    ? repository.findings.filter((finding) => finding.code !== "no_serving_entrypoint")
-    : repository.findings;
-  const summary = showBaseline ? baselineSummary(adoption, requestSaved) : null;
+  const findings = repository.findings.filter(({ code }) =>
+    !(hideServiceNotice && code === "no_serving_entrypoint") &&
+    !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design")));
+  const summary = showBaseline ? baselineSummary(adoption, requestSaved) : undefined;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"
@@ -260,13 +262,17 @@ export function AdoptionPanel({
         </div>
       ) : null}
 
-      {showBaseline && summary !== null ? (
+      {showBaseline ? (
         <div className="adoption-baseline">
-          <div className="adoption-baseline-head">
-            <strong>{summary.heading}</strong>
-            <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
-          </div>
-          <p className="adoption-baseline-copy">{summary.detail}</p>
+          {summary === undefined ? null : (
+            <>
+              <div className="adoption-baseline-head">
+                <strong>{summary.heading}</strong>
+                <Badge variant={summary.badgeVariant}>{summary.badgeLabel}</Badge>
+              </div>
+              <p className="adoption-baseline-copy">{summary.detail}</p>
+            </>
+          )}
           {baselineError === null ? null : <p className="workspace-error" role="alert">{baselineError}</p>}
           {canStartRepair && repairError !== null ? <p className="workspace-error" role="alert">{repairError}</p> : null}
           <div className="adoption-actions">
@@ -593,7 +599,7 @@ export function ServiceChoiceSection({
 }
 
 interface StrategyChoiceSectionProps {
-  outsideServiceDesignPackages: OutsideServiceDesignPackages | undefined;
+  repository: RepositoryInspection;
   value: AdoptionStrategy | undefined;
   disabled: boolean;
   embedded?: boolean;
@@ -603,16 +609,22 @@ interface StrategyChoiceSectionProps {
 // StrategyChoiceSection shows observed layout differences beside the choice
 // to design the request now or review a separate migration first.
 export function StrategyChoiceSection({
-  outsideServiceDesignPackages, value, disabled, embedded = false, onChange,
+  repository, value, disabled, embedded = false, onChange,
 }: StrategyChoiceSectionProps) {
   const choiceID = useId();
   const selected = resolveStrategySelection(value);
+  const outsideServiceDesignPackages = repository.outside_service_design_packages;
+  const missingProjectDesign = repository.findings.some(({ code }) => code === "missing_goa_project_design");
+  const missingServiceDesign = repository.findings.some(({ code }) => code === "missing_goa_service_design");
+  const hasReason = outsideServiceDesignPackages !== undefined || repository.class === "go" ||
+    missingProjectDesign || missingServiceDesign;
   return (
-    <div className="adoption-service" data-embedded={embedded || undefined} role="group" aria-labelledby={choiceID}>
+    <div className="adoption-service" data-embedded={embedded || undefined} role="group" aria-labelledby={choiceID}
+      aria-describedby={hasReason ? `${choiceID}-layout` : undefined}>
       <div className="adoption-service-head">
         <strong id={choiceID}>Where should Highbay start?</strong>
-        {outsideServiceDesignPackages === undefined ? null : (
-          <p>
+        {outsideServiceDesignPackages !== undefined ? (
+          <p id={`${choiceID}-layout`}>
             {outsideServiceDesignPackages.count === 1
               ? "Your Goa service design is in "
               : `Highbay found Goa service designs in ${outsideServiceDesignPackages.count} folders outside the service layout, including `}
@@ -621,7 +633,18 @@ export function StrategyChoiceSection({
               : <code>{outsideServiceDesignPackages.example_dir}/</code>}.
             {" "}Highbay looks for each service design in <code>services/&lt;service&gt;/design/</code>.
           </p>
-        )}
+        ) : repository.class === "go" ? (
+          <p id={`${choiceID}-layout`}>
+            This module has no Goa v3 design. Adoption adds one so Highbay can generate the service’s API code.
+          </p>
+        ) : hasReason ? (
+          <p id={`${choiceID}-layout`}>
+            This module is missing {missingProjectDesign ? <>a project design in <code>design/</code></> : null}
+            {missingProjectDesign && missingServiceDesign ? " and " : null}
+            {missingServiceDesign ? <>a service design in <code>services/&lt;service&gt;/design/</code></> : null}.
+            {" "}Highbay uses Goa designs to generate API code.
+          </p>
+        ) : null}
       </div>
       <div className="adoption-strategy-options">
         <Button variant="secondary" aria-pressed={selected === "adopt_with_request"} disabled={disabled}

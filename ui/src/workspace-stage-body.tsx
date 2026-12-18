@@ -29,8 +29,8 @@ import {
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
-  adoptionLeadsProjectHome, canStartRepositoryBrief, isUnsupportedRepository, repositoryBlockers,
-  needsServiceChoice, type AdoptionService, type AdoptionStrategy,
+  adoptionLeadsProjectHome, canStartRepositoryBrief, firstRequestStrategyRepository,
+  isUnsupportedRepository, needsServiceChoice, repositoryBlockers, type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
 import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
@@ -262,6 +262,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const heldHasCurrentService = heldFeatureBrief?.delivery?.service !== undefined &&
       (workspaceAdoption?.repository.commit === undefined ||
         heldFeatureBrief.delivery.commit === workspaceAdoption.repository.commit);
+    const showComposer = !isUnsupportedRepository(workspaceAdoption) &&
+      repositoryBlockers(workspaceAdoption).length === 0 && workspaceMigration === undefined;
     return (
       <ProjectHome
         mergeNotice={mergeNotice}
@@ -269,12 +271,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         adoptionFirst={adoptionLeadsHome}
         adoptionPanel={renderAdoptionPanel({
           hideServiceNotice: homeShowsServiceChoice || heldHasCurrentService,
+          strategyChoiceShown: showComposer && firstRequestStrategyRepository(workspaceAdoption) !== undefined,
           requestSaved: workspaceMigration !== undefined,
           hasUnsavedRequest,
           placement: adoptionLeadsHome ? "above" : "below",
         })}
-        composer={isUnsupportedRepository(workspaceAdoption) || repositoryBlockers(workspaceAdoption).length > 0 ||
-          workspaceMigration !== undefined ? null : composer}
+        composer={showComposer ? composer : null}
         onNavigate={onNavigate}
         build={build}
         setAside={setAside}

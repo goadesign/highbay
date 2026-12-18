@@ -7,8 +7,8 @@ import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { Button, LaunchChoicesBox } from "./ui";
 import {
-  adoptionBlocksStart, canStartRepositoryBrief, currentServiceImports, designStartNotice, hasServiceCheck, needsAdoptionStrategy,
-  needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
+  adoptionBlocksStart, canStartRepositoryBrief, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
+  hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
   shortCommit, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
 } from "./domain/adoption";
 import { agentIsRunning, displayedAgentChoice, installedClient, modelForSave, type AgentChoices, type AgentModels } from "./domain/launch-choices";
@@ -267,10 +267,10 @@ export function createBriefController(host: BriefControllerHost) {
     const reviewPermissions = !state.draft.attempted && state.draft.skipPermissions === false;
     const review = !state.draft.attempted && adoption?.next_action === "review_service_imports"
       ? currentServiceImports(adoption) : undefined;
-    const showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption);
+    const strategyRepository = firstRequestStrategyRepository(adoption);
     const showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption);
     const saveOnly = adoption?.next_action === "fix_tests";
-    const selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : undefined;
+    const selectedStrategy = strategyRepository === undefined ? undefined : resolveStrategySelection(state.draft.strategy);
     const startNotice = state.draft.attempted
       ? undefined
       : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" });
@@ -303,14 +303,14 @@ export function createBriefController(host: BriefControllerHost) {
             onOpenFile={host.adoption.openImportFile} onCloseFile={host.adoption.closeEvidence}
             onChoose={(strategy) => void submitDraft(adoption, strategy)} />
         )}
-        strategySelector={showStrategyChoice ? (
+        strategySelector={strategyRepository === undefined ? undefined : (
           <StrategyChoiceSection
-            outsideServiceDesignPackages={adoption?.repository.outside_service_design_packages}
+            repository={strategyRepository}
             value={state.draft.strategy}
             disabled={disabled || saving || state.draft.attempted}
             onChange={(strategy) => editDraft({ ...state.draft, strategy })}
           />
-        ) : undefined}
+        )}
         serviceSelector={showServiceChoice && adoption !== undefined ? (
           <ServiceChoiceSection
             mainPackages={adoption.repository.main_packages}

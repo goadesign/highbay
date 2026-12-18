@@ -171,17 +171,27 @@ func InspectWithLimits(
 	analysis := analyzeRootGoSources(idx, readFile, readHeader, limits, &insp)
 
 	// Step 7: Determine immutable Class; any incomplete scan stays scan_incomplete.
+	hasProjectDesign := insp.Goa.RootDeclaresAPI || analysis.v3DesignPkgs["design"]
+	hasServiceDesign := len(insp.Goa.ServiceDesignKeys) > 0
+	hasMisplacedService := len(insp.Goa.OutsideServiceDesignPackages) > 0
 	switch {
 	case !insp.ScanComplete:
 		insp.Class = ClassScanIncomplete
 	case len(insp.Goa.V3DesignPackages) == 0:
 		insp.Class = ClassGo
-	case len(insp.Goa.ServiceDesignKeys) > 0 &&
-		len(insp.Goa.OutsideServiceDesignPackages) == 0 &&
-		(insp.Goa.RootDeclaresAPI || analysis.v3DesignPkgs["design"]):
+	case hasProjectDesign && hasServiceDesign && !hasMisplacedService:
 		insp.Class = ClassGoaGoldenPath
 	default:
 		insp.Class = ClassGoaOffPath
+		// A misplaced service already identifies the layout difference.
+		if !hasMisplacedService && !hasProjectDesign {
+			addFinding(&insp, FindingMissingGoaProjectDesign, SeverityInfo, "Missing Goa project design",
+				"Highbay did not find a project design in design/.")
+		}
+		if !hasMisplacedService && !hasServiceDesign {
+			addFinding(&insp, FindingMissingGoaServiceDesign, SeverityInfo, "Missing Goa service design",
+				"Highbay did not find a service design in services/<service>/design/.")
+		}
 	}
 
 	// Step 8: Populate orthogonal readiness findings.

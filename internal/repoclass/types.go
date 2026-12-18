@@ -274,6 +274,12 @@ const (
 	FindingNoServingEntrypoint FindingCode = "no_serving_entrypoint"
 	// FindingLegacyGoa flags Goa v1 or v2 DSL imports requiring Goa v3 migration.
 	FindingLegacyGoa FindingCode = "legacy_goa"
+	// FindingMissingGoaProjectDesign reports that a Goa v3 module has no
+	// project design in the expected location.
+	FindingMissingGoaProjectDesign FindingCode = "missing_goa_project_design"
+	// FindingMissingGoaServiceDesign reports that a Goa v3 module has no
+	// service design in the expected layout.
+	FindingMissingGoaServiceDesign FindingCode = "missing_goa_service_design"
 	// FindingCustomProtocCmd flags Goa designs that set Meta("protoc:cmd", ...).
 	FindingCustomProtocCmd FindingCode = "custom_protoc_cmd"
 	// FindingThirdPartyGoaPlugin flags Goa v3 designs importing third-party plugins.
