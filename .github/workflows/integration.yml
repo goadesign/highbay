@@ -706,24 +706,75 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_PROMPT_DISABLED: "1"
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
-          FAILED: ${{ contains(needs.*.result, 'failure') }}
+          REPORT_JOB_ID: ${{ job.check_run_id }}
+          NEED_RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
           exec </dev/null
+          # A retry can skip a job that already failed. Only a later completed
+          # execution can resolve that job, and unrelated failures still count.
+          incomplete_jobs=$(gh api --paginate --slurp \
+            "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" \
+            | jq -er --argjson report_id "$REPORT_JOB_ID" --argjson needs "$NEED_RESULTS" '
+              map(.jobs[]) as $jobs
+              | if .[0].total_count != ($jobs | length) then error("Incomplete nightly job list") else . end
+              | ($jobs | map(select(.id == $report_id))
+                | if length == 1 then .[0].name else error("Nightly report job missing from job list") end) as $report
+              | $jobs
+              | map(select(.name != $report))
+              | group_by(.name)
+              | map(
+                  if any(group_by(.run_attempt)[]; length > 1) then
+                    error("Multiple results for \(.[0].name) in one run attempt")
+                  else map(select(.conclusion != "skipped")) | max_by(.run_attempt) end
+                )
+              | map(select(. != null and (.status != "completed" or .conclusion != "success")))
+              | map("- \(.name) (\(if .status == "completed" then .conclusion // "outcome missing" else .status end))")
+              | if length == 0 and any($needs[]; . != "success" and . != "skipped") then
+                  ["GitHub reported an incomplete prerequisite without a matching job result."]
+                else . end
+              | join("\n")')
+
           title='Nightly Integration failure'
           issue=$(gh issue list --state all --search 'in:title "Nightly Integration failure"' --json number,state,title \
             --jq 'map(select(.title == "Nightly Integration failure")) | if length > 1 then error("More than one nightly failure issue") else .[0] // {} end')
           number=$(jq -r '.number // empty' <<< "$issue")
           state=$(jq -r '.state // empty' <<< "$issue")
+          if [ -z "$incomplete_jobs" ] && [ "$state" != OPEN ]; then
+            exit 0
+          fi
+
+          # The shared issue belongs to the newest original schedule, even
+          # when an older run has a more recent retry.
+          run_identity=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" \
+            | jq -er --argjson id "$GITHUB_RUN_ID" --argjson number "$GITHUB_RUN_NUMBER" '
+              if .id == $id and .run_number == $number and .event == "schedule"
+                and (.workflow_id | type) == "number" and (.created_at | type) == "string"
+              then [.workflow_id, .created_at] | @tsv
+              else error("Could not identify the scheduled workflow run") end')
+          IFS=$'\t' read -r workflow_id scheduled_at <<< "$run_identity"
+          newest_run=$(gh api --method GET --paginate --slurp \
+            "repos/$GH_REPO/actions/workflows/$workflow_id/runs" \
+            -f event=schedule -f "created=>=$scheduled_at" -F per_page=100 \
+            | jq -er --argjson id "$GITHUB_RUN_ID" --argjson number "$GITHUB_RUN_NUMBER" '
+              map(.workflow_runs[]) as $runs
+              | if .[0].total_count != ($runs | length)
+                or ($runs | map(.run_number) | unique | length) != ($runs | length)
+                or any($runs[]; .event != "schedule" or (.id | type) != "number" or (.run_number | type) != "number")
+                or all($runs[]; .id != $id or .run_number != $number)
+              then error("Could not establish the newest scheduled workflow run")
+              else $runs | max_by(.run_number).id end')
+          if [ "$newest_run" != "$GITHUB_RUN_ID" ]; then
+            echo "Scheduled run $newest_run owns the nightly report."
+            exit 0
+          fi
+
           body=$(mktemp "$RUNNER_TEMP/highbay-nightly.XXXXXXXX")
           trap 'rm -f -- "$body"' EXIT
 
-          if [ "$FAILED" = true ]; then
-            failed_jobs=$(gh api --paginate \
-              "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
-              --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "- " + .name')
+          if [ -n "$incomplete_jobs" ]; then
             {
               printf '[Nightly Integration failed](%s).\n\n' "$RUN_URL"
-              printf '%s\n' "${failed_jobs:-GitHub did not list the failed jobs.}"
+              printf '%s\n' "$incomplete_jobs"
             } > "$body"
             if [ -z "$number" ]; then
               gh issue create --title "$title" --body-file "$body"
@@ -733,7 +784,7 @@ jobs:
               fi
               gh issue comment "$number" --body-file "$body"
             fi
-          elif [ "$state" = OPEN ]; then
+          else
             printf '[Nightly Integration passed](%s).\n' "$RUN_URL" > "$body"
             gh issue comment "$number" --body-file "$body"
             gh issue close "$number"
