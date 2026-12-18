@@ -112,9 +112,7 @@ export function RepositoryMigrationPanel({
     migration.state === "cleanup" &&
     activeCleanup.worker_action !== "none";
   const showCleanupDiscard = activeCleanup !== undefined && canDiscardLegacyCleanup(activeCleanup);
-  const canOpenCleanupDiff = retainedCleanup !== undefined &&
-    candidate !== undefined &&
-    candidate.module_check.state !== "running";
+  const canOpenCleanupDiff = retainedCleanup?.diff_available === true;
   const showCleanupChoice = migration.state === "cleanup" && activeCleanup === undefined;
   const showCheckoutMoved = migration.state === "checkout_changed";
   const retiredCount = candidate?.retired_files.length ?? 0;

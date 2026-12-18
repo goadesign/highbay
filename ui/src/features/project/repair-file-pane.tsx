@@ -32,7 +32,7 @@ interface RepairFilePaneProps {
   onReopen: () => void;
   onOpenSource: () => void;
   onBackToComparison: () => void;
-  onOpenSavedDiff: () => void;
+  onOpenSavedDiff: (() => void) | undefined;
 }
 
 // RepairFilePane keeps the selected path visible while its comparison loads or needs a new review.
@@ -99,7 +99,7 @@ export function RepairFilePane({ file, source, disabled, onClose, onReopen,
               </>
             ) : null}
             {file.status === "unavailable" ? <p role="status">{file.message}</p> : null}
-            {file.status === "unavailable" || comparison?.content.type === "omitted" ? (
+            {onOpenSavedDiff !== undefined && (file.status === "unavailable" || comparison?.content.type === "omitted") ? (
               <Button variant="secondary" disabled={disabled} onClick={onOpenSavedDiff}>Open saved diff</Button>
             ) : null}
           </div>

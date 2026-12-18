@@ -41,12 +41,13 @@ var LegacyCleanup = Type("LegacyCleanup", func() {
 	Attribute("worker_action", RepairWorkerAction, "Whether repeating Start can resume or retry this worker now.")
 	Attribute("message", String, "Actionable detail when the current operation cannot continue.")
 	Attribute("candidate", LegacyCleanupCandidate, "Latest frozen candidate when the worker has requested checks.")
+	Attribute("diff_available", Boolean, "Whether the module check has saved the complete cleanup diff for the owner to read. The module and Story checks can still be running.")
 	OneOf("approval", "Whether the owner can apply the exact checked cleanup.", func() {
 		TypeName("LegacyCleanupApproval")
 		Attribute("available", RepairApprovalAvailable)
 		Attribute("unavailable", RepairApprovalUnavailable)
 	})
-	Required("cleanup_id", "state", "base_commit", "worker_action", "approval")
+	Required("cleanup_id", "state", "base_commit", "worker_action", "approval", "diff_available")
 })
 
 // LegacyCleanupAssignment is scoped to the one worker preparing a cleanup.

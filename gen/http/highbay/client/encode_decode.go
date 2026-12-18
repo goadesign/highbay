@@ -23885,12 +23885,13 @@ func unmarshalServiceFilesWithoutOwnerResponseBodyToHighbayServiceFilesWithoutOw
 // *highbay.TestRepair from a value of type *TestRepairResponseBody.
 func unmarshalTestRepairResponseBodyToHighbayTestRepair(v *TestRepairResponseBody) *highbay.TestRepair {
 	res := &highbay.TestRepair{
-		RepairID:     highbay.TestRepairID(*v.RepairID),
-		BaseCommit:   highbay.RepositoryCommit(*v.BaseCommit),
-		TargetBranch: *v.TargetBranch,
-		State:        highbay.TestRepairState(*v.State),
-		WorkerAction: highbay.RepairWorkerAction(*v.WorkerAction),
-		Message:      v.Message,
+		RepairID:      highbay.TestRepairID(*v.RepairID),
+		BaseCommit:    highbay.RepositoryCommit(*v.BaseCommit),
+		TargetBranch:  *v.TargetBranch,
+		State:         highbay.TestRepairState(*v.State),
+		WorkerAction:  highbay.RepairWorkerAction(*v.WorkerAction),
+		Message:       v.Message,
+		DiffAvailable: *v.DiffAvailable,
 	}
 	if v.Candidate != nil {
 		res.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(v.Candidate)
@@ -24102,11 +24103,12 @@ func unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(v *Rep
 // type *highbay.LegacyCleanup from a value of type *LegacyCleanupResponseBody.
 func unmarshalLegacyCleanupResponseBodyToHighbayLegacyCleanup(v *LegacyCleanupResponseBody) *highbay.LegacyCleanup {
 	res := &highbay.LegacyCleanup{
-		CleanupID:    highbay.LegacyCleanupID(*v.CleanupID),
-		State:        highbay.LegacyCleanupState(*v.State),
-		BaseCommit:   highbay.RepositoryCommit(*v.BaseCommit),
-		WorkerAction: highbay.RepairWorkerAction(*v.WorkerAction),
-		Message:      v.Message,
+		CleanupID:     highbay.LegacyCleanupID(*v.CleanupID),
+		State:         highbay.LegacyCleanupState(*v.State),
+		BaseCommit:    highbay.RepositoryCommit(*v.BaseCommit),
+		WorkerAction:  highbay.RepairWorkerAction(*v.WorkerAction),
+		Message:       v.Message,
+		DiffAvailable: *v.DiffAvailable,
 	}
 	if v.Candidate != nil {
 		res.Candidate = unmarshalLegacyCleanupCandidateResponseBodyToHighbayLegacyCleanupCandidate(v.Candidate)

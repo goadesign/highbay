@@ -358,7 +358,7 @@ func (c *ControlPlane) testRepairResult(ctx context.Context, repair testRepairRe
 		RepairID: repair.ID, BaseCommit: repair.Target.Commit,
 		TargetBranch: strings.TrimPrefix(repair.TargetRef, "refs/heads/"),
 		State:        repair.State, Candidate: repair.Candidate,
-		Reason: repair.reason(),
+		Reason: repair.reason(), DiffAvailable: c.repositoryDiffAvailable(repair.diffOperation()),
 	}
 	if repair.Message != "" {
 		result.Message = &repair.Message

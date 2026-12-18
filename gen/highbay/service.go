@@ -3613,6 +3613,9 @@ type LegacyCleanup struct {
 	Message *string
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidate
+	// Whether the module check has saved the complete cleanup diff for the owner
+	// to read. The module and Story checks can still be running.
+	DiffAvailable bool
 	// Whether the owner can apply the exact checked cleanup.
 	Approval LegacyCleanupApproval
 }
@@ -4689,6 +4692,9 @@ type RepairDiffOmission string
 type RepairDiffPage struct {
 	// Candidate these diff bytes describe.
 	CandidateCommit RepositoryCommit
+	// Operation that saved these diff bytes. A new check of the same commit has a
+	// different operation ID.
+	CheckOpID string
 	// Page of the diff from the starting commit.
 	Text string
 	// Cursor for the next page of the diff captured by this same check.
@@ -7402,6 +7408,9 @@ type TestRepair struct {
 	Message *string
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidate
+	// Whether the candidate check has saved the complete diff for the owner to
+	// read. The check can still be running.
+	DiffAvailable bool
 	// Whether the owner can approve the checked candidate now.
 	Approval RepairApproval
 	// The starting evidence the server observed for the repair.
@@ -16653,6 +16662,9 @@ type jsonLegacyCleanupTransport struct {
 	Message *string `json:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *jsonLegacyCleanupCandidateTransport `json:"candidate,omitempty"`
+	// Whether the module check has saved the complete cleanup diff for the owner
+	// to read. The module and Story checks can still be running.
+	DiffAvailable *bool `json:"diff_available"`
 	// Whether the owner can apply the exact checked cleanup.
 	Approval *jsonLegacyCleanupApprovalTransport `json:"approval"`
 }
@@ -16676,6 +16688,9 @@ func validatejsonLegacyCleanupTransport(value *jsonLegacyCleanupTransport) (err 
 	}
 	if value.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if value.DiffAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diff_available", "body"))
 	}
 	if value.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", string(*value.CleanupID), "^[0-9a-f]{32}$"))
@@ -19641,6 +19656,9 @@ func validatejsonRepairDiffOmissionTransport(value jsonRepairDiffOmissionTranspo
 type jsonRepairDiffPageTransport struct {
 	// Candidate these diff bytes describe.
 	CandidateCommit *jsonRepositoryCommitTransport `json:"candidate_commit"`
+	// Operation that saved these diff bytes. A new check of the same commit has a
+	// different operation ID.
+	CheckOpID *string `json:"check_op_id"`
 	// Page of the diff from the starting commit.
 	Text *string `json:"text"`
 	// Cursor for the next page of the diff captured by this same check.
@@ -19655,11 +19673,17 @@ func validatejsonRepairDiffPageTransport(value *jsonRepairDiffPageTransport) (er
 	if value.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}
+	if value.CheckOpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check_op_id", "body"))
+	}
 	if value.Text == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
 	}
 	if value.CandidateCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", string(*value.CandidateCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.CheckOpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.check_op_id", *value.CheckOpID, "^[0-9a-f]{32}$"))
 	}
 	return err
 }
@@ -27660,6 +27684,9 @@ type jsonTestRepairTransport struct {
 	Message *string `json:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *jsonRepairCandidateTransport `json:"candidate,omitempty"`
+	// Whether the candidate check has saved the complete diff for the owner to
+	// read. The check can still be running.
+	DiffAvailable *bool `json:"diff_available"`
 	// Whether the owner can approve the checked candidate now.
 	Approval *jsonRepairApprovalTransport `json:"approval"`
 	// The starting evidence the server observed for the repair.
@@ -27688,6 +27715,9 @@ func validatejsonTestRepairTransport(value *jsonTestRepairTransport) (err error)
 	}
 	if value.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if value.DiffAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diff_available", "body"))
 	}
 	if value.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
@@ -37708,6 +37738,7 @@ func validateRepairDiffOmissionOriginal(value RepairDiffOmission) (err error) {
 // validateRepairDiffPageOriginal checks the original typed value before JSON conversion.
 func validateRepairDiffPageOriginal(value *RepairDiffPage) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.candidate_commit", string(value.CandidateCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.check_op_id", value.CheckOpID, "^[0-9a-f]{32}$"))
 	return err
 }
 
@@ -72306,7 +72337,8 @@ func EncodeLegacyCleanup(in *LegacyCleanup) ([]byte, error) {
 	var body *jsonLegacyCleanupTransport
 	{
 		body = &jsonLegacyCleanupTransport{
-			Message: in.Message,
+			Message:       in.Message,
+			DiffAvailable: &in.DiffAvailable,
 		}
 		cleanupID := jsonLegacyCleanupIDTransport(in.CleanupID)
 		body.CleanupID = &cleanupID
@@ -72370,7 +72402,8 @@ func ValidateLegacyCleanupValue(in *LegacyCleanup) error {
 	var body *jsonLegacyCleanupTransport
 	{
 		body = &jsonLegacyCleanupTransport{
-			Message: in.Message,
+			Message:       in.Message,
+			DiffAvailable: &in.DiffAvailable,
 		}
 		cleanupID := jsonLegacyCleanupIDTransport(in.CleanupID)
 		body.CleanupID = &cleanupID
@@ -72438,11 +72471,12 @@ func DecodeLegacyCleanup(data []byte) (out *LegacyCleanup, err error) {
 	}
 	{
 		out = &LegacyCleanup{
-			CleanupID:    LegacyCleanupID(*body.CleanupID),
-			State:        LegacyCleanupState(*body.State),
-			BaseCommit:   RepositoryCommit(*body.BaseCommit),
-			WorkerAction: RepairWorkerAction(*body.WorkerAction),
-			Message:      body.Message,
+			CleanupID:     LegacyCleanupID(*body.CleanupID),
+			State:         LegacyCleanupState(*body.State),
+			BaseCommit:    RepositoryCommit(*body.BaseCommit),
+			WorkerAction:  RepairWorkerAction(*body.WorkerAction),
+			Message:       body.Message,
+			DiffAvailable: *body.DiffAvailable,
 		}
 		if body.Candidate != nil {
 			out.Candidate = decodeLegacyCleanupCandidateTransportToLegacyCleanupCandidate(body.Candidate)
@@ -80227,6 +80261,7 @@ func EncodeRepairDiffPage(in *RepairDiffPage) ([]byte, error) {
 	var body *jsonRepairDiffPageTransport
 	{
 		body = &jsonRepairDiffPageTransport{
+			CheckOpID:  &in.CheckOpID,
 			Text:       &in.Text,
 			NextCursor: in.NextCursor,
 		}
@@ -80261,6 +80296,7 @@ func ValidateRepairDiffPageValue(in *RepairDiffPage) error {
 	var body *jsonRepairDiffPageTransport
 	{
 		body = &jsonRepairDiffPageTransport{
+			CheckOpID:  &in.CheckOpID,
 			Text:       &in.Text,
 			NextCursor: in.NextCursor,
 		}
@@ -80300,6 +80336,7 @@ func DecodeRepairDiffPage(data []byte) (out *RepairDiffPage, err error) {
 	{
 		out = &RepairDiffPage{
 			CandidateCommit: RepositoryCommit(*body.CandidateCommit),
+			CheckOpID:       *body.CheckOpID,
 			Text:            *body.Text,
 			NextCursor:      body.NextCursor,
 		}
@@ -99855,8 +99892,9 @@ func EncodeTestRepair(in *TestRepair) ([]byte, error) {
 	var body *jsonTestRepairTransport
 	{
 		body = &jsonTestRepairTransport{
-			TargetBranch: &in.TargetBranch,
-			Message:      in.Message,
+			TargetBranch:  &in.TargetBranch,
+			Message:       in.Message,
+			DiffAvailable: &in.DiffAvailable,
 		}
 		repairID := jsonTestRepairIDTransport(in.RepairID)
 		body.RepairID = &repairID
@@ -99942,8 +99980,9 @@ func ValidateTestRepairValue(in *TestRepair) error {
 	var body *jsonTestRepairTransport
 	{
 		body = &jsonTestRepairTransport{
-			TargetBranch: &in.TargetBranch,
-			Message:      in.Message,
+			TargetBranch:  &in.TargetBranch,
+			Message:       in.Message,
+			DiffAvailable: &in.DiffAvailable,
 		}
 		repairID := jsonTestRepairIDTransport(in.RepairID)
 		body.RepairID = &repairID
@@ -100033,12 +100072,13 @@ func DecodeTestRepair(data []byte) (out *TestRepair, err error) {
 	}
 	{
 		out = &TestRepair{
-			RepairID:     TestRepairID(*body.RepairID),
-			BaseCommit:   RepositoryCommit(*body.BaseCommit),
-			TargetBranch: *body.TargetBranch,
-			State:        TestRepairState(*body.State),
-			WorkerAction: RepairWorkerAction(*body.WorkerAction),
-			Message:      body.Message,
+			RepairID:      TestRepairID(*body.RepairID),
+			BaseCommit:    RepositoryCommit(*body.BaseCommit),
+			TargetBranch:  *body.TargetBranch,
+			State:         TestRepairState(*body.State),
+			WorkerAction:  RepairWorkerAction(*body.WorkerAction),
+			Message:       body.Message,
+			DiffAvailable: *body.DiffAvailable,
 		}
 		if body.Candidate != nil {
 			out.Candidate = decodeRepairCandidateTransportToRepairCandidate(body.Candidate)
@@ -112826,11 +112866,12 @@ func decodeLegacyCleanupCandidateTransportToLegacyCleanupCandidate(v *jsonLegacy
 
 func decodeLegacyCleanupTransportToLegacyCleanup(v *jsonLegacyCleanupTransport) *LegacyCleanup {
 	res := &LegacyCleanup{
-		CleanupID:    LegacyCleanupID(*v.CleanupID),
-		State:        LegacyCleanupState(*v.State),
-		BaseCommit:   RepositoryCommit(*v.BaseCommit),
-		WorkerAction: RepairWorkerAction(*v.WorkerAction),
-		Message:      v.Message,
+		CleanupID:     LegacyCleanupID(*v.CleanupID),
+		State:         LegacyCleanupState(*v.State),
+		BaseCommit:    RepositoryCommit(*v.BaseCommit),
+		WorkerAction:  RepairWorkerAction(*v.WorkerAction),
+		Message:       v.Message,
+		DiffAvailable: *v.DiffAvailable,
 	}
 	if v.Candidate != nil {
 		res.Candidate = decodeLegacyCleanupCandidateTransportToLegacyCleanupCandidate(v.Candidate)
@@ -116158,12 +116199,13 @@ func decodeTestRepairProgressTransportToTestRepairProgress(v *jsonTestRepairProg
 
 func decodeTestRepairTransportToTestRepair(v *jsonTestRepairTransport) *TestRepair {
 	res := &TestRepair{
-		RepairID:     TestRepairID(*v.RepairID),
-		BaseCommit:   RepositoryCommit(*v.BaseCommit),
-		TargetBranch: *v.TargetBranch,
-		State:        TestRepairState(*v.State),
-		WorkerAction: RepairWorkerAction(*v.WorkerAction),
-		Message:      v.Message,
+		RepairID:      TestRepairID(*v.RepairID),
+		BaseCommit:    RepositoryCommit(*v.BaseCommit),
+		TargetBranch:  *v.TargetBranch,
+		State:         TestRepairState(*v.State),
+		WorkerAction:  RepairWorkerAction(*v.WorkerAction),
+		Message:       v.Message,
+		DiffAvailable: *v.DiffAvailable,
 	}
 	if v.Candidate != nil {
 		res.Candidate = decodeRepairCandidateTransportToRepairCandidate(v.Candidate)
@@ -120361,7 +120403,8 @@ func encodeLegacyCleanupCandidateToLegacyCleanupCandidateTransport2(v *LegacyCle
 
 func encodeLegacyCleanupToLegacyCleanupTransport(v *LegacyCleanup) *jsonLegacyCleanupTransport {
 	res := &jsonLegacyCleanupTransport{
-		Message: v.Message,
+		Message:       v.Message,
+		DiffAvailable: &v.DiffAvailable,
 	}
 	cleanupID := jsonLegacyCleanupIDTransport(v.CleanupID)
 	res.CleanupID = &cleanupID
@@ -125335,8 +125378,9 @@ func encodeTestRepairProgressToTestRepairProgressTransport(v *TestRepairProgress
 
 func encodeTestRepairToTestRepairTransport(v *TestRepair) *jsonTestRepairTransport {
 	res := &jsonTestRepairTransport{
-		TargetBranch: &v.TargetBranch,
-		Message:      v.Message,
+		TargetBranch:  &v.TargetBranch,
+		Message:       v.Message,
+		DiffAvailable: &v.DiffAvailable,
 	}
 	repairID := jsonTestRepairIDTransport(v.RepairID)
 	res.RepairID = &repairID
@@ -147136,6 +147180,13 @@ func validateLegacyCleanupJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "diff_available":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the module check has saved the complete cleanup diff for the owner to read. The module and Story checks can still be running.",
+			); err != nil {
+				return err
+			}
 		case "message":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -147163,6 +147214,7 @@ func validateLegacyCleanupJSONValue(path string, value any, description string) 
 				"base_commit",
 				"candidate",
 				"cleanup_id",
+				"diff_available",
 				"message",
 				"state",
 				"worker_action",
@@ -150592,6 +150644,13 @@ func validateRepairDiffPageJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "check_op_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Operation that saved these diff bytes. A new check of the same commit has a different operation ID.",
+			); err != nil {
+				return err
+			}
 		case "next_cursor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -150609,6 +150668,7 @@ func validateRepairDiffPageJSONValue(path string, value any, description string)
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"candidate_commit",
+				"check_op_id",
 				"next_cursor",
 				"text",
 			})
@@ -160725,6 +160785,13 @@ func validateTestRepairJSONValue(path string, value any, description string) err
 			); err != nil {
 				return err
 			}
+		case "diff_available":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the candidate check has saved the complete diff for the owner to read. The check can still be running.",
+			); err != nil {
+				return err
+			}
 		case "message":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -160772,6 +160839,7 @@ func validateTestRepairJSONValue(path string, value any, description string) err
 				"approval",
 				"base_commit",
 				"candidate",
+				"diff_available",
 				"message",
 				"reason",
 				"repair_id",
@@ -177757,6 +177825,9 @@ func checkRepairDiffPageRepairDiffPageValue(in *RepairDiffPage, active map[any]b
 	if in != nil {
 		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.CandidateCommit, active); err != nil {
 			return generatedJSONChildPath("", "candidate_commit", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.CheckOpID)) {
+			return generatedJSONChildPath("", "check_op_id", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Text)) {
 			return generatedJSONChildPath("", "text", false), fmt.Errorf("invalid UTF-8")

@@ -2415,6 +2415,9 @@ type StartLegacyCleanupResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the module check has saved the complete cleanup diff for the owner
+	// to read. The module and Story checks can still be running.
+	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
 	// Whether the owner can apply the exact checked cleanup.
 	Approval LegacyCleanupApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
 }
@@ -2434,6 +2437,9 @@ type ApproveLegacyCleanupResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the module check has saved the complete cleanup diff for the owner
+	// to read. The module and Story checks can still be running.
+	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
 	// Whether the owner can apply the exact checked cleanup.
 	Approval LegacyCleanupApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
 }
@@ -2453,6 +2459,9 @@ type DiscardLegacyCleanupResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the module check has saved the complete cleanup diff for the owner
+	// to read. The module and Story checks can still be running.
+	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
 	// Whether the owner can apply the exact checked cleanup.
 	Approval LegacyCleanupApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
 }
@@ -2462,6 +2471,9 @@ type DiscardLegacyCleanupResponseBody struct {
 type GetLegacyCleanupDiffResponseBody struct {
 	// Candidate these diff bytes describe.
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// Operation that saved these diff bytes. A new check of the same commit has a
+	// different operation ID.
+	CheckOpID string `form:"check_op_id" json:"check_op_id" xml:"check_op_id"`
 	// Page of the diff from the starting commit.
 	Text string `form:"text" json:"text" xml:"text"`
 	// Cursor for the next page of the diff captured by this same check.
@@ -2533,6 +2545,9 @@ type StartTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the candidate check has saved the complete diff for the owner to
+	// read. The check can still be running.
+	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
 	// Whether the owner can approve the checked candidate now.
 	Approval RepairApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
 	// The starting evidence the server observed for the repair.
@@ -2557,6 +2572,9 @@ type ApproveTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the candidate check has saved the complete diff for the owner to
+	// read. The check can still be running.
+	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
 	// Whether the owner can approve the checked candidate now.
 	Approval RepairApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
 	// The starting evidence the server observed for the repair.
@@ -2581,6 +2599,9 @@ type DiscardTestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the candidate check has saved the complete diff for the owner to
+	// read. The check can still be running.
+	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
 	// Whether the owner can approve the checked candidate now.
 	Approval RepairApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
 	// The starting evidence the server observed for the repair.
@@ -2592,6 +2613,9 @@ type DiscardTestRepairResponseBody struct {
 type GetTestRepairDiffResponseBody struct {
 	// Candidate these diff bytes describe.
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// Operation that saved these diff bytes. A new check of the same commit has a
+	// different operation ID.
+	CheckOpID string `form:"check_op_id" json:"check_op_id" xml:"check_op_id"`
 	// Page of the diff from the starting commit.
 	Text string `form:"text" json:"text" xml:"text"`
 	// Cursor for the next page of the diff captured by this same check.
@@ -15755,6 +15779,9 @@ type TestRepairResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the candidate check has saved the complete diff for the owner to
+	// read. The check can still be running.
+	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
 	// Whether the owner can approve the checked candidate now.
 	Approval RepairApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
 	// The starting evidence the server observed for the repair.
@@ -15892,6 +15919,9 @@ type LegacyCleanupResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
+	// Whether the module check has saved the complete cleanup diff for the owner
+	// to read. The module and Story checks can still be running.
+	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
 	// Whether the owner can apply the exact checked cleanup.
 	Approval LegacyCleanupApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
 }
@@ -37397,11 +37427,12 @@ func NewSkipLegacyCleanupResponseBody(res *highbay.RepositoryMigration) *SkipLeg
 // result of the "start_legacy_cleanup" endpoint of the "highbay" service.
 func NewStartLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *StartLegacyCleanupResponseBody {
 	body := &StartLegacyCleanupResponseBody{
-		CleanupID:    string(res.CleanupID),
-		State:        string(res.State),
-		BaseCommit:   string(res.BaseCommit),
-		WorkerAction: string(res.WorkerAction),
-		Message:      res.Message,
+		CleanupID:     string(res.CleanupID),
+		State:         string(res.State),
+		BaseCommit:    string(res.BaseCommit),
+		WorkerAction:  string(res.WorkerAction),
+		Message:       res.Message,
+		DiffAvailable: res.DiffAvailable,
 	}
 	if res.Candidate != nil {
 		body.Candidate = marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody(res.Candidate)
@@ -37435,11 +37466,12 @@ func NewStartLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *StartLegacyC
 // result of the "approve_legacy_cleanup" endpoint of the "highbay" service.
 func NewApproveLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *ApproveLegacyCleanupResponseBody {
 	body := &ApproveLegacyCleanupResponseBody{
-		CleanupID:    string(res.CleanupID),
-		State:        string(res.State),
-		BaseCommit:   string(res.BaseCommit),
-		WorkerAction: string(res.WorkerAction),
-		Message:      res.Message,
+		CleanupID:     string(res.CleanupID),
+		State:         string(res.State),
+		BaseCommit:    string(res.BaseCommit),
+		WorkerAction:  string(res.WorkerAction),
+		Message:       res.Message,
+		DiffAvailable: res.DiffAvailable,
 	}
 	if res.Candidate != nil {
 		body.Candidate = marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody(res.Candidate)
@@ -37473,11 +37505,12 @@ func NewApproveLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *ApproveLeg
 // result of the "discard_legacy_cleanup" endpoint of the "highbay" service.
 func NewDiscardLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *DiscardLegacyCleanupResponseBody {
 	body := &DiscardLegacyCleanupResponseBody{
-		CleanupID:    string(res.CleanupID),
-		State:        string(res.State),
-		BaseCommit:   string(res.BaseCommit),
-		WorkerAction: string(res.WorkerAction),
-		Message:      res.Message,
+		CleanupID:     string(res.CleanupID),
+		State:         string(res.State),
+		BaseCommit:    string(res.BaseCommit),
+		WorkerAction:  string(res.WorkerAction),
+		Message:       res.Message,
+		DiffAvailable: res.DiffAvailable,
 	}
 	if res.Candidate != nil {
 		body.Candidate = marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody(res.Candidate)
@@ -37512,6 +37545,7 @@ func NewDiscardLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *DiscardLeg
 func NewGetLegacyCleanupDiffResponseBody(res *highbay.RepairDiffPage) *GetLegacyCleanupDiffResponseBody {
 	body := &GetLegacyCleanupDiffResponseBody{
 		CandidateCommit: string(res.CandidateCommit),
+		CheckOpID:       res.CheckOpID,
 		Text:            res.Text,
 		NextCursor:      res.NextCursor,
 	}
@@ -37584,12 +37618,13 @@ func NewCheckLegacyCleanupResponseBody(res *highbay.LegacyCleanupAssignment) *Ch
 // of the "start_test_repair" endpoint of the "highbay" service.
 func NewStartTestRepairResponseBody(res *highbay.TestRepair) *StartTestRepairResponseBody {
 	body := &StartTestRepairResponseBody{
-		RepairID:     string(res.RepairID),
-		BaseCommit:   string(res.BaseCommit),
-		TargetBranch: res.TargetBranch,
-		State:        string(res.State),
-		WorkerAction: string(res.WorkerAction),
-		Message:      res.Message,
+		RepairID:      string(res.RepairID),
+		BaseCommit:    string(res.BaseCommit),
+		TargetBranch:  res.TargetBranch,
+		State:         string(res.State),
+		WorkerAction:  string(res.WorkerAction),
+		Message:       res.Message,
+		DiffAvailable: res.DiffAvailable,
 	}
 	if res.Candidate != nil {
 		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
@@ -37645,12 +37680,13 @@ func NewStartTestRepairResponseBody(res *highbay.TestRepair) *StartTestRepairRes
 // result of the "approve_test_repair" endpoint of the "highbay" service.
 func NewApproveTestRepairResponseBody(res *highbay.TestRepair) *ApproveTestRepairResponseBody {
 	body := &ApproveTestRepairResponseBody{
-		RepairID:     string(res.RepairID),
-		BaseCommit:   string(res.BaseCommit),
-		TargetBranch: res.TargetBranch,
-		State:        string(res.State),
-		WorkerAction: string(res.WorkerAction),
-		Message:      res.Message,
+		RepairID:      string(res.RepairID),
+		BaseCommit:    string(res.BaseCommit),
+		TargetBranch:  res.TargetBranch,
+		State:         string(res.State),
+		WorkerAction:  string(res.WorkerAction),
+		Message:       res.Message,
+		DiffAvailable: res.DiffAvailable,
 	}
 	if res.Candidate != nil {
 		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
@@ -37706,12 +37742,13 @@ func NewApproveTestRepairResponseBody(res *highbay.TestRepair) *ApproveTestRepai
 // result of the "discard_test_repair" endpoint of the "highbay" service.
 func NewDiscardTestRepairResponseBody(res *highbay.TestRepair) *DiscardTestRepairResponseBody {
 	body := &DiscardTestRepairResponseBody{
-		RepairID:     string(res.RepairID),
-		BaseCommit:   string(res.BaseCommit),
-		TargetBranch: res.TargetBranch,
-		State:        string(res.State),
-		WorkerAction: string(res.WorkerAction),
-		Message:      res.Message,
+		RepairID:      string(res.RepairID),
+		BaseCommit:    string(res.BaseCommit),
+		TargetBranch:  res.TargetBranch,
+		State:         string(res.State),
+		WorkerAction:  string(res.WorkerAction),
+		Message:       res.Message,
+		DiffAvailable: res.DiffAvailable,
 	}
 	if res.Candidate != nil {
 		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
@@ -37768,6 +37805,7 @@ func NewDiscardTestRepairResponseBody(res *highbay.TestRepair) *DiscardTestRepai
 func NewGetTestRepairDiffResponseBody(res *highbay.RepairDiffPage) *GetTestRepairDiffResponseBody {
 	body := &GetTestRepairDiffResponseBody{
 		CandidateCommit: string(res.CandidateCommit),
+		CheckOpID:       res.CheckOpID,
 		Text:            res.Text,
 		NextCursor:      res.NextCursor,
 	}

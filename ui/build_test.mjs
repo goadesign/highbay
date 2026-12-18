@@ -1948,6 +1948,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     state: "ready_for_approval",
     worker_action: "none",
     candidate: editedTestsCandidate,
+    diff_available: true,
     approval: { type: "available", value: {} },
     reason: { type: "failed_baseline", value: failedAdoption.baseline },
   };
@@ -2046,6 +2047,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.match(renderRepair(checkingRepair), /Tests on commit \w+ are running/);
   const checkingUpdate = { ...checkingRepair, reason: { type: "dependency_floor", value: { modules: [] } } };
   const updateHtml = renderRepair(checkingUpdate);
+  assert.match(updateHtml, /View diff/);
+  assert.doesNotMatch(updateHtml, /Approve and merge fix/);
+  assert.doesNotMatch(renderRepair({ ...checkingUpdate, diff_available: false }), /View diff/);
   assert.doesNotMatch(updateHtml, /Tests in the update|View update test output/);
   assert.match(updateHtml, /evaluates the committed design before running tests/);
   assert.match(updateHtml, /go\.mod/);
@@ -2443,13 +2447,15 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   // cursors without concatenating diffs from two different candidates.
   const calls = [];
   let refreshes = 0;
-  let responses = [
-    { ok: true, result: { candidate_commit: candCommitA, text: "diff page 1\n", next_cursor: "cur-1" } },
-    { ok: true, result: { candidate_commit: candCommitA, text: "diff page 2\n", next_cursor: "cur-2" } },
-    { ok: false, status: 422, kind: "server", message: "open the current candidate's diff again" },
+  let currentRepair = checkingRepair;
+  const replacementOp = "44444444444444444444444444444444";
+  const responses = [
+    { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, text: "diff page 1\n", next_cursor: "cur-1" } },
+    { ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, text: "diff page 2\n", next_cursor: "cur-2" } },
   ];
   const controller = createAdoptionController({
     closeReference: () => {},
+    getCheckedReviews: () => ({ repair: currentRepair, cleanup: undefined }),
     request: async (op, payload) => {
       calls.push({ op, payload });
       return responses.shift();
@@ -2468,20 +2474,39 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(controller.state.diff.text, "diff page 1\ndiff page 2\n");
   assert.equal(controller.state.diff.staleCandidate, false);
+  currentRepair = readyRepair;
+  controller.reconcileWorkspace(failedAdoption, currentRepair, undefined);
+  assert.equal(controller.state.diff.text, "diff page 1\ndiff page 2\n", "finishing the same check keeps the pages");
 
+  let resolveOldPage;
+  responses.push(new Promise((resolve) => { resolveOldPage = resolve; }));
   controller.loadMoreRepairDiff();
+  currentRepair = {
+    ...checkingRepair,
+    candidate: { ...checkingRepair.candidate, candidate_check: { ...checkingRepair.candidate.candidate_check, op_id: replacementOp } },
+  };
+  controller.reconcileWorkspace(failedAdoption, currentRepair, undefined);
+  assert.equal(controller.state.diff.text, "", "same-commit retry clears the earlier check before its next page arrives");
+  resolveOldPage({ ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, text: "late old page\n" } });
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(controller.state.diff.text, "", "retrying the same commit must clear the earlier check's diff");
+  assert.equal(controller.state.diff.text, "");
   assert.equal(controller.state.diff.staleCandidate, true);
   assert.equal(controller.state.diff.nextCursor, undefined);
-  assert.equal(refreshes, 1);
 
-  responses.push({ ok: true, result: { candidate_commit: candCommitA, text: "replacement page 1\n" } });
+  responses.push({ ok: true, result: { candidate_commit: candCommitA, check_op_id: replacementOp, text: "replacement page 1\n" } });
   controller.reloadRepairDiff();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls.at(-1).payload.cursor, undefined);
   assert.equal(controller.state.diff.text, "replacement page 1\n");
   assert.equal(controller.state.diff.staleCandidate, false);
+
+  // A single-page response can race even before the workspace learns of a new check.
+  responses.push({ ok: true, result: { candidate_commit: candCommitA, check_op_id: candOp, text: "unrelated first page\n" } });
+  controller.reloadRepairDiff();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(controller.state.diff.text, "");
+  assert.equal(controller.state.diff.staleCandidate, true);
+  assert.equal(refreshes, 1);
 
   // RepairDiffDialog hides Load more diff and offers Reload current diff when stale.
   const staleDiffHtml = renderToStaticMarkup(React.createElement(RepairDiffDialog, {
@@ -2490,13 +2515,14 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       kind: "repair",
       subjectID: repairID,
       candidateCommit: candCommitA,
+      checkOpID: candOp,
       loading: false,
       text: "diff page 1\n",
       nextCursor: "cur-1",
       error: null,
       staleCandidate: true,
     },
-    latestCandidateCommit: candCommitA,
+    canReload: true,
     disabled: false,
     onClose: () => {},
     onLoadMore: () => {},
@@ -2511,10 +2537,10 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   // a time; a line the page boundary cut waits for the next page.
   const diffDialog = (kind, text, nextCursor) => renderToStaticMarkup(React.createElement(RepairDiffDialog, {
     diff: {
-      open: true, kind, subjectID: repairID, candidateCommit: candCommitA, loading: false,
+      open: true, kind, subjectID: repairID, candidateCommit: candCommitA, checkOpID: candOp, loading: false,
       text, nextCursor, error: null, staleCandidate: false,
     },
-    latestCandidateCommit: candCommitA, disabled: false, onClose: () => {}, onLoadMore: () => {}, onReload: () => {},
+    canReload: false, disabled: false, onClose: () => {}, onLoadMore: () => {}, onReload: () => {},
   }));
   const firstPage = [
     "diff --git a/internal/orders/price.go b/internal/orders/price.go",
@@ -2527,7 +2553,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const pageHtml = diffDialog("repair", firstPage, "cur-2");
   const page = JSDOM.fragment(pageHtml);
   assert.match(pageHtml, /Changes in the fix/);
-  assert.match(pageHtml, /Checked repair <code[^>]*>/);
+  assert.match(pageHtml, /Repair commit <code[^>]*>/);
   assert.deepEqual(Array.from(page.querySelectorAll(".saved-patch-path"), (heading) => heading.textContent),
     ["internal/orders/price.go", "internal/orders/café.go"]);
   assert.deepEqual(Array.from(page.querySelectorAll(".saved-patch-file")[0].querySelectorAll("[data-mark]"),
@@ -2829,6 +2855,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     base_commit: migrationCommit,
     worker_action: "none",
     candidate: sensitiveCandidate,
+    diff_available: true,
     approval: { type: "available", value: {} },
   };
   const cleanupMigration = {
@@ -2883,6 +2910,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onRefresh: () => {},
   }));
   const unconfirmedCleanupHtml = renderCleanupReview(cleanupMigration);
+  const runningCleanup = {
+    ...readyCleanup, state: "checking", approval: { type: "unavailable", value: { reason: "Checks in progress" } },
+    candidate: { ...sensitiveCandidate, module_check: { ...sensitiveCandidate.module_check, state: "running" } },
+  };
+  assert.match(renderCleanupReview({ ...cleanupMigration, cleanup: runningCleanup }), /View diff/);
+  assert.doesNotMatch(renderCleanupReview({ ...cleanupMigration, cleanup: { ...runningCleanup, diff_available: false } }), /View diff/);
   assert.ok(unconfirmedCleanupHtml.includes("View diff"));
   assert.ok(unconfirmedCleanupHtml.includes("View module test output"));
   assert.ok(unconfirmedCleanupHtml.includes("View Story verification report"));
@@ -3924,8 +3957,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // Controller routes cleanup diff and Story verification report through the generated operations.
   const ctrlCalls = [];
   const ctrlResponses = [
-    { ok: true, result: { candidate_commit: cleanupCommitA, text: "diff --git a/cmd/legacy/main.go b/cmd/legacy/main.go\n", next_cursor: "cur-1" } },
-    { ok: false, status: 422, kind: "server", message: "open the current candidate's diff again" },
+    { ok: true, result: { candidate_commit: cleanupCommitA, check_op_id: modOp, text: "diff --git a/cmd/legacy/main.go b/cmd/legacy/main.go\n", next_cursor: "cur-1" } },
+    { ok: false, status: 404, kind: "server", message: "this cleanup no longer exists" },
     {
       ok: true,
       result: {
@@ -3958,6 +3991,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   ];
   const ctrl = createAdoptionController({
     closeReference: () => {},
+    getCheckedReviews: () => ({ repair: undefined, cleanup: runningCleanup }),
     request: async (op, payload) => {
       ctrlCalls.push({ op, payload });
       return ctrlResponses.shift();

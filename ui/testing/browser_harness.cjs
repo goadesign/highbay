@@ -3213,6 +3213,29 @@ async function runTestRepairScenario(dt, input, facts) {
   if (!workerResp.ok) throw new Error("worker submit failed: " + workerResp.status + " " + await workerResp.text());
   const { candidate_commit: candidateCommit } = await workerResp.json();
 
+  // The fixture holds the test verdict until Chromium opens the saved patch.
+  const duringCheck = await until(tab, `(() => {
+    const card = document.querySelector('.repair-card');
+    const buttons = Array.from(card?.querySelectorAll('button') ?? []);
+    return /Tests on commit [a-f0-9]+ are running/.test(card?.querySelector('[data-kind="candidate"]')?.textContent ?? '') &&
+      buttons.some((button) => button.textContent.trim() === 'View diff' && !button.disabled) &&
+      !buttons.some((button) => button.textContent.trim() === 'Approve and merge fix');
+  })()`);
+  if (duringCheck.timed_out) throw new Error("The saved patch was not offered during the running repair check: " +
+    await evaluate(tab, "document.querySelector('.repair-card')?.innerText"));
+  await evaluate(tab, `Array.from(document.querySelectorAll('.repair-card button'))
+    .find((button) => button.textContent.trim() === 'View diff')?.click()`);
+  const earlyDiff = await until(tab,
+    `Boolean(document.querySelector('#workspace-repair-diff[open]')?.textContent.includes('internal/calc/calc.go'))`);
+  if (earlyDiff.timed_out) throw new Error("The running repair's saved patch did not open");
+  await captureBriefScreens(tab, input.capture_directory, "repair-diff-during-check");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await until(tab, `!document.querySelector('#workspace-repair-diff[open]')`);
+  const release = await fetch(input.origin + "/__test/finish-repair-check", { method: "POST" });
+  if (!release.ok) throw new Error("finishing the repair check failed: " + release.status);
+
   const reviewShown = await until(tab, `(() => {
     const card = document.querySelector('.repair-card');
     if (!card) return false;

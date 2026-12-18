@@ -105738,7 +105738,8 @@ required: [
 "state",
 "base_commit",
 "worker_action",
-"approval"
+"approval",
+"diff_available"
 ],
 properties: {
 approval: {
@@ -105792,6 +105793,9 @@ $ref: "#/$defs/LegacyCleanupCandidate"
 },
 cleanup_id: {
 type: "string"
+},
+diff_available: {
+type: "boolean"
 },
 message: {
 type: "string"
@@ -107135,10 +107139,14 @@ RepairDiffPage: {
 type: "object",
 required: [
 "candidate_commit",
+"check_op_id",
 "text"
 ],
 properties: {
 candidate_commit: {
+type: "string"
+},
+check_op_id: {
 type: "string"
 },
 next_cursor: {
@@ -112215,6 +112223,7 @@ required: [
 "state",
 "worker_action",
 "approval",
+"diff_available",
 "reason"
 ],
 properties: {
@@ -112266,6 +112275,9 @@ type: "string"
 },
 candidate: {
 $ref: "#/$defs/RepairCandidate"
+},
+diff_available: {
+type: "boolean"
 },
 message: {
 type: "string"
@@ -117278,12 +117290,19 @@ open: !1,
 kind: "repair",
 subjectID: null,
 candidateCommit: null,
+checkOpID: null,
 loading: !1,
 text: "",
 nextCursor: void 0,
 error: null,
 staleCandidate: !1
 };
+}
+function candidateDiffVersion(kind, subjectID, repair, cleanup) {
+if (kind === "repair" && repair?.repair_id === subjectID && repair.diff_available && repair.candidate !== void 0)
+return { commit: repair.candidate.commit, checkOpID: repair.candidate.candidate_check.op_id };
+if (kind === "cleanup" && cleanup?.cleanup_id === subjectID && cleanup.diff_available && cleanup.candidate !== void 0)
+return { commit: cleanup.candidate.commit, checkOpID: cleanup.candidate.module_check.op_id };
 }
 function emptyStoryReport() {
 return {
@@ -117473,6 +117492,11 @@ await host.refresh() && seq === evidenceSeq && closeEvidence();
 function reconcileWorkspace(adoption, repair, cleanup) {
 let reason = repair?.reason;
 followStartingChecks(adoption?.baseline?.op_id, reason?.type === "failed_baseline" ? reason.value.op_id : void 0), reconcileRepositoryFindings(adoption), reconcileRepairReview(repair), reconcileCleanupReview(cleanup);
+let diff = state.diff;
+if (diff.subjectID !== null && !diff.staleCandidate) {
+let current = candidateDiffVersion(diff.kind, diff.subjectID, repair, cleanup);
+(current?.commit !== diff.candidateCommit || current?.checkOpID !== diff.checkOpID) && clearStaleDiff();
+}
 }
 function followAddress(from, to) {
 from !== to && clearEvidence();
@@ -117567,15 +117591,32 @@ return;
 state.storyReport = { open: !0, runID, loading: !1, run: result.result, error: null }, host.render();
 }
 }
+function clearStaleDiff() {
+diffSeq += 1, state.diff = {
+...state.diff,
+loading: !1,
+text: "",
+nextCursor: void 0,
+error: null,
+staleCandidate: !0
+};
+}
+function canOpenCandidateDiff(kind, subjectID, commit) {
+let { repair, cleanup } = host.getCheckedReviews(), current = candidateDiffVersion(kind, subjectID, repair, cleanup);
+return current !== void 0 && (commit === void 0 || current.commit === commit);
+}
 async function readCandidateDiffPage(kind, subjectID, cursor, append) {
 if (!host.canAct()) return;
+let { repair, cleanup } = host.getCheckedReviews(), current = candidateDiffVersion(kind, subjectID, repair, cleanup);
+if (current === void 0 || append && (current.commit !== state.diff.candidateCommit || current.checkOpID !== state.diff.checkOpID)) return;
 let seq = ++diffSeq;
 state.diff = {
 ...state.diff,
 open: !0,
 kind,
 subjectID,
-candidateCommit: append ? state.diff.candidateCommit : null,
+candidateCommit: current.commit,
+checkOpID: current.checkOpID,
 loading: !0,
 error: null,
 staleCandidate: !1,
@@ -117591,27 +117632,18 @@ cursor === void 0 ? { repair_id: subjectID } : { repair_id: subjectID, cursor }
 );
 if (!(seq !== diffSeq || state.diff.kind !== kind || state.diff.subjectID !== subjectID || !state.diff.open)) {
 if (!result.ok) {
-let stale = append && result.status === 422;
-state.diff = {
-...state.diff,
-loading: !1,
-text: stale ? "" : state.diff.text,
-nextCursor: stale ? void 0 : state.diff.nextCursor,
-staleCandidate: stale,
-error: result.message
-}, host.render(), stale && host.refresh();
+result.status === 404 || result.status === 409 || result.status === 503 || append && result.status === 422 ? (clearStaleDiff(), host.refresh()) : state.diff = { ...state.diff, loading: !1, error: result.message }, host.render();
+return;
+}
+if (current.commit !== result.result.candidate_commit || current.checkOpID !== result.result.check_op_id) {
+clearStaleDiff(), host.render(), host.refresh();
 return;
 }
 state.diff = {
-open: !0,
-kind,
-subjectID,
-candidateCommit: result.result.candidate_commit,
+...state.diff,
 loading: !1,
 text: append ? state.diff.text + result.result.text : result.result.text,
-nextCursor: result.result.next_cursor,
-error: null,
-staleCandidate: !1
+nextCursor: result.result.next_cursor
 }, host.render();
 }
 }
@@ -117667,6 +117699,7 @@ openCleanupStoryReport,
 closeCleanupStoryReport,
 openRepairDiff,
 openCleanupDiff,
+canOpenCandidateDiff,
 loadMoreRepairDiff,
 reloadRepairDiff,
 closeRepairDiff
@@ -121514,7 +121547,7 @@ onOpenOutput,
 onOpenBaselineOutput,
 onRefresh
 }) {
-let headingID2 = (0, import_react38.useId)(), confirmID = (0, import_react38.useId)(), status = repairStatusSummary(repair), dependencyUpdate = repair.reason.type === "dependency_floor", startingCheck = repair.reason.type === "failed_baseline" ? repair.reason.value : void 0, underwayCheck = underway ? startingCheck : void 0, baseShort = shortCommit(repair.base_commit), candidate = repair.candidate, sharedProof = sharedOriginalTestProof(candidate), candidateShort = shortCommit(candidate?.commit), partitioned = candidate === void 0 ? null : partitionRepairFiles(candidate.changed_files), hasModifiedOrDeletedTests = partitioned !== null && partitioned.tests.some((file2) => file2.change !== "added"), confirmKey = repairConfirmationKey(repair), needsConfirmation = candidate !== void 0 && requiresDeliberateRepairConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, canApproveNow = repair.state === "ready_for_approval" && repair.approval.type === "available" && candidate !== void 0, showUnavailableReason = repair.state === "ready_for_approval" && repair.approval.type === "unavailable", showResume = repair.worker_action !== "none", showDiscard = canDiscardTestRepair(repair), busy = disabled || pending !== null, checkingCandidate = candidate?.candidate_check.state === "running", canOpenDiff = candidate !== void 0 && !checkingCandidate && candidate.design_check?.state !== "failed", showTopResume = !canApproveNow && showResume, showTopDiscard = !canApproveNow && showDiscard, showTopActions = startingCheck !== void 0 || showTopResume || canOpenDiff || showTopDiscard, totalChangedFiles = candidate?.changed_files.length ?? 0, openFile = (path) => {
+let headingID2 = (0, import_react38.useId)(), confirmID = (0, import_react38.useId)(), status = repairStatusSummary(repair), dependencyUpdate = repair.reason.type === "dependency_floor", startingCheck = repair.reason.type === "failed_baseline" ? repair.reason.value : void 0, underwayCheck = underway ? startingCheck : void 0, baseShort = shortCommit(repair.base_commit), candidate = repair.candidate, sharedProof = sharedOriginalTestProof(candidate), candidateShort = shortCommit(candidate?.commit), partitioned = candidate === void 0 ? null : partitionRepairFiles(candidate.changed_files), hasModifiedOrDeletedTests = partitioned !== null && partitioned.tests.some((file2) => file2.change !== "added"), confirmKey = repairConfirmationKey(repair), needsConfirmation = candidate !== void 0 && requiresDeliberateRepairConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, canApproveNow = repair.state === "ready_for_approval" && repair.approval.type === "available" && candidate !== void 0, showUnavailableReason = repair.state === "ready_for_approval" && repair.approval.type === "unavailable", showResume = repair.worker_action !== "none", showDiscard = canDiscardTestRepair(repair), busy = disabled || pending !== null, checkingCandidate = candidate?.candidate_check.state === "running", canOpenDiff = repair.diff_available, showTopResume = !canApproveNow && showResume, showTopDiscard = !canApproveNow && showDiscard, showTopActions = startingCheck !== void 0 || showTopResume || canOpenDiff || showTopDiscard, totalChangedFiles = candidate?.changed_files.length ?? 0, openFile = (path) => {
 candidate !== void 0 && onOpenFile({ repair_id: repair.repair_id, candidate_commit: candidate.commit, path });
 };
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(
@@ -121718,13 +121751,13 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard repair"
 }
 function RepairDiffDialog({
 diff,
-latestCandidateCommit,
+canReload,
 disabled,
 onClose,
 onLoadMore,
 onReload
 }) {
-let commitShort = shortCommit(diff.candidateCommit ?? void 0), candidateMoved = latestCandidateCommit !== void 0 && diff.candidateCommit !== null && latestCandidateCommit !== diff.candidateCommit, stale = diff.staleCandidate || candidateMoved, title = diff.kind === "cleanup" ? "Changes in the cleanup" : "Changes in the fix";
+let commitShort = shortCommit(diff.candidateCommit ?? void 0), stale = diff.staleCandidate, title = diff.kind === "cleanup" ? "Changes in the cleanup" : "Changes in the fix";
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(
 ModalDialog,
 {
@@ -121735,13 +121768,13 @@ variant: "sheet",
 onClose,
 children: [
 stale || commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("p", { className: "adoption-output-meta", children: [
-diff.kind === "cleanup" ? "Cleanup commit" : "Checked repair",
+diff.kind === "cleanup" ? "Cleanup commit" : "Repair commit",
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("code", { title: diff.candidateCommit ?? void 0, children: commitShort })
 ] }),
 stale ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Alert, { variant: "warning", children: /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("div", { className: "repair-alert-row", children: [
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { children: "This saved diff is out of date. Reload to review the current diff." }),
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: onReload, children: "Reload current diff" })
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { children: "This saved diff is out of date." }),
+canReload ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: onReload, children: "Reload current diff" }) : null
 ] }) }) : null,
 diff.error !== null && !stale ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "workspace-error", role: "alert", children: diff.error }) : null,
 stale ? null : diff.loading && diff.text === "" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { role: "status", children: "Loading the changes\u2026" }) : diff.text !== "" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(
@@ -121751,7 +121784,7 @@ title,
 text: diff.text,
 complete: diff.nextCursor === void 0
 },
-"".concat(diff.kind, ":").concat(diff.subjectID, ":").concat(diff.candidateCommit)
+diff.checkOpID
 ) : diff.error === null ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { className: "adoption-baseline-copy", children: "This commit changes no files." }) : null,
 !stale && diff.nextCursor !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: onLoadMore, children: diff.loading ? "Loading\u2026" : "Load more diff" }) }) : null
 ]
@@ -121784,7 +121817,7 @@ onRetryArchitect,
 onNavigate,
 onRefresh
 }) {
-let headingID2 = (0, import_react39.useId)(), confirmID = (0, import_react39.useId)(), serviceNoticeID = (0, import_react39.useId)(), cleanup = migration.cleanup, activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : void 0, retainedCleanup = activeCleanup ?? (migration.state === "checkout_changed" && cleanup?.candidate !== void 0 ? cleanup : void 0), status = activeCleanup !== void 0 && migration.state === "cleanup" ? cleanupStatusSummary(activeCleanup, migration.target_branch) : migrationStatusSummary(migration, baselineFailed), startShort = shortCommit(migration.starting_commit), migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit), candidate = retainedCleanup?.candidate, candidateShort = shortCommit(candidate?.commit), busy = disabled || pending !== null, canApproveCleanup = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "available" && candidate !== void 0, showUnavailableApproval = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "unavailable", showCleanupResume = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.worker_action !== "none", showCleanupDiscard = activeCleanup !== void 0 && canDiscardLegacyCleanup(activeCleanup), canOpenCleanupDiff = retainedCleanup !== void 0 && candidate !== void 0 && candidate.module_check.state !== "running", showCleanupChoice = migration.state === "cleanup" && activeCleanup === void 0, showCheckoutMoved = migration.state === "checkout_changed", retiredCount = candidate?.retired_files.length ?? 0, partitionedRetired = candidate === void 0 ? null : partitionRetiredFiles(candidate.retired_files), openRetiredSource = (path) => {
+let headingID2 = (0, import_react39.useId)(), confirmID = (0, import_react39.useId)(), serviceNoticeID = (0, import_react39.useId)(), cleanup = migration.cleanup, activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : void 0, retainedCleanup = activeCleanup ?? (migration.state === "checkout_changed" && cleanup?.candidate !== void 0 ? cleanup : void 0), status = activeCleanup !== void 0 && migration.state === "cleanup" ? cleanupStatusSummary(activeCleanup, migration.target_branch) : migrationStatusSummary(migration, baselineFailed), startShort = shortCommit(migration.starting_commit), migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit), candidate = retainedCleanup?.candidate, candidateShort = shortCommit(candidate?.commit), busy = disabled || pending !== null, canApproveCleanup = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "available" && candidate !== void 0, showUnavailableApproval = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "unavailable", showCleanupResume = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.worker_action !== "none", showCleanupDiscard = activeCleanup !== void 0 && canDiscardLegacyCleanup(activeCleanup), canOpenCleanupDiff = retainedCleanup?.diff_available === !0, showCleanupChoice = migration.state === "cleanup" && activeCleanup === void 0, showCheckoutMoved = migration.state === "checkout_changed", retiredCount = candidate?.retired_files.length ?? 0, partitionedRetired = candidate === void 0 ? null : partitionRetiredFiles(candidate.retired_files), openRetiredSource = (path) => {
 retainedCleanup === void 0 || candidate === void 0 || onOpenCleanupSource(
 { cleanup_id: retainedCleanup.cleanup_id, candidate_commit: candidate.commit, path },
 retainedCleanup.base_commit
@@ -122173,7 +122206,7 @@ lines: lines.map((line, index2) => ({ text: line, number: index2 + 1 }))
 ) : null,
 omission === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { children: omission === "too_large" ? "This version is too large to show here." : "Highbay can show regular text files here." }),
 read.status === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { role: "status", children: read.message }) : null,
-unavailable ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Button, { variant: "secondary", disabled, onClick: onOpenSavedDiff, children: "Open saved diff" }) : null
+unavailable && onOpenSavedDiff !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Button, { variant: "secondary", disabled, onClick: onOpenSavedDiff, children: "Open saved diff" }) : null
 ] })
 ] });
 }
@@ -122248,7 +122281,7 @@ comparisonScroll.current = body.current?.scrollTop ?? 0, onOpenSource();
 comparison.content.type === "patch" ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(RepairPatch, { path: comparison.path, patch: comparison.content.value }) : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("p", { children: omissionMessage[comparison.content.value] })
 ] }) : null,
 file2.status === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("p", { role: "status", children: file2.message }) : null,
-file2.status === "unavailable" || comparison?.content.type === "omitted" ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(Button, { variant: "secondary", disabled, onClick: onOpenSavedDiff, children: "Open saved diff" }) : null
+onOpenSavedDiff !== void 0 && (file2.status === "unavailable" || comparison?.content.type === "omitted") ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(Button, { variant: "secondary", disabled, onClick: onOpenSavedDiff, children: "Open saved diff" }) : null
 ] })
 ] })
 }
@@ -126079,7 +126112,7 @@ onClose: adoption.closeEvidence,
 onReopen: adoption.reopenCheckedReview,
 onOpenSource: () => void adoption.openRepairSource(),
 onBackToComparison: adoption.showRepairComparison,
-onOpenSavedDiff: () => adoption.openRepairDiff(evidence.file.selected.repair_id)
+onOpenSavedDiff: adoption.canOpenCandidateDiff("repair", evidence.file.selected.repair_id, evidence.file.selected.candidate_commit) ? () => adoption.openRepairDiff(evidence.file.selected.repair_id) : void 0
 },
 JSON.stringify(evidence.file.selected)
 ) : null,
@@ -126109,7 +126142,7 @@ commit: evidence.baseCommit,
 versionLabel: "Migration version before deletion",
 disabled,
 onReopen: adoption.reopenCheckedReview,
-onOpenSavedDiff: () => adoption.openCleanupDiff(evidence.selected.cleanup_id)
+onOpenSavedDiff: adoption.canOpenCandidateDiff("cleanup", evidence.selected.cleanup_id, evidence.selected.candidate_commit) ? () => adoption.openCleanupDiff(evidence.selected.cleanup_id) : void 0
 }
 )
 },
@@ -126119,7 +126152,7 @@ JSON.stringify(evidence.selected)
 RepairDiffDialog,
 {
 diff: adoption.state.diff,
-latestCandidateCommit: adoption.state.diff.kind === "cleanup" ? workspace.migration?.cleanup?.cleanup_id === adoption.state.diff.subjectID ? workspace.migration?.cleanup?.candidate?.commit : void 0 : workspace.test_repair?.repair_id === adoption.state.diff.subjectID ? workspace.test_repair?.candidate?.commit : void 0,
+canReload: adoption.state.diff.staleCandidate && adoption.state.diff.subjectID !== null && adoption.canOpenCandidateDiff(adoption.state.diff.kind, adoption.state.diff.subjectID),
 disabled,
 onClose: adoption.closeRepairDiff,
 onLoadMore: adoption.loadMoreRepairDiff,
@@ -132183,7 +132216,8 @@ status.textContent = text;
 },
 closeReference: () => {
 companion.state.referenceOpen = !1;
-}
+},
+getCheckedReviews: () => ({ repair: workspace?.test_repair, cleanup: workspace?.migration?.cleanup })
 }), agents = createAgentsController({
 draftScope,
 request,

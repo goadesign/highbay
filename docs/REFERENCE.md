@@ -1493,8 +1493,11 @@ request. Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict`
 #### `get_test_repair_diff`
 
 `GET /workspace/adoption/repairs/{repair_id}/diff?cursor=...`, the browser user.
-Returns one bounded `RepairDiffPage` (`candidate_commit`, `text`, optional
-`next_cursor`) of the saved diff between `base_commit` and `candidate_commit`.
+Returns one bounded `RepairDiffPage` (`candidate_commit`, `check_op_id`, `text`,
+optional `next_cursor`) of the saved diff between `base_commit` and
+`candidate_commit`. `TestRepair.diff_available` becomes true when the complete
+diff is saved, including while tests are still running. Approval still requires
+the applicable checks to finish and satisfy the repair's approval rules.
 Each cursor binds the repair, candidate commit, and check that saved the diff.
 If a retry replaces the diff, reopen it without a cursor. A cursor from the
 earlier check returns `unprocessable` (`422`). Returns `not_found` (`404`)
@@ -1705,9 +1708,11 @@ decision. Returns `LegacyCleanup` (`200 OK`), or `not_found` (`404`) or
 #### `get_legacy_cleanup_diff`
 
 `GET /workspace/adoption/cleanups/{cleanup_id}/diff?cursor=...`, the browser
-user. Returns one bounded `RepairDiffPage` of the saved diff for the latest
-checked cleanup candidate. Cursors bind the cleanup, candidate commit, and
-check that saved the diff. Reopen without a cursor if a retry replaces the diff.
+user. Returns one bounded [`RepairDiffPage`](#get_test_repair_diff) of the saved
+diff for the latest cleanup candidate. `LegacyCleanup.diff_available` becomes
+true when the complete diff is saved, including while the Go module or Story
+check is running. Cursors bind the cleanup, candidate commit, and check that
+saved the diff. Reopen without a cursor if a retry replaces the diff.
 
 #### `get_legacy_cleanup_file_source`
 

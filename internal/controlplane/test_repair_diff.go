@@ -17,6 +17,22 @@ import (
 // testRepairDiffFile survives cleanup with the candidate check's output.
 const testRepairDiffFile = "repair.diff"
 
+// diffOperation identifies the only patch that can be shown for this repair.
+func (repair testRepairRecord) diffOperation() string {
+	if repair.Candidate == nil || repair.State == "discarding" || repair.State == "discarded" {
+		return ""
+	}
+	return repair.Candidate.CandidateCheck.OpID
+}
+
+// diffOperation identifies the only patch that can be shown for this cleanup.
+func (cleanup legacyCleanupRecord) diffOperation() string {
+	if cleanup.Candidate == nil || cleanup.State == "discarding" || cleanup.State == "discarded" {
+		return ""
+	}
+	return cleanup.Candidate.ModuleCheck.OpID
+}
+
 // captureRepositoryDiff publishes a complete bounded artifact only after Git
 // finishes. An oversized or incomplete diff cannot authorize approval.
 func captureRepositoryDiff(ctx context.Context, repo, base, commit, evidenceDir string) error {
@@ -52,12 +68,22 @@ func (c *ControlPlane) openTestRepairDiff(repair testRepairRecord) (*os.File, in
 	return c.openRepositoryDiff(repair.Candidate.CandidateCheck.OpID)
 }
 
+// repositoryDiffAvailable reports whether the owner can open this check's
+// complete artifact. Staging files and incomplete artifacts cannot be read.
+func (c *ControlPlane) repositoryDiffAvailable(opID string) bool {
+	if opID == "" {
+		return false
+	}
+	diff, _, err := c.openRepositoryDiff(opID)
+	return err == nil && diff.Close() == nil
+}
+
 // openRepositoryDiff opens a completed diff from its check evidence directory.
 func (c *ControlPlane) openRepositoryDiff(opID string) (*os.File, int64, error) {
 	path := filepath.Join(c.checkWorkDir, opID, testRepairDiffFile)
 	file, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, 0, genhighbay.MakeUnavailable(errors.New("the complete diff for this candidate is not available; check the candidate again"))
+		return nil, 0, genhighbay.MakeUnavailable(errors.New("the complete diff for this check is unavailable"))
 	}
 	if err != nil {
 		return nil, 0, err

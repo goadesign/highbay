@@ -139,6 +139,7 @@ function openWorkspace(
     canAct,
     announceStatus: (text) => { status.textContent = text; },
     closeReference: () => { companion.state.referenceOpen = false; },
+    getCheckedReviews: () => ({ repair: workspace?.test_repair, cleanup: workspace?.migration?.cleanup }),
   });
   const agents = createAgentsController({
     draftScope,

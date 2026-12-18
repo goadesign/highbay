@@ -150,8 +150,7 @@ export function TestRepairPanel({
   // A dependency update evaluates the design before running the tests.
   // The server publishes the design and test results together.
   const checkingCandidate = candidate?.candidate_check.state === "running";
-  const canOpenDiff = candidate !== undefined && !checkingCandidate &&
-    candidate.design_check?.state !== "failed";
+  const canOpenDiff = repair.diff_available;
   const showTopResume = !canApproveNow && showResume;
   const showTopDiscard = !canApproveNow && showDiscard;
   const showTopActions = startingCheck !== undefined || showTopResume || canOpenDiff || showTopDiscard;
@@ -372,7 +371,7 @@ export function TestRepairPanel({
 
 export interface RepairDiffDialogProps {
   diff: RepairDiffState;
-  latestCandidateCommit: string | undefined;
+  canReload: boolean;
   disabled: boolean;
   onClose: () => void;
   onLoadMore: () => void;
@@ -383,17 +382,14 @@ export interface RepairDiffDialogProps {
 // reload when that comparison becomes stale.
 export function RepairDiffDialog({
   diff,
-  latestCandidateCommit,
+  canReload,
   disabled,
   onClose,
   onLoadMore,
   onReload,
 }: RepairDiffDialogProps) {
   const commitShort = shortCommit(diff.candidateCommit ?? undefined);
-  const candidateMoved = latestCandidateCommit !== undefined &&
-    diff.candidateCommit !== null &&
-    latestCandidateCommit !== diff.candidateCommit;
-  const stale = diff.staleCandidate || candidateMoved;
+  const stale = diff.staleCandidate;
 
   const title = diff.kind === "cleanup" ? "Changes in the cleanup" : "Changes in the fix";
 
@@ -407,16 +403,18 @@ export function RepairDiffDialog({
     >
       {stale || commitShort === undefined ? null : (
         <p className="adoption-output-meta">
-          {diff.kind === "cleanup" ? "Cleanup commit" : "Checked repair"} <code title={diff.candidateCommit ?? undefined}>{commitShort}</code>
+          {diff.kind === "cleanup" ? "Cleanup commit" : "Repair commit"} <code title={diff.candidateCommit ?? undefined}>{commitShort}</code>
         </p>
       )}
       {stale ? (
         <Alert variant="warning">
           <div className="repair-alert-row">
-            <span>This saved diff is out of date. Reload to review the current diff.</span>
-            <Button variant="secondary" disabled={disabled || diff.loading} onClick={onReload}>
-              Reload current diff
-            </Button>
+            <span>This saved diff is out of date.</span>
+            {canReload ? (
+              <Button variant="secondary" disabled={disabled || diff.loading} onClick={onReload}>
+                Reload current diff
+              </Button>
+            ) : null}
           </div>
         </Alert>
       ) : null}
@@ -426,7 +424,7 @@ export function RepairDiffDialog({
       {stale ? null : diff.loading && diff.text === "" ? (
         <p role="status">Loading the changes…</p>
       ) : diff.text !== "" ? (
-        <SavedPatch key={`${diff.kind}:${diff.subjectID}:${diff.candidateCommit}`} title={title}
+        <SavedPatch key={diff.checkOpID} title={title}
           text={diff.text} complete={diff.nextCursor === undefined} />
       ) : diff.error === null ? (
         <p className="adoption-baseline-copy">This commit changes no files.</p>
