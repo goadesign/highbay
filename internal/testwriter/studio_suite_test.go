@@ -26,6 +26,43 @@ import (
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
+// TestReadBaseContractClosureStreamsLargeModule verifies that suite preparation
+// can find a contract after a large unrelated subtree and still omit files
+// that precede their nested module's manifest in Git's order.
+func TestReadBaseContractClosureStreamsLargeModule(t *testing.T) {
+	t.Parallel()
+	const prefix = "modules/suite-parent"
+	const manifest = "module example.com/suite-parent\n"
+	const contract = "package design\n"
+	repo, _ := newProject(t, map[string]string{
+		prefix + "/go.mod":                         manifest,
+		prefix + "/services/last/design.go":        contract,
+		prefix + "/services/last/design/design.go": contract,
+		prefix + "/design/nested/first.go":         "package nested\n",
+		prefix + "/design/nested/go.mod":           "module example.com/nested\n",
+	})
+	initial := runGit(t, repo, "rev-parse", "HEAD")
+	oid := runGit(t, repo, "rev-parse", initial+":"+prefix+"/go.mod")
+	var padding strings.Builder
+	fileName := strings.Repeat("x", 180)
+	for i := range 5000 {
+		fmt.Fprintf(&padding, "100644 %s\t%s/a-padding/%04d-%s\n", oid, prefix, i, fileName)
+	}
+	require.Greater(t, padding.Len(), maxGitStdout)
+	runGitStdin(t, repo, padding.String(), "update-index", "--index-info")
+	tree := runGit(t, repo, "write-tree")
+	base := runGit(t, repo, "commit-tree", "--no-gpg-sign", tree, "-p", initial, "-m", "Add unrelated committed paths")
+	copyDir := filepath.Join(t.TempDir(), "tests")
+	runGit(t, repo, "worktree", "add", "--detach", "--no-checkout", copyDir, base)
+	gitDir := runGit(t, copyDir, "rev-parse", "--absolute-git-dir")
+
+	closure, err := readBaseContractClosure(t.Context(), WorkingCopy{dir: copyDir, gitDir: gitDir},
+		base, prefix, nil)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"go.mod": manifest}, closure.Manifests)
+	assert.Equal(t, map[string]string{"services/last/design/design.go": contract}, closure.Files)
+}
+
 // TestStudioSuitePrepareAndCheckEnforcesIsolation verifies that when
 // The suite uses the agreed system base:
 //   - Prepare generates eval/ via GenerateSuite against the base commit's
