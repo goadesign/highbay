@@ -149,7 +149,7 @@ func TestCheckProjectSurvivesCallerDisconnectAndReattaches(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, requireCheckCompleted(t, res).Passed)
 	created := daemon.recorded()
-	require.Len(t, created, 2, "one slice check prepares dependencies and tests offline")
+	require.Len(t, created, 3, "one slice check prepares its Go home and dependencies, then tests offline")
 	for _, c := range created {
 		assert.Equal(t, res.OpID, filepath.Base(filepath.Dir(c.source())), "caller disconnect must reuse the completed server-owned run")
 	}
@@ -213,7 +213,7 @@ func TestCheckProjectDiscardsDetachedResultAfterWorkingCopyEdit(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, requireCheckCompleted(t, fresh).Passed)
 	assert.NotEqual(t, running.OpID, fresh.OpID, "editing the builder copy must invalidate an unconsumed detached result")
-	assert.Len(t, daemon.recorded(), 4, "second fresh check_project run must execute after working-copy edit")
+	assert.Len(t, daemon.recorded(), 6, "second fresh check_project run must execute after working-copy edit")
 }
 
 // TestCheckProjectDiscardsInFlightResultAfterWorkingCopyEdit proves that when a
@@ -281,7 +281,7 @@ func TestCheckProjectDiscardsInFlightResultAfterWorkingCopyEdit(t *testing.T) {
 	require.NoError(t, reply.err)
 	assert.True(t, requireCheckCompleted(t, reply.res).Passed)
 	assert.NotEqual(t, running.OpID, reply.res.OpID, "editing while a check runs must discard the stale in-flight verdict and start a fresh check")
-	assert.Len(t, daemon.recorded(), 4, "discarding the stale in-flight check must execute a fresh second run")
+	assert.Len(t, daemon.recorded(), 6, "discarding the stale in-flight check must execute a fresh second run")
 }
 
 // TestCheckProjectDiscardsDetachedResultAfterGitCommit verifies that committing
@@ -345,7 +345,7 @@ func TestCheckProjectDiscardsDetachedResultAfterGitCommit(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, requireCheckCompleted(t, fresh).Passed)
 	assert.NotEqual(t, running.OpID, fresh.OpID, "committing inside the builder copy must invalidate an unconsumed detached result")
-	assert.Len(t, daemon.recorded(), 4, "committing must trigger a fresh check_project run")
+	assert.Len(t, daemon.recorded(), 6, "committing must trigger a fresh check_project run")
 }
 
 // TestCheckProjectReturnsNoBuildWhileTargetPreparing verifies that a Studio
@@ -612,7 +612,7 @@ func TestCheckProjectConcurrentWaitersBothReceiveVerdict(t *testing.T) {
 	assert.True(t, requireCheckCompleted(t, r1.res).Passed)
 	assert.True(t, requireCheckCompleted(t, r2.res).Passed)
 	assert.Equal(t, r1.res.OpID, r2.res.OpID, "both concurrent waiters must receive the same operation verdict")
-	assert.Len(t, daemon.recorded(), 2, "concurrent waiters on an unchanged folder must not start a duplicate run")
+	assert.Len(t, daemon.recorded(), 3, "concurrent waiters on an unchanged folder must not start a duplicate run")
 
 	// Deterministically verify reverse completion order: if the reattached waiter
 	// consumes first, the original waiter still receives its completed verdict

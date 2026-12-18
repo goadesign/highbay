@@ -65,6 +65,42 @@ func TestCheckProjectLifecycle(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(clients.workingFolder, "scratch-test-write"))
 	assert.NoFileExists(t, filepath.Join(project, "scratch-test-write"))
 	assert.NoDirExists(t, filepath.Join(clients.cp.checkWorkDir, result.OpID, "src"))
+	commands := goFixture.recorded()
+	require.Len(t, commands, 3)
+	assert.Equal(t, []string{"telemetry", "off"}, commands[0].Args)
+	assert.Equal(t, []string{"list", "test"}, []string{commands[1].Args[0], commands[2].Args[0]})
+}
+
+// TestCheckProjectKeepsPrivateGoSetupFailure proves an initialization error
+// stops module work and leaves the server's saved output readable.
+func TestCheckProjectKeepsPrivateGoSetupFailure(t *testing.T) {
+	goFixture := newFakeCheckGo(t)
+	const diagnostic = "Go could not write the telemetry setting"
+	goFixture.mu.Lock()
+	goFixture.onTelemetry = func(*checkGoCommand) (string, string, int) {
+		return "", diagnostic, 1
+	}
+	goFixture.mu.Unlock()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("GOPROXY", "file:///developer-module-proxy")
+	clients := newCheckTestServer(t, Options{WorkspaceDir: newShopModule(t, nil)})
+
+	_, err := clients.httpClient.CheckProject(t.Context())
+	require.ErrorContains(t, err, "disable Go telemetry in the check's private home")
+	dir := onlyOperationDir(t, filepath.Dir(clients.cp.checkWorkDir))
+	commands := goFixture.recorded()
+	require.Len(t, commands, 1)
+	assert.Equal(t, []string{"telemetry", "off"}, commands[0].Args)
+	assert.Equal(t, dir, commands[0].Dir)
+	assert.Contains(t, commands[0].Env, "HOME="+filepath.Join(dir, "home"))
+	assert.Contains(t, commands[0].Env, "GOPROXY=off")
+	assert.NotContains(t, commands[0].Env, "XDG_CONFIG_HOME="+os.Getenv("XDG_CONFIG_HOME"))
+	assert.NoDirExists(t, filepath.Join(dir, "home"))
+	output, err := clients.httpClient.ReadCheckOutput(t.Context(), &genhighbay.ReadCheckOutputPayload{
+		OpID: new(filepath.Base(dir)),
+	})
+	require.NoError(t, err)
+	assert.Contains(t, output.Text, diagnostic)
 }
 
 // TestUpdateDependenciesLifecycle keeps partial changes in the disposable

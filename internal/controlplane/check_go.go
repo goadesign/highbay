@@ -49,9 +49,30 @@ func (op *checkOperation) runGo(
 	return op.runGoAt(ctx, mod, step, dir, args...)
 }
 
-// runGoAt supervises one Go invocation, keeps its output with the check, and
-// distinguishes a Go verdict from a command that could not run or clean up.
+// runGoAt prepares the private Go home before the first command that uses
+// the accepted source. Go's telemetry process can outlive its command group
+// and write into that home during cleanup. The setting command runs outside
+// the copied source with the private environment, including for downloads
+// that will use the developer's home to resolve modules.
 func (op *checkOperation) runGoAt(
+	ctx context.Context, mod, step, dir string, args ...string,
+) (moduleOutcome, bool, error) {
+	if !op.goHomeReady {
+		failure, ok, err := op.runGoCommand(ctx, ".", "telemetry", op.dir, "telemetry", "off")
+		if err != nil {
+			return moduleOutcome{}, false, err
+		}
+		if !ok {
+			return moduleOutcome{}, false, fmt.Errorf("disable Go telemetry in the check's private home: go telemetry off exited %d", failure.exitCode)
+		}
+		op.goHomeReady = true
+	}
+	return op.runGoCommand(ctx, mod, step, dir, args...)
+}
+
+// runGoCommand supervises one Go invocation, saves its output, and reports
+// separately whether Go failed or the command could not run or stop.
+func (op *checkOperation) runGoCommand(
 	ctx context.Context, mod, step, dir string, args ...string,
 ) (_ moduleOutcome, _ bool, retErr error) {
 	ctx, span := checkTracer(ctx).Start(ctx, "highbay.check.go", trace.WithAttributes(

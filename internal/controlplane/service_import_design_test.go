@@ -180,7 +180,7 @@ func init() {
 	require.NoError(t, err)
 	assert.Contains(t, out.Text, source)
 	assert.NoFileExists(t, filepath.Join(repo, importguard.InventoryPath))
-	assert.Len(t, daemon.recorded(), 2)
+	assert.Len(t, daemon.recorded(), 3)
 	teamCalls := team.Service.(*teamServiceFixture)
 	assert.NotContains(t, teamCalls.calls, "wake:"+brief.ChangeID)
 	request.Strategy = new(genhighbay.RepositoryStrategy("leave_as_is"))

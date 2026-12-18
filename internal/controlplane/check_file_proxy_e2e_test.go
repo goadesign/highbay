@@ -85,7 +85,9 @@ func TestCheckWithLocalModuleProxy(t *testing.T) {
 			"api/shop_test.go": `package shop
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"example.test/labels"
@@ -103,6 +105,10 @@ func TestPrivateModule(t *testing.T) {
 	}
 	if os.Getenv("GOPRIVATE") != "" {
 		t.Fatal("the test received the developer's private module settings")
+	}
+	mode, err := exec.Command("go", "env", "GOTELEMETRY").CombinedOutput()
+	if err != nil || strings.TrimSpace(string(mode)) != "off" {
+		t.Fatalf("private Go telemetry mode = %q (%v), want off", mode, err)
 	}
 }
 `,

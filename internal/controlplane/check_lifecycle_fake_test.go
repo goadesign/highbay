@@ -43,11 +43,13 @@ type (
 
 	// fakeCheckGo supplies verdicts while the real helper supervises commands.
 	fakeCheckGo struct {
-		mu        sync.Mutex
-		commands  []checkGoCommand
-		onRun     func(*checkGoCommand) (string, string, int)
-		beforeRun func(context.Context, string)
-		stopCh    chan struct{}
+		mu       sync.Mutex
+		commands []checkGoCommand
+		onRun    func(*checkGoCommand) (string, string, int)
+		// onTelemetry supplies an optional failure for private home setup.
+		onTelemetry func(*checkGoCommand) (string, string, int)
+		beforeRun   func(context.Context, string)
+		stopCh      chan struct{}
 	}
 
 	// checkClients bundles a test server's ControlPlane and HTTP/MCP clients.
@@ -90,6 +92,9 @@ func (f *fakeCheckGo) handle(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.commands = append(f.commands, command)
 	before, run := f.beforeRun, f.onRun
+	if command.Args[0] == "telemetry" {
+		run = f.onTelemetry
+	}
 	f.mu.Unlock()
 	if before != nil {
 		before(r.Context(), command.Args[0])
@@ -191,7 +196,7 @@ func testGoToolchain(ctx context.Context) (CheckGo, error) {
 	if fake := os.Getenv(testGoExecutableEnv); fake != "" {
 		goBin = fake
 	}
-	env := []string{"GOENV=off", "GOWORK=off", "GOTELEMETRY=off"}
+	env := []string{"GOENV=off", "GOWORK=off", "GOTOOLCHAIN=local"}
 	for _, key := range keys[:2] {
 		env = append(env, key+"="+values[key])
 	}

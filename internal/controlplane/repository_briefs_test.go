@@ -379,7 +379,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	workspace, err := client.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, "passed", workspace.Adoption.Baseline.State)
-	assert.Len(t, goCommands.recorded(), 2, "one baseline checks the shared commit")
+	assert.Len(t, goCommands.recorded(), 3, "one baseline checks the shared commit")
 	fixture.mu.Lock()
 	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+first.ChangeID))
 	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+second.ChangeID))
