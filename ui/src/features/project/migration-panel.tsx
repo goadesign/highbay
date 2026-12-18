@@ -16,6 +16,7 @@ import {
   verificationScenarioBadgeVariant, verificationScenarioOutcomeLabel,
 } from "../../domain/roles";
 import { RepairCheckCard, type RepairAttentionTerminal } from "./test-repair-panel";
+import { ReviewFileGroup } from "./review-file-group";
 
 export interface MigrationServiceCheckState {
   label: string;
@@ -354,36 +355,25 @@ export function RepositoryMigrationPanel({
             </div>
           </div>
 
-          {partitionedRetired !== null && partitionedRetired.tests.length > 0 ? (
-            <div className="repair-file-group" data-tone="warning">
-              <h3>Retired tests and fixtures</h3>
-              <p className="repair-copy">
-                This cleanup removes pre-migration tests or fixtures. The migration Story verification report
-                records the checks that ran after their removal.
-              </p>
-              <RetiredFileList paths={partitionedRetired.tests} disabled={busy} onOpen={openRetiredSource} />
-            </div>
-          ) : null}
-
-          {partitionedRetired !== null && partitionedRetired.repoFiles.length > 0 ? (
-            <div className="repair-file-group" data-tone="warning">
-              <h3>Retired workflows and docs</h3>
-              <p className="repair-copy">
-                The removed workflows and README files should cover only retired legacy code.
-              </p>
-              <RetiredFileList paths={partitionedRetired.repoFiles} disabled={busy} onOpen={openRetiredSource} />
-            </div>
-          ) : null}
-
-          {partitionedRetired !== null && partitionedRetired.other.length > 0 ? (
-            <div className="repair-file-group" data-tone="note">
-              <h3>Retired legacy files</h3>
-              <p className="repair-copy">
-                Only pre-migration files outside protected Golden Path paths can be removed.
-              </p>
-              <RetiredFileList paths={partitionedRetired.other} disabled={busy} onOpen={openRetiredSource} />
-            </div>
-          ) : null}
+          {partitionedRetired === null ? null : (
+            <React.Fragment key={`${retainedCleanup.cleanup_id}:${candidate.commit}`}>
+              {partitionedRetired.tests.length === 0 ? null : (
+                <ReviewFileGroup heading="Tests and fixtures to delete" files={partitionedRetired.tests} tone="warning"
+                  note="This cleanup removes pre-migration tests or fixtures. The migration Story verification report records the checks that ran after their removal."
+                  disabled={busy} onOpen={openRetiredSource} />
+              )}
+              {partitionedRetired.repoFiles.length === 0 ? null : (
+                <ReviewFileGroup heading="Workflows and docs to delete" files={partitionedRetired.repoFiles} tone="warning"
+                  note="The removed workflows and README files should cover only retired legacy code."
+                  disabled={busy} onOpen={openRetiredSource} />
+              )}
+              {partitionedRetired.other.length === 0 ? null : (
+                <ReviewFileGroup heading="Legacy files to delete" files={partitionedRetired.other} tone="note"
+                  note="Only pre-migration files outside protected Golden Path paths can be removed."
+                  disabled={busy} onOpen={openRetiredSource} />
+              )}
+            </React.Fragment>
+          )}
         </div>
       ) : null}
 
@@ -424,26 +414,6 @@ export function RepositoryMigrationPanel({
         </div>
       ) : null}
     </section>
-  );
-}
-
-// RetiredFileList lets the owner open each deleted path at its migration version.
-function RetiredFileList({ paths, disabled, onOpen }: {
-  paths: readonly string[];
-  disabled: boolean;
-  onOpen: (path: string) => void;
-}) {
-  return (
-    <ul className="repair-file-list">
-      {paths.map((path) => (
-        <li key={path} className="repair-file-row">
-          <LinkButton variant="text" aria-label={`Open ${path}`} disabled={disabled} onClick={() => onOpen(path)}>
-            <code>{path}</code>
-          </LinkButton>
-          <Badge variant="destructive">Deleted</Badge>
-        </li>
-      ))}
-    </ul>
   );
 }
 

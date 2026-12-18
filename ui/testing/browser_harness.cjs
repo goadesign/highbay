@@ -3238,6 +3238,7 @@ async function runTestRepairScenario(dt, input, facts) {
   const repairFinished = await until(tab,
     `!document.querySelector('#highbay-activity-toggle')?.textContent.includes('Starting')`);
   if (repairFinished.timed_out) throw new Error("The repair terminal still shows Starting after submitting its checked result.");
+  await checkRepairFileFinder(tab);
 
   // Inspect the output from running the tests in the fix.
   await evaluate(tab,
@@ -3473,6 +3474,44 @@ async function runTestRepairScenario(dt, input, facts) {
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// checkRepairFileFinder opens a duplicate basename from the second page of the
+// changed test fixtures and verifies the exact diff and the return position.
+async function checkRepairFileFinder(tab) {
+  const group = `document.querySelector('.repair-file-group[data-tone="warning"]')`;
+  const rows = `(${group}).querySelectorAll('.repair-file-row')`;
+  const filter = `(${group}).querySelector('input[type="search"]')`;
+  const button = (label) => `Array.from((${group}).querySelectorAll('button')).find(b => b.textContent === ${JSON.stringify(label)})`;
+  if (await evaluate(tab, `(${rows}).length !== 5 || !(${group}).querySelector('h3').textContent.includes('(12)')`)) {
+    throw new Error("The changed test fixtures did not show their total and five-file preview");
+  }
+  await evaluate(tab, `(${button('Browse files')}).click()`);
+  if ((await until(tab, `document.activeElement === (${filter}) && (${rows}).length === 8`)).timed_out) {
+    throw new Error("Browse files did not focus the filter and show a bounded page");
+  }
+  await tab.dt.send("Input.insertText", { text: "examples/" }, tab.sessionId);
+  const status = `(${group}).querySelector('[role="status"]').textContent`;
+  if ((await until(tab, `${status} === '1–8 of 10'`)).timed_out) {
+    throw new Error("Filtering by directory did not narrow the files with repeated basenames");
+  }
+  await evaluate(tab, `(${button('Next files')}).click()`);
+  const selected = "internal/calc/testdata/examples/09/case.json";
+  const row = `(${group}).querySelector('button[aria-label="Open ${selected}"]')`;
+  if ((await until(tab, `${status} === '9–10 of 10' && (${row})?.textContent === '${selected}'`)).timed_out) {
+    throw new Error("The second page did not show the full path of the matching file");
+  }
+  await evaluate(tab, `(${row}).click()`);
+  if ((await until(tab, `document.querySelector('.dp h2')?.textContent === '${selected}' &&
+    document.querySelector('.dp pre.source-code')?.textContent.includes('+{"expected":9}')`)).timed_out) {
+    throw new Error("The selected fixture opened a different file's diff");
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  if ((await until(tab, `!document.querySelector('.dp') && document.activeElement === (${row}) &&
+    (${filter})?.value === 'examples/' && ${status} === '9–10 of 10'`)).timed_out) {
+    throw new Error("Closing the diff lost the selected row, query, or page");
+  }
+  await evaluate(tab, `(${button('Show preview')}).click()`);
 }
 
 // Check the dock after the project server observes the managed repair terminal.

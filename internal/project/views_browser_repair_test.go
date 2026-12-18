@@ -8,6 +8,7 @@ package project
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -136,8 +137,17 @@ func checkTestRepairInBrowser(t *testing.T) {
 			"internal/calc/testdata/case.json": "{\"expected\":5,\"checked\":true}\n",
 			"go.mod":                           "module example.com/orders\n\n// repaired\ngo 1.27\n",
 		}
+		// Give the changed-test category several pages and repeated basenames.
+		for index := range 10 {
+			path := fmt.Sprintf("internal/calc/testdata/examples/%02d/case.json", index)
+			edits[path] = fmt.Sprintf("{\"expected\":%d}\n", index)
+		}
 		for rel, content := range edits {
-			if err := os.WriteFile(filepath.Join(folder, rel), []byte(content), 0o600); err != nil {
+			path := filepath.Join(folder, rel)
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				return err
+			}
+			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 				return err
 			}
 		}
