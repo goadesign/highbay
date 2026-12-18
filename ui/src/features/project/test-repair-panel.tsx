@@ -466,7 +466,7 @@ export function RepairDiffDialog({
       {stale ? null : diff.loading && diff.text === "" ? (
         <p role="status">Loading the changes…</p>
       ) : diff.text !== "" && diff.fileNames !== null ? (
-        <div hidden={diff.source !== null}>
+        <div className="saved-patch-view" hidden={diff.source !== null}>
           {diff.fileNames.headings === "exact" || diff.files.length === 0 ? null : (
             <ReviewFileGroup key={diff.checkOpID} heading={diff.kind === "cleanup" ? "Files to delete" : "Changed files"}
               files={diff.files.map((file) => file.path)} disabled={disabled} onOpen={openFile} />

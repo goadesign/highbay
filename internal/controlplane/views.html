@@ -11501,6 +11501,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: grid;
     gap: var(--s3);
   }
+  .saved-patch-view:not([hidden]) {
+    display: grid;
+    gap: var(--s3);
+  }
   .saved-patch-path {
     position: sticky;
     inset-block-start: -1rem;
@@ -122008,7 +122012,7 @@ stale ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Alert, { variant: "warning
 canReload ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Button, { variant: "secondary", disabled: disabled || diff.loading, onClick: onReload, children: "Reload current diff" }) : null
 ] }) }) : null,
 diff.error !== null && !stale ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "workspace-error", role: "alert", children: diff.error }) : null,
-stale ? null : diff.loading && diff.text === "" ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { role: "status", children: "Loading the changes\u2026" }) : diff.text !== "" && diff.fileNames !== null ? /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { hidden: diff.source !== null, children: [
+stale ? null : diff.loading && diff.text === "" ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { role: "status", children: "Loading the changes\u2026" }) : diff.text !== "" && diff.fileNames !== null ? /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "saved-patch-view", hidden: diff.source !== null, children: [
 diff.fileNames.headings === "exact" || diff.files.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
 ReviewFileGroup,
 {
