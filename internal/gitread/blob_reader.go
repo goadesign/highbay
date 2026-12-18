@@ -45,9 +45,7 @@ func NewBlobReader(ctx context.Context, repo string) *BlobReader {
 // Open streams the bytes for a full Git blob ID. An error leaves the caller
 // responsible for closing the reader rather than continuing the session.
 func (s *BlobReader) Open(oid string) (io.ReadCloser, error) {
-	if (len(oid) != 40 && len(oid) != 64) || strings.IndexFunc(oid, func(c rune) bool {
-		return (c < '0' || c > '9') && (c < 'a' || c > 'f')
-	}) >= 0 {
+	if !validObjectID(oid) {
 		return nil, errors.New("invalid Git blob ID")
 	}
 	if s.active {
@@ -136,4 +134,11 @@ func (s *BlobReader) start() error {
 	}
 	s.input, s.output, s.cmd = input, bufio.NewReader(output), cmd
 	return nil
+}
+
+// validObjectID accepts full SHA-1 and SHA-256 IDs emitted by Git.
+func validObjectID(oid string) bool {
+	return (len(oid) == 40 || len(oid) == 64) && strings.IndexFunc(oid, func(c rune) bool {
+		return (c < '0' || c > '9') && (c < 'a' || c > 'f')
+	}) < 0
 }

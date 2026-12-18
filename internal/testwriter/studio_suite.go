@@ -22,18 +22,7 @@ import (
 	"strings"
 
 	"github.com/goadesign/highbay/internal/designeval"
-)
-
-type (
-	// closureBlobSpec records one committed contract file to stream via git cat-file --batch.
-	closureBlobSpec struct {
-		// rel is the module-relative slash path.
-		rel string
-		// oid is the Git blob object ID.
-		oid string
-		// isManifest marks root go.mod or go.sum.
-		isManifest bool
-	}
+	"github.com/goadesign/highbay/internal/gitread"
 )
 
 // readBaseContractClosure reads root {go.mod, go.sum} and every regular file
@@ -47,73 +36,41 @@ func readBaseContractClosure(
 	if cleanPrefix == "." {
 		cleanPrefix = ""
 	}
-	lsArgs := []string{"ls-tree", "-r", "-z", baseCommit}
-	if cleanPrefix != "" {
-		lsArgs = append(lsArgs, "--", cleanPrefix)
-	}
-	out, err := wc.git(ctx, wc.dir, nil, lsArgs...)
+	nested := make(map[string]bool)
+	var specs []gitread.TreeEntry
+	err := gitread.WalkTree(ctx, wc.gitDir, baseCommit, cleanPrefix, func(entry gitread.TreeEntry) {
+		rel := entry.Path
+		if rel != "go.mod" && path.Base(rel) == "go.mod" {
+			nested[path.Dir(rel)] = true
+		}
+		regular := entry.Mode == "100644" || entry.Mode == "100755"
+		if rel == "go.mod" || rel == "go.sum" || designeval.IsContractClosurePath(rel) ||
+			!regular && designeval.IsContractClosureDirPath(rel) {
+			specs = append(specs, entry)
+		}
+	})
 	if err != nil {
 		return designeval.ContractFilesClosure{}, fmt.Errorf("list base contract closure at %s: %w", baseCommit, err)
 	}
-	entries := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
-	nested := make(map[string]bool)
-	for _, entry := range entries {
-		_, name, found := strings.Cut(entry, "\t")
-		if found && name != path.Join(cleanPrefix, "go.mod") && path.Base(name) == "go.mod" {
-			nested[path.Dir(name)] = true
-		}
-	}
-	var specs []closureBlobSpec
-	for _, entry := range entries {
-		if entry == "" {
-			continue
-		}
-		meta, repoPath, ok := strings.Cut(entry, "\t")
-		if !ok {
-			continue
-		}
-		fields := strings.Fields(meta)
-		if len(fields) < 3 {
-			continue
-		}
-		mode, objType, oid := fields[0], fields[1], fields[2]
-		rel := repoPath
-		if cleanPrefix != "" {
-			var has bool
-			rel, has = strings.CutPrefix(repoPath, cleanPrefix+"/")
-			if !has {
-				continue
-			}
-		}
-		isManifest := rel == "go.mod" || rel == "go.sum"
-		insideNested := false
-		for dir := path.Dir(repoPath); dir != "." && dir != cleanPrefix; dir = path.Dir(dir) {
+	// A nested go.mod can sort after other files in the same module. Apply
+	// the boundary after the walk so those files never enter the closure.
+	specs = slices.DeleteFunc(specs, func(entry gitread.TreeEntry) bool {
+		for dir := path.Dir(entry.Path); dir != "."; dir = path.Dir(dir) {
 			if nested[dir] {
-				insideNested = true
-				break
+				return true
 			}
 		}
-		if insideNested {
-			continue
-		}
-		isClosure := designeval.IsContractClosurePath(rel)
-		if mode != "100644" && mode != "100755" && (isManifest || isClosure || designeval.IsContractClosureDirPath(rel)) {
-			return designeval.ContractFilesClosure{}, fmt.Errorf("base contract path %s must be a regular file", rel)
-		}
-		if !isManifest && !isClosure {
-			continue
-		}
-		if objType != "blob" {
-			return designeval.ContractFilesClosure{}, fmt.Errorf("base contract path %s is not a regular file", rel)
-		}
-		specs = append(specs, closureBlobSpec{rel: rel, oid: oid, isManifest: isManifest})
-	}
+		return false
+	})
 	manifests := make(map[string]string, 2)
 	files := make(map[string]string, len(specs))
 	if len(specs) > 0 {
 		var stdin bytes.Buffer
 		for _, spec := range specs {
-			stdin.WriteString(spec.oid)
+			if spec.Mode != "100644" && spec.Mode != "100755" {
+				return designeval.ContractFilesClosure{}, fmt.Errorf("base contract path %s must be a regular file", spec.Path)
+			}
+			stdin.WriteString(spec.ObjectID)
 			stdin.WriteByte('\n')
 		}
 		args := append(slices.Clone(gitFlags), "--git-dir="+wc.gitDir, "cat-file", "--batch")
@@ -129,27 +86,27 @@ func readBaseContractClosure(
 		for _, spec := range specs {
 			header, err := reader.ReadString('\n')
 			if err != nil {
-				return designeval.ContractFilesClosure{}, fmt.Errorf("read blob header for %s: %w", spec.rel, err)
+				return designeval.ContractFilesClosure{}, fmt.Errorf("read blob header for %s: %w", spec.Path, err)
 			}
 			parts := strings.Fields(strings.TrimSpace(header))
 			if len(parts) < 3 || parts[1] != "blob" {
-				return designeval.ContractFilesClosure{}, fmt.Errorf("unexpected git cat-file header for %s: %q", spec.rel, strings.TrimSpace(header))
+				return designeval.ContractFilesClosure{}, fmt.Errorf("unexpected git cat-file header for %s: %q", spec.Path, strings.TrimSpace(header))
 			}
 			size, err := strconv.Atoi(parts[2])
 			if err != nil || size < 0 {
-				return designeval.ContractFilesClosure{}, fmt.Errorf("invalid blob size for %s: %q", spec.rel, parts[2])
+				return designeval.ContractFilesClosure{}, fmt.Errorf("invalid blob size for %s: %q", spec.Path, parts[2])
 			}
 			buf := make([]byte, size)
 			if _, err := io.ReadFull(reader, buf); err != nil {
-				return designeval.ContractFilesClosure{}, fmt.Errorf("read blob content for %s: %w", spec.rel, err)
+				return designeval.ContractFilesClosure{}, fmt.Errorf("read blob content for %s: %w", spec.Path, err)
 			}
 			if _, err := reader.ReadByte(); err != nil {
-				return designeval.ContractFilesClosure{}, fmt.Errorf("read blob trailer for %s: %w", spec.rel, err)
+				return designeval.ContractFilesClosure{}, fmt.Errorf("read blob trailer for %s: %w", spec.Path, err)
 			}
-			if spec.isManifest {
-				manifests[spec.rel] = string(buf)
+			if spec.Path == "go.mod" || spec.Path == "go.sum" {
+				manifests[spec.Path] = string(buf)
 			} else {
-				files[spec.rel] = string(buf)
+				files[spec.Path] = string(buf)
 			}
 		}
 	}
