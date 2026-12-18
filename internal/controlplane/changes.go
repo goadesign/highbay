@@ -10,9 +10,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -36,6 +38,7 @@ type projectChanges struct {
 	agreements         agreementPlacements
 	checkableMerges    []*genhighbay.BuildTarget
 	mergedChanges      []*genhighbay.MergedChange
+	currentDesign      *genhighbay.CurrentDesignSource
 	targetBranchCommit *string
 	waitingEnhancement *genhighbay.WorkspaceProposal
 	blockingDefect     *genhighbay.WorkspaceProposal
@@ -457,6 +460,26 @@ func (c *ControlPlane) readProjectChanges(
 		span.SetStatus(codes.Error, "read baseline layout")
 		return nil, errors.New("list changes: saved diagram layout could not be read")
 	}
+	var currentDesign *genhighbay.CurrentDesignSource
+	if initializing == nil && owner == c.team.Owner {
+		directory, dev, ino := c.currentWorkspaceTarget()
+		_, _, head, err := currentProjectCommit(ctx, directory)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "read Current design commit")
+		} else if head != "" {
+			layoutVersion, err := currentDesignLayoutVersion(directory, dev, ino, baselineLayoutVer)
+			if err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "read Current design layout")
+			} else {
+				currentDesign = &genhighbay.CurrentDesignSource{
+					Commit: genhighbay.RepositoryCommit(head), LayoutVersion: layoutVersion,
+					Verified: designCommitVerified(owner, head, latest, records),
+				}
+			}
+		}
+	}
 	designing := make([]*genhighbay.DesigningChange, 0, len(briefs.pending))
 	deliveries := make(map[string]*briefDelivery)
 	briefOutcomes := make(map[string]int64)
@@ -574,7 +597,7 @@ func (c *ControlPlane) readProjectChanges(
 		},
 		records: records, pendingBriefs: briefs.pending, briefSubmissions: submissions,
 		held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
-		checkableMerges: checkable, mergedChanges: merged, targetBranchCommit: targetBranchCommit,
+		checkableMerges: checkable, mergedChanges: merged, currentDesign: currentDesign, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, blockingDefect: blockingDefect,
 		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyRefreshState: story.State,
 		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
@@ -615,6 +638,7 @@ func (c *ControlPlane) readProjectChanges(
 		Builds             []string                                `json:"builds"`
 		Studio             []string                                `json:"studio,omitempty"`
 		BaselineLayout     string                                  `json:"baseline_layout,omitempty"`
+		CurrentDesign      *genhighbay.CurrentDesignSource         `json:"current_design,omitempty"`
 		ApprovalAvailable  bool                                    `json:"approval_available"`
 		Team               *genhighbay.TeamSnapshot                `json:"team"`
 		PersonQuestions    []*genhighbay.PersonQuestionRequest     `json:"person_questions,omitempty"`
@@ -631,7 +655,7 @@ func (c *ControlPlane) readProjectChanges(
 		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
 		Activity           []*genhighbay.WorkspaceActivity         `json:"activity,omitempty"`
-	}{adoption, testRepair, migration, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+	}{adoption, testRepair, migration, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, baselineLayoutVer, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, targetWire, agreements, checkable, unreadableNames, unknown, state.activity})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
@@ -645,6 +669,30 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	state.list.Version = hex.EncodeToString(sum[:])
 	return state, nil
+}
+
+// currentDesignLayoutVersion reads the saved overlay digest and file metadata
+// without opening the diagram at each poll. Publishing replaces the file,
+// which changes the version even if a browser missed the staged overlay.
+func currentDesignLayoutVersion(dir string, dev, ino uint64, overlay string) (string, error) {
+	_, project, err := openModuleRootWithIdentity(dir, dev, ino)
+	if err != nil {
+		return "", err
+	}
+	info, statErr := project.Lstat(diagramLayoutPath)
+	if errors.Is(statErr, fs.ErrNotExist) {
+		statErr = nil
+	}
+	if err := errors.Join(statErr, project.Close()); err != nil {
+		return "", err
+	}
+	version := fmt.Sprintf("%d:%d:%s", dev, ino, overlay)
+	if info != nil {
+		stat := info.Sys().(*syscall.Stat_t)
+		version += fmt.Sprintf(":%d:%d:%d:%d", stat.Ino, info.Size(), info.ModTime().UnixNano(), info.Mode())
+	}
+	sum := sha256.Sum256([]byte(version))
+	return hex.EncodeToString(sum[:]), nil
 }
 
 // compare puts the newer original brief first and uses its change ID for equal times.

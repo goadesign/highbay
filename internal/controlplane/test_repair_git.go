@@ -2,11 +2,9 @@
 package controlplane
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"path"
 	"path/filepath"
@@ -183,63 +181,18 @@ func separateModulePath(
 func nestedModuleRoots(
 	ctx context.Context, repo, prefix string, commit genhighbay.RepositoryCommit,
 ) (map[string]string, error) {
-	work, cancel := context.WithCancel(ctx)
-	defer cancel()
 	module := strings.TrimSuffix(prefix, "/")
-	args := []string{"ls-tree", "-r", "-z", "--full-tree", string(commit)}
-	if module != "" {
-		args = append(args, "--", module+"/")
-	}
-	cmd := gitread.Command(work, repo, args...)
-	stdout, err := cmd.StdoutPipe()
+	roots := make(map[string]string)
+	err := gitread.WalkTree(ctx, repo, string(commit), module, func(entry gitread.TreeEntry) {
+		dir := path.Dir(entry.Path)
+		if entry.Mode != "160000" && dir != "." && strings.EqualFold(path.Base(entry.Path), "go.mod") {
+			roots[foldPath(dir)] = dir
+		}
+	})
 	if err != nil {
 		return nil, err
 	}
-	stderr := &cappedBuffer{limit: gitReadMaxStderr}
-	cmd.Stderr = stderr
-	if err := cmd.Start(); err != nil {
-		return nil, err
-	}
-	roots, readErr := readNestedManifests(bufio.NewReader(stdout), module)
-	if readErr != nil {
-		cancel()
-	}
-	waitErr := cmd.Wait()
-	switch {
-	case ctx.Err() != nil:
-		return nil, fmt.Errorf("list module files: %w", ctx.Err())
-	case readErr != nil:
-		return nil, readErr
-	case waitErr != nil:
-		return nil, fmt.Errorf("list module files: %w: %s", waitErr, stderr.buf.String())
-	}
 	return roots, nil
-}
-
-// readNestedManifests reads `git ls-tree -r -z` entries one at a time and
-// keeps each file named go.mod, in any letter case, below the module root.
-func readNestedManifests(entries *bufio.Reader, module string) (map[string]string, error) {
-	roots := make(map[string]string)
-	for {
-		entry, err := entries.ReadString(0)
-		if err == io.EOF && entry == "" {
-			return roots, nil
-		}
-		if err != nil {
-			return nil, errors.New("Git returned an incomplete list of module files")
-		}
-		meta, name, found := strings.Cut(strings.TrimSuffix(entry, "\x00"), "\t")
-		fields := strings.Fields(meta)
-		if module != "" && found {
-			name, found = strings.CutPrefix(name, module+"/")
-		}
-		if !found || len(fields) != 3 {
-			return nil, errors.New("Git returned an invalid module file entry")
-		}
-		if dir := path.Dir(name); fields[1] == "blob" && dir != "." && strings.EqualFold(path.Base(name), "go.mod") {
-			roots[foldPath(dir)] = dir
-		}
-	}
 }
 
 // foldPath maps every spelling of a path that a case-insensitive,

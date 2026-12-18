@@ -15,6 +15,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -323,7 +324,16 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		}
 		if hasMod && hasSum {
 			manifests := map[string]string{"go.mod": string(goModBytes), "go.sum": string(goSumBytes)}
-			sysEval, err = c.evaluateSystemAt(ctx, repo, prefix, commit, "", authored, manifests)
+			evaluation, cancel := context.WithTimeout(ctx, defaultStoryRefreshTimeout)
+			sysEval, err = c.evaluateSystemAt(evaluation, repo, prefix, commit, "", authored, manifests)
+			timedOut := errors.Is(evaluation.Err(), context.DeadlineExceeded) && ctx.Err() == nil
+			cancel()
+			if timedOut {
+				span := trace.SpanFromContext(ctx)
+				span.RecordError(context.DeadlineExceeded)
+				span.SetStatus(codes.Error, "evaluate the committed design before the deadline")
+				return nil, genhighbay.MakeUnavailable(errors.New("The current design evaluation timed out."))
+			}
 			if err == nil {
 				refreshState = sysEval.Outcome
 			} else {
@@ -551,12 +561,8 @@ func (c *ControlPlane) headCommitVerified(owner, headCommit string) (bool, error
 		if err != nil {
 			return false, err
 		}
-		for _, run := range latest {
-			if run.State.Kind == verifyrun.StateCompleted &&
-				run.State.Report.Passed &&
-				run.Request.Plan.CandidateCommit == headCommit {
-				return true, nil
-			}
+		if designCommitVerified(owner, headCommit, latest, nil) {
+			return true, nil
 		}
 	}
 	c.mu.RLock()
@@ -565,12 +571,24 @@ func (c *ControlPlane) headCommitVerified(owner, headCommit string) (bool, error
 	if err != nil {
 		return false, err
 	}
-	for _, rec := range records {
-		if rec.owner == owner && rec.card.Approval != nil && rec.card.Approval.CandidateCommit == headCommit {
-			return true, nil
+	return designCommitVerified(owner, headCommit, nil, records), nil
+}
+
+// designCommitVerified uses the same passing run or saved approval evidence
+// in Current design and in the workspace overview that opens it.
+func designCommitVerified(owner, commit string, latest map[string]verifyrun.Run, records []storedChangeCard) bool {
+	for _, run := range latest {
+		if run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed &&
+			run.Request.Plan.CandidateCommit == commit {
+			return true
 		}
 	}
-	return false, nil
+	for _, rec := range records {
+		if rec.owner == owner && rec.card.Approval != nil && rec.card.Approval.CandidateCommit == commit {
+			return true
+		}
+	}
+	return false
 }
 
 // storyOpStateAt returns the state and diagnostic of owner's Story refresh

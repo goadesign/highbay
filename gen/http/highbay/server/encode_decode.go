@@ -6310,19 +6310,6 @@ func EncodeStartRepositoryBriefError(encoder func(context.Context, http.Response
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return enc.Encode(body)
-		case "not_implemented":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartRepositoryBriefNotImplementedResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusNotImplemented)
-			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -6445,19 +6432,6 @@ func EncodeStartSavedRepositoryBriefError(encoder func(context.Context, http.Res
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusUnprocessableEntity)
-			return enc.Encode(body)
-		case "not_implemented":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartSavedRepositoryBriefNotImplementedResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusNotImplemented)
 			return enc.Encode(body)
 		case "unavailable":
 			var res *goa.ServiceError
@@ -11738,6 +11712,19 @@ func EncodeGetStudioSnapshotError(encoder func(context.Context, http.ResponseWri
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetStudioSnapshotUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
 			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError
@@ -17312,6 +17299,19 @@ func marshalHighbayBuildTargetToBuildTargetResponseBody(v *highbay.BuildTarget) 
 	return res
 }
 
+// marshalHighbayCurrentDesignSourceToCurrentDesignSourceResponseBody builds a
+// value of type *CurrentDesignSourceResponseBody from a value of type
+// *highbay.CurrentDesignSource.
+func marshalHighbayCurrentDesignSourceToCurrentDesignSourceResponseBody(v *highbay.CurrentDesignSource) *CurrentDesignSourceResponseBody {
+	res := &CurrentDesignSourceResponseBody{
+		Commit:        string(v.Commit),
+		LayoutVersion: v.LayoutVersion,
+		Verified:      v.Verified,
+	}
+
+	return res
+}
+
 // marshalHighbayWorkspaceAttentionToWorkspaceAttentionResponseBody builds a
 // value of type *WorkspaceAttentionResponseBody from a value of type
 // *highbay.WorkspaceAttention.
@@ -18348,7 +18348,8 @@ func marshalHighbayServiceStartupApprovedToServiceStartupApprovedResponseBody(v 
 // *highbay.WorkspaceAdoption.
 func marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(v *highbay.WorkspaceAdoption) *WorkspaceAdoptionResponseBody {
 	res := &WorkspaceAdoptionResponseBody{
-		NextAction: string(v.NextAction),
+		DependencyCheckFailure: v.DependencyCheckFailure,
+		NextAction:             string(v.NextAction),
 	}
 	if v.Repository != nil {
 		res.Repository = marshalHighbayRepositoryInspectionToRepositoryInspectionResponseBody(v.Repository)

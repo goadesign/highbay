@@ -16,7 +16,6 @@ export interface WorkspaceNavigationHost {
   getSelected(): SelectedChangeContent | null;
   setSelected(content: SelectedChangeContent | null): void;
   getMergedDesign(): StudioSnapshot | null;
-  getSubjectError(): string | null;
   clearAnswerHandoff(): void;
   setProposalArrival(arrival: ProposalArrival | undefined): void;
   clearMergeNotice(): void;
@@ -49,8 +48,7 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
       content?.brief.change_id === next.id && next.proposal !== undefined &&
       (next.proposal.revision === content.design?.revision.request_revision ||
         (next.proposal.design !== undefined && next.proposal.revision === content.earlierDesign?.request_revision));
-    const sameMergedRead = address.kind === "project-design" && next.kind === "project-design" &&
-      host.getMergedDesign() !== null && host.getSubjectError() === null;
+    const sameMergedRead = address.kind === "project-design" && next.kind === "project-design" && host.getMergedDesign() !== null;
     const sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" &&
       currentWalk.flowKey === nextWalk.flowKey;
     if (workspaceURL(next) !== workspaceURL(address)) {

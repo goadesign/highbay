@@ -68,6 +68,36 @@ const (
 	minimumStoryVersion = "v0.0.0-20261206235228-f92b7124876d"
 )
 
+// systemModuleMinimums are the dependencies whose selected versions the
+// evaluator checks before loading the design harness.
+var systemModuleMinimums = [...]struct {
+	module  string
+	version string
+}{
+	{harnessGoaModule, minimumGoaVersion},
+	{harnessGoaAIModule, minimumGoaAIVersion},
+	{harnessModelModule, minimumModelVersion},
+	{harnessStoryModule, minimumStoryVersion},
+}
+
+// ModuleFloorPolicy identifies the compatibility minimums and proposed repair
+// versions this evaluator applies to a committed module graph.
+func ModuleFloorPolicy() (string, error) {
+	mod, err := evaluatorGoMod()
+	if err != nil {
+		return "", err
+	}
+	versions := make(map[string]string, len(systemModuleMinimums))
+	for _, minimum := range systemModuleMinimums {
+		update, ok := requiredVersion(mod, minimum.module)
+		if !ok {
+			return "", fmt.Errorf("evaluator go.mod does not require %s", minimum.module)
+		}
+		versions[minimum.module] = minimum.version + " " + update
+	}
+	return SnapshotDigest(versions), nil
+}
+
 // ModuleFloorBlocks returns the version failures from an evaluation error.
 // Other failures, such as a local replacement missing generator exports, have
 // no version comparison to show.
@@ -226,17 +256,8 @@ func moduleUpgradeCommand(module, updateVersion string, resolved listedModule) s
 func systemModuleFloorBlocks(
 	evalMod, mod *modfile.File, resolved map[string]listedModule,
 ) ([]ModuleFloorBlock, error) {
-	minimums := [...]struct {
-		module  string
-		version string
-	}{
-		{harnessGoaModule, minimumGoaVersion},
-		{harnessGoaAIModule, minimumGoaAIVersion},
-		{harnessModelModule, minimumModelVersion},
-		{harnessStoryModule, minimumStoryVersion},
-	}
 	var blocks []ModuleFloorBlock
-	for _, minimum := range minimums {
+	for _, minimum := range systemModuleMinimums {
 		got, present := resolved[minimum.module]
 		_, belongs := requiredVersion(mod, minimum.module)
 		if !belongs || !present || got.Main {

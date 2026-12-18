@@ -818,6 +818,7 @@ func studioMethods() {
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "request_revision does not name the agreed revision, waiting proposal, or waived review's proposal.")
 		Error("unprocessable", ErrorResult, "Reading a request_revision requires a change_id.")
+		Error("unavailable", ErrorResult, "The committed design evaluation exceeded its time budget. The caller can retry.")
 		Tool("get_studio_snapshot", "Read the evaluated System Studio snapshot. Pass change_id and request_revision for an exact saved revision. Omit request_revision to read that change's latest revision. Omit both fields to read the repository's committed design.")
 		HTTP(func() {
 			GET("/studio/snapshot")
@@ -827,6 +828,7 @@ func studioMethods() {
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 

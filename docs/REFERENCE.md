@@ -1591,9 +1591,11 @@ current commit (`service_imports` is present and `next_action` is
 `send_request`), omit `strategy`. A second choice returns `conflict` (409).
 For modules without a review, omit `strategy` on Golden Path repositories and
 choose `adopt_with_request` or `migrate_first` on other Go modules.
-Highbay saves the request and scope atomically and starts or joins the
-baseline check for that exact commit. If the committed Goa system design
-has no `gen/highbay_imports.json`, starting design authorizes Highbay to run
+Highbay saves the request and scope atomically. It checks the selected
+commit's Goa dependencies in the background before starting a new baseline
+check. If Go cannot resolve the dependencies, the request remains queued and
+`adoption.next_action` is `retry_design_dependencies`. If the committed Goa
+system design has no `gen/highbay_imports.json`, starting design authorizes Highbay to run
 the committed design code on the host with the owner's file and network
 access after tests pass. Highbay generates the inventory in a temporary
 copy and checks the committed service sources against it. It does not write
@@ -1617,9 +1619,10 @@ Replaying the same `submission_key` with the same words, files, `commit`,
 `change_id`, current `commit`, optional `strategy` (`adopt_with_request`,
 `migrate_first`, or `leave_as_is`), and optional `service`. This authorizes the
 same [host design check](#start_repository_brief) as starting a new request.
-For `prepare_service_imports` or `retry_service_imports` on the same commit,
-reuse the saved service and strategy. Omit `strategy` for a migration already
-in progress. A retry keeps the saved words, files and passing baseline.
+For `check_design_dependencies`, `retry_design_dependencies`,
+`prepare_service_imports` or `retry_service_imports` on the same commit, reuse
+the saved service and strategy. Omit `strategy` for a migration already in
+progress. A retry keeps the saved words, files and passing baseline.
 
 For a held migration that has yet to open, a newer passing commit may still
 need a service inventory. Submit the newer `commit` and omit `strategy` to
@@ -1895,7 +1898,11 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `set_aside_agreements`, `checkable_merges`, `agreement_summaries`, `merged`,
 `has_current_design`, `waiting`, and `unreadable`, plus optional `open_build`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
-`test_repair`, and `migration`.
+`test_repair`, `migration`, and `current_design_source`.
+
+- `current_design_source` identifies the checked-out commit, saved diagram
+  layout version, and whether the commit passed verification. The browser
+  uses these fields to open Current design and follow it as the source changes.
 
 - `activity` groups observed agent work and Highbay operations by project,
   change, exact build target, or verification run, in that order. Subjects of
@@ -2369,6 +2376,8 @@ and the Skeptic decide about it. They apply to Change Cards whose saved
 
 Reads one subject's evaluated design. The Architect, the Skeptic, and the
 Builders use it to see the same design.
+If evaluation of the checked-out commit times out, the method returns
+`unavailable` (`503`) and the browser offers **Retry**.
 
 | Input | Subject (`subject_kind`) |
 | --- | --- |
@@ -5466,19 +5475,19 @@ go test -race -count=1 -tags e2e ./cmd/highbay </dev/null
 go test -race -count=1 -timeout 60m -tags scaffold ./internal/scaffold </dev/null
 ```
 
-The **Full / opt-in (Linux)** job runs the named native browser tests and the
-isolated Herdr server lifecycle on integration-branch pushes, nightly and on
-manual full runs. The Linux PR profile job compiles and vets both tagged profiles. The scheduled job requires
-hosted Chrome, Node 26 and digest-checked Herdr Core 0.1.22. Missing tools fail setup.
-Its explicit browser roots cover page policy and sessions, phone layout, build
-and test review, keyboard access, and browser cleanup after its parent ends.
-They execute independently of ordinary project tests. The Herdr root, `TestHC`,
-runs Herdr Core and Highbay server with isolated state and fixture
-window and team effects; it starts no coding agent or model. Each package command
-has a five-minute alarm and the job has a ten-minute backstop. These bounds are
-not measured completion times. The complete selected set is in
+The **Full / opt-in (Linux)** job runs the isolated Herdr server lifecycle on
+pushes to `main`, nightly runs, and manual `opt-in` or `all` runs. It installs
+digest-checked Herdr Core and Chorus and requires a Redis executable. `TestHCWake`
+starts Redis on a private socket and requires both addressed messages to wake
+the managed Architect through Chorus. The test stops its own services.
+Developers can opt in with the `herdr` build tag. With `hc`, `chorus`, and
+`redis-server` installed, the tagged test starts its own Redis process.
+
+The separate **Full / browser (Linux)** job runs native browser tests for
+sessions, phone layout, build and test review, keyboard access, and browser
+cleanup. The page-policy journey checks browser session recovery, vertical
+Story journeys, and layouts down to 375 pixels. See the exact selections in
 [the integration workflow](../.github/workflows/integration.yml).
-The page-policy journey covers browser session recovery, vertical Story journeys without horizontal overflow, and phone-width layout down to 375 pixels.
 
 Local native checks need Chrome or Chromium and Node 22 or later. Set
 `HIGHBAY_TEST_BROWSER` when the browser is not installed in a standard place.

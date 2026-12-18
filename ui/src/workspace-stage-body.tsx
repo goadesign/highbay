@@ -370,9 +370,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       />
     ) : (
       <WorkspaceStage>
-        {subjectError === null ? <p>Opening the merged design…</p> : (
+        {subjectError === null ? <p role="status">Opening Current design…</p> : (
           <>
-            <h1>The merged design could not be read.</h1>
+            <h1>Current design could not be opened</h1>
             <p role="alert">{subjectError}</p>
             <Button variant="primary" onClick={onRefresh} disabled={disabled}>Retry</Button>
           </>

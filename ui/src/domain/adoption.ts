@@ -99,6 +99,7 @@ export function adoptionLeadsProjectHome(
   return adoption !== undefined && (
     adoptionBlocksStart(adoption) ||
     adoption.next_action === "fix_tests" ||
+    adoption.next_action === "retry_design_dependencies" ||
     adoption.next_action === "retry_service_imports"
   );
 }
@@ -169,7 +170,8 @@ export function hasServiceCheck(adoption: WorkspaceAdoption | undefined, migrati
 export function serviceCheckStep(adoption: WorkspaceAdoption | undefined, migration?: RepositoryMigration) {
   if (migration !== undefined && migration.state !== "waiting_for_baseline") return undefined;
   const action = adoption?.next_action;
-  if (action === "prepare_service_imports" || action === "checking_service_imports" || action === "retry_service_imports") {
+  if (action === "prepare_service_imports" || action === "checking_service_imports" || action === "retry_service_imports" ||
+    action === "check_design_dependencies" || action === "checking_design_dependencies" || action === "retry_design_dependencies") {
     return action;
   }
   return undefined;
@@ -212,6 +214,11 @@ export function designStartNotice(
       return `To retry the service boundary check${commit === undefined ? "" : ` on commit ${commit}`}${migration ? " before migrating" : ""}, Highbay will run the committed design code on this computer with your file and network access.`;
     case "checking_service_imports":
       return "Highbay is running the committed design code on this computer with your file and network access.";
+    case "check_design_dependencies":
+    case "retry_design_dependencies":
+      return "Highbay checks the committed Go dependencies before notifying the Architect. To check service boundaries, Highbay may also run committed design code on this computer with your file and network access.";
+    case "checking_design_dependencies":
+      return "Highbay is checking the dependencies of this commit before notifying the Architect.";
   }
 }
 
@@ -251,6 +258,12 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
       return { variant: "accent", label: "Checking baseline" };
     case "run_baseline":
       return { variant: "warning", label: "Baseline needed" };
+    case "check_design_dependencies":
+      return { variant: "warning", label: "Check design dependencies" };
+    case "checking_design_dependencies":
+      return { variant: "accent", label: "Checking design dependencies" };
+    case "retry_design_dependencies":
+      return { variant: "warning", label: "Dependency check failed" };
     case "prepare_service_imports":
       return { variant: "warning", label: "Check service boundaries" };
     case "checking_service_imports":

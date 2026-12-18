@@ -168,5 +168,5 @@ func (c *ControlPlane) architectTaskAdoption(
 	if err != nil {
 		return nil, err
 	}
-	return c.adoptionForDesign(ctx, inspection, target, saved, c.activeAdoptionBaseline)
+	return c.adoptionForDesign(inspection, target, saved, c.activeAdoptionBaseline), nil
 }

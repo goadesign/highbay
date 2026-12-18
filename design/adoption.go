@@ -132,6 +132,7 @@ var BaselineCheck = Type("BaselineCheck", func() {
 var WorkspaceNextAction = Type("WorkspaceNextAction", String, func() {
 	Description("The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one.")
 	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update",
+		"check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies",
 		"prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request")
 })
 
@@ -264,6 +265,9 @@ var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
 	Description("The repository inspection and baseline evidence before the project's first design.")
 	Attribute("repository", RepositoryInspection, "Facts about the currently bound workspace.")
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
+	Attribute("dependency_check_failure", String, "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.", func() {
+		MinLength(1)
+	})
 	Attribute("import_check_failure", ServiceImportCheckFailure, "Why the service check stopped. Present when the next action is retry_service_imports.")
 	Attribute("service_imports", ServiceImportReview, "Existing service source findings on this commit. When the next action is review_service_imports, choose whether to migrate or leave them in place before design.")
 	Attribute("next_action", WorkspaceNextAction, "The one next step for this workspace, derived by the server from the inspection and baseline.")

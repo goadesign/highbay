@@ -94,8 +94,11 @@ observed repository class, module path, commit, and any readiness findings:
   of the selected commit. Highbay can [prepare commands the tests require](REFERENCE.md#test-commands)
   before running them offline. You can check the tests before writing a request.
   This action does not run the design on your computer or wake the Architect.
-- **Start designing** saves your request and files and runs or joins the
-  baseline tests. Highbay checks service boundaries using the committed list
+- **Start designing** saves your request, files, and selected commit first.
+  You can reopen the request while Highbay checks the commit's Goa
+  dependencies and runs or joins its baseline tests. If Highbay cannot
+  resolve the dependencies, open the saved request and select **Retry
+  dependency check**. Highbay checks service boundaries using the committed list
   of services and allowed imports (`gen/highbay_imports.json`). If an existing
   Goa system design has no such list, starting design authorizes Highbay to
   run that commit's design code **on your computer with your file and network

@@ -493,6 +493,8 @@ type (
 		// activeAdoptionBaseline identifies the check this server owns. A saved
 		// running check without this live operation was interrupted. Guarded by mu.
 		activeAdoptionBaseline string
+		// moduleFloorPolicy identifies the evaluator's compatibility minimums and repair targets.
+		moduleFloorPolicy string
 		// repositoryWork is the active isolated repository operation, guarded by mu.
 		repositoryWork *repositoryWorkTask
 		// observeWorkspace is the source of current repository evidence.
@@ -685,6 +687,10 @@ func newWithWorkspaceGitTimeout(
 	if opts.ObserveWorkspace == nil {
 		return nil, errors.Join(errors.New("ObserveWorkspace is required"), cleanupFailedNew())
 	}
+	moduleFloorPolicy, err := designeval.ModuleFloorPolicy()
+	if err != nil {
+		return nil, errors.Join(err, cleanupFailedNew())
+	}
 	highbayVersion := strings.TrimSpace(opts.HighbayVersion)
 	if highbayVersion != "" && !buildversion.ValidVersion(highbayVersion) {
 		err := fmt.Errorf("highbay version %q must be a canonical semantic version such as v0.1.0", opts.HighbayVersion)
@@ -761,6 +767,7 @@ func newWithWorkspaceGitTimeout(
 		checkModuleCacheDir:      opts.CheckModuleCacheDir,
 		checkBuildCacheDir:       opts.CheckBuildCacheDir,
 		evaluator:                eval,
+		moduleFloorPolicy:        moduleFloorPolicy,
 		initialWorkspaceRoot:     wsRoot,
 		protectedDirs:            protectedDirs,
 		initialWorkspaceDev:      wsDev,

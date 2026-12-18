@@ -2125,6 +2125,8 @@ type GetWorkspaceResponseBody struct {
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
+	// Source read by Current design when the checked-out workspace has a commit.
+	CurrentDesignSource *CurrentDesignSourceResponseBody `form:"current_design_source,omitempty" json:"current_design_source,omitempty" xml:"current_design_source,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
@@ -2841,6 +2843,8 @@ type DeferProposalResponseBody struct {
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
+	// Source read by Current design when the checked-out workspace has a commit.
+	CurrentDesignSource *CurrentDesignSourceResponseBody `form:"current_design_source,omitempty" json:"current_design_source,omitempty" xml:"current_design_source,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
@@ -3140,6 +3144,8 @@ type SetAsideChangeResponseBody struct {
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
+	// Source read by Current design when the checked-out workspace has a commit.
+	CurrentDesignSource *CurrentDesignSourceResponseBody `form:"current_design_source,omitempty" json:"current_design_source,omitempty" xml:"current_design_source,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
@@ -3204,6 +3210,8 @@ type RestoreSetAsideChangeResponseBody struct {
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
+	// Source read by Current design when the checked-out workspace has a commit.
+	CurrentDesignSource *CurrentDesignSourceResponseBody `form:"current_design_source,omitempty" json:"current_design_source,omitempty" xml:"current_design_source,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
@@ -8233,25 +8241,6 @@ type StartRepositoryBriefUnavailableResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// StartRepositoryBriefNotImplementedResponseBody is the type of the "highbay"
-// service "start_repository_brief" endpoint HTTP response body for the
-// "not_implemented" error.
-type StartRepositoryBriefNotImplementedResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
 // StartRepositoryBriefForbiddenResponseBody is the type of the "highbay"
 // service "start_repository_brief" endpoint HTTP response body for the
 // "forbidden" error.
@@ -8313,25 +8302,6 @@ type StartSavedRepositoryBriefConflictResponseBody struct {
 // "highbay" service "start_saved_repository_brief" endpoint HTTP response body
 // for the "unprocessable" error.
 type StartSavedRepositoryBriefUnprocessableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// StartSavedRepositoryBriefNotImplementedResponseBody is the type of the
-// "highbay" service "start_saved_repository_brief" endpoint HTTP response body
-// for the "not_implemented" error.
-type StartSavedRepositoryBriefNotImplementedResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -12030,6 +12000,25 @@ type GetStudioSnapshotUnprocessableResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GetStudioSnapshotUnavailableResponseBody is the type of the "highbay"
+// service "get_studio_snapshot" endpoint HTTP response body for the
+// "unavailable" error.
+type GetStudioSnapshotUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // GetStudioSnapshotForbiddenResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body for the "forbidden" error.
 type GetStudioSnapshotForbiddenResponseBody struct {
@@ -15108,6 +15097,17 @@ type BuildTargetResponseBody struct {
 	ProjectBranch *string `form:"project_branch,omitempty" json:"project_branch,omitempty" xml:"project_branch,omitempty"`
 }
 
+// CurrentDesignSourceResponseBody is used to define fields on response body
+// types.
+type CurrentDesignSourceResponseBody struct {
+	// Commit that supplies the project's authored design and documents.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Version of the project's working-tree diagram layout and any saved overlay.
+	LayoutVersion string `form:"layout_version" json:"layout_version" xml:"layout_version"`
+	// Whether passing verification or a saved approval covers the design commit.
+	Verified bool `form:"verified" json:"verified" xml:"verified"`
+}
+
 // WorkspaceAttentionResponseBody is used to define fields on response body
 // types.
 type WorkspaceAttentionResponseBody struct {
@@ -15602,6 +15602,9 @@ type WorkspaceAdoptionResponseBody struct {
 	Repository *RepositoryInspectionResponseBody `form:"repository" json:"repository" xml:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
+	// Why committing or resolving the design dependencies stopped before Go could
+	// select them. Present when the owner can retry the check.
+	DependencyCheckFailure *string `form:"dependency_check_failure,omitempty" json:"dependency_check_failure,omitempty" xml:"dependency_check_failure,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
 	ImportCheckFailure *ServiceImportCheckFailureResponseBody `form:"import_check_failure,omitempty" json:"import_check_failure,omitempty" xml:"import_check_failure,omitempty"`
@@ -37065,6 +37068,9 @@ func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceRe
 	} else {
 		body.Merged = []*MergedChangeResponseBody{}
 	}
+	if res.CurrentDesignSource != nil {
+		body.CurrentDesignSource = marshalHighbayCurrentDesignSourceToCurrentDesignSourceResponseBody(res.CurrentDesignSource)
+	}
 	if res.Waiting != nil {
 		body.Waiting = make([]*WorkspaceAttentionResponseBody, len(res.Waiting))
 		for i, val := range res.Waiting {
@@ -38495,6 +38501,9 @@ func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposal
 	} else {
 		body.Merged = []*MergedChangeResponseBody{}
 	}
+	if res.CurrentDesignSource != nil {
+		body.CurrentDesignSource = marshalHighbayCurrentDesignSourceToCurrentDesignSourceResponseBody(res.CurrentDesignSource)
+	}
 	if res.Waiting != nil {
 		body.Waiting = make([]*WorkspaceAttentionResponseBody, len(res.Waiting))
 		for i, val := range res.Waiting {
@@ -39067,6 +39076,9 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 	} else {
 		body.Merged = []*MergedChangeResponseBody{}
 	}
+	if res.CurrentDesignSource != nil {
+		body.CurrentDesignSource = marshalHighbayCurrentDesignSourceToCurrentDesignSourceResponseBody(res.CurrentDesignSource)
+	}
 	if res.Waiting != nil {
 		body.Waiting = make([]*WorkspaceAttentionResponseBody, len(res.Waiting))
 		for i, val := range res.Waiting {
@@ -39238,6 +39250,9 @@ func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *Resto
 		}
 	} else {
 		body.Merged = []*MergedChangeResponseBody{}
+	}
+	if res.CurrentDesignSource != nil {
+		body.CurrentDesignSource = marshalHighbayCurrentDesignSourceToCurrentDesignSourceResponseBody(res.CurrentDesignSource)
 	}
 	if res.Waiting != nil {
 		body.Waiting = make([]*WorkspaceAttentionResponseBody, len(res.Waiting))
@@ -44635,21 +44650,6 @@ func NewStartRepositoryBriefUnavailableResponseBody(res *goa.ServiceError) *Star
 	return body
 }
 
-// NewStartRepositoryBriefNotImplementedResponseBody builds the HTTP response
-// body from the result of the "start_repository_brief" endpoint of the
-// "highbay" service.
-func NewStartRepositoryBriefNotImplementedResponseBody(res *goa.ServiceError) *StartRepositoryBriefNotImplementedResponseBody {
-	body := &StartRepositoryBriefNotImplementedResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
 // NewStartRepositoryBriefForbiddenResponseBody builds the HTTP response body
 // from the result of the "start_repository_brief" endpoint of the "highbay"
 // service.
@@ -44700,21 +44700,6 @@ func NewStartSavedRepositoryBriefConflictResponseBody(res *goa.ServiceError) *St
 // of the "highbay" service.
 func NewStartSavedRepositoryBriefUnprocessableResponseBody(res *goa.ServiceError) *StartSavedRepositoryBriefUnprocessableResponseBody {
 	body := &StartSavedRepositoryBriefUnprocessableResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewStartSavedRepositoryBriefNotImplementedResponseBody builds the HTTP
-// response body from the result of the "start_saved_repository_brief" endpoint
-// of the "highbay" service.
-func NewStartSavedRepositoryBriefNotImplementedResponseBody(res *goa.ServiceError) *StartSavedRepositoryBriefNotImplementedResponseBody {
-	body := &StartSavedRepositoryBriefNotImplementedResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -47655,6 +47640,21 @@ func NewGetStudioSnapshotConflictResponseBody(res *goa.ServiceError) *GetStudioS
 // service.
 func NewGetStudioSnapshotUnprocessableResponseBody(res *goa.ServiceError) *GetStudioSnapshotUnprocessableResponseBody {
 	body := &GetStudioSnapshotUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetStudioSnapshotUnavailableResponseBody builds the HTTP response body
+// from the result of the "get_studio_snapshot" endpoint of the "highbay"
+// service.
+func NewGetStudioSnapshotUnavailableResponseBody(res *goa.ServiceError) *GetStudioSnapshotUnavailableResponseBody {
+	body := &GetStudioSnapshotUnavailableResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

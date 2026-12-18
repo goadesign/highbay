@@ -544,21 +544,21 @@ type Service interface {
 	// with the same words and files returns the original brief without writing
 	// role preferences again.
 	SubmitBrief(context.Context, *SubmitBriefPayload) (res *SubmittedBrief, err error)
-	// Save the owner's request for the observed commit and start or join its
-	// baseline. Starting design authorizes Highbay to run the committed design
-	// with the owner's file and network access to check services without a
-	// committed inventory. The Architect waits for the tests, checks and any
-	// required review. Repeating the submission key with the same words, files,
-	// commit, and choices returns the saved brief.
+	// Save the owner's request for the observed commit and schedule its repository
+	// checks. Starting design authorizes Highbay to run the committed design with
+	// the owner's file and network access to check services without a committed
+	// inventory. The Architect waits for the tests, checks and any required
+	// review. Repeating the submission key with the same words, files, commit, and
+	// choices returns the saved brief.
 	StartRepositoryBrief(context.Context, *StartRepositoryBriefPayload) (res *SubmittedBrief, err error)
-	// Start design for a saved request, retry a failed service check, or choose a
-	// newer commit before the first proposal. Starting design authorizes Highbay
-	// to run the committed design with the owner's file and network access to
-	// check services without a committed inventory. Highbay retains the words and
-	// files. To restart a saved migration before the Architect opens its separate
-	// request, pass the current commit with a passing baseline and omit strategy.
-	// Highbay keeps the original migrate-first choice and notifies the Architect
-	// only about the migration.
+	// Start design for a saved request, retry a failed dependency or service
+	// check, or choose a newer commit before the first proposal. Starting design
+	// authorizes Highbay to run the committed design with the owner's file and
+	// network access to check services without a committed inventory. Highbay
+	// retains the words and files. To restart a saved migration before the
+	// Architect opens its separate request, pass the current commit with a passing
+	// baseline and omit strategy. Highbay keeps the original migrate-first choice
+	// and notifies the Architect only about the migration.
 	StartSavedRepositoryBrief(context.Context, *StartSavedRepositoryBriefPayload) (res *SubmittedBrief, err error)
 	// Find the brief the browser saved with this draft key. After a lost reply the
 	// browser can reopen the accepted change without uploading its files again.
@@ -2576,6 +2576,17 @@ type CurrentAgentActivity struct {
 	// Ordered steps the role reported for this work. Empty until the role reports
 	// a checklist.
 	Steps []*ProgressStep
+}
+
+// The committed source, local diagram layout and verification state displayed
+// in Current design.
+type CurrentDesignSource struct {
+	// Commit that supplies the project's authored design and documents.
+	Commit RepositoryCommit
+	// Version of the project's working-tree diagram layout and any saved overlay.
+	LayoutVersion string
+	// Whether passing verification or a saved approval covers the design commit.
+	Verified bool
 }
 
 // The server read the current file in the selected folder, which has no
@@ -8425,6 +8436,9 @@ type WorkspaceAdoption struct {
 	Repository *RepositoryInspection
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheck
+	// Why committing or resolving the design dependencies stopped before Go could
+	// select them. Present when the owner can retry the check.
+	DependencyCheckFailure *string
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
 	ImportCheckFailure *ServiceImportCheckFailure
@@ -8581,6 +8595,8 @@ type WorkspaceOverview struct {
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool
+	// Source read by Current design when the checked-out workspace has a commit.
+	CurrentDesignSource *CurrentDesignSource
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttention
@@ -10915,8 +10931,8 @@ func validatejsonBriefWorkspaceActionTransport(value *jsonBriefWorkspaceActionTr
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "check_design_dependencies" || string(*value.Action) == "checking_design_dependencies" || string(*value.Action) == "retry_design_dependencies" || string(*value.Action) == "prepare_service_imports" || string(*value.Action) == "checking_service_imports" || string(*value.Action) == "retry_service_imports" || string(*value.Action) == "review_service_imports" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -13821,6 +13837,36 @@ func validatejsonCurrentAgentActivityTransport(value *jsonCurrentAgentActivityTr
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// jsonCurrentDesignSourceTransport stores JSON fields until they have been validated.
+type jsonCurrentDesignSourceTransport struct {
+	// Commit that supplies the project's authored design and documents.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+	// Version of the project's working-tree diagram layout and any saved overlay.
+	LayoutVersion *string `json:"layout_version"`
+	// Whether passing verification or a saved approval covers the design commit.
+	Verified *bool `json:"verified"`
+}
+
+// validatejsonCurrentDesignSourceTransport checks decoded JSON before it becomes a service value.
+func validatejsonCurrentDesignSourceTransport(value *jsonCurrentDesignSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.LayoutVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("layout_version", "body"))
+	}
+	if value.Verified == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verified", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -30827,6 +30873,9 @@ type jsonWorkspaceAdoptionTransport struct {
 	Repository *jsonRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *jsonBaselineCheckTransport `json:"baseline,omitempty"`
+	// Why committing or resolving the design dependencies stopped before Go could
+	// select them. Present when the owner can retry the check.
+	DependencyCheckFailure *string `json:"dependency_check_failure,omitempty"`
 	// Why the service check stopped. Present when the next action is
 	// retry_service_imports.
 	ImportCheckFailure *jsonServiceImportCheckFailureTransport `json:"import_check_failure,omitempty"`
@@ -30860,6 +30909,11 @@ func validatejsonWorkspaceAdoptionTransport(value *jsonWorkspaceAdoptionTranspor
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.DependencyCheckFailure != nil {
+		if utf8.RuneCountInString(*value.DependencyCheckFailure) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.dependency_check_failure", *value.DependencyCheckFailure, utf8.RuneCountInString(*value.DependencyCheckFailure), 1, true))
+		}
+	}
 	if value.ImportCheckFailure != nil {
 		if err2 := validatejsonServiceImportCheckFailureTransport(value.ImportCheckFailure); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -30871,8 +30925,8 @@ func validatejsonWorkspaceAdoptionTransport(value *jsonWorkspaceAdoptionTranspor
 		}
 	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "check_design_dependencies" || string(*value.NextAction) == "checking_design_dependencies" || string(*value.NextAction) == "retry_design_dependencies" || string(*value.NextAction) == "prepare_service_imports" || string(*value.NextAction) == "checking_service_imports" || string(*value.NextAction) == "retry_service_imports" || string(*value.NextAction) == "review_service_imports" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 		}
 	}
 	return err
@@ -31208,8 +31262,8 @@ type jsonWorkspaceNextActionTransport string
 
 // validatejsonWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func validatejsonWorkspaceNextActionTransport(value jsonWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -31317,6 +31371,8 @@ type jsonWorkspaceOverviewTransport struct {
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign *bool `json:"has_current_design"`
+	// Source read by Current design when the checked-out workspace has a commit.
+	CurrentDesignSource *jsonCurrentDesignSourceTransport `json:"current_design_source,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state. Open person questions appear in the order they were asked.
 	Waiting []*jsonWorkspaceAttentionTransport `json:"waiting"`
@@ -31465,6 +31521,11 @@ func validatejsonWorkspaceOverviewTransport(value *jsonWorkspaceOverviewTranspor
 			if err2 := validatejsonMergedChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.CurrentDesignSource != nil {
+		if err2 := validatejsonCurrentDesignSourceTransport(value.CurrentDesignSource); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	for _, e := range value.Waiting {
@@ -32512,6 +32573,11 @@ func validateWorkspaceAdoptionOriginal(value *WorkspaceAdoption) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.DependencyCheckFailure != nil {
+		if utf8.RuneCountInString(*value.DependencyCheckFailure) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.dependency_check_failure", *value.DependencyCheckFailure, utf8.RuneCountInString(*value.DependencyCheckFailure), 1, true))
+		}
+	}
 	if value.ImportCheckFailure != nil {
 		if err2 := validateServiceImportCheckFailureOriginal(value.ImportCheckFailure); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -32522,8 +32588,8 @@ func validateWorkspaceAdoptionOriginal(value *WorkspaceAdoption) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(string(value.NextAction) == "write_request" || string(value.NextAction) == "resolve_findings" || string(value.NextAction) == "run_baseline" || string(value.NextAction) == "wait_for_baseline" || string(value.NextAction) == "fix_tests" || string(value.NextAction) == "prepare_dependency_update" || string(value.NextAction) == "prepare_service_imports" || string(value.NextAction) == "checking_service_imports" || string(value.NextAction) == "retry_service_imports" || string(value.NextAction) == "review_service_imports" || string(value.NextAction) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_action", string(value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value.NextAction) == "write_request" || string(value.NextAction) == "resolve_findings" || string(value.NextAction) == "run_baseline" || string(value.NextAction) == "wait_for_baseline" || string(value.NextAction) == "fix_tests" || string(value.NextAction) == "prepare_dependency_update" || string(value.NextAction) == "check_design_dependencies" || string(value.NextAction) == "checking_design_dependencies" || string(value.NextAction) == "retry_design_dependencies" || string(value.NextAction) == "prepare_service_imports" || string(value.NextAction) == "checking_service_imports" || string(value.NextAction) == "retry_service_imports" || string(value.NextAction) == "review_service_imports" || string(value.NextAction) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_action", string(value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -32813,8 +32879,8 @@ func validateContinueDesignOriginal(value *ContinueDesign) (err error) {
 
 // validateBriefWorkspaceActionOriginal checks the original typed value before JSON conversion.
 func validateBriefWorkspaceActionOriginal(value *BriefWorkspaceAction) (err error) {
-	if !(string(value.Action) == "write_request" || string(value.Action) == "resolve_findings" || string(value.Action) == "run_baseline" || string(value.Action) == "wait_for_baseline" || string(value.Action) == "fix_tests" || string(value.Action) == "prepare_dependency_update" || string(value.Action) == "prepare_service_imports" || string(value.Action) == "checking_service_imports" || string(value.Action) == "retry_service_imports" || string(value.Action) == "review_service_imports" || string(value.Action) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value.Action) == "write_request" || string(value.Action) == "resolve_findings" || string(value.Action) == "run_baseline" || string(value.Action) == "wait_for_baseline" || string(value.Action) == "fix_tests" || string(value.Action) == "prepare_dependency_update" || string(value.Action) == "check_design_dependencies" || string(value.Action) == "checking_design_dependencies" || string(value.Action) == "retry_design_dependencies" || string(value.Action) == "prepare_service_imports" || string(value.Action) == "checking_service_imports" || string(value.Action) == "retry_service_imports" || string(value.Action) == "review_service_imports" || string(value.Action) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -36310,6 +36376,12 @@ func validateCurrentAgentActivityOriginal(value *CurrentAgentActivity) (err erro
 			}
 		}
 	}
+	return err
+}
+
+// validateCurrentDesignSourceOriginal checks the original typed value before JSON conversion.
+func validateCurrentDesignSourceOriginal(value *CurrentDesignSource) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -41348,8 +41420,8 @@ func validateWorkspaceChangeOriginal(value *WorkspaceChange) (err error) {
 
 // validateWorkspaceNextActionOriginal checks the original typed value before JSON conversion.
 func validateWorkspaceNextActionOriginal(value WorkspaceNextAction) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "check_design_dependencies" || string(value) == "checking_design_dependencies" || string(value) == "retry_design_dependencies" || string(value) == "prepare_service_imports" || string(value) == "checking_service_imports" || string(value) == "retry_service_imports" || string(value) == "review_service_imports" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "check_design_dependencies", "checking_design_dependencies", "retry_design_dependencies", "prepare_service_imports", "checking_service_imports", "retry_service_imports", "review_service_imports", "send_request"}))
 	}
 	return err
 }
@@ -41490,6 +41562,11 @@ func validateWorkspaceOverviewOriginal(value *WorkspaceOverview) (err error) {
 			if err2 := validateMergedChangeOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.CurrentDesignSource != nil {
+		if err2 := validateCurrentDesignSourceOriginal(value.CurrentDesignSource); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	for _, e := range value.Waiting {
@@ -65922,6 +65999,97 @@ func DecodeCurrentAgentActivity(data []byte) (out *CurrentAgentActivity, err err
 				continue
 			}
 			out.Steps[i] = decodeProgressStepTransportToProgressStep(val)
+		}
+	}
+	return out, nil
+}
+
+// EncodeCurrentDesignSource turns a service value into JSON using the field names in the Goa design.
+func EncodeCurrentDesignSource(in *CurrentDesignSource) ([]byte, error) {
+	if err := checkCurrentDesignSourceValue(in); err != nil {
+		return nil, fmt.Errorf("encode CurrentDesignSource JSON: %w", err)
+	}
+	if err := validateCurrentDesignSourceOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate CurrentDesignSource value: %w", err)
+	}
+	var body *jsonCurrentDesignSourceTransport
+	{
+		body = &jsonCurrentDesignSourceTransport{
+			LayoutVersion: &in.LayoutVersion,
+			Verified:      &in.Verified,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonCurrentDesignSourceTransport(body); err != nil {
+		return nil, fmt.Errorf("validate CurrentDesignSource JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode CurrentDesignSource JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateCurrentDesignSourceValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateCurrentDesignSourceValue(in *CurrentDesignSource) error {
+	if err := checkCurrentDesignSourceValue(in); err != nil {
+		return fmt.Errorf("validate CurrentDesignSource value: %w", err)
+	}
+	if err := validateCurrentDesignSourceOriginal(in); err != nil {
+		return fmt.Errorf("validate CurrentDesignSource value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "CurrentDesignSource")
+	}
+
+	var body *jsonCurrentDesignSourceTransport
+	{
+		body = &jsonCurrentDesignSourceTransport{
+			LayoutVersion: &in.LayoutVersion,
+			Verified:      &in.Verified,
+		}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonCurrentDesignSourceTransport(body); err != nil {
+		return fmt.Errorf("validate CurrentDesignSource value: %w", err)
+	}
+	return nil
+}
+
+// DecodeCurrentDesignSource checks JSON field names from the Goa design and returns a service value.
+func DecodeCurrentDesignSource(data []byte) (out *CurrentDesignSource, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode CurrentDesignSource JSON: %w", err)
+	}
+	if err := validateCurrentDesignSourceJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode CurrentDesignSource JSON: %w", err)
+	}
+	var body *jsonCurrentDesignSourceTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode CurrentDesignSource JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode CurrentDesignSource JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode CurrentDesignSource JSON after first value: %w", err)
+	}
+	if err := validatejsonCurrentDesignSourceTransport(body); err != nil {
+		return out, fmt.Errorf("validate CurrentDesignSource JSON: %w", err)
+	}
+	{
+		out = &CurrentDesignSource{
+			Commit:        RepositoryCommit(*body.Commit),
+			LayoutVersion: *body.LayoutVersion,
+			Verified:      *body.Verified,
 		}
 	}
 	return out, nil
@@ -108674,7 +108842,9 @@ func EncodeWorkspaceAdoption(in *WorkspaceAdoption) ([]byte, error) {
 	}
 	var body *jsonWorkspaceAdoptionTransport
 	{
-		body = &jsonWorkspaceAdoptionTransport{}
+		body = &jsonWorkspaceAdoptionTransport{
+			DependencyCheckFailure: in.DependencyCheckFailure,
+		}
 		nextAction := jsonWorkspaceNextActionTransport(in.NextAction)
 		body.NextAction = &nextAction
 		body.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(in.Repository)
@@ -108715,7 +108885,9 @@ func ValidateWorkspaceAdoptionValue(in *WorkspaceAdoption) error {
 
 	var body *jsonWorkspaceAdoptionTransport
 	{
-		body = &jsonWorkspaceAdoptionTransport{}
+		body = &jsonWorkspaceAdoptionTransport{
+			DependencyCheckFailure: in.DependencyCheckFailure,
+		}
 		nextAction := jsonWorkspaceNextActionTransport(in.NextAction)
 		body.NextAction = &nextAction
 		body.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(in.Repository)
@@ -108761,7 +108933,8 @@ func DecodeWorkspaceAdoption(data []byte) (out *WorkspaceAdoption, err error) {
 	}
 	{
 		out = &WorkspaceAdoption{
-			NextAction: WorkspaceNextAction(*body.NextAction),
+			DependencyCheckFailure: body.DependencyCheckFailure,
+			NextAction:             WorkspaceNextAction(*body.NextAction),
 		}
 		out.Repository = decodeRepositoryInspectionTransportToRepositoryInspection(body.Repository)
 		if body.Baseline != nil {
@@ -110018,6 +110191,9 @@ func EncodeWorkspaceOverview(in *WorkspaceOverview) ([]byte, error) {
 			}
 			body.Merged[i] = encodeMergedChangeToMergedChangeTransport(val)
 		}
+		if in.CurrentDesignSource != nil {
+			body.CurrentDesignSource = encodeCurrentDesignSourceToCurrentDesignSourceTransport(in.CurrentDesignSource)
+		}
 		body.Waiting = make([]*jsonWorkspaceAttentionTransport, len(in.Waiting))
 		for i, val := range in.Waiting {
 			if val == nil {
@@ -110161,6 +110337,9 @@ func ValidateWorkspaceOverviewValue(in *WorkspaceOverview) error {
 				continue
 			}
 			body.Merged[i] = encodeMergedChangeToMergedChangeTransport(val)
+		}
+		if in.CurrentDesignSource != nil {
+			body.CurrentDesignSource = encodeCurrentDesignSourceToCurrentDesignSourceTransport(in.CurrentDesignSource)
 		}
 		body.Waiting = make([]*jsonWorkspaceAttentionTransport, len(in.Waiting))
 		for i, val := range in.Waiting {
@@ -110309,6 +110488,9 @@ func DecodeWorkspaceOverview(data []byte) (out *WorkspaceOverview, err error) {
 				continue
 			}
 			out.Merged[i] = decodeMergedChangeTransportToMergedChange(val)
+		}
+		if body.CurrentDesignSource != nil {
+			out.CurrentDesignSource = decodeCurrentDesignSourceTransportToCurrentDesignSource(body.CurrentDesignSource)
 		}
 		out.Waiting = make([]*WorkspaceAttention, len(body.Waiting))
 		for i, val := range body.Waiting {
@@ -111949,6 +112131,16 @@ func decodeCurrentAgentActivityTransportToCurrentAgentActivity(v *jsonCurrentAge
 			continue
 		}
 		res.Steps[i] = decodeProgressStepTransportToProgressStep(val)
+	}
+
+	return res
+}
+
+func decodeCurrentDesignSourceTransportToCurrentDesignSource(v *jsonCurrentDesignSourceTransport) *CurrentDesignSource {
+	res := &CurrentDesignSource{
+		Commit:        RepositoryCommit(*v.Commit),
+		LayoutVersion: *v.LayoutVersion,
+		Verified:      *v.Verified,
 	}
 
 	return res
@@ -117216,7 +117408,8 @@ func decodeWorkspaceActivityWorkTransportToWorkspaceActivityWork(v *jsonWorkspac
 
 func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *jsonWorkspaceAdoptionTransport) *WorkspaceAdoption {
 	res := &WorkspaceAdoption{
-		NextAction: WorkspaceNextAction(*v.NextAction),
+		DependencyCheckFailure: v.DependencyCheckFailure,
+		NextAction:             WorkspaceNextAction(*v.NextAction),
 	}
 	res.Repository = decodeRepositoryInspectionTransportToRepositoryInspection(v.Repository)
 	if v.Baseline != nil {
@@ -119149,6 +119342,17 @@ func encodeCurrentAgentActivityToCurrentAgentActivityTransport(v *CurrentAgentAc
 		}
 		res.Steps[i] = encodeProgressStepToProgressStepTransport(val)
 	}
+
+	return res
+}
+
+func encodeCurrentDesignSourceToCurrentDesignSourceTransport(v *CurrentDesignSource) *jsonCurrentDesignSourceTransport {
+	res := &jsonCurrentDesignSourceTransport{
+		LayoutVersion: &v.LayoutVersion,
+		Verified:      &v.Verified,
+	}
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }
@@ -126696,7 +126900,9 @@ func encodeWorkspaceActivityWorkToWorkspaceActivityWorkTransport(v *WorkspaceAct
 }
 
 func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *jsonWorkspaceAdoptionTransport {
-	res := &jsonWorkspaceAdoptionTransport{}
+	res := &jsonWorkspaceAdoptionTransport{
+		DependencyCheckFailure: v.DependencyCheckFailure,
+	}
 	nextAction := jsonWorkspaceNextActionTransport(v.NextAction)
 	res.NextAction = &nextAction
 	res.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(v.Repository)
@@ -126714,7 +126920,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *
 }
 
 func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport2(v *WorkspaceAdoption) *jsonWorkspaceAdoptionTransport {
-	res := &jsonWorkspaceAdoptionTransport{}
+	res := &jsonWorkspaceAdoptionTransport{
+		DependencyCheckFailure: v.DependencyCheckFailure,
+	}
 	nextAction := jsonWorkspaceNextActionTransport(v.NextAction)
 	res.NextAction = &nextAction
 	res.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(v.Repository)
@@ -126732,7 +126940,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport2(v *WorkspaceAdoption) 
 }
 
 func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport3(v *WorkspaceAdoption) *jsonWorkspaceAdoptionTransport {
-	res := &jsonWorkspaceAdoptionTransport{}
+	res := &jsonWorkspaceAdoptionTransport{
+		DependencyCheckFailure: v.DependencyCheckFailure,
+	}
 	nextAction := jsonWorkspaceNextActionTransport(v.NextAction)
 	res.NextAction = &nextAction
 	res.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(v.Repository)
@@ -128355,6 +128565,13 @@ func validateArchitectBriefJSONValue2(path string, value any, description string
 			); err != nil {
 				return err
 			}
+		case "dependency_check_failure":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.",
+			); err != nil {
+				return err
+			}
 		case "import_check_failure":
 			if err := validateArchitectBriefJSONValue24(
 				generatedJSONChildPath(path, key, false),
@@ -128386,6 +128603,7 @@ func validateArchitectBriefJSONValue2(path string, value any, description string
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"baseline",
+				"dependency_check_failure",
 				"import_check_failure",
 				"next_action",
 				"repository",
@@ -144267,6 +144485,58 @@ func validateCurrentAgentActivityJSONValue2(path string, value any, description 
 			item, description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateCurrentDesignSourceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateCurrentDesignSourceJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Commit that supplies the project's authored design and documents.",
+			); err != nil {
+				return err
+			}
+		case "layout_version":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Version of the project's working-tree diagram layout and any saved overlay.",
+			); err != nil {
+				return err
+			}
+		case "verified":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether passing verification or a saved approval covers the design commit.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"layout_version",
+				"verified",
+			})
 		}
 	}
 	return nil
@@ -164374,6 +164644,13 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "current_design_source":
+			if err := validateCurrentDesignSourceJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Source read by Current design when the checked-out workspace has a commit.",
+			); err != nil {
+				return err
+			}
 		case "designing":
 			if err := validateWorkspaceOverviewJSONValue8(
 				generatedJSONChildPath(path, key, false),
@@ -164506,6 +164783,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 				"adoption",
 				"agreement_summaries",
 				"checkable_merges",
+				"current_design_source",
 				"designing",
 				"has_current_design",
 				"initializing_phase",
@@ -165842,6 +166120,11 @@ func checkArchitectBriefWorkspaceAdoptionValue(in *WorkspaceAdoption, active map
 		}
 		if suffix, err := checkArchitectBriefBaselineCheckValue(in.Baseline, active); err != nil {
 			return generatedJSONChildPath("", "baseline", false) + suffix, err
+		}
+		if in.DependencyCheckFailure != nil {
+			if !utf8.ValidString(string(*in.DependencyCheckFailure)) {
+				return generatedJSONChildPath("", "dependency_check_failure", false), fmt.Errorf("invalid UTF-8")
+			}
 		}
 		if suffix, err := checkArchitectBriefServiceImportCheckFailureValue(in.ImportCheckFailure, active); err != nil {
 			return generatedJSONChildPath("", "import_check_failure", false) + suffix, err
@@ -173404,6 +173687,39 @@ func checkCurrentAgentActivityCurrentAgentActivityValue(in *CurrentAgentActivity
 			if suffix, err := checkAgentReportProgressStepValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "steps", false), strconv.Itoa(index1), true) + suffix, err
 			}
+		}
+	}
+	return "", nil
+}
+
+// checkCurrentDesignSourceValue checks text and cycles before conversion.
+func checkCurrentDesignSourceValue(in *CurrentDesignSource) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkCurrentDesignSourceCurrentDesignSourceValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkCurrentDesignSourceCurrentDesignSourceValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCurrentDesignSourceCurrentDesignSourceValue(in *CurrentDesignSource, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.LayoutVersion)) {
+			return generatedJSONChildPath("", "layout_version", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
 	return "", nil
@@ -186218,6 +186534,9 @@ func checkWorkspaceOverviewWorkspaceOverviewValue(in *WorkspaceOverview, active 
 			if suffix, err := checkChangeBuildMergedChangeValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "merged", false), strconv.Itoa(index1), true) + suffix, err
 			}
+		}
+		if suffix, err := checkCurrentDesignSourceCurrentDesignSourceValue(in.CurrentDesignSource, active); err != nil {
+			return generatedJSONChildPath("", "current_design_source", false) + suffix, err
 		}
 		for index1, item1 := range in.Waiting {
 			_ = index1

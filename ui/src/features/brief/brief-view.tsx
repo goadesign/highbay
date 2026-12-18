@@ -234,6 +234,7 @@ export function BriefView({
           </p>
         ) : null}
         {check?.import_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.import_check_failure.message}</p>}
+        {check?.dependency_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.dependency_check_failure}</p>}
         {check !== undefined && !canStartSaved ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {waitingOnAdoption && !canStartSaved ? adoptionPanel : null}
         {canStartSaved && currentCommitShort !== undefined ? (

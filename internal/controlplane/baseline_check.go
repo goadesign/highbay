@@ -93,7 +93,7 @@ func (c *ControlPlane) runBaselineCheck(
 		return nil, genhighbay.MakeUnprocessable(errors.New("resolve the repository setup shown in Discover before running the baseline check"))
 	}
 	if c.activeAdoptionBaseline != "" {
-		return nil, genhighbay.MakeConflict(errors.New("another baseline check is still running; wait for it to finish"))
+		return nil, genhighbay.MakeConflict(errors.New("another repository check is still running; wait for it to finish"))
 	}
 	if err := c.requireCurrentAdoption(ctx, target); err != nil {
 		return nil, err
@@ -101,7 +101,8 @@ func (c *ControlPlane) runBaselineCheck(
 	result := genhighbay.BaselineCheck{
 		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "running",
 	}
-	if err := c.cards.saveAdoption(savedAdoption{Baseline: &result, BaselineTarget: target}); err != nil {
+	next := savedAdoption{Baseline: &result, BaselineTarget: target, Dependencies: c.adoptionDependencyResult(saved, target)}
+	if err := c.cards.saveAdoption(next); err != nil {
 		return nil, err
 	}
 	c.activeAdoptionBaseline = result.OpID
@@ -116,6 +117,7 @@ func (c *ControlPlane) finishBaselineCheck(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
 ) {
 	defer c.work.finish(checkWork)
+	defer c.advanceBriefsAfterCheckoutChange(accepted.Commit)
 	deliveryCtx := ctx
 	ctx, cancel := c.checkDeadline(ctx)
 	defer cancel()
@@ -139,7 +141,7 @@ func (c *ControlPlane) finishBaselineCheck(
 		otel.Handle(err)
 		return
 	}
-	if outcome.State == "passed" {
+	if outcome.State == "passed" || outcome.State == "tests_failed" {
 		c.notifyQueuedBriefs(deliveryCtx, accepted.Commit)
 	}
 }

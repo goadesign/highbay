@@ -153,7 +153,7 @@ func briefMethods() {
 		})
 	})
 	Method("start_repository_brief", func() {
-		Description("Save the owner's request for the observed commit and start or join its baseline. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. The Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, and choices returns the saved brief.")
+		Description("Save the owner's request for the observed commit and schedule its repository checks. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. The Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, and choices returns the saved brief.")
 		Payload(func() {
 			briefSubmissionFields()
 			Extend(RepositoryScope)
@@ -162,7 +162,6 @@ func briefMethods() {
 		Error("conflict", ErrorResult, "The observed commit has changed or the submission key already saved different input.")
 		Error("unprocessable", ErrorResult, "The repository or a supplied agent choice is not ready to begin design, or migrate_first was chosen while Go files that no service owns prevent a migration.")
 		Error("team_unavailable", ErrorResult, "Highbay could not check a selected design client's launch options or save its preference before accepting the brief.")
-		Error("not_implemented", ErrorResult, "The project server has no configured check runner.")
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
 		HTTP(func() {
 			POST("/workspace/adoption/briefs")
@@ -170,12 +169,11 @@ func briefMethods() {
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("team_unavailable", StatusServiceUnavailable)
-			Response("not_implemented", StatusNotImplemented)
 			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 	Method("start_saved_repository_brief", func() {
-		Description("Start design for a saved request, retry a failed service check, or choose a newer commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.")
+		Description("Start design for a saved request, retry a failed dependency or service check, or choose a newer commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.")
 		Payload(func() {
 			Attribute("change_id", String, "The saved brief to start.", func() { MinLength(1) })
 			Extend(RepositoryScope)
@@ -185,7 +183,6 @@ func briefMethods() {
 		Error("not_found", ErrorResult, "The owner has no saved brief with this identifier.")
 		Error("conflict", ErrorResult, "The commit changed, a different scope is already in use on this commit, a notification is underway, or the request already has a proposal.")
 		Error("unprocessable", ErrorResult, "The repository or its service selection cannot be used for this request, or migrate_first was chosen while Go files that no service owns prevent a migration.")
-		Error("not_implemented", ErrorResult, "The project server has no configured check runner.")
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
 		HTTP(func() {
 			POST("/workspace/adoption/briefs/{change_id}/start")
@@ -193,7 +190,6 @@ func briefMethods() {
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
-			Response("not_implemented", StatusNotImplemented)
 			Response("unavailable", StatusServiceUnavailable)
 		})
 	})

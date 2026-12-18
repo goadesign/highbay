@@ -5681,6 +5681,18 @@ paths:
                             name: unprocessable
                             temporary: false
                             timeout: false
+                "503":
+                    description: 'unavailable: The committed design evaluation exceeded its time budget. The caller can retry.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetStudioSnapshotUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
             schemes:
                 - http
     /studio/source-index:
@@ -7299,7 +7311,7 @@ paths:
             tags:
                 - highbay
             summary: start_repository_brief highbay
-            description: Save the owner's request for the observed commit and start or join its baseline. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. The Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, and choices returns the saved brief.
+            description: Save the owner's request for the observed commit and schedule its repository checks. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. The Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, and choices returns the saved brief.
             operationId: highbay#start_repository_brief
             parameters:
                 - name: start_repository_brief_request_body
@@ -7359,18 +7371,6 @@ paths:
                             name: unprocessable
                             temporary: false
                             timeout: false
-                "501":
-                    description: 'not_implemented: The project server has no configured check runner.'
-                    schema:
-                        $ref: '#/definitions/HighbayStartRepositoryBriefNotImplementedResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: not_implemented
-                            temporary: false
-                            timeout: false
                 "503":
                     description: |-
                         team_unavailable: Highbay could not check a selected design client's launch options or save its preference before accepting the brief.
@@ -7393,7 +7393,7 @@ paths:
             tags:
                 - highbay
             summary: start_saved_repository_brief highbay
-            description: Start design for a saved request, retry a failed service check, or choose a newer commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.
+            description: Start design for a saved request, retry a failed dependency or service check, or choose a newer commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.
             operationId: highbay#start_saved_repository_brief
             parameters:
                 - name: change_id
@@ -7466,18 +7466,6 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: unprocessable
-                            temporary: false
-                            timeout: false
-                "501":
-                    description: 'not_implemented: The project server has no configured check runner.'
-                    schema:
-                        $ref: '#/definitions/HighbayStartSavedRepositoryBriefNotImplementedResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: not_implemented
                             temporary: false
                             timeout: false
                 "503":
@@ -10303,9 +10291,10 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
+                dependency_check_failure: fc
                 import_check_failure:
                     message: f
-                next_action: send_request
+                next_action: fix_tests
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -11167,9 +11156,10 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
+                dependency_check_failure: fc
                 import_check_failure:
                     message: f
-                next_action: send_request
+                next_action: fix_tests
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -11642,7 +11632,7 @@ definitions:
             action:
                 type: string
                 description: The workspace next step from the brief's adoption.
-                example: send_request
+                example: fix_tests
                 enum:
                     - write_request
                     - resolve_findings
@@ -11650,6 +11640,9 @@ definitions:
                     - wait_for_baseline
                     - fix_tests
                     - prepare_dependency_update
+                    - check_design_dependencies
+                    - checking_design_dependencies
+                    - retry_design_dependencies
                     - prepare_service_imports
                     - checking_service_imports
                     - retry_service_imports
@@ -11657,7 +11650,7 @@ definitions:
                     - send_request
         description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
         example:
-            action: send_request
+            action: fix_tests
         required:
             - action
     BrowserSession:
@@ -18046,6 +18039,32 @@ definitions:
         required:
             - status
             - steps
+    CurrentDesignSource:
+        title: CurrentDesignSource
+        type: object
+        properties:
+            commit:
+                type: string
+                description: Commit that supplies the project's authored design and documents.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            layout_version:
+                type: string
+                description: Version of the project's working-tree diagram layout and any saved overlay.
+                example: Magnam qui libero.
+            verified:
+                type: boolean
+                description: Whether passing verification or a saved approval covers the design commit.
+                example: true
+        description: The committed source, local diagram layout and verification state displayed in Current design.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            layout_version: Magnam qui libero.
+            verified: true
+        required:
+            - commit
+            - layout_version
+            - verified
     CurrentLocalFile:
         title: CurrentLocalFile
         type: object
@@ -29363,6 +29382,49 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayGetStudioSnapshotUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayGetStudioSnapshotUnprocessableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -39057,49 +39119,6 @@ definitions:
             - temporary
             - timeout
             - fault
-    HighbayStartRepositoryBriefNotImplementedResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
     HighbayStartRepositoryBriefRequestBody:
         title: HighbayStartRepositoryBriefRequestBody
         type: object
@@ -39462,49 +39481,6 @@ definitions:
             name: bad_request
             temporary: true
             timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartSavedRepositoryBriefNotImplementedResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: false
         required:
             - name
             - id
@@ -73798,12 +73774,17 @@ definitions:
         properties:
             baseline:
                 $ref: '#/definitions/BaselineCheck'
+            dependency_check_failure:
+                type: string
+                description: Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.
+                example: fc
+                minLength: 1
             import_check_failure:
                 $ref: '#/definitions/ServiceImportCheckFailure'
             next_action:
                 type: string
                 description: The one next step for this workspace, derived by the server from the inspection and baseline.
-                example: send_request
+                example: fix_tests
                 enum:
                     - write_request
                     - resolve_findings
@@ -73811,6 +73792,9 @@ definitions:
                     - wait_for_baseline
                     - fix_tests
                     - prepare_dependency_update
+                    - check_design_dependencies
+                    - checking_design_dependencies
+                    - retry_design_dependencies
                     - prepare_service_imports
                     - checking_service_imports
                     - retry_service_imports
@@ -73828,9 +73812,10 @@ definitions:
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
                 state: interrupted
+            dependency_check_failure: fc
             import_check_failure:
                 message: f
-            next_action: send_request
+            next_action: fix_tests
             repository:
                 class: not_go
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -74650,6 +74635,8 @@ definitions:
                       id: 592dfbd056af2253afdd30b581624d0a
                       project_branch: o
                       project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+            current_design_source:
+                $ref: '#/definitions/CurrentDesignSource'
             designing:
                 type: array
                 items:
@@ -74985,9 +74972,10 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
+                dependency_check_failure: fc
                 import_check_failure:
                     message: f
-                next_action: send_request
+                next_action: fix_tests
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -75097,6 +75085,10 @@ definitions:
                   id: 592dfbd056af2253afdd30b581624d0a
                   project_branch: o
                   project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+            current_design_source:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                layout_version: Magnam qui libero.
+                verified: true
             designing:
                 - action: none
                   change_id: Amet vitae.

@@ -444,14 +444,36 @@ jobs:
           tar -xzf "$herdr_archive" -C "$herdr_bin" herdr-core
           ln -s herdr-core "$herdr_bin/hc"
           echo "$herdr_bin" >> "$GITHUB_PATH"
-      - name: Run the isolated Herdr server lifecycle
-        # Require setup explicitly so a missing executable cannot become a skip.
+      - name: Install Chorus and Redis for the wake test
         run: |
-          command -v hc
+          chorus_archive="$RUNNER_TEMP/chorus_1.14.0_linux_amd64.tar.gz"
+          curl -fsSL --max-time 60 -o "$chorus_archive" \
+            https://github.com/goadesign/chorus/releases/download/v1.14.0/chorus_1.14.0_linux_amd64.tar.gz </dev/null
+          printf '%s  %s\n' '76d67778bf5f3cda422104aba7267ca332268e93410a3b699aa27ded0d9ccdc0' "$chorus_archive" \
+            | sha256sum -c -
+          tar -xzf "$chorus_archive" -C "$RUNNER_TEMP/herdr-bin" chorus
+          if ! command -v redis-server; then
+            ubuntu_archive=(
+              -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+              -o Dir::Etc::sourceparts=-
+            )
+            sudo -n apt-get "${ubuntu_archive[@]}" update </dev/null
+            sudo -n apt-get "${ubuntu_archive[@]}" install -y redis-server </dev/null
+          fi
+      - name: Run the isolated Herdr server lifecycle
+        # Require the wake test to pass even when the other Herdr tests run.
+        run: |
+          test "$(command -v hc)" = "$RUNNER_TEMP/herdr-bin/hc"
+          test "$(command -v chorus)" = "$RUNNER_TEMP/herdr-bin/chorus"
           hc --version </dev/null
+          chorus version </dev/null
+          redis-server --version </dev/null
           go test -race -count=1 -timeout 5m -json -tags herdr \
             -run '^TestHC(Client|Wake)?$' ./internal/hc ./internal/project ./cmd/highbay </dev/null \
-              | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
+              | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go" \
+              | tee "$RUNNER_TEMP/herdr-tests.json"
+          jq -es 'any(.[]; .Action == "pass" and .Test == "TestHCWake" and
+            .Package == "github.com/goadesign/highbay/internal/project")' "$RUNNER_TEMP/herdr-tests.json"
 
 
   verifier:
