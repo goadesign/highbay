@@ -93,6 +93,24 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 	}
 }
 
+// TestUpdateDependenciesRefusesLocalReplacementOutsideSource verifies that a
+// Builder cannot resolve a manifest that reads files outside the copied source.
+func TestUpdateDependenciesRefusesLocalReplacementOutsideSource(t *testing.T) {
+	goFixture := newFakeCheckGo(t)
+	project := newShopModule(t, nil)
+	cards := filepath.Join(realTempDir(t), "cards")
+	cp := openCheckCP(t, cards, project)
+	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
+	working := readCheckBuilderFixture(t, cp)
+	const manifest = "module example.com/shop\n\ngo 1.24\n\nreplace example.com/shared => ../shared\n"
+	writeTree(t, working, map[string]string{"go.mod": manifest})
+
+	_, err := cp.UpdateDependencies(asCaller("alice@example.com", CallerBuilder))
+	assert.ErrorContains(t, err, "local replacement for example.com/shared points outside the check source")
+	assert.Zero(t, len(goFixture.recorded()), "the refused manifest never reaches module resolution")
+	assertFileContent(t, filepath.Join(working, "go.mod"), manifest)
+}
+
 // TestCheckOperationsConcurrentIsolation gives simultaneous checks separate
 // writable sources, even though both commands use the same developer cache.
 func TestCheckOperationsConcurrentIsolation(t *testing.T) {
