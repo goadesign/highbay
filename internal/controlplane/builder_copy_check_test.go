@@ -236,15 +236,34 @@ func TestBuilderCopyCheckReleasesAfterLaunchFailure(t *testing.T) {
 	t.Parallel()
 	_, cp, _, _ := builderCheckCopyFixture(t, ".")
 	configureBuilderCopyCheck(t, cp)
-	cp.checkHelper = func() *exec.Cmd { return exec.Command(filepath.Join(t.TempDir(), "missing-helper")) }
+	scratchRoot, err := shortCheckSystemRoot("")
+	require.NoError(t, err)
+	var operationDirs []os.DirEntry
+	cp.checkHelper = func() *exec.Cmd {
+		entries, err := os.ReadDir(cp.checkWorkDir)
+		require.NoError(t, err)
+		operationDirs = entries
+		return exec.Command(filepath.Join(t.TempDir(), "missing-helper"))
+	}
 	for _, tool := range []string{checkToolProject, checkToolDependencies} {
 		_, err := cp.runCheckHelper(asCaller("alice@example.com", CallerBuilder), tool)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "start the check helper")
 		assert.Empty(t, cp.builderCopyTurn)
-		entries, err := os.ReadDir(cp.checkWorkDir)
+		for _, entry := range operationDirs {
+			id := entry.Name()
+			require.Regexp(t, opIDPattern, id)
+			files, err := os.ReadDir(filepath.Join(cp.checkWorkDir, id))
+			if !os.IsNotExist(err) {
+				require.NoError(t, err)
+				assert.Empty(t, files, "a failed launch leaves no saved evidence or staged files")
+			}
+			_, err = os.Lstat(filepath.Join(scratchRoot, checkScratchLeaf(id)))
+			assert.ErrorIs(t, err, os.ErrNotExist, "a failed launch leaves no external execution directory")
+		}
+		inUse, err := CheckOperationsInUse(cp.cards.dir)
 		require.NoError(t, err)
-		assert.Empty(t, entries)
+		assert.False(t, inUse, "a failed launch leaves no lock or active marker")
 	}
 }
 

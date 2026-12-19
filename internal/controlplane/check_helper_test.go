@@ -188,8 +188,10 @@ func TestCheckReclaimsScratchWhenTheHelperExitsBeforeStarting(t *testing.T) {
 	}
 	assert.NoDirExists(t, scratch)
 	entries, err := os.ReadDir(filepath.Join(cp.checkWorkDir, id))
-	require.NoError(t, err)
-	assert.Empty(t, entries, "there is no saved output or remaining scratch")
+	if !os.IsNotExist(err) {
+		require.NoError(t, err)
+		assert.Empty(t, entries, "there is no saved output or remaining scratch")
+	}
 }
 
 func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {

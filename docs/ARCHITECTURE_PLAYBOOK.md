@@ -1251,9 +1251,10 @@ active command marker. It verifies that an existing directory still belongs
 to the check, including after a volume remount. It treats a missing execution
 directory as cleaned up only after it verifies the original parent.
 Cleanup uses the locked evidence directory and reports when its name now
-points elsewhere. An early failure can leave an empty operation directory
-without a saved log. The project state owner removes it on reset or
-retirement.
+points elsewhere. Each start that fails before opening a log can leave one
+empty operation directory. Startup recovery inspects that entry along with
+the other operation directories. The project state owner removes it on
+reset or retirement.
 
 A check helper supervises Go commands in process groups. The project server
 keeps the helper's input open while it owns the check. If the server stops,
