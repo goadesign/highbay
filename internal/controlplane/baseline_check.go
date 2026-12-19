@@ -60,7 +60,7 @@ func (c *ControlPlane) RerunBaselineCheck(
 	}
 	if saved.Baseline == nil || saved.Baseline.OpID != p.OpID ||
 		!c.sameAdoptionTarget(saved.BaselineTarget, target) {
-		return nil, genhighbay.MakeConflict(errors.New("the baseline or selected commit changed; reopen Discover first"))
+		return nil, genhighbay.MakeConflict(errors.New("The baseline check or selected commit changed. Review the current baseline status in Discover."))
 	}
 	if c.repositoryWork != nil || c.activeAdoptionBaseline != "" {
 		return nil, genhighbay.MakeConflict(errors.New("wait for the current repository operation before rerunning the baseline tests"))

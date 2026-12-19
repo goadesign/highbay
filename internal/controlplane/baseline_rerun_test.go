@@ -157,6 +157,7 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	}
 	_, err = client.RerunBaselineCheck(user, request)
 	assert.Equal(t, "conflict", goaErrorName(err))
+	assert.ErrorContains(t, err, "Review the current baseline status in Discover.")
 	checking, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, checking.Adoption)
