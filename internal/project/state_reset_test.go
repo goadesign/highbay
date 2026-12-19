@@ -17,7 +17,8 @@ import (
 
 // TestResetRemovesOnlyThisProjectsState resets a project whose state holds
 // cards, a verification run, settings, an attachment, and checkouts from the
-// project's repository and from a repository nested in it. The project's
+// project's repository and from a repository nested in it, beside .git files
+// and a link that are not checkouts. The project's
 // files, its Builder copy, every branch and another project stay, and the
 // next build of the new project is numbered after the old build's branches.
 func TestResetRemovesOnlyThisProjectsState(t *testing.T) {
@@ -34,12 +35,24 @@ func TestResetRemovesOnlyThisProjectsState(t *testing.T) {
 	resetTestGit(t, workspace, "branch", "highbay/base-1-g0", "HEAD")
 	resetTestGit(t, workspace, "branch", "feature", "HEAD")
 	require.NoError(t, os.MkdirAll(state.CardsDir(), 0o700), "the control plane creates its private store first")
-	repair := filepath.Join(state.CardsDir(), "repair")
+	repair := filepath.Join(state.CardsDir(), ".highbay-test-repair-"+strings.Repeat("a", 32))
 	resetTestGit(t, workspace, "worktree", "add", "--quiet", "-b", "highbay/fix-a", repair, "HEAD")
 	resetTestCommit(t, repair, "fixed.txt")
-	cleanup := filepath.Join(state.CardsDir(), "cleanup")
+	cleanup := filepath.Join(state.CardsDir(), ".highbay-cleanup-"+strings.Repeat("b", 32))
 	resetTestGit(t, nested, "worktree", "add", "--quiet", "--detach", cleanup, "HEAD")
-	require.NoError(t, os.MkdirAll(filepath.Join(state.Dir, "runs", strings.Repeat("a", 32)), 0o700))
+	// Only the checkout folders are read: a .git file elsewhere and a link
+	// with a checkout's name are removed with the state, never followed.
+	external := physicalTempDir(t)
+	require.NoError(t, os.WriteFile(filepath.Join(external, ".git"), []byte("gitdir: /missing\n"), 0o600))
+	require.NoError(t, os.Symlink(external, filepath.Join(state.CardsDir(), ".highbay-test-repair-"+strings.Repeat("c", 32))))
+	for _, dir := range []string{
+		filepath.Join(state.CardsDir(), "other"),
+		filepath.Join(state.Dir, "runs", strings.Repeat("d", 32), "candidate"),
+		state.SkepticDir(),
+	} {
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, ".git"), []byte("gitdir: /missing\n"), 0o600))
+	}
 	require.NoError(t, state.SaveSettings("promotion", []byte(`{}`)))
 	require.NoError(t, os.MkdirAll(state.AttachmentsDir(), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(state.AttachmentsDir(), "pasted.png"), []byte("img"), 0o600))
@@ -55,6 +68,8 @@ func TestResetRemovesOnlyThisProjectsState(t *testing.T) {
 
 	assert.NoDirExists(t, state.Dir)
 	assert.NoDirExists(t, state.AttachmentsDir())
+	assert.NoDirExists(t, filepath.Dir(state.SkepticDir()))
+	assert.FileExists(t, filepath.Join(external, ".git"), "the reset never follows a link")
 	assert.NoDirExists(t, filepath.Join(root, retiredProjectPrefix+state.Record.ID))
 	assert.Equal(t, refs, resetTestGit(t, workspace, "for-each-ref", "--format=%(objectname) %(refname)"),
 		"every branch, including the repair's commit, stays")
@@ -84,32 +99,38 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 		inspected bool
 		refusal   string
 	}{
-		{name: "an untracked file in a checkout", refusal: "has uncommitted or untracked files",
+		{name: "an untracked file in a checkout", refusal: "has uncommitted or untracked files; nothing was removed. Commit or remove them, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
 				require.NoError(t, os.WriteFile(filepath.Join(checkout, "notes.txt"), []byte("draft"), 0o600))
 			}},
-		{name: "a locked checkout", refusal: "is locked in its repository",
+		{name: "a locked checkout", refusal: "is locked in its repository; nothing was removed. Once nothing uses it, unlock it with git worktree unlock, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
 				resetTestGit(t, checkout, "worktree", "lock", checkout)
 			}},
-		{name: "a detached commit no ref keeps", refusal: "which no branch or tag keeps",
+		{name: "a detached commit no ref keeps", refusal: "which no branch or tag keeps; nothing was removed. Create a branch for it, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
 				resetTestGit(t, checkout, "switch", "--quiet", "--detach")
 				resetTestCommit(t, checkout, "lost.txt")
 			}},
-		{name: "a working tree Git does not list", refusal: "does not belong to a repository Git can read",
+		{name: "a checkout whose repository is gone", refusal: "is not a Git working tree Highbay can check; nothing was removed. Move anything you need out of it and delete the folder, then run highbay reset again",
 			prepare: func(t *testing.T, state *State, _ string) {
-				copied := filepath.Join(state.CardsDir(), "copied")
-				require.NoError(t, os.MkdirAll(copied, 0o700))
-				require.NoError(t, os.WriteFile(filepath.Join(copied, ".git"), []byte("gitdir: /missing\n"), 0o600))
+				kept := filepath.Join(state.CardsDir(), ".highbay-cleanup-"+strings.Repeat("e", 32))
+				require.NoError(t, os.MkdirAll(kept, 0o700))
+				require.NoError(t, os.WriteFile(filepath.Join(kept, ".git"), []byte("gitdir: /missing\n"), 0o600))
 			}},
-		{name: "a copied checkout", refusal: "is not a linked working tree of its repository",
+		{name: "a copied checkout", refusal: "is not a Git working tree Highbay can check; nothing was removed. Move anything you need out of it and delete the folder, then run highbay reset again",
 			prepare: func(t *testing.T, state *State, checkout string) {
 				link, err := os.ReadFile(filepath.Join(checkout, ".git"))
 				require.NoError(t, err)
-				copied := filepath.Join(state.CardsDir(), "copied")
+				copied := filepath.Join(state.CardsDir(), ".highbay-cleanup-"+strings.Repeat("e", 32))
 				require.NoError(t, os.MkdirAll(copied, 0o700))
 				require.NoError(t, os.WriteFile(filepath.Join(copied, ".git"), link, 0o600))
+			}},
+		{name: "a checkout folder without .git", refusal: "is not a Git working tree Highbay can check; nothing was removed. Move anything you need out of it and delete the folder, then run highbay reset again",
+			prepare: func(t *testing.T, state *State, _ string) {
+				partial := filepath.Join(state.CardsDir(), ".highbay-cleanup-"+strings.Repeat("e", 32))
+				require.NoError(t, os.MkdirAll(partial, 0o700))
+				require.NoError(t, os.WriteFile(filepath.Join(partial, "service.txt"), []byte("left"), 0o600))
 			}},
 		{name: "a verification run still running", inspected: true, refusal: "a verification run is still finishing",
 			prepare: func(t *testing.T, state *State, _ string) {
@@ -139,7 +160,7 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 			}},
 		{name: "a checkout added after confirmation", inspected: true, refusal: ErrResetScopeChanged.Error(),
 			prepare: func(t *testing.T, state *State, _ string) {
-				later := filepath.Join(state.CardsDir(), "later")
+				later := filepath.Join(state.CardsDir(), ".highbay-cleanup-"+strings.Repeat("f", 32))
 				resetTestGit(t, state.Record.Directory, "worktree", "add", "--quiet", "--detach", later, "HEAD")
 			}},
 	}
@@ -150,7 +171,7 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 			workspace := resetTestRepository(t, filepath.Join(physicalTempDir(t), "workspace"))
 			state := initializedState(t, root, workspace)
 			require.NoError(t, os.MkdirAll(state.CardsDir(), 0o700))
-			checkout := filepath.Join(state.CardsDir(), "repair")
+			checkout := filepath.Join(state.CardsDir(), ".highbay-test-repair-"+strings.Repeat("a", 32))
 			resetTestGit(t, workspace, "worktree", "add", "--quiet", "-b", "highbay/fix-a", checkout, "HEAD")
 
 			if !tc.inspected {

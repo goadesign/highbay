@@ -26,10 +26,10 @@ type (
 	// confirms, and Reset reads it again under the start lock and refuses
 	// when it changed, so a reset never removes more than was shown.
 	ResetScope struct {
-		// Checkouts are the paths of the Git working trees Highbay created
-		// inside the project's private folders, such as test repair and
-		// Legacy cleanup checkouts. Each holds only committed work that a
-		// ref keeps, and Reset removes it with git worktree remove.
+		// Checkouts are the paths of the test repair and Legacy cleanup
+		// checkouts Highbay made in the project's private folders. Each
+		// holds only committed work that a ref keeps, and Reset removes it
+		// with git worktree remove.
 		Checkouts []string
 		// Attachments is how many files people attached in Project channel.
 		Attachments int
@@ -57,10 +57,11 @@ var (
 )
 
 // InspectReset reads what resetting s removes, without changing anything. It
-// refuses when a Git working tree inside the project's private folders holds
-// work that removing it would lose: uncommitted or untracked files, a lock,
-// or a detached commit no ref keeps. It also refuses a working tree Git does
-// not list as one of its repository's linked working trees.
+// refuses when a test repair or Legacy cleanup checkout holds work that
+// removing it would lose: uncommitted or untracked files, a lock, or a
+// detached commit no ref keeps. It also refuses a checkout folder that is not
+// a working tree its repository lists, such as one Highbay kept for recovery
+// after the repository changed.
 func (s *State) InspectReset(ctx context.Context) (ResetScope, error) {
 	scope, _, err := s.inspectReset(ctx)
 	return scope, err
@@ -181,61 +182,53 @@ func (s *State) inspectReset(ctx context.Context) (ResetScope, []stateCheckout, 
 	return scope, checkouts, nil
 }
 
-// stateCheckouts finds every Git working tree in the project's private
-// folders by its .git file, including one from a repository nested in the
-// project, and checks that removing it loses nothing. A .git folder is a
-// verification clone Highbay made, which the state removal deletes.
+// stateCheckouts finds the checkouts Highbay made in the project's private
+// folders and checks that removing each loses nothing. Highbay adds working
+// trees there only for test repair and Legacy cleanup, as folders directly
+// in the cards folder named by their operation, so only those entries are
+// read. A link with such a name is never followed, and a .git file anywhere
+// else, such as in an attachment or a verification run, is removed with the
+// state without running Git in it.
 func (s *State) stateCheckouts(ctx context.Context) ([]stateCheckout, error) {
+	entries, err := os.ReadDir(s.CardsDir())
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list the project's checkouts: %w", err)
+	}
 	var found []stateCheckout
-	for _, top := range []string{s.Dir, s.AttachmentsDir(), filepath.Dir(s.SkepticDir())} {
-		err := filepath.WalkDir(top, func(path string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				if path == top && errors.Is(err, fs.ErrNotExist) {
-					return fs.SkipDir
-				}
-				return err
-			}
-			if !entry.IsDir() {
-				return nil
-			}
-			if entry.Name() == ".git" {
-				return fs.SkipDir
-			}
-			info, err := os.Lstat(filepath.Join(path, ".git"))
-			if errors.Is(err, fs.ErrNotExist) || err == nil && info.IsDir() {
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			checkout, err := inspectStateCheckout(ctx, path)
-			if err != nil {
-				return err
-			}
-			found = append(found, checkout)
-			return fs.SkipDir
-		})
-		if err != nil {
-			return nil, fmt.Errorf("inspect the project's private folders: %w", err)
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() || !controlplane.IsTestRepairFolder(name) && !controlplane.IsLegacyCleanupFolder(name) {
+			continue
 		}
+		checkout, err := inspectStateCheckout(ctx, filepath.Join(s.CardsDir(), name))
+		if err != nil {
+			return nil, err
+		}
+		found = append(found, checkout)
 	}
 	return found, nil
 }
 
-// inspectStateCheckout confirms that the repository of the working tree at
-// dir lists it as a linked working tree, unlocked, with no uncommitted or
-// untracked files and with its commit kept by a ref.
+// inspectStateCheckout confirms that the checkout folder dir is a linked
+// working tree its repository lists, unlocked, with no uncommitted or
+// untracked files and with its commit kept by a ref. Each refusal names what
+// the person can do before running the reset again.
 func inspectStateCheckout(ctx context.Context, dir string) (stateCheckout, error) {
-	refuse := func(reason string) (stateCheckout, error) {
-		return stateCheckout{}, fmt.Errorf("the Git working tree %s %s; nothing was removed", dir, reason)
+	refuse := func(reason, recovery string) (stateCheckout, error) {
+		return stateCheckout{}, fmt.Errorf("the checkout %s %s; nothing was removed. %s, then run highbay reset again", dir, reason, recovery)
 	}
-	top, err := readStateGit(ctx, dir, "rev-parse", "--show-toplevel")
-	if err != nil || filepath.Clean(top) != dir {
-		return refuse("does not belong to a repository Git can read")
+	unknown := func() (stateCheckout, error) {
+		return refuse("is not a Git working tree Highbay can check", "Move anything you need out of it and delete the folder")
 	}
+	// A folder Git does not list as a linked working tree of the repository
+	// it finds from there, such as one without a .git file or a copy of a
+	// checkout, is refused.
 	listing, err := readStateGit(ctx, dir, "worktree", "list", "--porcelain", "-z")
 	if err != nil {
-		return refuse("does not belong to a repository Git can read")
+		return unknown()
 	}
 	var main string
 	registered, locked := false, false
@@ -256,28 +249,28 @@ func inspectStateCheckout(ctx context.Context, dir string) (stateCheckout, error
 	}
 	switch {
 	case !registered || main == "":
-		return refuse("is not a linked working tree of its repository")
+		return unknown()
 	case locked:
-		return refuse("is locked in its repository")
+		return refuse("is locked in its repository", "Once nothing uses it, unlock it with git worktree unlock")
 	}
 	changes, err := readStateGit(ctx, dir, "status", "--porcelain=v1", "-z", "--untracked-files=all")
 	if err != nil {
-		return refuse("could not be checked for changes")
+		return unknown()
 	}
 	if changes != "" {
-		return refuse("has uncommitted or untracked files")
+		return refuse("has uncommitted or untracked files", "Commit or remove them")
 	}
 	if _, err := readStateGit(ctx, dir, "symbolic-ref", "--quiet", "HEAD"); err != nil {
 		head, err := readStateGit(ctx, dir, "rev-parse", "--verify", "HEAD")
 		if err != nil {
-			return refuse("could not be checked for its commit")
+			return unknown()
 		}
 		kept, err := readStateGit(ctx, dir, "for-each-ref", "--count=1", "--format=%(refname)", "--contains", head)
 		if err != nil {
-			return refuse("could not be checked for its commit")
+			return unknown()
 		}
 		if kept == "" {
-			return refuse("holds commit " + head[:min(len(head), 12)] + ", which no branch or tag keeps")
+			return refuse("holds commit "+head[:min(len(head), 12)]+", which no branch or tag keeps", "Create a branch for it")
 		}
 	}
 	return stateCheckout{path: dir, main: main}, nil
