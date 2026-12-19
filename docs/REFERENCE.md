@@ -3158,11 +3158,16 @@ or a separate copy when the original tests need a separate run.
 Checks and dependency updates share the developer's configured Go module
 and build caches. Dependency preparation can fetch modules. Tests reuse the
 prepared modules and use an operation-specific home and temporary directory
-for Go and test commands. Go checks recorded download identity when it loads
+for Go and test commands. `TMPDIR` names that temporary directory through a
+short link, `<the developer's temporary folder>/highbay-<digits>/t`, so a test
+can bind a Unix socket in a new temporary folder: a socket path holds at most
+103 bytes on macOS and 107 on Linux, and the link adds about 20 bytes to the
+developer's own temporary folder path. A longer socket path still fails with
+`bind: invalid argument`. Go checks recorded download identity when it loads
 the current manifests. Cache reuse does not rehash extracted files or
 authenticate changes made by programs running as the same account.
-Operation cleanup removes the private source and temporary directories.
-The developer's caches remain available to later checks.
+Operation cleanup removes the private source and temporary directories and
+the link. The developer's caches remain available to later checks.
 
 | Refusal | When |
 | --- | --- |

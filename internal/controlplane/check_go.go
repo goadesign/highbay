@@ -119,7 +119,7 @@ func (op *checkOperation) runGoCommand(
 // goEnv is shared by the Go runner and the Studio package loader.
 func (op *checkOperation) goEnv(dir, step string) []string {
 	env := append(slices.Clone(op.goTool.Env),
-		"PATH="+op.goTool.Path, "HOME="+op.path("home"), "TMPDIR="+op.path("tmp"), "PWD="+dir,
+		"PATH="+op.goTool.Path, "HOME="+op.path("home"), "TMPDIR="+op.tempLink, "PWD="+dir,
 		"GOPROXY=off", "GONOPROXY=none", "GOSUMDB=off", "GOAUTH=off",
 	)
 	switch step {
