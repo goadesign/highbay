@@ -23,6 +23,14 @@ import (
 // configured exporter after the operation, as highbay serve does at shutdown.
 const checkRunFlushTimeout = 5 * time.Second
 
+// goSettingsTimeLimit bounds one `go env` read, separately from the operation.
+const goSettingsTimeLimit = 15 * time.Second
+
+// errGoSettingsTimeLimit reports that `go env` outlived goSettingsTimeLimit
+// while the operation was still running. It never wraps a context error, so
+// RunCheckHelper reports Go as unavailable instead of the check as canceled.
+var errGoSettingsTimeLimit = fmt.Errorf("Go did not report its settings within %s", goSettingsTimeLimit)
+
 // runCheckRun runs `highbay check-run`: it selects the developer's Go
 // toolchain and trace provider from the server's environment, runs
 // the operation highbay serve sent on stdin, and flushes the helper's spans.
@@ -43,18 +51,47 @@ func (runtime projectRuntime) runCheckRun(args []string) (err error) {
 	return controlplane.RunCheckHelper(checkGoToolchain, tracerProvider, os.Stdin, os.Stdout)
 }
 
-// checkGoToolchain reads the developer's local Go settings. Only module
-// preparation receives the Go module proxy and authentication configuration.
-func checkGoToolchain(ctx context.Context) (controlplane.CheckGo, error) {
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+// checkGoToolchain reads the developer's local Go settings for RunCheckHelper
+// within goSettingsTimeLimit.
+func checkGoToolchain(operation context.Context) (controlplane.CheckGo, error) {
+	return readGoToolchain(operation, goSettingsTimeLimit)
+}
+
+// readGoToolchain reads the developer's local Go settings with `go env`. Only
+// module preparation receives the Go module proxy and authentication
+// configuration. When the operation ends while `go env` runs, the error wraps
+// operation.Err(); when limit ends the read first, it wraps
+// errGoSettingsTimeLimit instead. A failure `go env` reports on its own,
+// including a missing go command, stays that failure even if the operation
+// ends afterwards.
+func readGoToolchain(operation context.Context, limit time.Duration) (controlplane.CheckGo, error) {
+	read, cancel := context.WithTimeoutCause(operation, limit, errGoSettingsTimeLimit)
 	defer cancel()
 	common := []string{"GOROOT", "GOCACHE", "GOMODCACHE", "CGO_ENABLED", "CC", "CXX"}
 	resolve := []string{"GOPROXY", "GONOPROXY", "GOPRIVATE", "GOSUMDB", "GONOSUMDB", "GOINSECURE", "GOVCS", "GOAUTH"}
-	cmd := exec.CommandContext(ctx, "go", append(append([]string{"env", "-json"}, common...), resolve...)...)
+	cmd := exec.CommandContext(read, "go", append(append([]string{"env", "-json"}, common...), resolve...)...)
 	cmd.Env = append(cmd.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", "GOFLAGS=",
 		"GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH)
+	// After the context kills `go env`, os/exec reports the kill ("signal:
+	// killed") rather than the context's error, so stopped records that the
+	// kill happened. Wait returns only after Cancel does.
+	stopped := false
+	cmd.Cancel = func() error {
+		err := cmd.Process.Kill()
+		stopped = err == nil
+		return err
+	}
 	out, err := cmd.Output()
 	if err != nil {
+		// os/exec returns the context's own error when the context ended
+		// before Start or after a clean exit.
+		if stopped || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			if cause := context.Cause(read); errors.Is(cause, errGoSettingsTimeLimit) {
+				err = cause
+			} else {
+				err = operation.Err()
+			}
+		}
 		return controlplane.CheckGo{}, fmt.Errorf("read the local Go toolchain and cache settings: %w", err)
 	}
 	var values map[string]string
