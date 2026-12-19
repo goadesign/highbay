@@ -16,6 +16,80 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestLegacyCleanupDiscardRetainsDetachedWorktree checks that the owner's
+// cleanup discard saves the recovery notice through the migration record.
+func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
+	parent := realTempDir(t)
+	repo := filepath.Join(parent, "checkout")
+	original := filepath.Join(parent, "original")
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": "module example.com/service\n", "service.go": "package service\n"})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "--", "go.mod", "service.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Migrated service")
+	fixture := &teamServiceFixture{}
+	opts := Options{
+		WorkspaceDir: repo, CardsDir: t.TempDir(), ObserveWorkspace: ObserveLocalWorkspace,
+		Team: &TeamBinding{Owner: "owner", Service: fixture},
+	}
+	cp := newControlPlane(t, opts)
+	user := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
+	_, target, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	cleanup := &legacyCleanupRecord{ID: genhighbay.LegacyCleanupID(newOperationID()), Base: target.Commit, State: "setup_failed"}
+	feature := briefRecord{
+		ChangeID: "feature", Owner: cp.team.Owner, SubmissionKey: "feature", Brief: "Add a report.",
+		Attachments: []briefAttachment{}, SubmittedAt: time.Now().UTC(),
+		Delivery: queuedRepositoryDelivery(target.Commit, genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."})),
+	}
+	feature.Delivery.Strategy = new(genhighbay.RepositoryStrategy("migrate_first"))
+	feature.Delivery.Migration = &repositoryMigration{
+		Repo: repo, Ref: "refs/heads/main", Target: target, Notice: "sent", Cleanup: cleanup,
+	}
+	require.NoError(t, cp.cards.saveBrief(feature, nil))
+	migrationID := migrationChangeID(feature)
+	require.NoError(t, cp.cards.saveBrief(briefRecord{
+		ChangeID: migrationID, Owner: feature.Owner, SubmissionKey: migrationID, Brief: "Migrate the service.",
+		Attachments: []briefAttachment{}, SubmittedAt: feature.SubmittedAt,
+	}, nil))
+	targetID := strings.Repeat("a", 32)
+	require.NoError(t, cp.cards.saveProjectBuilds(projectBuilds{Finished: []finishedBuild{{
+		Number: 1, ChangeID: migrationID, StartedAt: feature.SubmittedAt,
+		Targets: []buildTarget{{ID: targetID, ProjectCommit: string(target.Commit), DesignCommit: string(target.Commit),
+			Agreements: []buildAgreement{{ChangeID: migrationID, RequestRevision: strings.Repeat("b", 64)}}, Cause: buildTargetAgreement}},
+		Merge: &buildMerge{
+			TargetID: targetID, RunID: verifyrun.NewRunID(),
+			Landing: &genhighbay.BranchCommit{Branch: "main", HeadCommit: string(target.Commit)},
+		},
+	}}}))
+	checkout := cleanup.checkout(cp.cards.dir, *feature.Delivery.Migration)
+	require.NoError(t, checkout.create(user, string(target.Commit)))
+	notes := filepath.Join(checkout.Directory, "worker-notes.txt")
+	require.NoError(t, os.WriteFile(notes, []byte("cleanup notes"), 0o600))
+	require.NoError(t, os.Rename(repo, original))
+	adoptionTestGit(t, parent, "clone", "--quiet", "--no-local", "--", original, repo)
+	require.Error(t, checkout.inspect(user))
+
+	request := &genhighbay.DiscardLegacyCleanupPayload{CleanupID: cleanup.ID}
+	result, err := cp.DiscardLegacyCleanup(user, request)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.LegacyCleanupState("discarded"), result.State)
+	require.NotNil(t, result.Message)
+	assert.Contains(t, *result.Message, checkout.Directory)
+	assert.FileExists(t, notes)
+	assert.Equal(t, string(target.Commit), adoptionTestGit(t, original, "rev-parse", "refs/heads/"+checkout.Branch))
+	assert.Empty(t, adoptionTestGit(t, repo, "branch", "--list", checkout.Branch))
+
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, opts)
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Migration)
+	require.NotNil(t, view.Migration.Cleanup)
+	assert.Equal(t, result.CleanupID, view.Migration.Cleanup.CleanupID)
+	assert.Equal(t, result.State, view.Migration.Cleanup.State)
+	assert.Equal(t, result.Message, view.Migration.Cleanup.Message)
+}
+
 // TestLegacyCleanupRequiresTheMigrationStory follows a verified landing through
 // the real isolated Git operations and run store. Only the check engines are faked.
 func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {

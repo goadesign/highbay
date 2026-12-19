@@ -598,8 +598,10 @@ type Service interface {
 	// Apply the exact cleanup commit to the verified migration's original branch
 	// after both required checks pass.
 	ApproveLegacyCleanup(context.Context, *ApproveLegacyCleanupPayload) (res *LegacyCleanup, err error)
-	// Stop the cleanup worker and discard its isolated work, leaving the migration
-	// in place and the feature waiting for a cleanup decision.
+	// Stop the cleanup worker and discard the attempt. If a checkout replacement
+	// prevents verification of the isolated copy, the result reports where Highbay
+	// left its files. The migration stays in place and the feature waits for a
+	// cleanup decision.
 	DiscardLegacyCleanup(context.Context, *DiscardLegacyCleanupPayload) (res *LegacyCleanup, err error)
 	// Read one page from the saved diff of the exact checked cleanup candidate.
 	GetLegacyCleanupDiff(context.Context, *GetLegacyCleanupDiffPayload) (res *RepairDiffPage, err error)
@@ -620,8 +622,10 @@ type Service interface {
 	// Highbay fast-forwards only from the saved starting commit, then records the
 	// candidate's passing baseline.
 	ApproveTestRepair(context.Context, *ApproveTestRepairPayload) (res *TestRepair, err error)
-	// Stop the repair worker and remove its isolated copy. The project branch and
-	// any saved feature request are preserved.
+	// Stop the repair worker and discard the attempt. If a checkout replacement
+	// prevents verification of the isolated copy, the result reports where Highbay
+	// left its files. The project branch and any saved feature request are
+	// preserved.
 	DiscardTestRepair(context.Context, *DiscardTestRepairPayload) (res *TestRepair, err error)
 	// Read one bounded page of the latest checked candidate's saved diff. The
 	// cursor binds the repair, commit and check that captured the diff.

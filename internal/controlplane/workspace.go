@@ -684,11 +684,19 @@ func openModuleRootWithIdentity(dir string, expectedDev, expectedIno uint64) (st
 		)
 	}
 	st, ok := rootInfo.Sys().(*syscall.Stat_t)
-	if !ok || st == nil || uint64(st.Dev) != expectedDev || st.Ino != expectedIno {
+	if !ok || st == nil {
 		return "", nil, errors.Join(
-			genhighbay.MakeUnprocessable(fmt.Errorf("bound workspace directory %s was replaced or removed after startup", dir)),
+			fmt.Errorf("bound workspace directory %s did not report a device/inode identity", dir),
 			root.Close(),
 		)
+	}
+	if uint64(st.Dev) != expectedDev || st.Ino != expectedIno {
+		if err := root.Close(); err != nil {
+			return "", nil, err
+		}
+		refusal := genhighbay.MakeUnprocessable(ErrWorkspaceReplaced)
+		refusal.Message = fmt.Sprintf("bound workspace directory %s was replaced or removed after startup", dir)
+		return "", nil, refusal
 	}
 	return cleanDir, root, nil
 }

@@ -1503,10 +1503,17 @@ Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
 #### `discard_test_repair`
 
 `POST /workspace/adoption/repairs/{repair_id}/discard`, the browser user. Stops
-the repair worker, cancels any in-flight check, and removes the isolated
-worktree and repair branch without modifying the project branch or any saved
-request. Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict`
-(`409`) when the repair is merging or already merged.
+the repair worker, cancels any in-flight check, and removes the verified
+isolated worktree and repair branch. If the workspace changed and Highbay
+cannot verify the worktree's Git link, it ends the repair and reports where it
+left the isolated files. The project branch and saved requests are preserved.
+Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict` (`409`)
+when the repair is merging or already merged.
+
+If Discover stays paused after you discard a repair while replacing the
+initial checkout, let other project work finish. In the project folder,
+run `highbay stop` and then `highbay` to reopen Discover and read the saved
+discard result.
 
 #### `get_test_repair_diff`
 
@@ -1738,10 +1745,11 @@ request on `candidate_commit`. Returns `LegacyCleanup` (`200 OK`), or
 #### `discard_legacy_cleanup`
 
 `POST /workspace/adoption/cleanups/{cleanup_id}/discard`, the browser user.
-Stops the cleanup worker and removes its isolated worktree and branch while
-leaving the landed migration intact and the feature waiting for a cleanup
-decision. Returns `LegacyCleanup` (`200 OK`), or `not_found` (`404`) or
-`conflict` (`409`).
+Stops the cleanup worker and removes its verified isolated worktree and branch.
+Like [`discard_test_repair`](#discard_test_repair), it reports where it left
+isolated files after a checkout replacement. The landed migration stays in
+place and the feature waits for a cleanup decision. Returns `LegacyCleanup`
+(`200 OK`), or `not_found` (`404`) or `conflict` (`409`).
 
 #### `get_legacy_cleanup_diff`
 

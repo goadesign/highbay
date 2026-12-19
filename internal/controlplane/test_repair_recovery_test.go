@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -27,19 +28,25 @@ func TestRepairRetainsFindingsWhenServerStops(t *testing.T) {
 // shutdown, including cleanup of a discarded copy with edits of its own.
 func TestRepairRecoversAcceptedWork(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		state   genhighbay.TestRepairState
-		want    genhighbay.TestRepairState
-		restart bool
+		name     string
+		state    genhighbay.TestRepairState
+		want     genhighbay.TestRepairState
+		restart  bool
+		replaced bool
 	}{
-		{"preparation restarts", "preparing", "working", true},
-		{"working agent restarts", "working", "working", true},
-		{"unfinished check becomes interrupted", "checking", "interrupted", true},
-		{"recorded discard completes", "discarding", "discarded", true},
-		{"owner discards the working copy", "working", "discarded", false},
+		{"preparation restarts", "preparing", "working", true, false},
+		{"working agent restarts", "working", "working", true, false},
+		{"unfinished check becomes interrupted", "checking", "interrupted", true, false},
+		{"recorded discard completes", "discarding", "discarded", true, false},
+		{"owner discards the working copy", "working", "discarded", false, false},
+		{"replacement checkout direct discard", "working", "discarded", false, true},
+		{"replacement checkout recovered discard", "discarding", "discarded", true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := realTempDir(t)
+			parent := realTempDir(t)
+			repo := filepath.Join(parent, "checkout")
+			require.NoError(t, os.Mkdir(repo, 0o700))
+			original := filepath.Join(parent, "original")
 			require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/repair\n\ngo 1.27\n"), 0o600))
 			require.NoError(t, os.WriteFile(filepath.Join(repo, "service.go"), []byte("package repair\n"), 0o600))
 			adoptionTestGit(t, repo, "init", "--initial-branch=main")
@@ -48,6 +55,7 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 			team := &teamServiceFixture{}
 			options := Options{
 				CardsDir: t.TempDir(), WorkspaceDir: repo, ObserveWorkspace: ObserveLocalWorkspace,
+				CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 				Team: &TeamBinding{Owner: "owner", Service: team},
 			}
 			cp := newControlPlane(t, options)
@@ -86,13 +94,49 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 			cp.mu.Unlock()
 			require.NoError(t, err)
 
+			if tc.replaced {
+				require.NoError(t, os.Rename(repo, original))
+				adoptionTestGit(t, parent, "clone", "--quiet", "--no-local", "--", original, repo)
+				adoptionTestGit(t, repo, "branch", "--", repair.branch(), string(target.Commit))
+				require.Error(t, repair.checkout(cp.cards.dir).inspect(user), "the existing folder points at the old Git administrative directory")
+				canceled, cancel := context.WithCancel(user)
+				cancel()
+				message, err := cp.discardRepositoryCheckout(canceled, repair.checkout(cp.cards.dir), target)
+				require.ErrorIs(t, err, context.Canceled)
+				assert.Empty(t, message)
+			}
+			discard := &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID}
 			if tc.restart {
 				require.NoError(t, cp.Close())
 				cp = newControlPlane(t, options)
 				cp.work.wait(checkWork)
 			} else {
-				_, err = cp.DiscardTestRepair(user, &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID})
+				if !tc.replaced {
+					// A failed Git read alone must leave the discard pending.
+					link := filepath.Join(worktree, ".git")
+					require.NoError(t, os.Rename(link, link+".saved"))
+					_, err = cp.DiscardTestRepair(user, discard)
+					require.Error(t, err)
+					view, err := cp.GetWorkspace(user)
+					require.NoError(t, err)
+					require.NotNil(t, view.TestRepair)
+					assert.Equal(t, genhighbay.TestRepairState("discarding"), view.TestRepair.State)
+					assert.FileExists(t, notes)
+					require.NoError(t, os.Rename(link+".saved", link))
+				}
+				result, err := cp.DiscardTestRepair(user, discard)
 				require.NoError(t, err)
+				assert.Equal(t, tc.want, result.State)
+				if tc.replaced {
+					require.NotNil(t, result.Message)
+					assert.Contains(t, *result.Message, worktree)
+					// This server is still bound to the moved directory. Reopen
+					// the project on the replacement to read the saved result.
+					require.NoError(t, cp.Close())
+					cp = newControlPlane(t, options)
+				} else {
+					assert.Nil(t, result.Message)
+				}
 			}
 			view, err := cp.GetWorkspace(user)
 			require.NoError(t, err)
@@ -115,6 +159,35 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 				assert.Equal(t, "interrupted", view.TestRepair.Candidate.CandidateCheck.State)
 			case "discarded":
 				assert.Contains(t, team.calls, "stop-repair:"+repair.workerHandle())
+				if tc.replaced {
+					require.NotNil(t, view.TestRepair.Message)
+					assert.Contains(t, *view.TestRepair.Message, worktree)
+					assert.NotContains(t, *view.TestRepair.Message, repair.branch())
+					callCount := len(team.calls)
+					repeated, err := cp.DiscardTestRepair(user, discard)
+					require.NoError(t, err)
+					assert.Equal(t, view.TestRepair.Message, repeated.Message)
+					assert.Len(t, team.calls, callCount)
+
+					_, replacement, err := cp.inspectAdoption(user)
+					require.NoError(t, err)
+					require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: repair.Baseline, BaselineTarget: replacement}))
+					next, err := cp.StartTestRepair(user, &genhighbay.StartTestRepairPayload{Commit: replacement.Commit})
+					require.NoError(t, err)
+					cp.work.wait(checkWork)
+					assert.NotEqual(t, repair.ID, next.RepairID)
+					newRepair := testRepairRecord{ID: next.RepairID}
+					assert.DirExists(t, newRepair.worktree(cp.cards.dir))
+					assert.Equal(t, string(target.Commit), adoptionTestGit(t, repo, "rev-parse", "refs/heads/"+newRepair.branch()))
+
+					data, err := os.ReadFile(notes)
+					require.NoError(t, err)
+					assert.Equal(t, "worker notes", string(data))
+					assert.Equal(t, string(target.Commit), adoptionTestGit(t, repo, "rev-parse", "refs/heads/"+repair.branch()))
+					assert.Equal(t, string(target.Commit), adoptionTestGit(t, original, "rev-parse", "refs/heads/"+repair.branch()))
+					return
+				}
+				assert.Nil(t, view.TestRepair.Message)
 				_, err := os.Stat(worktree)
 				assert.ErrorIs(t, err, os.ErrNotExist)
 				ref, err := runGitRead(user, repo, "for-each-ref", "--format=%(refname)", "refs/heads/"+repair.branch())

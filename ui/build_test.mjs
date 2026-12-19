@@ -3662,7 +3662,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "adopt_with_request"]);
 
   // ProjectHome leads with the failed service boundary check, preserves the saved feature, and wires explicit retry.
-  assert.equal(adoptionLeadsProjectHome(failed.workspaceAdoption, false, false), true);
+  assert.equal(adoptionLeadsProjectHome(failed.workspaceAdoption, undefined, false), true);
+  assert.equal(adoptionLeadsProjectHome(undefined, { state: "discarded", message: "Files were kept." }, false), true);
+  assert.equal(adoptionLeadsProjectHome(undefined, { state: "discarded" }, false), false);
   const homeRetryCards = renderToStaticMarkup(WorkspaceAdoptionCards({
     workspaceAdoption: failed.workspaceAdoption,
     testRepair: undefined,
@@ -4907,7 +4909,7 @@ test("repository writes stay pending until the workspace read settles", async ()
   });
   const module = { exports: {} };
   vm.runInNewContext(built.outputFiles[0].text, { module, exports: module.exports });
-  const { createAdoptionController } = module.exports;
+  const { createAdoptionController, workspaceAfterDiscard } = module.exports;
   const accepted = { ok: true, result: { reason: { type: "dependency_floor" } } };
   const stale = { ok: false, kind: "server", status: 409, message: "The checked commit changed." };
   const lost = { ok: false, kind: "network", status: 0, message: "The server did not answer." };
@@ -4924,6 +4926,7 @@ test("repository writes stay pending until the workspace read settles", async ()
   for (const [action, ...args] of actions) {
     for (const result of [accepted, stale, lost]) {
       let writes = 0;
+      const discards = [];
       const read = Promise.withResolvers();
       const reading = Promise.withResolvers();
       const controller = createAdoptionController({
@@ -4933,10 +4936,13 @@ test("repository writes stay pending until the workspace read settles", async ()
         canAct: () => true,
         render() {},
         announceStatus() {},
+        acceptDiscard: (attempt) => discards.push(attempt),
       });
       const done = controller[action](...args);
       const first = await Promise.race([reading.promise, done.then(() => "finished")]);
       assert.equal(first, "reading", `${action} must refresh after ${result.kind ?? "acceptance"}`);
+      const acceptedDiscard = result.ok && (action === "discardTestRepair" || action === "discardLegacyCleanup");
+      assert.deepEqual(discards, acceptedDiscard ? [result.result] : []);
       const duplicate = controller[action](...args);
       assert.equal(writes, 1, `${action} is still disabled while reading after ${result.kind ?? "acceptance"}`);
       read.resolve(result.ok);
@@ -4945,6 +4951,16 @@ test("repository writes stay pending until the workspace read settles", async ()
       assert.equal(writes, 2, `${action} can recover once reading ends`);
     }
   }
+
+  const repair = { repair_id: "repair", state: "setup_failed" };
+  const cleanup = { cleanup_id: "cleanup", state: "setup_failed" };
+  const workspace = { test_repair: repair, migration: { cleanup }, version: 1 };
+  const discardedRepair = { ...repair, state: "discarded" };
+  const discardedCleanup = { ...cleanup, state: "discarded" };
+  assert.equal(workspaceAfterDiscard(workspace, discardedRepair).test_repair, discardedRepair);
+  assert.equal(workspaceAfterDiscard(workspace, discardedCleanup).migration.cleanup, discardedCleanup);
+  assert.equal(workspaceAfterDiscard(workspace, { ...discardedRepair, repair_id: "earlier" }), workspace);
+  assert.equal(workspaceAfterDiscard(workspace, { ...discardedCleanup, cleanup_id: "earlier" }), workspace);
 
   // A late request and a late read each belong to the old browser session.
   for (const resetDuringRead of [false, true]) {

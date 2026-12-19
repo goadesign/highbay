@@ -6,7 +6,7 @@ import type { CheckedFileSourceRead, RepairDiffState, RepairFileState, ReviewedF
 import type { Outcome } from "./transport";
 import type {
   BaselineTestFailure, CheckedFileSource, GetLegacyCleanupFileSourceRequest, GetRepositoryFindingFileRequest,
-  GetTestRepairFileRequest, LegacyCleanup, Operations, RepositoryFindingFile, TestRepair, WorkspaceAdoption,
+  GetTestRepairFileRequest, LegacyCleanup, Operations, RepositoryFindingFile, TestRepair, WorkspaceAdoption, WorkspaceOverview,
 } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
 
@@ -16,6 +16,7 @@ export interface AdoptionControllerHost {
   render: () => void;
   canAct: () => boolean;
   announceStatus: (text: string) => void;
+  acceptDiscard: (attempt: TestRepair | LegacyCleanup) => void;
   // closeReference closes the Reference pane, which shares the side place
   // with check output and review files; only one of them is open at a time.
   closeReference: () => void;
@@ -23,6 +24,20 @@ export interface AdoptionControllerHost {
 }
 
 const defaultOutputTitle = "Baseline check output";
+
+// workspaceAfterDiscard applies the saved response to the matching attempt.
+// A response from an earlier attempt cannot replace the current one.
+export function workspaceAfterDiscard(
+  workspace: WorkspaceOverview | null, attempt: TestRepair | LegacyCleanup,
+): WorkspaceOverview | null {
+  if (workspace === null) return null;
+  if ("repair_id" in attempt) {
+    return workspace.test_repair?.repair_id === attempt.repair_id ? { ...workspace, test_repair: attempt } : workspace;
+  }
+  const migration = workspace.migration;
+  if (migration?.cleanup?.cleanup_id !== attempt.cleanup_id) return workspace;
+  return { ...workspace, migration: { ...migration, cleanup: attempt } };
+}
 
 type ActionState<Step> = { pending: Step | null; error: string | null };
 
@@ -533,6 +548,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   function discardTestRepair(repairID: string) {
     return runAction("repair", "discard", () => host.request("discard_test_repair", { repair_id: repairID }), (repair) => {
       clearCandidateReview("repair", repairID);
+      host.acceptDiscard(repair);
       const status = repair.reason.type === "failed_baseline" ? "Baseline test repair discarded." : "Update discarded.";
       return repair.message === undefined ? status : `${status} ${repair.message}`;
     });
@@ -565,6 +581,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   function discardLegacyCleanup(cleanupID: string) {
     return runAction("cleanup", "discard", () => host.request("discard_legacy_cleanup", { cleanup_id: cleanupID }), (cleanup) => {
       clearCandidateReview("cleanup", cleanupID);
+      host.acceptDiscard(cleanup);
       const status = "Legacy cleanup discarded.";
       return cleanup.message === undefined ? status : `${status} ${cleanup.message}`;
     });

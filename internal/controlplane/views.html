@@ -116834,8 +116834,8 @@ return adoption?.repository.findings.filter((finding) => finding.severity === "b
 function adoptionBlocksStart(adoption) {
 return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
 }
-function adoptionLeadsProjectHome(adoption, hasActiveRepair, hasMigration) {
-return hasActiveRepair || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "fix_tests" || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
+function adoptionLeadsProjectHome(adoption, repair, hasMigration) {
+return isActiveTestRepair(repair) || discardedRepairNotice(repair) !== void 0 || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "fix_tests" || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
 }
 function isGoRepositoryClass(cls) {
 return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
@@ -117398,6 +117398,13 @@ working: workingAgentHandles(activity)
 }
 
 var defaultOutputTitle = "Baseline check output";
+function workspaceAfterDiscard(workspace, attempt) {
+if (workspace === null) return null;
+if ("repair_id" in attempt)
+return workspace.test_repair?.repair_id === attempt.repair_id ? { ...workspace, test_repair: attempt } : workspace;
+let migration = workspace.migration;
+return migration?.cleanup?.cleanup_id !== attempt.cleanup_id ? workspace : { ...workspace, migration: { ...migration, cleanup: attempt } };
+}
 function actionState() {
 return { pending: null, error: null };
 }
@@ -117688,7 +117695,7 @@ candidate_commit: candidateCommit
 }
 function discardTestRepair(repairID) {
 return runAction("repair", "discard", () => host.request("discard_test_repair", { repair_id: repairID }), (repair) => {
-clearCandidateReview("repair", repairID);
+clearCandidateReview("repair", repairID), host.acceptDiscard(repair);
 let status = repair.reason.type === "failed_baseline" ? "Baseline test repair discarded." : "Update discarded.";
 return repair.message === void 0 ? status : "".concat(status, " ").concat(repair.message);
 });
@@ -117720,7 +117727,7 @@ candidate_commit: candidateCommit
 }
 function discardLegacyCleanup(cleanupID) {
 return runAction("cleanup", "discard", () => host.request("discard_legacy_cleanup", { cleanup_id: cleanupID }), (cleanup) => {
-clearCandidateReview("cleanup", cleanupID);
+clearCandidateReview("cleanup", cleanupID), host.acceptDiscard(cleanup);
 let status = "Legacy cleanup discarded.";
 return cleanup.message === void 0 ? status : "".concat(status, " ").concat(cleanup.message);
 });
@@ -130213,7 +130220,7 @@ onRetry: onRetryServiceCheck,
 onNavigate
 } : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
-discardedNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "stage-subtitle", children: discardedNotice }),
+discardedNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "repair-copy", children: discardedNotice }),
 activeRepair === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
 TestRepairPanel,
 {
@@ -131837,7 +131844,7 @@ onReplaceNavigate,
 onRefresh,
 onRender,
 onUpdateBuild
-} = props, { team, waiting } = workspace, askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting") ? agents.openChannel : void 0, roleAttention = serverRoleAttentionByHandle(waiting), workspaceAdoption = workspace.adoption, workspaceMigration = workspace.migration, activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : void 0, adoptionLeadsHome = adoptionLeadsProjectHome(workspaceAdoption, activeRepair !== void 0, workspaceMigration !== void 0), renderAdoptionPanel = (options, showMigration = !0) => /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
+} = props, { team, waiting } = workspace, askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting") ? agents.openChannel : void 0, roleAttention = serverRoleAttentionByHandle(waiting), workspaceAdoption = workspace.adoption, workspaceMigration = workspace.migration, activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : void 0, adoptionLeadsHome = adoptionLeadsProjectHome(workspaceAdoption, workspace.test_repair, workspaceMigration !== void 0), renderAdoptionPanel = (options, showMigration = !0) => /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
 WorkspaceAdoptionCards,
 {
 workspaceAdoption,
@@ -132569,6 +132576,9 @@ render,
 canAct,
 announceStatus: (text) => {
 status.textContent = text;
+},
+acceptDiscard: (attempt) => {
+workspace = workspaceAfterDiscard(workspace, attempt);
 },
 closeReference: () => {
 companion.state.referenceOpen = !1;
