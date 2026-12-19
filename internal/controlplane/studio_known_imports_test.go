@@ -46,9 +46,14 @@ func TestStudioSliceImportCheckLeavesOutApprovedImports(t *testing.T) {
 		out, err := newCapWriter(filepath.Join(dir, outputFile))
 		require.NoError(t, err)
 		op := &checkOperation{
-			dir: dir, out: out, checkTimeout: time.Minute, sliceServiceKey: "alpha",
+			dir: dir, grantRoot: module, out: out, checkTimeout: time.Minute, sliceServiceKey: "alpha",
 			studioImportInventory: inventory, studioKnownImports: known,
 		}
+		// The check runs on a started operation, which has its temporary
+		// folder and the short link Go commands receive as TMPDIR.
+		require.NoError(t, os.Mkdir(op.path("tmp"), 0o700))
+		require.NoError(t, op.createTempLink())
+		t.Cleanup(func() { assert.NoError(t, op.removeTempLink()) })
 		_, ok, err := op.checkStudioImportGuard(t.Context(), module)
 		require.NoError(t, err)
 		require.NoError(t, out.close())
