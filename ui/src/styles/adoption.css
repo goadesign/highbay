@@ -418,6 +418,7 @@
   overflow-wrap: anywhere;
 }
 
+.repair-discard-notice { white-space: pre-wrap; }
 .repair-alert-row {
   display: flex;
   flex-wrap: wrap;

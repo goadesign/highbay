@@ -160,7 +160,7 @@ export function WorkspaceAdoptionCards({
     : undefined;
   return (
     <>
-      {discardedNotice === undefined ? null : <p className="stage-subtitle">{discardedNotice}</p>}
+      {discardedNotice === undefined ? null : <p className="repair-copy repair-discard-notice">{discardedNotice}</p>}
       {activeRepair === undefined ? null : (
         <TestRepairPanel
           repair={activeRepair}

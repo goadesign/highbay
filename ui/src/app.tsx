@@ -1,5 +1,4 @@
-// The Highbay workspace opens its browser session, follows the saved project,
-// and keeps local draft edits separate from accepted briefs.
+// The Highbay workspace opens its browser session and follows the saved project.
 import "./zod-jitless";
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -26,7 +25,7 @@ import type {
   BuildAgreement, ChangeBuild, ChangeRevision,
   Operations, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
-import { createAdoptionController } from "./workspace-adoption-controller";
+import { createAdoptionController, workspaceAfterDiscard } from "./workspace-adoption-controller";
 import { createAgentsController } from "./workspace-agents-controller";
 import { createBriefController } from "./workspace-brief-controller";
 import { createCompanionController } from "./workspace-companion-controller";
@@ -136,6 +135,7 @@ function openWorkspace(
     render,
     canAct,
     announceStatus: (text) => { status.textContent = text; },
+    acceptDiscard: (attempt) => { workspace = workspaceAfterDiscard(workspace, attempt); },
     closeReference: () => { companion.state.referenceOpen = false; },
     getCheckedReviews: () => ({ repair: workspace?.test_repair, cleanup: workspace?.migration?.cleanup }),
   });

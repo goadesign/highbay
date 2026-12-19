@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,73 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
+
+// TestViewsPageShowsDiscardAfterCheckoutReplacement follows a real discard
+// through the failed refresh on the old server and a fresh project page.
+func TestViewsPageShowsDiscardAfterCheckoutReplacement(t *testing.T) {
+	parent := realTempDir(t)
+	repo := filepath.Join(parent, "checkout")
+	original := filepath.Join(parent, "original")
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": "module example.com/service\n", "service.go": "package service\n"})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "--", "go.mod", "service.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Starting module")
+	options := Options{
+		WorkspaceDir: repo, CardsDir: t.TempDir(), ObserveWorkspace: ObserveLocalWorkspace,
+		Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}},
+	}
+	cp := pageControlPlane(t, options)
+	_, target, err := cp.inspectAdoption(t.Context())
+	require.NoError(t, err)
+	repair := testRepairRecord{
+		ID: genhighbay.TestRepairID(newOperationID()), Repo: repo, Target: target,
+		TargetRef: "refs/heads/main", State: "setup_failed", Message: "The check could not start.",
+		Baseline: &genhighbay.BaselineCheck{
+			OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
+		},
+	}
+	checkout := repair.checkout(cp.cards.dir)
+	require.NoError(t, checkout.create(t.Context(), string(target.Commit)))
+	require.NoError(t, cp.cards.saveTestRepair(repair))
+	page := startPageServer(t, cp)
+	page.act("replace-checkout", func() {
+		if !assert.NoError(t, os.Rename(repo, original)) {
+			return
+		}
+		out, err := inPlaceTestGit(t.Context(), parent, "clone", "--quiet", "--no-local", "--", original, repo).CombinedOutput()
+		assert.NoError(t, err, "%s", out)
+	})
+	runPageScript(t, page, map[string]any{
+		"discard": "/workspace/adoption/repairs/" + string(repair.ID) + "/discard", "retained": checkout.Directory,
+	}, `
+const page = await openPage(origin, { link: input.link });
+const discard = () => page.$$("button").find((button) => button.textContent.trim() === "Discard repair");
+const button = await until(discard, "Discover did not offer Discard for the failed repair");
+const key = "POST " + input.discard;
+await control(origin, "hold", { key });
+button.click();
+await control(origin, "wait-held", { key });
+await control(origin, "act", { key: "replace-checkout" });
+await control(origin, "release", { key });
+await until(() => page.sent("POST", input.discard).some((request) => request.status === 200),
+  "the accepted Discard did not return its saved result");
+await until(() => page.text(".recovery-banner").includes("Actions are paused"), "the old workspace binding was accepted");
+await until(() => page.$$(".repair-discard-notice").filter((notice) => notice.textContent.endsWith("\n" + input.retained)).length === 1,
+  "the old page did not show exactly one saved recovery notice after its refresh failed");
+expect(discard() === undefined, "the old page still shows a discard action for the completed repair");
+page.close();
+`)
+
+	require.NoError(t, cp.Close())
+	page = startPageServer(t, pageControlPlane(t, options))
+	runPageScript(t, page, map[string]any{"retained": checkout.Directory}, `
+const page = await openPage(origin, { link: input.link });
+await until(() => page.$$(".repair-discard-notice").filter((notice) => notice.textContent.endsWith("\n" + input.retained)).length === 1,
+  "reopening the project did not show exactly one saved recovery notice");
+expect(page.$(".recovery-banner") === null, "the reopened project was still disconnected");
+page.close();
+`)
+}
 
 // TestViewsPageKeepsProposalOpenDuringRepair checks the browser removes the
 // review request as a defect arrives and keeps the same proposal reachable.

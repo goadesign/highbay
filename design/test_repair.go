@@ -247,7 +247,7 @@ func testRepairMethods() {
 		})
 	})
 	Method("discard_test_repair", func() {
-		Description("Stop the repair worker and remove its isolated copy. The project branch and any saved feature request are preserved.")
+		Description("Stop the repair worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The project branch and any saved feature request are preserved.")
 		Payload(func() {
 			Attribute("repair_id", TestRepairID, "The owner's attempt to discard.")
 			Required("repair_id")

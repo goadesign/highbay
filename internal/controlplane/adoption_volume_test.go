@@ -130,9 +130,13 @@ func TestRepairRecoveryCanBeDiscarded(t *testing.T) {
 	assert.Contains(t, stopped.Message, "Discard the isolated repair in Discover")
 	assert.NoDirExists(t, stopped.worktree(cp.cards.dir))
 	user := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
+	checkout := unproven.checkout(cp.cards.dir)
+	message, err := cp.discardRepositoryCheckout(user, checkout, unproven.Target)
+	require.NoError(t, err)
+	assert.Empty(t, message, "Discard must not report keeping a branch it did not find")
 	// The replacement repository can contain a ref with the same name. With no
 	// linked worktree to establish ownership, Discard must leave that ref alone.
-	branch := unproven.checkout(cp.cards.dir).Branch
+	branch := checkout.Branch
 	adoptionTestGit(t, repo, "branch", "--", branch, string(target.Commit))
 	discarded, err := cp.DiscardTestRepair(user, &genhighbay.DiscardTestRepairPayload{RepairID: unproven.ID})
 	require.NoError(t, err)
@@ -146,7 +150,7 @@ func TestRepairRecoveryCanBeDiscarded(t *testing.T) {
 	linked := unproven
 	linked.ID = genhighbay.TestRepairID(newOperationID())
 	linked.State = "discarding"
-	checkout := linked.checkout(cp.cards.dir)
+	checkout = linked.checkout(cp.cards.dir)
 	require.NoError(t, checkout.create(t.Context(), string(target.Commit)))
 	require.NoError(t, cp.cards.saveTestRepair(linked))
 	cp.resumeTestRepair()

@@ -7763,7 +7763,7 @@ paths:
             tags:
                 - highbay
             summary: discard_legacy_cleanup highbay
-            description: Stop the cleanup worker and discard its isolated work, leaving the migration in place and the feature waiting for a cleanup decision.
+            description: Stop the cleanup worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The migration stays in place and the feature waits for a cleanup decision.
             operationId: highbay#discard_legacy_cleanup
             parameters:
                 - name: cleanup_id
@@ -8440,7 +8440,7 @@ paths:
             tags:
                 - highbay
             summary: discard_test_repair highbay
-            description: Stop the repair worker and remove its isolated copy. The project branch and any saved feature request are preserved.
+            description: Stop the repair worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The project branch and any saved feature request are preserved.
             operationId: highbay#discard_test_repair
             parameters:
                 - name: repair_id
