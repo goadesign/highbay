@@ -98,10 +98,22 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 		prepare   func(t *testing.T, state *State, checkout string)
 		inspected bool
 		refusal   string
+		// kept names a file prepare writes in the checkout that the
+		// refusal must leave in place.
+		kept string
 	}{
 		{name: "an untracked file in a checkout", refusal: "has uncommitted or untracked files; nothing was removed. Commit or remove them, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
 				require.NoError(t, os.WriteFile(filepath.Join(checkout, "notes.txt"), []byte("draft"), 0o600))
+			}},
+		{name: "an ignored file added after confirmation", inspected: true, kept: ".env",
+			refusal: "has files Git ignores, such as .env, that removing it would delete; nothing was removed. " +
+				"Move any you need out of the checkout and delete the others, then run highbay reset again",
+			prepare: func(t *testing.T, state *State, checkout string) {
+				exclude := filepath.Join(state.Record.Directory, ".git", "info", "exclude")
+				require.NoError(t, os.MkdirAll(filepath.Dir(exclude), 0o700))
+				require.NoError(t, os.WriteFile(exclude, []byte(".env\n"), 0o600))
+				require.NoError(t, os.WriteFile(filepath.Join(checkout, ".env"), []byte("TOKEN=local"), 0o600))
 			}},
 		{name: "a locked checkout", refusal: "is locked in its repository; nothing was removed. Once nothing uses it, unlock it with git worktree unlock, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
@@ -192,6 +204,9 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 			}
 			assert.FileExists(t, filepath.Join(state.Dir, "project.json"))
 			assert.Contains(t, resetTestGit(t, workspace, "worktree", "list"), checkout)
+			if tc.kept != "" {
+				assert.FileExists(t, filepath.Join(checkout, tc.kept))
+			}
 		})
 	}
 }

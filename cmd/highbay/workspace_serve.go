@@ -247,6 +247,24 @@ func (runtime projectRuntime) operatorRoot(initialWorkspaceRoot string, extraDir
 	return evalPhys, nil
 }
 
+// existingOperatorRoot returns the operator storage root for a command that
+// only reads saved projects, such as highbay status or the reset preview,
+// without creating or marking it. exists is false when the root is absent,
+// so no project has started under it.
+func (runtime projectRuntime) existingOperatorRoot(cwd string) (root string, exists bool, err error) {
+	root, err = runtime.operatorRootCandidate(cwd)
+	if err != nil {
+		return "", false, err
+	}
+	if err := validateOperatorPrivateDir(root); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", false, nil
+		}
+		return "", false, fmt.Errorf("read operator storage root %s: %w", root, err)
+	}
+	return root, true, nil
+}
+
 // operatorRootCandidate finds the physical operator root outside the workspace
 // grant without creating it. It may return a path that does not exist yet.
 func (runtime projectRuntime) operatorRootCandidate(initialWorkspaceRoot string, extraDirs ...string) (string, error) {

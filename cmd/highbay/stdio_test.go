@@ -1578,7 +1578,7 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 
 		_, stopErr := stopProjectAgents(t.Context(), stoppedState, nil, func(context.Context) (herdrDownClient, error) {
 			return nil, nil
-		}, removeHighbayTerminal)
+		}, admitEveryAgent, removeHighbayTerminal)
 		require.NoError(t, stopErr)
 		reopened, discErr := project.Discover(filepath.Dir(stoppedState.Dir), stoppedWorkspace)
 		require.NoError(t, discErr)

@@ -176,7 +176,7 @@ func TestStopProjectAgentsRefusesAReplacementServer(t *testing.T) {
 		return nil, nil
 	}
 	locked, err := controlplane.WithIdleCardStore(state.CardsDir(), func() error {
-		ended, err := stopProjectAgents(ctx, state, nil, runtime.stopHerdr, removeHighbayTerminal)
+		ended, err := stopProjectAgents(ctx, state, nil, runtime.stopHerdr, admitEveryAgent, removeHighbayTerminal)
 		assert.ErrorContains(t, err, "project restarted during shutdown")
 		assert.Empty(t, ended)
 		return nil

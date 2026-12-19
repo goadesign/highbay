@@ -31,6 +31,9 @@ type stoppedScope struct {
 	agents []hc.Terminal
 }
 
+// errNoProjectToReset refuses a reset in a folder where no project started.
+var errNoProjectToReset = errors.New("this folder has no Highbay project")
+
 // reset removes the saved state of the project in the current folder: its
 // changes, builds, verification history, questions, settings, attachments
 // and agent credentials. The project's files and every Git branch and commit
@@ -43,12 +46,25 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	if fs.NArg() != 0 {
 		return errors.New("reset takes no arguments")
 	}
-	state, err := runtime.discover()
+	// Finding the project only reads: it never creates or marks the folder
+	// where Highbay keeps every project's saved state.
+	cwd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	root, exists, err := runtime.existingOperatorRoot(cwd)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return errNoProjectToReset
+	}
+	state, err := project.Discover(root, cwd)
 	if err != nil {
 		return err
 	}
 	if state.Record.ID == "" {
-		return errors.New("this folder has no Highbay project")
+		return errNoProjectToReset
 	}
 	if err := refuseAgentFolder(state); err != nil {
 		return err
@@ -105,12 +121,30 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	if !running.covers(now) {
 		return errors.New("Highbay or one of its agents started for this project while you confirmed; nothing was stopped or removed. Run highbay reset again to review it")
 	}
+	// The server can finish launching an agent it accepted while it stops,
+	// so the listing that drives the agent stops is checked against the
+	// preview before any agent is stopped.
+	late := errors.New("an agent started for this project during the reset; nothing was stopped or removed. " +
+		"Run highbay reset again to review it")
 	if now.client != nil {
 		if err := stopProjectServer(ctx, state, now.client); err != nil {
 			return err
 		}
+		late = errors.New("an agent started for this project while its server was stopping. " +
+			"Highbay's server for this project is stopped, but no agent was stopped and nothing was removed. " +
+			"Run highbay reset again to review it, or run highbay to start the project again")
 	}
-	ended, err := stopProjectAgents(ctx, state, nil, runtime.stopHerdr, removeHighbayTerminal)
+	ended, err := stopProjectAgents(ctx, state, nil, runtime.stopHerdr, func(agents []hc.Terminal) error {
+		for _, term := range agents {
+			if term.State != hc.StateFinished && !running.shows(term) {
+				return late
+			}
+		}
+		return nil
+	}, removeHighbayTerminal)
+	if errors.Is(err, late) {
+		return err
+	}
 	if err != nil {
 		return fmt.Errorf("stop the project's managed agents before the reset; nothing was removed: %w", err)
 	}
@@ -181,11 +215,16 @@ func (s stoppedScope) covers(now stoppedScope) bool {
 		return false
 	}
 	for _, term := range now.agents {
-		if !slices.ContainsFunc(s.agents, func(shown hc.Terminal) bool { return shown.Address == term.Address }) {
+		if !s.shows(term) {
 			return false
 		}
 	}
 	return true
+}
+
+// shows reports whether the agent term was running when s was read.
+func (s stoppedScope) shows(term hc.Terminal) bool {
+	return slices.ContainsFunc(s.agents, func(shown hc.Terminal) bool { return shown.Address == term.Address })
 }
 
 // resetPreview states the project folder and what the reset removes, stops

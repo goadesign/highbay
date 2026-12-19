@@ -356,6 +356,9 @@ func serveUpgradeFixture(
 			}
 			w.WriteHeader(http.StatusAccepted)
 			go shutdown()
+		case genprojectserver.StopProjectPath():
+			w.WriteHeader(http.StatusAccepted)
+			go shutdown()
 		case genprojectserver.StatusProjectPath():
 			assert.NoError(t, json.NewEncoder(w).Encode(genprojectserver.NewStatusResponseBody(&genproject.ProjectStatus{
 				ProjectName: "fixture", Directory: state.Record.Directory, Team: state.Record.Team, Stage: "describe",

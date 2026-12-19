@@ -567,16 +567,20 @@ started yourself keep running. Those sessions lose access to the reset project.
 Use an existing project folder or an ordinary subfolder. Highbay refuses the
 command from a working folder it keeps for an agent. It also refuses to remove
 a private working tree if Git cannot verify it as a linked working tree, if it
-is locked, if it has uncommitted or untracked files, or if it holds a detached
-commit that no Git ref keeps. Save your work before trying again. If Highbay
-detects a change to the previewed scope, run the command again to review it.
+is locked, if it has uncommitted, untracked or ignored files such as a local
+`.env`, or if it holds a detached commit that no Git ref keeps. Save your work
+before trying again. If Highbay detects a change to the previewed scope, run
+the command again to review it.
 
-Highbay can refuse to remove saved state after it has stopped the server and
-managed agents. Wait for any verification run or project check to finish. If
-Highbay names a leftover live target folder, confirm its service has stopped
-before removing that folder and retrying. If Highbay reports that the project
-was reset but file removal was interrupted, [`highbay down`](#highbay-down)
-finishes the removal when you are ready to stop all local projects.
+Highbay can refuse to remove saved state after it has stopped the server. If
+the server finishes starting an agent while it stops, Highbay stops no agent
+and keeps the saved state; run the command again to review that agent. It can
+also refuse after it has stopped the server and managed agents. Wait for any
+verification run or project check to finish. If Highbay names a leftover live
+target folder, confirm its service has stopped before removing that folder and
+retrying. If Highbay reports that the project was reset but file removal was
+interrupted, [`highbay down`](#highbay-down) finishes the removal when you are
+ready to stop all local projects.
 
 <a id="hbay-status"></a>
 ### `highbay status`

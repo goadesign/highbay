@@ -75,7 +75,7 @@ func (runtime projectRuntime) stopForUpgrade(
 			return nil, errors.New("Herdr Core could not be found")
 		}
 		return core, err
-	}, removeIdleProjectAgent)
+	}, admitEveryAgent, removeIdleProjectAgent)
 	if err != nil {
 		return ended, fmt.Errorf("the old server stopped but managed agent cleanup did not finish. Check the project terminals, then run highbay again: %w", err)
 	}

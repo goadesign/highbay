@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,6 +19,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// lateAgentHerdr is a Herdr Core whose listing that drives the agent stops
+// holds one more of the project's agents than the earlier listings, as when
+// the project server finishes launching an agent it accepted while it stops.
+type lateAgentHerdr struct {
+	*fakeHerdrDownClient
+	// late is the agent a listing of every terminal adds.
+	late hc.Terminal
+}
 
 // TestResetAsksForTheFolderNameBeforeRemovingTheProject checks that reset
 // shows what it removes, changes nothing until the person types the
@@ -31,11 +41,16 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 		answer      string
 		interactive bool
 		uninit      bool
+		// noRoot leaves out Highbay's folder for saved projects.
+		noRoot bool
 		// replace starts a new project in the folder while the person
 		// confirms, launch starts another agent for the project, and serve
 		// starts its server.
 		replace, launch, serve bool
-		refusal                string
+		// running starts the server before the preview, and late adds an
+		// agent once the server is stopping.
+		running, late bool
+		refusal       string
 	}{
 		{name: "the folder name typed", answer: "shop\n", interactive: true},
 		{name: "another name typed", answer: "shop2\n", interactive: true, refusal: "the folder name did not match; nothing was changed"},
@@ -49,7 +64,14 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 			refusal: "the project was removed or replaced while you confirmed; nothing was removed. Run highbay reset again"},
 		{name: "the server started while confirming", serve: true, answer: "shop\n", interactive: true,
 			refusal: "Highbay or one of its agents started for this project while you confirmed; nothing was stopped or removed. Run highbay reset again to review it"},
+		{name: "an agent launched while the server stopped", running: true, late: true, answer: "shop\n", interactive: true,
+			refusal: "an agent started for this project while its server was stopping. " +
+				"Highbay's server for this project is stopped, but no agent was stopped and nothing was removed. " +
+				"Run highbay reset again to review it, or run highbay to start the project again"},
+		{name: "an agent started during the reset", late: true, answer: "shop\n", interactive: true,
+			refusal: "an agent started for this project during the reset; nothing was stopped or removed. Run highbay reset again to review it"},
 		{name: "no project", uninit: true, answer: "shop\n", interactive: true, refusal: "this folder has no Highbay project"},
+		{name: "no Highbay folder yet", noRoot: true, refusal: "this folder has no Highbay project"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -59,7 +81,13 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 			require.NoError(t, os.MkdirAll(filepath.Join(workspace, ".highbay-build"), 0o700))
 			t.Chdir(workspace)
 			ctx := t.Context()
-			runtime := testProjectRuntimeAt(t.TempDir())
+			config := t.TempDir()
+			runtime := testProjectRuntimeAt(config)
+			if tc.noRoot {
+				require.EqualError(t, runtime.reset(nil, io.Discard), tc.refusal)
+				assert.NoDirExists(t, filepath.Join(config, "highbay"), "the reset never creates Highbay's folder")
+				return
+			}
 			state, err := runtime.admitAndDiscover(ctx, ".")
 			require.NoError(t, err)
 			if !tc.uninit {
@@ -79,6 +107,17 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 			var events []string
 			core := &fakeHerdrDownClient{events: &events, terminals: []hc.Terminal{ours, theirs, finished}}
 			runtime.stopHerdr = func(context.Context) (herdrDownClient, error) { return core, nil }
+			if tc.late {
+				late := ours
+				late.Address = "t5"
+				runtime.stopHerdr = func(context.Context) (herdrDownClient, error) {
+					return lateAgentHerdr{fakeHerdrDownClient: core, late: late}, nil
+				}
+			}
+			var stopped <-chan struct{}
+			if tc.running {
+				stopped, _ = serveUpgradeFixture(t, state, strings.Repeat("0", 64), strings.Repeat("a", 64))
+			}
 			runtime.consoleInput = func() (io.Reader, bool) {
 				if tc.replace {
 					require.NoError(t, os.Remove(filepath.Join(state.Dir, "project.json")))
@@ -111,6 +150,13 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 				assert.NotContains(t, strings.Join(events, " "), "hc.kill", "nothing is stopped")
 				if !tc.uninit {
 					assert.FileExists(t, filepath.Join(state.Dir, "project.json"))
+				}
+				if tc.running {
+					select {
+					case <-stopped:
+					default:
+						t.Error("the refusal says the server is stopped, so it must be")
+					}
 				}
 				return
 			}
@@ -170,4 +216,12 @@ func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
 			}
 		})
 	}
+}
+
+// List adds late to the terminal table before a listing of every terminal.
+func (c lateAgentHerdr) List(ctx context.Context, req hc.ListRequest) ([]hc.Terminal, error) {
+	if req.All && !slices.ContainsFunc(c.terminals, func(term hc.Terminal) bool { return term.Address == c.late.Address }) {
+		c.terminals = append(c.terminals, c.late)
+	}
+	return c.fakeHerdrDownClient.List(ctx, req)
 }

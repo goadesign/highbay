@@ -58,8 +58,8 @@ var (
 
 // InspectReset reads what resetting s removes, without changing anything. It
 // refuses when a test repair or Legacy cleanup checkout holds work that
-// removing it would lose: uncommitted or untracked files, a lock, or a
-// detached commit no ref keeps. It also refuses a checkout folder that is not
+// removing it would lose: uncommitted, untracked or ignored files, a lock, or
+// a detached commit no ref keeps. It also refuses a checkout folder that is not
 // a working tree its repository lists, such as one Highbay kept for recovery
 // after the repository changed.
 func (s *State) InspectReset(ctx context.Context) (ResetScope, error) {
@@ -72,11 +72,11 @@ func (s *State) InspectReset(ctx context.Context) (ResetScope, error) {
 // lock, the start lock Reopen took for the project the person confirmed, and
 // has stopped the project server and its managed agents. Reset refuses
 // without removing anything while a verification run, a check helper or a
-// started service may still be running, and when the scope differs from
-// confirmed. It removes each checkout in the scope with git worktree remove,
-// which refuses one that changed since, then moves the state out of project
-// discovery and removes it. When that removal is interrupted, the next
-// highbay down finishes it.
+// started service may still be running, when a checkout now holds work that
+// removing it would lose, and when the scope differs from confirmed. It then
+// removes each checkout with git worktree remove, moves the state out of
+// project discovery and removes it. When that removal is interrupted, the
+// next highbay down finishes it.
 func (s *State) Reset(ctx context.Context, lock *Lock, confirmed ResetScope) (err error) {
 	opened, err := os.OpenRoot(filepath.Dir(s.Dir))
 	if err != nil {
@@ -213,8 +213,8 @@ func (s *State) stateCheckouts(ctx context.Context) ([]stateCheckout, error) {
 }
 
 // inspectStateCheckout confirms that the checkout folder dir is a linked
-// working tree its repository lists, unlocked, with no uncommitted or
-// untracked files and with its commit kept by a ref. Each refusal names what
+// working tree its repository lists, unlocked, with no uncommitted, untracked
+// or ignored files and with its commit kept by a ref. Each refusal names what
 // the person can do before running the reset again.
 func inspectStateCheckout(ctx context.Context, dir string) (stateCheckout, error) {
 	refuse := func(reason, recovery string) (stateCheckout, error) {
@@ -259,6 +259,16 @@ func inspectStateCheckout(ctx context.Context, dir string) (stateCheckout, error
 	}
 	if changes != "" {
 		return refuse("has uncommitted or untracked files", "Commit or remove them")
+	}
+	// git worktree remove deletes the files a repository ignores, such as a
+	// local .env, without asking, so a checkout that holds any is refused.
+	ignored, err := readStateGit(ctx, dir, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
+	if err != nil {
+		return unknown()
+	}
+	if first, _, _ := strings.Cut(ignored, "\x00"); first != "" {
+		return refuse("has files Git ignores, such as "+first+", that removing it would delete",
+			"Move any you need out of the checkout and delete the others")
 	}
 	if _, err := readStateGit(ctx, dir, "symbolic-ref", "--quiet", "HEAD"); err != nil {
 		head, err := readStateGit(ctx, dir, "rev-parse", "--verify", "HEAD")
