@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -938,16 +939,25 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 }
 
 // TestCopyBranchExistsTellsAMissingBranchFromAFailedLookup verifies that only
-// Git's answer that a branch is absent reads as missing. A lookup whose
-// context ended, as when a check reaches its time limit, and one in a folder
-// that is not a repository are errors, so no caller refuses a worker for a
-// branch it could not look up.
+// Git's answer that a branch is absent reads as missing. A malformed ref,
+// dangling branch, missing object, canceled lookup, and non-repository
+// directory return errors to callers before they act on the branch.
 func TestCopyBranchExistsTellsAMissingBranchFromAFailedLookup(t *testing.T) {
 	t.Parallel()
 	repo := realTempDir(t)
-	runGitForTest(t, repo, "init", "-q", "-b", "main")
+	runGitForTest(t, repo, "init", "-q", "-b", "main", "--ref-format=files")
 	runGitForTest(t, repo, "-c", "user.name=Alice", "-c", "user.email=alice@example.com",
 		"commit", "-q", "--allow-empty", "-m", "base")
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	// Git rejects malformed refs, so write the two loose ref files directly.
+	branches := filepath.Join(repo, ".git", "refs", "heads", "highbay")
+	require.NoError(t, os.MkdirAll(branches, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(branches, "malformed"), []byte("not-an-object-id\n"), 0o644))
+	require.NoError(t, os.WriteFile(
+		filepath.Join(branches, "missing-object"), []byte(strings.Repeat("1", len(head))+"\n"), 0o644,
+	))
+	runGitForTest(t, repo, "symbolic-ref", "refs/heads/highbay/dangling", "refs/heads/highbay/missing-target")
+
 	ended, cancel := context.WithCancel(t.Context())
 	cancel()
 	for _, tc := range []struct {
@@ -961,6 +971,9 @@ func TestCopyBranchExistsTellsAMissingBranchFromAFailedLookup(t *testing.T) {
 	}{
 		{"present", t.Context(), repo, "main", true, false},
 		{"absent", t.Context(), repo, "highbay/build-9-shop", false, false},
+		{"malformed", t.Context(), repo, "highbay/malformed", false, true},
+		{"dangling symbolic ref", t.Context(), repo, "highbay/dangling", false, true},
+		{"missing object", t.Context(), repo, "highbay/missing-object", false, true},
 		{"context ended", ended, repo, "main", false, true},
 		{"not a repository", t.Context(), realTempDir(t), "main", false, true},
 	} {
@@ -971,7 +984,7 @@ func TestCopyBranchExistsTellsAMissingBranchFromAFailedLookup(t *testing.T) {
 				assert.NoError(t, err)
 				return
 			}
-			assert.Error(t, err)
+			assert.ErrorContains(t, err, "look up branch "+tc.branch+": ")
 			if tc.ctx.Err() != nil {
 				assert.ErrorIs(t, err, context.Canceled, "the lookup keeps why its context ended")
 			}
