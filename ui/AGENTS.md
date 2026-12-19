@@ -264,3 +264,8 @@ Check which actions are recognizable, how real values read in headings, and
 whether source and its heading are legible together. Repeat in sibling views
 that compose the same controls or content. Then use the tagged browser test to
 check focus, navigation, and session recovery.
+
+For a recovery instruction, compare the requested values with the starting
+state, then follow the instruction through to the next usable action on the
+same saved work. For example, branch and commit advice must prompt a change
+the user can make from their current checkout.

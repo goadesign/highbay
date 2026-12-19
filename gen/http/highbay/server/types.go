@@ -2383,8 +2383,8 @@ type SkipLegacyCleanupResponseBody struct {
 	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
-	// Commit the migration currently expects on the target branch. When the
-	// checkout changed, return to this commit to continue the saved request.
+	// Commit the migration currently expects on the target branch. When the branch
+	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit string `form:"checkout_commit" json:"checkout_commit" xml:"checkout_commit"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
@@ -2395,10 +2395,13 @@ type SkipLegacyCleanupResponseBody struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
 	// Outstanding migration work before the saved feature can start.
-	// unowned_files: the passing baseline of the current checkout found Go files
-	// in service folders that no service in the design owns, so a migration cannot
-	// start until each file belongs to a service; the workspace's service_imports
-	// review names them and still allows leaving existing exceptions as is.
+	// original_folder_required means the project folder no longer matches the
+	// folder recorded for the migration. Restore that folder and reopen the
+	// project before continuing. unowned_files: the passing baseline of the
+	// current checkout found Go files in service folders that no service in the
+	// design owns, so a migration cannot start until each file belongs to a
+	// service; the workspace's service_imports review names them and still allows
+	// leaving existing exceptions as is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 
@@ -15937,8 +15940,8 @@ type RepositoryMigrationResponseBody struct {
 	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
-	// Commit the migration currently expects on the target branch. When the
-	// checkout changed, return to this commit to continue the saved request.
+	// Commit the migration currently expects on the target branch. When the branch
+	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit string `form:"checkout_commit" json:"checkout_commit" xml:"checkout_commit"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
@@ -15949,10 +15952,13 @@ type RepositoryMigrationResponseBody struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
 	// Outstanding migration work before the saved feature can start.
-	// unowned_files: the passing baseline of the current checkout found Go files
-	// in service folders that no service in the design owns, so a migration cannot
-	// start until each file belongs to a service; the workspace's service_imports
-	// review names them and still allows leaving existing exceptions as is.
+	// original_folder_required means the project folder no longer matches the
+	// folder recorded for the migration. Restore that folder and reopen the
+	// project before continuing. unowned_files: the passing baseline of the
+	// current checkout found Go files in service folders that no service in the
+	// design owns, so a migration cannot start until each file belongs to a
+	// service; the workspace's service_imports review names them and still allows
+	// leaving existing exceptions as is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 

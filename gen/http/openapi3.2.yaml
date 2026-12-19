@@ -1004,7 +1004,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: restart
+                                    state: checkout_changed
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -2021,7 +2021,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: restart
+                                    state: checkout_changed
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -9034,7 +9034,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: restart
+                                    state: checkout_changed
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -28894,7 +28894,7 @@ paths:
                                 migration_change_id: Veniam qui unde.
                                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                state: ready
+                                state: restart
                                 target_branch: Aut occaecati.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -31446,7 +31446,7 @@ paths:
                                     migration_change_id: Consectetur consectetur sit vel voluptas.
                                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    state: restart
+                                    state: checkout_changed
                                     target_branch: Id id a.
                                 open_build:
                                     change_id: Velit autem assumenda minima odit omnis sint.
@@ -51078,8 +51078,8 @@ components:
                     $ref: '#/components/schemas/RepositoryCommit'
                 state:
                     type: string
-                    description: 'Outstanding migration work before the saved feature can start. unowned_files: the passing baseline of the current checkout found Go files in service folders that no service in the design owns, so a migration cannot start until each file belongs to a service; the workspace''s service_imports review names them and still allows leaving existing exceptions as is.'
-                    example: restart
+                    description: 'Outstanding migration work before the saved feature can start. original_folder_required means the project folder no longer matches the folder recorded for the migration. Restore that folder and reopen the project before continuing. unowned_files: the passing baseline of the current checkout found Go files in service folders that no service in the design owns, so a migration cannot start until each file belongs to a service; the workspace''s service_imports review names them and still allows leaving existing exceptions as is.'
+                    example: checkout_changed
                     enum:
                         - waiting_for_baseline
                         - waiting_for_architect
@@ -51089,6 +51089,7 @@ components:
                         - designing
                         - cleanup
                         - checkout_changed
+                        - original_folder_required
                         - ready
                 target_branch:
                     type: string
@@ -51136,7 +51137,7 @@ components:
                 migration_change_id: Consectetur consectetur sit vel voluptas.
                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                state: restart
+                state: checkout_changed
                 target_branch: Id id a.
             required:
                 - feature_change_id
@@ -78731,7 +78732,7 @@ components:
                     migration_change_id: Consectetur consectetur sit vel voluptas.
                     migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    state: restart
+                    state: checkout_changed
                     target_branch: Id id a.
                 open_build:
                     change_id: Velit autem assumenda minima odit omnis sint.

@@ -50028,7 +50028,7 @@ definitions:
         properties:
             checkout_commit:
                 type: string
-                description: Commit the migration currently expects on the target branch. When the checkout changed, return to this commit to continue the saved request.
+                description: Commit the migration currently expects on the target branch. When the branch or commit changed, return to this commit to continue the saved request.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             cleanup:
@@ -50058,8 +50058,8 @@ definitions:
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             state:
                 type: string
-                description: 'Outstanding migration work before the saved feature can start. unowned_files: the passing baseline of the current checkout found Go files in service folders that no service in the design owns, so a migration cannot start until each file belongs to a service; the workspace''s service_imports review names them and still allows leaving existing exceptions as is.'
-                example: restart
+                description: 'Outstanding migration work before the saved feature can start. original_folder_required means the project folder no longer matches the folder recorded for the migration. Restore that folder and reopen the project before continuing. unowned_files: the passing baseline of the current checkout found Go files in service folders that no service in the design owns, so a migration cannot start until each file belongs to a service; the workspace''s service_imports review names them and still allows leaving existing exceptions as is.'
+                example: checkout_changed
                 enum:
                     - waiting_for_baseline
                     - waiting_for_architect
@@ -50069,6 +50069,7 @@ definitions:
                     - designing
                     - cleanup
                     - checkout_changed
+                    - original_folder_required
                     - ready
             target_branch:
                 type: string
@@ -50116,7 +50117,7 @@ definitions:
             migration_change_id: Consectetur consectetur sit vel voluptas.
             migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-            state: restart
+            state: checkout_changed
             target_branch: Id id a.
         required:
             - feature_change_id
@@ -75276,7 +75277,7 @@ definitions:
                 migration_change_id: Consectetur consectetur sit vel voluptas.
                 migration_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                state: restart
+                state: checkout_changed
                 target_branch: Id id a.
             open_build:
                 change_id: Velit autem assumenda minima odit omnis sint.

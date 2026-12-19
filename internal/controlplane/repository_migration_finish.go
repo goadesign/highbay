@@ -154,6 +154,9 @@ func (c *ControlPlane) requireMigrationCheckout(
 	target := migration.Target
 	root, err := c.openBoundAdoptionRoot(target)
 	if err != nil {
+		if errors.Is(err, ErrWorkspaceReplaced) {
+			return migrationFolderRequired()
+		}
 		return migrationStartingPointChanged()
 	}
 	repo, _, head, err := currentProjectCommit(ctx, target.Directory)

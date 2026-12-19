@@ -2383,8 +2383,8 @@ type SkipLegacyCleanupResponseBody struct {
 	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
-	// Commit the migration currently expects on the target branch. When the
-	// checkout changed, return to this commit to continue the saved request.
+	// Commit the migration currently expects on the target branch. When the branch
+	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit *string `form:"checkout_commit,omitempty" json:"checkout_commit,omitempty" xml:"checkout_commit,omitempty"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
@@ -2395,10 +2395,13 @@ type SkipLegacyCleanupResponseBody struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
 	// Outstanding migration work before the saved feature can start.
-	// unowned_files: the passing baseline of the current checkout found Go files
-	// in service folders that no service in the design owns, so a migration cannot
-	// start until each file belongs to a service; the workspace's service_imports
-	// review names them and still allows leaving existing exceptions as is.
+	// original_folder_required means the project folder no longer matches the
+	// folder recorded for the migration. Restore that folder and reopen the
+	// project before continuing. unowned_files: the passing baseline of the
+	// current checkout found Go files in service folders that no service in the
+	// design owns, so a migration cannot start until each file belongs to a
+	// service; the workspace's service_imports review names them and still allows
+	// leaving existing exceptions as is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -15937,8 +15940,8 @@ type RepositoryMigrationResponseBody struct {
 	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
-	// Commit the migration currently expects on the target branch. When the
-	// checkout changed, return to this commit to continue the saved request.
+	// Commit the migration currently expects on the target branch. When the branch
+	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit *string `form:"checkout_commit,omitempty" json:"checkout_commit,omitempty" xml:"checkout_commit,omitempty"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
@@ -15949,10 +15952,13 @@ type RepositoryMigrationResponseBody struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
 	// Outstanding migration work before the saved feature can start.
-	// unowned_files: the passing baseline of the current checkout found Go files
-	// in service folders that no service in the design owns, so a migration cannot
-	// start until each file belongs to a service; the workspace's service_imports
-	// review names them and still allows leaving existing exceptions as is.
+	// original_folder_required means the project folder no longer matches the
+	// folder recorded for the migration. Restore that folder and reopen the
+	// project before continuing. unowned_files: the passing baseline of the
+	// current checkout found Go files in service folders that no service in the
+	// design owns, so a migration cannot start until each file belongs to a
+	// service; the workspace's service_imports review names them and still allows
+	// leaving existing exceptions as is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -52145,8 +52151,8 @@ func ValidateSkipLegacyCleanupResponseBody(body *SkipLegacyCleanupResponseBody) 
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "ready"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
 		}
 	}
 	return
@@ -80401,8 +80407,8 @@ func ValidateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "ready"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
 		}
 	}
 	return
@@ -80444,8 +80450,8 @@ func validateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "ready"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
 		}
 	}
 	return

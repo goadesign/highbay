@@ -39,6 +39,10 @@ type repositoryMigration struct {
 	Cleanup *legacyCleanupRecord `json:"cleanup,omitempty"`
 }
 
+// migrationOriginalFolderRequired holds the saved feature until the owner
+// restores the folder whose identity authorized the migration.
+const migrationOriginalFolderRequired = "original_folder_required"
+
 // errMigrationCheckoutMoved refuses a migration whose checkout left its
 // original branch or reviewed commit.
 var errMigrationCheckoutMoved = errors.New("check out the migration's original branch and its reviewed commit in the selected Go module")
@@ -184,6 +188,9 @@ func (c *ControlPlane) migrationReady(
 	saved savedAdoption,
 ) (*genhighbay.WorkspaceAdoption, error) {
 	if !c.sameAdoptionTarget(migration.Target, target) || insp.GitRoot != migration.Repo {
+		if !c.matchesBoundAdoption(migration.Target) {
+			return nil, migrationFolderRequired()
+		}
 		return nil, migrationStartingPointChanged()
 	}
 	ref, err := existingStarterBranch(ctx, migration.Repo)
@@ -330,6 +337,9 @@ func (c *ControlPlane) migrationRestartCheckout(
 	}
 	if !c.sameAdoptionTarget(target, observed) || insp.GitRoot != migration.Repo || insp.ModulePrefix != migration.Prefix ||
 		target.Module != migration.Target.Module || !target.Class.IsGo() {
+		if !c.matchesBoundAdoption(migration.Target) {
+			return repoclass.Inspection{}, migrationFolderRequired()
+		}
 		return repoclass.Inspection{}, migrationHoldsFeature()
 	}
 	if err := c.requireMigrationCheckout(ctx, migration, target.Commit); err != nil {
@@ -433,6 +443,9 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 		return nil, err
 	}
 	if saved.Baseline == nil || saved.Baseline.State != "passed" || saved.needsImportScan() {
+		if !c.matchesBoundAdoption(migration.Target) {
+			result.State = migrationOriginalFolderRequired
+		}
 		return result, nil
 	}
 	var unowned unownedFilesError
@@ -443,6 +456,9 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 			result.State = "restart"
 		} else if errors.As(err, &unowned) {
 			result.State = "unowned_files"
+		} else if errors.Is(err, ErrWorkspaceReplaced) {
+			result.State = migrationOriginalFolderRequired
+			return result, nil
 		} else if errors.Is(err, errMigrationCheckoutMoved) {
 			result.State = "checkout_changed"
 		} else if !expectedRequestRefusal(err) {
@@ -466,6 +482,9 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 	case errors.As(startErr, &unowned):
 		result.State = "unowned_files"
 		return result, nil
+	case errors.Is(startErr, ErrWorkspaceReplaced):
+		result.State = migrationOriginalFolderRequired
+		return result, nil
 	case errors.Is(startErr, errMigrationCheckoutMoved):
 		if ref, refErr := existingStarterBranch(ctx, migration.Repo); refErr != nil || ref != migration.Ref {
 			result.State = "checkout_changed"
@@ -483,8 +502,8 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 	return result, nil
 }
 
-// landedMigrationView keeps the required checkout and any evidence visible if
-// the owner moves the branch before or after settling cleanup.
+// landedMigrationView keeps the required checkout and any evidence visible
+// when the project folder or branch changes before or after settling cleanup.
 func (c *ControlPlane) landedMigrationView(
 	ctx context.Context, feature briefRecord, landed genhighbay.RepositoryCommit,
 ) *genhighbay.RepositoryMigration {
@@ -504,7 +523,9 @@ func (c *ControlPlane) landedMigrationView(
 		}
 	}
 	result.CheckoutCommit = expected
-	if c.requireMigrationCheckout(ctx, *migration, expected) != nil {
+	if err := c.requireMigrationCheckout(ctx, *migration, expected); errors.Is(err, ErrWorkspaceReplaced) {
+		result.State = migrationOriginalFolderRequired
+	} else if err != nil {
 		result.State = "checkout_changed"
 	}
 	return result
@@ -585,9 +606,17 @@ func migrationHoldsFeature() error {
 }
 
 // migrationStartingPointChanged identifies a decision bound to another
-// physical checkout, local ref, or starting commit.
+// local ref or commit, or a checkout whose Git state could not be verified.
 func migrationStartingPointChanged() error {
 	return genhighbay.MakeConflict(errMigrationCheckoutMoved)
+}
+
+// migrationFolderRequired refuses migration actions when the server can
+// identify that the saved project folder was replaced.
+func migrationFolderRequired() error {
+	refusal := genhighbay.MakeConflict(ErrWorkspaceReplaced)
+	refusal.Message = "Restore the original project folder and reopen Highbay to continue this migration."
+	return refusal
 }
 
 // migrationBlocker returns why a migration cannot assign every finding of

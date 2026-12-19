@@ -8688,6 +8688,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .workspace-reopen {
     max-inline-size: 64ch;
   }
+  .workspace-reopen code {
+    white-space: nowrap;
+  }
   .recovery-draft {
     margin: var(--s3) auto;
     width: min(100%, 700px);
@@ -107810,6 +107813,7 @@ enum: [
 "designing",
 "cleanup",
 "checkout_changed",
+"original_folder_required",
 "ready"
 ]
 },
@@ -116637,6 +116641,12 @@ badgeVariant: "warning",
 badgeLabel: "Branch moved",
 detail: migration.cleanup?.candidate !== void 0 ? "Your repository checkout moved away from the commit recorded for this migration. Any checked cleanup evidence remains available to inspect below." : migration.migration_change_id === void 0 ? "Your request stays saved while you are on another branch." : "Your repository checkout moved away from the commit recorded for this migration."
 };
+case "original_folder_required":
+return {
+badgeVariant: "warning",
+badgeLabel: "Original folder required",
+detail: "Your request and cleanup results are saved."
+};
 case "ready":
 return migration.migration_commit === void 0 ? {
 badgeVariant: "success",
@@ -116782,6 +116792,8 @@ case "designing":
 return "Migrating existing system to Golden Path first";
 case "checkout_changed":
 return "Switch back to the migration branch to continue";
+case "original_folder_required":
+return "Restore the original project folder to continue";
 case "cleanup": {
 let cleanup = migration.cleanup;
 return isActiveLegacyCleanup(cleanup) ? cleanup.state === "ready_for_approval" ? cleanup.approval.type === "available" ? "Review legacy cleanup before starting your request" : "Legacy cleanup cannot be applied yet" : cleanup.state === "setup_failed" || cleanup.state === "interrupted" || cleanup.state === "working" && cleanup.worker_action !== "none" ? "Legacy cleanup needs attention" : "Cleaning up legacy code before starting your request" : "Migration landed \u2014 review legacy cleanup before starting";
@@ -116807,6 +116819,8 @@ case "designing":
 return "Migrating first";
 case "checkout_changed":
 return "Branch moved";
+case "original_folder_required":
+return "Original folder required";
 case "cleanup": {
 let cleanup = migration.cleanup;
 return isActiveLegacyCleanup(cleanup) ? cleanup.state === "ready_for_approval" ? cleanup.approval.type === "available" ? "Review legacy cleanup" : "Cleanup blocked" : cleanup.state === "setup_failed" || cleanup.state === "interrupted" || cleanup.state === "working" && cleanup.worker_action !== "none" ? "Cleanup needs attention" : cleanup.state === "merging" ? "Applying cleanup" : cleanup.state === "discarding" ? "Discarding cleanup" : "Cleaning up legacy code" : "Legacy cleanup";
@@ -122184,7 +122198,7 @@ onRetryArchitect,
 onNavigate,
 onRefresh
 }) {
-let headingID2 = (0, import_react39.useId)(), confirmID = (0, import_react39.useId)(), serviceNoticeID = (0, import_react39.useId)(), cleanup = migration.cleanup, activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : void 0, retainedCleanup = activeCleanup ?? (migration.state === "checkout_changed" && cleanup?.candidate !== void 0 ? cleanup : void 0), status = activeCleanup !== void 0 && migration.state === "cleanup" ? cleanupStatusSummary(activeCleanup, migration.target_branch) : migrationStatusSummary(migration, baselineFailed), startShort = shortCommit(migration.starting_commit), migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit), candidate = retainedCleanup?.candidate, candidateShort = shortCommit(candidate?.commit), busy = disabled || pending !== null, canApproveCleanup = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "available" && candidate !== void 0, showUnavailableApproval = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "unavailable", showCleanupResume = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.worker_action !== "none", showCleanupDiscard = activeCleanup !== void 0 && canDiscardLegacyCleanup(activeCleanup), canOpenCleanupDiff = retainedCleanup?.diff_available === !0, showCleanupChoice = migration.state === "cleanup" && activeCleanup === void 0, showCheckoutMoved = migration.state === "checkout_changed", retiredCount = candidate?.retired_files.length ?? 0, partitionedRetired = candidate === void 0 ? null : partitionRetiredFiles(candidate.retired_files), openRetiredSource = (path) => {
+let headingID2 = (0, import_react39.useId)(), confirmID = (0, import_react39.useId)(), serviceNoticeID = (0, import_react39.useId)(), cleanup = migration.cleanup, activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : void 0, restoreOriginalFolder = migration.state === "original_folder_required", showCheckoutMoved = migration.state === "checkout_changed", retainedCleanup = activeCleanup ?? ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== void 0 ? cleanup : void 0), status = activeCleanup !== void 0 && migration.state === "cleanup" ? cleanupStatusSummary(activeCleanup, migration.target_branch) : migrationStatusSummary(migration, baselineFailed), startShort = shortCommit(migration.starting_commit), migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit), candidate = retainedCleanup?.candidate, candidateShort = shortCommit(candidate?.commit), busy = disabled || pending !== null, canApproveCleanup = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "available" && candidate !== void 0, showUnavailableApproval = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "unavailable", showCleanupResume = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.worker_action !== "none", showCleanupDiscard = activeCleanup !== void 0 && canDiscardLegacyCleanup(activeCleanup), canOpenCleanupDiff = retainedCleanup?.diff_available === !0, showCleanupChoice = migration.state === "cleanup" && activeCleanup === void 0, retiredCount = candidate?.retired_files.length ?? 0, partitionedRetired = candidate === void 0 ? null : partitionRetiredFiles(candidate.retired_files), openRetiredSource = (path) => {
 retainedCleanup === void 0 || candidate === void 0 || onOpenCleanupSource(
 { cleanup_id: retainedCleanup.cleanup_id, candidate_commit: candidate.commit, path },
 retainedCleanup.base_commit
@@ -122242,6 +122256,13 @@ showCheckoutMoved ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Alert, { varia
 "."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Button, { variant: "secondary", disabled: busy, onClick: onRefresh, children: "Check again" })
+] }) }) : null,
+restoreOriginalFolder ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Alert, { variant: "warning", children: /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("p", { className: "workspace-reopen", children: [
+"Once project work finishes, run ",
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("code", { children: "highbay stop" }),
+" in the project folder. Move the replacement folder aside and put the original folder back at the project path. Run ",
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("code", { children: "highbay" }),
+" in the restored folder and open your saved request."
 ] }) }) : null,
 showUnavailableApproval && activeCleanup.approval.type === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Alert, { variant: "warning", children: /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("div", { className: "repair-alert-row", children: [
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("span", { children: activeCleanup.approval.value.reason }),
@@ -127117,7 +127138,7 @@ onCancelNote,
 onSendNote,
 onRefresh
 }) {
-let direction = brief.outcomes?.direction, read = brief.architect_read_at !== void 0 || direction !== void 0, hasDesign = designAddress !== void 0, requestLeads = direction === void 0 && !hasDesign, blockedByTests = !hasDesign && adoption?.next_action === "fix_tests", repositoryHeading = hasDesign ? void 0 : repositorySetupHeading(adoption?.next_action), activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", migrationCheckoutChanged = heldByMigration && migration.state === "checkout_changed", heldImportReview = heldByMigration && migration.state === "unowned_files" && importReview !== void 0, adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, noticeID = (0, import_react56.useId)(), notice = postMigrationReady ? void 0 : designStartNotice(adoption, {
+let direction = brief.outcomes?.direction, read = brief.architect_read_at !== void 0 || direction !== void 0, hasDesign = designAddress !== void 0, requestLeads = direction === void 0 && !hasDesign, blockedByTests = !hasDesign && adoption?.next_action === "fix_tests", repositoryHeading = hasDesign ? void 0 : repositorySetupHeading(adoption?.next_action), activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", migrationCheckoutChanged = heldByMigration && (migration.state === "checkout_changed" || migration.state === "original_folder_required"), heldImportReview = heldByMigration && migration.state === "unowned_files" && importReview !== void 0, adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, noticeID = (0, import_react56.useId)(), notice = postMigrationReady ? void 0 : designStartNotice(adoption, {
 migration: check2 === void 0 && (!postMigrationReady && heldByMigration || startSavedLabel === "Start migration"),
 commit: staleDelivery ? currentCommitShort : void 0
 }), waitingOnAdoption = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !read && (delivery === void 0 || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), showManualRetry = !architectStopped && brief.action === "retry" && (waitingOnAdoption || !running), underway = !hasDesign && waitingOnAdoption ? baselineRepairUnderway(testRepair, adoption) : void 0, settledRepair = !hasDesign && waitingOnAdoption ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : void 0, setupHeading = underway !== void 0 ? "Highbay is fixing the failing tests" : check2 !== void 0 ? adoptionReadinessBadge(check2).label : heldByMigration && (activeRepair === void 0 || migration.state !== "waiting_for_baseline") ? migrationHeadingForBrief(migration, brief.action, blockedByTests) : activeRepair !== void 0 ? repairHeadingForBrief(activeRepair) : canStartSaved ? void 0 : repositoryHeading, repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : void 0, repairLeads = setupHeading === void 0 && requestLeads && !read && repairResult !== void 0, earlierStartingCheck = hasDesign ? void 0 : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline), showRepairHistory = !repairLeads && settledRepair !== void 0, showEarlierRepair = showRepairHistory || earlierStartingCheck !== void 0, original = /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(

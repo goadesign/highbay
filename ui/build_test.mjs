@@ -3523,8 +3523,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
 
   // checkout_changed prints the checkout instruction once (inside the warning alert alongside Check again)
   // and keeps retained cleanup diff inspectable without showing Approve.
-  const movedCheckoutHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
-    migration: { ...cleanupMigration, state: "checkout_changed" },
+  const checkoutPanel = {
     disabled: false,
     pending: null,
     error: null,
@@ -3539,6 +3538,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onOpenStoryReport: () => {},
     onNavigate: () => {},
     onRefresh: () => {},
+  };
+  const movedCheckoutHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    ...checkoutPanel,
+    migration: { ...cleanupMigration, state: "checkout_changed" },
   }));
   assert.equal(movedCheckoutHtml.match(/Continue this migration on branch/g)?.length, 1,
     "checkout_changed must show the branch checkout instruction once alongside Check again");
@@ -3546,6 +3549,18 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(movedCheckoutHtml.includes("Check again"));
   assert.ok(movedCheckoutHtml.includes("View diff"));
   assert.equal(movedCheckoutHtml.includes("Approve and apply cleanup"), false);
+
+  const restoredFolderMarkup = (cleanup) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    ...checkoutPanel,
+    migration: { ...cleanupMigration, state: "original_folder_required", cleanup },
+  }));
+  const blockedApproval = restoredFolderMarkup(readyCleanup);
+  assert.match(blockedApproval, /Original folder required[\s\S]*highbay stop[\s\S]*put the original folder back[\s\S]*<code>highbay<\/code>/);
+  assert.doesNotMatch(blockedApproval, /Continue this migration on branch|Approve and apply cleanup|Keep legacy code/);
+  assert.ok(blockedApproval.includes("View diff"));
+  const blockedDecision = restoredFolderMarkup({ ...readyCleanup, state: "discarded", message: "Retained folder for recovery." });
+  assert.ok(blockedDecision.includes("Retained folder for recovery."));
+  assert.doesNotMatch(blockedDecision, /Continue this migration on branch|Clean up legacy code|Keep legacy code/);
 
   // Designing-band row label reflects migration state on the held feature.
   assert.equal(

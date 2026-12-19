@@ -98,7 +98,8 @@ export function BriefView({
   const heldByMigration = migration !== undefined && migration.feature_change_id === brief.change_id;
   const postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== undefined;
   const migrationRestart = heldByMigration && migration.state === "restart";
-  const migrationCheckoutChanged = heldByMigration && migration.state === "checkout_changed";
+  const migrationCheckoutChanged = heldByMigration &&
+    (migration.state === "checkout_changed" || migration.state === "original_folder_required");
   const heldImportReview = heldByMigration && migration.state === "unowned_files" && importReview !== undefined;
   const adoptionPending = (adoption !== undefined && !isUnblockedNewWorkspace(adoption)) || isActiveTestRepair(testRepair);
   const currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit;

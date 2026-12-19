@@ -164,13 +164,19 @@ func (target adoptionTarget) matchesWorkspace(dir string, dev, ino uint64, volum
 	return samePersistedVolume(target.Device, target.VolumeID, dev, volumeID)
 }
 
+// matchesBoundAdoption compares the saved target with the directory identity
+// the running server holds. The caller holds the workspace lock.
+func (c *ControlPlane) matchesBoundAdoption(target adoptionTarget) bool {
+	return target.matchesWorkspace(c.activeWorkspaceDir, c.boundWorkspaceDev,
+		c.boundWorkspaceIno, c.initialWorkspaceVolumeID)
+}
+
 // openBoundAdoptionRoot checks a saved target against the running binding,
 // then opens the directory using the running server's device and inode.
 // ErrWorkspaceReplaced identifies a mismatch with the saved identity. The
 // caller holds the workspace lock.
 func (c *ControlPlane) openBoundAdoptionRoot(target adoptionTarget) (*os.Root, error) {
-	if !target.matchesWorkspace(c.activeWorkspaceDir, c.boundWorkspaceDev,
-		c.boundWorkspaceIno, c.initialWorkspaceVolumeID) {
+	if !c.matchesBoundAdoption(target) {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("the selected workspace changed: %w", ErrWorkspaceReplaced))
 	}
 	_, root, err := openModuleRootWithIdentity(target.Directory, c.boundWorkspaceDev, c.boundWorkspaceIno)
