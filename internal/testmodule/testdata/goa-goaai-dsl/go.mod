@@ -3,7 +3,7 @@ module example.com/design
 go 1.27.3
 
 require (
-	goa.design/goa-ai v0.92.9
+	goa.design/goa-ai v0.92.10
 	goa.design/goa/v3 v3.38.0
 )
 
