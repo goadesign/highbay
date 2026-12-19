@@ -109,6 +109,39 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	work, err := cp.NextArchitectTask(guide)
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{Kind: ArchitectMigration, ChangeID: feature.ChangeID, StartingCommit: commit}, work)
+
+	// The Architect may have read the workspace record before initialization
+	// publishes the bound path. Its inspected target must suffice even when
+	// the saved migration points at a different inode.
+	cp.mu.Lock()
+	held, loadErr := cp.loadMigrationFeature(feature.ChangeID)
+	cp.mu.Unlock()
+	require.NoError(t, loadErr)
+	originalTarget := held.Delivery.Migration.Target
+	held.Delivery.Migration.Target.Inode++
+	cp.mu.Lock()
+	saveErr := cp.cards.replaceBriefManifest(held)
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
+	var publishing sync.WaitGroup
+	publishing.Go(func() {
+		cp.workspaceMu.Lock()
+		defer cp.workspaceMu.Unlock()
+		cp.activeWorkspaceDir = filepath.Join(repo, "initialized")
+	})
+	work, err = cp.NextArchitectTask(guide)
+	publishing.Wait()
+	cp.workspaceMu.Lock()
+	cp.activeWorkspaceDir = repo
+	cp.workspaceMu.Unlock()
+	require.NoError(t, err)
+	assert.Empty(t, work, "the Architect cannot open the migration for a different saved folder")
+	held.Delivery.Migration.Target = originalTarget
+	cp.mu.Lock()
+	saveErr = cp.cards.replaceBriefManifest(held)
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
+
 	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: feature.ChangeID})
 	require.ErrorContains(t, err, "waiting for its repository migration")
 	_, err = cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{

@@ -175,7 +175,12 @@ func (c *ControlPlane) migrationStartingPoint(
 	if err != nil {
 		return nil, err
 	}
-	return c.migrationReady(ctx, migration, insp, target, saved)
+	adoption, err := c.migrationReady(ctx, migration, insp, target, saved)
+	if errors.Is(err, errMigrationCheckoutMoved) &&
+		target.Directory != "" && !c.sameAdoptionWorkspace(migration.Target, target) {
+		return nil, migrationFolderRequired()
+	}
+	return adoption, err
 }
 
 // migrationReady decides whether the held migration can start on the observed
@@ -188,9 +193,6 @@ func (c *ControlPlane) migrationReady(
 	saved savedAdoption,
 ) (*genhighbay.WorkspaceAdoption, error) {
 	if !c.sameAdoptionTarget(migration.Target, target) || insp.GitRoot != migration.Repo {
-		if !c.matchesBoundAdoption(migration.Target) {
-			return nil, migrationFolderRequired()
-		}
 		return nil, migrationStartingPointChanged()
 	}
 	ref, err := existingStarterBranch(ctx, migration.Repo)
@@ -337,7 +339,7 @@ func (c *ControlPlane) migrationRestartCheckout(
 	}
 	if !c.sameAdoptionTarget(target, observed) || insp.GitRoot != migration.Repo || insp.ModulePrefix != migration.Prefix ||
 		target.Module != migration.Target.Module || !target.Class.IsGo() {
-		if !c.matchesBoundAdoption(migration.Target) {
+		if observed.Directory != "" && !c.sameAdoptionWorkspace(migration.Target, observed) {
 			return repoclass.Inspection{}, migrationFolderRequired()
 		}
 		return repoclass.Inspection{}, migrationHoldsFeature()

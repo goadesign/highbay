@@ -133,16 +133,20 @@ func validateAdoptionCommit(
 }
 
 // sameAdoptionTarget matches saved authorization to the same committed module.
+func (c *ControlPlane) sameAdoptionTarget(saved, observed adoptionTarget) bool {
+	return saved.Commit == observed.Commit && saved.Module == observed.Module &&
+		saved.Class == observed.Class && c.sameAdoptionWorkspace(saved, observed)
+}
+
+// sameAdoptionWorkspace compares the inspected identity with the saved folder.
 // When both inputs are saved records, the startup observation can resolve the
 // second record's volume only if that record's own directory proof matches.
-func (c *ControlPlane) sameAdoptionTarget(saved, observed adoptionTarget) bool {
+func (c *ControlPlane) sameAdoptionWorkspace(saved, observed adoptionTarget) bool {
 	if c.matchesStartupAdoption(observed) {
 		observed.Device = c.initialWorkspaceDev
 		observed.VolumeID = c.initialWorkspaceVolumeID
 	}
-	return saved.Commit == observed.Commit && saved.Module == observed.Module &&
-		saved.Class == observed.Class &&
-		saved.matchesWorkspace(observed.Directory, observed.Device, observed.Inode, observed.VolumeID)
+	return saved.matchesWorkspace(observed.Directory, observed.Device, observed.Inode, observed.VolumeID)
 }
 
 // matchesStartupAdoption checks the first-use directory without taking the
