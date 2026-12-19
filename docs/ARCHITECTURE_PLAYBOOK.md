@@ -1234,9 +1234,22 @@ authenticate those other inputs.
 `check_project` and `update_dependencies` run with the developer's Go
 installation for the host operating system and architecture. Baseline checks,
 repair, cleanup, and clean Studio slice checks export the selected committed
-files directly into their own operation directories. Checks of a live Builder
+files directly into a private execution directory. Checks of a live Builder
 tree copy the held directory. Dependency updates compare the live manifests
 with the copied input before writing the new manifests.
+
+A native check keeps its operation lock, capped output, source references
+and diffs in the Highbay project data. It prefers a short physical execution
+directory on the same executable volume outside the source grant, so a
+separate temporary filesystem does not need space for the source or Go's
+test binaries. When that placement is unavailable, it runs in the operation
+directory and gives Go a short temporary name if the physical path is too
+long for Unix sockets. Before populating an external execution directory,
+the check records the directory's identity while holding its operation lock.
+Recovery can clean that directory under the lock if the operation has no
+active command marker. It verifies that an existing directory still belongs
+to the check, including after a volume remount. A missing directory needs no
+cleanup.
 
 A check helper supervises Go commands in process groups. The project server
 keeps the helper's input open while it owns the check. If the server stops,

@@ -813,11 +813,11 @@ func (op *checkOperation) preflightStudioSliceRoot(
 	if err := ctx.Err(); err != nil {
 		return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled before Studio preflight: %w", op.checkTimeout, err)
 	}
-	modRoot := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(".")))
+	modRoot := filepath.Join(op.workPath("src"), filepath.FromSlash(op.moduleGrantRel(".")))
 	fail := func(msg string) (moduleOutcome, bool, error) {
 		fmt.Fprintf(op.out, "==> importguard .: checking Studio slice root invariants for service %s\n", op.sliceServiceKey)
 		start := op.out.size()
-		fmt.Fprintln(op.out, scrubCheckGuardText(msg, modRoot, op.dir))
+		fmt.Fprintln(op.out, scrubCheckGuardText(msg, modRoot, op.workPath(".")))
 		end := op.out.size()
 		fmt.Fprintln(op.out, "<== importguard .: exit 1")
 		return moduleOutcome{dir: ".", step: "importguard", exitCode: 1, start: start, end: end}, false, nil
@@ -903,14 +903,14 @@ func (op *checkOperation) checkStudioImportGuard(
 		if ctx.Err() != nil {
 			return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled during importguard of .: %w", op.checkTimeout, err)
 		}
-		fmt.Fprintln(op.out, scrubCheckGuardText(err.Error(), modRoot, op.dir))
+		fmt.Fprintln(op.out, scrubCheckGuardText(err.Error(), modRoot, op.workPath(".")))
 		end := op.out.size()
 		fmt.Fprintln(op.out, "<== importguard .: exit 1")
 		return moduleOutcome{dir: ".", step: "importguard", exitCode: 1, start: start, end: end}, false, nil
 	}
 	if len(findings) > 0 {
 		for _, f := range findings {
-			fmt.Fprintln(op.out, scrubCheckGuardText(formatImportGuardFinding(f), modRoot, op.dir))
+			fmt.Fprintln(op.out, scrubCheckGuardText(formatImportGuardFinding(f), modRoot, op.workPath(".")))
 		}
 		end := op.out.size()
 		fmt.Fprintln(op.out, "<== importguard .: exit 1")

@@ -1,6 +1,5 @@
-// This file gives a native check's Go commands a temporary folder whose path
-// is short enough for Unix sockets, while every file stays in the operation's
-// own folder.
+// This file preserves Unix socket support when a check must run on a long
+// operation-local path because no short physical directory is available.
 package controlplane
 
 import (
@@ -53,18 +52,9 @@ const (
 // operations' links into this check, so it is refused before anything is
 // created. op.finish removes the link once no Go command can still use it.
 func (op *checkOperation) createTempLink() error {
-	root, err := abspath.Eval(tempLinkRoot)
+	root, err := shortCheckSystemRoot(op.grantRoot)
 	if err != nil {
-		return fmt.Errorf("resolve the system temporary folder %s: %w", tempLinkRoot, err)
-	}
-	inside, err := abspath.Within(op.grantRoot, root)
-	if err != nil {
-		return fmt.Errorf("compare the project folder with the system temporary folder: %w", err)
-	}
-	if inside {
-		return genhighbay.MakeUnprocessable(fmt.Errorf(
-			"the project folder %s contains the system temporary folder %s, where each check keeps a "+
-				"short temporary folder; move the project out of %s", op.grantRoot, root, root))
+		return err
 	}
 	holder, err := os.MkdirTemp(root, tempLinkPattern)
 	if err != nil {
@@ -75,11 +65,30 @@ func (op *checkOperation) createTempLink() error {
 		return errors.Join(fmt.Errorf("read the check's short temporary folder: %w", err), unix.Rmdir(holder))
 	}
 	link := filepath.Join(holder, tempLinkName)
-	if err := os.Symlink(op.path("tmp"), link); err != nil {
+	if err := os.Symlink(op.workPath("tmp"), link); err != nil {
 		return errors.Join(fmt.Errorf("link the check's short temporary folder: %w", err), unix.Rmdir(holder))
 	}
 	op.tempLink = &tempLink{path: link, dev: uint64(st.Dev), ino: st.Ino}
 	return nil
+}
+
+// shortCheckSystemRoot refuses a grant broad enough to copy other operations'
+// files from the system temporary folder, even when this check runs elsewhere.
+func shortCheckSystemRoot(grant string) (string, error) {
+	root, err := abspath.Eval(tempLinkRoot)
+	if err != nil {
+		return "", fmt.Errorf("resolve the system temporary folder %s: %w", tempLinkRoot, err)
+	}
+	inside, err := abspath.Within(grant, root)
+	if err != nil {
+		return "", fmt.Errorf("compare the project folder with the system temporary folder: %w", err)
+	}
+	if inside {
+		return "", genhighbay.MakeUnprocessable(fmt.Errorf(
+			"the project folder %s contains the system temporary folder %s, where checks can create "+
+				"short temporary folders; move the project out of %s", grant, root, root))
+	}
+	return root, nil
 }
 
 // removeTempLink removes op.tempLink and the private folder holding it. It
@@ -102,7 +111,7 @@ func (op *checkOperation) removeTempLink() error {
 	if st.Mode&unix.S_IFMT != unix.S_IFDIR || uint64(st.Dev) != op.tempLink.dev || st.Ino != op.tempLink.ino {
 		return nil
 	}
-	if target, err := os.Readlink(op.tempLink.path); err == nil && target == op.path("tmp") {
+	if target, err := os.Readlink(op.tempLink.path); err == nil && target == op.workPath("tmp") {
 		if err := os.Remove(op.tempLink.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("remove the check's short temporary folder link: %w", err)
 		}

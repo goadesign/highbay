@@ -116,7 +116,7 @@ func (op *checkOperation) updateDependencies(ctx context.Context) (checkHelperRe
 			// go mod tidy would prune runtime dependencies added by other slices.
 			// Resolve additively with go list -mod=mod -deps -test so this slice's
 			// new imports update go.mod/go.sum while preserving sibling requirements.
-			modRoot := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
+			modRoot := filepath.Join(op.workPath("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
 			targets := sliceTestTargets(modRoot, op.sliceServiceKey, op.studioImportInventory)
 			listArgs := append([]string{"list", "-mod=mod", "-deps", "-test", `-f={{""}}`}, targets...)
 			if f, ok, err := op.runGo(ctx, mod, "resolve", listArgs...); err != nil {
@@ -180,7 +180,7 @@ func (op *checkOperation) proposeStudioManifests() (map[string]string, error) {
 	for _, name := range []string{"go.mod", "go.sum"} {
 		rel := path.Join(op.moduleGrantRel("."), name)
 		before, beforeOK := op.copy.manifests[rel]
-		after, afterOK, err := readNoFollow(op.path("src"), rel)
+		after, afterOK, err := readNoFollow(op.workPath("src"), rel)
 		if err != nil {
 			return nil, err
 		}
@@ -313,7 +313,7 @@ func (op *checkOperation) publishManifests(ctx context.Context, failures []modul
 // the file between the comparison and the rename; edits made before the
 // comparison are always detected and kept.
 func (op *checkOperation) publishManifest(ctx context.Context, rel string) (bool, error) {
-	after, afterOK, err := readNoFollow(op.path("src"), rel)
+	after, afterOK, err := readNoFollow(op.workPath("src"), rel)
 	if err != nil {
 		return false, err
 	}

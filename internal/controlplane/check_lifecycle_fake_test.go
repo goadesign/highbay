@@ -117,7 +117,7 @@ func runFakeCheckGo(endpoint string, args []string) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.Readlink(os.Getenv("TMPDIR"))
+	tmp, err := filepath.EvalSymlinks(os.Getenv("TMPDIR"))
 	if err != nil {
 		return err
 	}

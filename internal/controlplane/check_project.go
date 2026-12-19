@@ -41,6 +41,8 @@ type (
 		id string
 		// dir is <cards dir>/check-work/<id>.
 		dir string
+		// scratchDir contains disposable source, home and Go temporary files.
+		scratchDir string
 		// grantRoot names the source directory held open by grantFD.
 		grantRoot string
 		// grantFD holds the live grant directory open for the whole
@@ -58,7 +60,7 @@ type (
 		// workspaceRel is the workspace's slash path inside the grant, "."
 		// when they are the same directory.
 		workspaceRel string
-		// copy is the result of copying the grant into dir/src.
+		// copy describes the staged source and its Go modules.
 		copy grantCopy
 		// goTool describes the local Go toolchain and cache selected by the host.
 		goTool CheckGo
@@ -94,8 +96,8 @@ type (
 		commandOutput io.Writer
 		// keepScratch is set if a native process group could still use this directory.
 		keepScratch bool
-		// tempLink is the short TMPDIR the operation's Go commands receive. start
-		// sets it, and finish removes the link once no Go command can use it.
+		// tempLink gives Go a short TMPDIR only if operation-local execution
+		// requires it. finish removes it when all Go commands have stopped.
 		tempLink *tempLink
 	}
 
@@ -115,7 +117,7 @@ type (
 const (
 	// maxCheckMessageBytes bounds one MCP result's message.
 	maxCheckMessageBytes = 16 << 10
-	// checkWorkFolder holds per-operation scratch and recovery records.
+	// checkWorkFolder holds logs, evidence and records for recovering scratch.
 	checkWorkFolder = "check-work"
 	// activeCheckFile records that a Go command may still use operation files.
 	activeCheckFile = "active"
@@ -125,8 +127,8 @@ const (
 	outputMetaFile = "output.json"
 )
 
-// CheckOperationsInUse protects project state from removal while a helper
-// holds a check directory or an earlier check did not confirm process cleanup.
+// CheckOperationsInUse recovers registered idle scratch and protects project
+// state while a helper holds its lock or did not confirm process cleanup.
 // Its caller keeps operation admission closed while acting on this result.
 func CheckOperationsInUse(cardsDir string) (bool, error) {
 	work := filepath.Join(cardsDir, checkWorkFolder)
@@ -137,6 +139,8 @@ func CheckOperationsInUse(cardsDir string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	var inUse bool
+	var recoveryErr error
 	for _, entry := range entries {
 		if !entry.IsDir() || !opIDPattern.MatchString(entry.Name()) {
 			continue
@@ -144,25 +148,42 @@ func CheckOperationsInUse(cardsDir string) (bool, error) {
 		dir := filepath.Join(work, entry.Name())
 		fd, err := unix.Open(dir, openDirFlags, 0)
 		if err != nil {
-			return false, err
+			recoveryErr = errors.Join(recoveryErr, err)
+			continue
 		}
 		if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
 			closeErr := unix.Close(fd)
 			if errors.Is(err, unix.EWOULDBLOCK) {
-				return true, closeErr
+				inUse = true
+				recoveryErr = errors.Join(recoveryErr, closeErr)
+			} else {
+				recoveryErr = errors.Join(recoveryErr, err, closeErr)
 			}
-			return false, errors.Join(err, closeErr)
+			continue
 		}
-		_, statErr := os.Lstat(filepath.Join(dir, activeCheckFile))
-		closeErr := unix.Close(fd)
+		var entryStat unix.Stat_t
+		statErr := unix.Fstatat(fd, activeCheckFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW)
+		receiptErr := unix.Fstatat(fd, checkScratchFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW)
 		if !errors.Is(statErr, os.ErrNotExist) {
-			return statErr == nil, errors.Join(statErr, closeErr)
+			inUse = inUse || statErr == nil
+			if statErr == nil && receiptErr == nil {
+				statErr = fmt.Errorf(
+					"check %s did not confirm its Go commands stopped; verify they have exited before clearing %s and retrying cleanup",
+					entry.Name(), filepath.Join(dir, activeCheckFile))
+			}
+			recoveryErr = errors.Join(recoveryErr, statErr, unix.Close(fd))
+			continue
 		}
-		if closeErr != nil {
-			return false, closeErr
+		if receiptErr == nil {
+			receiptErr = removeOperationScratch(dir)
+		} else if errors.Is(receiptErr, os.ErrNotExist) {
+			receiptErr = nil
+		}
+		if err := errors.Join(receiptErr, unix.Close(fd)); err != nil {
+			recoveryErr = errors.Join(recoveryErr, fmt.Errorf("recover check %s: %w", entry.Name(), err))
 		}
 	}
-	return false, nil
+	return inUse, recoveryErr
 }
 
 // CheckProject implementation lives in check_project_async.go.
@@ -240,7 +261,7 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.Project
 	}
 	if len(failures) == 0 {
 		for _, mod := range op.copy.modules {
-			modRoot := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
+			modRoot := filepath.Join(op.workPath("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
 			targets := []string{"./..."}
 			if op.sliceServiceKey != "" && mod == "." {
 				targets = sliceTestTargets(modRoot, op.sliceServiceKey, op.studioImportInventory)
@@ -297,20 +318,21 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.Project
 
 // start prepares the exact private source and output for this operation.
 func (op *checkOperation) start(ctx context.Context) error {
-	for _, d := range []string{op.path("home"), op.path("tmp")} {
+	for _, d := range []string{op.workPath("home"), op.workPath("tmp")} {
 		if err := os.Mkdir(d, 0o700); err != nil {
-			return errors.Join(fmt.Errorf("create check directory %s: %w", d, err), op.closeLive())
+			return errors.Join(fmt.Errorf("create check directory %s: %w", d, err), op.finish(nil))
 		}
 	}
 	var err error
 	if op.out, err = newCapWriter(op.path(outputFile)); err != nil {
-		return errors.Join(err, op.closeLive())
+		return errors.Join(err, op.finish(nil))
 	}
-	// From here every failure goes through finish, which also removes the link.
-	if err := op.createTempLink(); err != nil {
-		return op.finish(err)
+	if len(op.workPath("tmp")) > checkTempPathBudget {
+		if err := op.createTempLink(); err != nil {
+			return op.finish(err)
+		}
 	}
-	source := op.path("src")
+	source := op.workPath("src")
 	if op.grantRoot == source {
 		op.copy, err = readCheckSource(ctx, source, op.workspaceRel, nil)
 	} else {
@@ -346,13 +368,19 @@ func (op *checkOperation) start(ctx context.Context) error {
 	if err := os.WriteFile(op.path(activeCheckFile), nil, 0o600); err != nil {
 		return op.finish(err)
 	}
+	if err := syncDir(op.dir); err != nil {
+		return op.finish(err)
+	}
 	return nil
 }
 
 // finish retains output and discards the operation's scratch after all of its
 // process groups have stopped. Service errors carry the output identifier.
 func (op *checkOperation) finish(cause error) error {
-	closeErr := errors.Join(op.out.close(), op.closeLive())
+	closeErr := op.closeLive()
+	if op.out != nil {
+		closeErr = errors.Join(closeErr, op.out.close())
+	}
 	var cleanupErr error
 	if op.keepScratch {
 		cleanupErr = errors.New("the check files were kept because a Go command group may still be running")
@@ -436,15 +464,35 @@ func (op *checkOperation) moduleGrantRel(mod string) string {
 	return path.Join(op.workspaceRel, mod)
 }
 
-// path returns a path inside the operation directory.
+// path returns a path inside the operation's durable evidence directory.
 func (op *checkOperation) path(name string) string {
 	return filepath.Join(op.dir, name)
+}
+
+// workPath returns a disposable path for this check's native commands.
+func (op *checkOperation) workPath(name string) string {
+	if op.scratchDir == "" {
+		return filepath.Join(op.dir, name)
+	}
+	return filepath.Join(op.scratchDir, name)
 }
 
 // removeOperationScratch keeps saved output and evidence. It removes the
 // operation directory when neither exists. It restores write permission
 // before removing scratch because Go makes module cache directories read-only.
 func removeOperationScratch(dir string) error {
+	fd, err := unix.Open(dir, openDirFlags, 0)
+	if err != nil {
+		return err
+	}
+	// All callers have either stopped their command groups or established
+	// that none can be running. A crash during removal can now be recovered.
+	if err := unix.Unlinkat(fd, activeCheckFile, 0); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return errors.Join(err, unix.Close(fd))
+	}
+	if err := errors.Join(removeRecordedCheckScratch(dir, fd), unix.Close(fd)); err != nil {
+		return err
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err

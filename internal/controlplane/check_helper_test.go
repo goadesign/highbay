@@ -125,6 +125,11 @@ func TestCheckHelperFinishesTheOperationWhenItsServerIsKilled(t *testing.T) {
 	dir := onlyOperationDir(t, cards)
 	waitForUnlock(t, ctx, dir)
 	assert.NoDirExists(t, filepath.Join(dir, "src"))
+	commands := checkGo.recorded()
+	require.NotEmpty(t, commands)
+	assert.NoDirExists(t, commands[len(commands)-1].Tmp)
+	assert.NoDirExists(t, commands[len(commands)-1].source())
+	assert.NoFileExists(t, filepath.Join(dir, checkScratchFile))
 	assert.FileExists(t, filepath.Join(dir, outputFile))
 	assert.FileExists(t, filepath.Join(dir, outputMetaFile))
 }

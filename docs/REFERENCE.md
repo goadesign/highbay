@@ -3249,22 +3249,27 @@ or a separate copy when the original tests need a separate run.
 Checks and dependency updates share the developer's configured Go module
 and build caches. Dependency preparation can fetch modules. Tests reuse the
 prepared modules and use an operation-specific home and temporary directory
-for Go and test commands. `TMPDIR` names that temporary directory through a
-short link in the system temporary folder, `/tmp/highbay-<digits>/t`
-(`/private/tmp` on macOS), so a test can bind a Unix socket in a new
-temporary folder. A socket path holds at most 103 bytes on macOS and 107 on
-Linux. The link is at most about 35 bytes, and a test that picks a longer
-socket path still fails with `bind: invalid argument`. Go checks recorded download identity when it loads
+for Go and test commands. Highbay uses a short physical execution path on
+the same filesystem as its project data when the system temporary folder or
+the account home can provide one that allows execution outside the source
+grant. `TMPDIR` then names the real directory, so Go and tests see the same
+path. If the check has to run under the Highbay project data directory,
+Highbay uses a short temporary link when its physical path is too long.
+A Unix socket path holds at most 103 bytes on macOS and 107 on Linux.
+Test directory and socket names also count toward that limit.
+Go checks recorded download identity when it loads
 the current manifests. Cache reuse does not rehash extracted files or
 authenticate changes made by programs running as the same account.
-Operation cleanup removes the private source and temporary directories and
-the link. The developer's caches remain available to later checks.
+Operation cleanup removes the private source, home and temporary files.
+The developer's caches remain available to later checks. Saved output,
+source references and diffs remain available by the same operation ID
+after cleanup and restart.
 
 | Refusal | When |
 | --- | --- |
 | `no_build` (`409`), `assignment_unread` (`409`), `copy_off_branch` (`409`), `working_folder_missing` (`409`), `working_copy_busy` (`409`) | As for `generate_code`. |
 | `conflict` (`409`) | On a system's build: every slice assigned to this Builder's slot is already verified at the current base generation (Highbay starts verification when the sibling slices and tests are ready); for `update_dependencies`, also when the open build or the shared base changed while dependencies were resolved (read the current assignment, then retry). |
-| `unprocessable` (`422`) | The Builder's working folder has no Go module, or its project folder contains the system temporary folder, where checks keep their short temporary folder links. |
+| `unprocessable` (`422`) | The Builder's working folder has no Go module, or its project folder contains the system temporary folder, where other checks may keep their private files. |
 | `unavailable` (`503`) | Highbay could not read the host Go toolchain or cache settings. The error names the failed setup step. When the check's time limit or a server stop ends the check during that read, the error says the check was canceled instead. |
 | An error naming a path | The files changed while they were copied. The server checks again at every stop and start. |
 

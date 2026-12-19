@@ -244,13 +244,13 @@ func (c *ControlPlane) runBaselineHelper(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
 ) (*baselineOutcome, error) {
 	var unparsable error
-	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot string) (string, error) {
+	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot, evidence string) (string, error) {
 		commit := string(accepted.Commit)
 		if err := exportBaselineModule(ctx, repo, prefix, commit, snapshot); err != nil {
 			return "", err
 		}
 		var err error
-		if unparsable, err = captureServiceImports(ctx, snapshot, filepath.Dir(snapshot)); err != nil {
+		if unparsable, err = captureServiceImports(ctx, snapshot, evidence); err != nil {
 			return "", err
 		}
 		return "", nil
@@ -270,7 +270,7 @@ func incompleteImportReview(unparsable error) error {
 // runExportedModuleCheck writes the committed input directly into the
 // operation's private source before starting its supervisor.
 func (c *ControlPlane) runExportedModuleCheck(
-	ctx context.Context, operationID, tool string, export func(string) (string, error),
+	ctx context.Context, operationID, tool string, export func(source, evidence string) (string, error),
 ) (_ checkHelperResult, retErr error) {
 	op := &checkOperation{id: operationID, grantFD: -1, workspaceFD: -1}
 	op.dir = filepath.Join(c.checkWorkDir, op.id)
@@ -278,13 +278,16 @@ func (c *ControlPlane) runExportedModuleCheck(
 	if err != nil {
 		return checkHelperResult{}, err
 	}
-	source := op.path("src")
-	if err := os.Mkdir(source, 0o700); err != nil {
-		return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
+	if err := op.prepareScratch(lock, ""); err != nil {
+		return checkHelperResult{}, errors.Join(err, removeOperationScratch(op.dir), lock.Close())
 	}
-	originalModule, err := export(source)
+	source := op.workPath("src")
+	if err := os.Mkdir(source, 0o700); err != nil {
+		return checkHelperResult{}, errors.Join(err, removeOperationScratch(op.dir), lock.Close())
+	}
+	originalModule, err := export(source, op.dir)
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, lock.Close(), removeOperationScratch(op.dir))
+		return checkHelperResult{}, errors.Join(err, removeOperationScratch(op.dir), lock.Close())
 	}
 	return c.runBoundModuleCheck(ctx, op, tool, lock, originalModule)
 }
@@ -293,8 +296,8 @@ func (c *ControlPlane) runExportedModuleCheck(
 func (c *ControlPlane) runBoundModuleCheck(
 	ctx context.Context, op *checkOperation, tool string, lock *os.File, originalModule string,
 ) (_ checkHelperResult, retErr error) {
-	if err := op.openExportedSliceTree(op.path("src"), ""); err != nil {
-		return checkHelperResult{}, errors.Join(err, op.closeLive(), lock.Close(), removeOperationScratch(op.dir))
+	if err := op.openExportedSliceTree(op.workPath("src"), ""); err != nil {
+		return checkHelperResult{}, errors.Join(err, op.closeLive(), removeOperationScratch(op.dir), lock.Close())
 	}
 	defer func() { retErr = errors.Join(retErr, op.closeLive()) }()
 	spec := checkHelperSpec{
@@ -334,7 +337,7 @@ func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, 
 	if err := op.requireCheckTools(needs); err != nil {
 		return nil, op.finish(err)
 	}
-	capture := baselineTestCapture{output: op.out, source: op.path("src")}
+	capture := baselineTestCapture{output: op.out, source: op.workPath("src")}
 	op.commandOutput = &capture
 	failure, ok, err := op.runGo(ctx, ".", "test",
 		"test", "-count=1", "-json", "-fullpath", "./...")
