@@ -1,25 +1,27 @@
 // Read and share the currently loaded pages of a saved check log.
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, TextInput } from "../../ui";
-import type { BaselineOutputState } from "../../domain/adoption";
+import type { BaselineEvidence, BaselineOutputState } from "../../domain/adoption";
 import { formatBytes } from "../../domain/attachments";
 
 interface CheckOutputLogProps {
   output: BaselineOutputState;
-  diagnostic?: string;
+  baseline?: BaselineEvidence;
   disabled: boolean;
   onLoadMore: () => void;
   onReadFullOutput: () => void;
 }
 
-export function CheckOutputLog({ output, diagnostic, disabled, onLoadMore, onReadFullOutput }: CheckOutputLogProps) {
+export function CheckOutputLog({ output, baseline, disabled, onLoadMore, onReadFullOutput }: CheckOutputLogProps) {
   const { text, fromFailure, loading, error, capturedBytes, droppedBytes, nextCursor } = output;
+  const missingLog = text === "" && error?.status === 404 &&
+    (baseline?.state === "setup_failed" || baseline?.state === "interrupted");
   return (
     <>
-      {diagnostic === undefined ? null : (
+      {baseline?.diagnostic === undefined ? null : (
         <div className="check-output-diagnostic">
           <h3>Recorded details</h3>
-          <pre className="adoption-output-pre" tabIndex={0}>{diagnostic}</pre>
+          <pre className="adoption-output-pre" tabIndex={0}>{baseline.diagnostic}</pre>
         </div>
       )}
       {fromFailure ? (
@@ -27,7 +29,8 @@ export function CheckOutputLog({ output, diagnostic, disabled, onLoadMore, onRea
           <Button variant="secondary" disabled={disabled} onClick={onReadFullOutput}>Read output from start</Button>
         </div>
       ) : null}
-      {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
+      {missingLog ? <p className="adoption-baseline-copy">No check log is available.</p> :
+        error !== null ? <p className="workspace-error" role="alert">{error.message}</p> : null}
       {droppedBytes === 0 ? null : (
         <p className="adoption-output-meta">Output truncated. {formatBytes(droppedBytes)} omitted.</p>
       )}
@@ -66,7 +69,7 @@ function LoadedOutput({ text, complete, capturedBytes, loading }: {
   useLayoutEffect(() => {
     const marker = highlight.current;
     if (log.current === null || marker === null) return;
-    const reveal = () => marker.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const reveal = () => revealLogMatch(marker);
     reveal();
     const observer = new ResizeObserver(() => {
       if (document.activeElement?.closest(".check-output-tools")) reveal();
@@ -78,8 +81,8 @@ function LoadedOutput({ text, complete, capturedBytes, loading }: {
   function nextMatch() {
     const next = text.indexOf(query, match + query.length);
     const destination = next < 0 ? text.indexOf(query) : next;
-    if (destination === match) {
-      highlight.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (destination === match && highlight.current !== null) {
+      revealLogMatch(highlight.current);
     }
     setSearchFrom(destination);
   }
@@ -116,4 +119,18 @@ function LoadedOutput({ text, complete, capturedBytes, loading }: {
       </pre>
     </>
   );
+}
+
+// Reveal the match inside the log and keep the log disclosure within the same
+// visible detail pane when there is room for both.
+function revealLogMatch(marker: HTMLElement) {
+  marker.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const pane = marker.closest<HTMLElement>(".dp-body");
+  const disclosure = pane?.querySelector(".check-output-actions");
+  if (pane === null || disclosure === undefined || disclosure === null) return;
+  const top = disclosure.getBoundingClientRect().top;
+  const bottom = marker.getBoundingClientRect().bottom;
+  if (bottom - top <= pane.clientHeight) {
+    pane.scrollTop += Math.min(0, top - pane.getBoundingClientRect().top);
+  }
 }

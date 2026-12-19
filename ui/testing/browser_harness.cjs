@@ -3068,6 +3068,34 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   if ((await until(tab, `document.querySelector('[data-baseline-output] .dp[data-place="sheet"]') !== null`)).timed_out) {
     throw new Error("Expanding the baseline output did not open the sheet place");
   }
+  const visibleSheetEvidence = `(() => {
+    const sheet = document.querySelector('[data-baseline-output] .dp-body');
+    const disclosure = sheet?.querySelector('.check-output-actions button');
+    const match = sheet?.querySelector('.adoption-output-pre mark');
+    if (!disclosure || !match) return false;
+    const viewport = sheet.getBoundingClientRect();
+    const action = disclosure.getBoundingClientRect();
+    const target = match.getBoundingClientRect();
+    return target.top >= viewport.top - 1 && target.bottom <= viewport.bottom + 1 &&
+      (target.bottom - action.top > sheet.clientHeight || action.top >= viewport.top - 1);
+  })()`;
+  for (const width of [390, 320]) {
+    await setViewport(tab, width, 844, true);
+    if ((await until(tab, visibleSheetEvidence)).timed_out) {
+      throw new Error("The expanded log obscured its control or search match at " + width + "px");
+    }
+  }
+  const scrolled = await evaluate(tab, `(() => {
+    const sheet = document.querySelector('[data-baseline-output] .dp-body');
+    sheet.scrollTop += 180;
+    return sheet.scrollTop;
+  })()`);
+  if (scrolled < 180) throw new Error("Finding output prevented scrolling the expanded pane");
+  await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] button'))
+    .find(button => button.textContent.trim() === 'Next match').click(), true`);
+  if ((await until(tab, visibleSheetEvidence)).timed_out) {
+    throw new Error("Finding the next match did not reveal the expanded log controls");
+  }
   await captureBriefScreens(tab, input.capture_directory, "adoption-output-sheet");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
@@ -3242,6 +3270,7 @@ async function checkBaselineWithoutNamedTests(tab, input) {
     { mode: "unnamed", state: "tests_failed", next: "Rerun baseline tests", open: "View test results", detail: "panic: startup failed before tests" },
     { mode: "partial", state: "tests_failed", next: "Rerun baseline tests", open: "View test results", detail: "panic: startup failed before tests" },
     { mode: "setup", state: "setup_failed", next: "Retry baseline check", open: "View check details", detail: "Go toolchain unavailable." },
+    { mode: "damaged", state: "setup_failed", next: "Retry baseline check", open: "View check details", detail: "Go toolchain unavailable." },
   ]) {
     const commit = await fetch(input.origin + "/__test/commit-unfixed?result=" + test.mode, { method: "POST" });
     if (!commit.ok) throw new Error("Could not prepare the " + test.mode + " check");
@@ -3275,6 +3304,14 @@ async function checkBaselineWithoutNamedTests(tab, input) {
     if ((await until(tab, `Boolean(Array.from(document.querySelectorAll('[data-baseline-output] pre')).some(
       pre => pre.textContent.includes(${JSON.stringify(test.detail)})))`)).timed_out) {
       throw new Error("The original " + test.mode + " diagnostic could not be opened");
+    }
+    if (test.state === "setup_failed") {
+      const readFailed = "document.querySelector('[data-baseline-output] [role=alert]') !== null";
+      const noLog = "document.querySelector('[data-baseline-output]')?.textContent.includes('No check log is available.')";
+      if ((await until(tab, `(${readFailed}) || (${noLog})`)).timed_out ||
+          !await evaluate(tab, test.mode === "setup" ? `(${noLog}) && !(${readFailed})` : `(${readFailed}) && !(${noLog})`)) {
+        throw new Error("Setup details did not distinguish an absent log from a read error: " + test.mode);
+      }
     }
     await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-output");
     await setViewport(tab, 1440, 900);

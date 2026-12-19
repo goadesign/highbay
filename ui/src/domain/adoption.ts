@@ -42,7 +42,7 @@ export interface BaselineOutputState {
   nextCursor: string | undefined;
   capturedBytes: number;
   droppedBytes: number;
-  error: string | null;
+  error: { status: number; message: string } | null;
   fromFailure: boolean;
   failures?: BaselineFailureList;
   source?: BaselineSourceRead;
@@ -52,6 +52,7 @@ export interface BaselineOutputState {
 export interface BaselineEvidence {
   commit: string;
   earlier: boolean;
+  state: BaselineCheck["state"];
   diagnostic?: string;
 }
 
@@ -68,12 +69,13 @@ export function baselineEvidenceForOperation(
     return {
       commit: baseline.commit,
       earlier: baseline === previous || baseline.commit !== adoption?.repository.commit,
+      state: baseline.state,
       diagnostic: baseline.state === "setup_failed" || baseline.state === "interrupted" ? baseline.message : undefined,
     };
   }
   const start = repair?.reason;
   if (start?.type === "failed_baseline" && start.value.op_id === opID) {
-    return { commit: start.value.commit, earlier: true };
+    return { commit: start.value.commit, earlier: true, state: "tests_failed" };
   }
 }
 

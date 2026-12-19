@@ -811,7 +811,7 @@ export function BaselineOutputPane({
           <div id={logID} ref={log} className="check-output-log" role="region" aria-label="Check log"
             tabIndex={-1} hidden={!showingLog}>
             {showingLog ? (
-              <CheckOutputLog output={output} diagnostic={baselineEvidence?.diagnostic} disabled={disabled}
+              <CheckOutputLog output={output} baseline={baselineEvidence} disabled={disabled}
                 onLoadMore={onLoadMore} onReadFullOutput={onReadFullOutput} />
             ) : null}
           </div>

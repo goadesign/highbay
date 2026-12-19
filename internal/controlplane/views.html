@@ -116925,11 +116925,12 @@ if (baseline !== void 0)
 return {
 commit: baseline.commit,
 earlier: baseline === previous || baseline.commit !== adoption?.repository.commit,
+state: baseline.state,
 diagnostic: baseline.state === "setup_failed" || baseline.state === "interrupted" ? baseline.message : void 0
 };
 let start = repair?.reason;
 if (start?.type === "failed_baseline" && start.value.op_id === opID)
-return { commit: start.value.commit, earlier: !0 };
+return { commit: start.value.commit, earlier: !0, state: "tests_failed" };
 }
 function isUnblockedNewWorkspace(adoption) {
 return adoption === void 0 ? !0 : adoption.repository.class === "new" && adoption.next_action === "write_request" && adoption.repository.findings.length === 0;
@@ -117665,7 +117666,7 @@ nextCursor: result.result.next_cursor,
 capturedBytes: result.result.captured_bytes,
 droppedBytes: result.result.dropped_bytes,
 error: null
-} : { ...shown, loading: !1, error: result.message } }, host.render());
+} : { ...shown, loading: !1, error: { status: result.status, message: result.message } } }, host.render());
 }
 function openOutput(opID, title = defaultOutputTitle) {
 host.canAct() && (showEvidence({ kind: "output", output: newOutput(opID, title) }), readOutputPage(opID, void 0, !1));
@@ -119382,15 +119383,15 @@ code == null || row === null || row === void 0 || (code.scrollTop += row.getBoun
 
 var import_react31 = __toESM(require_react());
 var import_jsx_runtime54 = __toESM(require_jsx_runtime());
-function CheckOutputLog({ output: output2, diagnostic, disabled, onLoadMore, onReadFullOutput }) {
-let { text, fromFailure, loading, error: error62, capturedBytes, droppedBytes, nextCursor } = output2;
+function CheckOutputLog({ output: output2, baseline, disabled, onLoadMore, onReadFullOutput }) {
+let { text, fromFailure, loading, error: error62, capturedBytes, droppedBytes, nextCursor } = output2, missingLog = text === "" && error62?.status === 404 && (baseline?.state === "setup_failed" || baseline?.state === "interrupted");
 return /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)(import_jsx_runtime54.Fragment, { children: [
-diagnostic === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("div", { className: "check-output-diagnostic", children: [
+baseline?.diagnostic === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("div", { className: "check-output-diagnostic", children: [
 /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("h3", { children: "Recorded details" }),
-/* @__PURE__ */ (0, import_jsx_runtime54.jsx)("pre", { className: "adoption-output-pre", tabIndex: 0, children: diagnostic })
+/* @__PURE__ */ (0, import_jsx_runtime54.jsx)("pre", { className: "adoption-output-pre", tabIndex: 0, children: baseline.diagnostic })
 ] }),
 fromFailure ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(Button, { variant: "secondary", disabled, onClick: onReadFullOutput, children: "Read output from start" }) }) : null,
-error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
+missingLog ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("p", { className: "adoption-baseline-copy", children: "No check log is available." }) : error62 !== null ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("p", { className: "workspace-error", role: "alert", children: error62.message }) : null,
 droppedBytes === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("p", { className: "adoption-output-meta", children: [
 "Output truncated. ",
 formatBytes(droppedBytes),
@@ -119413,7 +119414,7 @@ let [query, setQuery] = (0, import_react31.useState)(""), [searchFrom, setSearch
 (0, import_react31.useLayoutEffect)(() => {
 let marker = highlight.current;
 if (log.current === null || marker === null) return;
-let reveal = () => marker.scrollIntoView({ block: "nearest", inline: "nearest" });
+let reveal = () => revealLogMatch(marker);
 reveal();
 let observer = new ResizeObserver(() => {
 document.activeElement?.closest(".check-output-tools") && reveal();
@@ -119422,7 +119423,7 @@ return observer.observe(log.current), () => observer.disconnect();
 }, [match, query]);
 function nextMatch() {
 let next = text.indexOf(query, match + query.length), destination = next < 0 ? text.indexOf(query) : next;
-destination === match && highlight.current?.scrollIntoView({ block: "nearest", inline: "nearest" }), setSearchFrom(destination);
+destination === match && highlight.current !== null && revealLogMatch(highlight.current), setSearchFrom(destination);
 }
 async function copyLoadedOutput() {
 try {
@@ -119451,6 +119452,13 @@ text.slice(0, match),
 text.slice(match + query.length)
 ] }) })
 ] });
+}
+function revealLogMatch(marker) {
+marker.scrollIntoView({ block: "nearest", inline: "nearest" });
+let pane = marker.closest(".dp-body"), disclosure = pane?.querySelector(".check-output-actions");
+if (pane === null || disclosure === void 0 || disclosure === null) return;
+let top = disclosure.getBoundingClientRect().top;
+marker.getBoundingClientRect().bottom - top <= pane.clientHeight && (pane.scrollTop += Math.min(0, top - pane.getBoundingClientRect().top));
 }
 
 var import_react32 = __toESM(require_react());
@@ -120154,7 +120162,7 @@ children: showingLog ? /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(
 CheckOutputLog,
 {
 output: output2,
-diagnostic: baselineEvidence?.diagnostic,
+baseline: baselineEvidence,
 disabled,
 onLoadMore,
 onReadFullOutput

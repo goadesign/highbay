@@ -450,7 +450,8 @@ rl.once("line", async (line) => {
   }
   const beforeTest = "Running Go tests in the selected module\n";
   const unnamed = mode === "unnamed-fail";
-  const setupFailed = mode === "setup-fail";
+  const damagedLog = mode === "setup-damaged-log";
+  const setupFailed = mode === "setup-fail" || damagedLog;
   let output = passing
     ? "ok  example.com/orders/cmd/worker 0.01s\n"
     : unnamed ? beforeTest : beforeTest + "--- FAIL: TestOrdersBaseline (0.00s)\n" +
@@ -477,6 +478,8 @@ rl.once("line", async (line) => {
     const raw = Buffer.from(output, "utf8");
     fs.writeFileSync(path.join(spec.dir, "output.log"), raw);
     fs.writeFileSync(path.join(spec.dir, "output.json"), JSON.stringify({ captured: raw.length, dropped: 0 }));
+  } else if (damagedLog) {
+    fs.writeFileSync(path.join(spec.dir, "output.json"), "<unreadable output metadata>");
   }
   if (!passing && !setupFailed) {
     fs.writeFileSync(path.join(spec.dir, "baseline-test-failures.json"), JSON.stringify({
@@ -629,6 +632,8 @@ rl.once("line", async (line) => {
 				mode = "partial-fail"
 			case "setup":
 				mode = "setup-fail"
+			case "damaged":
+				mode = "setup-damaged-log"
 			}
 			if err := os.WriteFile(modeFile, []byte(mode+"\n"), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
