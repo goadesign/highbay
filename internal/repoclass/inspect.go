@@ -83,8 +83,6 @@ type (
 		customProtocFiles []string
 		// legacyGoaFiles names sources that import the older Goa DSL.
 		legacyGoaFiles []string
-		// pluginFiles names sources that import third-party Goa plugins.
-		pluginFiles []string
 		// limitHit is true when MaxGoParseFiles stopped Go or gen/ scanning early.
 		limitHit bool
 	}
@@ -621,7 +619,6 @@ func analyzeRootGoSources(
 	var rootServiceCalls []goaServiceCall
 	outsideSvcDesignPkgs := make(map[string]bool)
 	legacyGoaPkgs := make(map[string]bool)
-	thirdPartyPlugins := make(map[string]bool)
 	mainPkgs := make(map[string]bool)
 	servingPkgs := make(map[string]bool)
 	modulePath := ""
@@ -683,9 +680,6 @@ func analyzeRootGoSources(
 			switch {
 			case impPath == goaV3DSLImport || impPath == goaAIDSLImport:
 				importsGoaV3 = true
-			case strings.HasPrefix(impPath, goaPluginV3Prefix):
-				thirdPartyPlugins[impPath] = true
-				res.pluginFiles = append(res.pluginFiles, findingEntryPath(insp, entry))
 			case isLegacyGoaDSLImport(impPath):
 				legacyGoaPkgs[pkgDir] = true
 				res.legacyGoaFiles = append(res.legacyGoaFiles, findingEntryPath(insp, entry))
@@ -777,7 +771,6 @@ func analyzeRootGoSources(
 	insp.Goa.ServiceDesignKeys = sortedKeys(serviceDesignKeys)
 	insp.Goa.OutsideServiceDesignPackages = sortedKeys(outsideSvcDesignPkgs)
 	insp.Goa.LegacyV1V2Packages = sortedKeys(legacyGoaPkgs)
-	insp.Goa.ThirdPartyPlugins = sortedKeys(thirdPartyPlugins)
 	insp.Backend.MainPackages = sortedKeys(mainPkgs)
 	insp.Backend.ServingPackages = sortedKeys(servingPkgs)
 
@@ -863,12 +856,6 @@ func populateFindings(insp *Inspection, idx workspaceIndex, analysis goAnalysisR
 			"Design sets custom protoc:cmd",
 			`Highbay uses its own pinned protobuf toolchain. Remove Meta("protoc:cmd", ...) before generating.`,
 			analysis.customProtocFiles...)
-	}
-	if len(insp.Goa.ThirdPartyPlugins) > 0 {
-		addFinding(insp, FindingThirdPartyGoaPlugin, SeverityWarning,
-			"Third-party Goa DSL plugins imported",
-			fmt.Sprintf("Design imports %s; verify plugin compatibility with Highbay's generator before Build.", formatBoundedList(insp.Goa.ThirdPartyPlugins, 5)),
-			analysis.pluginFiles...)
 	}
 	if len(insp.Goa.UnmarkedGenFiles) > 0 {
 		files := make([]string, 0, len(insp.Goa.UnmarkedGenFiles))

@@ -145,8 +145,6 @@ type (
 		LegacyV1V2Packages []string
 		// CustomProtocCmd is true when any Goa v3 design sets Meta("protoc:cmd", ...).
 		CustomProtocCmd bool
-		// ThirdPartyPlugins lists third-party Goa v3 plugin imports found in designs.
-		ThirdPartyPlugins []string
 		// HasGenDir is true when a gen/ directory exists in the target module.
 		HasGenDir bool
 		// UnmarkedGenFiles lists .go files inside gen/ lacking a generated header.
@@ -282,8 +280,6 @@ const (
 	FindingMissingGoaServiceDesign FindingCode = "missing_goa_service_design"
 	// FindingCustomProtocCmd flags Goa designs that set Meta("protoc:cmd", ...).
 	FindingCustomProtocCmd FindingCode = "custom_protoc_cmd"
-	// FindingThirdPartyGoaPlugin flags Goa v3 designs importing third-party plugins.
-	FindingThirdPartyGoaPlugin FindingCode = "third_party_goa_plugin"
 	// FindingUnmarkedGenFiles flags .go files in gen/ without a generated header.
 	FindingUnmarkedGenFiles FindingCode = "unmarked_gen_files"
 	// FindingNonHighbayEvalDir flags an eval/ directory that is not <module>/eval.
