@@ -1250,8 +1250,10 @@ Recovery can clean that directory under the lock if the operation has no
 active command marker. It verifies that an existing directory still belongs
 to the check, including after a volume remount. It treats a missing execution
 directory as cleaned up only after it verifies the original parent.
-Cleanup uses the locked evidence directory and reports when its name now
-points elsewhere. Each start that fails before opening a log can leave one
+The server stages evidence in the locked operation directory. The helper reads
+the import scan there and records the log and test failures in that same
+directory. Cleanup reports when the directory's name now points elsewhere.
+Each start that fails before opening a log can leave one
 empty operation directory. Startup recovery inspects that entry along with
 the other operation directories. The project state owner removes it on
 reset or retirement.

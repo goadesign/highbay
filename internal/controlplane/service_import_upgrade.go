@@ -104,27 +104,28 @@ func scanCommittedImports(ctx context.Context, dir, repo, prefix, commit string)
 	return scanServiceImports(ctx, snapshot)
 }
 
-// publish makes the operation's readable report available before its evidence.
-func (scan serviceImportScan) publish(dir string) error {
+// publish opens the completed operation's directory for its own update. The
+// readable report becomes available before the scan that points to it.
+func (scan serviceImportScan) publish(dir string) (retErr error) {
+	evidence, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, evidence.Close()) }()
 	if len(scan.Findings) > 0 {
-		if err := scan.appendReport(dir); err != nil {
+		if err := scan.appendReport(evidence); err != nil {
 			return err
 		}
 	}
-	return scan.save(dir)
+	return scan.save(evidence)
 }
 
 // appendReport publishes an immutable continuation. A crash before the scan
 // is saved can only replace this same report, never append it a second time.
-func (scan serviceImportScan) appendReport(dir string) error {
-	file, err := os.CreateTemp(dir, ".import-report-")
-	if err != nil {
-		return err
-	}
-	out := &capWriter{f: file, limit: maxCheckLogBytes}
-	fmt.Fprintln(out)
-	if err := errors.Join(scan.report(out), out.err, file.Sync(), file.Close()); err != nil {
-		return fmt.Errorf("save service import report: %w", err)
-	}
-	return os.Rename(file.Name(), filepath.Join(dir, importReportFile))
+func (scan serviceImportScan) appendReport(evidence *os.Root) error {
+	return writeCheckEvidence(evidence, importReportFile, func(file *os.File) error {
+		out := &capWriter{f: file, limit: maxCheckLogBytes}
+		fmt.Fprintln(out)
+		return errors.Join(scan.report(out), out.err)
+	})
 }

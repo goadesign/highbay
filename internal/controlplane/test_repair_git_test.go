@@ -77,7 +77,7 @@ func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
 		}
 		assert.ErrorContains(t, repair.requireReviewedChanges(t.Context()), `"lib" outside the selected module; discard it and start again`)
 		evidence := t.TempDir()
-		require.NoError(t, captureRepositoryDiff(t.Context(), repo, string(base), string(commit), evidence))
+		require.NoError(t, captureRepositoryDiff(t.Context(), repo, string(base), string(commit), openTestEvidenceRoot(t, evidence)))
 		diff, err := os.ReadFile(filepath.Join(evidence, repositoryDiffFile))
 		require.NoError(t, err)
 		assert.Contains(t, string(diff), "diff --git a/lib b/lib")

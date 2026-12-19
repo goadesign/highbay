@@ -44,7 +44,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	var shared bool
 	var unparsable error
 	checked := c.runRepairVerdict(ctx, checkID, func(work context.Context) (checkHelperResult, error) {
-		return c.runExportedModuleCheck(work, checkID, checkToolRepair, func(root, evidence string) (string, error) {
+		return c.runExportedModuleCheck(work, checkID, checkToolRepair, func(root string, evidence *os.Root) (string, error) {
 			if err := captureRepositoryDiff(work, repair.Repo, string(repair.Target.Commit),
 				string(repair.Candidate.Commit), evidence); err != nil {
 				return "", err
@@ -106,7 +106,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 		candidate.OriginalTestProof.State = "running"
 		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) { current.Candidate = &candidate })
 		original := c.runRepairVerdict(ctx, originalID, func(work context.Context) (checkHelperResult, error) {
-			return c.runExportedModuleCheck(work, originalID, checkToolOriginalTests, func(root, _ string) (string, error) {
+			return c.runExportedModuleCheck(work, originalID, checkToolOriginalTests, func(root string, _ *os.Root) (string, error) {
 				if err := exportRepairTree(work, repair.Repo, originalFiles, filepath.Join(root, "base")); err != nil {
 					return "", err
 				}
@@ -139,10 +139,11 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 
 // runRepairModuleCheck runs the committed Go module for Legacy cleanup.
 func (c *ControlPlane) runRepairModuleCheck(
-	ctx context.Context, opID, tool string, export func(ctx context.Context, source, evidence string) (string, error),
+	ctx context.Context, opID, tool string,
+	export func(ctx context.Context, source string, evidence *os.Root) (string, error),
 ) *genhighbay.RepairCheck {
 	checked := c.runRepairVerdict(ctx, opID, func(work context.Context) (checkHelperResult, error) {
-		return c.runExportedModuleCheck(work, opID, tool, func(source, evidence string) (string, error) {
+		return c.runExportedModuleCheck(work, opID, tool, func(source string, evidence *os.Root) (string, error) {
 			return export(work, source, evidence)
 		})
 	})

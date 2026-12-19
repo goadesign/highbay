@@ -244,7 +244,7 @@ func (c *ControlPlane) runBaselineHelper(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
 ) (*baselineOutcome, error) {
 	var unparsable error
-	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot, evidence string) (string, error) {
+	result, err := c.runExportedModuleCheck(ctx, accepted.OpID, checkToolBaseline, func(snapshot string, evidence *os.Root) (string, error) {
 		commit := string(accepted.Commit)
 		if err := exportBaselineModule(ctx, repo, prefix, commit, snapshot); err != nil {
 			return "", err
@@ -268,10 +268,11 @@ func incompleteImportReview(unparsable error) error {
 }
 
 // runExportedModuleCheck writes the committed input directly into the
-// operation's private source before starting its supervisor.
+// operation's private source and saves evidence under the held operation
+// directory before starting its supervisor.
 func (c *ControlPlane) runExportedModuleCheck(
-	ctx context.Context, operationID, tool string, export func(source, evidence string) (string, error),
-) (_ checkHelperResult, retErr error) {
+	ctx context.Context, operationID, tool string, export func(source string, evidence *os.Root) (string, error),
+) (checkHelperResult, error) {
 	op := &checkOperation{id: operationID, grantFD: -1, workspaceFD: -1}
 	op.dir = filepath.Join(c.checkWorkDir, op.id)
 	lock, err := lockNewOperationDir(op.dir)
@@ -285,8 +286,12 @@ func (c *ControlPlane) runExportedModuleCheck(
 	if err := os.Mkdir(source, 0o700); err != nil {
 		return checkHelperResult{}, errors.Join(err, removeOperationScratch(lock), lock.Close())
 	}
-	originalModule, err := export(source, op.dir)
+	evidence, err := openCheckEvidence(lock)
 	if err != nil {
+		return checkHelperResult{}, errors.Join(err, removeOperationScratch(lock), lock.Close())
+	}
+	originalModule, err := export(source, evidence)
+	if err := errors.Join(err, evidence.Close()); err != nil {
 		return checkHelperResult{}, errors.Join(err, removeOperationScratch(lock), lock.Close())
 	}
 	return c.runBoundModuleCheck(ctx, op, tool, lock, originalModule)
@@ -345,7 +350,7 @@ func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, 
 	// Evidence capture does not decide whether the tests passed. A lost
 	// report leaves the original verdict and captured output available.
 	if !ok {
-		if saveErr := capture.save(op.path(baselineTestFailuresFile), err == nil); saveErr != nil {
+		if saveErr := capture.save(err == nil); saveErr != nil {
 			otel.Handle(fmt.Errorf("save baseline test failures for %s: %w", op.id, saveErr))
 		}
 	}

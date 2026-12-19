@@ -44,7 +44,7 @@ plain fallback diagnostic
 		require.Equal(t, len(part), written)
 	}
 	require.NoError(t, capture.Flush())
-	require.NoError(t, capture.save(filepath.Join(dir, baselineTestFailuresFile), true))
+	require.NoError(t, capture.save(true))
 	require.NoError(t, output.close())
 	log, err := os.ReadFile(filepath.Join(dir, outputFile))
 	require.NoError(t, err)
@@ -82,7 +82,7 @@ func TestBaselineTestEvidenceKeepsOnlyRetainedAnchors(t *testing.T) {
 	_, err = capture.Write([]byte(stream))
 	require.NoError(t, err)
 	require.NoError(t, capture.Flush())
-	require.NoError(t, capture.save(filepath.Join(dir, baselineTestFailuresFile), true))
+	require.NoError(t, capture.save(true))
 	require.NoError(t, output.close())
 	record, err := readBaselineTestFailures(dir)
 	require.NoError(t, err)

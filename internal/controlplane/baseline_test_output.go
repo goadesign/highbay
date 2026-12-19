@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -242,8 +241,8 @@ func (capture *baselineTestCapture) Flush() error {
 	return nil
 }
 
-// save records evidence after the output stream and container have settled.
-func (capture *baselineTestCapture) save(path string, exited bool) error {
+// save records failures beside the held log after the output stream settles.
+func (capture *baselineTestCapture) save(exited bool) error {
 	if !capture.finished && len(capture.packages) == 0 {
 		return nil
 	}
@@ -255,5 +254,5 @@ func (capture *baselineTestCapture) save(path string, exited bool) error {
 	if err != nil {
 		return fmt.Errorf("encode test evidence: %w", err)
 	}
-	return os.WriteFile(path, raw, 0o600)
+	return capture.output.evidence.WriteFile(baselineTestFailuresFile, raw, 0o600)
 }

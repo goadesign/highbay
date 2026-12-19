@@ -229,7 +229,7 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	assert.Equal(t, "unavailable", goaErrorName(err))
 	checkDir := filepath.Join(cp.checkWorkDir, repair.Candidate.CandidateCheck.OpID)
 	require.NoError(t, os.MkdirAll(checkDir, 0o700))
-	require.NoError(t, captureRepositoryDiff(t.Context(), repo, string(base), string(candidate), checkDir))
+	require.NoError(t, captureRepositoryDiff(t.Context(), repo, string(base), string(candidate), openTestEvidenceRoot(t, checkDir)))
 	wait, err := cp.WaitForChanges(owner, &genhighbay.WaitForChangesPayload{Since: before.Version})
 	require.NoError(t, err)
 	assert.NotEqual(t, before.Version, wait.Version)

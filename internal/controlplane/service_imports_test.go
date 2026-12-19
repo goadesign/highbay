@@ -186,8 +186,9 @@ func TestRepairServiceImportEvidence(t *testing.T) {
 	dir := filepath.Join(cp.checkWorkDir, opID)
 	module := filepath.Join(dir, "committed-module")
 	require.NoError(t, os.MkdirAll(module, 0o700))
+	evidenceRoot := openTestEvidenceRoot(t, dir)
 	capture := func() error {
-		unparsable, err := captureServiceImports(t.Context(), module, dir)
+		unparsable, err := captureServiceImports(t.Context(), module, evidenceRoot)
 		return errors.Join(unparsable, err)
 	}
 
@@ -221,7 +222,10 @@ func TestRepairServiceImportEvidence(t *testing.T) {
 	// Check output must have room for all findings before the tests run.
 	writeTree(t, module, map[string]string{"services/old/report.go": "package old\n"})
 	require.NoError(t, capture())
-	op := &checkOperation{dir: dir, out: &capWriter{}}
+	lock, err := os.Open(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, lock.Close()) })
+	op := &checkOperation{evidenceLock: lock, out: &capWriter{}}
 	assert.ErrorContains(t, op.reportServiceImports(), "complete list")
 	evidence := filepath.Join(dir, serviceImportsFile)
 	info, err := os.Lstat(evidence)

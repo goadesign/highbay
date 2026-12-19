@@ -172,12 +172,13 @@ func TestCheckReclaimsScratchWhenTheHelperExitsBeforeStarting(t *testing.T) {
 	var scratch string
 	var external bool
 	id := newOperationID()
-	_, err := cp.runExportedModuleCheck(t.Context(), id, checkToolBaseline, func(source, evidence string) (string, error) {
+	_, err := cp.runExportedModuleCheck(t.Context(), id, checkToolBaseline, func(source string, evidence *os.Root) (string, error) {
 		scratch = filepath.Dir(source)
-		external = scratch != evidence
+		external = scratch != evidence.Name()
 		if external {
 			t.Cleanup(func() { assert.NoError(t, os.RemoveAll(scratch)) })
-			require.FileExists(t, filepath.Join(evidence, checkScratchFile))
+			_, err := evidence.Stat(checkScratchFile)
+			require.NoError(t, err)
 		}
 		require.NoError(t, os.WriteFile(filepath.Join(source, "go.mod"), []byte("module example.test/source\n"), 0o600))
 		return "", nil

@@ -13,8 +13,8 @@ import (
 )
 
 // TestCheckCleanupPreservesReplacedEvidence keeps the original directory
-// locked while a different directory takes its path. Neither helper
-// completion nor idle recovery may modify the replacement.
+// locked while a different directory takes its path. Import evidence, test
+// failure evidence and cleanup all stay with the original directory.
 func TestCheckCleanupPreservesReplacedEvidence(t *testing.T) {
 	work := realTempDir(t)
 	id := newOperationID()
@@ -35,9 +35,11 @@ func TestCheckCleanupPreservesReplacedEvidence(t *testing.T) {
 	require.NoError(t, os.Rename(dir, moved))
 	require.NoError(t, os.Mkdir(dir, 0o700))
 	replacement := map[string]string{
-		activeCheckFile: "replacement marker",
-		outputMetaFile:  "replacement accounting",
-		"source.go":     "replacement contents",
+		activeCheckFile:          "replacement marker",
+		outputMetaFile:           "replacement accounting",
+		baselineTestFailuresFile: "replacement failure list",
+		serviceImportsFile:       "replacement imports",
+		"source.go":              "replacement contents",
 	}
 	for name, content := range replacement {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600))
@@ -46,6 +48,16 @@ func TestCheckCleanupPreservesReplacedEvidence(t *testing.T) {
 	op := &checkOperation{
 		id: id, dir: dir, evidenceLock: lock, evidenceFiles: root, out: out, grantFD: -1, workspaceFD: -1,
 	}
+	unparsable, err := captureServiceImports(t.Context(), realTempDir(t), root)
+	require.NoError(t, err)
+	require.NoError(t, unparsable)
+	scan, err := readServiceImports(moved)
+	require.NoError(t, err)
+	assert.Equal(t, noServiceDesign, scan.Outcome)
+	require.NoError(t, op.reportServiceImports())
+	capture := baselineTestCapture{output: out, finished: true}
+	require.NoError(t, capture.save(true))
+	assert.FileExists(t, filepath.Join(moved, baselineTestFailuresFile))
 	require.ErrorContains(t, op.finish(nil), "check evidence directory")
 	assert.FileExists(t, filepath.Join(moved, activeCheckFile))
 	assert.FileExists(t, filepath.Join(moved, outputMetaFile))
@@ -83,7 +95,7 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 			}
 			t.Cleanup(func() { assert.NoError(t, os.RemoveAll(op.scratchDir)) })
 			require.NoError(t, os.WriteFile(op.workPath("source.go"), []byte("private fixture"), 0o600))
-			require.NoError(t, os.WriteFile(op.path(outputFile), []byte("saved result"), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(op.dir, outputFile), []byte("saved result"), 0o600))
 			inUse, err := CheckOperationsInUse(cards)
 			require.NoError(t, err)
 			require.True(t, inUse)
@@ -91,17 +103,17 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 
 			switch state {
 			case "active":
-				require.NoError(t, os.WriteFile(op.path(activeCheckFile), nil, 0o600))
+				require.NoError(t, os.WriteFile(filepath.Join(op.dir, activeCheckFile), nil, 0o600))
 				inUse, err := CheckOperationsInUse(cards)
-				require.ErrorContains(t, err, op.path(activeCheckFile))
+				require.ErrorContains(t, err, filepath.Join(op.dir, activeCheckFile))
 				require.True(t, inUse)
 				assert.FileExists(t, op.workPath("source.go"))
 				require.NoError(t, os.RemoveAll(op.scratchDir))
 				inUse, err = CheckOperationsInUse(cards)
 				require.ErrorContains(t, err, "did not confirm its Go commands stopped")
 				require.True(t, inUse)
-				assert.FileExists(t, op.path(checkScratchFile))
-				require.NoError(t, os.Remove(op.path(activeCheckFile)))
+				assert.FileExists(t, filepath.Join(op.dir, checkScratchFile))
+				require.NoError(t, os.Remove(filepath.Join(op.dir, activeCheckFile)))
 			case "replaced":
 				old := op.scratchDir + ".old"
 				require.NoError(t, os.Rename(op.scratchDir, old))
@@ -110,7 +122,7 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 				require.NoError(t, os.WriteFile(op.workPath("sentinel"), []byte("another directory"), 0o600))
 				_, err := CheckOperationsInUse(cards)
 				require.ErrorContains(t, err, "no longer matches its receipt")
-				assert.FileExists(t, op.path(checkScratchFile))
+				assert.FileExists(t, filepath.Join(op.dir, checkScratchFile))
 				assert.FileExists(t, op.workPath("sentinel"))
 				require.NoError(t, os.Remove(op.workPath("sentinel")))
 				require.NoError(t, os.Remove(op.scratchDir))
@@ -122,15 +134,15 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 				assert.FileExists(t, op.workPath("source.go"))
 				require.NoError(t, os.WriteFile(op.workPath(checkScratchOwner), []byte(op.id), 0o600))
 			case "invalid receipt":
-				record, err := os.ReadFile(op.path(checkScratchFile))
+				record, err := os.ReadFile(filepath.Join(op.dir, checkScratchFile))
 				require.NoError(t, err)
-				require.NoError(t, os.WriteFile(op.path(checkScratchFile), []byte("{"), 0o600))
+				require.NoError(t, os.WriteFile(filepath.Join(op.dir, checkScratchFile), []byte("{"), 0o600))
 				_, err = CheckOperationsInUse(cards)
 				require.Error(t, err)
 				assert.FileExists(t, op.workPath("source.go"))
-				require.NoError(t, os.WriteFile(op.path(checkScratchFile), record, 0o600))
+				require.NoError(t, os.WriteFile(filepath.Join(op.dir, checkScratchFile), record, 0o600))
 			case "remounted absent", "remounted present", "same volume new device":
-				raw, err := os.ReadFile(op.path(checkScratchFile))
+				raw, err := os.ReadFile(filepath.Join(op.dir, checkScratchFile))
 				require.NoError(t, err)
 				var record checkScratchRecord
 				require.NoError(t, json.Unmarshal(raw, &record))
@@ -141,7 +153,7 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 					}
 					changed, err := json.Marshal(record)
 					require.NoError(t, err)
-					require.NoError(t, os.WriteFile(op.path(checkScratchFile), changed, 0o600))
+					require.NoError(t, os.WriteFile(filepath.Join(op.dir, checkScratchFile), changed, 0o600))
 				}
 				if state != "same volume new device" {
 					if state == "remounted absent" {
@@ -149,11 +161,11 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 					}
 					_, err = CheckOperationsInUse(cards)
 					require.ErrorContains(t, err, "inspect the original volume")
-					assert.FileExists(t, op.path(checkScratchFile))
+					assert.FileExists(t, filepath.Join(op.dir, checkScratchFile))
 					if state == "remounted present" {
 						assert.FileExists(t, op.workPath("source.go"))
 					}
-					require.NoError(t, os.WriteFile(op.path(checkScratchFile), raw, 0o600))
+					require.NoError(t, os.WriteFile(filepath.Join(op.dir, checkScratchFile), raw, 0o600))
 				}
 			}
 
@@ -161,8 +173,8 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 			require.NoError(t, err)
 			assert.False(t, inUse)
 			assert.NoDirExists(t, op.scratchDir)
-			assert.NoFileExists(t, op.path(checkScratchFile))
-			saved, err := os.ReadFile(op.path(outputFile))
+			assert.NoFileExists(t, filepath.Join(op.dir, checkScratchFile))
+			saved, err := os.ReadFile(filepath.Join(op.dir, outputFile))
 			require.NoError(t, err)
 			assert.Equal(t, "saved result", string(saved))
 		})

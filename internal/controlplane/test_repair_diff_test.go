@@ -55,9 +55,18 @@ func TestRepositoryDiffKeepsOneFormatWhateverTheRepositorySettings(t *testing.T)
 		adoptionTestGit(t, repo, "config", setting[0], setting[1])
 	}
 
-	evidence := t.TempDir()
+	parent := realTempDir(t)
+	dir := filepath.Join(parent, "evidence")
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	evidence := openTestEvidenceRoot(t, dir)
+	moved := filepath.Join(parent, "original")
+	require.NoError(t, os.Rename(dir, moved))
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	replacement := filepath.Join(dir, repositoryDiffFile)
+	require.NoError(t, os.WriteFile(replacement, []byte("replacement diff"), 0o600))
 	require.NoError(t, captureRepositoryDiff(t.Context(), repo, base, head, evidence))
-	diff, err := os.ReadFile(filepath.Join(evidence, repositoryDiffFile))
+	assertFileContent(t, replacement, "replacement diff")
+	diff, err := os.ReadFile(filepath.Join(moved, repositoryDiffFile))
 	require.NoError(t, err)
 	var headings []string
 	for line := range strings.SplitSeq(string(diff), "\n") {

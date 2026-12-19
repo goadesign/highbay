@@ -485,11 +485,6 @@ func (op *checkOperation) moduleGrantRel(mod string) string {
 	return path.Join(op.workspaceRel, mod)
 }
 
-// path returns a path inside the operation's durable evidence directory.
-func (op *checkOperation) path(name string) string {
-	return filepath.Join(op.dir, name)
-}
-
 // workPath returns a disposable path for this check's native commands.
 func (op *checkOperation) workPath(name string) string {
 	if op.scratchDir == "" {
@@ -537,6 +532,28 @@ func verifyCheckEvidenceName(lock *os.File) error {
 		return fmt.Errorf("check evidence directory %q changed", lock.Name())
 	}
 	return nil
+}
+
+// writeCheckEvidence publishes a complete artifact in the directory the
+// operation owner opened. The writer streams into a private staging file so
+// a partial result never replaces evidence a reader can open.
+func writeCheckEvidence(evidence *os.Root, name string, write func(*os.File) error) error {
+	staging := "." + name + "-" + newOperationID()
+	file, err := evidence.OpenFile(staging, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("stage %s: %w", name, err)
+	}
+	if err := errors.Join(write(file), file.Sync(), file.Close()); err != nil {
+		return errors.Join(fmt.Errorf("save %s: %w", name, err), evidence.Remove(staging))
+	}
+	if err := evidence.Rename(staging, name); err != nil {
+		return errors.Join(err, evidence.Remove(staging))
+	}
+	dir, err := evidence.Open(".")
+	if err != nil {
+		return err
+	}
+	return errors.Join(dir.Sync(), dir.Close())
 }
 
 // removeOperationScratch removes only scratch belonging to the held

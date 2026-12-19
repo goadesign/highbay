@@ -51,7 +51,7 @@ func TestStudioSliceImportCheckLeavesOutApprovedImports(t *testing.T) {
 		}
 		// The check runs on a started operation, which has its temporary
 		// folder and the short link Go commands receive as TMPDIR.
-		require.NoError(t, os.Mkdir(op.path("tmp"), 0o700))
+		require.NoError(t, os.Mkdir(filepath.Join(op.dir, "tmp"), 0o700))
 		require.NoError(t, op.createTempLink())
 		t.Cleanup(func() { assert.NoError(t, op.removeTempLink()) })
 		_, ok, err := op.checkStudioImportGuard(t.Context(), module)
