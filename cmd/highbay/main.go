@@ -79,6 +79,8 @@ Commands:
   init            create a blank service and its evaluator suite (-example: a worked example)
   status          read this project's running server, checkpoint and team status
   stop            stop this project's server and the agents Highbay launched for it
+  reset           stop this project and remove what Highbay saved for it, keeping
+                  its files and Git history; asks you to type the folder name
   verification    set, show or remove this project's verification settings
   promotion       set, show or remove this project's promotion settings
 
@@ -179,6 +181,8 @@ func dispatch(sub string, args []string, stdout io.Writer, runtime projectRuntim
 		return runtime.serve(stateDir)
 	case "stop":
 		return runtime.stop(args, stdout)
+	case "reset":
+		return runtime.reset(args, stdout)
 	case "status":
 		return runtime.status(args, stdout)
 	case "verification", "promotion":

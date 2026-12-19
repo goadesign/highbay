@@ -1,0 +1,227 @@
+// These tests run highbay reset from a project folder with a scripted
+// terminal answer.
+package main
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	genproject "github.com/goadesign/highbay/gen/project"
+	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/hc"
+	"github.com/goadesign/highbay/internal/project"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// lateAgentHerdr is a Herdr Core whose listing that drives the agent stops
+// holds one more of the project's agents than the earlier listings, as when
+// the project server finishes launching an agent it accepted while it stops.
+type lateAgentHerdr struct {
+	*fakeHerdrDownClient
+	// late is the agent a listing of every terminal adds.
+	late hc.Terminal
+}
+
+// TestResetAsksForTheFolderNameBeforeRemovingTheProject checks that reset
+// shows what it removes, changes nothing until the person types the
+// project's folder name in a terminal, then ends only this project's agents
+// and removes its state so the next highbay starts a new project.
+func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
+	cases := []struct {
+		name        string
+		args        []string
+		folder      string
+		answer      string
+		interactive bool
+		uninit      bool
+		// noRoot leaves out Highbay's folder for saved projects.
+		noRoot bool
+		// replace starts a new project in the folder while the person
+		// confirms, launch starts another agent for the project, and serve
+		// starts its server.
+		replace, launch, serve bool
+		// running starts the server before the preview, and late adds an
+		// agent once the server is stopping.
+		running, late bool
+		refusal       string
+	}{
+		{name: "the folder name typed", answer: "shop\n", interactive: true},
+		{name: "another name typed", answer: "shop2\n", interactive: true, refusal: "the folder name did not match; nothing was changed"},
+		{name: "a space before the name", answer: " shop\n", interactive: true, refusal: "the folder name did not match; nothing was changed"},
+		{name: "an agent started while confirming", launch: true, answer: "shop\n", interactive: true,
+			refusal: "Highbay or one of its agents started for this project while you confirmed; nothing was stopped or removed. Run highbay reset again to review it"},
+		{name: "no terminal", interactive: false, refusal: "run highbay reset in a terminal to confirm it; nothing was changed"},
+		{name: "an argument", args: []string{"shop"}, interactive: true, refusal: "reset takes no arguments"},
+		{name: "a Builder copy", folder: ".highbay-build", answer: "shop\n", interactive: true, refusal: "run highbay reset in the project folder {workspace}, not in a folder Highbay keeps for its agents"},
+		{name: "a new project while confirming", replace: true, answer: "shop\n", interactive: true,
+			refusal: "the project was removed or replaced while you confirmed; nothing was removed. Run highbay reset again"},
+		{name: "the server started while confirming", serve: true, answer: "shop\n", interactive: true,
+			refusal: "Highbay or one of its agents started for this project while you confirmed; nothing was stopped or removed. Run highbay reset again to review it"},
+		{name: "an agent launched while the server stopped", running: true, late: true, answer: "shop\n", interactive: true,
+			refusal: "an agent started for this project while its server was stopping. " +
+				"Highbay's server for this project is stopped, but no agent was stopped and nothing was removed. " +
+				"Run highbay reset again to review it, or run highbay to start the project again"},
+		{name: "an agent started during the reset", late: true, answer: "shop\n", interactive: true,
+			refusal: "an agent started for this project during the reset; nothing was stopped or removed. Run highbay reset again to review it"},
+		{name: "no project", uninit: true, answer: "shop\n", interactive: true, refusal: "this folder has no Highbay project"},
+		{name: "no Highbay folder yet", noRoot: true, refusal: "this folder has no Highbay project"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			parent, err := abspath.Eval(t.TempDir())
+			require.NoError(t, err)
+			workspace := filepath.Join(parent, "shop")
+			require.NoError(t, os.MkdirAll(filepath.Join(workspace, ".highbay-build"), 0o700))
+			t.Chdir(workspace)
+			ctx := t.Context()
+			config := t.TempDir()
+			runtime := testProjectRuntimeAt(config)
+			if tc.noRoot {
+				require.EqualError(t, runtime.reset(nil, io.Discard), tc.refusal)
+				assert.NoDirExists(t, filepath.Join(config, "highbay"), "the reset never creates Highbay's folder")
+				return
+			}
+			state, err := runtime.admitAndDiscover(ctx, ".")
+			require.NoError(t, err)
+			if !tc.uninit {
+				lock, err := state.StartLock(ctx)
+				require.NoError(t, err)
+				_, initErr := state.Initialize("uid:test")
+				require.NoError(t, lock.Close())
+				require.NoError(t, initErr)
+				require.NoError(t, state.SaveSettings("promotion", []byte(`{}`)))
+			}
+			ours := hc.Terminal{Address: "t1", State: hc.StateLive,
+				Labels: map[string]string{"highbay.managed": "true", "highbay.project": state.Record.ID, "highbay.role": "guide"}}
+			theirs := hc.Terminal{Address: "t2", State: hc.StateLive,
+				Labels: map[string]string{"highbay.managed": "true", "highbay.project": "another-project"}}
+			finished := ours
+			finished.Address, finished.State = "t4", hc.StateFinished
+			var events []string
+			core := &fakeHerdrDownClient{events: &events, terminals: []hc.Terminal{ours, theirs, finished}}
+			runtime.stopHerdr = func(context.Context) (herdrDownClient, error) { return core, nil }
+			if tc.late {
+				late := ours
+				late.Address = "t5"
+				runtime.stopHerdr = func(context.Context) (herdrDownClient, error) {
+					return lateAgentHerdr{fakeHerdrDownClient: core, late: late}, nil
+				}
+			}
+			var stopped <-chan struct{}
+			if tc.running {
+				stopped, _ = serveUpgradeFixture(t, state, strings.Repeat("0", 64), strings.Repeat("a", 64))
+			}
+			runtime.consoleInput = func() (io.Reader, bool) {
+				if tc.replace {
+					require.NoError(t, os.Remove(filepath.Join(state.Dir, "project.json")))
+					fresh, err := runtime.admitAndDiscover(ctx, workspace)
+					require.NoError(t, err)
+					lock, err := fresh.StartLock(ctx)
+					require.NoError(t, err)
+					_, initErr := fresh.Initialize("uid:test")
+					require.NoError(t, lock.Close())
+					require.NoError(t, initErr)
+				}
+				if tc.serve {
+					serveUpgradeFixture(t, state, strings.Repeat("0", 64), strings.Repeat("a", 64))
+				}
+				if tc.launch {
+					later := ours
+					later.Address = "t3"
+					core.terminals = append(core.terminals, later)
+				}
+				return strings.NewReader(tc.answer), tc.interactive
+			}
+			if tc.folder != "" {
+				t.Chdir(filepath.Join(workspace, tc.folder))
+			}
+
+			var out bytes.Buffer
+			err = runtime.reset(tc.args, &out)
+			if tc.refusal != "" {
+				require.EqualError(t, err, strings.ReplaceAll(tc.refusal, "{workspace}", workspace))
+				assert.NotContains(t, strings.Join(events, " "), "hc.kill", "nothing is stopped")
+				if !tc.uninit {
+					assert.FileExists(t, filepath.Join(state.Dir, "project.json"))
+				}
+				if tc.running {
+					select {
+					case <-stopped:
+					default:
+						t.Error("the refusal says the server is stopped, so it must be")
+					}
+				}
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "Reset Highbay for the project in "+workspace+". This cannot be undone.\n\n"+
+				"Removes: every change Highbay saved for this project, with its design, builds, verification results and questions; "+
+				"the credentials its agents use; its promotion settings.\n"+
+				"Stops:   this project's Architect in Herdr.\n"+
+				"Keeps:   the project's files, every Git branch and commit, your other projects and their agents, "+
+				"and agent sessions you started yourself (they lose access to this project).\n\n"+
+				`Type the folder name "shop" to confirm: `, strings.SplitAfter(out.String(), "to confirm: ")[0])
+			assert.Contains(t, out.String(), " Ended 1 agent. Run highbay in this folder to start a new project.\n")
+			assert.Contains(t, events, "hc.kill:t1")
+			assert.NotContains(t, events, "hc.kill:t2", "another project's agent keeps running")
+			assert.NoDirExists(t, state.Dir)
+			next, err := runtime.discover()
+			require.NoError(t, err)
+			assert.Empty(t, next.Record.ID, "the next highbay starts a new project")
+		})
+	}
+}
+
+// TestResetPreviewNamesWhatItRemovesStopsAndKeeps checks the preview's
+// Removes and Stops lines for each combination of saved and running work.
+func TestResetPreviewNamesWhatItRemovesStopsAndKeeps(t *testing.T) {
+	agent := func(address, role string) hc.Terminal {
+		return hc.Terminal{Address: address, State: hc.StateLive, Labels: map[string]string{"highbay.role": role}}
+	}
+	cases := []struct {
+		name    string
+		scope   project.ResetScope
+		running stoppedScope
+		removes string
+		stops   string
+	}{
+		{name: "nothing running",
+			scope:   project.ResetScope{Settings: []string{"verification", "promotion"}, Attachments: 2, Checkouts: []string{"a"}},
+			removes: "its verification and promotion settings; 2 attached files; 1 checkout Highbay made (the commits stay in Git).\n"},
+		{name: "a server and agents",
+			scope: project.ResetScope{Checkouts: []string{"a", "b"}},
+			running: stoppedScope{client: &genproject.Client{},
+				agents: []hc.Terminal{agent("t1", "guide"), agent("t2", "builder"), agent("t3", "builder")}},
+			removes: "the credentials its agents use; 2 checkouts Highbay made (the commits stay in Git).\n",
+			stops:   "Stops:   Highbay's server for this project, and its Architect and 2 Builders in Herdr.\n"},
+		{name: "only a server", running: stoppedScope{client: &genproject.Client{}},
+			removes: "the credentials its agents use.\n", stops: "Stops:   Highbay's server for this project.\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			preview := resetPreview("/work/shop", tc.scope, tc.running)
+			assert.True(t, strings.HasPrefix(preview, "Reset Highbay for the project in /work/shop. This cannot be undone.\n\n"))
+			assert.Contains(t, preview, tc.removes)
+			if tc.stops == "" {
+				assert.NotContains(t, preview, "Stops:")
+			} else {
+				assert.Contains(t, preview, tc.stops)
+			}
+		})
+	}
+}
+
+// List adds late to the terminal table before a listing of every terminal.
+func (c lateAgentHerdr) List(ctx context.Context, req hc.ListRequest) ([]hc.Terminal, error) {
+	if req.All && !slices.ContainsFunc(c.terminals, func(term hc.Terminal) bool { return term.Address == c.late.Address }) {
+		c.terminals = append(c.terminals, c.late)
+	}
+	return c.fakeHerdrDownClient.List(ctx, req)
+}

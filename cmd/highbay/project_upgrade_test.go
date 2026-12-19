@@ -94,7 +94,7 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 				runtime = testProjectRuntimeAt(t.TempDir())
 				runtime.preflight = func(bool) error { return nil }
 			}
-			runtime.upgradeInput = func() (io.Reader, bool) {
+			runtime.consoleInput = func() (io.Reader, bool) {
 				return strings.NewReader(test.answer), test.tty
 			}
 			state, err := runtime.admitAndDiscover(t.Context(), ".")
@@ -354,6 +354,9 @@ func serveUpgradeFixture(
 				assert.NoError(t, json.NewEncoder(w).Encode(genprojectserver.NewStopForUpgradeUpgradeBlockedResponseBody(refusal)))
 				return
 			}
+			w.WriteHeader(http.StatusAccepted)
+			go shutdown()
+		case genprojectserver.StopProjectPath():
 			w.WriteHeader(http.StatusAccepted)
 			go shutdown()
 		case genprojectserver.StatusProjectPath():

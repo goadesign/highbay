@@ -60,15 +60,9 @@ func (runtime projectRuntime) readProjectStatus(ctx context.Context) (*genprojec
 	if err != nil {
 		return nil, err
 	}
-	root, err := runtime.operatorRootCandidate(cwd)
-	if err != nil {
+	root, exists, err := runtime.existingOperatorRoot(cwd)
+	if err != nil || !exists {
 		return nil, err
-	}
-	if err := validateOperatorPrivateDir(root); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("read operator storage root %s: %w", root, err)
 	}
 	state, err := project.Discover(root, cwd)
 	if err != nil {
