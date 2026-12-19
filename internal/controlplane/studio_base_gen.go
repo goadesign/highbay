@@ -641,10 +641,13 @@ func (c *ControlPlane) verifyExportedSliceTest(
 	defer func() {
 		retErr = errors.Join(retErr, op.closeLive())
 		if lock != nil {
-			retErr = errors.Join(retErr, removeOperationScratch(op.dir), lock.Close())
+			retErr = errors.Join(retErr, removeOperationScratch(lock), lock.Close())
 		}
 	}()
-	source := op.path("src")
+	if err := op.prepareScratch(lock, ""); err != nil {
+		return err
+	}
+	source := op.workPath("src")
 	if err := os.Mkdir(source, 0o700); err != nil {
 		return err
 	}

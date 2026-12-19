@@ -82,7 +82,7 @@ func init() {
 	require.NoError(t, err)
 	saved.ImportScan = "no_inventory"
 	operationDir := filepath.Join(cp.checkWorkDir, check.OpID)
-	require.NoError(t, (serviceImportScan{Outcome: saved.ImportScan}).save(operationDir))
+	require.NoError(t, (serviceImportScan{Outcome: saved.ImportScan}).save(openTestEvidenceRoot(t, operationDir)))
 	require.NoError(t, cp.cards.saveAdoption(saved))
 	require.NoError(t, cp.Close())
 	cp = newControlPlane(t, opts)

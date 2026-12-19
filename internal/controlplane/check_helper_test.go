@@ -125,6 +125,11 @@ func TestCheckHelperFinishesTheOperationWhenItsServerIsKilled(t *testing.T) {
 	dir := onlyOperationDir(t, cards)
 	waitForUnlock(t, ctx, dir)
 	assert.NoDirExists(t, filepath.Join(dir, "src"))
+	commands := checkGo.recorded()
+	require.NotEmpty(t, commands)
+	assert.NoDirExists(t, commands[len(commands)-1].Tmp)
+	assert.NoDirExists(t, commands[len(commands)-1].source())
+	assert.NoFileExists(t, filepath.Join(dir, checkScratchFile))
 	assert.FileExists(t, filepath.Join(dir, outputFile))
 	assert.FileExists(t, filepath.Join(dir, outputMetaFile))
 }
@@ -134,8 +139,9 @@ func TestCheckHelperFinishesTheOperationWhenItsServerIsKilled(t *testing.T) {
 func TestCheckHelperWithoutASpecStartsNoGoCommand(t *testing.T) {
 	checkGo := newFakeCheckGo(t)
 	id := strings.Repeat("ab", 16)
+	evidence := filepath.Join(realTempDir(t), id)
 	spec := checkHelperSpec{
-		Tool: checkToolProject, OpID: id, Dir: filepath.Join(realTempDir(t), id),
+		Tool: checkToolProject, OpID: id, Dir: evidence, ScratchDir: evidence,
 		GrantRoot: realTempDir(t), WorkspaceRel: "../sibling", CheckTimeout: time.Minute,
 	}
 	outside, err := json.Marshal(spec)
@@ -151,6 +157,42 @@ func TestCheckHelperWithoutASpecStartsNoGoCommand(t *testing.T) {
 		assert.Contains(t, string(out), tc.want)
 	}
 	assert.Empty(t, checkGo.recorded())
+}
+
+// TestCheckReclaimsScratchWhenTheHelperExitsBeforeStarting covers the gap
+// between the server exporting a commit and the helper accepting its files.
+func TestCheckReclaimsScratchWhenTheHelperExitsBeforeStarting(t *testing.T) {
+	cp := newControlPlane(t, Options{
+		CardsDir: filepath.Join(realTempDir(t), "project data", "cards"),
+		CheckHelper: func() *exec.Cmd {
+			return exec.Command("/bin/sh", "-c", "exit 1")
+		},
+		CheckTimeout: time.Minute,
+	})
+	var scratch string
+	var external bool
+	id := newOperationID()
+	_, err := cp.runExportedModuleCheck(t.Context(), id, checkToolBaseline, func(source string, evidence *os.Root) (string, error) {
+		scratch = filepath.Dir(source)
+		external = scratch != evidence.Name()
+		if external {
+			t.Cleanup(func() { assert.NoError(t, os.RemoveAll(scratch)) })
+			_, err := evidence.Stat(checkScratchFile)
+			require.NoError(t, err)
+		}
+		require.NoError(t, os.WriteFile(filepath.Join(source, "go.mod"), []byte("module example.test/source\n"), 0o600))
+		return "", nil
+	})
+	require.ErrorContains(t, err, "ended without a result")
+	if !external {
+		t.Skip("the test host has no short executable directory on the data volume")
+	}
+	assert.NoDirExists(t, scratch)
+	entries, err := os.ReadDir(filepath.Join(cp.checkWorkDir, id))
+	if !os.IsNotExist(err) {
+		require.NoError(t, err)
+		assert.Empty(t, entries, "there is no saved output or remaining scratch")
+	}
 }
 
 func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {

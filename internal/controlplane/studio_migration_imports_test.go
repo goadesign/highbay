@@ -67,7 +67,7 @@ func TestStudioBuildMigrationRepairsEachService(t *testing.T) {
 	snapshot := filepath.Join(cp.checkWorkDir, opID, "snapshot")
 	require.NoError(t, os.MkdirAll(snapshot, 0o700))
 	require.NoError(t, exportCommitToDir(t.Context(), repo, head, snapshot))
-	unparsable, err := captureServiceImports(t.Context(), snapshot, filepath.Dir(snapshot))
+	unparsable, err := captureServiceImports(t.Context(), snapshot, openTestEvidenceRoot(t, filepath.Dir(snapshot)))
 	require.NoError(t, errors.Join(unparsable, err))
 	_, err = cp.saveCheckedAdoption(savedAdoption{
 		BaselineTarget: target,

@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
 )
@@ -43,7 +45,7 @@ const (
 
 // captureServiceImports scans source, the sealed export of the exact baseline
 // or candidate, before design regeneration and testing, and saves the evidence
-// in evidenceDir, the checking operation's own folder. A module without a
+// in evidence, the held operation's own folder. A module without a
 // generated inventory supplies no exceptions. The original-test proof combines
 // two trees and never calls it.
 //
@@ -51,7 +53,7 @@ const (
 // rejects it too when it compiles it, so the caller keeps Go's verdict and
 // fails only a passing check, which then has no import evidence. Any other
 // error, such as an unreadable inventory or file, stops the check.
-func captureServiceImports(ctx context.Context, source, evidenceDir string) (unparsable, err error) {
+func captureServiceImports(ctx context.Context, source string, evidence *os.Root) (unparsable, err error) {
 	scan, err := scanServiceImports(ctx, source)
 	if file := (*importguard.UnparsableSourceError)(nil); errors.As(err, &file) {
 		return err, nil
@@ -59,7 +61,7 @@ func captureServiceImports(ctx context.Context, source, evidenceDir string) (unp
 	if err != nil {
 		return nil, err
 	}
-	return nil, scan.save(evidenceDir)
+	return nil, scan.save(evidence)
 }
 
 // scanServiceImports never follows a link or executes the project to infer
@@ -111,10 +113,21 @@ func checkServiceSources(ctx context.Context, snapshot string, raw []byte) (serv
 // readServiceImports returns no issues for an earlier check or one with no
 // findings. A damaged or linked record cannot supply approval evidence.
 func readServiceImports(dir string) (serviceImportScan, error) {
-	data, found, err := readNoFollow(dir, serviceImportsFile)
+	fd, err := openDirNoFollow(dir, ".")
 	if errors.Is(err, os.ErrNotExist) {
 		return serviceImportScan{}, nil
 	}
+	if err != nil {
+		return serviceImportScan{}, err
+	}
+	scan, err := readServiceImportsAt(fd)
+	return scan, errors.Join(err, unix.Close(fd))
+}
+
+// readServiceImportsAt decodes the operation's import record without
+// following a file link or reopening the operation by name.
+func readServiceImportsAt(fd int) (serviceImportScan, error) {
+	data, found, err := readAtNoFollow(fd, serviceImportsFile)
 	if err != nil || !found {
 		return serviceImportScan{}, err
 	}
@@ -133,19 +146,11 @@ func readServiceImports(dir string) (serviceImportScan, error) {
 	return serviceImportScan{}, errors.New("saved service import evidence has an invalid outcome")
 }
 
-// save publishes the completed scan atomically in the private operation directory.
-func (scan serviceImportScan) save(dir string) error {
-	file, err := os.CreateTemp(dir, ".service-imports-")
-	if err != nil {
-		return err
-	}
-	if err := errors.Join(json.NewEncoder(file).Encode(scan), file.Sync(), file.Close()); err != nil {
-		return fmt.Errorf("save checked service imports: %w", err)
-	}
-	if err := os.Rename(file.Name(), filepath.Join(dir, serviceImportsFile)); err != nil {
-		return err
-	}
-	return syncDir(dir)
+// save publishes the completed scan atomically in the open operation directory.
+func (scan serviceImportScan) save(evidence *os.Root) error {
+	return writeCheckEvidence(evidence, serviceImportsFile, func(file *os.File) error {
+		return json.NewEncoder(file).Encode(scan)
+	})
 }
 
 // report gives a new check and a previously tested commit the same wording.
@@ -175,7 +180,7 @@ func (c *ControlPlane) checkedServiceImports(opID string) ([]importguard.SourceF
 // reportServiceImports puts every finding ahead of the Go logs. Refuse to
 // proceed if the owner could not read the entire list through ReadCheckOutput.
 func (op *checkOperation) reportServiceImports() error {
-	scan, err := readServiceImports(op.dir)
+	scan, err := readServiceImportsAt(int(op.evidenceLock.Fd()))
 	if err != nil {
 		return err
 	}

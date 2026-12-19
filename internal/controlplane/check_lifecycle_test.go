@@ -64,9 +64,9 @@ func TestCheckProjectLifecycle(t *testing.T) {
 	assert.Contains(t, output.String(), ending)
 	assert.NoFileExists(t, filepath.Join(clients.workingFolder, "scratch-test-write"))
 	assert.NoFileExists(t, filepath.Join(project, "scratch-test-write"))
-	assert.NoDirExists(t, filepath.Join(clients.cp.checkWorkDir, result.OpID, "src"))
 	commands := goFixture.recorded()
 	require.Len(t, commands, 3)
+	assert.NoDirExists(t, commands[0].source())
 	assert.Equal(t, []string{"telemetry", "off"}, commands[0].Args)
 	assert.Equal(t, []string{"list", "test"}, []string{commands[1].Args[0], commands[2].Args[0]})
 }
@@ -90,12 +90,14 @@ func TestCheckProjectKeepsPrivateGoSetupFailure(t *testing.T) {
 	dir := onlyOperationDir(t, filepath.Dir(clients.cp.checkWorkDir))
 	commands := goFixture.recorded()
 	require.Len(t, commands, 1)
-	assert.Equal(t, []string{"telemetry", "off"}, commands[0].Args)
-	assert.Equal(t, dir, commands[0].Dir)
-	assert.Contains(t, commands[0].Env, "HOME="+filepath.Join(dir, "home"))
-	assert.Contains(t, commands[0].Env, "GOPROXY=off")
-	assert.NotContains(t, commands[0].Env, "XDG_CONFIG_HOME="+os.Getenv("XDG_CONFIG_HOME"))
-	assert.NoDirExists(t, filepath.Join(dir, "home"))
+	setup := commands[0]
+	privateHome := filepath.Join(filepath.Dir(setup.Tmp), "home")
+	assert.Equal(t, []string{"telemetry", "off"}, setup.Args)
+	assert.Equal(t, filepath.Dir(setup.Tmp), setup.Dir)
+	assert.Contains(t, setup.Env, "HOME="+privateHome)
+	assert.Contains(t, setup.Env, "GOPROXY=off")
+	assert.NotContains(t, setup.Env, "XDG_CONFIG_HOME="+os.Getenv("XDG_CONFIG_HOME"))
+	assert.NoDirExists(t, privateHome)
 	output, err := clients.httpClient.ReadCheckOutput(t.Context(), &genhighbay.ReadCheckOutputPayload{
 		OpID: new(filepath.Base(dir)),
 	})

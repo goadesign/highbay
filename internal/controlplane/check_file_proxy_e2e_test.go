@@ -84,6 +84,7 @@ func TestCheckWithLocalModuleProxy(t *testing.T) {
 				dependency + " " + version + "/go.mod " + modSum + "\n",
 			"api/shop_test.go": `package shop
 import (
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -100,6 +101,26 @@ func TestPrivateModule(t *testing.T) {
 	if err != nil || filepath.Base(dir) != "api" || parent != "src" && parent != "hybrid" {
 		t.Fatalf("unexpected test directory %q: %v", dir, err)
 	}
+	if strings.Contains(dir, "project data, one") {
+		t.Errorf("the project data path reached the test working directory: %q", dir)
+	}
+	t.Run("worker", func(t *testing.T) {
+		tmp := t.TempDir()
+		if err := os.WriteFile(filepath.Join(tmp, "go.mod"), []byte("module example.test/worker\n\ngo 1.24\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		list, err := exec.Command("go", "-C", tmp, "list", "-m", "-f", "{{.Dir}}").CombinedOutput()
+		if err != nil || strings.TrimSpace(string(list)) != tmp {
+			t.Errorf("go list reported %q (%v), want %q from t.TempDir", list, err, tmp)
+		}
+		listener, err := net.Listen("unix", filepath.Join(tmp, "worker.sock"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := listener.Close(); err != nil {
+			t.Fatal(err)
+		}
+	})
 	if labels.Name != local.Name || os.Getenv("GOPROXY") != "off" {
 		t.Fatal("expected the cached module with downloads disabled")
 	}
@@ -117,7 +138,7 @@ func TestPrivateModule(t *testing.T) {
 	}
 	// A failed download must leave the same source checkable by a new
 	// helper once the operator supplies the missing version.
-	exportBaseline := func(dir string) (string, error) { return "", export(dir) }
+	exportBaseline := func(dir string, _ *os.Root) (string, error) { return "", export(dir) }
 	first, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolBaseline, exportBaseline)
 	require.NoError(t, err)
 	require.NotNil(t, first.Baseline)
@@ -129,7 +150,7 @@ func TestPrivateModule(t *testing.T) {
 	require.NotNil(t, result.Baseline)
 	require.Equal(t, "passed", result.Baseline.State, result.Baseline.Message)
 
-	proof, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolOriginalTests, func(dir string) (string, error) {
+	proof, err := cp.runExportedModuleCheck(t.Context(), newOperationID(), checkToolOriginalTests, func(dir string, _ *os.Root) (string, error) {
 		if err := export(filepath.Join(dir, "base")); err != nil {
 			return "", err
 		}

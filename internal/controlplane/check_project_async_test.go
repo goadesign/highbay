@@ -132,6 +132,7 @@ func TestCheckProjectSurvivesCallerDisconnectAndReattaches(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		require.FailNow(t, "check_project never reached go test")
 	}
+	evidence := onlyOperationDir(t, filepath.Dir(cp.checkWorkDir))
 
 	// Cancel only the caller request (like an MCP client 60s timeout).
 	reqCancel()
@@ -150,9 +151,11 @@ func TestCheckProjectSurvivesCallerDisconnectAndReattaches(t *testing.T) {
 	assert.True(t, requireCheckCompleted(t, res).Passed)
 	created := daemon.recorded()
 	require.Len(t, created, 3, "one slice check prepares its Go home and dependencies, then tests offline")
+	assert.Equal(t, filepath.Base(evidence), res.OpID, "caller disconnect must reuse the completed server-owned run")
 	for _, c := range created {
-		assert.Equal(t, res.OpID, filepath.Base(filepath.Dir(c.source())), "caller disconnect must reuse the completed server-owned run")
+		assert.Equal(t, created[0].Tmp, c.Tmp, "all commands belong to the same private execution")
 	}
+	assert.FileExists(t, filepath.Join(evidence, outputFile))
 }
 
 // TestCheckProjectDiscardsDetachedResultAfterWorkingCopyEdit ensures that if a

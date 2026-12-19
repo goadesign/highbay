@@ -43,7 +43,7 @@ func TestStudioSliceImportCheckLeavesOutApprovedImports(t *testing.T) {
 	check := func(known []importguard.SourceIssue) (bool, string) {
 		t.Helper()
 		dir := realTempDir(t)
-		out, err := newCapWriter(filepath.Join(dir, outputFile))
+		out, err := newTestCapWriter(t, dir)
 		require.NoError(t, err)
 		op := &checkOperation{
 			dir: dir, grantRoot: module, out: out, checkTimeout: time.Minute, sliceServiceKey: "alpha",
@@ -51,7 +51,7 @@ func TestStudioSliceImportCheckLeavesOutApprovedImports(t *testing.T) {
 		}
 		// The check runs on a started operation, which has its temporary
 		// folder and the short link Go commands receive as TMPDIR.
-		require.NoError(t, os.Mkdir(op.path("tmp"), 0o700))
+		require.NoError(t, os.Mkdir(filepath.Join(op.dir, "tmp"), 0o700))
 		require.NoError(t, op.createTempLink())
 		t.Cleanup(func() { assert.NoError(t, op.removeTempLink()) })
 		_, ok, err := op.checkStudioImportGuard(t.Context(), module)
@@ -77,9 +77,10 @@ func TestStudioSliceImportCheckLeavesOutApprovedImports(t *testing.T) {
 
 	// serve passes the approved issues through the helper's JSON input, and
 	// only a Studio slice check accepts them.
+	evidence := filepath.Join(realTempDir(t), strings.Repeat("ab", 16))
 	spec := checkHelperSpec{
 		Tool: checkToolProject, OpID: strings.Repeat("ab", 16), GrantRoot: module, WorkspaceRel: ".",
-		CheckTimeout: time.Minute, Dir: filepath.Join(realTempDir(t), strings.Repeat("ab", 16)),
+		CheckTimeout: time.Minute, Dir: evidence, ScratchDir: evidence,
 		StudioKnownImports: []importguard.SourceIssue{approved},
 	}
 	raw, err := json.Marshal(spec)

@@ -214,7 +214,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	}
 	assert.Equal(t, []string{"telemetry", "off"}, calls[0].Args)
 	assert.Equal(t, []string{"mod", "download"}, calls[1].Args)
-	assert.DirExists(t, filepath.Dir(calls[1].Dir))
+	assert.NoDirExists(t, calls[1].Dir, "the manifest staging directory is disposable")
 	assert.NotEqual(t, calls[1].source(), calls[1].Dir, "download reads a private manifest")
 	assert.Equal(t, calls[2].source(), calls[2].Dir)
 	assert.Contains(t, calls[2].Env, "GOPROXY=off")
@@ -225,6 +225,9 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	resumed, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, after.Adoption, resumed.Adoption)
+	output, err := reopened.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{OpID: &started.OpID})
+	require.NoError(t, err)
+	assert.Contains(t, output.Text, "go test")
 	recovered, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, saved, recovered)

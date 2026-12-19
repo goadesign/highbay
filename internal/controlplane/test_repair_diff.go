@@ -47,32 +47,22 @@ func (cleanup legacyCleanupRecord) diffOperation() string {
 // repository's diff settings: every file, a submodule included, starts with
 // its own "diff --git a/<path> b/<path>" line naming it from the repository
 // root, and a name with bytes outside printable ASCII is always quoted.
-func captureRepositoryDiff(ctx context.Context, repo, base, commit, evidenceDir string) error {
-	path := filepath.Join(evidenceDir, repositoryDiffFile)
-	staging := path + ".tmp"
-	file, err := os.OpenFile(staging, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		return fmt.Errorf("create repair diff evidence: %w", err)
-	}
-	cmd := gitread.Command(ctx, repo, "-c", "core.quotePath=true", "diff", "--no-ext-diff", "--no-textconv",
-		"--no-color", "--no-renames", "--ignore-submodules=none", "--submodule=short",
-		"--src-prefix=a/", "--dst-prefix=b/", base, commit, "--")
-	capture := &capWriter{f: file, limit: maxCheckLogBytes}
-	stderr := &cappedBuffer{limit: gitReadMaxStderr}
-	cmd.Stdout, cmd.Stderr = capture, stderr
-	if err := errors.Join(cmd.Run(), capture.err); err != nil {
-		return fmt.Errorf("capture repair diff (%s): %w", strings.TrimSpace(stderr.buf.String()), errors.Join(err, file.Close()))
-	}
-	if capture.dropped != 0 {
-		return errors.Join(errors.New("the repair diff exceeds the 64 MiB evidence budget; check a smaller candidate"), file.Close())
-	}
-	if err := errors.Join(file.Sync(), file.Close()); err != nil {
-		return fmt.Errorf("save repair diff evidence: %w", err)
-	}
-	if err := os.Rename(staging, path); err != nil {
-		return err
-	}
-	return syncDir(evidenceDir)
+func captureRepositoryDiff(ctx context.Context, repo, base, commit string, evidence *os.Root) error {
+	return writeCheckEvidence(evidence, repositoryDiffFile, func(file *os.File) error {
+		cmd := gitread.Command(ctx, repo, "-c", "core.quotePath=true", "diff", "--no-ext-diff", "--no-textconv",
+			"--no-color", "--no-renames", "--ignore-submodules=none", "--submodule=short",
+			"--src-prefix=a/", "--dst-prefix=b/", base, commit, "--")
+		capture := &capWriter{f: file, limit: maxCheckLogBytes}
+		stderr := &cappedBuffer{limit: gitReadMaxStderr}
+		cmd.Stdout, cmd.Stderr = capture, stderr
+		if err := errors.Join(cmd.Run(), capture.err); err != nil {
+			return fmt.Errorf("capture repair diff (%s): %w", strings.TrimSpace(stderr.buf.String()), err)
+		}
+		if capture.dropped != 0 {
+			return errors.New("the repair diff exceeds the 64 MiB evidence budget; check a smaller candidate")
+		}
+		return nil
+	})
 }
 
 // openTestRepairDiff opens only the artifact for the saved candidate check.

@@ -67,7 +67,7 @@ func (op *checkOperation) inventoryCheckTools(
 		if dirErr != nil || fileErr != nil || !filepath.IsLocal(file) {
 			return nil, failure, false, errors.New("the Go test tool inventory contained an invalid file")
 		}
-		rel, err := filepath.Rel(op.path("src"), dir)
+		rel, err := filepath.Rel(op.workPath("src"), dir)
 		if err != nil || !filepath.IsLocal(rel) {
 			continue
 		}

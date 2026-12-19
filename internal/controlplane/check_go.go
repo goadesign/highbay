@@ -45,7 +45,7 @@ const (
 func (op *checkOperation) runGo(
 	ctx context.Context, mod, step string, args ...string,
 ) (moduleOutcome, bool, error) {
-	dir := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
+	dir := filepath.Join(op.workPath("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
 	return op.runGoAt(ctx, mod, step, dir, args...)
 }
 
@@ -58,7 +58,7 @@ func (op *checkOperation) runGoAt(
 	ctx context.Context, mod, step, dir string, args ...string,
 ) (moduleOutcome, bool, error) {
 	if !op.goHomeReady {
-		failure, ok, err := op.runGoCommand(ctx, ".", "telemetry", op.dir, "telemetry", "off")
+		failure, ok, err := op.runGoCommand(ctx, ".", "telemetry", op.workPath("."), "telemetry", "off")
 		if err != nil {
 			return moduleOutcome{}, false, err
 		}
@@ -118,8 +118,12 @@ func (op *checkOperation) runGoCommand(
 
 // goEnv is shared by the Go runner and the Studio package loader.
 func (op *checkOperation) goEnv(dir, step string) []string {
+	tmp := op.workPath("tmp")
+	if op.tempLink != nil {
+		tmp = op.tempLink.path
+	}
 	env := append(slices.Clone(op.goTool.Env),
-		"PATH="+op.goTool.Path, "HOME="+op.path("home"), "TMPDIR="+op.tempLink.path, "PWD="+dir,
+		"PATH="+op.goTool.Path, "HOME="+op.workPath("home"), "TMPDIR="+tmp, "PWD="+dir,
 		"GOPROXY=off", "GONOPROXY=none", "GOSUMDB=off", "GOAUTH=off",
 	)
 	switch step {

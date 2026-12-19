@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -19,8 +20,8 @@ func (c *ControlPlane) checkLegacyCandidate(ctx context.Context, feature briefRe
 	cleanup := *migration.Cleanup
 	commit := string(cleanup.Candidate.Commit)
 	opID := cleanup.Candidate.ModuleCheck.OpID
-	report := c.runRepairModuleCheck(ctx, opID, checkToolRepair, func(work context.Context, dir string) (string, error) {
-		if err := captureRepositoryDiff(work, migration.Repo, string(cleanup.Base), commit, filepath.Dir(dir)); err != nil {
+	report := c.runRepairModuleCheck(ctx, opID, checkToolRepair, func(work context.Context, dir string, evidence *os.Root) (string, error) {
+		if err := captureRepositoryDiff(work, migration.Repo, string(cleanup.Base), commit, evidence); err != nil {
 			return "", err
 		}
 		if err := exportBaselineModule(work, migration.Repo, migration.Prefix, commit, dir); err != nil {

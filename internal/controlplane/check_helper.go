@@ -66,6 +66,8 @@ type (
 		OpID string `json:"op_id"`
 		// Dir is the absolute operation directory, descriptor 3.
 		Dir string `json:"dir"`
+		// ScratchDir is the physical directory staged for this check.
+		ScratchDir string `json:"scratch_dir"`
 		// GrantRoot is the kernel's path of the live grant, descriptor 4.
 		GrantRoot string `json:"grant_root"`
 		// WorkspaceRel is the workspace's slash path inside the grant.
@@ -163,6 +165,8 @@ const (
 	checkHelperDirFD       = 3
 	checkHelperGrantFD     = 4
 	checkHelperWorkspaceFD = 5
+	// checkHelperScratchFD holds the operation's disposable execution files.
+	checkHelperScratchFD = 6
 )
 
 // errServeReleased is the cancellation cause a check helper records when
@@ -205,6 +209,13 @@ func RunCheckHelper(
 	}
 	// Closing the directory, last, releases the operation's lock.
 	defer dir.Close()
+	defer unix.Close(checkHelperScratchFD)
+	op.evidenceLock = dir
+	op.evidenceFiles, err = openCheckEvidence(dir)
+	if err != nil {
+		return err
+	}
+	defer op.evidenceFiles.Close()
 	ctx := propagation.TraceContext{}.Extract(context.Background(), propagation.MapCarrier(spec.TraceContext))
 	ctx, stopSignals := signal.NotifyContext(ctx, syscall.SIGTERM)
 	defer stopSignals()
@@ -222,7 +233,7 @@ func RunCheckHelper(
 		// The operation's end stopped the read only if the resolver's error
 		// carries the cause it ended with; a genuine failure never does.
 		canceled := errors.Is(err, context.Cause(ctx))
-		cleanupErr := errors.Join(op.closeLive(), removeOperationScratch(op.dir))
+		cleanupErr := errors.Join(op.closeLive(), removeOperationScratch(dir))
 		if canceled {
 			err = errors.Join(
 				fmt.Errorf("check was canceled while reading the local Go settings: %w", context.Cause(ctx)),
@@ -298,12 +309,10 @@ func dupDirectory(fd int, name string) (*os.File, error) {
 }
 
 // openCheckHelperOperation binds the descriptors a check helper inherited
-// to spec: it marks them close-on-exec, so no Go command inherits the
-// lock or the live directories, and checks that descriptor 3 is spec.Dir,
-// 4 is spec.GrantRoot and 5 is the workspace spec identifies. It returns
-// the operation and the directory whose closing releases its lock.
+// to spec. Close-on-exec keeps the lock and the verified directories out
+// of Go commands. The returned directory holds the operation lock.
 func openCheckHelperOperation(spec checkHelperSpec) (*checkOperation, *os.File, error) {
-	for _, fd := range []int{checkHelperDirFD, checkHelperGrantFD, checkHelperWorkspaceFD} {
+	for _, fd := range []int{checkHelperDirFD, checkHelperGrantFD, checkHelperWorkspaceFD, checkHelperScratchFD} {
 		syscall.CloseOnExec(fd)
 	}
 	var held, named, ws unix.Stat_t
@@ -321,6 +330,16 @@ func openCheckHelperOperation(spec checkHelperSpec) (*checkOperation, *os.File, 
 	case uint64(ws.Dev) != spec.WorkspaceDev || ws.Ino != spec.WorkspaceIno:
 		return nil, nil, fmt.Errorf("descriptor %d is not the verified workspace", checkHelperWorkspaceFD)
 	}
+	scratchPath, err := abspath.FDPath(checkHelperScratchFD)
+	if err != nil {
+		return nil, nil, fmt.Errorf("resolve the check execution descriptor: %w", err)
+	}
+	if scratchPath != spec.ScratchDir {
+		return nil, nil, errors.New("the check execution directory changed before launch")
+	}
+	if err := verifyCheckExecution(checkHelperDirFD, checkHelperScratchFD, spec.OpID); err != nil {
+		return nil, nil, err
+	}
 	var inventory importguard.Inventory
 	if spec.SliceServiceKey != "" {
 		inventory, err = importguard.ParseInventory(spec.StudioImportInventory)
@@ -334,6 +353,7 @@ func openCheckHelperOperation(spec checkHelperSpec) (*checkOperation, *os.File, 
 	op := &checkOperation{
 		id:                        spec.OpID,
 		dir:                       spec.Dir,
+		scratchDir:                spec.ScratchDir,
 		grantRoot:                 spec.GrantRoot,
 		grantFD:                   checkHelperGrantFD,
 		workspaceFD:               checkHelperWorkspaceFD,
@@ -577,11 +597,14 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	defer func() {
 		retErr = errors.Join(retErr, op.closeLive())
 		if lock != nil {
-			retErr = errors.Join(retErr, removeOperationScratch(op.dir), lock.Close())
+			retErr = errors.Join(retErr, removeOperationScratch(lock), lock.Close())
 		}
 	}()
 	if sliceSnap != nil && sliceSnap.clean {
-		source := op.path("src")
+		if err := op.prepareScratch(lock, ""); err != nil {
+			return checkHelperResult{}, err
+		}
+		source := op.workPath("src")
 		if err := os.Mkdir(source, 0o700); err != nil {
 			return checkHelperResult{}, err
 		}
@@ -597,6 +620,9 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 			return checkHelperResult{}, err
 		}
 		if err := errors.Join(op.openBuilderLive(project, ready), project.Close()); err != nil {
+			return checkHelperResult{}, err
+		}
+		if err := op.prepareScratch(lock, op.grantRoot); err != nil {
 			return checkHelperResult{}, err
 		}
 	}
@@ -715,34 +741,41 @@ func (op *checkOperation) openBuilderLive(project *os.Root, ready builderReadyCo
 func (c *ControlPlane) startCheckHelper(
 	ctx context.Context, spec checkHelperSpec, lock *os.File, op *checkOperation,
 ) (checkHelperResult, error) {
+	spec.ScratchDir = op.workPath(".")
 	raw, err := json.Marshal(spec)
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, removeOperationScratch(spec.Dir), lock.Close())
+		return checkHelperResult{}, errors.Join(err, removeOperationScratch(lock), lock.Close())
 	}
 	grant, err := dupDirectory(op.grantFD, "grant")
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, removeOperationScratch(spec.Dir), lock.Close())
+		return checkHelperResult{}, errors.Join(err, removeOperationScratch(lock), lock.Close())
 	}
 	workspace, err := dupDirectory(op.workspaceFD, "workspace")
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, grant.Close(), removeOperationScratch(spec.Dir), lock.Close())
+		return checkHelperResult{}, errors.Join(err, grant.Close(), removeOperationScratch(lock), lock.Close())
 	}
+	scratchFD, err := unix.Open(spec.ScratchDir, openDirFlags, 0)
+	if err != nil {
+		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), removeOperationScratch(lock), lock.Close())
+	}
+	scratch := os.NewFile(uintptr(scratchFD), spec.ScratchDir)
 	stdinR, stdinW, err := os.Pipe()
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), removeOperationScratch(spec.Dir), lock.Close())
+		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), scratch.Close(), removeOperationScratch(lock), lock.Close())
 	}
 	var stdout bytes.Buffer
 	stderr := &boundedBuffer{n: maxCheckMessageBytes}
 	cmd := c.checkHelper()
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdinR, &stdout, stderr
-	cmd.ExtraFiles = []*os.File{lock, grant, workspace}
+	cmd.ExtraFiles = []*os.File{lock, grant, workspace, scratch}
 	if err := cmd.Start(); err != nil {
-		return checkHelperResult{}, errors.Join(fmt.Errorf("start the check helper: %w", err), removeOperationScratch(spec.Dir),
-			lock.Close(), grant.Close(), workspace.Close(), stdinR.Close(), stdinW.Close())
+		return checkHelperResult{}, errors.Join(fmt.Errorf("start the check helper: %w", err), removeOperationScratch(lock),
+			lock.Close(), grant.Close(), workspace.Close(), scratch.Close(), stdinR.Close(), stdinW.Close())
 	}
-	// From here the helper alone holds the operation's lock.
-	closeErr := errors.Join(lock.Close(), grant.Close(), workspace.Close(), stdinR.Close())
+	// The helper inherits the operation lock. Keep the original handle
+	// through Wait so an early exit can safely recover its staged files.
+	closeErr := errors.Join(grant.Close(), workspace.Close(), scratch.Close(), stdinR.Close())
 	closeStdin := sync.OnceValue(stdinW.Close)
 	_, writeErr := stdinW.Write(append(raw, '\n'))
 	stop := context.AfterFunc(ctx, func() {
@@ -752,16 +785,23 @@ func (c *ControlPlane) startCheckHelper(
 	})
 	waitErr := cmd.Wait()
 	stop()
+	// A helper that exited before accepting the operation may have left
+	// the server's staged source. Recover this operation alone when idle.
+	inUse, recoveryErr := recoverHeldCheck(lock)
+	closeErr = errors.Join(closeErr, lock.Close())
 	result, err := decodeCheckHelperResult(stdout.Bytes(), spec.Tool)
 	if err != nil {
 		return checkHelperResult{}, fmt.Errorf("the check helper of operation %s ended without a result: %w: %s\nRead saved output with read_check_output(op_id: %q); output may be incomplete.",
-			spec.OpID, errors.Join(err, waitErr, writeErr, closeErr, closeStdin()), stderr.buf.String(), spec.OpID)
+			spec.OpID, errors.Join(err, waitErr, writeErr, closeErr, closeStdin(), recoveryErr), stderr.buf.String(), spec.OpID)
 	}
-	if err := errors.Join(waitErr, writeErr, closeErr, closeStdin()); err != nil {
+	if err := errors.Join(waitErr, writeErr, closeErr, closeStdin(), recoveryErr); err != nil {
 		trace.SpanFromContext(ctx).RecordError(err)
 	}
 	if result.Error != nil {
 		return checkHelperResult{}, result.Error.err()
+	}
+	if recoveryErr != nil && !inUse {
+		return checkHelperResult{}, fmt.Errorf("recover check %s after the helper exited: %w", spec.OpID, recoveryErr)
 	}
 	return result, nil
 }
@@ -778,6 +818,8 @@ func (s checkHelperSpec) validate() error {
 		return fmt.Errorf("check helper grant %q is not absolute", s.GrantRoot)
 	case s.WorkspaceRel != "." && !filepath.IsLocal(s.WorkspaceRel):
 		return fmt.Errorf("check helper workspace %q is not inside the grant", s.WorkspaceRel)
+	case !filepath.IsAbs(s.ScratchDir):
+		return errors.New("the check helper requires an absolute execution directory")
 	case s.CheckTimeout <= 0:
 		return fmt.Errorf("check helper timeout %s must be positive", s.CheckTimeout)
 	case s.SliceServiceKey != "" && len(s.StudioImportInventory) == 0:
@@ -807,11 +849,11 @@ func (e *checkHelperError) err() error {
 func (op *checkOperation) downloadModuleManifest(
 	ctx context.Context, mod string,
 ) (moduleOutcome, bool, error) {
-	work, err := os.MkdirTemp(op.dir, "manifest-")
+	work, err := os.MkdirTemp(op.workPath("."), "manifest-")
 	if err != nil {
 		return moduleOutcome{}, false, err
 	}
-	src := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
+	src := filepath.Join(op.workPath("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
 	if err := stageModuleManifest(ctx, src, work); err != nil {
 		return moduleOutcome{}, false, err
 	}

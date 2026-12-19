@@ -25,6 +25,21 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+// newTestCapWriter writes into a test-owned evidence directory.
+func newTestCapWriter(t *testing.T, dir string) (*capWriter, error) {
+	t.Helper()
+	return newCapWriter(openTestEvidenceRoot(t, dir))
+}
+
+// openTestEvidenceRoot opens a fixture's evidence for the duration of the test.
+func openTestEvidenceRoot(t *testing.T, dir string) *os.Root {
+	t.Helper()
+	root, err := os.OpenRoot(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	return root
+}
+
 // newPublishOp returns an operation that holds the live grant open and
 // whose copy is src, with before holding the manifest bytes read during the
 // copy.
@@ -37,7 +52,7 @@ func newPublishOp(t *testing.T, grant string, before map[string][]byte) *checkOp
 	wsFD, err := syscall.Open(grant, openDirFlags, 0)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, errors.Join(syscall.Close(fd), syscall.Close(wsFD))) })
-	out, err := newCapWriter(filepath.Join(dir, outputFile))
+	out, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, out.close()) })
 	return &checkOperation{
@@ -117,7 +132,7 @@ func TestPublishManifest(t *testing.T) {
 			grant := realTempDir(t)
 			writeTree(t, grant, tc.live)
 			op := newPublishOp(t, grant, tc.before)
-			src := op.path("src")
+			src := filepath.Join(op.dir, "src")
 			writeTree(t, src, tc.staged)
 			if tc.mutate != nil {
 				tc.mutate(t, grant, src)
@@ -146,7 +161,7 @@ func TestPublishManifestRefusesLiveSymlinkAndKeepsItsTarget(t *testing.T) {
 	require.NoError(t, os.WriteFile(outside, []byte(`{"operator_secret":"do-not-clobber"}`), 0o600))
 	require.NoError(t, os.Symlink(outside, filepath.Join(grant, "go.sum")))
 	op := newPublishOp(t, grant, map[string][]byte{})
-	writeTree(t, op.path("src"), map[string]string{"go.sum": "tidy output\n"})
+	writeTree(t, filepath.Join(op.dir, "src"), map[string]string{"go.sum": "tidy output\n"})
 
 	changed, err := op.publishManifest(context.Background(), "go.sum")
 	require.ErrorIs(t, err, errManifestConflict)
@@ -169,7 +184,7 @@ func TestPublishManifestWritesThroughTheHeldGrant(t *testing.T) {
 	grant := filepath.Join(parent, "shop")
 	writeTree(t, grant, map[string]string{"go.sum": "old\n"})
 	op := newPublishOp(t, grant, map[string][]byte{"go.sum": []byte("old\n")})
-	writeTree(t, op.path("src"), map[string]string{"go.sum": "new\n"})
+	writeTree(t, filepath.Join(op.dir, "src"), map[string]string{"go.sum": "new\n"})
 	moved := filepath.Join(parent, "shop-moved")
 	require.NoError(t, os.Rename(grant, moved))
 	writeTree(t, grant, map[string]string{"go.sum": "old\n"})
@@ -200,7 +215,7 @@ func TestPublishManifestWritesThroughTheVerifiedNestedWorkspace(t *testing.T) {
 	assert.Equal(t, repo, op.grantRoot)
 	assert.Equal(t, "app", op.workspaceRel)
 	op.copy = grantCopy{modules: []string{"."}, manifests: map[string][]byte{"app/go.sum": []byte("old\n")}}
-	writeTree(t, op.path("src"), map[string]string{"app/go.sum": "new\n"})
+	writeTree(t, filepath.Join(op.dir, "src"), map[string]string{"app/go.sum": "new\n"})
 	require.NoError(t, os.Rename(filepath.Join(repo, "app"), filepath.Join(repo, "app-old")))
 	writeTree(t, repo, map[string]string{"app/go.sum": "old\n"})
 
@@ -342,9 +357,9 @@ func TestPublishManifestRefusesWhileAnotherWriterHoldsTheDirectory(t *testing.T)
 	grant := realTempDir(t)
 	writeTree(t, grant, map[string]string{"go.sum": "old\n"})
 	first := newPublishOp(t, grant, map[string][]byte{"go.sum": []byte("old\n")})
-	writeTree(t, first.path("src"), map[string]string{"go.sum": "first\n"})
+	writeTree(t, filepath.Join(first.dir, "src"), map[string]string{"go.sum": "first\n"})
 	second := newPublishOp(t, grant, map[string][]byte{"go.sum": []byte("old\n")})
-	writeTree(t, second.path("src"), map[string]string{"go.sum": "second\n"})
+	writeTree(t, filepath.Join(second.dir, "src"), map[string]string{"go.sum": "second\n"})
 
 	holder, err := syscall.Open(grant, openDirFlags, 0)
 	require.NoError(t, err)
@@ -397,7 +412,7 @@ func TestOutputKeepsMultiByteCharactersWhole(t *testing.T) {
 
 	// The tail of a failed step cut inside "é" starts after it.
 	dir := realTempDir(t)
-	w, err := newCapWriter(filepath.Join(dir, outputFile))
+	w, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
 	_, err = w.Write([]byte("aé--- FAIL"))
 	require.NoError(t, err)
@@ -483,8 +498,11 @@ func TestCheckFinishPreservesFailureCauses(t *testing.T) {
 		for _, keepScratch := range []bool{false, true} {
 			t.Run(fmt.Sprintf("named=%t/keep_scratch=%t", named, keepScratch), func(t *testing.T) {
 				dir := realTempDir(t)
+				lock, err := os.Open(dir)
+				require.NoError(t, err)
+				t.Cleanup(func() { assert.NoError(t, lock.Close()) })
 				require.NoError(t, os.Mkdir(filepath.Join(dir, "src"), 0o700))
-				out, err := newCapWriter(filepath.Join(dir, outputFile))
+				out, err := newTestCapWriter(t, dir)
 				require.NoError(t, err)
 				_, err = out.Write([]byte("saved before failure\n"))
 				require.NoError(t, err)
@@ -497,7 +515,7 @@ func TestCheckFinishPreservesFailureCauses(t *testing.T) {
 					cause = original
 				}
 				op := &checkOperation{
-					id: strings.Repeat("ab", 16), dir: dir, out: out,
+					id: strings.Repeat("ab", 16), dir: dir, out: out, evidenceLock: lock,
 					grantFD: -1, workspaceFD: -1,
 				}
 				cleanupErr := errors.New("could not stop the Go command group")
@@ -642,9 +660,9 @@ func TestPublishManifestRefusesALinkedGoModInTheCopy(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(grant, "eval"), 0o755))
 	require.NoError(t, os.Symlink("../manifests/eval.mod", filepath.Join(grant, "eval", "go.mod")))
 	op := newPublishOp(t, grant, map[string][]byte{})
-	writeTree(t, op.path("src"), map[string]string{"manifests/eval.mod": "module example.com/shop/eval\n\nrequire example.com/x v1.0.0\n"})
-	require.NoError(t, os.MkdirAll(op.path("src/eval"), 0o755))
-	require.NoError(t, os.Symlink("../manifests/eval.mod", op.path("src/eval/go.mod")))
+	writeTree(t, filepath.Join(op.dir, "src"), map[string]string{"manifests/eval.mod": "module example.com/shop/eval\n\nrequire example.com/x v1.0.0\n"})
+	require.NoError(t, os.MkdirAll(filepath.Join(op.dir, "src/eval"), 0o755))
+	require.NoError(t, os.Symlink("../manifests/eval.mod", filepath.Join(op.dir, "src/eval/go.mod")))
 
 	changed, err := op.publishManifest(context.Background(), "eval/go.mod")
 	require.ErrorIs(t, err, errManifestConflict)
@@ -686,7 +704,7 @@ func TestPublishManifestsReportsAWrittenFileWhoseSyncFailed(t *testing.T) {
 	grant := realTempDir(t)
 	writeTree(t, grant, map[string]string{"go.mod": "module example.com/shop\n", "go.sum": "old\n"})
 	op := newPublishOp(t, grant, map[string][]byte{"go.mod": []byte("module example.com/shop\n"), "go.sum": []byte("old\n")})
-	writeTree(t, op.path("src"), map[string]string{"go.mod": "module example.com/shop\n", "go.sum": "new\n"})
+	writeTree(t, filepath.Join(op.dir, "src"), map[string]string{"go.mod": "module example.com/shop\n", "go.sum": "new\n"})
 	prior := fsyncDir
 	fsyncDir = func(int) error { return syscall.EIO }
 	t.Cleanup(func() { fsyncDir = prior })
@@ -721,7 +739,7 @@ func TestPublishManifestsStopsBeforeEachFileOnceCanceled(t *testing.T) {
 			grant := realTempDir(t)
 			writeTree(t, grant, map[string]string{"go.mod": "module example.com/shop\n", "go.sum": "old\n"})
 			op := newPublishOp(t, grant, map[string][]byte{"go.mod": []byte("module example.com/shop\n"), "go.sum": []byte("old\n")})
-			writeTree(t, op.path("src"), map[string]string{"go.mod": "module example.com/shop\n\nrequire example.com/x v1.0.0\n", "go.sum": "new\n"})
+			writeTree(t, filepath.Join(op.dir, "src"), map[string]string{"go.mod": "module example.com/shop\n\nrequire example.com/x v1.0.0\n", "go.sum": "new\n"})
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			if tc.cancelAfter == 0 {
@@ -745,7 +763,7 @@ func TestPublishManifestsStopsBeforeEachFileOnceCanceled(t *testing.T) {
 			for name, want := range tc.wantLive {
 				assertFileContent(t, filepath.Join(grant, name), want)
 			}
-			logged, err := os.ReadFile(op.path(outputFile))
+			logged, err := os.ReadFile(filepath.Join(op.dir, outputFile))
 			require.NoError(t, err)
 			for _, w := range written {
 				assert.Contains(t, string(logged), "==> wrote: "+w+"\n")
@@ -771,7 +789,7 @@ func TestEmbeddedServerWithoutCheckHelperRefusesChecks(t *testing.T) {
 func TestCapWriterReportsWriteFailure(t *testing.T) {
 	t.Parallel()
 	dir := realTempDir(t)
-	w, err := newCapWriter(filepath.Join(dir, outputFile))
+	w, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
 	_, err = w.Write([]byte("0123"))
 	require.NoError(t, err)
@@ -799,7 +817,7 @@ func TestResultMessagesAreBoundedAsAWhole(t *testing.T) {
 	newOp := func(t *testing.T, output string, dropped int64) *checkOperation {
 		t.Helper()
 		dir := realTempDir(t)
-		w, err := newCapWriter(filepath.Join(dir, outputFile))
+		w, err := newTestCapWriter(t, dir)
 		require.NoError(t, err)
 		_, err = w.Write([]byte(output))
 		require.NoError(t, err)
@@ -879,7 +897,7 @@ func TestCheckToolsRequireAnAuthenticatedPrincipal(t *testing.T) {
 func TestCapWriterRecordsGap(t *testing.T) {
 	t.Parallel()
 	dir := realTempDir(t)
-	w, err := newCapWriter(filepath.Join(dir, outputFile))
+	w, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
 	w.limit = 10
 	n, err := w.Write([]byte("0123456789abcdef"))

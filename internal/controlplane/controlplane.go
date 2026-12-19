@@ -772,6 +772,9 @@ func newWithWorkspaceGitTimeout(
 		if err := os.MkdirAll(cp.checkWorkDir, 0o700); err != nil {
 			return nil, errors.Join(fmt.Errorf("create check work directory: %w", err), cp.Close())
 		}
+		if _, err := CheckOperationsInUse(cards.dir); err != nil {
+			otel.Handle(err)
+		}
 	}
 	if err := cp.reconcilePendingBaseGeneration(cp.serverCtx); err != nil {
 		return nil, errors.Join(err, cp.Close())

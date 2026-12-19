@@ -21,7 +21,7 @@ import (
 func TestCheckTempLinkFitsAUnixSocket(t *testing.T) {
 	op := newDeepCheckOperation(t)
 	var err error
-	op.out, err = newCapWriter(op.path(outputFile))
+	op.out, err = newCapWriter(op.evidenceFiles)
 	require.NoError(t, err)
 	require.NoError(t, op.createTempLink())
 	t.Cleanup(func() { assert.NoError(t, op.removeTempLink()) })
@@ -32,11 +32,11 @@ func TestCheckTempLinkFitsAUnixSocket(t *testing.T) {
 	listener, err := net.Listen("unix", filepath.Join(dir, "s"))
 	require.NoError(t, err)
 	require.NoError(t, listener.Close())
-	assert.DirExists(t, filepath.Join(op.path("tmp"), filepath.Base(dir)), "test files stay in the operation folder")
+	assert.DirExists(t, filepath.Join(filepath.Join(op.dir, "tmp"), filepath.Base(dir)), "test files stay in the operation folder")
 
 	require.NoError(t, op.finish(nil))
 	assert.NoDirExists(t, filepath.Dir(tmpdir))
-	assert.NoDirExists(t, op.path("tmp"))
+	assert.NoDirExists(t, filepath.Join(op.dir, "tmp"))
 }
 
 // TestCheckTempLinkLifecycle proves the link exists only while the operation
@@ -45,15 +45,15 @@ func TestCheckTempLinkFitsAUnixSocket(t *testing.T) {
 func TestCheckTempLinkLifecycle(t *testing.T) {
 	t.Run("output cannot be created", func(t *testing.T) {
 		op := newDeepCheckOperation(t)
-		require.NoError(t, os.RemoveAll(op.path("tmp")))
-		require.NoError(t, os.Mkdir(op.path(outputFile), 0o700))
+		require.NoError(t, os.RemoveAll(filepath.Join(op.dir, "tmp")))
+		require.NoError(t, os.Mkdir(filepath.Join(op.dir, outputFile), 0o700))
 		require.Error(t, op.start(t.Context()))
 		assert.Nil(t, op.tempLink, "no link outside the operation folder before finish owns cleanup")
 	})
 	t.Run("Go command group may still run", func(t *testing.T) {
 		op := newDeepCheckOperation(t)
 		var err error
-		op.out, err = newCapWriter(op.path(outputFile))
+		op.out, err = newCapWriter(op.evidenceFiles)
 		require.NoError(t, err)
 		require.NoError(t, op.createTempLink())
 		t.Cleanup(func() { assert.NoError(t, op.removeTempLink()) })
@@ -76,6 +76,15 @@ func TestCheckTempLinkRefusesAGrantHoldingTheSystemTemporaryFolder(t *testing.T)
 			op.grantRoot = grant
 			assertServiceError(t, op.createTempLink(), "unprocessable")
 			assert.Nil(t, op.tempLink)
+
+			live := &checkOperation{id: newOperationID()}
+			live.dir = filepath.Join(realTempDir(t), live.id)
+			lock, err := lockNewOperationDir(live.dir)
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, lock.Close()) })
+			assertServiceError(t, live.prepareScratch(lock, grant), "unprocessable")
+			assert.Empty(t, live.scratchDir)
+			assert.NoFileExists(t, filepath.Join(live.dir, checkScratchFile))
 		})
 	}
 }
@@ -116,7 +125,7 @@ func TestRemoveTempLinkLeavesWhatItDidNotMake(t *testing.T) {
 				t.Cleanup(func() { assert.NoError(t, os.RemoveAll(moved)) })
 				require.NoError(t, os.Mkdir(holder, 0o700))
 				link := filepath.Join(holder, tempLinkName)
-				require.NoError(t, os.Symlink(op.path("tmp"), link))
+				require.NoError(t, os.Symlink(filepath.Join(op.dir, "tmp"), link))
 				return link
 			},
 		},
@@ -175,7 +184,14 @@ func newDeepCheckOperation(t *testing.T) *checkOperation {
 		grantRoot: t.TempDir(),
 		grantFD:   -1, workspaceFD: -1,
 	}
-	require.NoError(t, os.MkdirAll(op.path("tmp"), 0o700))
+	lock, err := lockNewOperationDir(op.dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, lock.Close()) })
+	op.evidenceLock = lock
+	op.evidenceFiles, err = openCheckEvidence(lock)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, op.evidenceFiles.Close()) })
+	require.NoError(t, os.Mkdir(filepath.Join(op.dir, "tmp"), 0o700))
 	return op
 }
 
