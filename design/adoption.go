@@ -266,6 +266,7 @@ var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
 	Description("The repository inspection and baseline evidence before the project's first design.")
 	Attribute("repository", RepositoryInspection, "Facts about the currently bound workspace.")
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
+	Attribute("previous_baseline", BaselineCheck, "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.")
 	Attribute("dependency_check_failure", String, "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.", func() {
 		MinLength(1)
 	})
@@ -341,6 +342,28 @@ func adoptionMethods() {
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
 		HTTP(func() {
 			POST("/workspace/adoption/baseline")
+			Response(StatusAccepted)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("not_implemented", StatusNotImplemented)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("rerun_baseline_check", func() {
+		Description("Rerun the project owner's displayed test failure against the same committed Go module. An accepted action starts a new server-owned operation and keeps the previous check's output and source. Read get_workspace for progress and the new result.")
+		Payload(func() {
+			Attribute("op_id", String, "Operation ID of the current failed baseline displayed in Discover.", func() {
+				Pattern("^[0-9a-f]{32}$")
+			})
+			Required("op_id")
+		})
+		Result(BaselineCheck)
+		Error("conflict", ErrorResult, "The displayed failure no longer matches the selected commit or another repository operation is running.")
+		Error("unprocessable", ErrorResult, "The displayed baseline does not report a test failure that can be rerun.")
+		Error("not_implemented", ErrorResult, "The project server has no configured check runner.")
+		Error("unavailable", ErrorResult, "The project server is shutting down.")
+		HTTP(func() {
+			POST("/workspace/adoption/baseline/rerun")
 			Response(StatusAccepted)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)

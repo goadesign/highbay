@@ -12,22 +12,27 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"go.opentelemetry.io/otel/codes"
+	"golang.org/x/sys/unix"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
 // baselineSourceTree keeps the repository and module prefix used for the
-// original export. Its commit comes from the saved starting check.
+// original export. A retired baseline keeps its commit and module here once
+// Discover replaces its verdict.
 type baselineSourceTree struct {
 	// Repo holds the absolute path from which Highbay exported the commit.
 	Repo string `json:"repo"`
 	// Prefix names the module inside the repository. A root module uses ".".
 	Prefix string `json:"prefix"`
-	// commit is the object ID saved with the check verdict.
-	commit string
+	// Commit identifies the checked revision after the verdict is replaced.
+	Commit string `json:"commit,omitempty"`
+	// Module identifies packages in that revision after the verdict is replaced.
+	Module string `json:"module,omitempty"`
 }
 
 // baselineSourceFile belongs to the original check alongside its saved output.
@@ -119,6 +124,56 @@ func saveBaselineSource(dir, repo, prefix string) error {
 	return errors.Join(err, f.Close())
 }
 
+// retainBaselineEvidence records the known failed operation's identity in its
+// existing evidence directory. A list can survive without committed source.
+func (c *ControlPlane) retainBaselineEvidence(check *genhighbay.BaselineCheck) (retErr error) {
+	if !opIDPattern.MatchString(check.OpID) || !commitIDPattern.MatchString(string(check.Commit)) || check.ModulePath == "" {
+		return errors.New("the failed baseline has no valid operation identity")
+	}
+	fd, err := openDirNoFollow(c.checkWorkDir, check.OpID)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, unix.Close(fd)) }()
+	raw, found, err := readAtNoFollow(fd, baselineSourceFile)
+	if err != nil {
+		return err
+	}
+	tree := baselineSourceTree{}
+	if found {
+		if err := decodeObject(raw, &tree); err != nil {
+			return err
+		}
+		if !c.registeredBaselineSource(tree) {
+			return errors.New("the earlier baseline source does not belong to this project")
+		}
+		if tree.Commit != "" || tree.Module != "" {
+			if tree.Commit != string(check.Commit) || tree.Module != check.ModulePath {
+				return errors.New("the earlier baseline evidence belongs to another check")
+			}
+			return nil
+		}
+	}
+	tree.Commit, tree.Module = string(check.Commit), check.ModulePath
+	raw, err = json.Marshal(tree)
+	if err != nil {
+		return err
+	}
+	_, err = writeAtomic(fd, baselineSourceFile, raw, !found)
+	return err
+}
+
+// registeredBaselineSource keeps a retired baseline in the project's
+// registered Git repository and selected module.
+func (c *ControlPlane) registeredBaselineSource(tree baselineSourceTree) bool {
+	return (tree.Repo == "" && tree.Prefix == "") ||
+		(fs.ValidPath(tree.Prefix) && !strings.ContainsRune(tree.Prefix, 0) && slices.Contains(c.protectedDirs, tree.Repo) &&
+			filepath.Join(tree.Repo, filepath.FromSlash(tree.Prefix)) == c.initialWorkspaceRoot)
+}
+
 // readBaselineSource opens files only from the export recorded by the
 // check. Historical checks can retain their logs without this record.
 func (c *ControlPlane) readBaselineSource(
@@ -131,10 +186,19 @@ func (c *ControlPlane) readBaselineSource(
 	if err != nil {
 		return nil, err
 	}
-	tree := baselineSourceTree{commit: string(check.Commit)}
+	var tree baselineSourceTree
 	if err := decodeObject(raw, &tree); err != nil {
 		return nil, err
 	}
+	if tree.Commit != "" || tree.Module != "" {
+		if tree.Commit != string(check.Commit) || tree.Module != check.ModulePath || !c.registeredBaselineSource(tree) {
+			return nil, errors.New("the earlier baseline source does not match this project and check")
+		}
+		if tree.Repo == "" {
+			return []*genhighbay.BaselineTestSourceFile{}, nil
+		}
+	}
+	tree.Commit = string(check.Commit)
 	if !filepath.IsAbs(tree.Repo) || !fs.ValidPath(tree.Prefix) || strings.ContainsRune(tree.Prefix, 0) {
 		return nil, errors.New("the starting check's source record has an invalid repository or module path")
 	}
@@ -199,14 +263,14 @@ func (tree baselineSourceTree) testDeclaration(
 		dir = rel
 	}
 	for parent := dir; parent != "."; parent = path.Dir(parent) {
-		_, nested, err := readCommittedLeaf(ctx, tree.Repo, tree.commit, path.Join(tree.Prefix, parent, "go.mod"))
+		_, nested, err := readCommittedLeaf(ctx, tree.Repo, tree.Commit, path.Join(tree.Prefix, parent, "go.mod"))
 		if err != nil || nested {
 			return nil, err
 		}
 	}
-	revision := tree.commit
+	revision := tree.Commit
 	if pkgDir := path.Join(tree.Prefix, dir); pkgDir != "." {
-		leaf, found, err := readCommittedLeaf(ctx, tree.Repo, tree.commit, pkgDir)
+		leaf, found, err := readCommittedLeaf(ctx, tree.Repo, tree.Commit, pkgDir)
 		if err != nil || !found || leaf.mode != "040000" {
 			return nil, err
 		}
@@ -254,7 +318,7 @@ func (tree baselineSourceTree) readText(ctx context.Context, file string) (strin
 	if file == "." || !fs.ValidPath(file) || strings.ContainsRune(file, 0) {
 		return "", nil
 	}
-	leaf, found, err := readCommittedLeaf(ctx, tree.Repo, tree.commit, path.Join(tree.Prefix, file))
+	leaf, found, err := readCommittedLeaf(ctx, tree.Repo, tree.Commit, path.Join(tree.Prefix, file))
 	if err != nil || !found || !leaf.regular() {
 		return "", err
 	}

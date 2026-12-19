@@ -12,7 +12,7 @@ import {
 } from "../../domain/adoption";
 import { migrationHeadingForBrief } from "../../domain/migration";
 import {
-  baselineRepairUnderway, earlierStartingBaselineForRequest, isActiveTestRepair, repairHeadingForBrief,
+  baselineRepairUnderway, earlierStartingBaselineForRequest, isActiveTestRepair, repairHeadingForBrief, repairStartingBaseline,
   settledRepairForRequest,
 } from "../../domain/test-repair";
 import { agentIsRunning } from "../../domain/launch-choices";
@@ -101,7 +101,7 @@ export function BriefView({
   const migrationRestart = heldByMigration && migration.state === "restart";
   const migrationCheckoutChanged = heldByMigration &&
     (migration.state === "checkout_changed" || migration.state === "original_folder_required");
-  const heldImportReview = heldByMigration && migration.state === "unowned_files" && importReview !== undefined;
+  const heldImportReview = heldByMigration && importReview !== undefined;
   const adoptionPending = (adoption !== undefined && !isUnblockedNewWorkspace(adoption)) || isActiveTestRepair(testRepair);
   const currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit;
   const currentCommitShort = shortCommit(currentCommit);
@@ -160,6 +160,10 @@ export function BriefView({
   const repairLeads = setupHeading === undefined && requestLeads && !read && repairResult !== undefined;
   const earlierStartingCheck = hasDesign ? undefined
     : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline);
+  const previousBaseline = hasDesign ? undefined : adoption?.previous_baseline;
+  const showEarlierBaseline = previousBaseline !== undefined &&
+    previousBaseline.op_id !== earlierStartingCheck?.op_id &&
+    previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id;
   const showRepairHistory = !repairLeads && settledRepair !== undefined;
   const showEarlierRepair = showRepairHistory || earlierStartingCheck !== undefined;
   const original = <OriginalBrief brief={brief} stale={staleDelivery}
@@ -303,6 +307,12 @@ export function BriefView({
           </div>
         ) : null}
         {waitingOnAdoption && canStartSaved ? adoptionPanel : null}
+        {showEarlierBaseline ? (
+          <LinkButton variant="text" disabled={disabled}
+            onClick={() => onOpenStartingOutput(previousBaseline.op_id, "Earlier test output")}>
+            View earlier test output
+          </LinkButton>
+        ) : null}
         {offline || (waitingOnAdoption && direction === undefined) || hasDesign
           ? null : <Stage current={direction === undefined ? "Outcomes" : "Flows"} />}
         {hasDesign && onNavigate !== undefined ? (

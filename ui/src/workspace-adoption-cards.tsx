@@ -13,7 +13,9 @@ import {
   type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
 import type { WorkspaceAddress } from "./domain/journey";
+import { migrationOffersImportReview } from "./domain/migration";
 import type { Transport } from "./transport";
+import { LinkButton } from "./ui";
 import {
   describeRoleAttention, roleAttentionKind, type RoleAttentionMap,
 } from "./domain/roles";
@@ -109,6 +111,9 @@ export function WorkspaceAdoptionCards({
   const startingCheck = repairStartingBaseline(activeRepair);
   const repairShowsCurrentOutput = startingCheck !== undefined &&
     startingCheck.op_id === workspaceAdoption?.baseline?.op_id;
+  const previous = workspaceAdoption?.previous_baseline;
+  const showEarlierOutput = !options?.inFeatureBrief && previous !== undefined &&
+    previous.op_id !== startingCheck?.op_id;
   const discardedNotice = discardedRepairNotice(testRepair);
   const underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== undefined;
   const migrationCheckAction = migration === undefined ? undefined : serviceCheckStep(workspaceAdoption, migration);
@@ -117,12 +122,11 @@ export function WorkspaceAdoptionCards({
     !(activeRepair !== undefined && activeRepair.reason.type !== "failed_baseline" &&
       workspaceAdoption.next_action === "prepare_dependency_update");
   const migrationCheck = migrationCheckAction !== undefined ? workspaceAdoption : undefined;
-  const migrationReviewInBrief = migration?.state === "unowned_files" &&
-    workspaceAdoption?.next_action === "review_service_imports";
   const showMigrationPanel = migration !== undefined &&
     !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== undefined ||
-      migrationReviewInBrief || (migration.state === "ready" && migration.migration_commit === undefined)));
-  if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel && discardedNotice === undefined) return null;
+      migrationOffersImportReview(migration) || (migration.state === "ready" && migration.migration_commit === undefined)));
+  if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel &&
+      discardedNotice === undefined && !showEarlierOutput) return null;
   const repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal);
   const evidence = adoption.state.evidence;
   const selectedFindingFile = evidence?.kind === "repository_file" ? evidence.read.selected : undefined;
@@ -190,7 +194,7 @@ export function WorkspaceAdoptionCards({
           pending={adoption.state.cleanup.pending}
           error={adoption.state.cleanup.error}
           confirmedKey={adoption.state.confirmedCleanupKey}
-          baselineFailed={workspaceAdoption?.next_action === "fix_tests"}
+          failedBaselineCommit={workspaceAdoption?.next_action === "fix_tests" ? workspaceAdoption.baseline?.commit : undefined}
           serviceCheck={migrationCheck === undefined || migrationCheckAction === undefined
             ? undefined
             : {
@@ -233,6 +237,7 @@ export function WorkspaceAdoptionCards({
           startingRepair={adoption.state.repair.pending === "start"}
           repairError={adoption.state.repair.error}
           primaryBaselineAction={primaryBaselineAction}
+          showBoundaryReviewBadge={migration === undefined}
           hideServiceNotice={options?.hideServiceNotice}
           strategyChoiceShown={options?.strategyChoiceShown}
           requestSaved={options?.requestSaved}
@@ -242,6 +247,7 @@ export function WorkspaceAdoptionCards({
           placement={options?.placement}
           inFeatureBrief={options?.inFeatureBrief}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
+          onRerunBaseline={(opID) => void adoption.rerunBaseline(opID)}
           onStartRepair={(commit) => void adoption.startTestRepair(commit)}
           onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
           onOpenBaselineOutput={repairShowsCurrentOutput ? undefined : adoption.openBaselineOutput}
@@ -258,6 +264,12 @@ export function WorkspaceAdoptionCards({
             />
           )}
         />
+      ) : null}
+      {showEarlierOutput ? (
+        <LinkButton variant="text" disabled={disabled} aria-pressed={adoption.isOutputOpen(previous.op_id)}
+          onClick={() => adoption.openBaselineOutput(previous.op_id, "Earlier test output")}>
+          View earlier test output
+        </LinkButton>
       ) : null}
     </>
   );
@@ -290,6 +302,7 @@ export interface WorkspaceBriefStageProps {
     commit: string,
     service: AdoptionService | undefined,
     strategy: AdoptionStrategy | undefined,
+    importCheckOpID?: string,
   ) => void;
   onSendBrief: (changeID: string) => void;
   onCorrect: (subject: string) => void;
@@ -319,9 +332,17 @@ export function WorkspaceBriefStage({
   const migrationRestart = migrationForBrief?.state === "restart";
   const currentCommit = postMigrationReady ? migrationForBrief.feature_commit : workspaceAdoption?.repository.commit;
   const serviceStep = serviceCheckStep(workspaceAdoption, migrationForBrief);
-  // Retrying the check cannot change an already accepted service or start a second migration.
-  const savedScope = serviceStep !== undefined &&
-    (brief.delivery?.commit === currentCommit || migrationForBrief !== undefined) ? brief.delivery : undefined;
+  const canStartSaved = brief.action === "start" && currentCommit !== undefined;
+  const offersImportReview = migrationForBrief === undefined
+    ? workspaceAdoption?.next_action === "review_service_imports"
+    : migrationOffersImportReview(migrationForBrief);
+  const review = canStartSaved && offersImportReview ? currentServiceImports(workspaceAdoption) : undefined;
+  // A rerun on the accepted commit keeps the saved service, including when the
+  // owner retries a review decision after losing the response.
+  const sameCommitMigrationReview = migrationForBrief?.state === "review_service_imports" &&
+    review !== undefined && brief.delivery?.commit === review.baseline.commit;
+  const savedScope = sameCommitMigrationReview || (serviceStep !== undefined &&
+    (brief.delivery?.commit === currentCommit || migrationForBrief !== undefined)) ? brief.delivery : undefined;
   const strategyRepository = savedScope === undefined && !postMigrationReady && !migrationRestart && brief.action === "start" &&
     needsAdoptionStrategy(workspaceAdoption) ? workspaceAdoption?.repository : undefined;
   const chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy;
@@ -333,9 +354,6 @@ export function WorkspaceBriefStage({
   const resolvedSavedService = showSavedService && workspaceAdoption !== undefined
     ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService)
     : savedScope?.service;
-  const canStartSaved = brief.action === "start" && currentCommit !== undefined;
-  const review = canStartSaved && !postMigrationReady && !migrationRestart && workspaceAdoption?.next_action === "review_service_imports"
-    ? currentServiceImports(workspaceAdoption) : undefined;
   const staleSavedBrief = !postMigrationReady && brief.delivery !== undefined && currentCommit !== undefined &&
     brief.delivery.commit !== currentCommit;
   const originalProof = testRepair?.candidate?.original_test_proof;
@@ -394,7 +412,9 @@ export function WorkspaceBriefStage({
           openFile={adoption.openImportPath(review.baseline.op_id)}
           onOpenFile={adoption.openImportFile} onCloseFile={adoption.closeEvidence}
           onOpenOutput={adoption.openOutput}
-          onChoose={(strategy) => onStartSavedBrief(changeID, review.baseline.commit, resolvedSavedService, strategy)} />
+          onChoose={(strategy) => onStartSavedBrief(
+            changeID, review.baseline.commit, resolvedSavedService, strategy, review.baseline.op_id,
+          )} />
       )}
       savedStrategySelector={strategyRepository === undefined ? undefined : (
         <StrategyChoiceSection
@@ -434,7 +454,7 @@ export function WorkspaceBriefStage({
       activeNote={activeNote}
       sendingNote={sendingNote}
       onSend={() => onSendBrief(changeID)}
-      onStartSaved={canStartSaved && review === undefined
+      onStartSaved={canStartSaved && !offersImportReview
         ? () => onStartSavedBrief(changeID, currentCommit, resolvedSavedService, resolvedSavedStrategy)
         : undefined}
       onCorrect={onCorrect}

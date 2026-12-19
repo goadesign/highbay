@@ -349,7 +349,14 @@ number. Records without a verified volume UUID require the original device
 number and inode. The server still checks the live directory before starting
 work or applying a repair. A plain Go request waits for a passing baseline on
 its selected commit. Its saved scope can use a fresh baseline after the owner
-replaces the checkout. When the owner discards a repair or cleanup, Highbay
+replaces the checkout. When the owner reruns a failed baseline, the control
+plane checks the displayed operation ID against the current module and commit
+before saving a new operation. It retains a reference to the previous failure.
+That operation's directory still owns its output and source evidence. A
+passing rerun binds any import choice to the new operation. Queued requests use
+the same delivery rule as the first run.
+
+When the owner discards a repair or cleanup, Highbay
 stops its worker and removes its verified linked worktree and private branch.
 If the workspace identity changed and the isolated folder no longer has a
 verified Git link, Highbay ends the attempt, leaves Git refs alone, and reports

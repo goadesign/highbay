@@ -406,6 +406,13 @@ type RunBaselineCheckRequestBody struct {
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 }
 
+// RerunBaselineCheckRequestBody is the type of the "highbay" service
+// "rerun_baseline_check" endpoint HTTP request body.
+type RerunBaselineCheckRequestBody struct {
+	// Operation ID of the current failed baseline displayed in Discover.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+}
+
 // SubmitBriefRequestBody is the type of the "highbay" service "submit_brief"
 // endpoint HTTP request body.
 type SubmitBriefRequestBody struct {
@@ -438,6 +445,9 @@ type StartRepositoryBriefRequestBody struct {
 	// Executable, model, and effort for the Skeptic's next launch. Omit to keep
 	// the project's current choice.
 	SkepticChoice *RoleAgentModelRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
+	// Passing baseline shown in the service import review. Required for a choice
+	// after rerunning a failed baseline.
+	ImportCheckOpID *string `form:"import_check_op_id,omitempty" json:"import_check_op_id,omitempty" xml:"import_check_op_id,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -452,6 +462,9 @@ type StartRepositoryBriefRequestBody struct {
 // StartSavedRepositoryBriefRequestBody is the type of the "highbay" service
 // "start_saved_repository_brief" endpoint HTTP request body.
 type StartSavedRepositoryBriefRequestBody struct {
+	// Passing baseline shown in the service import review. Required for a choice
+	// after rerunning a failed baseline.
+	ImportCheckOpID *string `form:"import_check_op_id,omitempty" json:"import_check_op_id,omitempty" xml:"import_check_op_id,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -2009,6 +2022,21 @@ type RunBaselineCheckResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// RerunBaselineCheckResponseBody is the type of the "highbay" service
+// "rerun_baseline_check" endpoint HTTP response body.
+type RerunBaselineCheckResponseBody struct {
+	// Server-issued operation ID. Use it to open the check's recorded output.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// Exact commit of the files used by the test runner.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Import path of the selected Go module at that commit.
+	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
+	// Progress or outcome of the selected module's check.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Result or recovery instructions after the operation ends.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetBaselineTestFailuresResponseBody is the type of the "highbay" service
 // "get_baseline_test_failures" endpoint HTTP response body.
 type GetBaselineTestFailuresResponseBody struct {
@@ -2394,14 +2422,13 @@ type SkipLegacyCleanupResponseBody struct {
 	FeatureCommit *string `form:"feature_commit,omitempty" json:"feature_commit,omitempty" xml:"feature_commit,omitempty"`
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
-	// Outstanding migration work before the saved feature can start.
-	// original_folder_required means the project folder no longer matches the
-	// folder recorded for the migration. Restore that folder and reopen the
-	// project before continuing. unowned_files: the passing baseline of the
-	// current checkout found Go files in service folders that no service in the
-	// design owns, so a migration cannot start until each file belongs to a
-	// service; the workspace's service_imports review names them and still allows
-	// leaving existing exceptions as is.
+	// Outstanding migration work before the saved feature can start. restart keeps
+	// the existing migration choice on the current passing commit.
+	// review_service_imports asks the owner to choose against the current passing
+	// rerun before continuing. original_folder_required asks the owner to restore
+	// the migration's original folder and reopen the project. unowned_files
+	// reports files that migration cannot assign to a service. The workspace
+	// review names them and still allows leaving the existing imports as is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -7580,6 +7607,99 @@ type RunBaselineCheckUnavailableResponseBody struct {
 // RunBaselineCheckForbiddenResponseBody is the type of the "highbay" service
 // "run_baseline_check" endpoint HTTP response body for the "forbidden" error.
 type RunBaselineCheckForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RerunBaselineCheckConflictResponseBody is the type of the "highbay" service
+// "rerun_baseline_check" endpoint HTTP response body for the "conflict" error.
+type RerunBaselineCheckConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RerunBaselineCheckUnprocessableResponseBody is the type of the "highbay"
+// service "rerun_baseline_check" endpoint HTTP response body for the
+// "unprocessable" error.
+type RerunBaselineCheckUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RerunBaselineCheckNotImplementedResponseBody is the type of the "highbay"
+// service "rerun_baseline_check" endpoint HTTP response body for the
+// "not_implemented" error.
+type RerunBaselineCheckNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RerunBaselineCheckUnavailableResponseBody is the type of the "highbay"
+// service "rerun_baseline_check" endpoint HTTP response body for the
+// "unavailable" error.
+type RerunBaselineCheckUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RerunBaselineCheckForbiddenResponseBody is the type of the "highbay" service
+// "rerun_baseline_check" endpoint HTTP response body for the "forbidden" error.
+type RerunBaselineCheckForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -15653,6 +15773,9 @@ type WorkspaceAdoptionResponseBody struct {
 	Repository *RepositoryInspectionResponseBody `form:"repository,omitempty" json:"repository,omitempty" xml:"repository,omitempty"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
+	// Earlier failed baseline on the same commit when the owner starts a fresh
+	// check. Its operation ID still opens the original logs and test source.
+	PreviousBaseline *BaselineCheckResponseBody `form:"previous_baseline,omitempty" json:"previous_baseline,omitempty" xml:"previous_baseline,omitempty"`
 	// Why committing or resolving the design dependencies stopped before Go could
 	// select them. Present when the owner can retry the check.
 	DependencyCheckFailure *string `form:"dependency_check_failure,omitempty" json:"dependency_check_failure,omitempty" xml:"dependency_check_failure,omitempty"`
@@ -15951,14 +16074,13 @@ type RepositoryMigrationResponseBody struct {
 	FeatureCommit *string `form:"feature_commit,omitempty" json:"feature_commit,omitempty" xml:"feature_commit,omitempty"`
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
-	// Outstanding migration work before the saved feature can start.
-	// original_folder_required means the project folder no longer matches the
-	// folder recorded for the migration. Restore that folder and reopen the
-	// project before continuing. unowned_files: the passing baseline of the
-	// current checkout found Go files in service folders that no service in the
-	// design owns, so a migration cannot start until each file belongs to a
-	// service; the workspace's service_imports review names them and still allows
-	// leaving existing exceptions as is.
+	// Outstanding migration work before the saved feature can start. restart keeps
+	// the existing migration choice on the current passing commit.
+	// review_service_imports asks the owner to choose against the current passing
+	// rerun before continuing. original_folder_required asks the owner to restore
+	// the migration's original folder and reopen the project. unowned_files
+	// reports files that migration cannot assign to a service. The workspace
+	// review names them and still allows leaving the existing imports as is.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
@@ -35076,6 +35198,15 @@ func NewRunBaselineCheckRequestBody(p *highbay.RunBaselineCheckPayload) *RunBase
 	return body
 }
 
+// NewRerunBaselineCheckRequestBody builds the HTTP request body from the
+// payload of the "rerun_baseline_check" endpoint of the "highbay" service.
+func NewRerunBaselineCheckRequestBody(p *highbay.RerunBaselineCheckPayload) *RerunBaselineCheckRequestBody {
+	body := &RerunBaselineCheckRequestBody{
+		OpID: p.OpID,
+	}
+	return body
+}
+
 // NewSubmitBriefRequestBody builds the HTTP request body from the payload of
 // the "submit_brief" endpoint of the "highbay" service.
 func NewSubmitBriefRequestBody(p *highbay.SubmitBriefPayload) *SubmitBriefRequestBody {
@@ -35108,9 +35239,10 @@ func NewSubmitBriefRequestBody(p *highbay.SubmitBriefPayload) *SubmitBriefReques
 // payload of the "start_repository_brief" endpoint of the "highbay" service.
 func NewStartRepositoryBriefRequestBody(p *highbay.StartRepositoryBriefPayload) *StartRepositoryBriefRequestBody {
 	body := &StartRepositoryBriefRequestBody{
-		SubmissionKey: p.SubmissionKey,
-		Brief:         p.Brief,
-		Commit:        string(p.Commit),
+		SubmissionKey:   p.SubmissionKey,
+		Brief:           p.Brief,
+		ImportCheckOpID: p.ImportCheckOpID,
+		Commit:          string(p.Commit),
 	}
 	if p.Strategy != nil {
 		strategy := string(*p.Strategy)
@@ -35166,7 +35298,8 @@ func NewStartRepositoryBriefRequestBody(p *highbay.StartRepositoryBriefPayload) 
 // service.
 func NewStartSavedRepositoryBriefRequestBody(p *highbay.StartSavedRepositoryBriefPayload) *StartSavedRepositoryBriefRequestBody {
 	body := &StartSavedRepositoryBriefRequestBody{
-		Commit: string(p.Commit),
+		ImportCheckOpID: p.ImportCheckOpID,
+		Commit:          string(p.Commit),
 	}
 	if p.Strategy != nil {
 		strategy := string(*p.Strategy)
@@ -40553,6 +40686,95 @@ func NewRunBaselineCheckUnavailable(body *RunBaselineCheckUnavailableResponseBod
 // NewRunBaselineCheckForbidden builds a highbay service run_baseline_check
 // endpoint forbidden error.
 func NewRunBaselineCheckForbidden(body *RunBaselineCheckForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRerunBaselineCheckBaselineCheckAccepted builds a "highbay" service
+// "rerun_baseline_check" endpoint result from a HTTP "Accepted" response.
+func NewRerunBaselineCheckBaselineCheckAccepted(body *RerunBaselineCheckResponseBody) *highbay.BaselineCheck {
+	v := &highbay.BaselineCheck{
+		OpID:       *body.OpID,
+		Commit:     highbay.RepositoryCommit(*body.Commit),
+		ModulePath: *body.ModulePath,
+		State:      *body.State,
+		Message:    body.Message,
+	}
+
+	return v
+}
+
+// NewRerunBaselineCheckConflict builds a highbay service rerun_baseline_check
+// endpoint conflict error.
+func NewRerunBaselineCheckConflict(body *RerunBaselineCheckConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRerunBaselineCheckUnprocessable builds a highbay service
+// rerun_baseline_check endpoint unprocessable error.
+func NewRerunBaselineCheckUnprocessable(body *RerunBaselineCheckUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRerunBaselineCheckNotImplemented builds a highbay service
+// rerun_baseline_check endpoint not_implemented error.
+func NewRerunBaselineCheckNotImplemented(body *RerunBaselineCheckNotImplementedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRerunBaselineCheckUnavailable builds a highbay service
+// rerun_baseline_check endpoint unavailable error.
+func NewRerunBaselineCheckUnavailable(body *RerunBaselineCheckUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRerunBaselineCheckForbidden builds a highbay service rerun_baseline_check
+// endpoint forbidden error.
+func NewRerunBaselineCheckForbidden(body *RerunBaselineCheckForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -51348,6 +51570,32 @@ func ValidateRunBaselineCheckResponseBody(body *RunBaselineCheckResponseBody) (e
 	return
 }
 
+// ValidateRerunBaselineCheckResponseBody runs the validations defined on
+// RerunBaselineCheckResponseBody
+func ValidateRerunBaselineCheckResponseBody(body *RerunBaselineCheckResponseBody) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	return
+}
+
 // ValidateGetBaselineTestFailuresResponseBody runs the validations defined on
 // GetBaselineTestFailuresResponseBody
 func ValidateGetBaselineTestFailuresResponseBody(body *GetBaselineTestFailuresResponseBody) (err error) {
@@ -52151,8 +52399,8 @@ func ValidateSkipLegacyCleanupResponseBody(body *SkipLegacyCleanupResponseBody) 
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
 		}
 	}
 	return
@@ -61314,6 +61562,126 @@ func ValidateRunBaselineCheckUnavailableResponseBody(body *RunBaselineCheckUnava
 // ValidateRunBaselineCheckForbiddenResponseBody runs the validations defined
 // on RunBaselineCheckForbiddenResponseBody
 func ValidateRunBaselineCheckForbiddenResponseBody(body *RunBaselineCheckForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRerunBaselineCheckConflictResponseBody runs the validations defined
+// on RerunBaselineCheckConflictResponseBody
+func ValidateRerunBaselineCheckConflictResponseBody(body *RerunBaselineCheckConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRerunBaselineCheckUnprocessableResponseBody runs the validations
+// defined on RerunBaselineCheckUnprocessableResponseBody
+func ValidateRerunBaselineCheckUnprocessableResponseBody(body *RerunBaselineCheckUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRerunBaselineCheckNotImplementedResponseBody runs the validations
+// defined on RerunBaselineCheckNotImplementedResponseBody
+func ValidateRerunBaselineCheckNotImplementedResponseBody(body *RerunBaselineCheckNotImplementedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRerunBaselineCheckUnavailableResponseBody runs the validations
+// defined on RerunBaselineCheckUnavailableResponseBody
+func ValidateRerunBaselineCheckUnavailableResponseBody(body *RerunBaselineCheckUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRerunBaselineCheckForbiddenResponseBody runs the validations defined
+// on RerunBaselineCheckForbiddenResponseBody
+func ValidateRerunBaselineCheckForbiddenResponseBody(body *RerunBaselineCheckForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -79056,6 +79424,11 @@ func ValidateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.PreviousBaseline != nil {
+		if err2 := validateBaselineCheckResponseBody(body.PreviousBaseline, "body.previous_baseline"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.DependencyCheckFailure != nil {
 		if utf8.RuneCountInString(*body.DependencyCheckFailure) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.dependency_check_failure", *body.DependencyCheckFailure, utf8.RuneCountInString(*body.DependencyCheckFailure), 1, true))
@@ -79095,6 +79468,11 @@ func validateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody, 
 	}
 	if body.Baseline != nil {
 		if err2 := validateBaselineCheckResponseBody(body.Baseline, path+".baseline"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.PreviousBaseline != nil {
+		if err2 := validateBaselineCheckResponseBody(body.PreviousBaseline, path+".previous_baseline"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -80407,8 +80785,8 @@ func ValidateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
 		}
 	}
 	return
@@ -80450,8 +80828,8 @@ func validateRepositoryMigrationResponseBody(body *RepositoryMigrationResponseBo
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
+		if !(*body.State == "waiting_for_baseline" || *body.State == "waiting_for_architect" || *body.State == "retry_architect" || *body.State == "restart" || *body.State == "review_service_imports" || *body.State == "unowned_files" || *body.State == "designing" || *body.State == "cleanup" || *body.State == "checkout_changed" || *body.State == "original_folder_required" || *body.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
 		}
 	}
 	return

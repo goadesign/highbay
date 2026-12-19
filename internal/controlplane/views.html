@@ -101244,6 +101244,9 @@ return { path: "/workspace/overview", body: void 0 };
 function encodeRunBaselineCheck(request) {
 return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
 }
+function encodeRerunBaselineCheck(request) {
+return { path: "/workspace/adoption/baseline/rerun", body: JSON.stringify(request) };
+}
 function encodeGetBaselineTestFailures(request) {
 let query = new URLSearchParams();
 request.cursor !== void 0 && query.set("cursor", String(request.cursor));
@@ -101583,6 +101586,9 @@ return isServerError(value);
 function decodeRunBaselineCheckFailure(_status, value) {
 return isServerError(value);
 }
+function decodeRerunBaselineCheckFailure(_status, value) {
+return isServerError(value);
+}
 function decodeGetBaselineTestFailuresFailure(_status, value) {
 return isServerError(value);
 }
@@ -101836,6 +101842,7 @@ get_update_status: { method: "GET", success: 200, encode: encodeGetUpdateStatus,
 apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode: isApplyUpdateResult, decodeFailure: decodeApplyUpdateFailure },
 get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
 run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
+rerun_baseline_check: { method: "POST", success: 202, encode: encodeRerunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRerunBaselineCheckFailure },
 get_baseline_test_failures: { method: "GET", success: 200, encode: encodeGetBaselineTestFailures, decode: isBaselineTestFailurePage, decodeFailure: decodeGetBaselineTestFailuresFailure },
 get_baseline_test_source: { method: "GET", success: 200, encode: encodeGetBaselineTestSource, decode: isBaselineTestSource, decodeFailure: decodeGetBaselineTestSourceFailure },
 list_repository_finding_files: { method: "GET", success: 200, encode: encodeListRepositoryFindingFiles, decode: isRepositoryFindingFilePage, decodeFailure: decodeListRepositoryFindingFilesFailure },
@@ -107809,6 +107816,7 @@ enum: [
 "waiting_for_architect",
 "retry_architect",
 "restart",
+"review_service_imports",
 "unowned_files",
 "designing",
 "cleanup",
@@ -107862,6 +107870,18 @@ type: "array",
 items: {
 $ref: "#/$defs/BuildAgreement"
 }
+}
+},
+additionalProperties: !1
+},
+RerunBaselineCheckRequestBody: {
+type: "object",
+required: [
+"op_id"
+],
+properties: {
+op_id: {
+type: "string"
 }
 },
 additionalProperties: !1
@@ -109063,6 +109083,9 @@ type: "string"
 commit: {
 type: "string"
 },
+import_check_op_id: {
+type: "string"
+},
 service: {
 type: "object",
 anyOf: [
@@ -109131,6 +109154,9 @@ required: [
 ],
 properties: {
 commit: {
+type: "string"
+},
+import_check_op_id: {
 type: "string"
 },
 service: {
@@ -114518,6 +114544,9 @@ enum: [
 "send_request"
 ]
 },
+previous_baseline: {
+$ref: "#/$defs/BaselineCheck"
+},
 repository: {
 $ref: "#/$defs/RepositoryInspection"
 },
@@ -116586,18 +116615,21 @@ return cleanup !== void 0 && cleanup.state !== "merged" && cleanup.state !== "di
 function canDiscardLegacyCleanup(cleanup) {
 return cleanup.state !== "merging" && cleanup.state !== "merged" && cleanup.state !== "discarding" && cleanup.state !== "discarded";
 }
-function migrationStatusSummary(migration, baselineFailed = !1) {
-let startShort = shortCommit(migration.starting_commit) ?? migration.starting_commit, migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit);
+function migrationOffersImportReview(migration) {
+return migration?.state === "review_service_imports" || migration?.state === "unowned_files";
+}
+function migrationStatusSummary(migration, failedBaselineCommit) {
+let startShort = shortCommit(migration.starting_commit) ?? migration.starting_commit, checkedShort = shortCommit(failedBaselineCommit ?? migration.checkout_commit), migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit);
 switch (migration.state) {
 case "waiting_for_baseline":
-return baselineFailed ? {
+return failedBaselineCommit !== void 0 ? {
 badgeVariant: "warning",
 badgeLabel: "Tests failed",
-detail: "Your feature request is saved until baseline tests pass on commit ".concat(startShort, ". Fix the failing tests below to continue.")
+detail: "Baseline tests failed on commit ".concat(checkedShort, ". Fix the failing tests to continue.")
 } : {
 badgeVariant: "accent",
 badgeLabel: "Waiting for baseline",
-detail: "Your feature request is saved until baseline tests pass on commit ".concat(startShort, " before Highbay starts migrating the existing behavior to the Golden Path.")
+detail: "Your feature request stays saved until baseline tests pass."
 };
 case "waiting_for_architect":
 return {
@@ -116617,11 +116649,17 @@ badgeVariant: "warning",
 badgeLabel: "Files need a service",
 detail: "Tests passed, but some Go files are outside every service in your design, so the migration can't start. Your request stays saved. Give each file a service or delete it, then commit, or leave the existing exceptions as is."
 };
+case "review_service_imports":
+return {
+badgeVariant: "warning",
+badgeLabel: "Review boundaries",
+detail: "Baseline tests passed on commit ".concat(checkedShort, ". Review the existing imports to continue.")
+};
 case "restart":
 return {
 badgeVariant: "accent",
 badgeLabel: "Ready to restart",
-detail: "Baseline tests passed on the current checkout after commit ".concat(startShort, ". Restart migration on the passing commit to keep your feature queued while migrating first.")
+detail: "Baseline tests passed on commit ".concat(checkedShort, ". Restart migration on this commit.")
 };
 case "designing":
 return {
@@ -116786,6 +116824,8 @@ case "retry_architect":
 return "Could not confirm migration delivery to the Architect";
 case "restart":
 return "Restart migration on the passing commit";
+case "review_service_imports":
+return "Review existing service boundaries";
 case "unowned_files":
 return "Give every Go file a service before migrating";
 case "designing":
@@ -116813,6 +116853,8 @@ case "waiting_for_architect":
 return "Starting migration";
 case "restart":
 return "Restart migration";
+case "review_service_imports":
+return "Review existing service boundaries";
 case "unowned_files":
 return "Files need a service";
 case "designing":
@@ -116838,6 +116880,9 @@ function baselineEvidenceForOperation(opID, adoption, repair) {
 let current = adoption?.baseline;
 if (current?.op_id === opID)
 return { commit: current.commit, earlier: current.commit !== adoption?.repository.commit };
+let previous = adoption?.previous_baseline;
+if (previous?.op_id === opID)
+return { commit: previous.commit, earlier: !0 };
 let start = repair?.reason;
 if (start?.type === "failed_baseline" && start.value.op_id === opID)
 return { commit: start.value.commit, earlier: !0 };
@@ -117545,6 +117590,14 @@ return runAction(
 () => "Baseline check started."
 );
 }
+function rerunBaseline(opID) {
+return runAction(
+"baseline",
+"start",
+() => host.request("rerun_baseline_check", { op_id: opID }),
+() => "Baseline check started."
+);
+}
 async function readOutputPage(opID, cursor, append) {
 let current = shownOutput();
 if (!host.canAct() || current?.opID !== opID) return;
@@ -117886,6 +117939,7 @@ showRepairComparison,
 openCleanupSource,
 followAddress,
 runBaseline,
+rerunBaseline,
 openOutput,
 openBaselineOutput,
 loadBaselineFailures,
@@ -119418,6 +119472,7 @@ canStartRepair = !1,
 startingRepair = !1,
 repairError = null,
 primaryBaselineAction = !1,
+showBoundaryReviewBadge = !0,
 hideServiceNotice = !1,
 strategyChoiceShown = !1,
 requestSaved = !1,
@@ -119427,6 +119482,7 @@ outputOpen = !1,
 placement = "above",
 inFeatureBrief = !1,
 onRunBaseline,
+onRerunBaseline,
 onStartRepair,
 onOpenOutput,
 onOpenBaselineOutput,
@@ -119461,7 +119517,7 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), findings = repository.findings.filter(({ code }) => !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry baseline check" : summary?.stale ? "Check commit ".concat(commitShort) : "Check baseline tests", openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test output" : baselineOnlyOutput ? "View baseline test output" : "View check output", failedCheck = next === "fix_tests", recovery = failedCheck && canStartRepair, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = recovery ? "Existing tests" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output", sameCheckedCommit = failedCheck && check2?.read === !0 && check2.from.baseline?.op_id === baseline?.op_id && check2.from.repository.commit === currentCommit, quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry baseline check" : summary?.stale ? "Check commit ".concat(commitShort) : "Check baseline tests", openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test output" : baselineOnlyOutput ? "View baseline test output" : "View check output", failedCheck = next === "fix_tests", rerunnable = failedCheck ? baseline : void 0, recovery = failedCheck && canStartRepair, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = recovery ? "Existing tests" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output", sameCheckedCommit = failedCheck && check2?.read === !0 && check2.from.baseline?.op_id === baseline?.op_id && check2.from.repository.commit === currentCommit, quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
 "ul",
 {
 className: "adoption-findings",
@@ -119508,7 +119564,7 @@ commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("
 repository.dirty ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("span", { children: "Uncommitted changes" }) : null
 ] })
 ] }),
-showBaseline && next !== "review_service_imports" && !servicePending || requestSaved && headBadge.label === "Ready" ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Badge, { variant: headBadge.variant, children: headBadge.label })
+showBaseline && !showReview && !servicePending || requestSaved && headBadge.label === "Ready" ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Badge, { variant: headBadge.variant, children: headBadge.label })
 ] }),
 compactRecovery ? null : repositoryFindings,
 showHomeServiceFailure ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-baseline", "aria-label": retryDependencies ? "Design dependency check" : "Service boundary check", children: [
@@ -119562,14 +119618,14 @@ summary.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)
 ] }),
 baselineError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "workspace-error", role: "alert", children: baselineError }),
 canStartRepair && repairError !== null ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "workspace-error", role: "alert", children: repairError }) : null,
-canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { id: baselineNoticeID, className: "adoption-baseline-copy", children: "Repository tests run with your file and network access." }) : null,
+canRunBaseline || rerunnable !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { id: baselineNoticeID, className: "adoption-baseline-copy", children: "Repository tests run with your file and network access." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-actions", children: [
 recovery ? openOutput : null,
 canStartRepair && currentCommit !== void 0 && onStartRepair !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
 Button,
 {
 variant: recovery && canViewOutput ? "secondary" : "primary",
-disabled: disabled || startingRepair,
+disabled: disabled || startingRepair || startingBaseline,
 onClick: () => onStartRepair(currentCommit),
 children: startingRepair ? "Starting repair\u2026" : "Have Highbay fix tests"
 }
@@ -119585,6 +119641,16 @@ children: baselineButtonLabel
 }
 ) : null,
 recovery ? null : openOutput,
+rerunnable === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
+Button,
+{
+variant: "secondary",
+disabled: disabled || startingBaseline || startingRepair,
+"aria-describedby": baselineNoticeID,
+onClick: () => onRerunBaseline(rerunnable.op_id),
+children: startingBaseline ? "Starting check\u2026" : "Rerun baseline tests"
+}
+),
 next === "fix_tests" || next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
 Button,
 {
@@ -120058,7 +120124,13 @@ let payload = {
 ...submission,
 architect_choice: launch.overrides.guide,
 skeptic_choice: launch.overrides.skeptic
-}, repoCommit = adoption?.repository.commit, useAdoptionStart = canStartRepositoryBrief(adoption) && repoCommit !== void 0, service = useAdoptionStart && adoption !== void 0 && needsServiceChoice(adoption) ? resolveServiceSelection(adoption.repository.main_packages, state.draft.service) : void 0, strategy = decision ?? (useAdoptionStart && needsAdoptionStrategy(adoption) ? resolveStrategySelection(state.draft.strategy) : void 0), attempt = markAttempted(!0), result = useAdoptionStart ? await host.request("start_repository_brief", { ...payload, commit: repoCommit, service, strategy }) : await host.request("submit_brief", payload);
+}, repoCommit = adoption?.repository.commit, useAdoptionStart = canStartRepositoryBrief(adoption) && repoCommit !== void 0, service = useAdoptionStart && adoption !== void 0 && needsServiceChoice(adoption) ? resolveServiceSelection(adoption.repository.main_packages, state.draft.service) : void 0, strategy = decision?.strategy ?? (useAdoptionStart && needsAdoptionStrategy(adoption) ? resolveStrategySelection(state.draft.strategy) : void 0), attempt = markAttempted(!0), result = useAdoptionStart ? await host.request("start_repository_brief", {
+...payload,
+commit: repoCommit,
+service,
+strategy,
+import_check_op_id: decision?.importCheckOpID
+}) : await host.request("submit_brief", payload);
 if (state.draft !== attempt) return;
 result.ok ? acceptBrief(result.result) : (state.draftMessage = result.message, (result.status === 400 || result.status === 409 || result.status === 422) && markAttempted(!1), result.status === 409 && host.refresh());
 } catch {
@@ -120068,14 +120140,15 @@ action = null, host.render();
 }
 }
 }
-async function startSavedBrief(changeID, commit, service, strategy) {
+async function startSavedBrief(changeID, commit, service, strategy, importCheckOpID) {
 if (state.startingSaved || !host.canAct()) return;
 state.startingSaved = !0, state.startSavedMessage = null, host.render();
 let result = await host.request("start_saved_repository_brief", {
 change_id: changeID,
 commit,
 service,
-strategy
+strategy,
+import_check_op_id: importCheckOpID
 });
 if (state.startingSaved = !1, !result.ok) {
 state.startSavedMessage = result.message, host.render(), result.status === 409 && host.refresh();
@@ -120116,7 +120189,7 @@ onOpenOutput: host.adoption.openOutput,
 openFile: host.adoption.openImportPath(review.baseline.op_id),
 onOpenFile: host.adoption.openImportFile,
 onCloseFile: host.adoption.closeEvidence,
-onChoose: (strategy) => void submitDraft(adoption, strategy)
+onChoose: (strategy) => void submitDraft(adoption, { strategy, importCheckOpID: review.baseline.op_id })
 }
 ),
 strategySelector: strategyRepository === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(
@@ -122180,7 +122253,7 @@ disabled,
 pending,
 error: error62,
 confirmedKey,
-baselineFailed = !1,
+failedBaselineCommit,
 serviceCheck,
 inFeatureBrief = !1,
 placement = "above",
@@ -122198,12 +122271,12 @@ onRetryArchitect,
 onNavigate,
 onRefresh
 }) {
-let headingID2 = (0, import_react39.useId)(), confirmID = (0, import_react39.useId)(), serviceNoticeID = (0, import_react39.useId)(), cleanup = migration.cleanup, activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : void 0, restoreOriginalFolder = migration.state === "original_folder_required", showCheckoutMoved = migration.state === "checkout_changed", retainedCleanup = activeCleanup ?? ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== void 0 ? cleanup : void 0), status = activeCleanup !== void 0 && migration.state === "cleanup" ? cleanupStatusSummary(activeCleanup, migration.target_branch) : migrationStatusSummary(migration, baselineFailed), startShort = shortCommit(migration.starting_commit), migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit), candidate = retainedCleanup?.candidate, candidateShort = shortCommit(candidate?.commit), busy = disabled || pending !== null, canApproveCleanup = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "available" && candidate !== void 0, showUnavailableApproval = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "unavailable", showCleanupResume = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.worker_action !== "none", showCleanupDiscard = activeCleanup !== void 0 && canDiscardLegacyCleanup(activeCleanup), canOpenCleanupDiff = retainedCleanup?.diff_available === !0, showCleanupChoice = migration.state === "cleanup" && activeCleanup === void 0, retiredCount = candidate?.retired_files.length ?? 0, partitionedRetired = candidate === void 0 ? null : partitionRetiredFiles(candidate.retired_files), openRetiredSource = (path) => {
+let headingID2 = (0, import_react39.useId)(), confirmID = (0, import_react39.useId)(), serviceNoticeID = (0, import_react39.useId)(), cleanup = migration.cleanup, activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : void 0, restoreOriginalFolder = migration.state === "original_folder_required", showCheckoutMoved = migration.state === "checkout_changed", retainedCleanup = activeCleanup ?? ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== void 0 ? cleanup : void 0), status = activeCleanup !== void 0 && migration.state === "cleanup" ? cleanupStatusSummary(activeCleanup, migration.target_branch) : migrationStatusSummary(migration, failedBaselineCommit), startShort = shortCommit(migration.starting_commit), migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit), candidate = retainedCleanup?.candidate, candidateShort = shortCommit(candidate?.commit), busy = disabled || pending !== null, canApproveCleanup = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "available" && candidate !== void 0, showUnavailableApproval = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "unavailable", showCleanupResume = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.worker_action !== "none", showCleanupDiscard = activeCleanup !== void 0 && canDiscardLegacyCleanup(activeCleanup), canOpenCleanupDiff = retainedCleanup?.diff_available === !0, showCleanupChoice = migration.state === "cleanup" && activeCleanup === void 0, retiredCount = candidate?.retired_files.length ?? 0, partitionedRetired = candidate === void 0 ? null : partitionRetiredFiles(candidate.retired_files), openRetiredSource = (path) => {
 retainedCleanup === void 0 || candidate === void 0 || onOpenCleanupSource(
 { cleanup_id: retainedCleanup.cleanup_id, candidate_commit: candidate.commit, path },
 retainedCleanup.base_commit
 );
-}, confirmKey = activeCleanup === void 0 ? null : cleanupConfirmationKey(activeCleanup), needsConfirmation = candidate !== void 0 && requiresDeliberateCleanupConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, showTopResume = !canApproveCleanup && showCleanupResume, showTopDiscard = !canApproveCleanup && showCleanupDiscard, showMigrationLink = migration.migration_change_id !== void 0 && (migration.state === "designing" || migration.state === "waiting_for_architect"), showFeatureLink = !inFeatureBrief && (migration.state === "ready" || migration.state === "restart" || migration.state === "unowned_files" || serviceCheck !== void 0), checkingDesign = serviceCheck?.action === "checking_service_imports" || serviceCheck?.action === "checking_design_dependencies", showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== void 0 && !checkingDesign, showRetryButton = !inFeatureBrief && migration.state === "retry_architect" && onRetryArchitect !== void 0, showTopActions = showCleanupChoice || showTopResume || canOpenCleanupDiff || showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showRetryButton, storySummary = candidate === void 0 ? null : cleanupStoryCheckSummary(candidate), storyRunID = candidate?.story_run_id;
+}, confirmKey = activeCleanup === void 0 ? null : cleanupConfirmationKey(activeCleanup), needsConfirmation = candidate !== void 0 && requiresDeliberateCleanupConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, showTopResume = !canApproveCleanup && showCleanupResume, showTopDiscard = !canApproveCleanup && showCleanupDiscard, showMigrationLink = migration.migration_change_id !== void 0 && (migration.state === "designing" || migration.state === "waiting_for_architect"), showFeatureLink = !inFeatureBrief && (migration.state === "ready" || migration.state === "restart" || migrationOffersImportReview(migration) || serviceCheck !== void 0), checkingDesign = serviceCheck?.action === "checking_service_imports" || serviceCheck?.action === "checking_design_dependencies", showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== void 0 && !checkingDesign, showRetryButton = !inFeatureBrief && migration.state === "retry_architect" && onRetryArchitect !== void 0, showTopActions = showCleanupChoice || showTopResume || canOpenCleanupDiff || showTopDiscard || showMigrationLink || showFeatureLink || showServiceAction || showRetryButton, storySummary = candidate === void 0 ? null : cleanupStoryCheckSummary(candidate), storyRunID = candidate?.story_run_id;
 return /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(
 "section",
 {
@@ -127138,10 +127211,10 @@ onCancelNote,
 onSendNote,
 onRefresh
 }) {
-let direction = brief.outcomes?.direction, read = brief.architect_read_at !== void 0 || direction !== void 0, hasDesign = designAddress !== void 0, requestLeads = direction === void 0 && !hasDesign, blockedByTests = !hasDesign && adoption?.next_action === "fix_tests", repositoryHeading = hasDesign ? void 0 : repositorySetupHeading(adoption?.next_action), activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, landedMigrationReady = postMigrationReady && migration.migration_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", migrationCheckoutChanged = heldByMigration && (migration.state === "checkout_changed" || migration.state === "original_folder_required"), heldImportReview = heldByMigration && migration.state === "unowned_files" && importReview !== void 0, adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, noticeID = (0, import_react56.useId)(), notice = postMigrationReady ? void 0 : designStartNotice(adoption, {
+let direction = brief.outcomes?.direction, read = brief.architect_read_at !== void 0 || direction !== void 0, hasDesign = designAddress !== void 0, requestLeads = direction === void 0 && !hasDesign, blockedByTests = !hasDesign && adoption?.next_action === "fix_tests", repositoryHeading = hasDesign ? void 0 : repositorySetupHeading(adoption?.next_action), activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, landedMigrationReady = postMigrationReady && migration.migration_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", migrationCheckoutChanged = heldByMigration && (migration.state === "checkout_changed" || migration.state === "original_folder_required"), heldImportReview = heldByMigration && importReview !== void 0, adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, noticeID = (0, import_react56.useId)(), notice = postMigrationReady ? void 0 : designStartNotice(adoption, {
 migration: check2 === void 0 && (!postMigrationReady && heldByMigration || startSavedLabel === "Start migration"),
 commit: staleDelivery ? currentCommitShort : void 0
-}), waitingOnAdoption = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !read && (delivery === void 0 || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), showManualRetry = !architectStopped && brief.action === "retry" && (waitingOnAdoption || !running), underway = !hasDesign && waitingOnAdoption ? baselineRepairUnderway(testRepair, adoption) : void 0, settledRepair = !hasDesign && waitingOnAdoption ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : void 0, setupHeading = underway !== void 0 ? "Highbay is fixing the failing tests" : check2 !== void 0 ? adoptionReadinessBadge(check2).label : heldByMigration && (activeRepair === void 0 || migration.state !== "waiting_for_baseline") ? migrationHeadingForBrief(migration, brief.action, blockedByTests) : activeRepair !== void 0 ? repairHeadingForBrief(activeRepair) : canStartSaved ? void 0 : repositoryHeading, repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : void 0, repairLeads = setupHeading === void 0 && requestLeads && !read && repairResult !== void 0, earlierStartingCheck = hasDesign ? void 0 : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline), showRepairHistory = !repairLeads && settledRepair !== void 0, showEarlierRepair = showRepairHistory || earlierStartingCheck !== void 0, original = /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
+}), waitingOnAdoption = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !read && (delivery === void 0 || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), showManualRetry = !architectStopped && brief.action === "retry" && (waitingOnAdoption || !running), underway = !hasDesign && waitingOnAdoption ? baselineRepairUnderway(testRepair, adoption) : void 0, settledRepair = !hasDesign && waitingOnAdoption ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : void 0, setupHeading = underway !== void 0 ? "Highbay is fixing the failing tests" : check2 !== void 0 ? adoptionReadinessBadge(check2).label : heldByMigration && (activeRepair === void 0 || migration.state !== "waiting_for_baseline") ? migrationHeadingForBrief(migration, brief.action, blockedByTests) : activeRepair !== void 0 ? repairHeadingForBrief(activeRepair) : canStartSaved ? void 0 : repositoryHeading, repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : void 0, repairLeads = setupHeading === void 0 && requestLeads && !read && repairResult !== void 0, earlierStartingCheck = hasDesign ? void 0 : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline), previousBaseline = hasDesign ? void 0 : adoption?.previous_baseline, showEarlierBaseline = previousBaseline !== void 0 && previousBaseline.op_id !== earlierStartingCheck?.op_id && previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id, showRepairHistory = !repairLeads && settledRepair !== void 0, showEarlierRepair = showRepairHistory || earlierStartingCheck !== void 0, original = /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
 OriginalBrief,
 {
 brief,
@@ -127246,6 +127319,15 @@ landedMigrationReady && migration.migration_change_id !== void 0 && onNavigate !
 startSavedMessage !== null ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { className: "workspace-error", role: "alert", children: startSavedMessage }) : null
 ] }) : null,
 waitingOnAdoption && canStartSaved ? adoptionPanel : null,
+showEarlierBaseline ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
+LinkButton,
+{
+variant: "text",
+disabled,
+onClick: () => onOpenStartingOutput(previousBaseline.op_id, "Earlier test output"),
+children: "View earlier test output"
+}
+) : null,
 offline || waitingOnAdoption && direction === void 0 || hasDesign ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(Stage, { current: direction === void 0 ? "Outcomes" : "Flows" }),
 hasDesign && onNavigate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(WorkspaceLink, { variant: "accent", address: designAddress, onNavigate, children: [
 "Open design ",
@@ -130238,8 +130320,8 @@ onOpenTerminal,
 onNavigate,
 onRefresh
 }) {
-let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === workspaceAdoption?.baseline?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(workspaceAdoption, migration), showAdoptionPanel = !underway && workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(workspaceAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && workspaceAdoption.next_action === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? workspaceAdoption : void 0, migrationReviewInBrief = migration?.state === "unowned_files" && workspaceAdoption?.next_action === "review_service_imports", showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationReviewInBrief || migration.state === "ready" && migration.migration_commit === void 0));
-if (!showAdoptionPanel && activeRepair === void 0 && !showMigrationPanel && discardedNotice === void 0) return null;
+let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, startingCheck = repairStartingBaseline(activeRepair), repairShowsCurrentOutput = startingCheck !== void 0 && startingCheck.op_id === workspaceAdoption?.baseline?.op_id, previous = workspaceAdoption?.previous_baseline, showEarlierOutput = !options?.inFeatureBrief && previous !== void 0 && previous.op_id !== startingCheck?.op_id, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(workspaceAdoption, migration), showAdoptionPanel = !underway && workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(workspaceAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && workspaceAdoption.next_action === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? workspaceAdoption : void 0, showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== void 0 || migrationOffersImportReview(migration) || migration.state === "ready" && migration.migration_commit === void 0));
+if (!showAdoptionPanel && activeRepair === void 0 && !showMigrationPanel && discardedNotice === void 0 && !showEarlierOutput) return null;
 let repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal), evidence = adoption.state.evidence, selectedFindingFile = evidence?.kind === "repository_file" ? evidence.read.selected : void 0, cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal), serviceCheckCommit = workspaceAdoption?.repository.commit, serviceCheckBrief = workspaceAdoption !== void 0 && hasServiceCheck(workspaceAdoption) && serviceCheckCommit !== void 0 ? designing?.find((item) => item.state !== "proposal" && item.delivery?.commit === serviceCheckCommit && (migration === void 0 || item.change_id === migration.feature_change_id)) : void 0, onRetryServiceCheck = onStartSavedBrief !== void 0 && serviceCheckCommit !== void 0 && (serviceCheckBrief !== void 0 ? serviceCheckBrief.action === "start" : migration !== void 0) ? () => {
 let id = serviceCheckBrief?.change_id ?? migration?.feature_change_id;
 id !== void 0 && onStartSavedBrief(
@@ -130287,7 +130369,7 @@ disabled,
 pending: adoption.state.cleanup.pending,
 error: adoption.state.cleanup.error,
 confirmedKey: adoption.state.confirmedCleanupKey,
-baselineFailed: workspaceAdoption?.next_action === "fix_tests",
+failedBaselineCommit: workspaceAdoption?.next_action === "fix_tests" ? workspaceAdoption.baseline?.commit : void 0,
 serviceCheck: migrationCheck === void 0 || migrationCheckAction === void 0 ? void 0 : {
 ...adoptionReadinessBadge(migrationCheck),
 action: migrationCheckAction,
@@ -130326,6 +130408,7 @@ canStartRepair: canStartTestRepair(workspaceAdoption, testRepair),
 startingRepair: adoption.state.repair.pending === "start",
 repairError: adoption.state.repair.error,
 primaryBaselineAction,
+showBoundaryReviewBadge: migration === void 0,
 hideServiceNotice: options?.hideServiceNotice,
 strategyChoiceShown: options?.strategyChoiceShown,
 requestSaved: options?.requestSaved,
@@ -130335,6 +130418,7 @@ outputOpen: workspaceAdoption.baseline !== void 0 && adoption.isOutputOpen(works
 placement: options?.placement,
 inFeatureBrief: options?.inFeatureBrief,
 onRunBaseline: (commit) => void adoption.runBaseline(commit),
+onRerunBaseline: (opID) => void adoption.rerunBaseline(opID),
 onStartRepair: (commit) => void adoption.startTestRepair(commit),
 onOpenOutput: (opID, title) => adoption.openOutput(opID, title),
 onOpenBaselineOutput: repairShowsCurrentOutput ? void 0 : adoption.openBaselineOutput,
@@ -130351,6 +130435,16 @@ onRecheck: () => void adoption.recheckRepositoryFindings()
 },
 "".concat(adoption.state.findingRecheck, ":").concat(files.selection)
 )
+}
+) : null,
+showEarlierOutput ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
+LinkButton,
+{
+variant: "text",
+disabled,
+"aria-pressed": adoption.isOutputOpen(previous.op_id),
+onClick: () => adoption.openBaselineOutput(previous.op_id, "Earlier test output"),
+children: "View earlier test output"
 }
 ) : null
 ] });
@@ -130388,7 +130482,7 @@ onNavigate,
 onRefresh,
 request
 }) {
-let changeID = brief.change_id, migrationForBrief = migration?.feature_change_id === changeID ? migration : void 0, postMigrationReady = migrationForBrief?.state === "ready" && migrationForBrief.feature_commit !== void 0, migrationRestart = migrationForBrief?.state === "restart", currentCommit = postMigrationReady ? migrationForBrief.feature_commit : workspaceAdoption?.repository.commit, serviceStep = serviceCheckStep(workspaceAdoption, migrationForBrief), savedScope = serviceStep !== void 0 && (brief.delivery?.commit === currentCommit || migrationForBrief !== void 0) ? brief.delivery : void 0, strategyRepository = savedScope === void 0 && !postMigrationReady && !migrationRestart && brief.action === "start" && needsAdoptionStrategy(workspaceAdoption) ? workspaceAdoption?.repository : void 0, chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy, resolvedSavedStrategy = strategyRepository !== void 0 ? resolveStrategySelection(chosenSavedStrategy) : migrationForBrief === void 0 ? savedScope?.strategy : void 0, showSavedService = savedScope === void 0 && !postMigrationReady && brief.action === "start" && workspaceAdoption !== void 0 && needsServiceChoice(workspaceAdoption), chosenSavedService = savedServiceChoices[changeID] ?? brief.delivery?.service, resolvedSavedService = showSavedService && workspaceAdoption !== void 0 ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService) : savedScope?.service, canStartSaved = brief.action === "start" && currentCommit !== void 0, review = canStartSaved && !postMigrationReady && !migrationRestart && workspaceAdoption?.next_action === "review_service_imports" ? currentServiceImports(workspaceAdoption) : void 0, staleSavedBrief = !postMigrationReady && brief.delivery !== void 0 && currentCommit !== void 0 && brief.delivery.commit !== currentCommit, originalProof = testRepair?.candidate?.original_test_proof, activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, adoptionPanel = !(workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption)) && activeRepair === void 0 && migrationForBrief === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
+let changeID = brief.change_id, migrationForBrief = migration?.feature_change_id === changeID ? migration : void 0, postMigrationReady = migrationForBrief?.state === "ready" && migrationForBrief.feature_commit !== void 0, migrationRestart = migrationForBrief?.state === "restart", currentCommit = postMigrationReady ? migrationForBrief.feature_commit : workspaceAdoption?.repository.commit, serviceStep = serviceCheckStep(workspaceAdoption, migrationForBrief), canStartSaved = brief.action === "start" && currentCommit !== void 0, offersImportReview = migrationForBrief === void 0 ? workspaceAdoption?.next_action === "review_service_imports" : migrationOffersImportReview(migrationForBrief), review = canStartSaved && offersImportReview ? currentServiceImports(workspaceAdoption) : void 0, savedScope = migrationForBrief?.state === "review_service_imports" && review !== void 0 && brief.delivery?.commit === review.baseline.commit || serviceStep !== void 0 && (brief.delivery?.commit === currentCommit || migrationForBrief !== void 0) ? brief.delivery : void 0, strategyRepository = savedScope === void 0 && !postMigrationReady && !migrationRestart && brief.action === "start" && needsAdoptionStrategy(workspaceAdoption) ? workspaceAdoption?.repository : void 0, chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy, resolvedSavedStrategy = strategyRepository !== void 0 ? resolveStrategySelection(chosenSavedStrategy) : migrationForBrief === void 0 ? savedScope?.strategy : void 0, showSavedService = savedScope === void 0 && !postMigrationReady && brief.action === "start" && workspaceAdoption !== void 0 && needsServiceChoice(workspaceAdoption), chosenSavedService = savedServiceChoices[changeID] ?? brief.delivery?.service, resolvedSavedService = showSavedService && workspaceAdoption !== void 0 ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService) : savedScope?.service, staleSavedBrief = !postMigrationReady && brief.delivery !== void 0 && currentCommit !== void 0 && brief.delivery.commit !== currentCommit, originalProof = testRepair?.candidate?.original_test_proof, activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, adoptionPanel = !(workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption)) && activeRepair === void 0 && migrationForBrief === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
 WorkspaceAdoptionCards,
 {
 workspaceAdoption,
@@ -130450,7 +130544,13 @@ openFile: adoption.openImportPath(review.baseline.op_id),
 onOpenFile: adoption.openImportFile,
 onCloseFile: adoption.closeEvidence,
 onOpenOutput: adoption.openOutput,
-onChoose: (strategy) => onStartSavedBrief(changeID, review.baseline.commit, resolvedSavedService, strategy)
+onChoose: (strategy) => onStartSavedBrief(
+changeID,
+review.baseline.commit,
+resolvedSavedService,
+strategy,
+review.baseline.op_id
+)
 }
 ),
 savedStrategySelector: strategyRepository === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
@@ -130484,7 +130584,7 @@ startSavedMessage: startSavedBriefMessage,
 activeNote,
 sendingNote,
 onSend: () => onSendBrief(changeID),
-onStartSaved: canStartSaved && review === void 0 ? () => onStartSavedBrief(changeID, currentCommit, resolvedSavedService, resolvedSavedStrategy) : void 0,
+onStartSaved: canStartSaved && !offersImportReview ? () => onStartSavedBrief(changeID, currentCommit, resolvedSavedService, resolvedSavedStrategy) : void 0,
 onCorrect,
 onDraftNote,
 onCancelNote,
@@ -133156,7 +133256,7 @@ savedServiceChoices: briefState.savedServiceChoices,
 savedStrategyChoices: briefState.savedStrategyChoices,
 onChangeSavedService: (changeID, service) => brief.setSavedServiceChoice(changeID, service),
 onChangeSavedStrategy: (changeID, strategy) => brief.setSavedStrategyChoice(changeID, strategy),
-onStartSavedBrief: (changeID, commit, service, strategy) => void brief.startSavedBrief(changeID, commit, service, strategy),
+onStartSavedBrief: brief.startSavedBrief,
 onSendBrief: (changeID) => void brief.sendBrief(changeID),
 composer,
 hasUnsavedRequest: brief.hasUnsavedDraft(),

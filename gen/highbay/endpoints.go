@@ -64,6 +64,7 @@ type Endpoints struct {
 	MergeChange                 goa.Endpoint
 	ApproveAndMerge             goa.Endpoint
 	RunBaselineCheck            goa.Endpoint
+	RerunBaselineCheck          goa.Endpoint
 	GetBaselineTestFailures     goa.Endpoint
 	GetBaselineTestSource       goa.Endpoint
 	ListRepositoryFindingFiles  goa.Endpoint
@@ -206,6 +207,7 @@ func NewEndpoints(s Service) *Endpoints {
 		MergeChange:                 NewMergeChangeEndpoint(s),
 		ApproveAndMerge:             NewApproveAndMergeEndpoint(s),
 		RunBaselineCheck:            NewRunBaselineCheckEndpoint(s),
+		RerunBaselineCheck:          NewRerunBaselineCheckEndpoint(s),
 		GetBaselineTestFailures:     NewGetBaselineTestFailuresEndpoint(s),
 		GetBaselineTestSource:       NewGetBaselineTestSourceEndpoint(s),
 		ListRepositoryFindingFiles:  NewListRepositoryFindingFilesEndpoint(s),
@@ -338,6 +340,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.MergeChange = m(e.MergeChange)
 	e.ApproveAndMerge = m(e.ApproveAndMerge)
 	e.RunBaselineCheck = m(e.RunBaselineCheck)
+	e.RerunBaselineCheck = m(e.RerunBaselineCheck)
 	e.GetBaselineTestFailures = m(e.GetBaselineTestFailures)
 	e.GetBaselineTestSource = m(e.GetBaselineTestSource)
 	e.ListRepositoryFindingFiles = m(e.ListRepositoryFindingFiles)
@@ -843,6 +846,15 @@ func NewRunBaselineCheckEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RunBaselineCheckPayload)
 		return s.RunBaselineCheck(ctx, p)
+	}
+}
+
+// NewRerunBaselineCheckEndpoint returns an endpoint function that calls the
+// method "rerun_baseline_check" of service "highbay".
+func NewRerunBaselineCheckEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RerunBaselineCheckPayload)
+		return s.RerunBaselineCheck(ctx, p)
 	}
 }
 

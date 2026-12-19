@@ -102,27 +102,34 @@ export function canDiscardLegacyCleanup(cleanup: LegacyCleanup): boolean {
     cleanup.state !== "discarding" && cleanup.state !== "discarded";
 }
 
-// migrationStatusSummary describes the overall migrate-first lifecycle state.
+// migrationOffersImportReview reports whether the server offers choices for this saved migration.
+export function migrationOffersImportReview(migration: RepositoryMigration | undefined): boolean {
+  return migration?.state === "review_service_imports" || migration?.state === "unowned_files";
+}
+
+// migrationStatusSummary pairs each migration action with its evidence. The
+// current failed check can be newer than the checkout expected by the migration.
 export function migrationStatusSummary(
   migration: RepositoryMigration,
-  baselineFailed = false,
+  failedBaselineCommit?: string,
 ): MigrationStatusSummary {
   const startShort = shortCommit(migration.starting_commit) ?? migration.starting_commit;
+  const checkedShort = shortCommit(failedBaselineCommit ?? migration.checkout_commit);
   const migrationShort = shortCommit(migration.migration_commit);
   const featureShort = shortCommit(migration.feature_commit);
   switch (migration.state) {
     case "waiting_for_baseline":
-      if (baselineFailed) {
+      if (failedBaselineCommit !== undefined) {
         return {
           badgeVariant: "warning",
           badgeLabel: "Tests failed",
-          detail: `Your feature request is saved until baseline tests pass on commit ${startShort}. Fix the failing tests below to continue.`,
+          detail: `Baseline tests failed on commit ${checkedShort}. Fix the failing tests to continue.`,
         };
       }
       return {
         badgeVariant: "accent",
         badgeLabel: "Waiting for baseline",
-        detail: `Your feature request is saved until baseline tests pass on commit ${startShort} before Highbay starts migrating the existing behavior to the Golden Path.`,
+        detail: "Your feature request stays saved until baseline tests pass.",
       };
     case "waiting_for_architect":
       return {
@@ -142,11 +149,17 @@ export function migrationStatusSummary(
         badgeLabel: "Files need a service",
         detail: "Tests passed, but some Go files are outside every service in your design, so the migration can't start. Your request stays saved. Give each file a service or delete it, then commit, or leave the existing exceptions as is.",
       };
+    case "review_service_imports":
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Review boundaries",
+        detail: `Baseline tests passed on commit ${checkedShort}. Review the existing imports to continue.`,
+      };
     case "restart":
       return {
         badgeVariant: "accent",
         badgeLabel: "Ready to restart",
-        detail: `Baseline tests passed on the current checkout after commit ${startShort}. Restart migration on the passing commit to keep your feature queued while migrating first.`,
+        detail: `Baseline tests passed on commit ${checkedShort}. Restart migration on this commit.`,
       };
     case "designing":
       return {
@@ -351,6 +364,8 @@ export function migrationHeadingForBrief(
       return "Could not confirm migration delivery to the Architect";
     case "restart":
       return "Restart migration on the passing commit";
+    case "review_service_imports":
+      return "Review existing service boundaries";
     case "unowned_files":
       return "Give every Go file a service before migrating";
     case "designing":
@@ -400,6 +415,8 @@ export function migrationRowLabel(
       return "Starting migration";
     case "restart":
       return "Restart migration";
+    case "review_service_imports":
+      return "Review existing service boundaries";
     case "unowned_files":
       return "Files need a service";
     case "designing":

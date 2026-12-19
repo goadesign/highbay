@@ -8,7 +8,7 @@ import { shortCommit, type AdoptionBadgeVariant, type serviceCheckStep } from ".
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
   cleanupStatusSummary, cleanupStoryCheckSummary,
-  isActiveLegacyCleanup, migrationStatusSummary, partitionRetiredFiles,
+  isActiveLegacyCleanup, migrationOffersImportReview, migrationStatusSummary, partitionRetiredFiles,
   requiresDeliberateCleanupConfirmation, type CleanupStoryReportState,
 } from "../../domain/migration";
 import {
@@ -36,7 +36,7 @@ export interface RepositoryMigrationPanelProps {
   pending: "start" | "skip" | "approve" | "discard" | null;
   error: string | null;
   confirmedKey: string | null;
-  baselineFailed?: boolean;
+  failedBaselineCommit?: string;
   serviceCheck?: MigrationServiceCheckState;
   inFeatureBrief?: boolean;
   placement?: "above" | "below";
@@ -64,7 +64,7 @@ export function RepositoryMigrationPanel({
   pending,
   error,
   confirmedKey,
-  baselineFailed = false,
+  failedBaselineCommit,
   serviceCheck,
   inFeatureBrief = false,
   placement = "above",
@@ -93,7 +93,7 @@ export function RepositoryMigrationPanel({
     ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== undefined ? cleanup : undefined);
   const status = activeCleanup !== undefined && migration.state === "cleanup"
     ? cleanupStatusSummary(activeCleanup, migration.target_branch)
-    : migrationStatusSummary(migration, baselineFailed);
+    : migrationStatusSummary(migration, failedBaselineCommit);
   const startShort = shortCommit(migration.starting_commit);
   const migrationShort = shortCommit(migration.migration_commit);
   const featureShort = shortCommit(migration.feature_commit);
@@ -132,7 +132,7 @@ export function RepositoryMigrationPanel({
   const showMigrationLink = migration.migration_change_id !== undefined &&
     (migration.state === "designing" || migration.state === "waiting_for_architect");
   const showFeatureLink = !inFeatureBrief && (migration.state === "ready" || migration.state === "restart" ||
-    migration.state === "unowned_files" || serviceCheck !== undefined);
+    migrationOffersImportReview(migration) || serviceCheck !== undefined);
   const checkingDesign = serviceCheck?.action === "checking_service_imports" ||
     serviceCheck?.action === "checking_design_dependencies";
   const showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== undefined && !checkingDesign;

@@ -39,6 +39,7 @@ interface AdoptionPanelProps {
   startingRepair?: boolean;
   repairError?: string | null;
   primaryBaselineAction?: boolean;
+  showBoundaryReviewBadge?: boolean;
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
@@ -49,6 +50,7 @@ interface AdoptionPanelProps {
   // inFeatureBrief places the panel under a saved request's own page heading.
   inFeatureBrief?: boolean;
   onRunBaseline: (commit: string) => void;
+  onRerunBaseline: (opID: string) => void;
   onStartRepair?: (commit: string) => void;
   onOpenOutput: (opID: string, title?: string) => void;
   onOpenBaselineOutput?: (opID: string, title: string) => void;
@@ -106,6 +108,7 @@ export function AdoptionPanel({
   startingRepair = false,
   repairError = null,
   primaryBaselineAction = false,
+  showBoundaryReviewBadge = true,
   hideServiceNotice = false,
   strategyChoiceShown = false,
   requestSaved = false,
@@ -115,6 +118,7 @@ export function AdoptionPanel({
   placement = "above",
   inFeatureBrief = false,
   onRunBaseline,
+  onRerunBaseline,
   onStartRepair,
   onOpenOutput,
   onOpenBaselineOutput,
@@ -147,6 +151,7 @@ export function AdoptionPanel({
   const commitShort = shortCommit(currentCommit);
   const showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== undefined;
   const servicePending = hasServiceCheck(adoption);
+  const showReview = showBoundaryReviewBadge && next === "review_service_imports";
   const findings = repository.findings.filter(({ code }) =>
     !(hideServiceNotice && code === "no_serving_entrypoint") &&
     !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design")));
@@ -169,6 +174,7 @@ export function AdoptionPanel({
       ? "View baseline test output"
       : "View check output";
   const failedCheck = next === "fix_tests";
+  const rerunnable = failedCheck ? baseline : undefined;
   const recovery = failedCheck && canStartRepair;
   const compactRecovery = inFeatureBrief && recovery;
   const outputPaneTitle = recovery ? "Existing tests" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output";
@@ -234,7 +240,7 @@ export function AdoptionPanel({
             {repository.dirty ? <span>Uncommitted changes</span> : null}
           </div>
         </div>
-        {(showBaseline && next !== "review_service_imports" && !servicePending) || (requestSaved && headBadge.label === "Ready")
+        {(showBaseline && !showReview && !servicePending) || (requestSaved && headBadge.label === "Ready")
           ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
       </header>}
       {compactRecovery ? null : repositoryFindings}
@@ -303,7 +309,7 @@ export function AdoptionPanel({
           )}
           {baselineError === null ? null : <p className="workspace-error" role="alert">{baselineError}</p>}
           {canStartRepair && repairError !== null ? <p className="workspace-error" role="alert">{repairError}</p> : null}
-          {canRunBaseline ? (
+          {canRunBaseline || rerunnable !== undefined ? (
             <p id={baselineNoticeID} className="adoption-baseline-copy">
               Repository tests run with your file and network access.
             </p>
@@ -313,7 +319,7 @@ export function AdoptionPanel({
             {canStartRepair && currentCommit !== undefined && onStartRepair !== undefined ? (
               <Button
                 variant={recovery && canViewOutput ? "secondary" : "primary"}
-                disabled={disabled || startingRepair}
+                disabled={disabled || startingRepair || startingBaseline}
                 onClick={() => onStartRepair(currentCommit)}
               >
                 {startingRepair ? "Starting repair…" : "Have Highbay fix tests"}
@@ -330,6 +336,16 @@ export function AdoptionPanel({
               </Button>
             ) : null}
             {recovery ? null : openOutput}
+            {rerunnable === undefined ? null : (
+              <Button
+                variant="secondary"
+                disabled={disabled || startingBaseline || startingRepair}
+                aria-describedby={baselineNoticeID}
+                onClick={() => onRerunBaseline(rerunnable.op_id)}
+              >
+                {startingBaseline ? "Starting check…" : "Rerun baseline tests"}
+              </Button>
+            )}
             {next === "fix_tests" || next === "resolve_findings" ? (
               <Button variant="secondary" disabled={disabled || (failedCheck && check?.read === false)}
                 onClick={failedCheck ? () => recheck(adoption) : onRefresh}>

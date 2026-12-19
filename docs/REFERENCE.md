@@ -1106,6 +1106,7 @@ all act for that owner.
 | [`get_change`](#get_change) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`submit_brief`](#submit_brief) | ✓ |  | | | | | HTTP |
 | [`run_baseline_check`](#run_baseline_check) | ✓ |  | | | | | HTTP |
+| [`rerun_baseline_check`](#rerun_baseline_check) | ✓ |  | | | | | HTTP |
 | [`get_baseline_test_failures`](#get_baseline_test_failures) | ✓ |  | | | | | HTTP |
 | [`get_baseline_test_source`](#get_baseline_test_source) | ✓ |  | | | | | HTTP |
 | [`list_repository_finding_files`](#list_repository_finding_files) | ✓ |  | | | | | HTTP |
@@ -1353,6 +1354,27 @@ be resolved first, `not_implemented` (`501`) when no check runner is configured,
 or `unavailable` (`503`) during shutdown.
 If setup fails because Go cannot fetch a private module, see
 [Using a local Go module proxy](#local-go-proxy).
+If the project has a saved failure on the same module and commit but its
+checkout identity changed, the owner can start a check against the current
+checkout. The earlier failure stays available as `adoption.previous_baseline`.
+
+#### `rerun_baseline_check`
+
+`POST /workspace/adoption/baseline/rerun`, the project owner. Send the
+`op_id` of the current `tests_failed` baseline shown in Discover. Highbay
+rechecks the selected module, commit, and operation before accepting another
+run. The response is a new `BaselineCheck` (`202 Accepted`). The server runs
+that committed module with your file and network access. Read
+[`get_workspace`](#get_workspace) for progress and the previous failure in
+`adoption.previous_baseline`. Retained output and
+[test source](#get_baseline_test_source) remain available by operation ID
+after subsequent checks.
+
+A replaced operation, changed checkout, or concurrent repository work returns
+`conflict` (`409`). A current result that cannot be rerun returns
+`unprocessable` (`422`). The route returns `not_implemented` (`501`) if the
+runner is unavailable and `unavailable` (`503`) during shutdown. An interrupted
+rerun waits for an explicit owner action.
 
 #### `get_baseline_test_failures`
 
@@ -1632,6 +1654,9 @@ current commit (`service_imports` is present and `next_action` is
 `send_request`), omit `strategy`. A second choice returns `conflict` (409).
 For modules without a review, omit `strategy` on Golden Path repositories and
 choose `adopt_with_request` or `migrate_first` on other Go modules.
+When submitting a service import choice after a rerun, include the passing
+baseline's `op_id` as `import_check_op_id`. A missing or replaced review
+returns `conflict` (`409`).
 Highbay saves the request and scope atomically. It checks the selected
 commit's Goa dependencies in the background before starting a new baseline
 check. If Go cannot resolve the dependencies, the request remains queued and
@@ -1660,6 +1685,9 @@ Replaying the same `submission_key` with the same words, files, `commit`,
 `change_id`, current `commit`, optional `strategy` (`adopt_with_request`,
 `migrate_first`, or `leave_as_is`), and optional `service`. This authorizes the
 same [host design check](#start_repository_brief) as starting a new request.
+When choosing how to handle service imports after a rerun, pass
+`import_check_op_id` from the displayed passing baseline. For a held
+migration, choose how to handle those imports before restarting it.
 For `check_design_dependencies`, `retry_design_dependencies`,
 `prepare_service_imports` or `retry_service_imports` on the same commit, reuse
 the saved service and strategy. Omit `strategy` for a migration already in
@@ -1990,6 +2018,7 @@ project. It shows its ordinary reconnect state for a lost connection.
   `adoption` (`WorkspaceAdoption`) reports the observed `repository`
   classification (`new`, `not_go`, `scan_incomplete`, `go`, `goa_off_path`, or
   `goa_golden_path`) and readiness findings, optional latest `baseline` check,
+  optional `previous_baseline` failure retained with a fresh check on the same commit,
   optional `service_imports` (`ServiceImportReview`), and the single workspace
   step `next_action` (`write_request`, `resolve_findings`, `run_baseline`,
   `wait_for_baseline`, `fix_tests`, `prepare_dependency_update`,
@@ -2017,7 +2046,7 @@ project. It shows its ordinary reconnect state for a lost connection.
   `migration_change_id`, `starting_commit`, `target_branch`, `checkout_commit`, optional
   `migration_commit` and `feature_commit`, optional `cleanup`, and `state`:
   `waiting_for_baseline`, `waiting_for_architect`, `retry_architect`,
-  `restart`, `unowned_files`, `designing`, `cleanup`, `checkout_changed`,
+  `restart`, `review_service_imports`, `unowned_files`, `designing`, `cleanup`, `checkout_changed`,
   `original_folder_required`, or `ready`) even after `adoption` clears when
   the migration opens its design.
   For `checkout_changed`, `target_branch` and `checkout_commit` identify
@@ -2026,6 +2055,9 @@ project. It shows its ordinary reconnect state for a lost connection.
   For `original_folder_required`, the project owner must stop Highbay,
   restore the original folder at the project path, and open the saved request
   again. The migration and any cleanup evidence remain saved.
+  `restart` keeps the saved migration choice on the passing commit.
+  `review_service_imports` asks the owner to submit a choice with
+  `import_check_op_id` from the passing rerun before that migration may start.
   `unowned_files` means the passing baseline of the current checkout found Go
   files that no service in the design owns, so the migration cannot start;
   `adoption.service_imports` names them. `ready` without `migration_commit`
@@ -5156,7 +5188,8 @@ an existing Go or Goa repository; saved requests needing a service scope or a
 newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief).
 **Check service boundaries** and **Retry boundary check** use
 [`start_saved_repository_brief`](#start_saved_repository_brief) with the tested
-commit. **Check baseline tests** uses [`run_baseline_check`](#run_baseline_check),
+commit. **Check baseline tests** uses [`run_baseline_check`](#run_baseline_check).
+**Rerun baseline tests** uses [`rerun_baseline_check`](#rerun_baseline_check).
 **View check output** / **View baseline test output** / **View test output** /
 **View candidate test output** / **View original test output** read pages via
 [`read_check_output`](#read_check_output). **View test output** on a failed

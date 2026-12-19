@@ -434,11 +434,13 @@ rl.once("line", async (line) => {
   const spec = JSON.parse(line);
   const modeFile = process.argv[2];
   const mode = fs.readFileSync(modeFile, "utf8").trim();
-  if (mode === "hold-fail") {
-    // Leave the first check running until the browser has read the composer.
+  const passing = mode === "pass" || mode === "hold-pass";
+  if (mode === "hold-fail" || mode === "hold-pass") {
+    // Let the browser inspect the active check before the helper reports its verdict.
+    const release = passing ? "pass" : "fail";
     await new Promise((resolve) => {
       const finish = () => {
-        if (fs.readFileSync(modeFile, "utf8").trim() !== "fail") return;
+        if (fs.readFileSync(modeFile, "utf8").trim() !== release) return;
         fs.unwatchFile(modeFile, finish);
         resolve();
       };
@@ -446,7 +448,6 @@ rl.once("line", async (line) => {
       finish();
     });
   }
-  const passing = mode === "pass";
   const beforeTest = "Running Go tests in the selected module\n";
   const output = passing
     ? "ok  example.com/orders/cmd/worker 0.01s\n"
@@ -577,7 +578,22 @@ rl.once("line", async (line) => {
 			return
 		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/finish-baseline" {
-			if err := os.WriteFile(modeFile, []byte("fail\n"), 0o600); err != nil {
+			mode := "fail"
+			switch r.URL.Query().Get("rerun") {
+			case "hold":
+				mode = "hold-pass"
+			case "finish":
+				mode = "pass"
+			}
+			if err := os.WriteFile(modeFile, []byte(mode+"\n"), 0o600); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/stale-baseline-device" {
+			if err := staleBrowserBaselineDevice(vp.state.CardsDir()); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
@@ -585,6 +601,10 @@ rl.once("line", async (line) => {
 			return
 		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/commit-unfixed" {
+			if err := os.WriteFile(modeFile, []byte("fail\n"), 0o600); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
 			cmd := exec.CommandContext(r.Context(), "git", "-C", repo, "commit", "--allow-empty", "-m", "Advance without fixing tests")
 			if out, err := cmd.CombinedOutput(); err != nil {
 				http.Error(w, string(out), http.StatusInternalServerError)
@@ -643,6 +663,43 @@ rl.once("line", async (line) => {
 		assert.LessOrEqual(t, r.DocumentScrollWidth, r.ViewportWidth, "horizontal overflow at %dpx", r.Width)
 	}
 	browser.stopAndCheck(t)
+}
+
+// staleBrowserBaselineDevice simulates reopening a legacy saved check after a
+// device renumbering. The repository, commit, operation, and logs are real
+// fixture data. Replace its saved identity atomically for polling readers.
+func staleBrowserBaselineDevice(cardsDir string) error {
+	filename := filepath.Join(cardsDir, "workspace-adoption.json")
+	raw, err := os.ReadFile(filename)
+	if err != nil {
+		return err
+	}
+	var saved, target map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(saved["baseline_target"], &target); err != nil {
+		return err
+	}
+	var device uint64
+	if err := json.Unmarshal(target["device"], &device); err != nil {
+		return err
+	}
+	target["device"] = strconv.AppendUint(nil, device^1, 10)
+	delete(target, "volume_id")
+	saved["baseline_target"], err = json.Marshal(target)
+	if err != nil {
+		return err
+	}
+	raw, err = json.Marshal(saved)
+	if err != nil {
+		return err
+	}
+	replacement := filename + ".browser-fixture"
+	if err := os.WriteFile(replacement, raw, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(replacement, filename)
 }
 
 func runBrowserGit(t *testing.T, dir string, args ...string) {

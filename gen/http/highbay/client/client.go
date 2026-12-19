@@ -212,6 +212,10 @@ type Client struct {
 	// run_baseline_check endpoint.
 	RunBaselineCheckDoer goahttp.Doer
 
+	// RerunBaselineCheck Doer is the HTTP client used to make requests to the
+	// rerun_baseline_check endpoint.
+	RerunBaselineCheckDoer goahttp.Doer
+
 	// GetBaselineTestFailures Doer is the HTTP client used to make requests to the
 	// get_baseline_test_failures endpoint.
 	GetBaselineTestFailuresDoer goahttp.Doer
@@ -607,6 +611,7 @@ func NewClient(
 		MergeChangeDoer:                 doer,
 		ApproveAndMergeDoer:             doer,
 		RunBaselineCheckDoer:            doer,
+		RerunBaselineCheckDoer:          doer,
 		GetBaselineTestFailuresDoer:     doer,
 		GetBaselineTestSourceDoer:       doer,
 		ListRepositoryFindingFilesDoer:  doer,
@@ -1788,6 +1793,30 @@ func (c *Client) RunBaselineCheck() goa.Endpoint {
 		resp, err := c.RunBaselineCheckDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "run_baseline_check", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RerunBaselineCheck returns an endpoint that makes HTTP requests to the
+// highbay service rerun_baseline_check server.
+func (c *Client) RerunBaselineCheck() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRerunBaselineCheckRequest(c.encoder)
+		decodeResponse = DecodeRerunBaselineCheckResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRerunBaselineCheckRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RerunBaselineCheckDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "rerun_baseline_check", err)
 		}
 		return decodeResponse(resp)
 	}

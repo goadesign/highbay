@@ -6590,6 +6590,9 @@ type (
 		Repository *RepositoryInspectionTransport `json:"repository"`
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheckTransport `json:"baseline,omitempty"`
+		// Earlier failed baseline on the same commit when the owner starts a fresh
+		// check. Its operation ID still opens the original logs and test source.
+		PreviousBaseline *BaselineCheckTransport `json:"previous_baseline,omitempty"`
 		// Why committing or resolving the design dependencies stopped before Go could
 		// select them. Present when the owner can retry the check.
 		DependencyCheckFailure *string `json:"dependency_check_failure,omitempty"`

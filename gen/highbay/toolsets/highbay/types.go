@@ -5327,6 +5327,9 @@ type (
 		Repository *RepositoryInspection
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheck
+		// Earlier failed baseline on the same commit when the owner starts a fresh
+		// check. Its operation ID still opens the original logs and test source.
+		PreviousBaseline *BaselineCheck
 		// Why committing or resolving the design dependencies stopped before Go could
 		// select them. Present when the owner can retry the check.
 		DependencyCheckFailure *string

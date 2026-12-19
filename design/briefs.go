@@ -157,6 +157,9 @@ func briefMethods() {
 		Payload(func() {
 			briefSubmissionFields()
 			Extend(RepositoryScope)
+			Attribute("import_check_op_id", String, "Passing baseline shown in the service import review. Required for a choice after rerunning a failed baseline.", func() {
+				Pattern("^[0-9a-f]{32}$")
+			})
 		})
 		Result(SubmittedBrief)
 		Error("conflict", ErrorResult, "The observed commit has changed or the submission key already saved different input.")
@@ -177,6 +180,9 @@ func briefMethods() {
 		Payload(func() {
 			Attribute("change_id", String, "The saved brief to start.", func() { MinLength(1) })
 			Extend(RepositoryScope)
+			Attribute("import_check_op_id", String, "Passing baseline shown in the service import review. Required for a choice after rerunning a failed baseline.", func() {
+				Pattern("^[0-9a-f]{32}$")
+			})
 			Required("change_id")
 		})
 		Result(SubmittedBrief)
