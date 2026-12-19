@@ -161,7 +161,7 @@ func CheckOperationsInUse(cardsDir string) (bool, error) {
 
 // recoverIdleCheck uses the operation lock to clean a registered directory
 // that a server or helper left before starting a Go command.
-func recoverIdleCheck(dir string) (_ bool, retErr error) {
+func recoverIdleCheck(dir string) (bool, error) {
 	fd, err := unix.Open(dir, openDirFlags, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
@@ -170,14 +170,14 @@ func recoverIdleCheck(dir string) (_ bool, retErr error) {
 		return false, err
 	}
 	lock := os.NewFile(uintptr(fd), dir)
-	defer func() { retErr = errors.Join(retErr, lock.Close()) }()
 	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		if errors.Is(err, unix.EWOULDBLOCK) {
-			return true, nil
+			return true, lock.Close()
 		}
-		return false, err
+		return false, errors.Join(err, lock.Close())
 	}
-	return recoverHeldCheck(lock)
+	inUse, err := recoverHeldCheck(lock)
+	return inUse, errors.Join(err, releaseCheckLock(lock))
 }
 
 // recoverHeldCheck uses the original operation directory held by the server

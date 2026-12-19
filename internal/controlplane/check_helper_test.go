@@ -195,6 +195,39 @@ func TestCheckReclaimsScratchWhenTheHelperExitsBeforeStarting(t *testing.T) {
 	}
 }
 
+// TestCheckLaunchFailureUnlocksBeforeAnInheritedDescriptorCloses models a
+// sibling process between fork and exec. It can keep a copy of the server's
+// close-on-exec descriptor even though the intended helper failed to start.
+func TestCheckLaunchFailureUnlocksBeforeAnInheritedDescriptorCloses(t *testing.T) {
+	cards := realTempDir(t)
+	work := filepath.Join(cards, checkWorkFolder)
+	require.NoError(t, os.Mkdir(work, 0o700))
+	id := newOperationID()
+	dir := filepath.Join(work, id)
+	lock, err := lockNewOperationDir(dir)
+	require.NoError(t, err)
+	inherited, err := dupDirectory(int(lock.Fd()), "inherited operation lock")
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, inherited.Close()) })
+	source, err := os.Open(realTempDir(t))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, source.Close()) })
+	op := &checkOperation{id: id, dir: dir, grantFD: int(source.Fd()), workspaceFD: int(source.Fd())}
+	cp := &ControlPlane{checkHelper: func() *exec.Cmd {
+		return exec.Command(filepath.Join(t.TempDir(), "missing-helper"))
+	}}
+	inUse, err := CheckOperationsInUse(cards)
+	require.NoError(t, err)
+	require.True(t, inUse, "the operation is locked before the launch")
+	_, err = cp.startCheckHelper(t.Context(), checkHelperSpec{Tool: checkToolProject, OpID: id, Dir: dir}, lock, op)
+	require.ErrorContains(t, err, "start the check helper")
+	_, err = inherited.Stat()
+	require.NoError(t, err, "the simulated sibling has not reached exec")
+	inUse, err = CheckOperationsInUse(cards)
+	require.NoError(t, err)
+	assert.False(t, inUse, "the failed launch releases the lock while the sibling descriptor is still open")
+}
+
 func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {
 	newFakeCheckGo(t)
 	spansFile := filepath.Join(realTempDir(t), "spans.jsonl")
