@@ -48,6 +48,28 @@ export interface BaselineOutputState {
   source?: BaselineSourceRead;
 }
 
+// BaselineEvidence identifies the check that produced the open log or source.
+export interface BaselineEvidence {
+  commit: string;
+  earlier: boolean;
+}
+
+// baselineEvidenceForOperation identifies a result still held by Discover or
+// pinned to a saved repair. Moving the checkout or replacing the current check
+// can make the open result earlier without changing its operation or commit.
+export function baselineEvidenceForOperation(
+  opID: string, adoption: WorkspaceAdoption | undefined, repair: TestRepair | undefined,
+): BaselineEvidence | undefined {
+  const current = adoption?.baseline;
+  if (current?.op_id === opID) {
+    return { commit: current.commit, earlier: current.commit !== adoption?.repository.commit };
+  }
+  const start = repair?.reason;
+  if (start?.type === "failed_baseline" && start.value.op_id === opID) {
+    return { commit: start.value.commit, earlier: true };
+  }
+}
+
 // BaselineSourceRead opens one failed test from the log without losing its saved pages.
 export type BaselineSourceRead = { package: string; test: string } & (
   | { state: "loading" }

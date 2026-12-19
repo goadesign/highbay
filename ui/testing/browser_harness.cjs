@@ -2712,12 +2712,16 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
   }
   const output = `document.querySelector('[data-baseline-output] .adoption-output-pre')`;
   const body = `document.querySelector('[data-baseline-output] .dp-body')`;
+  const checkedCommit = `document.querySelector('[data-baseline-output] .dp-head .dp-sub code')`;
   const before = await evaluate(tab, `(() => {
     const opener = ${button};
     opener.focus({ preventScroll: true });
     ${output}.scrollTop = 120;
     ${body}.scrollTop = 60;
-    const before = { output: ${output}.textContent, inner: ${output}.scrollTop, outer: ${body}.scrollTop };
+    const before = {
+      commit: ${checkedCommit}?.title, output: ${output}.textContent,
+      inner: ${output}.scrollTop, outer: ${body}.scrollTop,
+    };
     opener.click();
     return before;
   })()`);
@@ -2737,12 +2741,13 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
   await captureBriefScreens(tab, input.capture_directory, capture);
   await setViewport(tab, 390, 844);
   const shownCommit = await evaluate(tab, `(() => {
-    const commit = document.querySelector('.baseline-source .adoption-output-meta code');
-    if (!commit?.offsetWidth || !/^[a-f0-9]{7}$/.test(commit.textContent)) return false;
+    const commit = ${checkedCommit};
+    if (!commit?.offsetWidth || !/^[a-f0-9]{7}$/.test(commit.textContent) ||
+        commit.title !== ${JSON.stringify(before.commit)}) return false;
     const bounds = commit.getBoundingClientRect();
     return bounds.left >= 0 && bounds.right <= innerWidth && commit.title.startsWith(commit.textContent);
   })()`);
-  if (!shownCommit) throw new Error("The phone source pane hid its checked commit");
+  if (!shownCommit) throw new Error("The phone source pane did not keep the checked commit visible in its header");
   const phoneActions = await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] .dp-head button'))
     .filter((b) => b.offsetWidth > 0).map((b) => b.getAttribute("aria-label") || b.textContent.trim())`);
   if (phoneActions.length !== 1 || phoneActions[0] !== "Back to output") {
@@ -2964,7 +2969,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await evaluate(tab, `document.querySelector('[data-brief-form] button[type=submit]').click(), true`);
   const savedWithScope = await until(tab,
     `Boolean(location.search.startsWith('?change=') &&
-      document.querySelector('main h1')?.textContent === 'Fix failing baseline tests before starting' &&
+      document.querySelector('main h1')?.textContent === 'Existing tests failed' &&
       document.querySelector('.brief-scope')?.textContent.includes('cmd/worker') &&
       !document.querySelector('.adoption-card')?.textContent.includes('No serving entrypoint detected'))`);
   if (savedWithScope.timed_out) {
@@ -2993,8 +2998,15 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     throw new Error("The newer commit could not be checked: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
   await evaluate(tab, `(${checkNewCommit}).click()`);
-  const failedAgain = `document.querySelector('.adoption-baseline')?.textContent.includes('Tests failed')`;
+  const failedAgain = `document.querySelector('main h1')?.textContent === 'Existing tests failed' &&
+    Boolean(document.querySelector('.adoption-baseline button[data-variant="primary"]'))`;
   if ((await until(tab, failedAgain)).timed_out) throw new Error("The newer commit did not report its failed baseline");
+  await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
+    .find((button) => button.textContent.trim() === 'Check for repository changes')?.click(), true`);
+  if ((await until(tab, `document.querySelector('.adoption-baseline [role="status"]')
+    ?.textContent.includes('No new commit found.')`)).timed_out) {
+    throw new Error("Checking for repository changes did not report the unchanged commit");
+  }
   const changeID = new URL(savedAddress).searchParams.get("change");
   const startPath = "/workspace/adoption/briefs/" + encodeURIComponent(changeID) + "/start";
   const startPayload = {
@@ -3265,7 +3277,9 @@ async function runTestRepairScenario(dt, input, facts) {
 
   await evaluate(tab, `Array.from(document.querySelectorAll('.repair-card button'))
     .find((button) => button.textContent.trim() === 'Discard repair')?.click()`);
-  const discarded = `document.querySelector('main h1')?.textContent === 'Test repair discarded' && (${savedWords})`;
+  const discarded = `document.querySelector('main h1')?.textContent === 'Existing tests failed' &&
+    document.querySelector('[aria-label="Earlier repair"]')?.textContent.includes('Test repair discarded') &&
+    (${savedWords})`;
   if ((await until(tab, discarded)).timed_out) {
     throw new Error("Discard did not return to the saved request: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
@@ -3274,7 +3288,7 @@ async function runTestRepairScenario(dt, input, facts) {
   await captureBriefScreens(tab, input.capture_directory, "repair-discarded-saved");
   await setViewport(tab, 1440, 900);
   await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
-    .find((button) => button.textContent.trim() === 'Have Highbay fix tests first')?.click()`);
+    .find((button) => button.textContent.trim() === 'Have Highbay fix tests')?.click()`);
   if ((await until(tab, saved)).timed_out) throw new Error("A new repair did not keep the same saved request");
 
   // Trigger the real isolated worker credential to edit, commit, and call check_test_repair.

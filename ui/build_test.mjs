@@ -1465,12 +1465,57 @@ test("Discover views derive manual actions strictly from server brief.action and
     ...baseBriefProps,
     adoption: failedCommit,
     brief: { ...sentBrief, architect_read_at: "2026-12-08T12:01:00Z" },
-    adoptionPanel: React.createElement("p", null, "Current test output"),
+    adoptionPanel: React.createElement(AdoptionPanel, {
+      adoption: failedCommit,
+      inFeatureBrief: true,
+      canStartRepair: true,
+      onStartRepair() {},
+    }),
   };
-  const failedHtml = renderToStaticMarkup(React.createElement(BriefView, olderRequest));
-  assert.match(failedHtml, /Fix failing baseline tests before starting/);
-  assert.match(failedHtml, /Add refund webhooks\.[\s\S]*Current test output/);
-  assert.doesNotMatch(failedHtml, /Start designing|Send to Architect/);
+  const direction = {
+    revision: 1,
+    direction: { system_scope: "Refunds publish status.", outcomes: ["See the refund status."] },
+  };
+  for (const progress of [
+    {},
+    { architect_read_at: olderRequest.brief.architect_read_at },
+    { architect_read_at: olderRequest.brief.architect_read_at, outcomes: direction },
+  ]) {
+    const failedHtml = renderToStaticMarkup(React.createElement(BriefView, {
+      ...olderRequest,
+      brief: { ...sentBrief, attachments: [{ name: "requirements.txt", size_bytes: 12 }], ...progress },
+    }));
+    assert.match(failedHtml, /<h1>Existing tests failed<\/h1>/);
+    assert.match(failedHtml, /Checked commit <code>bbbbbbb<\/code>/);
+    assert.match(failedHtml, /data-variant="primary"[^>]*>View test output<\/button>[\s\S]*Have Highbay fix tests/);
+    assert.match(failedHtml, /Check for repository changes[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
+    assert.equal((failedHtml.match(/class="brief-original"/g) ?? []).length, 1);
+    assert.doesNotMatch(failedHtml, /Your request is saved|The Architect read this request|Start designing|Send to Architect/);
+    if (progress.outcomes !== undefined) {
+      assert.match(failedHtml, /aria-label="Correct system scope"/);
+      assert.match(failedHtml, /See the refund status/);
+    }
+  }
+  // The request started on the repair's base, and its checked fix is the
+  // current checkout. A new failure on that checkout must lead over its proof.
+  const afterMergedRepair = renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    brief: { ...olderRequest.brief, outcomes: direction },
+    activeNote: {
+      key: "refund-correction", changeID: sentBrief.change_id, subject: direction.direction.system_scope,
+      context: { kind: "correction" }, words: "Show who requested it.", error: null,
+    },
+    testRepair: {
+      repair_id: "earlier-repair", base_commit: commitA, state: "merged", target_branch: "main",
+      reason: { type: "failed_baseline", value: { ...failedCommit.baseline, commit: commitA } },
+      candidate: { commit: commitB },
+    },
+    originalRepairEvidence: React.createElement("p", null, "Original tests against the fix"),
+  }));
+  assert.match(afterMergedRepair, /View test output[\s\S]*aria-label="Earlier repair"[\s\S]*Fix merged on branch/);
+  assert.match(afterMergedRepair, /aria-label="Earlier repair"[\s\S]*Original tests against the fix/);
+  assert.match(afterMergedRepair, /Posts to Project channel\.[\s\S]*Show who requested it\./);
+  assert.doesNotMatch(afterMergedRepair, /A revised proposal comes back for review/);
   const fixingCurrent = renderToStaticMarkup(React.createElement(BriefView, {
     ...olderRequest,
     testRepair: {
@@ -1479,7 +1524,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     },
   }));
   assert.match(fixingCurrent, /Highbay is fixing the failing tests/);
-  assert.match(fixingCurrent, /Add refund webhooks\.[\s\S]*Current test output/);
+  assert.match(fixingCurrent, /View test output[\s\S]*Add refund webhooks\./);
 
   // Pure library with zero main packages shows direct new-service copy and zero dropdown.
   const libHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
@@ -4979,6 +5024,9 @@ test("starting test source cancels when the check is replaced, but a repair can 
   const { createAdoptionController } = module.exports;
   const oldCheck = "a".repeat(32);
   const newCheck = "b".repeat(32);
+  const repairBase = { op_id: oldCheck, commit: "a".repeat(40), state: "tests_failed" };
+  const current = { op_id: newCheck, commit: "b".repeat(40), state: "tests_failed" };
+  const workspace = { baseline: current, repository: { commit: current.commit } };
   const failure = { package: "example.com/project", test: "TestBehavior" };
   let sourceSignal;
   let resolveSource;
@@ -5003,11 +5051,15 @@ test("starting test source cancels when the check is replaced, but a repair can 
   });
   controller.openBaselineOutput(oldCheck, "Starting test output");
   const source = controller.viewBaselineSource(failure);
-  controller.followStartingChecks(newCheck, oldCheck);
+  const opened = controller.state.evidence.output;
+  controller.reconcileWorkspace(workspace, {
+    reason: { type: "failed_baseline", value: repairBase },
+  }, undefined);
   assert.equal(sourceSignal.aborted, false);
+  assert.equal(controller.state.evidence.output, opened);
   assert.equal(controller.state.evidence.output.source.state, "loading");
 
-  controller.followStartingChecks(newCheck, undefined);
+  controller.reconcileWorkspace(workspace, undefined, undefined);
   assert.equal(sourceSignal.aborted, true);
   resolveSource({ ok: true, result: { files: [] } });
   await source;
@@ -6479,6 +6531,16 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.ok(baselineHtml.includes('class="dp-expand">Expand<'), baselineHtml);
   assert.ok(baselineHtml.includes("go test ok"), baselineHtml);
   assert.equal(baselineHtml.includes('role="dialog"'), false);
+  const earlierBaseline = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
+    output: {
+      title: "Existing tests", opID: "op-old", loading: false, text: "Earlier output",
+      source: { package: "example.com/project", test: "TestBehavior", state: "loading" },
+      capturedBytes: 0, droppedBytes: 0, error: null,
+    },
+    baselineEvidence: { commit: "a".repeat(40), earlier: true },
+    disabled: false, onClose() {}, onReturnToOutput() {},
+  }));
+  assert.match(earlierBaseline, /Starting test source[\s\S]*Earlier check · commit <code title="a{40}">aaaaaaa<\/code>/);
 
   // The review record content is shared by the proposal rail and the
   // Architecture overlay: the same findings render in both places.

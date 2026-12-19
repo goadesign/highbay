@@ -118,6 +118,8 @@
 .adoption-baseline {
   display: grid;
   gap: var(--s2);
+}
+.adoption-baseline:not([data-recovery]) {
   padding-block-start: var(--s3);
   border-block-start: 1px solid var(--border);
 }

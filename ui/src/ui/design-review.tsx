@@ -69,6 +69,7 @@ export function LedgerRow({ index, icon, tone, children, correction, request }: 
 
 export interface RowRequestProps {
   words: string;
+  help?: string;
   saving: boolean;
   disabled: boolean;
   error: string | null;
@@ -79,7 +80,8 @@ export interface RowRequestProps {
 
 // RowRequest renders DDD's inline request box directly beneath a clicked row.
 export function RowRequest({
-  words, saving, disabled, error, onWords, onCancel, onSend,
+  words, help = "Sends your note to the Architect. A revised proposal comes back for review.",
+  saving, disabled, error, onWords, onCancel, onSend,
 }: RowRequestProps) {
   const fieldID = useId();
   const helpID = useId();
@@ -111,7 +113,7 @@ export function RowRequest({
     >
       <label className="row-request-label" htmlFor={fieldID}>Tell the Architect what should change</label>
       <p className="row-request-help" id={helpID}>
-        Sends your note to the Architect; a revised proposal comes back for review.
+        {help}
       </p>
       <Textarea
         ref={textareaRef}

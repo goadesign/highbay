@@ -49,7 +49,7 @@ export interface DetailPaneProps {
   place: DetailPanePlace;
   title: string;
   returnTo: string;
-  sub?: string;
+  sub?: React.ReactNode;
   onExpand?: () => void;
   onClose: () => void;
   back?: { onClick: () => void; ref: React.Ref<HTMLButtonElement> };
