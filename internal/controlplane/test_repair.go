@@ -272,7 +272,14 @@ func (c *ControlPlane) repositoryWorkerAction(
 func (c *ControlPlane) prepareTestRepair(ctx context.Context, repair testRepairRecord) {
 	work, cancel := context.WithTimeout(ctx, mergeWriteTimeout)
 	defer cancel()
-	message, err := c.startTestRepairWorker(work, repair)
+	message := repositoryWorkerLaunchFailure
+	err := repair.checkout(c.cards.dir).create(work, string(repair.Target.Commit))
+	if err != nil {
+		message = isolatedCheckoutFailure(err)
+	} else {
+		folder := filepath.Join(repair.worktree(c.cards.dir), filepath.FromSlash(repair.Prefix))
+		err = c.team.Service.StartTestRepairWorker(work, repair.workerHandle(), folder, repair.reason().Kind())
+	}
 	if ctx.Err() != nil {
 		// Shutdown keeps the accepted preparation for the next server.
 		// Discard owns its own saved state after canceling this task.
@@ -287,23 +294,6 @@ func (c *ControlPlane) prepareTestRepair(ctx context.Context, repair testRepairR
 	if err != nil {
 		otel.Handle(err)
 	}
-}
-
-// startTestRepairWorker revalidates the original checkout before creating or
-// resuming the isolated worker, including when startup recovered its request.
-func (c *ControlPlane) startTestRepairWorker(ctx context.Context, repair testRepairRecord) (string, error) {
-	c.workspaceMu.RLock()
-	err := c.requireBoundAdoptionWorkspace(repair.Target)
-	c.workspaceMu.RUnlock()
-	if err != nil {
-		return err.Error(), err
-	}
-	if err := repair.checkout(c.cards.dir).create(ctx, string(repair.Target.Commit)); err != nil {
-		return isolatedCheckoutFailure(err), err
-	}
-	folder := filepath.Join(repair.worktree(c.cards.dir), filepath.FromSlash(repair.Prefix))
-	return repositoryWorkerLaunchFailure,
-		c.team.Service.StartTestRepairWorker(ctx, repair.workerHandle(), folder, repair.reason().Kind())
 }
 
 // updateTestRepair records an asynchronous result only while its exact attempt

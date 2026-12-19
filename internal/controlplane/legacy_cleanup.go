@@ -130,12 +130,8 @@ func (c *ControlPlane) prepareLegacyCleanup(ctx context.Context, feature briefRe
 	cleanup := *migration.Cleanup
 	checkout := cleanup.checkout(c.cards.dir, migration)
 	message := repositoryWorkerLaunchFailure
-	c.workspaceMu.RLock()
-	err := c.requireBoundAdoptionWorkspace(migration.Target)
-	c.workspaceMu.RUnlock()
+	err := checkout.create(work, string(cleanup.Base))
 	if err != nil {
-		message = err.Error()
-	} else if err = checkout.create(work, string(cleanup.Base)); err != nil {
 		message = isolatedCheckoutFailure(err)
 	} else {
 		folder := filepath.Join(checkout.Directory, filepath.FromSlash(migration.Prefix))

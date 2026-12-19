@@ -2,10 +2,12 @@
 package controlplane
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
@@ -89,4 +91,63 @@ func TestAdoptionReopensOnRenumberedVolume(t *testing.T) {
 			assert.Equal(t, raw, after)
 		})
 	}
+}
+
+// TestRepairRecoveryCanBeDiscarded checks the startup identity gate and the
+// cancellation path that waits for preparation while holding the workspace.
+func TestRepairRecoveryCanBeDiscarded(t *testing.T) {
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod":  "module example.com/shop\n",
+		"main.go": "package main\nfunc main() {}\n",
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "go.mod", "main.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Starting Go module")
+	opts := Options{WorkspaceDir: repo, ObserveWorkspace: ObserveLocalWorkspace}
+	cp := newControlPlane(t, opts)
+	_, target, err := cp.inspectAdoption(t.Context())
+	require.NoError(t, err)
+	repair := testRepairRecord{
+		ID: genhighbay.TestRepairID(newOperationID()), Repo: repo, Target: target,
+		TargetRef: "refs/heads/main", State: "preparing",
+		Baseline: &genhighbay.BaselineCheck{
+			OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
+		},
+	}
+
+	// An old record without proof of the previous volume cannot start a worker.
+	unproven := repair
+	unproven.Target.Device++
+	unproven.Target.VolumeID = ""
+	require.NoError(t, cp.cards.saveTestRepair(unproven))
+	cp.resumeTestRepair()
+	cp.work.wait(checkWork)
+	stopped, found, err := cp.cards.loadTestRepair()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, genhighbay.TestRepairState("setup_failed"), stopped.State)
+	assert.NoDirExists(t, stopped.worktree(cp.cards.dir))
+
+	// Block the accepted worker at preparation until Discard cancels it.
+	// Discard holds workspaceMu while it waits for the worker to finish.
+	require.NoError(t, cp.cards.saveTestRepair(repair))
+	entered := make(chan struct{})
+	cp.mu.Lock()
+	cp.startRepositoryWork(t.Context(), string(repair.ID), func(ctx context.Context) {
+		close(entered)
+		<-ctx.Done()
+		cp.prepareTestRepair(ctx, repair)
+	})
+	cp.mu.Unlock()
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the repair worker did not reach preparation")
+	}
+	user := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
+	discarded, err := cp.DiscardTestRepair(user, &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.TestRepairState("discarded"), discarded.State)
+	assert.NoDirExists(t, repair.worktree(cp.cards.dir))
 }
