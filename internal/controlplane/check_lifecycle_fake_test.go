@@ -6,8 +6,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -181,35 +179,17 @@ func (f *fakeCheckGo) setBeforeRun(before func(context.Context, string)) {
 }
 
 // testGoToolchain uses the developer's Go for real local tests and a
-// controlled command only when the test explicitly installed that fixture.
-// Like the command's resolver, it reports a go env read the operation's end
-// stopped by wrapping ctx.Err(), as RunCheckHelper requires; a failure go env
-// reports itself stays that failure.
+// controlled command only when the test explicitly installed that fixture. It
+// reads the settings with ReadGoEnv, as the command's resolver does, so a read
+// the operation's end stopped wraps its cause.
 func testGoToolchain(ctx context.Context) (CheckGo, error) {
 	goBin, err := exec.LookPath("go")
 	if err != nil {
 		return CheckGo{}, err
 	}
-	var values map[string]string
 	keys := []string{"GOCACHE", "GOMODCACHE", "GOPROXY", "GOSUMDB", "GOPRIVATE", "GONOPROXY", "GONOSUMDB"}
-	cmd := exec.CommandContext(ctx, goBin, append([]string{"env", "-json"}, keys...)...)
-	// os/exec reports a kill by the context as "signal: killed", not as
-	// ctx.Err(), so killed records it. Wait returns only after Cancel does.
-	killed := false
-	cmd.Cancel = func() error {
-		err := cmd.Process.Kill()
-		killed = err == nil
-		return err
-	}
-	output, err := cmd.Output()
+	values, err := ReadGoEnv(ctx, os.Environ(), keys)
 	if err != nil {
-		// os/exec returns the context's error itself when it ended before Start.
-		if killed || errors.Is(err, context.Canceled) {
-			return CheckGo{}, fmt.Errorf("read the local Go settings: %w", ctx.Err())
-		}
-		return CheckGo{}, err
-	}
-	if err := json.Unmarshal(output, &values); err != nil {
 		return CheckGo{}, err
 	}
 	if fake := os.Getenv(testGoExecutableEnv); fake != "" {

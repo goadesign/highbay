@@ -177,10 +177,10 @@ var errCheckTimeLimit = errors.New("the check reached its configured time limit"
 // RunCheckHelper runs checks for the project server. It validates its source
 // and operation descriptors, supervises native commands until they finish or
 // the server lease ends, and returns the result on the helper's output stream.
-// resolveGo reads the developer's Go settings under ctx. When ctx ends during
-// the read, its error wraps ctx.Err(), context.Canceled; any other error means
-// the settings could not be read, and makes the operation unavailable. Only
-// the resolver knows whether the operation's end stopped its read, so a
+// resolveGo reads the developer's Go settings under ctx, as ReadGoEnv does.
+// When ctx ends the read, its error wraps context.Cause(ctx); any other error
+// means the settings could not be read, and makes the operation unavailable.
+// Only the resolver knows whether the operation's end stopped its read, so a
 // context that ends after it returned, during cleanup, does not turn a machine
 // without Go into a canceled check.
 func RunCheckHelper(
@@ -219,8 +219,9 @@ func RunCheckHelper(
 	var result checkHelperResult
 	op.goTool, err = resolveGo(ctx)
 	if err != nil {
-		// The operation's end stopped the read only if the resolver says so.
-		canceled := errors.Is(err, context.Canceled)
+		// The operation's end stopped the read only if the resolver's error
+		// carries the cause it ended with; a genuine failure never does.
+		canceled := errors.Is(err, context.Cause(ctx))
 		cleanupErr := errors.Join(op.closeLive(), removeOperationScratch(op.dir))
 		if canceled {
 			err = errors.Join(

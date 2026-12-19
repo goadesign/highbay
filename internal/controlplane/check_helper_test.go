@@ -339,7 +339,7 @@ func runTestCheckHelper() int {
 			if unavailable {
 				return CheckGo{}, errors.New("read the local Go settings: go: command not found")
 			}
-			return CheckGo{}, fmt.Errorf("read the local Go settings: %w", ctx.Err())
+			return CheckGo{}, fmt.Errorf("read the local Go settings: %w", context.Cause(ctx))
 		}
 	}
 	if err := RunCheckHelper(resolveGo, tp, os.Stdin, os.Stdout); err != nil {
