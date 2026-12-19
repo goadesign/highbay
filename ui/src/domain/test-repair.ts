@@ -76,6 +76,11 @@ export function isActiveTestRepair(repair: TestRepair | undefined): repair is Te
   return repair !== undefined && repair.state !== "merged" && repair.state !== "discarded";
 }
 
+// discardedRepairNotice reports work the server had to leave behind after discard.
+export function discardedRepairNotice(repair: TestRepair | undefined): string | undefined {
+  return repair?.state === "discarded" ? repair.message : undefined;
+}
+
 // baselineRepairUnderway identifies the repair that is still fixing this checkout's failed tests.
 export function baselineRepairUnderway(
   repair: TestRepair | undefined, adoption: WorkspaceAdoption | undefined,

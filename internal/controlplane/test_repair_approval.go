@@ -354,7 +354,7 @@ func (c *ControlPlane) applyTestRepair(
 	if err != nil {
 		return testRepairRecord{}, err
 	}
-	if err := repair.checkout(c.cards.dir).remove(ctx, string(commit), false); err != nil {
+	if err := repair.checkout(c.cards.dir).removeMerged(ctx, string(commit)); err != nil {
 		otel.Handle(err)
 	}
 	return repair, nil
@@ -457,13 +457,23 @@ func (c *ControlPlane) fastForwardRepair(ctx context.Context, repair testRepairR
 func (c *ControlPlane) requireRepairProjectTip(
 	ctx context.Context, repair testRepairRecord, expected genhighbay.RepositoryCommit,
 ) error {
-	if c.activeWorkspaceDir != repair.Target.Directory ||
-		c.boundWorkspaceDev != repair.Target.Device || c.boundWorkspaceIno != repair.Target.Inode {
-		return genhighbay.MakeConflict(errors.New("the selected workspace changed since this repair started"))
+	if err := c.requireRepairCheckout(ctx, repair, expected); err != nil {
+		return err
 	}
-	_, root, err := openModuleRootWithIdentity(repair.Target.Directory, repair.Target.Device, repair.Target.Inode)
+	if err := checkMergeWorktree(ctx, repair.Repo); err != nil {
+		return genhighbay.MakeUnprocessable(err)
+	}
+	return nil
+}
+
+// requireRepairCheckout verifies the saved module and branch before the owner
+// resumes or applies a repair. Applying also needs a clean tree.
+func (c *ControlPlane) requireRepairCheckout(
+	ctx context.Context, repair testRepairRecord, expected genhighbay.RepositoryCommit,
+) error {
+	root, err := c.openBoundAdoptionRoot(repair.Target)
 	if err != nil {
-		return genhighbay.MakeConflict(errors.New("the repair's original workspace is no longer available"))
+		return genhighbay.MakeConflict(errors.New("the selected workspace changed since this repair started"))
 	}
 	repo, prefix, head, err := currentProjectCommit(ctx, repair.Target.Directory)
 	if err := errors.Join(err, root.Close()); err != nil {
@@ -477,10 +487,7 @@ func (c *ControlPlane) requireRepairProjectTip(
 		return genhighbay.MakeConflict(err)
 	}
 	if ref != repair.TargetRef {
-		return genhighbay.MakeConflict(errors.New("check out the branch where this repair started before approving"))
-	}
-	if err := checkMergeWorktree(ctx, repo); err != nil {
-		return genhighbay.MakeUnprocessable(err)
+		return genhighbay.MakeConflict(errors.New("check out the branch where this repair started before continuing"))
 	}
 	return nil
 }
@@ -526,10 +533,11 @@ func (c *ControlPlane) finishRepairDiscard(ctx context.Context, repair testRepai
 	if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
 		return testRepairRecord{}, err
 	}
-	if err := repair.checkout(c.cards.dir).remove(ctx, "", true); err != nil {
+	message, err := c.discardRepositoryCheckout(ctx, repair.checkout(c.cards.dir), repair.Target)
+	if err != nil {
 		return testRepairRecord{}, err
 	}
-	repair.State = "discarded"
+	repair.State, repair.Message = "discarded", message
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := c.cards.saveTestRepair(repair); err != nil {

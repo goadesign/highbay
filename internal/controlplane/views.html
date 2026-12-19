@@ -116336,6 +116336,9 @@ return drafts;
 function isActiveTestRepair(repair) {
 return repair !== void 0 && repair.state !== "merged" && repair.state !== "discarded";
 }
+function discardedRepairNotice(repair) {
+return repair?.state === "discarded" ? repair.message : void 0;
+}
 function baselineRepairUnderway(repair, adoption) {
 return repair?.reason.type === "failed_baseline" && adoption?.next_action === "fix_tests" && repair.base_commit === adoption.repository.commit && repair.worker_action === "none" && repair.message === void 0 && (repair.state === "preparing" || repair.state === "working" || repair.state === "checking") ? repair : void 0;
 }
@@ -117662,7 +117665,11 @@ candidate_commit: candidateCommit
 }), (repair) => (clearCandidateReview("repair", repairID), repair.reason.type === "failed_baseline" ? "Baseline test repair merged." : "Update applied."));
 }
 function discardTestRepair(repairID) {
-return runAction("repair", "discard", () => host.request("discard_test_repair", { repair_id: repairID }), (repair) => (clearCandidateReview("repair", repairID), repair.reason.type === "failed_baseline" ? "Baseline test repair discarded." : "Update discarded."));
+return runAction("repair", "discard", () => host.request("discard_test_repair", { repair_id: repairID }), (repair) => {
+clearCandidateReview("repair", repairID);
+let status = repair.reason.type === "failed_baseline" ? "Baseline test repair discarded." : "Update discarded.";
+return repair.message === void 0 ? status : "".concat(status, " ").concat(repair.message);
+});
 }
 function setRepairConfirmed(key, checked) {
 state.confirmedRepairKey = checked ? key : null, host.render();
@@ -117690,7 +117697,11 @@ candidate_commit: candidateCommit
 }), () => (clearCandidateReview("cleanup", cleanupID), "Legacy cleanup applied."));
 }
 function discardLegacyCleanup(cleanupID) {
-return runAction("cleanup", "discard", () => host.request("discard_legacy_cleanup", { cleanup_id: cleanupID }), () => (clearCandidateReview("cleanup", cleanupID), "Legacy cleanup discarded."));
+return runAction("cleanup", "discard", () => host.request("discard_legacy_cleanup", { cleanup_id: cleanupID }), (cleanup) => {
+clearCandidateReview("cleanup", cleanupID);
+let status = "Legacy cleanup discarded.";
+return cleanup.message === void 0 ? status : "".concat(status, " ").concat(cleanup.message);
+});
 }
 function clearCandidateReview(kind, subjectID) {
 kind === "repair" ? state.confirmedRepairKey = null : state.confirmedCleanupKey = null, state.diff.kind === kind && state.diff.subjectID === subjectID && (diffSeq += 1, state.diff = emptyDiff());
@@ -122182,7 +122193,13 @@ retiredCount > 0 ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("span", { child
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Badge, { variant: serviceCheck?.variant ?? status.badgeVariant, children: serviceCheck?.label ?? status.badgeLabel })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "repair-copy", children: serviceCheck?.summary ?? status.detail }),
+/* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("p", { className: "repair-copy", children: [
+serviceCheck?.summary ?? status.detail,
+cleanup?.state === "discarded" && cleanup.message !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
+" ",
+cleanup.message
+] }) : null
+] }),
 serviceCheck?.failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "workspace-error", role: "alert", children: serviceCheck.failure }),
 serviceCheck?.notice !== void 0 && (showServiceAction || checkingDesign) ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "repair-copy", id: serviceNoticeID, children: serviceCheck.notice }) : null,
 serviceCheck?.retryError !== void 0 && serviceCheck.retryError !== null ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "workspace-error", role: "alert", children: serviceCheck.retryError }) : null,
@@ -130162,8 +130179,8 @@ onOpenTerminal,
 onNavigate,
 onRefresh
 }) {
-let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(workspaceAdoption, migration), showAdoptionPanel = !underway && workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(workspaceAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && workspaceAdoption.next_action === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? workspaceAdoption : void 0, migrationReviewInBrief = migration?.state === "unowned_files" && workspaceAdoption?.next_action === "review_service_imports", showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (migration.state === "restart" || migrationCheck !== void 0 || migrationReviewInBrief || migration.state === "ready" && migration.migration_commit === void 0));
-if (!showAdoptionPanel && activeRepair === void 0 && !showMigrationPanel) return null;
+let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, discardedNotice = discardedRepairNotice(testRepair), underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== void 0, migrationCheckAction = migration === void 0 ? void 0 : serviceCheckStep(workspaceAdoption, migration), showAdoptionPanel = !underway && workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption) && !(migration !== void 0 && migrationCheckAction === void 0 && hasServiceCheck(workspaceAdoption)) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && workspaceAdoption.next_action === "prepare_dependency_update"), migrationCheck = migrationCheckAction !== void 0 ? workspaceAdoption : void 0, migrationReviewInBrief = migration?.state === "unowned_files" && workspaceAdoption?.next_action === "review_service_imports", showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && (migration.state === "restart" || migrationCheck !== void 0 || migrationReviewInBrief || migration.state === "ready" && migration.migration_commit === void 0));
+if (!showAdoptionPanel && activeRepair === void 0 && !showMigrationPanel && discardedNotice === void 0) return null;
 let repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal), evidence = adoption.state.evidence, selectedFindingFile = evidence?.kind === "repository_file" ? evidence.read.selected : void 0, cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal), serviceCheckCommit = workspaceAdoption?.repository.commit, serviceCheckBrief = workspaceAdoption !== void 0 && hasServiceCheck(workspaceAdoption) && serviceCheckCommit !== void 0 ? designing?.find((item) => item.state !== "proposal" && item.delivery?.commit === serviceCheckCommit && (migration === void 0 || item.change_id === migration.feature_change_id)) : void 0, onRetryServiceCheck = onStartSavedBrief !== void 0 && serviceCheckCommit !== void 0 && (serviceCheckBrief !== void 0 ? serviceCheckBrief.action === "start" : migration !== void 0) ? () => {
 let id = serviceCheckBrief?.change_id ?? migration?.feature_change_id;
 id !== void 0 && onStartSavedBrief(
@@ -130180,6 +130197,7 @@ onRetry: onRetryServiceCheck,
 onNavigate
 } : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
+discardedNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "stage-subtitle", children: discardedNotice }),
 activeRepair === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
 TestRepairPanel,
 {

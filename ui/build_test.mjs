@@ -9574,6 +9574,15 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   }));
   assert.equal(unknownRepairHtml.includes("Open Test repair terminal"), false,
     "unavailable test repair status must not show an Open Test repair terminal blocker");
+  const discardNotice = "Highbay left the private branch highbay/fix-kept in place.";
+  const reopenedDiscard = (message) => renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
+    testRepair: { ...baseRepair, state: "discarded", message },
+    roles: [], roleAttention: new Map(), adoption: adoptionStub,
+    disabled: false, primaryBaselineAction: false,
+  }));
+  assert.equal(reopenedDiscard(undefined), "", "a completed discard without a leftover stays quiet");
+  assert.equal(reopenedDiscard(discardNotice).split(discardNotice).length - 1, 1,
+    "a reopened discard reports the leftover once, even without a repository readiness card");
   for (const reason of [baseRepair.reason, { type: "dependency_floor", value: { modules: [] } }]) {
     const blockedRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
       testRepair: { ...baseRepair, reason },

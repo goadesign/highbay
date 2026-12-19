@@ -170,7 +170,10 @@ export function RepositoryMigrationPanel({
         <Badge variant={serviceCheck?.variant ?? status.badgeVariant}>{serviceCheck?.label ?? status.badgeLabel}</Badge>
       </header>
 
-      <p className="repair-copy">{serviceCheck?.summary ?? status.detail}</p>
+      <p className="repair-copy">
+        {serviceCheck?.summary ?? status.detail}
+        {cleanup?.state === "discarded" && cleanup.message !== undefined ? <> {cleanup.message}</> : null}
+      </p>
 
       {serviceCheck?.failure === undefined ? null : (
         <p className="workspace-error" role="alert">{serviceCheck.failure}</p>

@@ -341,6 +341,19 @@ delegates the status read to the control plane, which selects the change and
 derives the stage from the saved build and verification evidence. It may
 read Git to detect a manual merge. It reads role state from the team cache.
 
+When a user reopens an existing repository, the control plane reuses saved
+checks and approvals only for their recorded module and commit. On APFS,
+adoption records capture the verified volume UUID with the directory inode,
+so the same folder keeps its evidence if macOS assigns the volume a new device
+number. Records without a verified volume UUID require the original device
+number and inode. The server still checks the live directory before starting
+work or applying a repair. A plain Go request waits for a passing baseline on
+its selected commit. Its saved scope can use a fresh baseline after the owner
+replaces the checkout. When the owner discards a repair or cleanup, Highbay
+stops its worker and removes its verified linked worktree and private branch.
+If the worktree is absent and the original workspace cannot be verified,
+Highbay discards the attempt and reports that it left the private branch alone.
+
 `init_project` stages and checks the starter before publication and writes a
 random workspace identity token into `.git/highbay-workspace-id` (inside Git
 metadata so it never appears in the working tree) alongside the volume and

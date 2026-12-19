@@ -74,7 +74,7 @@ func (c *ControlPlane) baselineImports(saved savedAdoption) (serviceImportScan, 
 	if err != nil {
 		return serviceImportScan{}, err
 	}
-	if target != saved.BaselineTarget || target.Commit != check.Commit || target.Module != check.ModulePath {
+	if !c.sameAdoptionTarget(saved.BaselineTarget, target) || target.Commit != check.Commit || target.Module != check.ModulePath {
 		return serviceImportScan{}, genhighbay.MakeConflict(errors.New("the tested project or commit changed; reopen Discover first"))
 	}
 	if err := validateAdoptionCommit(insp, target, check.Commit); err != nil {

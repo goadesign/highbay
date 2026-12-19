@@ -24,6 +24,37 @@ type isolatedWorktree struct {
 	Branch string
 }
 
+// discardRepositoryCheckout removes the saved attempt's linked worktree. If
+// the worktree is absent, only the verified workspace authorizes deleting its
+// private branch. Otherwise the attempt ends with the branch left alone.
+func (c *ControlPlane) discardRepositoryCheckout(
+	ctx context.Context, checkout isolatedWorktree, target adoptionTarget,
+) (string, error) {
+	linked, err := checkout.inspectLink(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !linked {
+		root, err := c.openBoundAdoptionRoot(target)
+		if err != nil {
+			return fmt.Sprintf("Highbay could not verify the original workspace. It left any private branch named %s in place.", checkout.Branch), nil
+		}
+		if err := root.Close(); err != nil {
+			return "", err
+		}
+	}
+	tip, err := checkout.branchTip(ctx)
+	if err != nil {
+		return "", err
+	}
+	if linked {
+		if _, err := runMergeGit(ctx, checkout.Repo, os.DevNull, "", "worktree", "remove", "--force", "--", checkout.Directory); err != nil {
+			return "", err
+		}
+	}
+	return "", checkout.deleteBranch(ctx, tip)
+}
+
 // create checks out the starting commit in a separate linked
 // worktree. A previously created matching registration can be reused.
 func (w isolatedWorktree) create(ctx context.Context, base string) error {
@@ -105,13 +136,50 @@ func (w isolatedWorktree) inspect(ctx context.Context) error {
 	return nil
 }
 
-// remove removes only the registered copy and its private ref.
-// The owner explicitly authorizes discarding that copy's worktree changes.
-func (w isolatedWorktree) remove(ctx context.Context, expected string, discard bool) error {
+// removeMerged removes a clean linked worktree and its exact approved branch.
+// The caller has already verified the workspace and applied the candidate.
+func (w isolatedWorktree) removeMerged(ctx context.Context, expected string) error {
+	linked, err := w.inspectLink(ctx)
+	if err != nil {
+		return err
+	}
+	tip, err := w.branchTip(ctx)
+	if err != nil {
+		return err
+	}
+	if tip != "" && tip != expected {
+		return errors.New("the isolated branch changed before cleanup; leaving its worktree and branch intact")
+	}
+	if linked {
+		if err := requireCleanRepairWorktree(ctx, w.Directory); err != nil {
+			return err
+		}
+		if _, err := runMergeGit(ctx, w.Repo, os.DevNull, "", "worktree", "remove", "--", w.Directory); err != nil {
+			return err
+		}
+	}
+	return w.deleteBranch(ctx, tip)
+}
+
+// inspectLink verifies any existing checkout before removal. An absent path
+// proves nothing about the repository that contains the private branch.
+func (w isolatedWorktree) inspectLink(ctx context.Context) (bool, error) {
+	if _, err := os.Lstat(w.Directory); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, w.inspect(ctx)
+}
+
+// branchTip reads the exact private ref so another Git operation cannot move
+// it between the lookup and deletion without causing deletion to fail.
+func (w isolatedWorktree) branchTip(ctx context.Context) (string, error) {
 	ref := "refs/heads/" + w.Branch
 	raw, err := runGitRead(ctx, w.Repo, "for-each-ref", "--format=%(refname) %(objectname)", ref)
 	if err != nil {
-		return err
+		return "", err
 	}
 	var old string
 	for line := range strings.SplitSeq(string(raw), "\n") {
@@ -122,35 +190,17 @@ func (w isolatedWorktree) remove(ctx context.Context, expected string, discard b
 		}
 	}
 	if old != "" && !commitIDPattern.MatchString(old) {
-		return fmt.Errorf("Git returned an invalid tip for the isolated branch %s", ref)
+		return "", fmt.Errorf("Git returned an invalid tip for the isolated branch %s", ref)
 	}
-	if !discard && old != "" && old != expected {
-		return errors.New("the isolated branch changed before cleanup; leaving its worktree and branch intact")
-	}
-	worktree := w.Directory
-	if _, err := os.Lstat(worktree); err == nil {
-		if err := w.inspect(ctx); err != nil {
-			return err
-		}
-		if !discard {
-			if err := requireCleanRepairWorktree(ctx, worktree); err != nil {
-				return err
-			}
-		}
-		args := []string{"worktree", "remove"}
-		if discard {
-			args = append(args, "--force")
-		}
-		if _, err := runMergeGit(ctx, w.Repo, os.DevNull, "", append(args, "--", worktree)...); err != nil {
-			return err
-		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if old == "" {
+	return old, nil
+}
+
+// deleteBranch removes the private branch only if its tip still matches.
+func (w isolatedWorktree) deleteBranch(ctx context.Context, tip string) error {
+	if tip == "" {
 		return nil
 	}
-	_, err = runMergeGit(ctx, w.Repo, os.DevNull, "", "update-ref", "-d", ref, old)
+	_, err := runMergeGit(ctx, w.Repo, os.DevNull, "", "update-ref", "-d", "refs/heads/"+w.Branch, tip)
 	return err
 }
 

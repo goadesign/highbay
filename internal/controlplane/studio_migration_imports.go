@@ -21,7 +21,7 @@ func (c *ControlPlane) importMigration(commit string) (briefRecord, savedAdoptio
 		return briefRecord{}, savedAdoption{}, err
 	}
 	feature, found, err := c.savedRepositoryMigration()
-	if err != nil || !found || !briefNeedsMigration(feature) || feature.Delivery.Migration.Target != saved.BaselineTarget {
+	if err != nil || !found || !briefNeedsMigration(feature) || !c.sameAdoptionTarget(feature.Delivery.Migration.Target, saved.BaselineTarget) {
 		return briefRecord{}, savedAdoption{}, err
 	}
 	return feature, saved, nil
@@ -78,7 +78,7 @@ func (c *ControlPlane) migrationSourceIssues(
 // owner's initial scan to request repairs or defer them to a sibling branch.
 func (c *ControlPlane) migrationEvidence(saved savedAdoption) ([]importguard.SourceIssue, error) {
 	module := saved.BaselineTarget
-	_, root, err := openModuleRootWithIdentity(module.Directory, module.Device, module.Inode)
+	root, err := openSavedAdoptionRoot(module)
 	if err != nil {
 		return nil, err
 	}
