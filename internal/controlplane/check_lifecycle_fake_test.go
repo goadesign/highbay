@@ -33,6 +33,9 @@ type (
 	checkGoCommand struct {
 		Args, Env []string
 		Dir       string
+		// Tmp is where the TMPDIR link pointed while the command ran: the
+		// operation's tmp folder, beside its src.
+		Tmp string
 	}
 
 	// checkGoResult is the result the fixture process writes to its streams.
@@ -114,7 +117,11 @@ func runFakeCheckGo(endpoint string, args []string) error {
 	if err != nil {
 		return err
 	}
-	raw, err := json.Marshal(checkGoCommand{Args: args, Env: os.Environ(), Dir: dir})
+	tmp, err := os.Readlink(os.Getenv("TMPDIR"))
+	if err != nil {
+		return err
+	}
+	raw, err := json.Marshal(checkGoCommand{Args: args, Env: os.Environ(), Dir: dir, Tmp: tmp})
 	if err != nil {
 		return err
 	}
@@ -140,12 +147,7 @@ func runFakeCheckGo(endpoint string, args []string) error {
 
 // source returns the operation-owned source, even for manifest-only commands.
 func (c *checkGoCommand) source() string {
-	for _, value := range c.Env {
-		if tmp, found := strings.CutPrefix(value, "TMPDIR="); found {
-			return filepath.Join(filepath.Dir(tmp), "src")
-		}
-	}
-	return ""
+	return filepath.Join(filepath.Dir(c.Tmp), "src")
 }
 
 // recorded returns the commands observed so far in request order.

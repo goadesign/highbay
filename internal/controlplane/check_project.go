@@ -94,6 +94,9 @@ type (
 		commandOutput io.Writer
 		// keepScratch is set if a native process group could still use this directory.
 		keepScratch bool
+		// tempLink is the short TMPDIR the operation's Go commands receive. start
+		// sets it, and finish removes the link once no Go command can use it.
+		tempLink *tempLink
 	}
 
 	// moduleOutcome is one module's result within an operation.
@@ -303,6 +306,10 @@ func (op *checkOperation) start(ctx context.Context) error {
 	if op.out, err = newCapWriter(op.path(outputFile)); err != nil {
 		return errors.Join(err, op.closeLive())
 	}
+	// From here every failure goes through finish, which also removes the link.
+	if err := op.createTempLink(); err != nil {
+		return op.finish(err)
+	}
 	source := op.path("src")
 	if op.grantRoot == source {
 		op.copy, err = readCheckSource(ctx, source, op.workspaceRel, nil)
@@ -350,7 +357,7 @@ func (op *checkOperation) finish(cause error) error {
 	if op.keepScratch {
 		cleanupErr = errors.New("the check files were kept because a Go command group may still be running")
 	} else {
-		cleanupErr = removeOperationScratch(op.dir)
+		cleanupErr = errors.Join(op.removeTempLink(), removeOperationScratch(op.dir))
 	}
 	err := errors.Join(cause, closeErr, cleanupErr)
 	if err == nil {
