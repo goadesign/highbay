@@ -147,6 +147,24 @@
   transform: translateX(calc(-1 * max(0px, calc(var(--dp-side-width) + 24px - (100vw - min(760px, 100vw)) / 2))));
 }
 
+.brief-request-jump { display: none; }
+
+/* Below a full desktop width the open baseline pane leaves room for one
+   Discover column. Keep its supporting request below the lead, as on phones. */
+@media (min-width: 861px) and (max-width: 1599px) {
+  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"])
+    > .workspace-main[data-layout="split"][data-view="brief"] {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--s7);
+  }
+  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]) .brief-request-jump {
+    display: block;
+  }
+}
+@media (max-width: 860px) {
+  .brief-request-jump { display: block; }
+}
+
 .dp[data-place="overlay"] {
   position: fixed;
   right: 0;

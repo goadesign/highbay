@@ -122,6 +122,7 @@ export function AdoptionPanel({
 }: AdoptionPanelProps) {
   const serviceNoticeID = useId();
   const baselineNoticeID = useId();
+  const { check, recheck } = useRepositoryRecheck(onRefresh);
   const { repository, baseline, next_action: next } = adoption;
   if (repository.dependency_floor_block !== undefined) {
     const commit = repository.commit;
@@ -164,7 +165,10 @@ export function AdoptionPanel({
     : baselineOnlyOutput
       ? "View baseline test output"
       : "View check output";
-  const outputPaneTitle = baselineOnlyOutput ? "Baseline test output" : "Baseline check output";
+  const recovery = inFeatureBrief && next === "fix_tests" && canStartRepair;
+  const outputPaneTitle = recovery ? "Existing tests" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output";
+  const stillFailing = recovery && check?.read === true && check.from.baseline?.op_id === baseline?.op_id &&
+    check.from.repository.commit === currentCommit;
   const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
   const retryDependencies = next === "retry_design_dependencies";
   const showHomeServiceFailure = serviceCheckAction !== undefined && (retryDependencies || next === "retry_service_imports");
@@ -173,6 +177,45 @@ export function AdoptionPanel({
   const retryBrief = serviceCheckAction?.brief;
   const retryStarting = serviceCheckAction?.starting === true;
   const retryError = serviceCheckAction?.error ?? null;
+  const repositoryFindings = findings.length === 0 ? null : (
+    <ul className="adoption-findings" aria-label={quietNotes ? "Repository notes" : "Repository findings"}
+      data-quiet={quietNotes || undefined}>
+      {findings.map((finding) => {
+        const badge = findingBadge(finding.severity);
+        // The server's title and detail for missing assets list file paths
+        // for the Architect, who also reads this finding. The person reads
+        // this panel's plain words for that code instead.
+        const missingAssets = finding.code === "missing_golden_path_assets";
+        const title = missingAssets ? "Missing starting files" : finding.title;
+        const detail = missingAssets
+          ? "Highbay adds the missing starting files after you choose Start designing."
+          : finding.detail;
+        return (
+          <li key={finding.code} className="adoption-finding" data-severity={finding.severity}>
+            <div className="adoption-finding-head">
+              {quietNotes ? null : <Badge variant={badge.variant}>{badge.label}</Badge>}
+              <strong>{title}</strong>
+            </div>
+            <p className="adoption-finding-detail">{detail}</p>
+            {finding.files.type === "listed" ? renderFindingFiles(finding.files.value) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+  const openOutput = canViewOutput ? (
+    <Button
+      variant={recovery ? "primary" : next === "fix_tests" ? "secondary" : "ghost"}
+      disabled={disabled}
+      aria-pressed={outputOpen || undefined}
+      onClick={() => {
+        const open = baseline.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput;
+        open(baseline.op_id, outputPaneTitle);
+      }}
+    >
+      {outputButtonLabel}
+    </Button>
+  ) : null;
 
   return (
     <section
@@ -180,7 +223,7 @@ export function AdoptionPanel({
       data-placement={placement === "below" ? "below" : undefined}
       aria-label="Repository readiness"
     >
-      <header className="adoption-head">
+      {recovery ? null : <header className="adoption-head">
         <div className="adoption-title">
           <h2>{repositoryClassLabel(repository.class)}</h2>
           <div className="adoption-meta">
@@ -191,34 +234,8 @@ export function AdoptionPanel({
         </div>
         {(showBaseline && next !== "review_service_imports" && !servicePending) || (requestSaved && headBadge.label === "Ready")
           ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
-      </header>
-
-      {findings.length > 0 ? (
-        <ul className="adoption-findings" aria-label={quietNotes ? "Repository notes" : "Repository findings"}
-          data-quiet={quietNotes || undefined}>
-          {findings.map((finding) => {
-            const badge = findingBadge(finding.severity);
-            // The server's title and detail for missing assets list file paths
-            // for the Architect, who also reads this finding. The person reads
-            // this panel's plain words for that code instead.
-            const missingAssets = finding.code === "missing_golden_path_assets";
-            const title = missingAssets ? "Missing starting files" : finding.title;
-            const detail = missingAssets
-              ? "Highbay adds the missing starting files after you choose Start designing."
-              : finding.detail;
-            return (
-              <li key={finding.code} className="adoption-finding" data-severity={finding.severity}>
-                <div className="adoption-finding-head">
-                  {quietNotes ? null : <Badge variant={badge.variant}>{badge.label}</Badge>}
-                  <strong>{title}</strong>
-                </div>
-                <p className="adoption-finding-detail">{detail}</p>
-                {finding.files.type === "listed" ? renderFindingFiles(finding.files.value) : null}
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      </header>}
+      {recovery ? null : repositoryFindings}
 
       {showHomeServiceFailure ? (
         <div className="adoption-baseline" aria-label={retryDependencies ? "Design dependency check" : "Service boundary check"}>
@@ -264,8 +281,15 @@ export function AdoptionPanel({
       ) : null}
 
       {showBaseline ? (
-        <div className="adoption-baseline">
-          {summary === undefined ? null : (
+        <div className="adoption-baseline" data-recovery={recovery || undefined}>
+          {recovery ? (
+            <p className="adoption-baseline-copy">
+              Tests must pass before design can continue.
+              {canStartRepair && onStartRepair !== undefined
+                ? " Highbay can prepare a fix on a separate branch for your review."
+                : null}
+            </p>
+          ) : summary === undefined ? null : (
             <>
               <div className="adoption-baseline-head">
                 <strong>{summary.heading}</strong>
@@ -282,13 +306,14 @@ export function AdoptionPanel({
             </p>
           ) : null}
           <div className="adoption-actions">
+            {recovery ? openOutput : null}
             {canStartRepair && currentCommit !== undefined && onStartRepair !== undefined ? (
               <Button
-                variant="primary"
+                variant={recovery && canViewOutput ? "secondary" : "primary"}
                 disabled={disabled || startingRepair}
                 onClick={() => onStartRepair(currentCommit)}
               >
-                {startingRepair ? "Starting repair…" : "Have Highbay fix tests first"}
+                {startingRepair ? "Starting repair…" : recovery ? "Have Highbay fix tests" : "Have Highbay fix tests first"}
               </Button>
             ) : null}
             {canRunBaseline && currentCommit !== undefined ? (
@@ -301,25 +326,20 @@ export function AdoptionPanel({
                 {baselineButtonLabel}
               </Button>
             ) : null}
-            {canViewOutput ? (
-              <Button
-                variant={next === "fix_tests" ? "secondary" : "ghost"}
-                disabled={disabled}
-                aria-pressed={outputOpen || undefined}
-                onClick={() => {
-                  const open = baseline.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput;
-                  open(baseline.op_id, outputPaneTitle);
-                }}
-              >
-                {outputButtonLabel}
-              </Button>
-            ) : null}
+            {recovery ? null : openOutput}
             {next === "fix_tests" || next === "resolve_findings" ? (
-              <Button variant="secondary" disabled={disabled} onClick={onRefresh}>
-                {next === "fix_tests" ? "Refresh repository" : "Check again"}
+              <Button variant="secondary" disabled={disabled || (recovery && check?.read === false)}
+                onClick={recovery ? () => recheck(adoption) : onRefresh}>
+                {recovery ? check?.read === false ? "Checking…" : "Check for repository changes"
+                  : next === "fix_tests" ? "Refresh repository" : "Check again"}
               </Button>
             ) : null}
           </div>
+          {recovery ? (
+            <p className="adoption-blocker-status" role="status">
+              {stillFailing ? "The existing tests still block this request." : null}
+            </p>
+          ) : null}
         </div>
       ) : next === "resolve_findings" ? (
         <div className="adoption-actions">
@@ -328,8 +348,22 @@ export function AdoptionPanel({
           </Button>
         </div>
       ) : null}
+      {recovery ? repositoryFindings : null}
     </section>
   );
+}
+
+// useRepositoryRecheck records which visible state an explicit scan checked.
+// Only a successful read can answer it, and a newer click owns the feedback.
+function useRepositoryRecheck(onRefresh: () => Promise<boolean>) {
+  const [check, setCheck] = useState<{ from: WorkspaceAdoption; read: boolean }>();
+  function recheck(from: WorkspaceAdoption) {
+    const pending = { from, read: false };
+    setCheck(pending);
+    void onRefresh().then((shown) => setCheck((current) =>
+      current !== pending ? current : shown ? { from, read: true } : undefined));
+  }
+  return { check, recheck };
 }
 
 // BlockerFix names the next step and whether its guidance needs a commit reminder.
@@ -377,7 +411,7 @@ function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, hasU
   // that replaced the clicked one started later and scanned again, so its
   // result answers the check too. The answer covers only the checked commit:
   // a later scan of another commit is not what the person asked about.
-  const [check, setCheck] = useState<{ from: WorkspaceAdoption; read: boolean }>();
+  const { check, recheck } = useRepositoryRecheck(onRefresh);
   const { repository } = adoption;
   const commitShort = shortCommit(repository.commit);
   const fixes = blockers.map((finding) => blockerFix(finding.code, repository.source));
@@ -415,12 +449,7 @@ function RepositoryBlockers({ adoption, blockers, disabled, inFeatureBrief, hasU
       {needsCommitReminder ? <p>{single ? "Commit the fix, then check again." : "Commit the fixes, then check again."}</p> : null}
       {hasUnsavedRequest ? <p>Your draft will be here when you can continue.</p> : null}
       <div className="adoption-actions">
-        <Button variant="primary" disabled={disabled || checking} onClick={() => {
-          const from = adoption;
-          setCheck({ from, read: false });
-          void onRefresh().then((shown) => setCheck((current) =>
-            current?.from !== from ? current : shown ? { from, read: true } : undefined));
-        }}>
+        <Button variant="primary" disabled={disabled || checking} onClick={() => recheck(adoption)}>
           {checking ? "Checking…" : "Check again"}
         </Button>
         <p className="adoption-blocker-status" role="status">
@@ -752,7 +781,9 @@ export function BaselineOutputPane({
               </div>
             ) : null}
             {output.error !== null ? <p className="workspace-error" role="alert">{output.error}</p> : null}
-            {output.capturedBytes > 0 || output.droppedBytes > 0 ? (
+            {output.failures !== undefined && output.droppedBytes > 0 ? (
+              <p className="adoption-output-meta">Output truncated. {formatBytes(output.droppedBytes)} omitted.</p>
+            ) : output.failures === undefined && (output.capturedBytes > 0 || output.droppedBytes > 0) ? (
               <p className="adoption-output-meta">
                 Captured {formatBytes(output.capturedBytes)}
                 {output.droppedBytes > 0 ? ` (${formatBytes(output.droppedBytes)} truncated)` : ""}.

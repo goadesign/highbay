@@ -87,7 +87,9 @@ export function BriefView({
   const read = brief.architect_read_at !== undefined || direction !== undefined;
   const hasDesign = designAddress !== undefined;
   const requestLeads = direction === undefined && !hasDesign;
-  const blockedByTests = requestLeads && adoption?.next_action === "fix_tests";
+  const blockedByTests = !hasDesign && adoption?.next_action === "fix_tests";
+  const repositoryHeading = hasDesign ? undefined : repositorySetupHeading(adoption?.next_action);
+  const activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : undefined;
   const delivery = brief.delivery;
   const heldByMigration = migration !== undefined && migration.feature_change_id === brief.change_id;
   const postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== undefined;
@@ -114,9 +116,9 @@ export function BriefView({
     check !== undefined ||
     canStartSaved ||
     heldByMigration ||
-    blockedByTests ||
+    repositoryHeading !== undefined ||
+    activeRepair !== undefined ||
     (!read && (
-      isActiveTestRepair(testRepair) ||
       delivery === undefined ||
       delivery.state === "queued" ||
       delivery.state === "retry" ||
@@ -132,12 +134,27 @@ export function BriefView({
     (architect.state === "ended" || architect.state === "error" || sent);
   const showManualRetry = !architectStopped && brief.action === "retry" &&
     (waitingOnAdoption || !running);
-  const underway = requestLeads && waitingOnAdoption
+  const underway = !hasDesign && waitingOnAdoption
     ? baselineRepairUnderway(testRepair, adoption) : undefined;
-  const settledRepair = requestLeads && !read && waitingOnAdoption
+  const settledRepair = !hasDesign && waitingOnAdoption
     ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : undefined;
+  // The current setup owns the heading while it holds this request. A finished
+  // repair remains historical evidence even when a new check fails.
+  const setupHeading = underway !== undefined ? "Highbay is fixing the failing tests"
+    : check !== undefined ? adoptionReadinessBadge(check).label
+    : heldByMigration && (activeRepair === undefined || migration.state !== "waiting_for_baseline")
+      ? migrationHeadingForBrief(migration, brief.action, blockedByTests)
+      : activeRepair !== undefined ? repairHeadingForBrief(activeRepair)
+        : canStartSaved ? undefined : repositoryHeading;
+  const repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor"
+    ? "Dependency update merged" : "Fix merged"
+    : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor"
+      ? "Dependency update discarded" : "Test repair discarded"
+      : undefined;
+  const repairLeads = setupHeading === undefined && requestLeads && !read && repairResult !== undefined;
   const original = <OriginalBrief brief={brief} stale={staleDelivery}
-    repairView={underway !== undefined || settledRepair !== undefined} />;
+    repairView={underway !== undefined || repairLeads}
+    showHeading={blockedByTests || underway !== undefined || repairLeads} />;
   const commitMoveNotice = staleDelivery && (!blockedByTests || underway !== undefined) && settledRepair === undefined &&
     check === undefined && !migrationRestart && !migrationCheckoutChanged && !heldImportReview &&
     delivery !== undefined && currentCommitShort !== undefined ? (
@@ -165,14 +182,7 @@ export function BriefView({
               : "Saved. Waiting to reach the Architect."}</p>
   );
 
-  const heading = underway !== undefined ? "Highbay is fixing the failing tests"
-    : settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor"
-      ? "Dependency update merged" : "Fix merged"
-    : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor"
-      ? "Dependency update discarded" : "Test repair discarded"
-    : check !== undefined ? adoptionReadinessBadge(check).label
-    : heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
-    ? migrationHeadingForBrief(migration, brief.action, adoption?.next_action === "fix_tests")
+  const heading = setupHeading ?? (repairLeads ? repairResult
     : canStartSaved
       ? importReview !== undefined ? "Review existing service boundaries"
         : read && !staleDelivery ? "Your request"
@@ -185,21 +195,9 @@ export function BriefView({
         ? direction !== undefined ? "What the design covers" : "Your request"
         : direction !== undefined
           ? "What the proposal will cover"
-          : waitingOnAdoption && isActiveTestRepair(testRepair)
-            ? repairHeadingForBrief(testRepair)
-            : waitingOnAdoption && adoption?.next_action === "wait_for_baseline"
-              ? "Checking baseline tests before starting"
-              : waitingOnAdoption && adoption?.next_action === "fix_tests"
-                ? "Fix failing baseline tests before starting"
-                : waitingOnAdoption && adoption?.next_action === "prepare_dependency_update"
-                  ? "Update design dependencies before starting"
-                : waitingOnAdoption && adoption?.next_action === "run_baseline"
-                  ? "Run baseline tests before starting"
-                  : waitingOnAdoption && adoption?.next_action === "resolve_findings"
-                    ? "Resolve repository blockers before starting"
-                    : architectStopped || showManualRetry
-                      ? "Your request is saved"
-                      : "Designing your request";
+          : architectStopped || showManualRetry
+            ? "Your request is saved"
+            : "Designing your request");
 
   function rowNoteFor(subject: string): DesignNoteDraft | null {
     return activeNote !== null &&
@@ -230,10 +228,10 @@ export function BriefView({
     <WorkspaceStage layout={requestLeads ? "solo" : "split"} view="brief">
       <StageLead>
         <h1>{heading}</h1>
-        {settledRepair?.state === "merged" ? (
+        {repairLeads && settledRepair?.state === "merged" ? (
           <p className="stage-subtitle">On branch <code>{settledRepair.target_branch}</code>.</p>
         ) : null}
-        {requestLeads ? <>{original}{requestStatus}</> : null}
+        {requestLeads && setupHeading === undefined ? <>{original}{requestStatus}</> : null}
         {requestLeads && adoption?.repository.class === "new" ? (
           <p className="stage-subtitle">The Architect adds the starter files after opening your request.</p>
         ) : null}
@@ -242,6 +240,14 @@ export function BriefView({
         {check?.dependency_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.dependency_check_failure}</p>}
         {check !== undefined && !canStartSaved ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {waitingOnAdoption && !canStartSaved ? adoptionPanel : null}
+        {requestLeads && setupHeading !== undefined ? <>{original}{requestStatus}</> : null}
+        {blockedByTests && direction !== undefined ? (
+          <div className="brief-request-jump">
+            <LinkButton variant="text" onClick={() => document.getElementById("highbay-saved-repair-request")?.focus()}>
+              Read your submitted request
+            </LinkButton>
+          </div>
+        ) : null}
         {canStartSaved && currentCommitShort !== undefined ? (
           <div className="brief-delivery">
             {migrationRestart ? (
@@ -279,9 +285,9 @@ export function BriefView({
             {startSavedMessage !== null ? <p className="workspace-error" role="alert">{startSavedMessage}</p> : null}
           </div>
         ) : null}
-        {settledRepair?.state === "merged" ? originalRepairEvidence : null}
         {waitingOnAdoption && canStartSaved ? adoptionPanel : null}
-        {offline || waitingOnAdoption || hasDesign ? null : <Stage current={direction === undefined ? "Outcomes" : "Flows"} />}
+        {offline || (waitingOnAdoption && direction === undefined) || hasDesign
+          ? null : <Stage current={direction === undefined ? "Outcomes" : "Flows"} />}
         {hasDesign && onNavigate !== undefined ? (
           <div className="workspace-actions">
             <WorkspaceLink variant="accent" address={designAddress} onNavigate={onNavigate}>
@@ -289,8 +295,9 @@ export function BriefView({
             </WorkspaceLink>
           </div>
         ) : null}
-        {direction !== undefined && !canStartSaved ? (
+        {direction !== undefined ? (
           <>
+            {setupHeading === undefined && !canStartSaved ? null : <h2>What the proposal will cover</h2>}
             <p className="stage-subtitle">
               Correct anything that misses what you meant.
             </p>
@@ -324,7 +331,17 @@ export function BriefView({
             </Ledger>
           </>
         ) : null}
-        {canStartSaved ? null : <BriefSources sources={direction?.source_reads} />}
+        <BriefSources sources={direction?.source_reads} />
+        {repairLeads && settledRepair?.state === "merged" ? originalRepairEvidence : null}
+        {!repairLeads && settledRepair !== undefined ? (
+          <section aria-label="Earlier repair">
+            <h2>Earlier repair</h2>
+            <p className="stage-subtitle">
+              {repairResult}{settledRepair.state === "merged" ? <> on branch <code>{settledRepair.target_branch}</code></> : null}.
+            </p>
+            {settledRepair.state === "merged" ? originalRepairEvidence : null}
+          </section>
+        ) : null}
         {showManualRetry || (sending && !running && !architectStopped) ? (
           <div className="brief-delivery">
             {offline ? (
@@ -344,7 +361,7 @@ export function BriefView({
         ) : null}
       </StageLead>
       {requestLeads ? null : (
-        <StageRail title="Your request" label="Submitted request">
+        <StageRail title={blockedByTests || underway !== undefined ? undefined : "Your request"} label="Submitted request">
           {original}
           {requestStatus}
         </StageRail>
@@ -353,17 +370,30 @@ export function BriefView({
   );
 }
 
+// repositorySetupHeading follows the workspace's next action when repository
+// setup still needs to run or requires a decision before the first proposal.
+function repositorySetupHeading(action: WorkspaceAdoption["next_action"] | undefined): string | undefined {
+  switch (action) {
+    case "fix_tests": return "Existing tests failed";
+    case "wait_for_baseline": return "Checking baseline tests before starting";
+    case "prepare_dependency_update": return "Update design dependencies before starting";
+    case "run_baseline": return "Run baseline tests before starting";
+    case "resolve_findings": return "Resolve repository blockers before starting";
+  }
+}
+
 // OriginalBrief keeps the submitted words and files available while the design changes around them.
-export function OriginalBrief({ brief, stale, repairView = false }: {
+export function OriginalBrief({ brief, stale, repairView = false, showHeading = repairView }: {
   brief: SubmittedBrief;
   stale?: boolean;
   repairView?: boolean;
+  showHeading?: boolean;
 }) {
   const delivery = brief.delivery;
   const kept = stale ? undefined : delivery?.kept_service_imports;
   return (
     <section className="brief-original" aria-label="Submitted request">
-      {repairView ? (
+      {showHeading ? (
         <h2 id="highbay-saved-repair-request" data-change-id={brief.change_id} tabIndex={-1}>Your request</h2>
       ) : null}
       <p>{brief.brief}</p>

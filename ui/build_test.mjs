@@ -1465,12 +1465,47 @@ test("Discover views derive manual actions strictly from server brief.action and
     ...baseBriefProps,
     adoption: failedCommit,
     brief: { ...sentBrief, architect_read_at: "2026-12-08T12:01:00Z" },
-    adoptionPanel: React.createElement("p", null, "Current test output"),
+    adoptionPanel: React.createElement(AdoptionPanel, {
+      adoption: failedCommit,
+      inFeatureBrief: true,
+      canStartRepair: true,
+      onStartRepair() {},
+    }),
   };
-  const failedHtml = renderToStaticMarkup(React.createElement(BriefView, olderRequest));
-  assert.match(failedHtml, /Fix failing baseline tests before starting/);
-  assert.match(failedHtml, /Add refund webhooks\.[\s\S]*Current test output/);
-  assert.doesNotMatch(failedHtml, /Start designing|Send to Architect/);
+  const direction = { direction: { system_scope: "Refunds publish status.", outcomes: ["See the refund status."] } };
+  for (const progress of [
+    {},
+    { architect_read_at: olderRequest.brief.architect_read_at },
+    { architect_read_at: olderRequest.brief.architect_read_at, outcomes: direction },
+  ]) {
+    const failedHtml = renderToStaticMarkup(React.createElement(BriefView, {
+      ...olderRequest,
+      brief: { ...sentBrief, attachments: [{ name: "requirements.txt", size_bytes: 12 }], ...progress },
+    }));
+    assert.match(failedHtml, /<h1>Existing tests failed<\/h1>/);
+    assert.match(failedHtml, /data-variant="primary"[^>]*>View test output<\/button>[\s\S]*Have Highbay fix tests/);
+    assert.match(failedHtml, /Check for repository changes[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
+    assert.equal((failedHtml.match(/class="brief-original"/g) ?? []).length, 1);
+    assert.doesNotMatch(failedHtml, /Your request is saved|The Architect read this request|Start designing|Send to Architect/);
+    if (progress.outcomes !== undefined) {
+      assert.match(failedHtml, /aria-label="Correct system scope"/);
+      assert.match(failedHtml, /See the refund status/);
+    }
+  }
+  // The request started on the repair's base, and its checked fix is the
+  // current checkout. A new failure on that checkout must lead over its proof.
+  const afterMergedRepair = renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    brief: { ...olderRequest.brief, outcomes: direction },
+    testRepair: {
+      repair_id: "earlier-repair", base_commit: commitA, state: "merged", target_branch: "main",
+      reason: { type: "failed_baseline", value: { ...failedCommit.baseline, commit: commitA } },
+      candidate: { commit: commitB },
+    },
+    originalRepairEvidence: React.createElement("p", null, "Original tests against the fix"),
+  }));
+  assert.match(afterMergedRepair, /View test output[\s\S]*aria-label="Earlier repair"[\s\S]*Fix merged on branch/);
+  assert.match(afterMergedRepair, /aria-label="Earlier repair"[\s\S]*Original tests against the fix/);
   const fixingCurrent = renderToStaticMarkup(React.createElement(BriefView, {
     ...olderRequest,
     testRepair: {
@@ -1479,7 +1514,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     },
   }));
   assert.match(fixingCurrent, /Highbay is fixing the failing tests/);
-  assert.match(fixingCurrent, /Add refund webhooks\.[\s\S]*Current test output/);
+  assert.match(fixingCurrent, /View test output[\s\S]*Add refund webhooks\./);
 
   // Pure library with zero main packages shows direct new-service copy and zero dropdown.
   const libHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
