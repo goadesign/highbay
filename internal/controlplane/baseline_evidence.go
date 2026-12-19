@@ -96,8 +96,8 @@ func (c *ControlPlane) requireBaselineEvidenceOwner(ctx context.Context) error {
 	return nil
 }
 
-// baselineForEvidence admits the latest Discover result, the failed check it
-// reran, or the actual starting point of the saved repair.
+// baselineForEvidence admits the visible baseline results, the saved repair's
+// starting check, or an operation explicitly retained in this project's store.
 func (c *ControlPlane) baselineForEvidence(opID string) (*genhighbay.BaselineCheck, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -118,8 +118,27 @@ func (c *ControlPlane) baselineForEvidence(opID string) (*genhighbay.BaselineChe
 	if found && repair.Baseline != nil && repair.Baseline.OpID == opID {
 		return repair.Baseline, nil
 	}
-	return nil, genhighbay.MakeNotFound(
-		errors.New("Discover and the saved repair do not address this baseline"))
+	missing := genhighbay.MakeNotFound(errors.New("Discover and the saved repair do not address this baseline"))
+	if !opIDPattern.MatchString(opID) || c.checkWorkDir == "" {
+		return nil, missing
+	}
+	raw, found, err := readNoFollow(c.checkWorkDir, opID+"/"+baselineSourceFile)
+	if errors.Is(err, os.ErrNotExist) || (err == nil && !found) {
+		return nil, missing
+	}
+	if err != nil {
+		return nil, err
+	}
+	var tree baselineSourceTree
+	if err := decodeObject(raw, &tree); err != nil {
+		return nil, err
+	}
+	if !commitIDPattern.MatchString(tree.Commit) || tree.Module == "" || !c.registeredBaselineSource(tree) {
+		return nil, missing
+	}
+	return &genhighbay.BaselineCheck{
+		OpID: opID, Commit: genhighbay.RepositoryCommit(tree.Commit), ModulePath: tree.Module, State: "tests_failed",
+	}, nil
 }
 
 // readBaselineTestFailures decodes the bounded report saved by the original

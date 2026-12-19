@@ -69,7 +69,7 @@ func (c *ControlPlane) RerunBaselineCheck(
 		return nil, genhighbay.MakeUnprocessable(errors.New("rerun requires the current baseline to report failed tests; follow the next step shown in Discover"))
 	}
 	next := savedAdoption{
-		BaselineTarget: target, PreviousBaseline: saved.Baseline,
+		BaselineTarget: target, PreviousBaseline: saved.Baseline, Rerun: true,
 		Dependencies: c.adoptionDependencyResult(saved, target),
 	}
 	return c.startBaselineCheck(ctx, insp, next)
@@ -100,7 +100,7 @@ func (c *ControlPlane) runBaselineCheck(
 	}
 	state := c.workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
 	if c.sameAdoptionTarget(saved.BaselineTarget, target) && state.Baseline != nil {
-		if saved.PreviousBaseline != nil && !ownerAction {
+		if saved.Rerun && !ownerAction {
 			return state.Baseline, nil
 		}
 		if saved.needsImportScan() {
@@ -123,7 +123,13 @@ func (c *ControlPlane) runBaselineCheck(
 	}
 	next := savedAdoption{BaselineTarget: target, Dependencies: c.adoptionDependencyResult(saved, target)}
 	if c.sameAdoptionTarget(saved.BaselineTarget, target) {
-		next.PreviousBaseline = saved.PreviousBaseline
+		next.PreviousBaseline, next.Rerun = saved.PreviousBaseline, saved.Rerun
+	} else if ownerAction && saved.Baseline != nil && saved.Baseline.State == "tests_failed" &&
+		saved.BaselineTarget.Directory == target.Directory &&
+		saved.Baseline.Commit == target.Commit && saved.Baseline.ModulePath == target.Module {
+		// The new target authorizes this check. The old result is visible
+		// history and supplies no readiness or dependency approval.
+		next.PreviousBaseline = saved.Baseline
 	}
 	return c.startBaselineCheck(ctx, insp, next)
 }
@@ -155,6 +161,11 @@ func (c *ControlPlane) startBaselineCheck(
 	}
 	if err := c.requireCurrentAdoption(ctx, target); err != nil {
 		return nil, err
+	}
+	if next.PreviousBaseline != nil {
+		if err := c.retainBaselineEvidence(next.PreviousBaseline); err != nil {
+			return nil, err
+		}
 	}
 	result := genhighbay.BaselineCheck{
 		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "running",

@@ -3773,8 +3773,8 @@ type BeginChangeResultWorkspaceAdoptionTransport struct {
 	Repository *BeginChangeResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BeginChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
-	// Failed baseline that the owner reran. Its operation ID still opens its
-	// original logs and test source.
+	// Earlier failed baseline on the same commit when the owner starts a fresh
+	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BeginChangeResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// Why committing or resolving the design dependencies stopped before Go could
 	// select them. Present when the owner can retry the check.
@@ -4651,8 +4651,8 @@ type BeginMigrationChangeResultWorkspaceAdoptionTransport struct {
 	Repository *BeginMigrationChangeResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BeginMigrationChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
-	// Failed baseline that the owner reran. Its operation ID still opens its
-	// original logs and test source.
+	// Earlier failed baseline on the same commit when the owner starts a fresh
+	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BeginMigrationChangeResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// Why committing or resolving the design dependencies stopped before Go could
 	// select them. Present when the owner can retry the check.
@@ -11940,8 +11940,8 @@ type GetBriefResultWorkspaceAdoptionTransport struct {
 	Repository *GetBriefResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *GetBriefResultBaselineCheckTransport `json:"baseline,omitempty"`
-	// Failed baseline that the owner reran. Its operation ID still opens its
-	// original logs and test source.
+	// Earlier failed baseline on the same commit when the owner starts a fresh
+	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *GetBriefResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// Why committing or resolving the design dependencies stopped before Go could
 	// select them. Present when the owner can retry the check.

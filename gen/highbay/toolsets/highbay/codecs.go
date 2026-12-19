@@ -5807,7 +5807,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
 		JSONType:    "object",
-		Description: "Failed baseline that the owner reran. Its operation ID still opens its original logs and test source.",
+		Description: "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("op_id")},
@@ -6362,7 +6362,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
 		JSONType:    "object",
-		Description: "Failed baseline that the owner reran. Its operation ID still opens its original logs and test source.",
+		Description: "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("op_id")},
@@ -13969,7 +13969,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
 		JSONType:    "object",
-		Description: "Failed baseline that the owner reran. Its operation ID still opens its original logs and test source.",
+		Description: "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("op_id")},
@@ -80851,7 +80851,7 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 		case "previous_baseline":
 			if err := validateBeginChangeResultBaselineCheckTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Failed baseline that the owner reran. Its operation ID still opens its original logs and test source.",
+				typed[key], "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.",
 			); err != nil {
 				return err
 			}

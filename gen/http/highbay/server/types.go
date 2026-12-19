@@ -2422,14 +2422,13 @@ type SkipLegacyCleanupResponseBody struct {
 	FeatureCommit *string `form:"feature_commit,omitempty" json:"feature_commit,omitempty" xml:"feature_commit,omitempty"`
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
-	// Outstanding migration work before the saved feature can start.
-	// original_folder_required means the project folder no longer matches the
-	// folder recorded for the migration. Restore that folder and reopen the
-	// project before continuing. unowned_files: the passing baseline of the
-	// current checkout found Go files in service folders that no service in the
-	// design owns, so a migration cannot start until each file belongs to a
-	// service; the workspace's service_imports review names them and still allows
-	// leaving existing exceptions as is.
+	// Outstanding migration work before the saved feature can start. restart keeps
+	// the existing migration choice on the current passing commit.
+	// review_service_imports asks the owner to choose against the current passing
+	// rerun before continuing. original_folder_required asks the owner to restore
+	// the migration's original folder and reopen the project. unowned_files
+	// reports files that migration cannot assign to a service. The workspace
+	// review names them and still allows leaving the existing imports as is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 
@@ -15774,8 +15773,8 @@ type WorkspaceAdoptionResponseBody struct {
 	Repository *RepositoryInspectionResponseBody `form:"repository" json:"repository" xml:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
-	// Failed baseline that the owner reran. Its operation ID still opens its
-	// original logs and test source.
+	// Earlier failed baseline on the same commit when the owner starts a fresh
+	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BaselineCheckResponseBody `form:"previous_baseline,omitempty" json:"previous_baseline,omitempty" xml:"previous_baseline,omitempty"`
 	// Why committing or resolving the design dependencies stopped before Go could
 	// select them. Present when the owner can retry the check.
@@ -16075,14 +16074,13 @@ type RepositoryMigrationResponseBody struct {
 	FeatureCommit *string `form:"feature_commit,omitempty" json:"feature_commit,omitempty" xml:"feature_commit,omitempty"`
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
-	// Outstanding migration work before the saved feature can start.
-	// original_folder_required means the project folder no longer matches the
-	// folder recorded for the migration. Restore that folder and reopen the
-	// project before continuing. unowned_files: the passing baseline of the
-	// current checkout found Go files in service folders that no service in the
-	// design owns, so a migration cannot start until each file belongs to a
-	// service; the workspace's service_imports review names them and still allows
-	// leaving existing exceptions as is.
+	// Outstanding migration work before the saved feature can start. restart keeps
+	// the existing migration choice on the current passing commit.
+	// review_service_imports asks the owner to choose against the current passing
+	// rerun before continuing. original_folder_required asks the owner to restore
+	// the migration's original folder and reopen the project. unowned_files
+	// reports files that migration cannot assign to a service. The workspace
+	// review names them and still allows leaving the existing imports as is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 

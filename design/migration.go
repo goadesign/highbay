@@ -17,8 +17,8 @@ var RepositoryMigration = Type("RepositoryMigration", func() {
 	Attribute("migration_commit", RepositoryCommit, "Commit where the migration landed and from which the owner can start cleanup or skip it.")
 	Attribute("feature_commit", RepositoryCommit, "Commit recorded after cleanup settles. The owner can start the feature when this commit is checked out on the target branch.")
 	Attribute("cleanup", LegacyCleanup, "The isolated cleanup attempt after the owner starts one.")
-	Attribute("state", String, "Outstanding migration work before the saved feature can start. original_folder_required means the project folder no longer matches the folder recorded for the migration. Restore that folder and reopen the project before continuing. unowned_files: the passing baseline of the current checkout found Go files in service folders that no service in the design owns, so a migration cannot start until each file belongs to a service; the workspace's service_imports review names them and still allows leaving existing exceptions as is.", func() {
-		Enum("waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready")
+	Attribute("state", String, "Outstanding migration work before the saved feature can start. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.", func() {
+		Enum("waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready")
 	})
 	Required("feature_change_id", "starting_commit", "target_branch", "checkout_commit", "state")
 })

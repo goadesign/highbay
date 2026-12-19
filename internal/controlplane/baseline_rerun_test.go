@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
+	"github.com/goadesign/highbay/internal/repoclass"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goahttp "goa.design/goa/v3/http"
@@ -254,7 +256,7 @@ func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
 		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "running",
 	}
 	require.NoError(t, cp.cards.saveAdoption(savedAdoption{
-		BaselineTarget: target, Baseline: started, PreviousBaseline: failed,
+		BaselineTarget: target, Baseline: started, PreviousBaseline: failed, Rerun: true,
 	}))
 	require.NoError(t, cp.Close())
 
@@ -270,4 +272,195 @@ func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
 	held, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, "queued", held.Delivery.State)
+}
+
+// TestRerunKeepsOlderBaselineEvidence checks that the first failure is still
+// addressable by its original operation after two reruns and a restart.
+func TestRerunKeepsOlderBaselineEvidence(t *testing.T) {
+	commands := newFakeCheckGo(t)
+	commands.setOnRun(func(command *checkGoCommand) (string, string, int) {
+		if command.Args[0] != "test" {
+			return "", "", 0
+		}
+		return `{"Action":"start","Package":"example.com/shop"}
+{"Action":"output","Package":"example.com/shop","Test":"TestShop","Output":"original failure\n"}
+{"Action":"fail","Package":"example.com/shop","Test":"TestShop"}
+{"Action":"fail","Package":"example.com/shop"}
+`, "", 1
+	})
+	repo := realTempDir(t)
+	const source = "package main\nimport \"testing\"\nfunc TestShop(t *testing.T) {}\n"
+	writeTree(t, repo, map[string]string{
+		"go.mod":       "module example.com/shop\n\ngo 1.27\n",
+		"main.go":      "package main\nfunc main() {}\n",
+		"main_test.go": source,
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "go.mod", "main.go", "main_test.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Existing project")
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	team := testTeamBinding()
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	}
+	cp := newControlPlane(t, opts)
+	first, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	second, err := cp.RerunBaselineCheck(user, &genhighbay.RerunBaselineCheckPayload{OpID: first.OpID})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	third, err := cp.RerunBaselineCheck(user, &genhighbay.RerunBaselineCheckPayload{OpID: second.OpID})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	require.NoError(t, cp.Close())
+
+	reopened := newControlPlane(t, opts)
+	view, err := reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption)
+	assert.Equal(t, second.OpID, view.Adoption.PreviousBaseline.OpID)
+	assert.Equal(t, third.OpID, view.Adoption.Baseline.OpID)
+	failures, err := reopened.GetBaselineTestFailures(user, &genhighbay.GetBaselineTestFailuresPayload{OpID: first.OpID})
+	require.NoError(t, err)
+	require.Len(t, failures.Failures, 1)
+	assert.Equal(t, "TestShop", failures.Failures[0].Test)
+	files, err := reopened.GetBaselineTestSource(user, &genhighbay.GetBaselineTestSourcePayload{
+		OpID: first.OpID, Package: "example.com/shop", Test: "TestShop",
+	})
+	require.NoError(t, err)
+	require.Len(t, files.Files, 1)
+	assert.Equal(t, source, files.Files[0].Text)
+	_, err = reopened.GetBaselineTestFailures(user, &genhighbay.GetBaselineTestFailuresPayload{OpID: newOperationID()})
+	assert.Equal(t, "not_found", goaErrorName(err))
+}
+
+// TestBaselineCheckAfterRemountKeepsFailureEvidence uses the ordinary owner
+// action for a changed physical target with the same committed module.
+func TestBaselineCheckAfterRemountKeepsFailureEvidence(t *testing.T) {
+	commands := newFakeCheckGo(t)
+	repo := realTempDir(t)
+	const source = "package main\nimport \"testing\"\nfunc TestShop(t *testing.T) {}\n"
+	writeTree(t, repo, map[string]string{
+		"go.mod":       "module example.com/shop\n\ngo 1.27\n",
+		"go.sum":       "",
+		"main.go":      "package main\nfunc main() {}\n",
+		"main_test.go": source,
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "go.mod", "go.sum", "main.go", "main_test.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Existing module")
+	team := testTeamBinding()
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		ObserveWorkspace: func(ctx context.Context, root string) (WorkspaceObservation, error) {
+			view, err := ObserveLocalWorkspace(ctx, root)
+			view.Inspection.Class = repoclass.ClassGoaOffPath
+			return view, err
+		},
+	}
+	cp := newControlPlane(t, opts)
+	_, current, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	stale := current
+	stale.Device, stale.VolumeID = stale.Device+1, ""
+	failed := &genhighbay.BaselineCheck{
+		OpID: newOperationID(), Commit: stale.Commit, ModulePath: stale.Module, State: "tests_failed",
+	}
+	dep := &adoptionDependencies{Target: stale, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "passed"}
+	require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: failed, BaselineTarget: stale, Dependencies: dep}))
+	dir := filepath.Join(cp.checkWorkDir, failed.OpID)
+	writeTree(t, dir, map[string]string{
+		baselineTestFailuresFile: `{"complete":true,"failures":[{"package":"example.com/shop","test":"TestShop"}]}`,
+		outputFile:               "earlier test log",
+		outputMetaFile:           `{"captured":16,"dropped":0}`,
+	})
+	require.NoError(t, saveBaselineSource(dir, stale.Directory, "."))
+	submitted, err := cp.SubmitBrief(user, &genhighbay.SubmitBriefPayload{
+		SubmissionKey: "454cf80d-4214-45de-ab66-002b18e38607", Brief: "Add a status endpoint.",
+		Attachments: []*genhighbay.TeamMessageAttachment{},
+	})
+	require.NoError(t, err)
+	brief, found, err := cp.cards.loadBrief(submitted.ChangeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	brief.Delivery = queuedRepositoryDelivery(stale.Commit, genhighbay.NewAdoptionServiceExisting(
+		&genhighbay.ExistingService{PackageDir: "."},
+	))
+	brief.Delivery.State = "sent"
+	brief.Delivery.Strategy = new(genhighbay.RepositoryStrategy("adopt_with_request"))
+	brief.Delivery.DesignTarget = &stale
+	brief.ArchitectReadAt = new(time.Now().UTC().Round(0))
+	require.NoError(t, cp.cards.replaceBriefManifest(brief))
+	repair := testRepairRecord{
+		ID: genhighbay.TestRepairID(newOperationID()), Repo: repo, Prefix: ".", TargetRef: "refs/heads/main", Target: stale,
+		DependencyFloor: &genhighbay.DependencyFloorBlock{Modules: []*genhighbay.ModuleFloorBlock{
+			{Module: "example.com/dependency", ResolvedVersion: "v1.0.0", Floor: "v1.1.0"},
+		}},
+	}.withCandidateCheck(stale.Commit, []*genhighbay.RepairFileChange{})
+	repair.State, repair.Candidate.CandidateCheck.State = "merged", "passed"
+	require.NoError(t, cp.cards.saveTestRepair(repair))
+	require.NoError(t, cp.Close())
+
+	reopened := newControlPlane(t, opts)
+	reopened.work.wait(checkWork)
+	view, err := reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), view.Adoption.NextAction)
+	assert.Equal(t, failed, view.Adoption.Baseline)
+	_, err = reopened.RerunBaselineCheck(user, &genhighbay.RerunBaselineCheckPayload{OpID: failed.OpID})
+	assert.Equal(t, "conflict", goaErrorName(err))
+	rechecked, err := reopened.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: current.Commit})
+	require.NoError(t, err)
+	reopened.work.wait(checkWork)
+	require.NoError(t, reopened.Close())
+
+	settled := newControlPlane(t, opts)
+	settled.work.wait(checkWork)
+	after, err := settled.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, after.Adoption)
+	assert.Equal(t, rechecked.OpID, after.Adoption.Baseline.OpID)
+	assert.Equal(t, "passed", after.Adoption.Baseline.State)
+	assert.Equal(t, failed, after.Adoption.PreviousBaseline)
+	log, err := settled.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{OpID: &failed.OpID})
+	require.NoError(t, err)
+	assert.Equal(t, "earlier test log", log.Text)
+	failures, err := settled.GetBaselineTestFailures(user, &genhighbay.GetBaselineTestFailuresPayload{OpID: failed.OpID})
+	require.NoError(t, err)
+	require.Len(t, failures.Failures, 1)
+	files, err := settled.GetBaselineTestSource(user, &genhighbay.GetBaselineTestSourcePayload{
+		OpID: failed.OpID, Package: "example.com/shop", Test: "TestShop",
+	})
+	require.NoError(t, err)
+	require.Len(t, files.Files, 1)
+	assert.Equal(t, source, files.Files[0].Text)
+	updated, err := settled.cards.loadAdoption()
+	require.NoError(t, err)
+	assert.Equal(t, current, updated.BaselineTarget)
+	assert.False(t, updated.Rerun)
+	require.NotNil(t, updated.Dependencies)
+	assert.Equal(t, current, updated.Dependencies.Target)
+	assert.NotEqual(t, dep.OpID, updated.Dependencies.OpID)
+	savedBrief, found, err := settled.cards.loadBrief(brief.ChangeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, brief, savedBrief)
+	savedRepair, found, err := settled.cards.loadTestRepair()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, repair, savedRepair)
+	assert.NotContains(t, team.Service.(*teamServiceFixture).calls, "wake:"+brief.ChangeID)
+	var runs int
+	for _, command := range commands.recorded() {
+		if command.Args[0] == "test" {
+			runs++
+		}
+	}
+	assert.Equal(t, 1, runs)
 }

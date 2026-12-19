@@ -83,7 +83,7 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	}}
 	delivery := queuedRepositoryDelivery(commit, request.Service)
 	delivery.Strategy = request.Strategy
-	require.NoError(t, cp.admitRepositoryStrategy(user, inspected, target, review, delivery, nil))
+	require.NoError(t, cp.admitRepositoryStrategy(user, inspected, target, review, delivery, nil, false))
 	require.NotNil(t, delivery.Migration)
 	assert.Equal(t, target, delivery.Migration.Target)
 	assert.Empty(t, delivery.ImportCheck)

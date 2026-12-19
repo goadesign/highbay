@@ -199,7 +199,7 @@ func TestRerunMigrationNeedsTheNewImportReview(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Adoption)
 	require.NotNil(t, workspace.Migration)
-	assert.Equal(t, "restart", workspace.Migration.State)
+	assert.Equal(t, "review_service_imports", workspace.Migration.State)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), workspace.Adoption.NextAction)
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
 	assert.NotContains(t, fixture.calls, "wake-migration")
@@ -242,6 +242,82 @@ func TestRerunMigrationNeedsTheNewImportReview(t *testing.T) {
 	require.True(t, found)
 	assert.Equal(t, rerun.OpID, saved.Delivery.ImportCheck)
 	assert.Equal(t, "sent", saved.Delivery.Migration.Notice)
+}
+
+// TestRerunOnNewerCommitRequiresFreshMigrationChoice starts with a migration
+// notice for an older commit. A passing rerun cannot move that approval or
+// send another notice until the owner chooses against its exact evidence.
+func TestRerunOnNewerCommitRequiresFreshMigrationChoice(t *testing.T) {
+	for _, strategy := range []genhighbay.RepositoryStrategy{"migrate_first", "leave_as_is"} {
+		t.Run(string(strategy), func(t *testing.T) {
+			cp, repo, fixture := newHeldMigrationProject(t)
+			adoptionTestGit(t, repo, "rm", "-q", heldMigrationStray)
+			adoptionTestGit(t, repo, "commit", "-q", "-m", "Only designed services")
+			older := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+			user := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerUser})
+			request := heldMigrationRequest(older)
+			feature, err := cp.StartRepositoryBrief(user, request)
+			require.NoError(t, err)
+			cp.work.wait(checkWork)
+			require.Equal(t, 1, slicesCount(fixture.calls, "wake-migration"))
+
+			adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance the original branch")
+			_, target, err := cp.inspectAdoption(user)
+			require.NoError(t, err)
+			failed := &genhighbay.BaselineCheck{
+				OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
+			}
+			require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: failed, BaselineTarget: target}))
+			rerun, err := cp.RerunBaselineCheck(user, &genhighbay.RerunBaselineCheckPayload{OpID: failed.OpID})
+			require.NoError(t, err)
+			cp.work.wait(checkWork)
+
+			choose := &genhighbay.StartSavedRepositoryBriefPayload{
+				ChangeID: feature.ChangeID, Commit: target.Commit, Service: request.Service,
+				Strategy: &strategy, ImportCheckOpID: &rerun.OpID,
+			}
+			view, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			require.NotNil(t, view.Migration)
+			assert.Equal(t, "review_service_imports", view.Migration.State)
+			assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
+			missing := *choose
+			missing.Strategy, missing.ImportCheckOpID = nil, nil
+			_, err = cp.StartSavedRepositoryBrief(user, &missing)
+			assert.Equal(t, "conflict", goaErrorName(err))
+			stale := *choose
+			stale.ImportCheckOpID = &failed.OpID
+			_, err = cp.StartSavedRepositoryBrief(user, &stale)
+			assert.Equal(t, "conflict", goaErrorName(err))
+			cp.work.wait(checkWork)
+			assert.Equal(t, 1, slicesCount(fixture.calls, "wake-migration"))
+
+			resumed, err := cp.StartSavedRepositoryBrief(user, choose)
+			require.NoError(t, err)
+			cp.work.wait(checkWork)
+			assert.Equal(t, feature.ChangeID, resumed.ChangeID)
+			assert.Equal(t, feature.Brief, resumed.Brief)
+			assert.Equal(t, feature.Attachments, resumed.Attachments)
+			saved, found, err := cp.cards.loadBrief(feature.ChangeID)
+			require.NoError(t, err)
+			require.True(t, found)
+			require.NotNil(t, saved.Delivery)
+			assert.Equal(t, target.Commit, saved.Delivery.Commit)
+			assert.Equal(t, rerun.OpID, saved.Delivery.ImportCheck)
+			_, err = cp.StartSavedRepositoryBrief(user, choose)
+			require.NoError(t, err)
+			cp.work.wait(checkWork)
+			if strategy == "migrate_first" {
+				require.NotNil(t, saved.Delivery.Migration)
+				assert.Equal(t, target, saved.Delivery.Migration.Target)
+				assert.Equal(t, 2, slicesCount(fixture.calls, "wake-migration"))
+			} else {
+				assert.Nil(t, saved.Delivery.Migration)
+				assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+feature.ChangeID))
+				assert.Equal(t, 1, slicesCount(fixture.calls, "wake-migration"))
+			}
+		})
+	}
 }
 
 // TestMigrationRestartWaitsForEveryFileToHaveAService moves a held migration's

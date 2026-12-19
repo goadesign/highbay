@@ -980,7 +980,7 @@ export interface RepositoryMigration {
   migration_change_id?: string;
   migration_commit?: string;
   starting_commit: string;
-  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "restart" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "ready";
+  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "restart" | "review_service_imports" | "unowned_files" | "designing" | "cleanup" | "checkout_changed" | "original_folder_required" | "ready";
   target_branch: string;
 }
 
@@ -9556,6 +9556,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "waiting_for_architect",
           "retry_architect",
           "restart",
+          "review_service_imports",
           "unowned_files",
           "designing",
           "cleanup",

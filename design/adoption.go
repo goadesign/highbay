@@ -266,7 +266,7 @@ var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
 	Description("The repository inspection and baseline evidence before the project's first design.")
 	Attribute("repository", RepositoryInspection, "Facts about the currently bound workspace.")
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
-	Attribute("previous_baseline", BaselineCheck, "Failed baseline that the owner reran. Its operation ID still opens its original logs and test source.")
+	Attribute("previous_baseline", BaselineCheck, "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.")
 	Attribute("dependency_check_failure", String, "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.", func() {
 		MinLength(1)
 	})

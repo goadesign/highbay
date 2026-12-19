@@ -235,7 +235,8 @@ func (c *ControlPlane) repositoryBriefAdoption(
 		return nil, err
 	}
 	adoption := c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)
-	if err := c.admitRepositoryStrategy(ctx, insp, target, adoption, delivery, importCheck); err != nil {
+	requiresFreshReview := saved.Rerun && c.sameAdoptionTarget(saved.BaselineTarget, target)
+	if err := c.admitRepositoryStrategy(ctx, insp, target, adoption, delivery, importCheck, requiresFreshReview); err != nil {
 		return nil, err
 	}
 	if !c.adoptionAllowsBriefStart(adoption) {
@@ -293,7 +294,7 @@ func (c *ControlPlane) briefNextAction(
 			switch migration.State {
 			case "retry_architect":
 				return "retry"
-			case "ready", "restart", "unowned_files":
+			case "ready", "restart", migrationImportReviewRequired, "unowned_files":
 				return "start"
 			}
 		}

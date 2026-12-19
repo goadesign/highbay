@@ -47,9 +47,12 @@ type (
 	savedAdoption struct {
 		Baseline       *genhighbay.BaselineCheck `json:"baseline,omitempty"`
 		BaselineTarget adoptionTarget            `json:"baseline_target"`
-		// PreviousBaseline identifies the failure replaced by an explicit
-		// rerun. Its original operation still owns the logs and test source.
+		// PreviousBaseline identifies the earlier failure on the selected
+		// commit. Its original operation owns the logs and test source.
 		PreviousBaseline *genhighbay.BaselineCheck `json:"previous_baseline,omitempty"`
+		// Rerun records that the latest check used the explicit rerun action.
+		// An older result can be visible without granting that authorization.
+		Rerun bool `json:"rerun,omitempty"`
 		// Dependencies records the outcome of selecting the committed design dependencies.
 		Dependencies *adoptionDependencies `json:"dependencies,omitempty"`
 		// ImportScan distinguishes an older pass from an inspected module,

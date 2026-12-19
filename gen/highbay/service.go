@@ -5038,14 +5038,13 @@ type RepositoryMigration struct {
 	FeatureCommit *RepositoryCommit
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanup
-	// Outstanding migration work before the saved feature can start.
-	// original_folder_required means the project folder no longer matches the
-	// folder recorded for the migration. Restore that folder and reopen the
-	// project before continuing. unowned_files: the passing baseline of the
-	// current checkout found Go files in service folders that no service in the
-	// design owns, so a migration cannot start until each file belongs to a
-	// service; the workspace's service_imports review names them and still allows
-	// leaving existing exceptions as is.
+	// Outstanding migration work before the saved feature can start. restart keeps
+	// the existing migration choice on the current passing commit.
+	// review_service_imports asks the owner to choose against the current passing
+	// rerun before continuing. original_folder_required asks the owner to restore
+	// the migration's original folder and reopen the project. unowned_files
+	// reports files that migration cannot assign to a service. The workspace
+	// review names them and still allows leaving the existing imports as is.
 	State string
 }
 
@@ -8479,8 +8478,8 @@ type WorkspaceAdoption struct {
 	Repository *RepositoryInspection
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheck
-	// Failed baseline that the owner reran. Its operation ID still opens its
-	// original logs and test source.
+	// Earlier failed baseline on the same commit when the owner starts a fresh
+	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *BaselineCheck
 	// Why committing or resolving the design dependencies stopped before Go could
 	// select them. Present when the owner can retry the check.
@@ -20668,14 +20667,13 @@ type jsonRepositoryMigrationTransport struct {
 	FeatureCommit *jsonRepositoryCommitTransport `json:"feature_commit,omitempty"`
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *jsonLegacyCleanupTransport `json:"cleanup,omitempty"`
-	// Outstanding migration work before the saved feature can start.
-	// original_folder_required means the project folder no longer matches the
-	// folder recorded for the migration. Restore that folder and reopen the
-	// project before continuing. unowned_files: the passing baseline of the
-	// current checkout found Go files in service folders that no service in the
-	// design owns, so a migration cannot start until each file belongs to a
-	// service; the workspace's service_imports review names them and still allows
-	// leaving existing exceptions as is.
+	// Outstanding migration work before the saved feature can start. restart keeps
+	// the existing migration choice on the current passing commit.
+	// review_service_imports asks the owner to choose against the current passing
+	// rerun before continuing. original_folder_required asks the owner to restore
+	// the migration's original folder and reopen the project. unowned_files
+	// reports files that migration cannot assign to a service. The workspace
+	// review names them and still allows leaving the existing imports as is.
 	State *string `json:"state"`
 }
 
@@ -20717,8 +20715,8 @@ func validatejsonRepositoryMigrationTransport(value *jsonRepositoryMigrationTran
 		}
 	}
 	if value.State != nil {
-		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "restart" || *value.State == "unowned_files" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "original_folder_required" || *value.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
+		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "restart" || *value.State == "review_service_imports" || *value.State == "unowned_files" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "original_folder_required" || *value.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
 		}
 	}
 	return err
@@ -30961,8 +30959,8 @@ type jsonWorkspaceAdoptionTransport struct {
 	Repository *jsonRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *jsonBaselineCheckTransport `json:"baseline,omitempty"`
-	// Failed baseline that the owner reran. Its operation ID still opens its
-	// original logs and test source.
+	// Earlier failed baseline on the same commit when the owner starts a fresh
+	// check. Its operation ID still opens the original logs and test source.
 	PreviousBaseline *jsonBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// Why committing or resolving the design dependencies stopped before Go could
 	// select them. Present when the owner can retry the check.
@@ -38120,8 +38118,8 @@ func validateRepositoryMigrationOriginal(value *RepositoryMigration) (err error)
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "restart" || value.State == "unowned_files" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "original_folder_required" || value.State == "ready") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
+	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "restart" || value.State == "review_service_imports" || value.State == "unowned_files" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "original_folder_required" || value.State == "ready") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "review_service_imports", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
 	}
 	return err
 }
@@ -128736,7 +128734,7 @@ func validateArchitectBriefJSONValue2(path string, value any, description string
 		case "previous_baseline":
 			if err := validateArchitectBriefJSONValue13(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Failed baseline that the owner reran. Its operation ID still opens its original logs and test source.",
+				typed[key], "Earlier failed baseline on the same commit when the owner starts a fresh check. Its operation ID still opens the original logs and test source.",
 			); err != nil {
 				return err
 			}
@@ -151677,7 +151675,7 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Outstanding migration work before the saved feature can start. original_folder_required means the project folder no longer matches the folder recorded for the migration. Restore that folder and reopen the project before continuing. unowned_files: the passing baseline of the current checkout found Go files in service folders that no service in the design owns, so a migration cannot start until each file belongs to a service; the workspace's service_imports review names them and still allows leaving existing exceptions as is.",
+				typed[key], "Outstanding migration work before the saved feature can start. restart keeps the existing migration choice on the current passing commit. review_service_imports asks the owner to choose against the current passing rerun before continuing. original_folder_required asks the owner to restore the migration's original folder and reopen the project. unowned_files reports files that migration cannot assign to a service. The workspace review names them and still allows leaving the existing imports as is.",
 			); err != nil {
 				return err
 			}

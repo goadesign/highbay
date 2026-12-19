@@ -1354,6 +1354,9 @@ be resolved first, `not_implemented` (`501`) when no check runner is configured,
 or `unavailable` (`503`) during shutdown.
 If setup fails because Go cannot fetch a private module, see
 [Using a local Go module proxy](#local-go-proxy).
+If the project has a saved failure on the same module and commit but its
+checkout identity changed, the owner can start a check against the current
+checkout. The earlier failure stays available as `adoption.previous_baseline`.
 
 #### `rerun_baseline_check`
 
@@ -1363,8 +1366,9 @@ rechecks the selected module, commit, and operation before accepting another
 run. The response is a new `BaselineCheck` (`202 Accepted`). The server runs
 that committed module with your file and network access. Read
 [`get_workspace`](#get_workspace) for progress and the previous failure in
-`adoption.previous_baseline`. Its operation ID still opens the earlier
-output and [test source](#get_baseline_test_source).
+`adoption.previous_baseline`. Retained output and
+[test source](#get_baseline_test_source) remain available by operation ID
+after subsequent checks.
 
 A replaced operation, changed checkout, or concurrent repository work returns
 `conflict` (`409`). A current result that cannot be rerun returns
@@ -2014,7 +2018,7 @@ project. It shows its ordinary reconnect state for a lost connection.
   `adoption` (`WorkspaceAdoption`) reports the observed `repository`
   classification (`new`, `not_go`, `scan_incomplete`, `go`, `goa_off_path`, or
   `goa_golden_path`) and readiness findings, optional latest `baseline` check,
-  optional `previous_baseline` failure retained after a rerun,
+  optional `previous_baseline` failure retained with a fresh check on the same commit,
   optional `service_imports` (`ServiceImportReview`), and the single workspace
   step `next_action` (`write_request`, `resolve_findings`, `run_baseline`,
   `wait_for_baseline`, `fix_tests`, `prepare_dependency_update`,
@@ -2042,7 +2046,7 @@ project. It shows its ordinary reconnect state for a lost connection.
   `migration_change_id`, `starting_commit`, `target_branch`, `checkout_commit`, optional
   `migration_commit` and `feature_commit`, optional `cleanup`, and `state`:
   `waiting_for_baseline`, `waiting_for_architect`, `retry_architect`,
-  `restart`, `unowned_files`, `designing`, `cleanup`, `checkout_changed`,
+  `restart`, `review_service_imports`, `unowned_files`, `designing`, `cleanup`, `checkout_changed`,
   `original_folder_required`, or `ready`) even after `adoption` clears when
   the migration opens its design.
   For `checkout_changed`, `target_branch` and `checkout_commit` identify
@@ -2051,6 +2055,9 @@ project. It shows its ordinary reconnect state for a lost connection.
   For `original_folder_required`, the project owner must stop Highbay,
   restore the original folder at the project path, and open the saved request
   again. The migration and any cleanup evidence remain saved.
+  `restart` keeps the saved migration choice on the passing commit.
+  `review_service_imports` asks the owner to submit a choice with
+  `import_check_op_id` from the passing rerun before that migration may start.
   `unowned_files` means the passing baseline of the current checkout found Go
   files that no service in the design owns, so the migration cannot start;
   `adoption.service_imports` names them. `ready` without `migration_commit`
