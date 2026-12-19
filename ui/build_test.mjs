@@ -5097,7 +5097,7 @@ test("repository writes stay pending until the workspace read settles", async ()
   }
 });
 
-test("check-output paging sends only op_id on first page, only cursor on continuation, and discards stale continuations", async () => {
+test("full check output follows cursors and aborts when another check opens", async () => {
   const built = buildSync({
     entryPoints: [path.join(dirname, "src/workspace-adoption-controller.ts")],
     bundle: true,
@@ -5106,7 +5106,7 @@ test("check-output paging sends only op_id on first page, only cursor on continu
     write: false,
   });
   const module = { exports: {} };
-  vm.runInNewContext(built.outputFiles[0].text, { module, exports: module.exports });
+  vm.runInNewContext(built.outputFiles[0].text, { module, exports: module.exports, AbortController });
   const { createAdoptionController } = module.exports;
 
   const opA = "a".repeat(32);
@@ -5132,8 +5132,8 @@ test("check-output paging sends only op_id on first page, only cursor on continu
   ];
   const ctrl = createAdoptionController({
     closeReference: () => {},
-    request: (op, payload) => {
-      calls.push({ op, payload: { ...payload }, keys: Object.keys(payload).sort() });
+    request: (op, payload, signal) => {
+      calls.push({ op, payload: { ...payload }, keys: Object.keys(payload).sort(), signal });
       return responses.shift()();
     },
     refresh: async () => true,
@@ -5147,28 +5147,23 @@ test("check-output paging sends only op_id on first page, only cursor on continu
   assert.equal(calls[0].op, "read_check_output");
   assert.deepEqual(calls[0].keys, ["op_id"]);
   assert.deepEqual(calls[0].payload, { op_id: opA });
-  assert.equal(ctrl.state.evidence.output.text, "page-1\n");
-  assert.equal(ctrl.state.evidence.output.nextCursor, "cur-a-2");
-
-  ctrl.loadMoreOutput();
-  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls[1].op, "read_check_output");
   assert.deepEqual(calls[1].keys, ["cursor"], "Continuation must send only cursor without op_id");
   assert.deepEqual(calls[1].payload, { cursor: "cur-a-2" });
-  assert.equal(ctrl.state.evidence.output.text, "page-1\npage-2\n");
+  assert.equal(ctrl.state.evidence.output.pages.map(({ text }) => text).join(""), "page-1\npage-2\n");
   assert.equal(ctrl.state.evidence.output.nextCursor, "cur-a-3");
 
   // Start a slow continuation for opA, then switch to opB before it resolves.
-  ctrl.loadMoreOutput();
   assert.deepEqual(calls[2].keys, ["cursor"]);
   assert.deepEqual(calls[2].payload, { cursor: "cur-a-3" });
 
   ctrl.openOutput(opB, "Repair check output");
+  assert.equal(calls[2].signal.aborted, true);
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(calls[3].keys, ["op_id"]);
   assert.deepEqual(calls[3].payload, { op_id: opB });
   assert.equal(ctrl.state.evidence.output.opID, opB);
-  assert.equal(ctrl.state.evidence.output.text, "other-check\n");
+  assert.equal(ctrl.state.evidence.output.pages.map(({ text }) => text).join(""), "other-check\n");
 
   // Delayed continuation from opA must never overwrite opB.
   resolveSlowContinuation({
@@ -5177,8 +5172,31 @@ test("check-output paging sends only op_id on first page, only cursor on continu
   });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(ctrl.state.evidence.output.opID, opB);
-  assert.equal(ctrl.state.evidence.output.text, "other-check\n");
+  assert.equal(ctrl.state.evidence.output.pages.map(({ text }) => text).join(""), "other-check\n");
   assert.equal(ctrl.state.evidence.output.nextCursor, undefined);
+});
+
+test("check log sections preserve matches and copied text across boundaries", async () => {
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/domain/check-log.ts")],
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, { module, exports: module.exports, performance, setTimeout });
+  const { appendCheckOutput, findCheckLogMatch } = module.exports;
+  const first = "x".repeat(65530) + "broken ";
+  const last = "across sections\n";
+  const pages = appendCheckOutput(appendCheckOutput([], first), last);
+  assert.equal(pages.length, 2);
+  assert.equal(pages.map(({ text }) => text).join(""), first + last);
+  const signal = new AbortController().signal;
+  const match = await findCheckLogMatch(pages, "broken across", { page: 0, offset: 0 }, signal);
+  assert.deepEqual({ ...match }, { page: 0, offset: 65530 });
+  const wrapped = await findCheckLogMatch(pages, "broken across", { page: 1, offset: 10 }, signal);
+  assert.deepEqual({ ...wrapped }, { page: 0, offset: 65530 });
 });
 
 test("starting test source cancels when the check is replaced, but a repair can keep its original evidence", async () => {
@@ -6693,24 +6711,25 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const baselineHtml = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
     output: {
       title: "Baseline check output", opID: "op-1", loading: false,
-      text: "go test ok", capturedBytes: 10, droppedBytes: 0, error: null,
+      pages: [{ text: "go test ok", lines: 1 }], capturedBytes: 10, droppedBytes: 0, error: null,
     },
     disabled: false, onClose: () => {}, onLoadMore: () => {},
   }));
   assert.ok(baselineHtml.includes('data-place="side"'), baselineHtml);
-  assert.ok(baselineHtml.includes('class="dp-expand">Expand<'), baselineHtml);
+  assert.ok(baselineHtml.includes('aria-label="Expand"'), baselineHtml);
+  assert.ok(baselineHtml.includes('class="dp-reading-footer"'), baselineHtml);
   assert.ok(baselineHtml.includes("go test ok"), baselineHtml);
   assert.equal(baselineHtml.includes('role="dialog"'), false);
   const earlierBaseline = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
     output: {
-      title: "Existing tests", opID: "op-old", loading: false, text: "Earlier output",
+      title: "Existing tests", opID: "op-old", loading: false, pages: [{ text: "Earlier output", lines: 1 }],
       source: { package: "example.com/project", test: "TestBehavior", state: "loading" },
       capturedBytes: 0, droppedBytes: 0, error: null,
     },
     baselineEvidence: { commit: "a".repeat(40), earlier: true },
     disabled: false, onClose() {}, onReturnToOutput() {},
   }));
-  assert.match(earlierBaseline, /Starting test source[\s\S]*Earlier check · commit <code title="a{40}">aaaaaaa<\/code>/);
+  assert.match(earlierBaseline, /Test source[\s\S]*Earlier check · commit <code title="a{40}">aaaaaaa<\/code>/);
 
   // The review record content is shared by the proposal rail and the
   // Architecture overlay: the same findings render in both places.
@@ -12529,7 +12548,7 @@ test("DetailPane places derive the desktop close control from the place and alwa
   assert.ok(side.includes(">Expand<"), "Expand renders when onExpand is present");
 
   const nested = render({
-    place: "side", title: "Starting test source", returnTo: "output",
+    place: "side", title: "Test source", returnTo: "output",
     onClose: () => {}, back: { onClick: () => {}, ref: React.createRef() },
   });
   assert.ok(nested.includes('aria-label="Back to output"'), "Back names the parent view");

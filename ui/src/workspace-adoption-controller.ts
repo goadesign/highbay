@@ -1,6 +1,7 @@
 // Baseline check execution, captured check-output reading, isolated baseline
 // test repair, and migrate-first legacy cleanup orchestration for Discover.
 import { baselineEvidenceForOperation, type BaselineOutputState } from "./domain/adoption";
+import { appendCheckOutput } from "./domain/check-log";
 import type { CleanupStoryReportState } from "./domain/migration";
 import type { CheckedFileSourceRead, RepairDiffState, RepairFileState, ReviewedFile } from "./domain/test-repair";
 import type { Outcome } from "./transport";
@@ -79,12 +80,12 @@ function newOutput(opID: string, title: string): BaselineOutputState {
     title,
     opID,
     loading: false,
-    text: "",
+    pages: [],
     nextCursor: undefined,
+    startCursor: undefined,
     capturedBytes: 0,
     droppedBytes: 0,
     error: null,
-    fromFailure: false,
   };
 }
 
@@ -146,6 +147,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // evidenceSeq orders every evidence change and read; a reply started
   // before a newer change is dropped.
   let evidenceSeq = 0;
+  let outputRead: AbortController | undefined;
   let reportSeq = 0;
   let sourceRead: AbortController | undefined;
   const state = {
@@ -185,6 +187,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
 
   // clearEvidence cancels a source read in the discarded pane.
   function clearEvidence() {
+    stopReadingOutput();
     evidenceSeq += 1;
     sourceRead?.abort();
     sourceRead = undefined;
@@ -257,42 +260,58 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       () => "Baseline check started.");
   }
 
-  // readOutputPage reads one page of the shown output's log. A page from
-  // cursor replaces the text unless append continues it.
-  async function readOutputPage(opID: string, cursor: string | undefined, append: boolean) {
+  // readOutput reads the saved run to its last cursor. A test selection
+  // reads one portion from its own cursor and can continue on demand.
+  async function readOutput(opID: string, startCursor: string | undefined, append: boolean) {
     const current = shownOutput();
     if (!host.canAct() || current?.opID !== opID) return;
-    const seq = ++evidenceSeq;
+    stopReadingOutput();
+    const controller = new AbortController();
+    outputRead = controller;
+    let cursor = append ? current.nextCursor : startCursor;
     state.evidence = { kind: "output", output: {
       ...current,
       loading: true,
       error: null,
-      text: append ? current.text : "",
-      nextCursor: append ? current.nextCursor : undefined,
+      pages: append ? current.pages : [],
+      nextCursor: cursor,
+      startCursor,
       capturedBytes: append ? current.capturedBytes : 0,
       droppedBytes: append ? current.droppedBytes : 0,
-      fromFailure: append ? current.fromFailure : cursor !== undefined,
     } };
     host.render();
-    const result = await host.request("read_check_output", cursor === undefined ? { op_id: opID } : { cursor });
-    const shown = shownOutput();
-    if (seq !== evidenceSeq || shown?.opID !== opID) return;
-    state.evidence = { kind: "output", output: result.ok ? {
-      ...shown,
-      loading: false,
-      text: append ? shown.text + result.result.text : result.result.text,
-      nextCursor: result.result.next_cursor,
-      capturedBytes: result.result.captured_bytes,
-      droppedBytes: result.result.dropped_bytes,
-      error: null,
-    } : { ...shown, loading: false, error: { status: result.status, message: result.message } } };
-    host.render();
+    do {
+      const result = await host.request("read_check_output",
+        cursor === undefined ? { op_id: opID } : { cursor }, controller.signal);
+      const shown = shownOutput();
+      if (controller.signal.aborted || shown?.opID !== opID) return;
+      if (!result.ok) {
+        shown.loading = false;
+        shown.error = { status: result.status, message: result.message };
+        host.render();
+        break;
+      }
+      cursor = result.result.next_cursor;
+      shown.pages = appendCheckOutput(shown.pages, result.result.text);
+      shown.nextCursor = cursor;
+      shown.capturedBytes = result.result.captured_bytes;
+      shown.droppedBytes = result.result.dropped_bytes;
+      shown.loading = cursor !== undefined && startCursor === undefined;
+      host.render();
+    } while (cursor !== undefined && startCursor === undefined);
+    if (outputRead === controller) outputRead = undefined;
+  }
+
+  // stopReadingOutput cancels a pending page when the person leaves the log.
+  function stopReadingOutput() {
+    outputRead?.abort();
+    outputRead = undefined;
   }
 
   function openOutput(opID: string, title = defaultOutputTitle) {
     if (!host.canAct()) return;
     showEvidence({ kind: "output", output: newOutput(opID, title) });
-    void readOutputPage(opID, undefined, false);
+    void readOutput(opID, undefined, false);
   }
 
   async function loadBaselineFailures() {
@@ -318,6 +337,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       failures.error = result.message;
     }
     host.render();
+    if (result.ok && failures.page?.failures.length === 0) void readOutput(opID, undefined, false);
   }
 
   // Open the saved check and load its failure index independently of the log.
@@ -326,18 +346,17 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     const output = newOutput(opID, title);
     output.failures = { page: null, loading: false, error: null };
     showEvidence({ kind: "output", output });
-    void readOutputPage(opID, undefined, false);
     void loadBaselineFailures();
   }
 
   function readOutputFromFailure(cursor: string) {
     const output = shownOutput();
-    if (output !== undefined) void readOutputPage(output.opID, cursor, false);
+    if (output !== undefined) void readOutput(output.opID, cursor, false);
   }
 
   function readFullOutput() {
     const output = shownOutput();
-    if (output !== undefined) void readOutputPage(output.opID, undefined, false);
+    if (output !== undefined) void readOutput(output.opID, undefined, false);
   }
 
   function openImportFile(opID: string, path: string) {
@@ -533,8 +552,8 @@ export function createAdoptionController(host: AdoptionControllerHost) {
 
   function loadMoreOutput() {
     const output = shownOutput();
-    if (output === undefined || output.loading || output.nextCursor === undefined) return;
-    void readOutputPage(output.opID, output.nextCursor, true);
+    if (output === undefined || output.loading || output.nextCursor === undefined && output.error === null) return;
+    void readOutput(output.opID, output.startCursor, true);
   }
 
   function startTestRepair(commit: string) {
@@ -780,6 +799,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     rerunBaseline,
     openOutput,
     openBaselineOutput,
+    stopReadingOutput,
     loadBaselineFailures,
     readOutputFromFailure,
     readFullOutput,

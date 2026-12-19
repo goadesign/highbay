@@ -4,6 +4,7 @@ import type {
   TestRepair, WorkspaceAdoption, WorkspaceChange,
 } from "../types";
 import { migrationRowLabel } from "./migration";
+import type { CheckLogSection } from "./check-log";
 import { isActiveTestRepair, repairRowLabel } from "./test-repair";
 
 export type AdoptionBadgeVariant = "default" | "accent" | "success" | "warning" | "destructive" | "outline";
@@ -38,12 +39,12 @@ export interface BaselineOutputState {
   title: string;
   opID: string;
   loading: boolean;
-  text: string;
+  pages: readonly CheckLogSection[];
   nextCursor: string | undefined;
+  startCursor: string | undefined;
   capturedBytes: number;
   droppedBytes: number;
   error: { status: number; message: string } | null;
-  fromFailure: boolean;
   failures?: BaselineFailureList;
   source?: BaselineSourceRead;
 }

@@ -265,6 +265,7 @@ export function WorkspaceOverlays({
           onLoadFailures={() => void adoption.loadBaselineFailures()}
           onReadFailure={adoption.readOutputFromFailure}
           onReadFullOutput={adoption.readFullOutput}
+          onLeaveOutput={adoption.stopReadingOutput}
           onViewSource={(failure) => void adoption.viewBaselineSource(failure)}
           onReturnToOutput={adoption.returnToBaselineOutput}
         />

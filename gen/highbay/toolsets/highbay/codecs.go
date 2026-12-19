@@ -45140,7 +45140,7 @@ var readCheckOutputPayloadFields = []tools.FieldMetadata{
 var readCheckOutputResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "One page of at most 16 KiB of a check operation's captured output.",
+		Description: "One page of a check operation's captured output. Direct HTTP reads by the browser owner return up to 1 MiB. Other reads return up to 16 KiB.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("text")},

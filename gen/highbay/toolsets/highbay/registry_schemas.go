@@ -115037,27 +115037,27 @@ func (registryDeclarations) field5807() *genregistry.ToolFieldMetadata {
 
 // schema5808 constructs one generated schema declaration.
 func (declarations registryDeclarations) schema5808() *genregistry.ToolSchema {
-	registryText1 := "Read output for a check you can access. For the first page pass only the check's op_id. For a later page pass only the previous page's next_cursor as cursor. A positive dropped_bytes count means part of the output was not captured."
+	registryText1 := "Read up to 16 KiB of saved output for a check you can access. For the first page pass only the check's op_id. For a later page pass only the previous page's next_cursor as cursor. A positive dropped_bytes count means part of the output was not captured."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.read_check_output",
 		Description:            &registryText1,
 		PayloadSchema:          []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Selects a page of captured check output. Pass exactly one of op_id or cursor.\",\"properties\":{\"cursor\":{\"description\":\"The previous page's next_cursor, for any later page.\",\"type\":\"string\"},\"op_id\":{\"description\":\"Operation identifier from the check result, for the first page.\",\"type\":\"string\"}},\"type\":\"object\"}"),
 		ExecutionPayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Selects a page of captured check output. Pass exactly one of op_id or cursor.\",\"properties\":{\"cursor\":{\"description\":\"The previous page's next_cursor, for any later page.\",\"type\":\"string\"},\"op_id\":{\"description\":\"Operation identifier from the check result, for the first page.\",\"type\":\"string\"}},\"type\":\"object\"}"),
-		ResultSchema:           []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"One page of at most 16 KiB of a check operation's captured output.\",\"properties\":{\"captured_bytes\":{\"description\":\"Total bytes captured for the operation.\",\"format\":\"int64\",\"type\":\"integer\"},\"dropped_bytes\":{\"description\":\"Bytes the operation produced beyond its capture limit and did not keep; nonzero means the output has a stated gap.\",\"format\":\"int64\",\"type\":\"integer\"},\"next_cursor\":{\"description\":\"Cursor for the following page; absent when this page reaches the end.\",\"type\":\"string\"},\"text\":{\"description\":\"The page text.\",\"type\":\"string\"}},\"required\":[\"text\",\"captured_bytes\",\"dropped_bytes\"],\"type\":\"object\"}"),
+		ResultSchema:           []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"One page of a check operation's captured output. Direct HTTP reads by the browser owner return up to 1 MiB. Other reads return up to 16 KiB.\",\"properties\":{\"captured_bytes\":{\"description\":\"Total bytes captured for the operation.\",\"format\":\"int64\",\"type\":\"integer\"},\"dropped_bytes\":{\"description\":\"Bytes the operation produced beyond its capture limit and did not keep; nonzero means the output has a stated gap.\",\"format\":\"int64\",\"type\":\"integer\"},\"next_cursor\":{\"description\":\"Cursor for the following page; absent when this page reaches the end.\",\"type\":\"string\"},\"text\":{\"description\":\"The page text.\",\"type\":\"string\"}},\"required\":[\"text\",\"captured_bytes\",\"dropped_bytes\"],\"type\":\"object\"}"),
 		ConsumerContract: &genregistry.ConsumerContract{
 			Kind:  "service",
 			Title: "Read Check Output",
 			Search: &genregistry.ToolSearchDocument{
-				Length: 53,
-				Terms:  map[string]int{"a": 3, "access": 1, "as": 1, "bytes": 1, "can": 1, "captured": 1, "check": 4, "count": 1, "cursor": 2, "dropped": 1, "first": 1, "for": 3, "highbay": 1, "id": 1, "later": 1, "means": 1, "next": 1, "not": 1, "of": 1, "only": 2, "op": 1, "output": 4, "page": 3, "part": 1, "pass": 2, "positive": 1, "previous": 1, "read": 3, "s": 2, "the": 4, "was": 1, "you": 1},
+				Length: 59,
+				Terms:  map[string]int{"16": 1, "a": 3, "access": 1, "as": 1, "bytes": 1, "can": 1, "captured": 1, "check": 4, "count": 1, "cursor": 2, "dropped": 1, "first": 1, "for": 3, "highbay": 1, "id": 1, "kib": 1, "later": 1, "means": 1, "next": 1, "not": 1, "of": 2, "only": 2, "op": 1, "output": 4, "page": 3, "part": 1, "pass": 2, "positive": 1, "previous": 1, "read": 3, "s": 2, "saved": 1, "the": 4, "to": 1, "up": 1, "was": 1, "you": 1},
 			},
 			RequiresUI: false,
 			TextOnly: &genregistry.TextOnlyToolContract{
 				ExecutionSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Selects a page of captured check output. Pass exactly one of op_id or cursor.\",\"properties\":{\"cursor\":{\"description\":\"The previous page's next_cursor, for any later page.\",\"type\":\"string\"},\"op_id\":{\"description\":\"Operation identifier from the check result, for the first page.\",\"type\":\"string\"}},\"type\":\"object\"}"),
-				Description:     "Read output for a check you can access. For the first page pass only the check's op_id. For a later page pass only the previous page's next_cursor as cursor. A positive dropped_bytes count means part of the output was not captured.",
+				Description:     "Read up to 16 KiB of saved output for a check you can access. For the first page pass only the check's op_id. For a later page pass only the previous page's next_cursor as cursor. A positive dropped_bytes count means part of the output was not captured.",
 				Search: &genregistry.ToolSearchDocument{
-					Length: 53,
-					Terms:  map[string]int{"a": 3, "access": 1, "as": 1, "bytes": 1, "can": 1, "captured": 1, "check": 4, "count": 1, "cursor": 2, "dropped": 1, "first": 1, "for": 3, "highbay": 1, "id": 1, "later": 1, "means": 1, "next": 1, "not": 1, "of": 1, "only": 2, "op": 1, "output": 4, "page": 3, "part": 1, "pass": 2, "positive": 1, "previous": 1, "read": 3, "s": 2, "the": 4, "was": 1, "you": 1},
+					Length: 59,
+					Terms:  map[string]int{"16": 1, "a": 3, "access": 1, "as": 1, "bytes": 1, "can": 1, "captured": 1, "check": 4, "count": 1, "cursor": 2, "dropped": 1, "first": 1, "for": 3, "highbay": 1, "id": 1, "kib": 1, "later": 1, "means": 1, "next": 1, "not": 1, "of": 2, "only": 2, "op": 1, "output": 4, "page": 3, "part": 1, "pass": 2, "positive": 1, "previous": 1, "read": 3, "s": 2, "saved": 1, "the": 4, "to": 1, "up": 1, "was": 1, "you": 1},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Selects a page of captured check output. Pass exactly one of op_id or cursor.\",\"properties\":{\"cursor\":{\"description\":\"The previous page's next_cursor, for any later page.\",\"type\":\"string\"},\"op_id\":{\"description\":\"Operation identifier from the check result, for the first page.\",\"type\":\"string\"}},\"type\":\"object\"}"),
 				Payload:       declarations.metadata5819(),
@@ -115123,7 +115123,7 @@ func (declarations registryDeclarations) metadata5813() *genregistry.ToolTypeMet
 	registryText1 := "ReadCheckOutputResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
-		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"One page of at most 16 KiB of a check operation's captured output.\",\"properties\":{\"captured_bytes\":{\"description\":\"Total bytes captured for the operation.\",\"format\":\"int64\",\"type\":\"integer\"},\"dropped_bytes\":{\"description\":\"Bytes the operation produced beyond its capture limit and did not keep; nonzero means the output has a stated gap.\",\"format\":\"int64\",\"type\":\"integer\"},\"next_cursor\":{\"description\":\"Cursor for the following page; absent when this page reaches the end.\",\"type\":\"string\"},\"text\":{\"description\":\"The page text.\",\"type\":\"string\"}},\"required\":[\"text\",\"captured_bytes\",\"dropped_bytes\"],\"type\":\"object\"}"),
+		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"One page of a check operation's captured output. Direct HTTP reads by the browser owner return up to 1 MiB. Other reads return up to 16 KiB.\",\"properties\":{\"captured_bytes\":{\"description\":\"Total bytes captured for the operation.\",\"format\":\"int64\",\"type\":\"integer\"},\"dropped_bytes\":{\"description\":\"Bytes the operation produced beyond its capture limit and did not keep; nonzero means the output has a stated gap.\",\"format\":\"int64\",\"type\":\"integer\"},\"next_cursor\":{\"description\":\"Cursor for the following page; absent when this page reaches the end.\",\"type\":\"string\"},\"text\":{\"description\":\"The page text.\",\"type\":\"string\"}},\"required\":[\"text\",\"captured_bytes\",\"dropped_bytes\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
 			declarations.field5814(),
 			declarations.field5815(),
@@ -115137,7 +115137,7 @@ func (declarations registryDeclarations) metadata5813() *genregistry.ToolTypeMet
 // field5814 constructs one generated field declaration.
 func (registryDeclarations) field5814() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
-	registryText2 := "One page of at most 16 KiB of a check operation's captured output."
+	registryText2 := "One page of a check operation's captured output. Direct HTTP reads by the browser owner return up to 1 MiB. Other reads return up to 16 KiB."
 	return &genregistry.ToolFieldMetadata{
 		JSONType:    &registryText1,
 		Description: &registryText2,

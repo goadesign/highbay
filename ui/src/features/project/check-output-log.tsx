@@ -1,8 +1,9 @@
-// Read and share the currently loaded pages of a saved check log.
-import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { Button, TextInput } from "../../ui";
+// Read the saved output in sections and search or copy across those sections.
+import React, { useEffect, useRef, useState } from "react";
+import { Button, CheckLogText, DropdownItem, DropdownMenu, Icon, LinkButton, TextInput } from "../../ui";
 import type { BaselineEvidence, BaselineOutputState } from "../../domain/adoption";
 import { formatBytes } from "../../domain/attachments";
+import { findCheckLogMatch, type CheckLogMatch, type CheckLogSection } from "../../domain/check-log";
 
 interface CheckOutputLogProps {
   output: BaselineOutputState;
@@ -10,127 +11,161 @@ interface CheckOutputLogProps {
   disabled: boolean;
   onLoadMore: () => void;
   onReadFullOutput: () => void;
+  viewSource?: (opener: HTMLButtonElement) => void;
 }
 
-export function CheckOutputLog({ output, baseline, disabled, onLoadMore, onReadFullOutput }: CheckOutputLogProps) {
-  const { text, fromFailure, loading, error, capturedBytes, droppedBytes, nextCursor } = output;
-  const missingLog = text === "" && error?.status === 404 &&
-    (baseline?.state === "setup_failed" || baseline?.state === "interrupted");
+// CheckOutputLog shows the available evidence and the status of an unfinished read.
+export function CheckOutputLog({
+  output, baseline, disabled, onLoadMore, onReadFullOutput, viewSource,
+}: CheckOutputLogProps) {
+  const { pages, startCursor, loading, error, droppedBytes, nextCursor } = output;
+  const atTest = startCursor !== undefined;
+  const missing = error?.status === 404;
+  const complete = !atTest && nextCursor === undefined && error === null && !loading;
   return (
     <>
       {baseline?.diagnostic === undefined ? null : (
         <div className="check-output-diagnostic">
-          <h3>Recorded details</h3>
           <pre className="adoption-output-pre" tabIndex={0}>{baseline.diagnostic}</pre>
         </div>
       )}
-      {fromFailure ? (
-        <div className="adoption-actions">
-          <Button variant="secondary" disabled={disabled} onClick={onReadFullOutput}>Read output from start</Button>
+      {!atTest ? null : (
+        <div className="check-output-context">
+          <span>From this test onward</span>
+          {viewSource === undefined ? null : (
+            <LinkButton variant="text" disabled={disabled} onClick={(event) => viewSource(event.currentTarget)}>
+              View source
+            </LinkButton>
+          )}
+        </div>
+      )}
+      {droppedBytes === 0 ? null : (
+        <p className="adoption-output-meta">Original output truncated. {formatBytes(droppedBytes)} omitted.</p>
+      )}
+      {error === null ? null : missing ? (
+        <p className="adoption-baseline-copy">The saved check log is unavailable.</p>
+      ) : (
+        <div className="check-output-actions" role="alert">
+          <p>{error.message}</p>
+          <LinkButton variant="text" disabled={disabled} onClick={onLoadMore}>Retry log read</LinkButton>
+        </div>
+      )}
+      {loading ? <p role="status" className="adoption-output-meta">Reading saved output…</p> : null}
+      {pages.length > 0 ? (
+        <LoadedOutput key={startCursor ?? "full"} pages={pages} loading={loading} complete={complete}
+          onReadFullOutput={atTest ? onReadFullOutput : undefined} />
+      ) : !loading && error === null && baseline?.diagnostic === undefined ? (
+        <p className="adoption-baseline-copy">This check saved no output.</p>
+      ) : null}
+      {atTest && nextCursor !== undefined && error === null ? (
+        <div className="adoption-actions check-output-pagination">
+          <Button variant="secondary" disabled={disabled || loading} onClick={onLoadMore}>Load more output</Button>
         </div>
       ) : null}
-      {missingLog ? <p className="adoption-baseline-copy">No check log is available.</p> :
-        error !== null ? <p className="workspace-error" role="alert">{error.message}</p> : null}
-      {droppedBytes === 0 ? null : (
-        <p className="adoption-output-meta">Output truncated. {formatBytes(droppedBytes)} omitted.</p>
-      )}
-      {loading && text === "" ? <p role="status">Loading check output…</p> :
-        text !== "" ? <LoadedOutput text={text} complete={!fromFailure && nextCursor === undefined && error === null}
-          capturedBytes={capturedBytes} loading={loading} /> :
-          error === null ? <p className="adoption-baseline-copy">No output was captured for this check.</p> : null}
-      {nextCursor === undefined ? null : (
-        <div className="adoption-actions check-output-pagination">
-          <Button variant="secondary" disabled={disabled || loading} onClick={onLoadMore}>
-            {loading ? "Loading…" : "Load more output"}
-          </Button>
-        </div>
-      )}
     </>
   );
 }
 
-// Search one exact literal in the loaded text without changing the log or
-// reading other pages. A single highlight keeps even frequent matches cheap.
-function LoadedOutput({ text, complete, capturedBytes, loading }: {
-  text: string;
+// LoadedOutput keeps one scrollable log and lets the browser skip offscreen
+// layout. Find scans all received sections and Copy reads them in order.
+function LoadedOutput({ pages, complete, loading, onReadFullOutput }: {
+  pages: readonly CheckLogSection[];
   complete: boolean;
-  capturedBytes: number;
   loading: boolean;
+  onReadFullOutput?: () => void;
 }) {
+  const [findOpen, setFindOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [searchFrom, setSearchFrom] = useState(0);
-  const [copyResult, setCopyResult] = useState<{ length: number; message: string }>();
-  const scopeID = useId();
-  const log = useRef<HTMLPreElement>(null);
-  const highlight = useRef<HTMLElement>(null);
-  const start = query === "" ? -1 : text.indexOf(query, searchFrom);
-  const match = query !== "" && start === -1 ? text.indexOf(query) : start;
+  const [searchFrom, setSearchFrom] = useState<CheckLogMatch>({ page: 0, offset: 0 });
+  const [match, setMatch] = useState<CheckLogMatch | null>();
+  const [copyStatus, setCopyStatus] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const focusSearch = useRef(false);
+  const output = useRef<HTMLDivElement>(null);
 
-  useLayoutEffect(() => {
-    const marker = highlight.current;
-    if (log.current === null || marker === null) return;
-    const reveal = () => revealLogMatch(marker);
-    reveal();
-    const observer = new ResizeObserver(() => {
-      if (document.activeElement?.closest(".check-output-tools")) reveal();
+  useEffect(() => {
+    if (query === "" || loading) return;
+    const controller = new AbortController();
+    void findCheckLogMatch(pages, query, searchFrom, controller.signal).then((found) => {
+      if (controller.signal.aborted) return;
+      setMatch(found);
     });
-    observer.observe(log.current);
-    return () => observer.disconnect();
-  }, [match, query]);
+    return () => controller.abort();
+  }, [query, pages, searchFrom, loading]);
 
-  function nextMatch() {
-    const next = text.indexOf(query, match + query.length);
-    const destination = next < 0 ? text.indexOf(query) : next;
-    if (destination === match && highlight.current !== null) {
-      revealLogMatch(highlight.current);
-    }
-    setSearchFrom(destination);
+  function updateQuery(value: string) {
+    setQuery(value);
+    setMatch(undefined);
+    setSearchFrom({ page: 0, offset: 0 });
   }
 
-  async function copyLoadedOutput() {
+  function closeFind() {
+    setFindOpen(false);
+    updateQuery("");
+    output.current?.focus({ preventScroll: true });
+  }
+
+  async function copyOutput() {
     try {
-      await navigator.clipboard.writeText(text);
-      setCopyResult({ length: text.length, message: "Copied." });
+      await navigator.clipboard.writeText(pages.map(({ text }) => text).join(""));
+      setCopyStatus(complete ? "Saved output copied." : "Loaded output copied.");
     } catch {
-      setCopyResult({ length: text.length, message: "Clipboard unavailable. Select and copy text from the log." });
+      setCopyStatus("Clipboard unavailable. Select and copy text from the log.");
     }
   }
 
   return (
     <>
-      <p className="adoption-output-meta" id={scopeID}>
-        {complete ? "Showing all captured output." : `Showing an excerpt of ${formatBytes(capturedBytes)} captured.`}
-      </p>
       <div className="check-output-tools">
-        <label>
-          Find exact text
-          <TextInput type="search" aria-describedby={scopeID} value={query} onChange={(event) => {
-            setQuery(event.target.value);
-            setSearchFrom(0);
-          }} />
-        </label>
-        <Button variant="secondary" disabled={match < 0} onClick={nextMatch}>Next match</Button>
-        <Button variant="secondary" aria-describedby={scopeID} disabled={loading} onClick={() => void copyLoadedOutput()}>Copy output</Button>
+        <DropdownMenu label="Check log options" trigger={<Icon name="more" />}
+          onClosed={() => {
+            if (!focusSearch.current) return;
+            focusSearch.current = false;
+            searchInput.current?.focus();
+          }}>
+          <DropdownItem disabled={loading} onSelect={() => {
+            focusSearch.current = true;
+            setFindOpen(true);
+          }}>
+            <Icon name="search" /> Find in {complete ? "saved" : "loaded"} output
+          </DropdownItem>
+          <DropdownItem disabled={loading} onSelect={() => void copyOutput()}>
+            <Icon name="copy" /> Copy {complete ? "saved" : "loaded"} output
+          </DropdownItem>
+          {onReadFullOutput === undefined ? null : (
+            <DropdownItem onSelect={onReadFullOutput}>Read log from start</DropdownItem>
+          )}
+        </DropdownMenu>
       </div>
-      {query === "" || match >= 0 ? null : <p role="status" className="adoption-output-meta">No match in loaded output.</p>}
-      {copyResult?.length !== text.length ? null : <p role="status" className="adoption-output-meta">{copyResult.message}</p>}
-      <pre className="adoption-output-pre" tabIndex={0} ref={log}>
-        {match < 0 ? text : <>{text.slice(0, match)}<mark ref={highlight}>{text.slice(match, match + query.length)}</mark>{text.slice(match + query.length)}</>}
-      </pre>
+      {findOpen ? (
+        <div className="check-output-search" onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            closeFind();
+          }
+        }}>
+          <TextInput ref={searchInput} type="search" aria-label="Find in check output"
+            placeholder={complete ? "Find in saved output" : "Find in loaded output"}
+            value={query} onChange={(event) => updateQuery(event.target.value)} />
+          <Button variant="ghost" aria-label="Next match" title="Next match"
+            disabled={loading || !match}
+            onClick={() => {
+              if (!match) return;
+              setSearchFrom({ page: match.page, offset: match.offset + query.length });
+            }}>
+            <Icon name="down" />
+          </Button>
+          <Button variant="ghost" aria-label="Close find" title="Close find" onClick={closeFind}>
+            <Icon name="close" />
+          </Button>
+        </div>
+      ) : null}
+      {query !== "" && match === null ? (
+        <p role="status" className="adoption-output-meta">No match in {complete ? "saved" : "loaded"} output.</p>
+      ) : null}
+      {copyStatus === "" ? null : <p role="status" className="adoption-output-meta">{copyStatus}</p>}
+      <CheckLogText pages={pages} match={match} matchLength={query.length}
+        outputRef={output} />
     </>
   );
-}
-
-// Reveal the match inside the log and keep the log disclosure within the same
-// visible detail pane when there is room for both.
-function revealLogMatch(marker: HTMLElement) {
-  marker.scrollIntoView({ block: "nearest", inline: "nearest" });
-  const pane = marker.closest<HTMLElement>(".dp-body");
-  const disclosure = pane?.querySelector(".check-output-actions");
-  if (pane === null || disclosure === undefined || disclosure === null) return;
-  const top = disclosure.getBoundingClientRect().top;
-  const bottom = marker.getBoundingClientRect().bottom;
-  if (bottom - top <= pane.clientHeight) {
-    pane.scrollTop += Math.min(0, top - pane.getBoundingClientRect().top);
-  }
 }
