@@ -21,7 +21,6 @@ const (
 	storyDSLImport          = "github.com/goadesign/highbay/story/dsl"
 	modelDSLImport          = "goa.design/model/dsl"
 	goaModelPluginDSLImport = "goa.design/plugins/v3/model/dsl"
-	goaPluginV3Prefix       = "goa.design/plugins/v3/"
 	// generatedHeaderReadBytes bounds header-only reads used to check the Go
 	// generated-file marker without loading multi-megabyte generated sources.
 	generatedHeaderReadBytes = 1024

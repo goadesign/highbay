@@ -735,7 +735,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -749,7 +749,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -763,7 +763,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -1795,7 +1795,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -1809,7 +1809,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -1823,7 +1823,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -8830,7 +8830,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -8844,7 +8844,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -8858,7 +8858,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -12930,7 +12930,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -12944,7 +12944,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -12958,7 +12958,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -13348,7 +13348,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -13362,7 +13362,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -13376,7 +13376,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -16634,7 +16634,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -16648,7 +16648,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -16662,7 +16662,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -31377,7 +31377,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -31391,7 +31391,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -31405,7 +31405,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: third_party_goa_plugin
+                                            - code: scan_incomplete
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -33856,7 +33856,7 @@ components:
                                   resolved_version: o
                         dirty: true
                         findings:
-                            - code: third_party_goa_plugin
+                            - code: scan_incomplete
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -33870,7 +33870,7 @@ components:
                                     total: 1130493473495954790
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: third_party_goa_plugin
+                            - code: scan_incomplete
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -33884,7 +33884,7 @@ components:
                                     total: 1130493473495954790
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: third_party_goa_plugin
+                            - code: scan_incomplete
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -34800,7 +34800,7 @@ components:
                                   resolved_version: o
                         dirty: true
                         findings:
-                            - code: third_party_goa_plugin
+                            - code: scan_incomplete
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -34814,7 +34814,7 @@ components:
                                     total: 1130493473495954790
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: third_party_goa_plugin
+                            - code: scan_incomplete
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -34828,7 +34828,7 @@ components:
                                     total: 1130493473495954790
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: third_party_goa_plugin
+                            - code: scan_incomplete
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -50926,7 +50926,7 @@ components:
                 code:
                     type: string
                     description: Stable name of the observed condition.
-                    example: third_party_goa_plugin
+                    example: scan_incomplete
                     enum:
                         - no_git_head
                         - uncommitted_changes
@@ -50938,7 +50938,6 @@ components:
                         - missing_goa_project_design
                         - missing_goa_service_design
                         - custom_protoc_cmd
-                        - third_party_goa_plugin
                         - unmarked_gen_files
                         - non_highbay_eval_dir
                         - unadopted_go_services
@@ -51003,7 +51002,7 @@ components:
                     example: Labore sed voluptatum et.
             description: A finding from inspection of the selected repository.
             example:
-                code: third_party_goa_plugin
+                code: scan_incomplete
                 detail: Dolores dolorem nesciunt dicta.
                 files:
                     type: listed
@@ -51244,7 +51243,7 @@ components:
                         $ref: '#/components/schemas/RepositoryFinding'
                     description: Observed findings that affect the next step, in inspection order.
                     example:
-                        - code: third_party_goa_plugin
+                        - code: scan_incomplete
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -51258,7 +51257,7 @@ components:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: third_party_goa_plugin
+                        - code: scan_incomplete
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -51272,7 +51271,7 @@ components:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: third_party_goa_plugin
+                        - code: scan_incomplete
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -51325,7 +51324,7 @@ components:
                           resolved_version: o
                 dirty: true
                 findings:
-                    - code: third_party_goa_plugin
+                    - code: scan_incomplete
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -51339,7 +51338,7 @@ components:
                             total: 1130493473495954790
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: third_party_goa_plugin
+                    - code: scan_incomplete
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -51353,7 +51352,7 @@ components:
                             total: 1130493473495954790
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: third_party_goa_plugin
+                    - code: scan_incomplete
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -77881,7 +77880,7 @@ components:
                               resolved_version: o
                     dirty: true
                     findings:
-                        - code: third_party_goa_plugin
+                        - code: scan_incomplete
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -77895,7 +77894,7 @@ components:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: third_party_goa_plugin
+                        - code: scan_incomplete
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -77909,7 +77908,7 @@ components:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: third_party_goa_plugin
+                        - code: scan_incomplete
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -79039,7 +79038,7 @@ components:
                                   resolved_version: o
                         dirty: true
                         findings:
-                            - code: third_party_goa_plugin
+                            - code: scan_incomplete
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -79053,7 +79052,7 @@ components:
                                     total: 1130493473495954790
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: third_party_goa_plugin
+                            - code: scan_incomplete
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -79067,7 +79066,7 @@ components:
                                     total: 1130493473495954790
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: third_party_goa_plugin
+                            - code: scan_incomplete
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed

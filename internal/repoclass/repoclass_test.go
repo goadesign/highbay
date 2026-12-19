@@ -556,10 +556,10 @@ var _ = Service("orders", func() {})
 		assert.Equal(t, ClassGoaOffPath, insp.Class)
 		assert.True(t, insp.Goa.RootDeclaresAPI)
 		assert.Equal(t, []string{"design"}, insp.Goa.OutsideServiceDesignPackages)
+		assert.False(t, insp.HasFinding("third_party_goa_plugin"), "a plugin import alone is not a readiness finding")
 		for code, name := range map[FindingCode]string{
-			FindingCustomProtocCmd:     "design/design.go",
-			FindingThirdPartyGoaPlugin: "design/design.go",
-			FindingUnmarkedGenFiles:    "gen/orders/hand.go",
+			FindingCustomProtocCmd:  "design/design.go",
+			FindingUnmarkedGenFiles: "gen/orders/hand.go",
 		} {
 			finding, found := insp.FindingByCode(code)
 			require.True(t, found, "%s", code)
