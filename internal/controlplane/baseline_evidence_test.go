@@ -17,7 +17,7 @@ import (
 // subtests with the same name, and preserves ordinary non-event output.
 func TestBaselineTestEvidenceAnchorsTheOriginalLog(t *testing.T) {
 	dir := t.TempDir()
-	output, err := newCapWriter(filepath.Join(dir, outputFile))
+	output, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
 	const source = "/operation/src"
 	capture := baselineTestCapture{output: output, source: source}
@@ -68,7 +68,7 @@ plain fallback diagnostic
 // failure beyond the saved output limit still has a name but no cursor.
 func TestBaselineTestEvidenceKeepsOnlyRetainedAnchors(t *testing.T) {
 	dir := t.TempDir()
-	output, err := newCapWriter(filepath.Join(dir, outputFile))
+	output, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
 	output.limit = int64(len("retained\n") + 3)
 	capture := baselineTestCapture{output: output}

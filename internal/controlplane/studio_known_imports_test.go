@@ -43,7 +43,7 @@ func TestStudioSliceImportCheckLeavesOutApprovedImports(t *testing.T) {
 	check := func(known []importguard.SourceIssue) (bool, string) {
 		t.Helper()
 		dir := realTempDir(t)
-		out, err := newCapWriter(filepath.Join(dir, outputFile))
+		out, err := newTestCapWriter(t, dir)
 		require.NoError(t, err)
 		op := &checkOperation{
 			dir: dir, grantRoot: module, out: out, checkTimeout: time.Minute, sliceServiceKey: "alpha",

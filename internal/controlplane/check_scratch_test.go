@@ -12,6 +12,54 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestCheckCleanupPreservesReplacedEvidence keeps the original directory
+// locked while a different directory takes its path. Neither helper
+// completion nor idle recovery may modify the replacement.
+func TestCheckCleanupPreservesReplacedEvidence(t *testing.T) {
+	work := realTempDir(t)
+	id := newOperationID()
+	dir := filepath.Join(work, id)
+	lock, err := lockNewOperationDir(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, lock.Close()) })
+	root, err := openCheckEvidence(lock)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	out, err := newCapWriter(root)
+	require.NoError(t, err)
+	_, err = out.Write([]byte("recorded before replacement"))
+	require.NoError(t, err)
+	require.NoError(t, root.WriteFile(activeCheckFile, nil, 0o600))
+	require.NoError(t, root.Mkdir("src", 0o700))
+	moved := filepath.Join(work, "original")
+	require.NoError(t, os.Rename(dir, moved))
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	replacement := map[string]string{
+		activeCheckFile: "replacement marker",
+		outputMetaFile:  "replacement accounting",
+		"source.go":     "replacement contents",
+	}
+	for name, content := range replacement {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600))
+	}
+
+	op := &checkOperation{
+		id: id, dir: dir, evidenceLock: lock, evidenceFiles: root, out: out, grantFD: -1, workspaceFD: -1,
+	}
+	require.ErrorContains(t, op.finish(nil), "check evidence directory")
+	assert.FileExists(t, filepath.Join(moved, activeCheckFile))
+	assert.FileExists(t, filepath.Join(moved, outputMetaFile))
+	assert.DirExists(t, filepath.Join(moved, "src"))
+	require.NoError(t, root.Remove(activeCheckFile))
+	_, err = recoverHeldCheck(lock)
+	require.ErrorContains(t, err, "check evidence directory")
+	for name, want := range replacement {
+		got, err := os.ReadFile(filepath.Join(dir, name))
+		require.NoError(t, err)
+		assert.Equal(t, want, string(got), name)
+	}
+}
+
 // TestCheckRecoversOnlyItsIdleScratch leaves an operation at each lifetime
 // boundary and checks that reset/recovery keeps the saved output. A receipt
 // cannot nominate an unrelated directory or replace the original ownership.

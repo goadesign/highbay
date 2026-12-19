@@ -187,7 +187,9 @@ func TestCheckReclaimsScratchWhenTheHelperExitsBeforeStarting(t *testing.T) {
 		t.Skip("the test host has no short executable directory on the data volume")
 	}
 	assert.NoDirExists(t, scratch)
-	assert.NoDirExists(t, filepath.Join(cp.checkWorkDir, id))
+	entries, err := os.ReadDir(filepath.Join(cp.checkWorkDir, id))
+	require.NoError(t, err)
+	assert.Empty(t, entries, "there is no saved output or remaining scratch")
 }
 
 func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {

@@ -21,7 +21,7 @@ import (
 func TestCheckTempLinkFitsAUnixSocket(t *testing.T) {
 	op := newDeepCheckOperation(t)
 	var err error
-	op.out, err = newCapWriter(op.path(outputFile))
+	op.out, err = newCapWriter(op.evidenceFiles)
 	require.NoError(t, err)
 	require.NoError(t, op.createTempLink())
 	t.Cleanup(func() { assert.NoError(t, op.removeTempLink()) })
@@ -53,7 +53,7 @@ func TestCheckTempLinkLifecycle(t *testing.T) {
 	t.Run("Go command group may still run", func(t *testing.T) {
 		op := newDeepCheckOperation(t)
 		var err error
-		op.out, err = newCapWriter(op.path(outputFile))
+		op.out, err = newCapWriter(op.evidenceFiles)
 		require.NoError(t, err)
 		require.NoError(t, op.createTempLink())
 		t.Cleanup(func() { assert.NoError(t, op.removeTempLink()) })
@@ -184,7 +184,14 @@ func newDeepCheckOperation(t *testing.T) *checkOperation {
 		grantRoot: t.TempDir(),
 		grantFD:   -1, workspaceFD: -1,
 	}
-	require.NoError(t, os.MkdirAll(op.path("tmp"), 0o700))
+	lock, err := lockNewOperationDir(op.dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, lock.Close()) })
+	op.evidenceLock = lock
+	op.evidenceFiles, err = openCheckEvidence(lock)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, op.evidenceFiles.Close()) })
+	require.NoError(t, os.Mkdir(op.path("tmp"), 0o700))
 	return op
 }
 

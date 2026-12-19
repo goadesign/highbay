@@ -641,7 +641,7 @@ func (c *ControlPlane) verifyExportedSliceTest(
 	defer func() {
 		retErr = errors.Join(retErr, op.closeLive())
 		if lock != nil {
-			retErr = errors.Join(retErr, removeOperationScratch(op.dir), lock.Close())
+			retErr = errors.Join(retErr, removeOperationScratch(lock), lock.Close())
 		}
 	}()
 	if err := op.prepareScratch(lock, ""); err != nil {

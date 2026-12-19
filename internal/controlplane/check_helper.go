@@ -210,6 +210,12 @@ func RunCheckHelper(
 	// Closing the directory, last, releases the operation's lock.
 	defer dir.Close()
 	defer unix.Close(checkHelperScratchFD)
+	op.evidenceLock = dir
+	op.evidenceFiles, err = openCheckEvidence(dir)
+	if err != nil {
+		return err
+	}
+	defer op.evidenceFiles.Close()
 	ctx := propagation.TraceContext{}.Extract(context.Background(), propagation.MapCarrier(spec.TraceContext))
 	ctx, stopSignals := signal.NotifyContext(ctx, syscall.SIGTERM)
 	defer stopSignals()
@@ -227,7 +233,7 @@ func RunCheckHelper(
 		// The operation's end stopped the read only if the resolver's error
 		// carries the cause it ended with; a genuine failure never does.
 		canceled := errors.Is(err, context.Cause(ctx))
-		cleanupErr := errors.Join(op.closeLive(), removeOperationScratch(op.dir))
+		cleanupErr := errors.Join(op.closeLive(), removeOperationScratch(dir))
 		if canceled {
 			err = errors.Join(
 				fmt.Errorf("check was canceled while reading the local Go settings: %w", context.Cause(ctx)),
@@ -591,7 +597,7 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	defer func() {
 		retErr = errors.Join(retErr, op.closeLive())
 		if lock != nil {
-			retErr = errors.Join(retErr, removeOperationScratch(op.dir), lock.Close())
+			retErr = errors.Join(retErr, removeOperationScratch(lock), lock.Close())
 		}
 	}()
 	if sliceSnap != nil && sliceSnap.clean {
@@ -738,24 +744,24 @@ func (c *ControlPlane) startCheckHelper(
 	spec.ScratchDir = op.workPath(".")
 	raw, err := json.Marshal(spec)
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, removeOperationScratch(spec.Dir), lock.Close())
+		return checkHelperResult{}, errors.Join(err, removeOperationScratch(lock), lock.Close())
 	}
 	grant, err := dupDirectory(op.grantFD, "grant")
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, removeOperationScratch(spec.Dir), lock.Close())
+		return checkHelperResult{}, errors.Join(err, removeOperationScratch(lock), lock.Close())
 	}
 	workspace, err := dupDirectory(op.workspaceFD, "workspace")
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, grant.Close(), removeOperationScratch(spec.Dir), lock.Close())
+		return checkHelperResult{}, errors.Join(err, grant.Close(), removeOperationScratch(lock), lock.Close())
 	}
 	scratchFD, err := unix.Open(spec.ScratchDir, openDirFlags, 0)
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), removeOperationScratch(spec.Dir), lock.Close())
+		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), removeOperationScratch(lock), lock.Close())
 	}
 	scratch := os.NewFile(uintptr(scratchFD), spec.ScratchDir)
 	stdinR, stdinW, err := os.Pipe()
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), scratch.Close(), removeOperationScratch(spec.Dir), lock.Close())
+		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), scratch.Close(), removeOperationScratch(lock), lock.Close())
 	}
 	var stdout bytes.Buffer
 	stderr := &boundedBuffer{n: maxCheckMessageBytes}
@@ -764,11 +770,12 @@ func (c *ControlPlane) startCheckHelper(
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdinR, &stdout, stderr
 	cmd.ExtraFiles = []*os.File{lock, grant, workspace, scratch}
 	if err := cmd.Start(); err != nil {
-		return checkHelperResult{}, errors.Join(fmt.Errorf("start the check helper: %w", err), removeOperationScratch(spec.Dir),
+		return checkHelperResult{}, errors.Join(fmt.Errorf("start the check helper: %w", err), removeOperationScratch(lock),
 			lock.Close(), grant.Close(), workspace.Close(), scratch.Close(), stdinR.Close(), stdinW.Close())
 	}
-	// From here the helper alone holds the operation's lock.
-	closeErr := errors.Join(lock.Close(), grant.Close(), workspace.Close(), scratch.Close(), stdinR.Close())
+	// The helper inherits the operation lock. Keep the original handle
+	// through Wait so an early exit can safely recover its staged files.
+	closeErr := errors.Join(grant.Close(), workspace.Close(), scratch.Close(), stdinR.Close())
 	closeStdin := sync.OnceValue(stdinW.Close)
 	_, writeErr := stdinW.Write(append(raw, '\n'))
 	stop := context.AfterFunc(ctx, func() {
@@ -780,7 +787,8 @@ func (c *ControlPlane) startCheckHelper(
 	stop()
 	// A helper that exited before accepting the operation may have left
 	// the server's staged source. Recover this operation alone when idle.
-	_, recoveryErr := recoverIdleCheck(spec.Dir)
+	inUse, recoveryErr := recoverHeldCheck(lock)
+	closeErr = errors.Join(closeErr, lock.Close())
 	result, err := decodeCheckHelperResult(stdout.Bytes(), spec.Tool)
 	if err != nil {
 		return checkHelperResult{}, fmt.Errorf("the check helper of operation %s ended without a result: %w: %s\nRead saved output with read_check_output(op_id: %q); output may be incomplete.",
@@ -791,6 +799,9 @@ func (c *ControlPlane) startCheckHelper(
 	}
 	if result.Error != nil {
 		return checkHelperResult{}, result.Error.err()
+	}
+	if recoveryErr != nil && !inUse {
+		return checkHelperResult{}, fmt.Errorf("recover check %s after the helper exited: %w", spec.OpID, recoveryErr)
 	}
 	return result, nil
 }

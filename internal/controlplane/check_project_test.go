@@ -25,6 +25,17 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+// newTestCapWriter writes into a test-owned evidence directory.
+func newTestCapWriter(t *testing.T, dir string) (*capWriter, error) {
+	t.Helper()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	return newCapWriter(root)
+}
+
 // newPublishOp returns an operation that holds the live grant open and
 // whose copy is src, with before holding the manifest bytes read during the
 // copy.
@@ -37,7 +48,7 @@ func newPublishOp(t *testing.T, grant string, before map[string][]byte) *checkOp
 	wsFD, err := syscall.Open(grant, openDirFlags, 0)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, errors.Join(syscall.Close(fd), syscall.Close(wsFD))) })
-	out, err := newCapWriter(filepath.Join(dir, outputFile))
+	out, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, out.close()) })
 	return &checkOperation{
@@ -397,7 +408,7 @@ func TestOutputKeepsMultiByteCharactersWhole(t *testing.T) {
 
 	// The tail of a failed step cut inside "é" starts after it.
 	dir := realTempDir(t)
-	w, err := newCapWriter(filepath.Join(dir, outputFile))
+	w, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
 	_, err = w.Write([]byte("aé--- FAIL"))
 	require.NoError(t, err)
@@ -483,8 +494,11 @@ func TestCheckFinishPreservesFailureCauses(t *testing.T) {
 		for _, keepScratch := range []bool{false, true} {
 			t.Run(fmt.Sprintf("named=%t/keep_scratch=%t", named, keepScratch), func(t *testing.T) {
 				dir := realTempDir(t)
+				lock, err := os.Open(dir)
+				require.NoError(t, err)
+				t.Cleanup(func() { assert.NoError(t, lock.Close()) })
 				require.NoError(t, os.Mkdir(filepath.Join(dir, "src"), 0o700))
-				out, err := newCapWriter(filepath.Join(dir, outputFile))
+				out, err := newTestCapWriter(t, dir)
 				require.NoError(t, err)
 				_, err = out.Write([]byte("saved before failure\n"))
 				require.NoError(t, err)
@@ -497,7 +511,7 @@ func TestCheckFinishPreservesFailureCauses(t *testing.T) {
 					cause = original
 				}
 				op := &checkOperation{
-					id: strings.Repeat("ab", 16), dir: dir, out: out,
+					id: strings.Repeat("ab", 16), dir: dir, out: out, evidenceLock: lock,
 					grantFD: -1, workspaceFD: -1,
 				}
 				cleanupErr := errors.New("could not stop the Go command group")
@@ -771,7 +785,7 @@ func TestEmbeddedServerWithoutCheckHelperRefusesChecks(t *testing.T) {
 func TestCapWriterReportsWriteFailure(t *testing.T) {
 	t.Parallel()
 	dir := realTempDir(t)
-	w, err := newCapWriter(filepath.Join(dir, outputFile))
+	w, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
 	_, err = w.Write([]byte("0123"))
 	require.NoError(t, err)
@@ -799,7 +813,7 @@ func TestResultMessagesAreBoundedAsAWhole(t *testing.T) {
 	newOp := func(t *testing.T, output string, dropped int64) *checkOperation {
 		t.Helper()
 		dir := realTempDir(t)
-		w, err := newCapWriter(filepath.Join(dir, outputFile))
+		w, err := newTestCapWriter(t, dir)
 		require.NoError(t, err)
 		_, err = w.Write([]byte(output))
 		require.NoError(t, err)
@@ -879,7 +893,7 @@ func TestCheckToolsRequireAnAuthenticatedPrincipal(t *testing.T) {
 func TestCapWriterRecordsGap(t *testing.T) {
 	t.Parallel()
 	dir := realTempDir(t)
-	w, err := newCapWriter(filepath.Join(dir, outputFile))
+	w, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
 	w.limit = 10
 	n, err := w.Write([]byte("0123456789abcdef"))

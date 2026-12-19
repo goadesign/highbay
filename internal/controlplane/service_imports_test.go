@@ -276,7 +276,7 @@ func saveLegacyPass(t *testing.T, files map[string]string) legacyPass {
 	}
 	dir := filepath.Join(cp.checkWorkDir, baseline.OpID)
 	require.NoError(t, os.Mkdir(dir, 0o700))
-	out, err := newCapWriter(filepath.Join(dir, outputFile))
+	out, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
 	_, err = out.Write([]byte(strings.Repeat("a", maxCheckMessageBytes) + "end of previous output\n"))
 	require.NoError(t, err)
