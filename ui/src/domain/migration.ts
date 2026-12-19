@@ -172,6 +172,12 @@ export function migrationStatusSummary(
             ? "Your request stays saved while you are on another branch."
             : "Your repository checkout moved away from the commit recorded for this migration.",
       };
+    case "original_folder_required":
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Original folder required",
+        detail: "Your request and cleanup results are saved.",
+      };
     case "ready":
       if (migration.migration_commit === undefined) {
         return {
@@ -329,7 +335,7 @@ export function migrationHeadingForBrief(
   if (action === "start" && migration.state === "ready") {
     return migration.migration_commit === undefined
       ? "No migration needed — ready to start your request"
-      : "Migration finished — ready to start your request";
+      : "Migration complete";
   }
   if (action === "start" && migration.state === "restart") {
     return "Restart migration on the passing commit";
@@ -351,6 +357,8 @@ export function migrationHeadingForBrief(
       return "Migrating existing system to Golden Path first";
     case "checkout_changed":
       return "Switch back to the migration branch to continue";
+    case "original_folder_required":
+      return "Restore the original project folder to continue";
     case "cleanup": {
       const cleanup = migration.cleanup;
       if (isActiveLegacyCleanup(cleanup)) {
@@ -398,6 +406,8 @@ export function migrationRowLabel(
       return "Migrating first";
     case "checkout_changed":
       return "Branch moved";
+    case "original_folder_required":
+      return "Original folder required";
     case "cleanup": {
       const cleanup = migration.cleanup;
       if (isActiveLegacyCleanup(cleanup)) {

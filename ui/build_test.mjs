@@ -3523,8 +3523,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
 
   // checkout_changed prints the checkout instruction once (inside the warning alert alongside Check again)
   // and keeps retained cleanup diff inspectable without showing Approve.
-  const movedCheckoutHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
-    migration: { ...cleanupMigration, state: "checkout_changed" },
+  const checkoutPanel = {
     disabled: false,
     pending: null,
     error: null,
@@ -3539,6 +3538,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onOpenStoryReport: () => {},
     onNavigate: () => {},
     onRefresh: () => {},
+  };
+  const movedCheckoutHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    ...checkoutPanel,
+    migration: { ...cleanupMigration, state: "checkout_changed" },
   }));
   assert.equal(movedCheckoutHtml.match(/Continue this migration on branch/g)?.length, 1,
     "checkout_changed must show the branch checkout instruction once alongside Check again");
@@ -3546,6 +3549,18 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(movedCheckoutHtml.includes("Check again"));
   assert.ok(movedCheckoutHtml.includes("View diff"));
   assert.equal(movedCheckoutHtml.includes("Approve and apply cleanup"), false);
+
+  const restoredFolderMarkup = (cleanup) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    ...checkoutPanel,
+    migration: { ...cleanupMigration, state: "original_folder_required", cleanup },
+  }));
+  const blockedApproval = restoredFolderMarkup(readyCleanup);
+  assert.match(blockedApproval, /Original folder required[\s\S]*highbay stop[\s\S]*put the original folder back[\s\S]*<code>highbay<\/code>/);
+  assert.doesNotMatch(blockedApproval, /Continue this migration on branch|Approve and apply cleanup|Keep legacy code/);
+  assert.ok(blockedApproval.includes("View diff"));
+  const blockedDecision = restoredFolderMarkup({ ...readyCleanup, state: "discarded", message: "Retained folder for recovery." });
+  assert.ok(blockedDecision.includes("Retained folder for recovery."));
+  assert.doesNotMatch(blockedDecision, /Continue this migration on branch|Clean up legacy code|Keep legacy code/);
 
   // Designing-band row label reflects migration state on the held feature.
   assert.equal(
@@ -3663,7 +3678,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
 
   // ProjectHome leads with the failed service boundary check, preserves the saved feature, and wires explicit retry.
   assert.equal(adoptionLeadsProjectHome(failed.workspaceAdoption, undefined, false), true);
-  assert.equal(adoptionLeadsProjectHome(undefined, { state: "discarded", message: "Files were kept." }, false), true);
+  assert.equal(adoptionLeadsProjectHome(undefined, { state: "discarded", message: "Files were kept." }, false), false);
   assert.equal(adoptionLeadsProjectHome(undefined, { state: "discarded" }, false), false);
   const homeRetryCards = renderToStaticMarkup(WorkspaceAdoptionCards({
     workspaceAdoption: failed.workspaceAdoption,
@@ -4050,6 +4065,26 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(releasedHtml, /with no service boundary exceptions left/);
   assert.doesNotMatch(releasedHtml, /Migration and cleanup settled|Migration and legacy cleanup settled|Migrate to Golden Path first/);
   assert.match(releasedHtml, />Start designing</);
+
+  const completedMigration = {
+    ...cleanupMigration, state: "ready", feature_commit: cleanupCommitB,
+    cleanup: { ...readyCleanup, state: "merged" },
+  };
+  const completedBrief = {
+    ...briefStageProps.brief,
+    delivery: { ...briefStageProps.brief.delivery, commit: startCommit,
+      service: { type: "existing", value: { package_dir: "." } } },
+  };
+  const completedHtml = renderToStaticMarkup(WorkspaceBriefStage({
+    ...briefStageProps, brief: completedBrief, migration: completedMigration, workspaceAdoption: undefined,
+  }));
+  assert.match(completedHtml, /<h1>Migration complete<\/h1>/);
+  assert.match(completedHtml, /Adopting .*the module root/);
+  assert.equal(completedHtml.match(/>Start designing</g)?.length, 1);
+  assert.match(completedHtml, /href="\/views\?change=chg-migrate"[^>]*>Open migration/);
+  assert.match(completedHtml, /Branch <code>main<\/code>[\s\S]*Ready at <code>ddddddd<\/code>/);
+  assert.match(completedHtml, /Commit <code>aaaaaaa<\/code>/);
+  assert.doesNotMatch(completedHtml, /Your request is saved|Migrate to Golden Path first|Start designing your saved/);
 
   // Baseline-failed migration copy aligns across Designing row and migration card.
   const waitingMigration = {
@@ -6357,8 +6392,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // predates the server's data: it asks for a reload instead of promising to
   // catch up.
   const noticeProps = {
-    sessionStatus: "active", unsavedLines: [], fileNames: [], showReconnecting: true,
-    hasPendingLink: false, openingPendingLink: false, replacementLinkRejected: false,
+    sessionStatus: "active", unsavedLines: [], fileNames: [], readError: { workspaceReplaced: false },
+    openFailed: false, replacementLinkRejected: false,
     onOpenPendingLink: () => {}, onStayOnPage: () => {}, updateStatus: null, updateProgress: null,
     selectedFileNames: [], disabled: false, onInstallUpdate: () => {}, onCheckUpdateRestart: () => {},
     onReloadPage: () => {},

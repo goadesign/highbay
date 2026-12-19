@@ -5022,8 +5022,8 @@ type RepositoryMigration struct {
 	StartingCommit RepositoryCommit
 	// The original local branch the owner selected for migration.
 	TargetBranch string
-	// Commit the migration currently expects on the target branch. When the
-	// checkout changed, return to this commit to continue the saved request.
+	// Commit the migration currently expects on the target branch. When the branch
+	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit RepositoryCommit
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
@@ -5034,10 +5034,13 @@ type RepositoryMigration struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanup
 	// Outstanding migration work before the saved feature can start.
-	// unowned_files: the passing baseline of the current checkout found Go files
-	// in service folders that no service in the design owns, so a migration cannot
-	// start until each file belongs to a service; the workspace's service_imports
-	// review names them and still allows leaving existing exceptions as is.
+	// original_folder_required means the project folder no longer matches the
+	// folder recorded for the migration. Restore that folder and reopen the
+	// project before continuing. unowned_files: the passing baseline of the
+	// current checkout found Go files in service folders that no service in the
+	// design owns, so a migration cannot start until each file belongs to a
+	// service; the workspace's service_imports review names them and still allows
+	// leaving existing exceptions as is.
 	State string
 }
 
@@ -8939,6 +8942,11 @@ func MakeDirtyWorktree(err error) *goa.ServiceError {
 // MakeMergeConflict builds a goa.ServiceError from an error.
 func MakeMergeConflict(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "merge_conflict", false, false, false)
+}
+
+// MakeWorkspaceReplaced builds a goa.ServiceError from an error.
+func MakeWorkspaceReplaced(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "workspace_replaced", false, false, false)
 }
 
 // MakeInvalidCoverage builds a goa.ServiceError from an error.
@@ -20628,8 +20636,8 @@ type jsonRepositoryMigrationTransport struct {
 	StartingCommit *jsonRepositoryCommitTransport `json:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch *string `json:"target_branch"`
-	// Commit the migration currently expects on the target branch. When the
-	// checkout changed, return to this commit to continue the saved request.
+	// Commit the migration currently expects on the target branch. When the branch
+	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit *jsonRepositoryCommitTransport `json:"checkout_commit"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
@@ -20640,10 +20648,13 @@ type jsonRepositoryMigrationTransport struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *jsonLegacyCleanupTransport `json:"cleanup,omitempty"`
 	// Outstanding migration work before the saved feature can start.
-	// unowned_files: the passing baseline of the current checkout found Go files
-	// in service folders that no service in the design owns, so a migration cannot
-	// start until each file belongs to a service; the workspace's service_imports
-	// review names them and still allows leaving existing exceptions as is.
+	// original_folder_required means the project folder no longer matches the
+	// folder recorded for the migration. Restore that folder and reopen the
+	// project before continuing. unowned_files: the passing baseline of the
+	// current checkout found Go files in service folders that no service in the
+	// design owns, so a migration cannot start until each file belongs to a
+	// service; the workspace's service_imports review names them and still allows
+	// leaving existing exceptions as is.
 	State *string `json:"state"`
 }
 
@@ -20685,8 +20696,8 @@ func validatejsonRepositoryMigrationTransport(value *jsonRepositoryMigrationTran
 		}
 	}
 	if value.State != nil {
-		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "restart" || *value.State == "unowned_files" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "ready"}))
+		if !(*value.State == "waiting_for_baseline" || *value.State == "waiting_for_architect" || *value.State == "retry_architect" || *value.State == "restart" || *value.State == "unowned_files" || *value.State == "designing" || *value.State == "cleanup" || *value.State == "checkout_changed" || *value.State == "original_folder_required" || *value.State == "ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
 		}
 	}
 	return err
@@ -38075,8 +38086,8 @@ func validateRepositoryMigrationOriginal(value *RepositoryMigration) (err error)
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "restart" || value.State == "unowned_files" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "ready") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "ready"}))
+	if !(value.State == "waiting_for_baseline" || value.State == "waiting_for_architect" || value.State == "retry_architect" || value.State == "restart" || value.State == "unowned_files" || value.State == "designing" || value.State == "cleanup" || value.State == "checkout_changed" || value.State == "original_folder_required" || value.State == "ready") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting_for_baseline", "waiting_for_architect", "retry_architect", "restart", "unowned_files", "designing", "cleanup", "checkout_changed", "original_folder_required", "ready"}))
 	}
 	return err
 }
@@ -151541,7 +151552,7 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 		case "checkout_commit":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Commit the migration currently expects on the target branch. When the checkout changed, return to this commit to continue the saved request.",
+				typed[key], "Commit the migration currently expects on the target branch. When the branch or commit changed, return to this commit to continue the saved request.",
 			); err != nil {
 				return err
 			}
@@ -151590,7 +151601,7 @@ func validateRepositoryMigrationJSONValue(path string, value any, description st
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Outstanding migration work before the saved feature can start. unowned_files: the passing baseline of the current checkout found Go files in service folders that no service in the design owns, so a migration cannot start until each file belongs to a service; the workspace's service_imports review names them and still allows leaving existing exceptions as is.",
+				typed[key], "Outstanding migration work before the saved feature can start. original_folder_required means the project folder no longer matches the folder recorded for the migration. Restore that folder and reopen the project before continuing. unowned_files: the passing baseline of the current checkout found Go files in service folders that no service in the design owns, so a migration cannot start until each file belongs to a service; the workspace's service_imports review names them and still allows leaving existing exceptions as is.",
 			); err != nil {
 				return err
 			}

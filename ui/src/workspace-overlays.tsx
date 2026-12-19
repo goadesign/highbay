@@ -39,7 +39,7 @@ export interface WorkspaceNoticesProps {
   sessionStatus: SessionStatus;
   unsavedLines: string[];
   fileNames: string[];
-  showReconnecting: boolean;
+  readError: { workspaceReplaced?: boolean } | null;
   otherProject?: string;
   openFailed: boolean;
   replacementLinkRejected: boolean;
@@ -55,20 +55,28 @@ export interface WorkspaceNoticesProps {
   onReloadPage: () => void;
 }
 
-// WorkspaceNotices renders session, reconnect, pending-link, and update banners above the view.
+// WorkspaceNotices shows how to recover the workspace above the current view.
 export function WorkspaceNotices({
-  sessionStatus, unsavedLines, fileNames, showReconnecting, otherProject, openFailed,
+  sessionStatus, unsavedLines, fileNames, readError, otherProject, openFailed,
   replacementLinkRejected, onOpenOtherProject, onStayOnPage,
   updateStatus, updateProgress, uiBuildChanged, selectedFileNames, disabled,
   onInstallUpdate, onCheckUpdateRestart, onReloadPage,
 }: WorkspaceNoticesProps) {
   const copyUnsent = useRef<HTMLButtonElement>(null);
+  const readBlocked = sessionStatus === "active" && readError !== null;
   return (
     <>
       {sessionStatus === "ended" ? (
         <SessionEndedNotice unsavedLines={unsavedLines} fileNames={fileNames} copyButtonRef={copyUnsent} />
       ) : null}
-      {showReconnecting && !uiBuildChanged ? (
+      {readBlocked && readError.workspaceReplaced ? (
+        <div className="recovery-banner recovery-stack" role="status">
+          <strong>The project folder changed</strong>
+          <p className="workspace-reopen">Once work finishes, the project owner can reopen Highbay.
+            In the project folder, run <code>highbay stop</code>, then <code>highbay</code>.
+            Restore the original folder if prompted.</p>
+        </div>
+      ) : readBlocked && !uiBuildChanged ? (
         <div className="recovery-banner recovery-stack" role="status">
           <strong>Reconnecting to the Highbay server…</strong>
           <p>Actions are paused until the page catches up.</p>
@@ -99,7 +107,7 @@ export function WorkspaceNotices({
         available={updateStatus}
         progress={updateProgress}
         uiBuildChanged={uiBuildChanged}
-        readBlocked={showReconnecting}
+        readBlocked={readBlocked}
         selectedFileNames={selectedFileNames}
         disabled={disabled}
         onInstall={onInstallUpdate}

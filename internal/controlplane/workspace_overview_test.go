@@ -16,7 +16,44 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	goahttp "goa.design/goa/v3/http"
+	goa "goa.design/goa/v3/pkg"
 )
+
+// TestWorkspaceReadIdentifiesReplacedDirectory checks that the generated
+// client reports a replaced project folder and can read again after restoring it.
+func TestWorkspaceReadIdentifiesReplacedDirectory(t *testing.T) {
+	t.Parallel()
+	parent := realTempDir(t)
+	workspace := filepath.Join(parent, "checkout")
+	original := filepath.Join(parent, "original")
+	require.NoError(t, os.Mkdir(workspace, 0o700))
+	const owner = "alice"
+	cp := newControlPlane(t, Options{
+		WorkspaceDir: workspace, ObserveWorkspace: ObserveLocalWorkspace,
+		Team: &TeamBinding{Owner: owner, Service: &teamServiceFixture{}},
+	})
+	server := httptest.NewServer(NewHTTPHandler(cp, func(*http.Request) (Principal, error) {
+		return Principal{ID: owner, CallerID: "browser", Kind: CallerUser}, nil
+	}))
+	defer server.Close()
+	transport := genhttpclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
+		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+	client := &genhighbay.Client{GetWorkspaceEndpoint: transport.GetWorkspace()}
+
+	_, err := client.GetWorkspace(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, os.Rename(workspace, original))
+	require.NoError(t, os.Mkdir(workspace, 0o700))
+	_, err = client.GetWorkspace(t.Context())
+	var refusal *goa.ServiceError
+	require.ErrorAs(t, err, &refusal)
+	assert.Equal(t, "workspace_replaced", refusal.Name)
+
+	require.NoError(t, os.Rename(workspace, filepath.Join(parent, "replacement")))
+	require.NoError(t, os.Rename(original, workspace))
+	_, err = client.GetWorkspace(t.Context())
+	require.NoError(t, err)
+}
 
 // TestWorkspaceDeliversDistinctRequests reads the workspace over HTTP and
 // checks the separate identities of questions, terminal prompts and messages.

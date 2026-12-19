@@ -8146,6 +8146,7 @@ func (c *Client) BuildGetWorkspaceRequest(ctx context.Context, v any) (*http.Req
 // body should be restored after having been read.
 // DecodeGetWorkspaceResponse may return the following errors:
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "workspace_replaced" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - error: internal error
 func DecodeGetWorkspaceResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
@@ -8197,6 +8198,20 @@ func DecodeGetWorkspaceResponse(decoder func(*http.Response) goahttp.Decoder, re
 				return nil, goahttp.ErrValidationError("highbay", "get_workspace", err)
 			}
 			return nil, NewGetWorkspaceForbidden(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body GetWorkspaceWorkspaceReplacedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_workspace", err)
+			}
+			err = ValidateGetWorkspaceWorkspaceReplacedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_workspace", err)
+			}
+			return nil, NewGetWorkspaceWorkspaceReplaced(&body)
 		default:
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {

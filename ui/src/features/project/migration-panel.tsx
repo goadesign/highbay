@@ -57,7 +57,7 @@ export interface RepositoryMigrationPanelProps {
 
 // RepositoryMigrationPanel displays the migrate-first hold, link to the active
 // migration change, legacy cleanup choice or candidate review evidence, and
-// branch recovery guidance driven strictly by workspace.migration.
+// folder or branch recovery driven by workspace.migration.
 export function RepositoryMigrationPanel({
   migration,
   disabled,
@@ -87,8 +87,10 @@ export function RepositoryMigrationPanel({
   const serviceNoticeID = useId();
   const cleanup = migration.cleanup;
   const activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : undefined;
+  const restoreOriginalFolder = migration.state === "original_folder_required";
+  const showCheckoutMoved = migration.state === "checkout_changed";
   const retainedCleanup = activeCleanup ??
-    (migration.state === "checkout_changed" && cleanup?.candidate !== undefined ? cleanup : undefined);
+    ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== undefined ? cleanup : undefined);
   const status = activeCleanup !== undefined && migration.state === "cleanup"
     ? cleanupStatusSummary(activeCleanup, migration.target_branch)
     : migrationStatusSummary(migration, baselineFailed);
@@ -114,7 +116,6 @@ export function RepositoryMigrationPanel({
   const showCleanupDiscard = activeCleanup !== undefined && canDiscardLegacyCleanup(activeCleanup);
   const canOpenCleanupDiff = retainedCleanup?.diff_available === true;
   const showCleanupChoice = migration.state === "cleanup" && activeCleanup === undefined;
-  const showCheckoutMoved = migration.state === "checkout_changed";
   const retiredCount = candidate?.retired_files.length ?? 0;
   const partitionedRetired = candidate === undefined ? null : partitionRetiredFiles(candidate.retired_files);
   const openRetiredSource = (path: string) => {
@@ -200,6 +201,13 @@ export function RepositoryMigrationPanel({
               Check again
             </Button>
           </div>
+        </Alert>
+      ) : null}
+      {restoreOriginalFolder ? (
+        <Alert variant="warning">
+          <p className="workspace-reopen">Once project work finishes, run <code>highbay stop</code> in the project folder.
+            Move the replacement folder aside and put the original folder back at the project path.
+            Run <code>highbay</code> in the restored folder and open your saved request.</p>
         </Alert>
       ) : null}
 

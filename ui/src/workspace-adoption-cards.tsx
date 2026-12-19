@@ -34,6 +34,7 @@ export interface AdoptionCardsOptions {
   requestSaved?: boolean;
   hasUnsavedRequest?: boolean;
   inFeatureBrief?: boolean;
+  migrationDetailsShown?: boolean;
   placement?: "above" | "below";
 }
 
@@ -119,7 +120,7 @@ export function WorkspaceAdoptionCards({
   const migrationReviewInBrief = migration?.state === "unowned_files" &&
     workspaceAdoption?.next_action === "review_service_imports";
   const showMigrationPanel = migration !== undefined &&
-    !(options?.inFeatureBrief && (migration.state === "restart" || migrationCheck !== undefined ||
+    !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== undefined ||
       migrationReviewInBrief || (migration.state === "ready" && migration.migration_commit === undefined)));
   if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel && discardedNotice === undefined) return null;
   const repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal);
@@ -360,6 +361,7 @@ export function WorkspaceBriefStage({
           strategyChoiceShown: strategyRepository !== undefined,
           requestSaved: true,
           inFeatureBrief: true,
+          migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== undefined,
           placement: canStartSaved ? "below" : "above",
         }}
         onRetryArchitect={onSendBrief}

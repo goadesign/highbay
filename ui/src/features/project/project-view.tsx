@@ -3,7 +3,7 @@ import React from "react";
 import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
-import { baselineRepairUnderway } from "../../domain/test-repair";
+import { baselineRepairUnderway, discardedRepairNotice } from "../../domain/test-repair";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview } from "../../types";
 
 // WorkspaceReference explains the design stages and when the agents need the user.
@@ -139,10 +139,15 @@ export function ProjectHome({
   composer, build, setAside, mergeChecks, onNavigate, onRetry,
 }: ProjectHomeProps) {
   const repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption);
+  const discardedNotice = discardedRepairNotice(workspace.test_repair);
   const request = composer === null ? null : <section className="project-composer-card">{composer}</section>;
   return (
     <WorkspaceStage layout="project" view="project">
-      {repair === undefined ? <>{adoptionFirst ? adoptionPanel : null}{request}</> : (
+      {repair === undefined ? <>
+        {adoptionFirst ? adoptionPanel : null}
+        {discardedNotice === undefined ? null : <p className="repair-copy repair-discard-notice">{discardedNotice}</p>}
+        {request}
+      </> : (
         <StageLead>
           <h1>Highbay is fixing the failing tests</h1>
           {request}

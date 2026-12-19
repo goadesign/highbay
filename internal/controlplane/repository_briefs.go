@@ -252,6 +252,9 @@ func (c *ControlPlane) briefNextAction(
 	delivery *genhighbay.BriefDelivery, read bool, adoption *genhighbay.WorkspaceAdoption,
 	migration *genhighbay.RepositoryMigration,
 ) genhighbay.BriefAction {
+	if migration != nil && migration.State == migrationOriginalFolderRequired {
+		return "none"
+	}
 	if adoption != nil && (adoption.NextAction == "check_design_dependencies" ||
 		adoption.NextAction == "retry_design_dependencies") &&
 		(delivery == nil || delivery.State != "sending") {

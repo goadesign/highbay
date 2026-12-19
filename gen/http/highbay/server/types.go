@@ -2383,8 +2383,8 @@ type SkipLegacyCleanupResponseBody struct {
 	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
-	// Commit the migration currently expects on the target branch. When the
-	// checkout changed, return to this commit to continue the saved request.
+	// Commit the migration currently expects on the target branch. When the branch
+	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit string `form:"checkout_commit" json:"checkout_commit" xml:"checkout_commit"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
@@ -2395,10 +2395,13 @@ type SkipLegacyCleanupResponseBody struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
 	// Outstanding migration work before the saved feature can start.
-	// unowned_files: the passing baseline of the current checkout found Go files
-	// in service folders that no service in the design owns, so a migration cannot
-	// start until each file belongs to a service; the workspace's service_imports
-	// review names them and still allows leaving existing exceptions as is.
+	// original_folder_required means the project folder no longer matches the
+	// folder recorded for the migration. Restore that folder and reopen the
+	// project before continuing. unowned_files: the passing baseline of the
+	// current checkout found Go files in service folders that no service in the
+	// design owns, so a migration cannot start until each file belongs to a
+	// service; the workspace's service_imports review names them and still allows
+	// leaving existing exceptions as is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 
@@ -8070,6 +8073,25 @@ type GetServiceImportFileForbiddenResponseBody struct {
 // GetWorkspaceForbiddenResponseBody is the type of the "highbay" service
 // "get_workspace" endpoint HTTP response body for the "forbidden" error.
 type GetWorkspaceForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetWorkspaceWorkspaceReplacedResponseBody is the type of the "highbay"
+// service "get_workspace" endpoint HTTP response body for the
+// "workspace_replaced" error.
+type GetWorkspaceWorkspaceReplacedResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -15918,8 +15940,8 @@ type RepositoryMigrationResponseBody struct {
 	StartingCommit string `form:"starting_commit" json:"starting_commit" xml:"starting_commit"`
 	// The original local branch the owner selected for migration.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
-	// Commit the migration currently expects on the target branch. When the
-	// checkout changed, return to this commit to continue the saved request.
+	// Commit the migration currently expects on the target branch. When the branch
+	// or commit changed, return to this commit to continue the saved request.
 	CheckoutCommit string `form:"checkout_commit" json:"checkout_commit" xml:"checkout_commit"`
 	// Commit where the migration landed and from which the owner can start cleanup
 	// or skip it.
@@ -15930,10 +15952,13 @@ type RepositoryMigrationResponseBody struct {
 	// The isolated cleanup attempt after the owner starts one.
 	Cleanup *LegacyCleanupResponseBody `form:"cleanup,omitempty" json:"cleanup,omitempty" xml:"cleanup,omitempty"`
 	// Outstanding migration work before the saved feature can start.
-	// unowned_files: the passing baseline of the current checkout found Go files
-	// in service folders that no service in the design owns, so a migration cannot
-	// start until each file belongs to a service; the workspace's service_imports
-	// review names them and still allows leaving existing exceptions as is.
+	// original_folder_required means the project folder no longer matches the
+	// folder recorded for the migration. Restore that folder and reopen the
+	// project before continuing. unowned_files: the passing baseline of the
+	// current checkout found Go files in service folders that no service in the
+	// design owns, so a migration cannot start until each file belongs to a
+	// service; the workspace's service_imports review names them and still allows
+	// leaving existing exceptions as is.
 	State string `form:"state" json:"state" xml:"state"`
 }
 
@@ -44532,6 +44557,20 @@ func NewGetServiceImportFileForbiddenResponseBody(res *goa.ServiceError) *GetSer
 // result of the "get_workspace" endpoint of the "highbay" service.
 func NewGetWorkspaceForbiddenResponseBody(res *goa.ServiceError) *GetWorkspaceForbiddenResponseBody {
 	body := &GetWorkspaceForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetWorkspaceWorkspaceReplacedResponseBody builds the HTTP response body
+// from the result of the "get_workspace" endpoint of the "highbay" service.
+func NewGetWorkspaceWorkspaceReplacedResponseBody(res *goa.ServiceError) *GetWorkspaceWorkspaceReplacedResponseBody {
+	body := &GetWorkspaceWorkspaceReplacedResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

@@ -16,8 +16,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestLegacyCleanupDiscardRetainsDetachedWorktree checks that the owner's
-// cleanup discard saves the recovery notice through the migration record.
+// TestLegacyCleanupDiscardRetainsDetachedWorktree checks that discard saves
+// the retained path and that only the original folder can settle the cleanup.
 func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
 	parent := realTempDir(t)
 	repo := filepath.Join(parent, "checkout")
@@ -27,8 +27,9 @@ func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
 	adoptionTestGit(t, repo, "add", "--", "go.mod", "service.go")
 	adoptionTestGit(t, repo, "commit", "-m", "Migrated service")
 	fixture := &teamServiceFixture{}
+	runs, reports := realTempDir(t), realTempDir(t)
 	opts := Options{
-		WorkspaceDir: repo, CardsDir: t.TempDir(), ObserveWorkspace: ObserveLocalWorkspace,
+		WorkspaceDir: repo, CardsDir: t.TempDir(), RunsDir: runs, ObserveWorkspace: ObserveLocalWorkspace,
 		Team: &TeamBinding{Owner: "owner", Service: fixture},
 	}
 	cp := newControlPlane(t, opts)
@@ -52,12 +53,29 @@ func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
 		Attachments: []briefAttachment{}, SubmittedAt: feature.SubmittedAt,
 	}, nil))
 	targetID := strings.Repeat("a", 32)
+	revision := strings.Repeat("b", 64)
+	run := verifyrun.Request{
+		RunID: verifyrun.NewRunID(), Owner: feature.Owner, ChangeID: migrationID, AcceptedAt: feature.SubmittedAt,
+		Plan: verify.Plan{
+			Tests: verify.TestsEvaluator, CandidateRepo: repo, CandidateCommit: string(target.Commit), CandidateModule: ".",
+			Binaries: map[string]string{"api": "./cmd/api"}, RequestRevision: revision,
+			SuiteRepo: repo, SuiteCommit: string(target.Commit), SuiteModule: ".", SuiteCommand: "./eval/cmd/check",
+			ReportDir: reports,
+		},
+		StoryContext: verifyrun.StoryContext{
+			State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: feature.SubmittedAt, TargetID: targetID,
+			BaseGeneration: new(0),
+			Agreements:     []verifyrun.AgreementEvidence{{ChangeID: migrationID, RequestRevision: revision, Summary: "Migrate the service."}},
+		},
+	}
+	run.Plan.WorkDir = filepath.Join(runs, run.RunID, "work")
+	writePassedCleanupStory(t, run, runs, reports)
 	require.NoError(t, cp.cards.saveProjectBuilds(projectBuilds{Finished: []finishedBuild{{
 		Number: 1, ChangeID: migrationID, StartedAt: feature.SubmittedAt,
 		Targets: []buildTarget{{ID: targetID, ProjectCommit: string(target.Commit), DesignCommit: string(target.Commit),
-			Agreements: []buildAgreement{{ChangeID: migrationID, RequestRevision: strings.Repeat("b", 64)}}, Cause: buildTargetAgreement}},
+			Agreements: []buildAgreement{{ChangeID: migrationID, RequestRevision: revision}}, Cause: buildTargetAgreement}},
 		Merge: &buildMerge{
-			TargetID: targetID, RunID: verifyrun.NewRunID(),
+			TargetID: targetID, RunID: run.RunID,
 			Landing: &genhighbay.BranchCommit{Branch: "main", HeadCommit: string(target.Commit)},
 		},
 	}}}))
@@ -88,6 +106,43 @@ func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
 	assert.Equal(t, result.CleanupID, view.Migration.Cleanup.CleanupID)
 	assert.Equal(t, result.State, view.Migration.Cleanup.State)
 	assert.Equal(t, result.Message, view.Migration.Cleanup.Message)
+	assert.Equal(t, "original_folder_required", view.Migration.State)
+	assert.Equal(t, adoptionTestGit(t, repo, "branch", "--show-current"), view.Migration.TargetBranch)
+	assert.Equal(t, adoptionTestGit(t, repo, "rev-parse", "HEAD"), string(view.Migration.CheckoutCommit))
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
+	skip := &genhighbay.SkipLegacyCleanupPayload{FeatureChangeID: feature.ChangeID}
+	_, err = cp.SkipLegacyCleanup(user, skip)
+	require.ErrorIs(t, err, ErrWorkspaceReplaced)
+	require.ErrorContains(t, err, "Restore the original project folder")
+
+	require.NoError(t, cp.Close())
+	replacement := filepath.Join(parent, "replacement")
+	require.NoError(t, os.Rename(repo, replacement))
+	require.NoError(t, os.Rename(original, repo))
+	cp = newControlPlane(t, opts)
+	view, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Migration)
+	require.NotNil(t, view.Migration.Cleanup)
+	assert.Equal(t, "cleanup", view.Migration.State)
+	assert.Equal(t, result.Message, view.Migration.Cleanup.Message)
+	settled, err := cp.SkipLegacyCleanup(user, skip)
+	require.NoError(t, err)
+	assert.Equal(t, "ready", settled.State)
+	assert.Equal(t, feature.ChangeID, settled.FeatureChangeID)
+	assert.Equal(t, &target.Commit, settled.FeatureCommit)
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
+
+	require.NoError(t, cp.Close())
+	require.NoError(t, os.Rename(repo, original))
+	require.NoError(t, os.Rename(replacement, repo))
+	cp = newControlPlane(t, opts)
+	view, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Migration)
+	assert.Equal(t, "original_folder_required", view.Migration.State)
+	assert.Equal(t, settled.FeatureCommit, view.Migration.FeatureCommit)
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
 }
 
 // TestLegacyCleanupRequiresTheMigrationStory follows a verified landing through
