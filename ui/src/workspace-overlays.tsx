@@ -258,8 +258,7 @@ export function WorkspaceOverlays({
         <BaselineOutputPane
           key={evidence.output.opID}
           output={evidence.output}
-          baselineEvidence={evidence.output.failures === undefined ? undefined
-            : baselineEvidenceForOperation(evidence.output.opID, workspace.adoption, workspace.test_repair)}
+          baselineEvidence={baselineEvidenceForOperation(evidence.output.opID, workspace.adoption, workspace.test_repair)}
           disabled={disabled}
           onClose={adoption.closeEvidence}
           onLoadMore={adoption.loadMoreOutput}

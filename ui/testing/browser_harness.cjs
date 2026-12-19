@@ -2702,6 +2702,92 @@ async function checkFirstManagedTurnRecovery(tab, input) {
   await setViewport(tab, 1440, 900);
 }
 
+// Open the raw log explicitly so the initial results remain readable.
+async function showBaselineLog(tab) {
+  const show = `Array.from(document.querySelectorAll('[data-baseline-output] button'))
+    .find(button => button.textContent.trim() === 'Show check output')`;
+  if ((await until(tab, `Boolean(${show})`)).timed_out) throw new Error("The test results did not offer the saved output");
+  await evaluate(tab, `(${show}).click(), true`);
+}
+
+// Find and copy operate on the pages the owner loaded in the open result.
+async function checkLoadedBaselineLog(tab, input) {
+  const query = "example.com/orders/integration/check23";
+  const output = "document.querySelector('[data-baseline-output] pre.adoption-output-pre')";
+  const match = `(${output})?.querySelector('mark')?.textContent === ${JSON.stringify(query)}`;
+  await evaluate(tab, `(() => {
+    const field = document.querySelector('[data-baseline-output] input[type="search"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, ${JSON.stringify(query)});
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  })()`);
+  if ((await until(tab, `document.querySelector('[data-baseline-output]')?.textContent.includes('No match in loaded output.')`)).timed_out) {
+    throw new Error("Find did not explain that the package had not appeared in the loaded log");
+  }
+  const load = `Array.from(document.querySelectorAll('[data-baseline-output] button'))
+    .find(button => button.textContent.trim() === 'Load more output')`;
+  // Check the exact clipboard payload inside the fixture's browser without
+  // replacing the system clipboard of the person running the test.
+  const copied = await evaluate(tab, `(() => {
+    const writes = [];
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: async text => { writes.push(text); },
+    } });
+    try {
+      Array.from(document.querySelectorAll('[data-baseline-output] button'))
+        .find(button => button.textContent.trim() === 'Copy output').click();
+      window.__firstBaselineOutputPage = (${output}).textContent;
+      return writes.length === 1 && writes[0] === window.__firstBaselineOutputPage &&
+        !writes[0].includes(${JSON.stringify(query)});
+    } finally {
+      delete navigator.clipboard;
+    }
+  })()`);
+  if (!copied) throw new Error("Copy did not include exactly the loaded log text");
+  for (const [width, height] of [[1280, 820], [390, 844]]) {
+    await setViewport(tab, width, height, width === 390);
+    const gap = await evaluate(tab, `(${load}).getBoundingClientRect().top - (${output}).getBoundingClientRect().bottom`);
+    if (gap < 6) throw new Error("Load more output touched the log at " + width + "px");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-output-page");
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${load}).click(), true`);
+  if ((await until(tab, match)).timed_out) throw new Error("Find did not include the newly loaded package error");
+  if (!await evaluate(tab, `(() => {
+    const first = window.__firstBaselineOutputPage;
+    delete window.__firstBaselineOutputPage;
+    const text = (${output}).textContent;
+    return text.startsWith(first) && text.length > first.length &&
+      !document.querySelector('[data-baseline-output]').textContent.includes('Copied.');
+  })()`)) throw new Error("The next page did not extend the log in order and clear the previous copy status");
+  const visibleMatch = `(() => {
+    const log = ${output};
+    const highlight = log?.querySelector('mark');
+    if (!highlight) return false;
+    const text = highlight.getBoundingClientRect();
+    const logBounds = log.getBoundingClientRect();
+    const pane = log.closest('.dp-body').getBoundingClientRect();
+    return text.top >= Math.max(logBounds.top, pane.top, 0) &&
+      text.bottom <= Math.min(logBounds.bottom, pane.bottom, innerHeight);
+  })()`;
+  await evaluate(tab, `(() => {
+    const next = Array.from(document.querySelectorAll('[data-baseline-output] button'))
+      .find(button => button.textContent.trim() === 'Next match');
+    next.focus();
+    (${output}).scrollTop = 0;
+    next.click();
+    return true;
+  })()`);
+  if ((await until(tab, visibleMatch)).timed_out) throw new Error("Next match stayed outside the visible detail pane");
+  for (const [width, height] of [[1280, 820], [390, 844]]) {
+    await setViewport(tab, width, height, width === 390);
+    if ((await until(tab, visibleMatch)).timed_out) throw new Error("A resize hid the current match at " + width + "px");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-output-find");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+}
+
 // Verify the source drill-down uses the same pane and restores the exact log
 // and opener instead of reopening the check from the beginning.
 async function checkStartingTestSource(tab, input, { test, pkg, path, expected, line, mark, capture }) {
@@ -2898,24 +2984,56 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   }
   const baselineFailed = await until(tab,
     `Boolean(document.querySelector('.adoption-baseline')?.textContent.includes('Tests failed') &&
-      Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'View test output'))`);
+      Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'View test results'))`);
   if (baselineFailed.timed_out) {
     throw new Error("Standalone baseline check did not reach Tests failed: " +
       await evaluate(tab, "document.querySelector('.adoption-card')?.innerText") +
       " console=" + JSON.stringify(tab.console.slice(-5)));
   }
+  const arrival = await openTab(dt);
+  try {
+    await setViewport(arrival, 1440, 900);
+    await navigate(arrival, input.origin + "/views");
+    const verdictVisible = await until(arrival, `(() => {
+      const verdict = document.querySelector('.adoption-baseline-head');
+      const action = Array.from(document.querySelectorAll('.adoption-actions button'))
+        .find(button => button.textContent.trim() === 'View test results');
+      if (!verdict?.textContent.includes('Tests failed') || !action) return false;
+      const header = document.querySelector('.workspace-topbar')?.getBoundingClientRect().bottom ?? 56;
+      return verdict.getBoundingClientRect().top >= header && action.getBoundingClientRect().bottom <= innerHeight;
+    })()`);
+    if (verdictVisible.timed_out) throw new Error("The reopened Discover page did not show the verdict and next action on arrival");
+    await captureBriefScreens(arrival, input.capture_directory, "adoption-baseline-verdict");
+  } finally {
+    await closeTab(dt, tab, arrival);
+  }
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
 
   await evaluate(tab,
-    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'View test output')?.click(), true`);
-  const dialog = await until(tab,
-    `Boolean(document.querySelector('[data-baseline-output] .dp')?.textContent.includes('FAIL: TestOrdersBaseline'))`);
-  if (dialog.timed_out) {
-    throw new Error("View test output pane did not show failure output: " +
-      await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
-  }
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'View test results')?.click(), true`);
   const failureLink = `document.querySelector('[data-baseline-output] button[aria-label="Read output for TestOrdersBaseline in example.com/orders/cmd/worker"]')`;
   if ((await until(tab, `Boolean(${failureLink})`)).timed_out) {
     throw new Error("The starting check did not show its recorded failed test");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-test-results");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  if (await evaluate(tab, `document.querySelector('.adoption-baseline-copy')?.textContent.includes('panic: startup failed before tests')`)) {
+    throw new Error("The baseline verdict presented raw test output as its summary");
+  }
+  if (!await evaluate(tab, `(() => {
+    const groups = document.querySelectorAll('.baseline-test-failure-list > li');
+    return groups.length === 3 && groups[0].querySelector('h4')?.textContent === 'example.com/orders/cmd/worker' &&
+      groups[0].querySelectorAll('ul li').length === 12 &&
+      !document.querySelector('[data-baseline-output] pre');
+  })()`)) {
+    throw new Error("Reported tests did not open grouped by package with the check log behind its disclosure");
+  }
+  await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] button'))
+    .find((button) => button.textContent.trim() === 'Load more failed tests').click(), true`);
+  if ((await until(tab, `document.querySelectorAll('.baseline-test-failure-list ul li').length === 34`)).timed_out) {
+    throw new Error("The second page did not add to the existing package groups");
   }
   await evaluate(tab, `${failureLink}.click(), true`);
   const log = `document.querySelector('[data-baseline-output] pre')?.textContent`;
@@ -2935,10 +3053,11 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   if ((await until(tab, `${log}?.startsWith('Running Go tests')`)).timed_out) {
     throw new Error("Reading from the start did not return to the full original log");
   }
+  await checkLoadedBaselineLog(tab, input);
   const outputOpened = true;
   const outputPressed = await evaluate(tab,
-    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'View test output')?.getAttribute('aria-pressed')`);
-  if (outputPressed !== "true") throw new Error("View test output is not pressed while its pane is open: " + outputPressed);
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'View test results')?.getAttribute('aria-pressed')`);
+  if (outputPressed !== "true") throw new Error("View test results is not pressed while its pane is open: " + outputPressed);
   await captureBriefScreens(tab, input.capture_directory, "adoption-output-pane");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
@@ -3032,7 +3151,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     document.querySelector('.brief-original')?.textContent.includes('Adopt the worker package') &&
     !document.querySelector('.brief-delivery') &&
     Array.from(document.querySelectorAll('.adoption-actions button')).some((button) =>
-      button.textContent.trim() === 'View test output')`;
+      button.textContent.trim() === 'View test results')`;
   if ((await until(tab, heldOnFailure)).timed_out) {
     throw new Error("Reopening did not keep the request and current test output without a Start action: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
@@ -3098,6 +3217,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     responsive.push(measured);
   }
   const violations = await evaluate(tab, `window.__highbayViolations.slice()`);
+  await checkBaselineWithoutNamedTests(tab, input);
   facts.adoption = {
     class_shown: !classShown.timed_out,
     service_selected: serviceSelected,
@@ -3111,6 +3231,54 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// Reopen checks that could not name an individual failed test. The owner can
+// distinguish a failed test command from setup and still reach the exact error.
+async function checkBaselineWithoutNamedTests(tab, input) {
+  const button = (label) => `Array.from(document.querySelectorAll('main button'))
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
+  for (const test of [
+    { mode: "unnamed", state: "tests_failed", next: "Rerun baseline tests", open: "View test results", detail: "panic: startup failed before tests" },
+    { mode: "partial", state: "tests_failed", next: "Rerun baseline tests", open: "View test results", detail: "panic: startup failed before tests" },
+    { mode: "setup", state: "setup_failed", next: "Retry baseline check", open: "View check details", detail: "Go toolchain unavailable." },
+  ]) {
+    const commit = await fetch(input.origin + "/__test/commit-unfixed?result=" + test.mode, { method: "POST" });
+    if (!commit.ok) throw new Error("Could not prepare the " + test.mode + " check");
+    await navigate(tab, input.origin + "/views");
+    const check = `Array.from(document.querySelectorAll('.adoption-actions button'))
+      .find(button => button.textContent.trim().startsWith('Check commit '))`;
+    if ((await until(tab, `Boolean(${check})`)).timed_out) throw new Error("The new commit was not offered for checking");
+    await evaluate(tab, `(${check}).click(), true`);
+    if ((await until(tab, `Boolean(${button(test.next)}) && Boolean(${button(test.open)})`)).timed_out) {
+      throw new Error("The " + test.mode + " result did not show what to do next");
+    }
+    const settled = (await readBrowserWorkspace(tab, input)).adoption.baseline;
+    if (settled.state !== test.state) throw new Error("The browser reached the wrong check result: " + settled.state);
+    await reload(tab);
+    if ((await until(tab, `Boolean(${button(test.next)}) && Boolean(${button(test.open)})`)).timed_out) {
+      throw new Error("The saved " + test.mode + " result was not actionable after reload");
+    }
+    if (await evaluate(tab, `document.querySelector('.adoption-baseline')?.textContent.includes(${JSON.stringify(test.detail)})`)) {
+      throw new Error("The " + test.mode + " verdict showed raw output on the main view");
+    }
+    await evaluate(tab, `(${button(test.open)}).click(), true`);
+    if (test.state === "tests_failed") {
+      const result = test.mode === "unnamed" ? "Go did not identify an individual failed test." : "The failed-test list is incomplete.";
+      if ((await until(tab, `document.querySelector('[data-baseline-output]')?.textContent.includes(${JSON.stringify(result)}) &&
+        !document.querySelector('[data-baseline-output] pre')`)).timed_out) {
+        throw new Error("The " + test.mode + " check did not describe the scope of its evidence");
+      }
+      await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-result");
+      await showBaselineLog(tab);
+    }
+    if ((await until(tab, `Boolean(Array.from(document.querySelectorAll('[data-baseline-output] pre')).some(
+      pre => pre.textContent.includes(${JSON.stringify(test.detail)})))`)).timed_out) {
+      throw new Error("The original " + test.mode + " diagnostic could not be opened");
+    }
+    await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-output");
+    await setViewport(tab, 1440, 900);
+  }
 }
 
 // Read the same browser-owned workspace while testing what was saved by a click.
@@ -3144,7 +3312,7 @@ async function checkBaselineAfterDeviceChange(tab, input, savedAddress) {
   if (requests.length !== 1 || requests[0].status !== 202) {
     throw new Error("The ordinary baseline check did not start");
   }
-  const earlier = action("View earlier test output");
+  const earlier = action("View earlier test results");
   if ((await until(tab, `Boolean(${earlier}) && Boolean(${action("Rerun baseline tests")}) &&
     location.href === ${JSON.stringify(savedAddress)}`)).timed_out) {
     throw new Error("The ordinary check did not keep the earlier failed log on the saved request");
@@ -3155,6 +3323,7 @@ async function checkBaselineAfterDeviceChange(tab, input, savedAddress) {
     throw new Error("The ordinary check did not save a fresh operation and the previous failure on the same commit");
   }
   await evaluate(tab, `(${earlier}).click()`);
+  await showBaselineLog(tab);
   if ((await until(tab, `document.querySelector('[data-baseline-output] pre')
     ?.textContent.includes('FAIL: TestOrdersBaseline')`)).timed_out) {
     throw new Error("The earlier failure log did not open after checking again");
@@ -3180,7 +3349,7 @@ async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedC
   const rerun = `Array.from(document.querySelectorAll('.adoption-actions button'))
     .find((button) => button.textContent.trim() === 'Rerun baseline tests')`;
   const earlier = `Array.from(document.querySelectorAll('main button'))
-    .find((button) => button.textContent.trim() === 'View earlier test output')`;
+    .find((button) => button.textContent.trim() === 'View earlier test results')`;
   const readAdoption = `fetch('/workspace/overview', {
     headers: { Authorization: ${JSON.stringify(tab.session)} },
   }).then(async (response) => {
@@ -3222,7 +3391,8 @@ async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedC
     throw new Error("The saved request did not block repeat clicks while its rerun was pending");
   }
   await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
-    .find((button) => button.textContent.trim() === 'View test output')?.click(), true`);
+    .find((button) => button.textContent.trim() === 'View test results')?.click(), true`);
+  await showBaselineLog(tab);
   const openedLog = `document.querySelector('[data-baseline-output] pre')?.textContent.includes('FAIL: TestOrdersBaseline')`;
   if ((await until(tab, openedLog)).timed_out) throw new Error("The prior baseline log could not be opened");
 
@@ -3286,6 +3456,7 @@ async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedC
   await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-rerun-passed");
   await setViewport(tab, 1440, 900);
   await evaluate(tab, `(${earlier}).click(), true`);
+  await showBaselineLog(tab);
   if ((await until(tab, openedLog)).timed_out) throw new Error("Reopening did not recover the original failure log");
   await checkStartingTestSource(tab, input, {
     test: "TestOrdersBaseline", pkg: "example.com/orders/cmd/worker",
@@ -3651,11 +3822,12 @@ async function runTestRepairScenario(dt, input, facts) {
   // After reload, the repair opens the baseline saved before both repair checks.
   await reload(tab);
   const startingOutput = `Array.from(document.querySelectorAll('.repair-card button'))
-    .find((b) => b.textContent.trim() === 'View starting test output')`;
+    .find((b) => b.textContent.trim() === 'View starting test results')`;
   if ((await until(tab, `Boolean(${startingOutput})`)).timed_out) {
     throw new Error("The reopened repair lost its starting check");
   }
   await evaluate(tab, `(${startingOutput}).click(), true`);
+  await showBaselineLog(tab);
   if ((await until(tab, `Boolean(document.querySelector('[data-baseline-output] pre')?.textContent.includes('FAIL: TestTotal'))`)).timed_out) {
     throw new Error("The repair did not reopen its starting check and saved log");
   }

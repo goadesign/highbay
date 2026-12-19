@@ -1,0 +1,150 @@
+/* Check log, grouped test failures, and the source detail view. */
+
+.adoption-output-meta {
+  margin: 0 0 var(--s2);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.adoption-output-pre {
+  margin: 0;
+  padding: var(--s3);
+  border-radius: var(--r-md);
+  background: var(--term-bg);
+  color: var(--term-text);
+  font: 400 12.5px/1.5 var(--mono);
+  max-block-size: calc(100dvh - 190px);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.adoption-output-pre mark {
+  background: var(--term-warning);
+  color: var(--term-bg);
+}
+
+.check-output-actions,
+.check-output-tools,
+.check-output-diagnostic {
+  margin-block-end: var(--s3);
+}
+
+.check-output-actions {
+  margin-block-start: var(--s2);
+}
+
+.check-output-pagination {
+  margin-block-start: var(--s2);
+}
+
+.check-output-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s2);
+}
+
+.check-output-tools label {
+  display: grid;
+  gap: var(--s1);
+  flex: 1 1 13rem;
+  min-inline-size: 0;
+}
+
+.check-output-diagnostic h3 {
+  margin: 0 0 var(--s2);
+  font-size: 14px;
+}
+
+.check-output-log:not([hidden]) {
+  margin-block-end: var(--s4);
+}
+
+.check-output-log .adoption-output-pre {
+  max-block-size: 45dvh;
+}
+
+.baseline-test-failures {
+  display: grid;
+  gap: var(--s2);
+  margin-block-end: var(--s4);
+  min-inline-size: 0;
+}
+
+.baseline-test-failures h3,
+.baseline-test-failures p {
+  margin: 0;
+}
+
+.baseline-test-failures h3 {
+  font-size: 14px;
+}
+
+.baseline-test-failures p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.baseline-test-failure-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.baseline-test-failure-list h4 {
+  margin: var(--s2) 0 var(--s1);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.baseline-test-failure-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.baseline-test-failure-list ul li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s1) var(--s3);
+  padding-block: var(--s2);
+  border-block-end: 1px solid var(--border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.baseline-test-failure-list button {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  text-align: start;
+  white-space: normal;
+}
+
+.baseline-source {
+  display: grid;
+  gap: var(--s3);
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.baseline-source-file {
+  display: grid;
+  gap: var(--s2);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.baseline-source-file h4 {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.baseline-source-file .source-code {
+  max-block-size: 45dvh;
+  overflow: auto;
+}

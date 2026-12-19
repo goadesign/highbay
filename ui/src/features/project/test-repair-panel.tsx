@@ -220,8 +220,8 @@ export function TestRepairPanel({
         <div className="adoption-actions">
           {startingCheck === undefined ? null : (
             <Button variant="secondary" disabled={disabled}
-              onClick={() => onOpenBaselineOutput(startingCheck.op_id, underway ? "Baseline test output" : "Starting test output")}>
-              {underway ? "View test output" : "View starting test output"}
+              onClick={() => onOpenBaselineOutput(startingCheck.op_id, underway ? "Baseline tests failed" : "Original baseline failed")}>
+              {underway ? "View test results" : "View starting test results"}
             </Button>
           )}
           {showTopResume ? (

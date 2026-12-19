@@ -267,8 +267,8 @@ export function WorkspaceAdoptionCards({
       ) : null}
       {showEarlierOutput ? (
         <LinkButton variant="text" disabled={disabled} aria-pressed={adoption.isOutputOpen(previous.op_id)}
-          onClick={() => adoption.openBaselineOutput(previous.op_id, "Earlier test output")}>
-          View earlier test output
+          onClick={() => adoption.openBaselineOutput(previous.op_id, "Earlier baseline tests failed")}>
+          View earlier test results
         </LinkButton>
       ) : null}
     </>

@@ -1523,7 +1523,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     }));
     assert.match(failedHtml, /<h1>Existing tests failed<\/h1>/);
     assert.match(failedHtml, /Checked commit <code>bbbbbbb<\/code>/);
-    assert.match(failedHtml, /data-variant="primary"[^>]*>View test output<\/button>[\s\S]*Have Highbay fix tests/);
+    assert.match(failedHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests/);
     assert.match(failedHtml, /Check for repository changes[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
     assert.equal((failedHtml.match(/class="brief-original"/g) ?? []).length, 1);
     assert.doesNotMatch(failedHtml, /Your request is saved|The Architect read this request|Start designing|Send to Architect/);
@@ -1550,8 +1550,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     testRepair: mergedRepair,
     originalRepairEvidence: React.createElement("p", null, "Original tests against the fix"),
   }));
-  assert.match(afterMergedRepair, /View test output[\s\S]*aria-label="Earlier repair"[\s\S]*Fix merged on branch/);
-  assert.equal((afterMergedRepair.match(/View starting test output/g) ?? []).length, 1);
+  assert.match(afterMergedRepair, /View test results[\s\S]*aria-label="Earlier repair"[\s\S]*Fix merged on branch/);
+  assert.equal((afterMergedRepair.match(/View starting test results/g) ?? []).length, 1);
   assert.match(afterMergedRepair, /aria-label="Earlier repair"[\s\S]*Original tests against the fix/);
   assert.match(afterMergedRepair, /Posts to Project channel\.[\s\S]*Show who requested it\./);
   assert.doesNotMatch(afterMergedRepair, /A revised proposal comes back for review/);
@@ -1563,13 +1563,13 @@ test("Discover views derive manual actions strictly from server brief.action and
       brief: { ...olderRequest.brief, delivery: { ...olderRequest.brief.delivery, commit: requestCommit } },
       testRepair,
     }));
-  assert.match(showEarlier(commitB, failedCommit.baseline), /View starting test output/);
-  assert.doesNotMatch(showEarlier("c".repeat(40), failedCommit.baseline), /View starting test output/);
+  assert.match(showEarlier(commitB, failedCommit.baseline), /View starting test results/);
+  assert.doesNotMatch(showEarlier("c".repeat(40), failedCommit.baseline), /View starting test results/);
   const discardedRepair = { ...mergedRepair, state: "discarded", candidate: undefined };
-  assert.doesNotMatch(showEarlier(commitA, priorFailure, discardedRepair), /View starting test output/);
+  assert.doesNotMatch(showEarlier(commitA, priorFailure, discardedRepair), /View starting test results/);
   assert.match(
     showEarlier(commitA, { ...priorFailure, op_id: failedCommit.baseline.op_id }, discardedRepair),
-    /View starting test output/,
+    /View starting test results/,
   );
   const fixingCurrent = renderToStaticMarkup(React.createElement(BriefView, {
     ...olderRequest,
@@ -1579,7 +1579,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     },
   }));
   assert.match(fixingCurrent, /Highbay is fixing the failing tests/);
-  assert.match(fixingCurrent, /View test output[\s\S]*Add refund webhooks\./);
+  assert.match(fixingCurrent, /View test results[\s\S]*Add refund webhooks\./);
 
   // Pure library with zero main packages shows direct new-service copy and zero dropdown.
   const libHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
@@ -2139,7 +2139,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onOpenBaselineOutput: () => {},
     onRefresh: () => {},
   }));
-  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test output<\/button>[\s\S]*Have Highbay fix tests[\s\S]*Check for repository changes/);
+  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests[\s\S]*Check for repository changes/);
   const activeRepairAdoptionHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: failedAdoption,
     disabled: false,
@@ -9777,11 +9777,11 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
         isOutputOpen: () => false,
       },
     }));
-    return Array.from(html.matchAll(/>(View (?:starting )?test output)<\/button>/g), ([, label]) => label);
+    return Array.from(html.matchAll(/>(View (?:starting )?test results)<\/button>/g), ([, label]) => label);
   };
-  assert.deepEqual(startingOutputButtons(startingCheck), ["View starting test output"]);
+  assert.deepEqual(startingOutputButtons(startingCheck), ["View starting test results"]);
   assert.deepEqual(startingOutputButtons({ ...startingCheck, op_id: "d".repeat(32) }),
-    ["View starting test output", "View test output"]);
+    ["View starting test results", "View test results"]);
 
   const discardNotice = "Highbay left the private branch highbay/fix-kept in place.";
   const reopenedDiscard = (message) => renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
