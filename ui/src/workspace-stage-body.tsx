@@ -827,10 +827,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             /></>
           )}
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
-          onCorrect={address.proposal?.saved ? undefined : (subject) => companion.openDesignNote(
+          onCorrect={address.proposal?.saved || walkLocation === undefined || walk.kind !== "flow" ? undefined : (subject) => companion.openDesignNote(
             changeID,
             subject,
-            walkLocation === undefined || walk.kind !== "flow" ? undefined : { kind: "walk", location: walkLocation, flowKey: walk.flowKey },
+            { kind: "walk", location: walkLocation, flowKey: walk.flowKey },
           )}
         />
       );
@@ -929,7 +929,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             { change_id: changeID, request_revision: requestRevision },
             replacingBuild ? buildAddress : { kind: "change", id: changeID, proposal: { revision: savedCard.request_revision } },
           )}
-        onCorrect={(subject) => companion.openDesignNote(changeID, subject)}
+        onCorrect={({ subject, target, story }) => companion.openDesignNote(changeID, subject, {
+          kind: "correction", version: { kind: "proposal", revision: requestRevision }, target, story,
+        })}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
         onSendNote={() => void companion.sendDesignNote()}
@@ -943,6 +945,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     return (
       <WorkspaceBriefStage
         brief={selected.brief}
+        draftScope={draftScope}
         request={request}
         architectWork={guideWork === undefined ? undefined : <ArchitectWork work={guideWork} />}
         designAddress={designRevision === undefined ? undefined : { kind: "change", id: changeID, proposal: { revision: designRevision } }}
@@ -966,7 +969,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onChangeSavedStrategy={onChangeSavedStrategy}
         onStartSavedBrief={onStartSavedBrief}
         onSendBrief={onSendBrief}
-        onCorrect={(subject) => companion.openDesignNote(changeID, subject)}
+        onCorrect={({ subject, target }, revision) => companion.openDesignNote(changeID, subject, {
+          kind: "correction", version: { kind: "discover", revision }, target,
+        })}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
         onSendNote={() => void companion.sendDesignNote()}

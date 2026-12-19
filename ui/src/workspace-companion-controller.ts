@@ -5,6 +5,7 @@ import type {
 } from "./types";
 import type { LiveTrialDraft, TrialModelDraft } from "./features/verdict/live-trial-panel";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
+import { correctionDraftKey, correctionReference } from "./domain/corrections";
 import type { DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
 
 export interface CompanionControllerHost {
@@ -153,10 +154,9 @@ export function createCompanionController(host: CompanionControllerHost) {
     return updated.ok;
   }
 
-  function openDesignNote(changeID: string, subject: string, context: DesignNoteContext = { kind: "correction" }) {
-    const key = draftKey(host.draftScope, "design-note:") + (context.kind === "walk"
-      ? context.location
-      : (context.kind === "inspection" ? context.location : changeID) + ":" + subject);
+  function openDesignNote(changeID: string, subject: string, context: DesignNoteContext) {
+    const key = context.kind === "correction" ? correctionDraftKey(host.draftScope, changeID, context.version, context.target) :
+      draftKey(host.draftScope, "design-note:") + (context.kind === "walk" ? context.location : context.location + ":" + subject);
     state.designNote = { key, changeID, subject, words: storedValue(key) ?? "", error: null, context };
     host.render();
   }
@@ -183,13 +183,17 @@ export function createCompanionController(host: CompanionControllerHost) {
     const quote = "> " + note.subject.replaceAll("\n", "\n> ");
     const text = context.kind === "walk" ? note.words + "\n\nDesign in view: " + context.location :
       context.kind === "inspection" ? note.words + "\n\n" + quote + "\n\n" + context.label + ": " + context.location :
-        "Correction for request " + note.changeID + "\n\n" + quote + "\n\n" + note.words;
+        "Correction for request " + note.changeID + "\n\n" + quote + "\n\n" + note.words + "\n\n" +
+        correctionReference(note.changeID, context.version, context.target);
+    const story = context.kind === "walk" ? note.subject : context.kind === "correction" ? context.story : undefined;
+    const flowKey = context.kind === "walk" ? context.flowKey :
+      context.kind === "correction" && typeof context.target[1] === "string" ? context.target[1] : undefined;
     const result = await host.request("send_team_message", {
       to: "guide",
       text,
-      context: context.kind !== "walk" ? undefined : {
+      context: story === undefined ? undefined : {
         type: "story_flow",
-        value: { change_id: note.changeID, flow_key: context.flowKey, story: note.subject },
+        value: { change_id: note.changeID, flow_key: flowKey, story },
       },
       attachments: [],
     });

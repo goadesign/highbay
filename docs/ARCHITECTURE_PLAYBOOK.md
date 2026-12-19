@@ -315,6 +315,12 @@ project reuses the port. A tab with an expired session can reuse another
 tab's credential only after the server confirms the same scope. Each agent
 authenticates with its role's credential file.
 
+An inline correction draft belongs to the displayed version of a request and
+the row the person selected. The browser saves it under that version and the
+row's identity. When the person sends the correction, the Guide receives the
+readable subject and its exact reference. Drafts whose version or original row
+is unknown remain available to copy on the affected request.
+
 The control plane stores the person's brief and attachments before a Change
 Card exists. The Architect can save the intended outcomes and private source
 reads on that brief while drafting. The browser reads this report with the same

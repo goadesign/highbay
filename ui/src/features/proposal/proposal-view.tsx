@@ -2,11 +2,13 @@
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
 import React, { useRef, useState } from "react";
 import {
-  Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
+  Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
   type DocumentEdits,
 } from "../../ui";
 import { saveStoredValue } from "../../browser-storage";
+import { correctionVersionPrefix, rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
+import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designCheckLines, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
 import type { AnswerReceiptAddress, DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { agreementBlockerPersonText, formatBranchLabel } from "../../domain/roles";
@@ -82,7 +84,7 @@ interface ProposalViewProps {
   onDefer?: () => void;
   replacingBuild: boolean;
   onDecline?: () => void;
-  onCorrect: (subject: string) => void;
+  onCorrect: (row: CorrectionRow) => void;
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
   onSendNote: () => void;
@@ -274,8 +276,12 @@ export function ProposalView({
   const followingQuestion = questionIndex < 0 ? undefined : unanswered[questionIndex + 1];
   const skipQuestion = followingQuestion === undefined ? undefined : () => onDecision(followingQuestion.key);
 
-  const assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap((step) =>
-    step.assumptions.map((text) => ({ text, flow: entry.title, step: step.summary, key: entry.key + "/" + step.key + "/" + text })),
+  const version: CorrectionVersion = { kind: "proposal", revision: revision.request_revision };
+  const correctionPrefix = correctionVersionPrefix(draftScope, changeID, version);
+  const qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key);
+  const flowName = (item: StudioFlow) => [item.title, qualifiers.get(item)].filter(Boolean).join(" · ");
+  const assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap((step, index) =>
+    step.assumptions.map((text) => ({ text, flow: entry, step, index })),
   ));
   const blockers = snapshot.agreement?.blockers ?? [];
   const designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" ||
@@ -323,22 +329,13 @@ export function ProposalView({
     return [];
   }) ?? [];
 
-  function rowNoteFor(subject: string): DesignNoteDraft | null {
-    return activeNote !== null &&
-      activeNote.context.kind === "correction" &&
-      activeNote.changeID === changeID &&
-      activeNote.subject === subject
-      ? activeNote
-      : null;
+  function toggleCorrection(row: CorrectionRow) {
+    if (rowCorrection(activeNote, changeID, version, row.target) !== null) onCancelNote();
+    else onCorrect(row);
   }
 
-  function toggleCorrection(subject: string) {
-    if (rowNoteFor(subject) !== null) onCancelNote();
-    else onCorrect(subject);
-  }
-
-  function renderCorrectionBox(subject: string): React.ReactNode | undefined {
-    const current = rowNoteFor(subject);
+  function renderCorrectionBox(target: CorrectionTarget): React.ReactNode | undefined {
+    const current = rowCorrection(activeNote, changeID, version, target);
     if (current === null) return undefined;
     return (
       <RowRequest
@@ -573,17 +570,21 @@ export function ProposalView({
             {assumptions.length === 1 ? "One detail" : `${assumptions.length} details`} your request leaves to common sense. Each is written as what will happen. Change any of them by saying what should happen instead.
           </p>
           {assumptions.map((item) => {
-            const subject = `${item.flow} · ${item.step}\n${item.text}`;
+            const location = `${flowName(item.flow)} · Step ${item.index + 1}: ${item.step.summary}`;
+            const row: CorrectionRow = {
+              target: ["assumption", item.flow.key, item.step.key, item.text],
+              subject: `${location}\n${item.text}`, story: item.flow.story,
+            };
             return (
-              <article className="dp-entry" key={item.key}>
+              <article className="dp-entry" key={JSON.stringify(row.target)}>
                 <h3>{item.text}</h3>
-                <p>{item.flow} · {item.step}</p>
+                <p>{location}</p>
                 <div className="dp-actions">
-                  <LinkButton variant="text" aria-label={"Correct " + item.text}
-                    aria-expanded={rowNoteFor(subject) !== null} disabled={disabled}
-                    onClick={() => toggleCorrection(subject)}>Correct</LinkButton>
+                  <LinkButton variant="text" aria-label={`Correct ${item.text}, ${location}`}
+                    aria-expanded={rowCorrection(activeNote, changeID, version, row.target) !== null} disabled={disabled}
+                    onClick={() => toggleCorrection(row)}>Correct</LinkButton>
                 </div>
-                {renderCorrectionBox(subject)}
+                {renderCorrectionBox(row.target)}
               </article>
             );
           })}
@@ -617,6 +618,7 @@ export function ProposalView({
     {savedReceipt === null ? updateNotice : undefined}
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
+    <EarlierCorrectionDrafts key={changeID} scope={draftScope} changeID={changeID} current={correctionPrefix} />
     {removedAnswers.map((draft) => <UnsentAnswer key={draft.key} draft={draft} disabled={disabled} onSend={onSendUnsentAnswer} />)}
     {openCurrent === undefined && readAgreed === undefined ? null : (
       <div className="workspace-actions">
@@ -738,7 +740,8 @@ export function ProposalView({
           onWalk={onWalk}
           designAddress={designAddress}
           onNavigate={onNavigate}
-          isSubjectOpen={(subject) => rowNoteFor(subject) !== null}
+          qualifiers={qualifiers}
+          isCorrectionOpen={(target) => rowCorrection(activeNote, changeID, version, target) !== null}
           onToggleCorrection={toggleCorrection}
           renderCorrectionBox={renderCorrectionBox}
           metadata={metadataItems}
@@ -803,34 +806,40 @@ export function ProposalView({
           {snapshot.flows.length > 0 ? (
             <section className="proposal-section">
               <div className="section-heading">
-                <h2>{flow?.title ?? "Flows"}</h2>
+                <h2>{flow === undefined ? "Flows" : flowName(flow)}</h2>
                 {flow === undefined ? null : (
                   <LinkButton variant="text" onClick={() => setFlowKey(undefined)}>All flows</LinkButton>
                 )}
               </div>
               {flow === undefined ? (
                 <Ledger label="Flows">
-                  {snapshot.flows.map((item) => (
-                    <LedgerRow
-                      key={item.key}
-                      correction={{
-                        label: "Correct " + item.title,
-                        expanded: rowNoteFor(item.title) !== null,
-                        disabled,
-                        onClick: () => toggleCorrection(item.title),
-                      }}
-                      request={renderCorrectionBox(item.title)}
-                    >
-                      <LinkButton variant="text" onClick={() => setFlowKey(item.key)}>{item.title}</LinkButton>
-                      {item.description === undefined ? null : <p>{item.description}</p>}
-                    </LedgerRow>
-                  ))}
+                  {snapshot.flows.map((item) => {
+                    const row: CorrectionRow = { target: ["flow", item.key], subject: flowName(item), story: item.story };
+                    const qualifier = qualifiers.get(item);
+                    return (
+                      <LedgerRow
+                        key={item.key}
+                        correction={{
+                          label: "Correct " + row.subject,
+                          expanded: rowCorrection(activeNote, changeID, version, row.target) !== null,
+                          disabled,
+                          onClick: () => toggleCorrection(row),
+                        }}
+                        request={renderCorrectionBox(row.target)}
+                      >
+                        <LinkButton variant="text" aria-label={row.subject} onClick={() => setFlowKey(item.key)}>{item.title}</LinkButton>
+                        {qualifier === undefined ? null : <p className="highbay-muted">{qualifier}</p>}
+                        {item.description === undefined ? null : <p>{item.description}</p>}
+                      </LedgerRow>
+                    );
+                  })}
                 </Ledger>
               ) : (
                 <ProposalFlow
                   flow={flow}
+                  flowName={flowName(flow)}
                   disabled={disabled}
-                  isSubjectOpen={(subject) => rowNoteFor(subject) !== null}
+                  isCorrectionOpen={(target) => rowCorrection(activeNote, changeID, version, target) !== null}
                   onToggleCorrection={toggleCorrection}
                   renderCorrectionBox={renderCorrectionBox}
                 />

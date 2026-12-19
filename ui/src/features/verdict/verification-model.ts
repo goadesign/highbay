@@ -8,6 +8,7 @@ import type {
 
 export interface AgreedFlowVerification {
   key: string;
+  flowKey: string;
   story: string;
   title: string;
   address: WorkspaceAddress;
@@ -218,12 +219,10 @@ export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFl
           design: { kind: "overview", flowKey: flow.key },
         },
       };
+      const row = { key: dedupeKey, flowKey: flow.key, story: recordedStory.name, title: flow.title, address };
       if (run.state.type === "running") {
         rows.push({
-          key: dedupeKey,
-          story: recordedStory.name,
-          title: flow.title,
-          address,
+          ...row,
           status: "running",
           summary: "Waiting for verification",
         });
@@ -231,10 +230,7 @@ export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFl
       }
       if (run.state.type === "not_completed") {
         rows.push({
-          key: dedupeKey,
-          story: recordedStory.name,
-          title: flow.title,
-          address,
+          ...row,
           status: "not_completed",
           summary: "Did not finish",
         });
@@ -242,10 +238,7 @@ export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFl
       }
       if (!mappingRecorded) {
         rows.push({
-          key: dedupeKey,
-          story: recordedStory.name,
-          title: flow.title,
-          address,
+          ...row,
           status: "unmapped",
           summary: "Flow mapping not recorded",
         });
@@ -254,10 +247,7 @@ export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFl
       const mapped = tests.filter((item) => item.story === recordedStory.name && item.flow_key === flow.key);
       if (mapped.length === 0) {
         rows.push({
-          key: dedupeKey,
-          story: recordedStory.name,
-          title: flow.title,
-          address,
+          ...row,
           status: "uncovered",
           summary: "Not covered by a scenario",
         });
@@ -269,10 +259,7 @@ export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFl
       });
       if (scenarios.length === 0) {
         rows.push({
-          key: dedupeKey,
-          story: recordedStory.name,
-          title: flow.title,
-          address,
+          ...row,
           status: "not_reported",
           summary: "Not reported in this run",
         });
@@ -285,10 +272,7 @@ export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFl
         ? scenarios.map((scenario) => explanations.get(scenario.id)).find((text) => text !== undefined)
         : problem.error ?? problem.checks?.find((check) => !check.passed)?.diagnostic;
       rows.push({
-        key: dedupeKey,
-        story: recordedStory.name,
-        title: flow.title,
-        address,
+        ...row,
         ...summary,
         explanation,
       });

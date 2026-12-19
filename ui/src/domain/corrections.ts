@@ -1,0 +1,81 @@
+import { draftKey } from "../browser-storage";
+import type { DesignNoteDraft } from "../workspace-route";
+import { workspaceURL } from "./journey";
+
+// CorrectionVersion is the saved design or direction the person is reading.
+export type CorrectionVersion = { kind: "proposal"; revision: string } | { kind: "discover"; revision: number };
+
+// CorrectionTarget identifies one row within the saved version.
+export type CorrectionTarget =
+  | readonly ["scope"]
+  | readonly ["outcome", number]
+  | readonly ["flow", string]
+  | readonly ["example" | "step", string, string]
+  | readonly ["assumption", string, string, string];
+
+export interface CorrectionRow {
+  target: CorrectionTarget;
+  subject: string;
+  story?: string;
+}
+
+function correctionPrefix(scope: string, changeID: string): string {
+  return draftKey(scope, `design-correction:${JSON.stringify(changeID)}:`);
+}
+
+function versionKey(version: CorrectionVersion): string {
+  return JSON.stringify([version.kind, version.revision]);
+}
+
+// correctionDraftKey scopes typed words to one row of the version in view.
+export function correctionDraftKey(scope: string, changeID: string, version: CorrectionVersion, target: CorrectionTarget): string {
+  return correctionVersionPrefix(scope, changeID, version) + JSON.stringify(target);
+}
+
+// correctionVersionPrefix groups the saved rows of one version of the request.
+export function correctionVersionPrefix(scope: string, changeID: string, version: CorrectionVersion): string {
+  return `${correctionPrefix(scope, changeID)}${versionKey(version)}:`;
+}
+
+// rowCorrection returns the open draft only for the same change, version and row.
+export function rowCorrection(note: DesignNoteDraft | null, changeID: string, version: CorrectionVersion, target: CorrectionTarget) {
+  return note?.changeID === changeID && note.context.kind === "correction" &&
+    versionKey(note.context.version) === versionKey(version) &&
+    JSON.stringify(note.context.target) === JSON.stringify(target) ? note : null;
+}
+
+// earlierCorrectionFilter matches draft keys for this request whose row or version is no longer in view.
+export function earlierCorrectionFilter(scope: string, changeID: string, current?: string): (key: string) => boolean {
+  const legacy = draftKey(scope, `design-note:${changeID}:`);
+  const prefix = correctionPrefix(scope, changeID);
+  return (key) => key.startsWith(legacy) || (key.startsWith(prefix) && (current === undefined || !key.startsWith(current)));
+}
+
+// earlierCorrectionKeys locates recoverable drafts without reading their contents.
+export function* earlierCorrectionKeys(matches: (key: string) => boolean): IterableIterator<string> {
+  try {
+    const storage = window.localStorage;
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key !== null && matches(key)) yield key;
+    }
+  } catch {
+    // Browser storage can be unavailable in this tab.
+  }
+}
+
+// correctionReference gives the Architect the version and exact item behind a note.
+export function correctionReference(changeID: string, version: CorrectionVersion, target: CorrectionTarget): string {
+  const [kind, key, child] = target;
+  if (version.kind === "discover") {
+    const row = kind === "outcome" ? `outcome ${key}` : "system scope";
+    return `Discover outcomes revision ${version.revision}, ${row}.`;
+  }
+  if (kind === "scope" || kind === "outcome") return `Proposal revision ${version.revision}.`;
+  const address = workspaceURL({ kind: "change", id: changeID, proposal: {
+    revision: version.revision, saved: true, walk: { kind: "flow", flowKey: key,
+      path: kind === "example" ? { kind: "example", key: child } : undefined },
+  } });
+  const item = kind === "step" || kind === "assumption" ? `, step \`${child}\`` : "";
+  return `Design in view: ${address}${item}`;
+}

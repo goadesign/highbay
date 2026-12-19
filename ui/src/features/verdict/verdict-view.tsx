@@ -1,6 +1,7 @@
 // Validate organizes the verified result into three inline tabs — Overview,
 // Try it live, and Evidence & runs — keeping Approve and merge clear above the fold.
 import React, { useState } from "react";
+import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { changeRevisionKey, type VerdictAddress, type VerdictTab, type WorkspaceAddress } from "../../domain/journey";
 import type {
   AgreedChangeSummary, BuildVerificationList, LiveTargetStatus, MergedBranch,
@@ -111,10 +112,7 @@ export function VerdictView({
   const hasMappedFlows = agreedFlows.length > 0 && story.state === "recorded" && story.mapping.state === "mapped";
   const additionalScenarios = hasMappedFlows
     ? verificationAdditionalScenarios(story.changed_flow_keys, verificationFlows(result)) : [];
-  const flowTitleCounts = new Map<string, number>();
-  for (const flow of agreedFlows) {
-    flowTitleCounts.set(flow.title, (flowTitleCounts.get(flow.title) ?? 0) + 1);
-  }
+  const flowQualifiers = flowTitleQualifiers(agreedFlows, (flow) => flow.flowKey);
   const checkedServices = story.state === "recorded" ? story.checked_services : [];
   const earlierFailures = verificationEarlierFailures(result, history);
   const lateReview = currentNotice?.early_agreement_review;
@@ -143,7 +141,7 @@ export function VerdictView({
           <LedgerRow key={service} icon="check" tone="ok">{service} checks and tests</LedgerRow>
         ))}
       </Ledger>
-      <VerificationGroups result={result} onNavigate={onNavigate} preview />
+      <VerificationGroups result={result} onNavigate={onNavigate} preview={{ kind: "inline" }} />
     </section>
   );
 
@@ -363,9 +361,12 @@ export function VerdictView({
                           <div className="verdict-flow-row">
                             <div className="verdict-flow-head">
                               <span className="verdict-flow-title">
-                                <WorkspaceLink address={flow.address} onNavigate={onNavigate}>{flow.title}</WorkspaceLink>
-                                {(flowTitleCounts.get(flow.title) ?? 0) > 1 ? (
-                                  <span className="verdict-flow-story">{flow.story}</span>
+                                <WorkspaceLink address={flow.address} onNavigate={onNavigate}
+                                  label={flowQualifiers.has(flow) ? `${flow.title} · ${flowQualifiers.get(flow)}` : undefined}>
+                                  {flow.title}
+                                </WorkspaceLink>
+                                {flowQualifiers.has(flow) ? (
+                                  <span className="verdict-flow-story">{flowQualifiers.get(flow)}</span>
                                 ) : null}
                               </span>
                               <Badge
@@ -425,15 +426,15 @@ export function VerdictView({
                     {checksSummary}
                   </>
                 ) : hasMappedFlows ? null : (
-                  <section className="verification-record">
-                    {agreedFlows.length > 0 ? null : (
+                  <VerificationGroups result={result} onNavigate={onNavigate} preview={{
+                    kind: "section",
+                    heading: agreedFlows.length > 0 ? undefined : (
                       <div className="section-heading">
                         <h2 className="stage-eyebrow">Scenarios</h2>
                         {evidenceLink}
                       </div>
-                    )}
-                    <VerificationGroups result={result} onNavigate={onNavigate} preview />
-                  </section>
+                    ),
+                  }} />
                 )}
 
                 {environmentNote !== undefined || checksOnly ? (

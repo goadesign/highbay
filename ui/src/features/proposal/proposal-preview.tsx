@@ -6,6 +6,7 @@ import {
   Button, DesignDiagram, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, PillSwitch, SplitPane, WorkspaceLink,
 } from "../../ui";
 import { designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
+import type { CorrectionRow, CorrectionTarget } from "../../domain/corrections";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type { StudioFlow, StudioSnapshot } from "../../types";
@@ -13,7 +14,7 @@ import type { StudioFlow, StudioSnapshot } from "../../types";
 // ProposalPreview renders DDD's walk-ready split: cases to check and flow rows beside sticky C4 architecture.
 export function ProposalPreview({
   snapshot, flows, questionsToAnswer, disabled, onWalk, designAddress, onNavigate,
-  isSubjectOpen, onToggleCorrection, renderCorrectionBox,
+  qualifiers, isCorrectionOpen, onToggleCorrection, renderCorrectionBox,
   metadata, boundary, actions, architectWork, detailPane,
 }: {
   snapshot: StudioSnapshot;
@@ -23,9 +24,10 @@ export function ProposalPreview({
   onWalk: (position: WalkPosition) => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
-  isSubjectOpen: (subject: string) => boolean;
-  onToggleCorrection: (subject: string) => void;
-  renderCorrectionBox: (subject: string) => React.ReactNode | undefined;
+  qualifiers: ReadonlyMap<StudioFlow, string>;
+  isCorrectionOpen: (target: CorrectionTarget) => boolean;
+  onToggleCorrection: (row: CorrectionRow) => void;
+  renderCorrectionBox: (target: CorrectionTarget) => React.ReactNode | undefined;
   metadata: readonly React.ReactNode[];
   boundary?: React.ReactNode;
   actions: React.ReactNode;
@@ -37,6 +39,7 @@ export function ProposalPreview({
   const changed = new Set(flows.map(({ key }) => key));
   const unchanged = snapshot.flows.filter(({ key }) => !changed.has(key));
   const caseFlows = flows.filter((item) => item.examples.length > 0);
+  const flowName = (flow: StudioFlow) => [flow.title, qualifiers.get(flow)].filter(Boolean).join(" · ");
   const activeFlow = snapshot.flows.find((item) => item.key === picked?.flowKey) ?? caseFlows[0] ?? flows[0];
   const activeExample = activeFlow?.examples.find((item) => item.key === picked?.exampleKey) ?? activeFlow?.examples[0];
   const path = activeFlow === undefined ? undefined :
@@ -64,16 +67,21 @@ export function ProposalPreview({
                 const show = item.key === activeFlow?.key && activeExample !== undefined ? activeExample : item.examples[0];
                 if (show === undefined) return null;
                 const flowAssumptions = item.steps.flatMap((step) => step.assumptions);
-                const caseSubject = `${item.title} · ${show.title}`;
-                const caseBox = renderCorrectionBox(caseSubject);
+                const name = flowName(item);
+                const exampleName = (example: typeof show) => item.examples.filter(({ title }) => title === example.title).length > 1
+                  ? `${example.title} · ${example.key}` : example.title;
+                const row: CorrectionRow = {
+                  target: ["example", item.key, show.key], subject: `${name} · ${exampleName(show)}`, story: item.story,
+                };
+                const caseBox = renderCorrectionBox(row.target);
                 return (
                   <article key={item.key} className="walk-case-card" data-lit={item.key === activeFlow?.key || undefined}>
                     <div className="walk-case-head">
-                      <h3>{item.title}</h3>
+                      <h3>{name}</h3>
                       {item.examples.length > 1 ? (
-                        <PillSwitch label={item.title} options={item.examples.map((entry) => ({
+                        <PillSwitch label={name} options={item.examples.map((entry) => ({
                           key: entry.key,
-                          label: entry.title,
+                          label: exampleName(entry),
                           selected: entry.key === show.key,
                           onSelect: () => setPicked({ flowKey: item.key, exampleKey: entry.key }),
                         }))} />
@@ -88,13 +96,15 @@ export function ProposalPreview({
                     <div className="walk-card-actions">
                       <LinkButton
                         variant="text"
-                        aria-expanded={isSubjectOpen(caseSubject)}
+                        aria-label={`Change what happens in ${row.subject}`}
+                        aria-expanded={isCorrectionOpen(row.target)}
                         disabled={disabled}
-                        onClick={() => onToggleCorrection(caseSubject)}
+                        onClick={() => onToggleCorrection(row)}
                       >
                         Change what happens
                       </LinkButton>
-                      <LinkButton variant="text" onClick={() => onWalk({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } })}>
+                      <LinkButton variant="text" aria-label={`Walk this flow: ${row.subject}`}
+                        onClick={() => onWalk({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } })}>
                         Walk this flow <Icon name="arrow" />
                       </LinkButton>
                     </div>
@@ -110,24 +120,27 @@ export function ProposalPreview({
             <h2>{snapshot.compared_with === "none" ? "Flows" : "Changed flows"} <small>{flows.length}</small></h2>
           </div>
           <div className="overview-lanes" aria-label="Flows">
-            {flows.map((item) => (
-              <FlowStepLane
-                key={item.key}
-                flow={item}
-                snapshot={snapshot}
-                openDecisionKeys={questionsToAnswer}
-                heading={<LinkButton variant="text" onClick={() => onWalk(startFlow(item))}>{item.title}</LinkButton>}
-                contractAddress={(serviceKey) => designAddress({ kind: "contracts", serviceKey })}
-                correction={{
-                  label: "Correct " + item.title,
-                  expanded: isSubjectOpen(item.title),
-                  disabled,
-                  onClick: () => onToggleCorrection(item.title),
-                }}
-                request={renderCorrectionBox(item.title)}
-                onNavigate={onNavigate}
-              />
-            ))}
+            {flows.map((item) => {
+              const row: CorrectionRow = { target: ["flow", item.key], subject: flowName(item), story: item.story };
+              return (
+                <FlowStepLane
+                  key={item.key}
+                  flow={item}
+                  snapshot={snapshot}
+                  openDecisionKeys={questionsToAnswer}
+                  heading={<LinkButton variant="text" onClick={() => onWalk(startFlow(item))}>{row.subject}</LinkButton>}
+                  contractAddress={(serviceKey) => designAddress({ kind: "contracts", serviceKey })}
+                  correction={{
+                    label: "Correct " + row.subject,
+                    expanded: isCorrectionOpen(row.target),
+                    disabled,
+                    onClick: () => onToggleCorrection(row),
+                  }}
+                  request={renderCorrectionBox(row.target)}
+                  onNavigate={onNavigate}
+                />
+              );
+            })}
           </div>
           {unchanged.length === 0 ? null : <div className="walk-unchanged">
             <Button variant="ghost" aria-controls="proposal-unchanged-flows" aria-expanded={showUnchanged}
@@ -138,9 +151,9 @@ export function ProposalPreview({
             </Button>
             <div hidden={!showUnchanged} id="proposal-unchanged-flows">
               <Ledger label="Unchanged flows">
-                {unchanged.map(({ key, title }) => <LedgerRow key={key}>
-                  <WorkspaceLink address={designAddress({ kind: "overview", flowKey: key })}
-                    onNavigate={onNavigate}>{title}</WorkspaceLink>
+                {unchanged.map((item) => <LedgerRow key={item.key}>
+                  <WorkspaceLink address={designAddress({ kind: "overview", flowKey: item.key })}
+                    onNavigate={onNavigate}>{flowName(item)}</WorkspaceLink>
                 </LedgerRow>)}
               </Ledger>
             </div>
@@ -181,39 +194,44 @@ export function ProposalPreview({
 }
 
 // ProposalFlow preserves the actual causal predecessors and authored branch labels.
-export function ProposalFlow({ flow, disabled, isSubjectOpen, onToggleCorrection, renderCorrectionBox }: {
+export function ProposalFlow({ flow, flowName, disabled, isCorrectionOpen, onToggleCorrection, renderCorrectionBox }: {
   flow: StudioFlow;
+  flowName: string;
   disabled: boolean;
-  isSubjectOpen: (subject: string) => boolean;
-  onToggleCorrection: (subject: string) => void;
-  renderCorrectionBox: (subject: string) => React.ReactNode | undefined;
+  isCorrectionOpen: (target: CorrectionTarget) => boolean;
+  onToggleCorrection: (row: CorrectionRow) => void;
+  renderCorrectionBox: (target: CorrectionTarget) => React.ReactNode | undefined;
 }) {
   const stepNames = new Map(flow.steps.map((step) => [step.key, step.summary]));
   return (
     <>
-      <Ledger label={flow.title}>
-        {flow.steps.map((step, index) => (
-          <LedgerRow
-            key={step.key}
-            index={index + 1}
-            correction={{
-              label: "Correct " + step.summary,
-              expanded: isSubjectOpen(step.summary),
-              disabled,
-              onClick: () => onToggleCorrection(step.summary),
-            }}
-            request={renderCorrectionBox(step.summary)}
-          >
-            <strong>{step.summary}</strong>
-            {step.branch_label !== undefined && step.branch_label !== flow.steps[index - 1]?.branch_label ? (
-              <p>{formatBranchLabel(step.branch_label)}</p>
-            ) : null}
-            {step.after.length === 0 ? null : (
-              <p>After {step.after.map((key) => stepNames.get(key) ?? key).join(" and ")}</p>
-            )}
-            {step.assumptions.length === 0 ? null : <p>{step.assumptions.map((item) => `Assumed · ${item}`).join(" · ")}</p>}
-          </LedgerRow>
-        ))}
+      <Ledger label={flowName}>
+        {flow.steps.map((step, index) => {
+          const row: CorrectionRow = { target: ["step", flow.key, step.key],
+            subject: `${flowName} · Step ${index + 1}: ${step.summary}`, story: flow.story };
+          return (
+            <LedgerRow
+              key={step.key}
+              index={index + 1}
+              correction={{
+                label: "Correct " + row.subject,
+                expanded: isCorrectionOpen(row.target),
+                disabled,
+                onClick: () => onToggleCorrection(row),
+              }}
+              request={renderCorrectionBox(row.target)}
+            >
+              <strong>{step.summary}</strong>
+              {step.branch_label !== undefined && step.branch_label !== flow.steps[index - 1]?.branch_label ? (
+                <p>{formatBranchLabel(step.branch_label)}</p>
+              ) : null}
+              {step.after.length === 0 ? null : (
+                <p>After {step.after.map((key) => stepNames.get(key) ?? key).join(" and ")}</p>
+              )}
+              {step.assumptions.length === 0 ? null : <p>{step.assumptions.map((item) => `Assumed · ${item}`).join(" · ")}</p>}
+            </LedgerRow>
+          );
+        })}
       </Ledger>
       {flow.examples.length === 0 ? null : <div className="proposal-section">
         <h3>Examples</h3>

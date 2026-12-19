@@ -112,11 +112,12 @@ export function VerificationEvidencePanel({
 // VerificationGroups shows reported scenarios under their recorded flows.
 // In preview mode on a passing Verdict, it renders DDD's compact one-line-per-check
 // checklist card so the primary decision stays visible above the fold.
-export function VerificationGroups({ result, onNavigate, preview = false }: {
+export function VerificationGroups({ result, onNavigate, preview: layout }: {
   result: VerificationReviewResult;
   onNavigate: (address: WorkspaceAddress) => void;
-  preview?: boolean;
+  preview?: { kind: "inline" } | { kind: "section"; heading?: React.ReactNode };
 }) {
+  const preview = layout !== undefined;
   let remaining = preview ? 6 : Infinity;
   const failure = result.state.type === "completed" && !result.state.value.report.passed;
   const groups = verificationFlows(result).flatMap((group) => {
@@ -126,9 +127,15 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
     return selected.length === 0 ? [] : [{ ...group, scenarios: selected }];
   });
   if (groups.length === 0) return null;
+  const renderPreviewSection = (content: React.ReactNode) => layout?.kind === "section" ? (
+    <section className="verification-record">
+      {layout.heading}
+      {content}
+    </section>
+  ) : content;
   if (preview && !failure) {
     const previewChecks = groups.flatMap((group) => group.scenarios);
-    return (
+    return renderPreviewSection(
       <Ledger label="Passing verification checks">
         {previewChecks.map(({ scenario, explanation }) => (
           <LedgerRow key={scenario.id} icon="check" tone="ok">
@@ -144,7 +151,7 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
   }
   const distinctStories = new Set(groups.map((group) => group.story).filter((story): story is string => story !== undefined && story !== ""));
   const showStoryOnGroup = distinctStories.size > 1;
-  return <div className="verification-groups" data-preview={preview} data-passed={preview && !failure}>
+  return renderPreviewSection(<div className="verification-groups" data-preview={preview} data-passed={preview && !failure}>
     {groups.map((group) => {
       const single = group.scenarios.length === 1 ? group.scenarios[0] : undefined;
       const showStory = group.story !== undefined && group.story !== "" &&
@@ -247,7 +254,7 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
         {foldedLines.map((line) => <p key={line} className="evidence-case-detail">{line}</p>)}
       </section>;
     })}
-  </div>;
+  </div>);
 }
 
 // CopyTechnicalDetails puts a run's engineering fingerprints (check ID,
