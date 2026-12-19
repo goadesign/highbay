@@ -140,6 +140,7 @@ export interface WorkspaceStageBodyProps {
     commit: string,
     service: AdoptionService | undefined,
     strategy: AdoptionStrategy | undefined,
+    importCheckOpID?: string,
   ) => void;
   onSendBrief: (changeID: string) => void;
   composer: React.ReactNode;
