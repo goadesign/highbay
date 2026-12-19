@@ -59,7 +59,7 @@ func TestCLIStopsRememberManagedArchitect(t *testing.T) {
 				build := strings.Repeat("0", 64)
 				refusal := &genproject.UpgradeStopRefusal{Name: "upgrade_blocked", Cause: "agent_state_unknown"}
 				stopped, _ := serveUpgradeFixture(t, state, build, strings.Repeat("a", 64), refusal, refusal, nil)
-				runtime.upgradeInput = func() (io.Reader, bool) { return strings.NewReader("yes\n"), true }
+				runtime.consoleInput = func() (io.Reader, bool) { return strings.NewReader("yes\n"), true }
 				identity, err := projectClient(state).Identity(ctx)
 				require.NoError(t, err)
 				startLock, err := state.StartLock(ctx)

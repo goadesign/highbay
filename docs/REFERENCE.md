@@ -93,6 +93,7 @@ user. Use [`highbay status`](#highbay-status) to read the project's current stag
 roles without opening a session. Use [`highbay stop`](#highbay-and-highbay-stop)
 to stop this folder's server and its managed agents. Use [`highbay down`](#highbay-down)
 to shut down all local Highbay projects and their shared services.
+Use [`highbay reset`](#highbay-reset) to remove a project's saved Highbay work and start fresh.
 The [team API](#team-supervision) exposes installed agent options and accepts
 explicit launch choices.
 
@@ -101,10 +102,10 @@ explicit launch choices.
 `highbay help`, `highbay -h` and `highbay --help` print the command list to standard
 output and exit 0. `highbay help <command>` and `highbay <command> -h` print that
 command's flags to standard error and exit 0. Every command refuses
-unexpected positional arguments: `highbay stop` with `highbay: stop takes no
-arguments`, `highbay verification` and `highbay promotion` with their usage line
-(`highbay: usage: highbay verification set <file> | show | remove`), and the
-others with `highbay: unexpected arguments [...]`. An unknown command, such as
+unexpected positional arguments. `highbay stop` and `highbay reset` say they take
+no arguments. `highbay verification` and `highbay promotion` print their usage line
+(`highbay: usage: highbay verification set <file> | show | remove`). Other
+commands report `highbay: unexpected arguments [...]`. An unknown command, such as
 `highbay build`, answers `highbay: unknown command "build"; run "highbay help" to
 list the commands`.
 
@@ -544,6 +545,38 @@ All processes run as the same operating system account. File permissions keep
 other accounts out, not other programs of that account: a deliberate program
 could read another role's credential or run `highbay` to obtain a browser link.
 The roles are a separation of duties, not isolation from a malicious agent.
+
+### `highbay reset`
+
+Run `highbay reset` in the project folder to permanently remove the work Highbay
+saved for that project. The command takes no arguments. It previews the full
+project path and what it will remove, stop, and keep. Confirm in an interactive
+terminal by entering the exact folder name. If the prompt says `Type the folder
+name "shop" to confirm`, enter `shop`. Without an exact answer, the project is
+untouched. Run `highbay` in the same folder after a successful reset to start a
+new project with a new Project channel. Earlier messages stay in Chorus.
+
+The reset removes the project's saved changes, designs, builds, verification
+results, questions, settings, attachments, and agent credentials. It removes
+eligible Highbay-created Git working trees from its private project folders.
+Your project files, including Builder and Tester working copies, stay with
+their Git branches and commits. The reset stops this project's server and the
+local Herdr agents Highbay started for it. Other projects and agent sessions you
+started yourself keep running. Those sessions lose access to the reset project.
+
+Use an existing project folder or an ordinary subfolder. Highbay refuses the
+command from a working folder it keeps for an agent. It also refuses to remove
+a private working tree if Git cannot verify it as a linked working tree, if it
+is locked, if it has uncommitted or untracked files, or if it holds a detached
+commit that no Git ref keeps. Save your work before trying again. If Highbay
+detects a change to the previewed scope, run the command again to review it.
+
+Highbay can refuse to remove saved state after it has stopped the server and
+managed agents. Wait for any verification run or project check to finish. If
+Highbay names a leftover live target folder, confirm its service has stopped
+before removing that folder and retrying. If Highbay reports that the project
+was reset but file removal was interrupted, [`highbay down`](#highbay-down)
+finishes the removal when you are ready to stop all local projects.
 
 <a id="hbay-status"></a>
 ### `highbay status`

@@ -108,7 +108,7 @@ func (runtime projectRuntime) approveSilentAgents(
 	}
 	agents := nameUpgradeAgents(check, client, silent)
 	cancelCheck()
-	in, interactive := runtime.upgradeInput()
+	in, interactive := runtime.consoleInput()
 	if err := confirmSilentAgentUpgrade(in, out, interactive, agents); err != nil {
 		return nil, err
 	}

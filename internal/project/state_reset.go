@@ -1,0 +1,304 @@
+// This file removes one project's private Highbay state when the person resets
+// the project, keeping the project's files and every Git ref.
+package project
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/gitread"
+	"github.com/goadesign/highbay/internal/verifyrun"
+)
+
+type (
+	// ResetScope is what resetting a project removes besides its saved
+	// record, changes and credentials. The CLI shows it before the person
+	// confirms, and Reset reads it again under the start lock and refuses
+	// when it changed, so a reset never removes more than was shown.
+	ResetScope struct {
+		// Checkouts are the paths of the Git working trees Highbay created
+		// inside the project's private folders, such as test repair and
+		// Legacy cleanup checkouts. Each holds only committed work that a
+		// ref keeps, and Reset removes it with git worktree remove.
+		Checkouts []string
+		// Attachments is how many files people attached in Project channel.
+		Attachments int
+		// Settings names the saved startup settings, "verification" and
+		// "promotion", in that order.
+		Settings []string
+	}
+
+	// stateCheckout is one Git working tree inside the private folders and
+	// the main working tree of the repository it belongs to.
+	stateCheckout struct {
+		// path is the checkout's top folder.
+		path string
+		// main is the repository's main working tree, where git worktree
+		// remove runs.
+		main string
+	}
+)
+
+var (
+	// ErrResetScopeChanged reports that the state a reset would remove
+	// changed after the person confirmed it. Nothing was removed.
+	ErrResetScopeChanged = errors.New(
+		"the project's saved state changed after you confirmed the reset; nothing was removed. Run highbay reset again to review it")
+)
+
+// InspectReset reads what resetting s removes, without changing anything. It
+// refuses when a Git working tree inside the project's private folders holds
+// work that removing it would lose: uncommitted or untracked files, a lock,
+// or a detached commit no ref keeps. It also refuses a working tree Git does
+// not list as one of its repository's linked working trees.
+func (s *State) InspectReset(ctx context.Context) (ResetScope, error) {
+	scope, _, err := s.inspectReset(ctx)
+	return scope, err
+}
+
+// Reset removes s's private state: its record, changes, verification runs,
+// settings, credentials, attachments and Skeptic folder. The caller holds
+// lock, the start lock Reopen took for the project the person confirmed, and
+// has stopped the project server and its managed agents. Reset refuses
+// without removing anything while a verification run, a check helper or a
+// started service may still be running, and when the scope differs from
+// confirmed. It removes each checkout in the scope with git worktree remove,
+// which refuses one that changed since, then moves the state out of project
+// discovery and removes it. When that removal is interrupted, the next
+// highbay down finishes it.
+func (s *State) Reset(ctx context.Context, lock *Lock, confirmed ResetScope) (err error) {
+	opened, err := os.OpenRoot(filepath.Dir(s.Dir))
+	if err != nil {
+		return fmt.Errorf("open project state root: %w", err)
+	}
+	defer func() { err = errors.Join(err, opened.Close()) }()
+	idle, err := controlplane.WithIdleCardStore(s.CardsDir(), func() error {
+		if err := s.resetInUse(); err != nil {
+			return err
+		}
+		current, checkouts, err := s.inspectReset(ctx)
+		if err != nil {
+			return err
+		}
+		if !slices.Equal(current.Checkouts, confirmed.Checkouts) ||
+			current.Attachments != confirmed.Attachments || !slices.Equal(current.Settings, confirmed.Settings) {
+			return ErrResetScopeChanged
+		}
+		for _, checkout := range checkouts {
+			if err := removeStateCheckout(ctx, checkout); err != nil {
+				return err
+			}
+		}
+		// The removal keeps this marker until every other entry is gone, so
+		// highbay down can finish an interrupted removal. If the move below
+		// fails, highbay down finds the project folder present and clears it.
+		marker := filepath.Join(s.Dir, missingSinceFile)
+		if err := writePrivate(marker, []byte(time.Now().UTC().Format(time.RFC3339Nano))); err != nil {
+			return err
+		}
+		// Once the state is moved out of project discovery, the project is
+		// reset: a removal another highbay down holds, or one that stops
+		// part way, is finished by the next highbay down.
+		if _, err := retireProjectState(opened, s, lock); err != nil {
+			if _, moved := os.Lstat(s.Dir); errors.Is(moved, fs.ErrNotExist) {
+				return fmt.Errorf("the project is reset, but removing its saved files stopped; highbay down finishes removing them: %w", err)
+			}
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if !idle {
+		return errors.New("the project server started again during the reset; nothing was removed")
+	}
+	return nil
+}
+
+// resetInUse refuses a reset while work that outlives the project server
+// may still use the state, as the removed-project sweep does.
+func (s *State) resetInUse() error {
+	inUse, err := verifyrun.RunsInUse(filepath.Join(s.Dir, "runs"))
+	if err != nil {
+		return err
+	}
+	if inUse {
+		return errors.New("a verification run is still finishing; nothing was removed. Run highbay reset again when it ends")
+	}
+	inUse, err = controlplane.CheckOperationsInUse(s.CardsDir())
+	if err != nil {
+		return err
+	}
+	if inUse {
+		return errors.New("a project check is still finishing; nothing was removed. Run highbay reset again when it ends")
+	}
+	leftovers, err := verifyrun.LeftoverLiveDirs(controlplane.LiveRoot(s.CardsDir()))
+	if err != nil {
+		return err
+	}
+	if len(leftovers) > 0 {
+		return fmt.Errorf("an earlier project server left the live target folder %s, whose service may still be running; nothing was removed. Remove that folder once its processes have stopped, then run highbay reset again",
+			leftovers[0])
+	}
+	return nil
+}
+
+// inspectReset reads the reset scope together with the checkouts Reset
+// removes, so the scope compared under the lock names exactly those.
+func (s *State) inspectReset(ctx context.Context) (ResetScope, []stateCheckout, error) {
+	checkouts, err := s.stateCheckouts(ctx)
+	if err != nil {
+		return ResetScope{}, nil, err
+	}
+	scope := ResetScope{Checkouts: make([]string, 0, len(checkouts))}
+	for _, checkout := range checkouts {
+		scope.Checkouts = append(scope.Checkouts, checkout.path)
+	}
+	entries, err := os.ReadDir(s.AttachmentsDir())
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return ResetScope{}, nil, fmt.Errorf("list the project's attachments: %w", err)
+	}
+	scope.Attachments = len(entries)
+	for _, kind := range []string{"verification", "promotion"} {
+		_, err := s.ReadSettings(kind)
+		if err == nil {
+			scope.Settings = append(scope.Settings, kind)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return ResetScope{}, nil, fmt.Errorf("read the project's %s settings: %w", kind, err)
+		}
+	}
+	return scope, checkouts, nil
+}
+
+// stateCheckouts finds every Git working tree in the project's private
+// folders by its .git file, including one from a repository nested in the
+// project, and checks that removing it loses nothing. A .git folder is a
+// verification clone Highbay made, which the state removal deletes.
+func (s *State) stateCheckouts(ctx context.Context) ([]stateCheckout, error) {
+	var found []stateCheckout
+	for _, top := range []string{s.Dir, s.AttachmentsDir(), filepath.Dir(s.SkepticDir())} {
+		err := filepath.WalkDir(top, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				if path == top && errors.Is(err, fs.ErrNotExist) {
+					return fs.SkipDir
+				}
+				return err
+			}
+			if !entry.IsDir() {
+				return nil
+			}
+			if entry.Name() == ".git" {
+				return fs.SkipDir
+			}
+			info, err := os.Lstat(filepath.Join(path, ".git"))
+			if errors.Is(err, fs.ErrNotExist) || err == nil && info.IsDir() {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			checkout, err := inspectStateCheckout(ctx, path)
+			if err != nil {
+				return err
+			}
+			found = append(found, checkout)
+			return fs.SkipDir
+		})
+		if err != nil {
+			return nil, fmt.Errorf("inspect the project's private folders: %w", err)
+		}
+	}
+	return found, nil
+}
+
+// inspectStateCheckout confirms that the repository of the working tree at
+// dir lists it as a linked working tree, unlocked, with no uncommitted or
+// untracked files and with its commit kept by a ref.
+func inspectStateCheckout(ctx context.Context, dir string) (stateCheckout, error) {
+	refuse := func(reason string) (stateCheckout, error) {
+		return stateCheckout{}, fmt.Errorf("the Git working tree %s %s; nothing was removed", dir, reason)
+	}
+	top, err := readStateGit(ctx, dir, "rev-parse", "--show-toplevel")
+	if err != nil || filepath.Clean(top) != dir {
+		return refuse("does not belong to a repository Git can read")
+	}
+	listing, err := readStateGit(ctx, dir, "worktree", "list", "--porcelain", "-z")
+	if err != nil {
+		return refuse("does not belong to a repository Git can read")
+	}
+	var main string
+	registered, locked := false, false
+	for i, record := range strings.Split(strings.TrimRight(listing, "\x00"), "\x00\x00") {
+		fields := strings.Split(record, "\x00")
+		path, ok := strings.CutPrefix(fields[0], "worktree ")
+		if !ok {
+			continue
+		}
+		if i == 0 {
+			main = path
+			continue
+		}
+		if filepath.Clean(path) == dir {
+			registered = true
+			locked = slices.ContainsFunc(fields, func(field string) bool { return strings.HasPrefix(field, "locked") })
+		}
+	}
+	switch {
+	case !registered || main == "":
+		return refuse("is not a linked working tree of its repository")
+	case locked:
+		return refuse("is locked in its repository")
+	}
+	changes, err := readStateGit(ctx, dir, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+	if err != nil {
+		return refuse("could not be checked for changes")
+	}
+	if changes != "" {
+		return refuse("has uncommitted or untracked files")
+	}
+	if _, err := readStateGit(ctx, dir, "symbolic-ref", "--quiet", "HEAD"); err != nil {
+		head, err := readStateGit(ctx, dir, "rev-parse", "--verify", "HEAD")
+		if err != nil {
+			return refuse("could not be checked for its commit")
+		}
+		kept, err := readStateGit(ctx, dir, "for-each-ref", "--count=1", "--format=%(refname)", "--contains", head)
+		if err != nil {
+			return refuse("could not be checked for its commit")
+		}
+		if kept == "" {
+			return refuse("holds commit " + head[:min(len(head), 12)] + ", which no branch or tag keeps")
+		}
+	}
+	return stateCheckout{path: dir, main: main}, nil
+}
+
+// readStateGit runs a read-only Git query in dir and returns its output
+// without the final line break.
+func readStateGit(ctx context.Context, dir string, args ...string) (string, error) {
+	out, err := gitread.Command(ctx, dir, args...).Output()
+	return string(bytes.TrimSuffix(out, []byte("\n"))), err
+}
+
+// removeStateCheckout removes one checkout through its repository. Without
+// --force, Git itself refuses a working tree that gained changes since the
+// check.
+func removeStateCheckout(ctx context.Context, checkout stateCheckout) error {
+	cmd := exec.CommandContext(ctx, "git", "-C", checkout.main, "-c", "core.hooksPath=/dev/null",
+		"worktree", "remove", "--", checkout.path)
+	cmd.Env = gitread.Environment()
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("remove the Git working tree %s: %w: %s", checkout.path, err, bytes.TrimSpace(out))
+	}
+	return nil
+}

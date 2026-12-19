@@ -103,6 +103,19 @@ func (runtime projectRuntime) stopState(ctx context.Context, state *project.Stat
 	return err == nil, err
 }
 
+// projectAgentTerminals keeps the local terminals Highbay started for the
+// project projectID. Highbay stop and reset end only these; a session the
+// person started and another project's agents are never among them.
+func projectAgentTerminals(terminals []hc.Terminal, projectID string) []hc.Terminal {
+	var owned []hc.Terminal
+	for _, term := range terminals {
+		if isLocalHerdrTerminal(term.Address) && managedAgentProject(term) == projectID {
+			owned = append(owned, term)
+		}
+	}
+	return owned
+}
+
 // runningProjectClient verifies the writer's identity before a management call.
 // It returns nil when no process holds the project store.
 func runningProjectClient(ctx context.Context, state *project.State) (*genproject.Client, error) {
@@ -186,10 +199,7 @@ func stopProjectAgents(
 		if err != nil {
 			return fmt.Errorf("list Highbay terminals in Herdr Core: %w", err)
 		}
-		for _, term := range terminals {
-			if !isLocalHerdrTerminal(term.Address) || managedAgentProject(term) != state.Record.ID {
-				continue
-			}
+		for _, term := range projectAgentTerminals(terminals, state.Record.ID) {
 			stopped, err := remove(ctx, client, term)
 			if stopped {
 				ended = append(ended, term)

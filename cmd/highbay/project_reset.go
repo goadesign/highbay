@@ -1,0 +1,261 @@
+// This file resets one project: after the person confirms the project folder
+// in a terminal, it stops the project and removes what Highbay saved for it.
+package main
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	genproject "github.com/goadesign/highbay/gen/project"
+	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/hc"
+	"github.com/goadesign/highbay/internal/project"
+)
+
+// stoppedScope is what resetting a project stops: its server, when running,
+// and the live agents Highbay started for it. The preview shows it, and the
+// reset refuses when more is running once the person confirmed.
+type stoppedScope struct {
+	// client reaches the running project server, or is nil when none runs.
+	client *genproject.Client
+	// agents are the live local terminals Highbay started for the project.
+	agents []hc.Terminal
+}
+
+// reset removes the saved state of the project in the current folder: its
+// changes, builds, verification history, questions, settings, attachments
+// and agent credentials. The project's files and every Git branch and commit
+// stay. The next highbay in the folder starts a new project.
+func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error) {
+	fs := flag.NewFlagSet("reset", flag.ContinueOnError)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 {
+		return errors.New("reset takes no arguments")
+	}
+	state, err := runtime.discover()
+	if err != nil {
+		return err
+	}
+	if state.Record.ID == "" {
+		return errors.New("this folder has no Highbay project")
+	}
+	if err := refuseAgentFolder(state); err != nil {
+		return err
+	}
+
+	// Show the exact project, what the reset removes, stops and keeps, then
+	// ask for the folder name. Nothing changes before the answer matches.
+	inspect, cancel := context.WithTimeout(context.Background(), projectStopTimeout)
+	scope, err := state.InspectReset(inspect)
+	var running stoppedScope
+	if err == nil {
+		running, err = runtime.inspectRunning(inspect, state)
+	}
+	cancel()
+	if err != nil {
+		return err
+	}
+	name := filepath.Base(state.Record.Directory)
+	if _, err := fmt.Fprint(stdout, resetPreview(state.Record.Directory, scope, running)); err != nil {
+		return err
+	}
+	in, interactive := runtime.consoleInput()
+	if !interactive {
+		return errors.New("run highbay reset in a terminal to confirm it; nothing was changed")
+	}
+	if _, err := fmt.Fprintf(stdout, "Type the folder name %q to confirm: ", name); err != nil {
+		return err
+	}
+	answer, err := bufio.NewReader(in).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	if strings.TrimSuffix(strings.TrimSuffix(answer, "\n"), "\r") != name {
+		return errors.New("the folder name did not match; nothing was changed")
+	}
+
+	// Revalidate the confirmed project under its start lock and refuse
+	// before stopping anything the preview did not show. Then stop the
+	// project and remove its state.
+	ctx, cancel := context.WithTimeout(context.Background(), projectStopTimeout)
+	defer cancel()
+	lock, err := state.Reopen(ctx, state.Record.ID)
+	if errors.Is(err, project.ErrProjectReplaced) {
+		return errors.New("the project was removed or replaced while you confirmed; nothing was removed. Run highbay reset again")
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, lock.Close()) }()
+	now, err := runtime.inspectRunning(ctx, state)
+	if err != nil {
+		return err
+	}
+	if !running.covers(now) {
+		return errors.New("Highbay or one of its agents started for this project while you confirmed; nothing was stopped or removed. Run highbay reset again to review it")
+	}
+	if now.client != nil {
+		if err := stopProjectServer(ctx, state, now.client); err != nil {
+			return err
+		}
+	}
+	ended, err := stopProjectAgents(ctx, state, nil, runtime.stopHerdr, removeHighbayTerminal)
+	if err != nil {
+		return fmt.Errorf("stop the project's managed agents before the reset; nothing was removed: %w", err)
+	}
+	if err := state.Reset(ctx, lock, scope); err != nil {
+		return err
+	}
+	report := "Highbay's saved state for " + state.Record.Directory + " is removed."
+	switch len(ended) {
+	case 0:
+	case 1:
+		report += " Ended 1 agent."
+	default:
+		report += fmt.Sprintf(" Ended %d agents.", len(ended))
+	}
+	_, err = fmt.Fprintln(stdout, report+" Run highbay in this folder to start a new project.")
+	return err
+}
+
+// refuseAgentFolder refuses a reset from a folder Highbay keeps for its
+// agents, such as a Builder's working copy or a test repair checkout, which
+// project discovery maps to the project they serve.
+func refuseAgentFolder(state *project.State) error {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	here, err := abspath.Stored(cwd)
+	if err != nil {
+		return err
+	}
+	inside, err := abspath.Within(state.Record.Directory, here)
+	if err != nil {
+		return err
+	}
+	if kind, _ := stdioWorkerRole(here); !inside || kind != controlplane.CallerGuide {
+		return fmt.Errorf("run highbay reset in the project folder %s, not in a folder Highbay keeps for its agents", state.Record.Directory)
+	}
+	return nil
+}
+
+// inspectRunning reads what the reset would stop: the project server when
+// it is running, and the live agents Highbay started for the project.
+func (runtime projectRuntime) inspectRunning(ctx context.Context, state *project.State) (stoppedScope, error) {
+	client, err := runningProjectClient(ctx, state)
+	if err != nil {
+		return stoppedScope{}, err
+	}
+	running := stoppedScope{client: client}
+	herdr, err := runtime.stopHerdr(ctx)
+	if err != nil || herdr == nil {
+		return running, err
+	}
+	// A list without All holds only live terminals.
+	listCtx, cancel := context.WithTimeout(ctx, companionProbeTimeout)
+	terminals, err := herdr.List(listCtx, hc.ListRequest{})
+	cancel()
+	if err := errors.Join(err, herdr.Close()); err != nil {
+		return stoppedScope{}, fmt.Errorf("list Highbay terminals in Herdr Core: %w", err)
+	}
+	running.agents = projectAgentTerminals(terminals, state.Record.ID)
+	return running, nil
+}
+
+// covers reports whether everything running in now was already running when
+// s was read, so the reset stops nothing the person was not shown.
+func (s stoppedScope) covers(now stoppedScope) bool {
+	if now.client != nil && s.client == nil {
+		return false
+	}
+	for _, term := range now.agents {
+		if !slices.ContainsFunc(s.agents, func(shown hc.Terminal) bool { return shown.Address == term.Address }) {
+			return false
+		}
+	}
+	return true
+}
+
+// resetPreview states the project folder and what the reset removes, stops
+// and keeps, before the person confirms.
+func resetPreview(directory string, scope project.ResetScope, running stoppedScope) string {
+	removes := []string{"every change Highbay saved for this project, with its design, builds, " +
+		"verification results and questions", "the credentials its agents use"}
+	switch len(scope.Settings) {
+	case 1:
+		removes = append(removes, "its "+scope.Settings[0]+" settings")
+	case 2:
+		removes = append(removes, "its "+scope.Settings[0]+" and "+scope.Settings[1]+" settings")
+	}
+	if scope.Attachments > 0 {
+		removes = append(removes, countNoun(scope.Attachments, "attached file"))
+	}
+	if len(scope.Checkouts) > 0 {
+		removes = append(removes, countNoun(len(scope.Checkouts), "checkout")+" Highbay made (the commits stay in Git)")
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Reset Highbay for the project in %s. This cannot be undone.\n\n", directory)
+	fmt.Fprintf(&b, "Removes: %s.\n", strings.Join(removes, "; "))
+	if stops := running.describe(); stops != "" {
+		fmt.Fprintf(&b, "Stops:   %s.\n", stops)
+	}
+	b.WriteString("Keeps:   the project's files, every Git branch and commit, your other projects and their agents, " +
+		"and agent sessions you started yourself (they lose access to this project).\n\n")
+	return b.String()
+}
+
+// describe names what the reset stops, such as "Highbay's server for this
+// project, and its Architect and 2 Builders in Herdr", or "" for nothing.
+func (s stoppedScope) describe() string {
+	var roles []string
+	counts := make(map[string]int)
+	for _, term := range s.agents {
+		role := project.ManagedTerminalRoleTitle(term)
+		if counts[role] == 0 {
+			roles = append(roles, role)
+		}
+		counts[role]++
+	}
+	for i, role := range roles {
+		if counts[role] > 1 {
+			roles[i] = fmt.Sprintf("%d %ss", counts[role], role)
+		}
+	}
+	agents := ""
+	switch len(roles) {
+	case 0:
+	case 1:
+		agents = roles[0]
+	default:
+		agents = strings.Join(roles[:len(roles)-1], ", ") + " and " + roles[len(roles)-1]
+	}
+	switch {
+	case s.client != nil && agents != "":
+		return "Highbay's server for this project, and its " + agents + " in Herdr"
+	case s.client != nil:
+		return "Highbay's server for this project"
+	case agents != "":
+		return "this project's " + agents + " in Herdr"
+	}
+	return ""
+}
+
+// countNoun writes n and noun, adding "s" for more than one.
+func countNoun(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
