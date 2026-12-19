@@ -94,9 +94,9 @@ type (
 		commandOutput io.Writer
 		// keepScratch is set if a native process group could still use this directory.
 		keepScratch bool
-		// tempLink is the short TMPDIR the operation's Go commands receive, a
-		// link to dir/tmp that createTempLink makes.
-		tempLink string
+		// tempLink is the short TMPDIR the operation's Go commands receive. start
+		// sets it, and finish removes the link once no Go command can use it.
+		tempLink *tempLink
 	}
 
 	// moduleOutcome is one module's result within an operation.
@@ -302,12 +302,13 @@ func (op *checkOperation) start(ctx context.Context) error {
 			return errors.Join(fmt.Errorf("create check directory %s: %w", d, err), op.closeLive())
 		}
 	}
-	if err := op.createTempLink(); err != nil {
-		return errors.Join(err, removeTempLink(op.dir), op.closeLive())
-	}
 	var err error
 	if op.out, err = newCapWriter(op.path(outputFile)); err != nil {
 		return errors.Join(err, op.closeLive())
+	}
+	// From here every failure goes through finish, which also removes the link.
+	if err := op.createTempLink(); err != nil {
+		return op.finish(err)
 	}
 	source := op.path("src")
 	if op.grantRoot == source {
@@ -356,7 +357,7 @@ func (op *checkOperation) finish(cause error) error {
 	if op.keepScratch {
 		cleanupErr = errors.New("the check files were kept because a Go command group may still be running")
 	} else {
-		cleanupErr = removeOperationScratch(op.dir)
+		cleanupErr = errors.Join(op.removeTempLink(), removeOperationScratch(op.dir))
 	}
 	err := errors.Join(cause, closeErr, cleanupErr)
 	if err == nil {
@@ -443,14 +444,12 @@ func (op *checkOperation) path(name string) string {
 // removeOperationScratch keeps saved output and evidence. It removes the
 // operation directory when neither exists. It restores write permission
 // before removing scratch because Go makes module cache directories read-only.
-// The short temporary folder link goes first, while its record still exists.
 func removeOperationScratch(dir string) error {
-	linkErr := removeTempLink(dir)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return errors.Join(linkErr, err)
+		return err
 	}
-	errs := []error{linkErr}
+	var errs []error
 	var keptEvidence bool
 	for _, e := range entries {
 		if slices.Contains([]string{

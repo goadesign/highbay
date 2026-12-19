@@ -2,7 +2,6 @@
 package controlplane
 
 import (
-	"encoding/json"
 	"net"
 	"os"
 	"path/filepath"
@@ -11,16 +10,21 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/goadesign/highbay/internal/abspath"
 )
 
 // TestCheckTempLinkFitsAUnixSocket proves that a test which binds a socket in
 // a fresh temporary folder runs even when the operation folder is too deep for
-// a socket path, that its files stay in the operation folder, and that cleanup
-// removes the link and the private folder holding it.
+// a socket path, that its files stay in the operation folder, and that
+// finishing the operation removes the link and the private folder holding it.
 func TestCheckTempLinkFitsAUnixSocket(t *testing.T) {
-	setShortTempRoot(t)
 	op := newDeepCheckOperation(t)
+	var err error
+	op.out, err = newCapWriter(op.path(outputFile))
+	require.NoError(t, err)
 	require.NoError(t, op.createTempLink())
+	t.Cleanup(func() { assert.NoError(t, op.removeTempLink()) })
 
 	tmpdir := checkEnvValue(op.goEnv(op.dir, "test"), "TMPDIR")
 	dir, err := os.MkdirTemp(tmpdir, "reg-")
@@ -30,20 +34,60 @@ func TestCheckTempLinkFitsAUnixSocket(t *testing.T) {
 	require.NoError(t, listener.Close())
 	assert.DirExists(t, filepath.Join(op.path("tmp"), filepath.Base(dir)), "test files stay in the operation folder")
 
-	holder := filepath.Dir(tmpdir)
-	require.NoError(t, removeOperationScratch(op.dir))
-	assert.NoDirExists(t, holder)
-	assert.NoDirExists(t, op.dir)
+	require.NoError(t, op.finish(nil))
+	assert.NoDirExists(t, filepath.Dir(tmpdir))
+	assert.NoDirExists(t, op.path("tmp"))
+}
+
+// TestCheckTempLinkLifecycle proves the link exists only while the operation
+// owns cleanup: a failure before the output file exists creates none, and a
+// Go command group that may still run keeps it with the rest of the scratch.
+func TestCheckTempLinkLifecycle(t *testing.T) {
+	t.Run("output cannot be created", func(t *testing.T) {
+		op := newDeepCheckOperation(t)
+		require.NoError(t, os.RemoveAll(op.path("tmp")))
+		require.NoError(t, os.Mkdir(op.path(outputFile), 0o700))
+		require.Error(t, op.start(t.Context()))
+		assert.Nil(t, op.tempLink, "no link outside the operation folder before finish owns cleanup")
+	})
+	t.Run("Go command group may still run", func(t *testing.T) {
+		op := newDeepCheckOperation(t)
+		var err error
+		op.out, err = newCapWriter(op.path(outputFile))
+		require.NoError(t, err)
+		require.NoError(t, op.createTempLink())
+		t.Cleanup(func() { assert.NoError(t, op.removeTempLink()) })
+		op.keepScratch = true
+		require.Error(t, op.finish(nil))
+		_, err = os.Lstat(op.tempLink.path)
+		assert.NoError(t, err, "a running Go command can still use its TMPDIR")
+	})
+}
+
+// TestCheckTempLinkRefusesAGrantHoldingTheSystemTemporaryFolder proves that a
+// project folder containing the system temporary folder, which holds other
+// operations' links, is refused before any folder is created.
+func TestCheckTempLinkRefusesAGrantHoldingTheSystemTemporaryFolder(t *testing.T) {
+	root, err := abspath.Eval(tempLinkRoot)
+	require.NoError(t, err)
+	for _, grant := range []string{"/", root} {
+		t.Run(grant, func(t *testing.T) {
+			op := newDeepCheckOperation(t)
+			op.grantRoot = grant
+			assertServiceError(t, op.createTempLink(), "unprocessable")
+			assert.Nil(t, op.tempLink)
+		})
+	}
 }
 
 // TestRemoveTempLinkLeavesWhatItDidNotMake proves cleanup removes nothing but
-// the link and folder its own operation created, whatever the record names
-// or the link has become.
+// the link and folder its own operation created, whatever the link or the
+// folder at that path has become.
 func TestRemoveTempLinkLeavesWhatItDidNotMake(t *testing.T) {
 	cases := []struct {
 		name string
-		// change alters the created folder or record and returns the path
-		// that must survive cleanup.
+		// change alters the created folder and returns the path that must
+		// survive cleanup.
 		change func(t *testing.T, op *checkOperation, holder string) string
 	}{
 		{
@@ -65,57 +109,72 @@ func TestRemoveTempLinkLeavesWhatItDidNotMake(t *testing.T) {
 			},
 		},
 		{
-			name: "record naming a regular file",
+			name: "folder replaced by another folder",
 			change: func(t *testing.T, op *checkOperation, holder string) string {
-				file := filepath.Join(filepath.Dir(holder), "highbay-1")
-				require.NoError(t, os.WriteFile(file, []byte("someone else's"), 0o600))
-				writeTempLinkRecord(t, op, tempLinkRecord{Path: file})
-				return file
-			},
-		},
-		{
-			name: "record naming another folder",
-			change: func(t *testing.T, op *checkOperation, holder string) string {
-				other := filepath.Join(filepath.Dir(holder), "highbay-2")
-				require.NoError(t, os.Mkdir(other, 0o700))
-				link := filepath.Join(other, tempLinkName)
+				moved := holder + "-moved"
+				require.NoError(t, os.Rename(holder, moved))
+				t.Cleanup(func() { assert.NoError(t, os.RemoveAll(moved)) })
+				require.NoError(t, os.Mkdir(holder, 0o700))
+				link := filepath.Join(holder, tempLinkName)
 				require.NoError(t, os.Symlink(op.path("tmp"), link))
-				record := readTempLinkRecord(t, op)
-				record.Path = other
-				writeTempLinkRecord(t, op, record)
 				return link
 			},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			setShortTempRoot(t)
 			op := newDeepCheckOperation(t)
 			require.NoError(t, op.createTempLink())
-			survivor := tc.change(t, op, filepath.Dir(op.tempLink))
-			require.NoError(t, removeOperationScratch(op.dir))
+			holder := filepath.Dir(op.tempLink.path)
+			t.Cleanup(func() { assert.NoError(t, os.RemoveAll(holder)) })
+			survivor := tc.change(t, op, holder)
+			require.NoError(t, op.removeTempLink())
 			_, err := os.Lstat(survivor)
 			assert.NoError(t, err, "cleanup must leave %s", survivor)
-			assert.NoDirExists(t, op.dir)
 		})
 	}
 }
 
-// setShortTempRoot points TMPDIR at a new folder short enough that the link
-// path plus a test's socket name fits on macOS and Linux.
-func setShortTempRoot(t *testing.T) {
-	t.Helper()
-	root, err := os.MkdirTemp("", "")
+// TestCheckKeepsItsTemporaryFolderOutOfTheProject runs a check of the live
+// working copy while the developer's TMPDIR is inside it. The check's short
+// temporary folder is in the system temporary folder instead, so the copy
+// holds only project files, the check passes, and the folder is gone when the
+// check returns.
+func TestCheckKeepsItsTemporaryFolderOutOfTheProject(t *testing.T) {
+	goFixture := newFakeCheckGo(t)
+	clients := newCheckTestServer(t, Options{WorkspaceDir: newShopModule(t, nil)})
+	// An uncommitted file in the Builder's service makes the check copy the
+	// live working copy rather than export its last commit.
+	service := filepath.Join(clients.workingFolder, "services", "shop")
+	workspaceTmp := filepath.Join(service, "tmp")
+	require.NoError(t, os.MkdirAll(workspaceTmp, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(service, "notes.txt"), []byte("draft"), 0o600))
+	t.Setenv("TMPDIR", workspaceTmp)
+	goFixture.setOnRun(func(*checkGoCommand) (string, string, int) { return "", "", 0 })
+
+	result, err := clients.httpClient.CheckProject(t.Context())
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(root)) })
-	t.Setenv("TMPDIR", root)
+	completed := requireCheckCompleted(t, result)
+	require.True(t, completed.Passed, completed.Message)
+	commands := goFixture.recorded()
+	require.NotEmpty(t, commands)
+	holder := filepath.Dir(checkEnvValue(commands[len(commands)-1].Env, "TMPDIR"))
+	inside, err := abspath.Within(clients.workingFolder, holder)
+	require.NoError(t, err)
+	assert.False(t, inside, "%s is inside the working copy", holder)
+	assert.NoDirExists(t, holder)
 }
 
 // newDeepCheckOperation returns an operation whose tmp folder path alone is
-// longer than any Unix socket path.
+// longer than any Unix socket path, with a source grant outside the system
+// temporary folder.
 func newDeepCheckOperation(t *testing.T) *checkOperation {
 	t.Helper()
-	op := &checkOperation{dir: filepath.Join(t.TempDir(), strings.Repeat("d", 120))}
+	op := &checkOperation{
+		dir:       filepath.Join(t.TempDir(), strings.Repeat("d", 120)),
+		grantRoot: t.TempDir(),
+		grantFD:   -1, workspaceFD: -1,
+	}
 	require.NoError(t, os.MkdirAll(op.path("tmp"), 0o700))
 	return op
 }
@@ -128,22 +187,4 @@ func checkEnvValue(env []string, name string) string {
 		}
 	}
 	return ""
-}
-
-// readTempLinkRecord reads the operation's saved temporary folder record.
-func readTempLinkRecord(t *testing.T, op *checkOperation) tempLinkRecord {
-	t.Helper()
-	raw, err := os.ReadFile(op.path(tempLinkFile))
-	require.NoError(t, err)
-	var record tempLinkRecord
-	require.NoError(t, json.Unmarshal(raw, &record))
-	return record
-}
-
-// writeTempLinkRecord replaces the operation's saved temporary folder record.
-func writeTempLinkRecord(t *testing.T, op *checkOperation, record tempLinkRecord) {
-	t.Helper()
-	raw, err := json.Marshal(record)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(op.path(tempLinkFile), raw, 0o600))
 }

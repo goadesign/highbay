@@ -4,7 +4,6 @@
 package controlplane
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -12,49 +11,60 @@ import (
 	"path/filepath"
 
 	"golang.org/x/sys/unix"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/abspath"
 )
 
 type (
-	// tempLinkRecord names the private folder that holds an operation's
-	// temporary-folder link, by path and by the identity it had when the
-	// operation created it, so cleanup acts only on that same folder.
-	tempLinkRecord struct {
-		// Path is the folder's absolute path.
-		Path string `json:"path"`
-		// Dev is the folder's device number at creation.
-		Dev uint64 `json:"dev"`
-		// Ino is the folder's inode number at creation.
-		Ino uint64 `json:"ino"`
+	// tempLink is the TMPDIR an operation gives its Go commands: a link,
+	// <system temporary folder>/highbay-<digits>/t, to the operation's tmp
+	// folder, with the identity the private folder holding it had when the
+	// operation created it. Only that operation's checkOperation holds it.
+	tempLink struct {
+		// path is the link's path, the TMPDIR value.
+		path string
+		// dev is the private folder's device number at creation.
+		dev uint64
+		// ino is the private folder's inode number at creation.
+		ino uint64
 	}
 )
 
 const (
-	// tempLinkFile, inside the operation folder, holds the tempLinkRecord.
-	tempLinkFile = "temp-link.json"
-	// tempLinkPattern names the private folder in the helper's temporary
-	// folder; os.MkdirTemp replaces the star with random digits.
+	// tempLinkRoot is the system temporary folder. Highbay uses it, never the
+	// developer's TMPDIR, which can be long or inside the project folder.
+	tempLinkRoot = "/tmp"
+	// tempLinkPattern names the operation's private folder in tempLinkRoot;
+	// os.MkdirTemp replaces the star with random digits.
 	tempLinkPattern = "highbay-*"
-	// tempLinkName is the link inside that folder. Go commands receive its
-	// path as TMPDIR.
+	// tempLinkName is the link inside that folder.
 	tempLinkName = "t"
 )
 
-// createTempLink sets op.tempLink, the TMPDIR every Go command of the
-// operation receives. A Unix socket path holds at most 103 bytes on macOS
-// and 107 on Linux, and dir/tmp inside the project state folder is already
-// longer, so a test that binds a socket in a fresh temporary folder could not
-// run there. The link is <helper's temporary folder>/highbay-<digits>/t, a
-// folder this operation creates exclusively and privately, and it points at
-// dir/tmp, where every file the tests write still lives. It adds about 20
-// bytes to the developer's own temporary folder path; whether a given socket
-// fits still depends on that folder and the names the test chooses.
+// createTempLink sets op.tempLink. A Unix socket path holds at most 103
+// bytes on macOS and 107 on Linux, and dir/tmp inside the project data
+// folder is already longer, so a test that binds a socket in a fresh
+// temporary folder could not run there. The link is at most about 35 bytes
+// long and points at dir/tmp, where every file the tests write still lives.
+// Whether a given socket fits still depends on the names the test chooses.
 //
-// The folder is recorded in dir before the link exists, so
-// removeOperationScratch can find it after an interrupted run.
+// A source grant that contains the system temporary folder would copy other
+// operations' links into this check, so it is refused before anything is
+// created. op.finish removes the link once no Go command can still use it.
 func (op *checkOperation) createTempLink() error {
-	root, err := filepath.Abs(os.TempDir())
+	root, err := abspath.Eval(tempLinkRoot)
 	if err != nil {
-		return fmt.Errorf("resolve the temporary folder for the check: %w", err)
+		return fmt.Errorf("resolve the system temporary folder %s: %w", tempLinkRoot, err)
+	}
+	inside, err := abspath.Within(op.grantRoot, root)
+	if err != nil {
+		return fmt.Errorf("compare the project folder with the system temporary folder: %w", err)
+	}
+	if inside {
+		return genhighbay.MakeUnprocessable(fmt.Errorf(
+			"the project folder %s contains the system temporary folder %s, where each check keeps a "+
+				"short temporary folder; move the project out of %s", op.grantRoot, root, root))
 	}
 	holder, err := os.MkdirTemp(root, tempLinkPattern)
 	if err != nil {
@@ -64,57 +74,40 @@ func (op *checkOperation) createTempLink() error {
 	if err := unix.Lstat(holder, &st); err != nil {
 		return errors.Join(fmt.Errorf("read the check's short temporary folder: %w", err), unix.Rmdir(holder))
 	}
-	record, err := json.Marshal(tempLinkRecord{Path: holder, Dev: uint64(st.Dev), Ino: st.Ino})
-	if err != nil {
-		return errors.Join(err, unix.Rmdir(holder))
-	}
-	if err := os.WriteFile(op.path(tempLinkFile), record, 0o600); err != nil {
-		return errors.Join(fmt.Errorf("record the check's short temporary folder: %w", err), unix.Rmdir(holder))
-	}
 	link := filepath.Join(holder, tempLinkName)
 	if err := os.Symlink(op.path("tmp"), link); err != nil {
-		return fmt.Errorf("link the check's short temporary folder: %w", err)
+		return errors.Join(fmt.Errorf("link the check's short temporary folder: %w", err), unix.Rmdir(holder))
 	}
-	op.tempLink = link
+	op.tempLink = &tempLink{path: link, dev: uint64(st.Dev), ino: st.Ino}
 	return nil
 }
 
-// removeTempLink removes the private folder recorded in dir and the link in
-// it. It acts only on the folder this operation created: the recorded path
-// must still name a folder with the recorded device and inode, so the link
-// inside it is this operation's own. It removes the link only while it still
-// points at dir/tmp, and the folder only when that leaves it empty, so
-// anything else found there stays. A missing record or folder means there is
-// nothing to remove.
-func removeTempLink(dir string) error {
-	raw, err := os.ReadFile(filepath.Join(dir, tempLinkFile))
-	if errors.Is(err, fs.ErrNotExist) {
+// removeTempLink removes op.tempLink and the private folder holding it. It
+// acts only on the folder the operation created: the folder must still have
+// the recorded device and inode, so the link inside it is the operation's
+// own. It removes the link only while it still points at dir/tmp, and the
+// folder only when that leaves it empty, so anything else found there stays.
+// An operation without a link, or whose folder is gone, has nothing to remove.
+func (op *checkOperation) removeTempLink() error {
+	if op.tempLink == nil {
 		return nil
 	}
-	if err != nil {
-		return fmt.Errorf("read the check's short temporary folder record: %w", err)
-	}
-	var record tempLinkRecord
-	if err := json.Unmarshal(raw, &record); err != nil {
-		return fmt.Errorf("decode the check's short temporary folder record: %w", err)
-	}
-	holder := record.Path
+	holder := filepath.Dir(op.tempLink.path)
 	var st unix.Stat_t
 	if err := unix.Lstat(holder, &st); errors.Is(err, unix.ENOENT) {
 		return nil
 	} else if err != nil {
 		return fmt.Errorf("read the check's short temporary folder: %w", err)
 	}
-	if st.Mode&unix.S_IFMT != unix.S_IFDIR || uint64(st.Dev) != record.Dev || st.Ino != record.Ino {
+	if st.Mode&unix.S_IFMT != unix.S_IFDIR || uint64(st.Dev) != op.tempLink.dev || st.Ino != op.tempLink.ino {
 		return nil
 	}
-	link := filepath.Join(holder, tempLinkName)
-	if target, err := os.Readlink(link); err == nil && target == filepath.Join(dir, "tmp") {
-		if err := os.Remove(link); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if target, err := os.Readlink(op.tempLink.path); err == nil && target == op.path("tmp") {
+		if err := os.Remove(op.tempLink.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("remove the check's short temporary folder link: %w", err)
 		}
 	}
-	err = unix.Rmdir(holder)
+	err := unix.Rmdir(holder)
 	if err == nil || errors.Is(err, unix.ENOENT) || errors.Is(err, unix.ENOTEMPTY) || errors.Is(err, unix.EEXIST) {
 		return nil
 	}
