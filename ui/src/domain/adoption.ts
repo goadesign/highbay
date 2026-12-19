@@ -64,6 +64,10 @@ export function baselineEvidenceForOperation(
   if (current?.op_id === opID) {
     return { commit: current.commit, earlier: current.commit !== adoption?.repository.commit };
   }
+  const previous = adoption?.previous_baseline;
+  if (previous?.op_id === opID) {
+    return { commit: previous.commit, earlier: true };
+  }
   const start = repair?.reason;
   if (start?.type === "failed_baseline" && start.value.op_id === opID) {
     return { commit: start.value.commit, earlier: true };

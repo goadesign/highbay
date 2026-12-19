@@ -14,6 +14,7 @@ import {
 } from "./domain/adoption";
 import type { WorkspaceAddress } from "./domain/journey";
 import type { Transport } from "./transport";
+import { LinkButton } from "./ui";
 import {
   describeRoleAttention, roleAttentionKind, type RoleAttentionMap,
 } from "./domain/roles";
@@ -109,6 +110,9 @@ export function WorkspaceAdoptionCards({
   const startingCheck = repairStartingBaseline(activeRepair);
   const repairShowsCurrentOutput = startingCheck !== undefined &&
     startingCheck.op_id === workspaceAdoption?.baseline?.op_id;
+  const previous = workspaceAdoption?.previous_baseline;
+  const showEarlierOutput = !options?.inFeatureBrief && previous !== undefined &&
+    previous.op_id !== startingCheck?.op_id;
   const discardedNotice = discardedRepairNotice(testRepair);
   const underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== undefined;
   const migrationCheckAction = migration === undefined ? undefined : serviceCheckStep(workspaceAdoption, migration);
@@ -122,7 +126,8 @@ export function WorkspaceAdoptionCards({
   const showMigrationPanel = migration !== undefined &&
     !(options?.inFeatureBrief && (options.migrationDetailsShown || migration.state === "restart" || migrationCheck !== undefined ||
       migrationReviewInBrief || (migration.state === "ready" && migration.migration_commit === undefined)));
-  if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel && discardedNotice === undefined) return null;
+  if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel &&
+      discardedNotice === undefined && !showEarlierOutput) return null;
   const repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal);
   const evidence = adoption.state.evidence;
   const selectedFindingFile = evidence?.kind === "repository_file" ? evidence.read.selected : undefined;
@@ -242,6 +247,7 @@ export function WorkspaceAdoptionCards({
           placement={options?.placement}
           inFeatureBrief={options?.inFeatureBrief}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
+          onRerunBaseline={(opID) => void adoption.rerunBaseline(opID)}
           onStartRepair={(commit) => void adoption.startTestRepair(commit)}
           onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
           onOpenBaselineOutput={repairShowsCurrentOutput ? undefined : adoption.openBaselineOutput}
@@ -258,6 +264,12 @@ export function WorkspaceAdoptionCards({
             />
           )}
         />
+      ) : null}
+      {showEarlierOutput ? (
+        <LinkButton variant="text" disabled={disabled} aria-pressed={adoption.isOutputOpen(previous.op_id)}
+          onClick={() => adoption.openBaselineOutput(previous.op_id, "Earlier test output")}>
+          View earlier test output
+        </LinkButton>
       ) : null}
     </>
   );
