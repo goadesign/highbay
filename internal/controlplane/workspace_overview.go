@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -17,6 +18,8 @@ import (
 // GetWorkspace returns the team's state, saved changes, and current requests
 // for the project owner. A card or pending brief that failed to load has a
 // warning, whose identity is available only from a readable matching brief.
+// If repository inspection proves the project directory was replaced, the
+// owner receives the workspace_replaced error to guide reopening.
 func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
 	if _, err := c.ownedTeam(ctx); err != nil {
 		return nil, err
@@ -42,6 +45,9 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 	}
 	if err == nil {
 		overview.HasCurrentDesign, err = c.workspaceHasCurrentDesign(ctx, state, overview)
+	}
+	if errors.Is(err, ErrWorkspaceReplaced) {
+		return nil, genhighbay.MakeWorkspaceReplaced(err)
 	}
 	for _, row := range overview.Designing {
 		if row.State == "proposal" {

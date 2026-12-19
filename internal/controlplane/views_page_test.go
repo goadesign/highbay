@@ -59,17 +59,36 @@ const page = await openPage(origin, { link: input.link });
 const discard = () => page.$$("button").find((button) => button.textContent.trim() === "Discard repair");
 const button = await until(discard, "Discover did not offer Discard for the failed repair");
 const key = "POST " + input.discard;
-await control(origin, "hold", { key });
+await control(origin, "reply", {
+  key, status: 409,
+  body: { name: "conflict", id: "discard-conflict", message: "The repair is merging.", fault: false, temporary: false, timeout: false },
+});
 button.click();
+await until(() => page.text("main").includes("The repair is merging."), "the rejected discard did not explain the error");
+expect(discard() !== undefined && page.$(".repair-discard-notice") === null,
+  "the rejected discard looked like a saved result");
+await control(origin, "hold", { key });
+discard().click();
 await control(origin, "wait-held", { key });
 await control(origin, "act", { key: "replace-checkout" });
 await control(origin, "release", { key });
 await until(() => page.sent("POST", input.discard).some((request) => request.status === 200),
   "the accepted Discard did not return its saved result");
-await until(() => page.text(".recovery-banner").includes("Actions are paused"), "the old workspace binding was accepted");
+const checkRecovery = async (tab) => {
+  await until(() => tab.text(".recovery-banner strong") === "The project folder changed",
+    "the old server did not explain why it cannot read this folder");
+  expect(tab.$$(".recovery-banner code").map((item) => item.textContent).join(",") === "highbay stop,highbay",
+    "Discover did not show the commands for reopening this project in order");
+  expect(!tab.text(".recovery-banner").includes("Reconnecting"), "the old server appeared to be reconnecting");
+};
+await checkRecovery(page);
 await until(() => page.$$(".repair-discard-notice").filter((notice) => notice.textContent.endsWith("\n" + input.retained)).length === 1,
   "the old page did not show exactly one saved recovery notice after its refresh failed");
 expect(discard() === undefined, "the old page still shows a discard action for the completed repair");
+const reloaded = await openPage(origin, { storage: page.win.localStorage });
+await checkRecovery(reloaded);
+expect(reloaded.$("[data-brief-form]") === null, "the old server supplied an actionable workspace after reload");
+reloaded.close();
 page.close();
 `)
 
@@ -80,6 +99,15 @@ const page = await openPage(origin, { link: input.link });
 await until(() => page.$$(".repair-discard-notice").filter((notice) => notice.textContent.endsWith("\n" + input.retained)).length === 1,
   "reopening the project did not show exactly one saved recovery notice");
 expect(page.$(".recovery-banner") === null, "the reopened project was still disconnected");
+const form = page.$("[data-brief-form]");
+const baseline = page.$$("button").find((button) => button.textContent.trim() === "Check baseline tests");
+expect(form !== null && baseline !== undefined &&
+  Boolean(form.compareDocumentPosition(baseline) & page.win.Node.DOCUMENT_POSITION_FOLLOWING),
+  "the old discard result put optional repository readiness ahead of the request");
+expect(!baseline.disabled, "the previous discard still disabled the baseline check");
+page.type(form.querySelector("textarea[name=brief]"), "Track parcels.");
+await until(() => !form.querySelector("button[type=submit]").disabled,
+  "the previous discard still prevented starting a new request");
 page.close();
 `)
 }

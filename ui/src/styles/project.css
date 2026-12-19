@@ -280,6 +280,7 @@
 .recovery-notice { border-radius: var(--r-md); }
 .recovery-error { background: var(--danger-soft); color: var(--danger); }
 .recovery-banner { padding-inline: clamp(16px, 5vw, 72px); }
+.workspace-reopen { max-inline-size: 64ch; }
 .recovery-draft { margin: var(--s3) auto; width: min(100%, 700px); }
 
 @media (pointer: coarse) {

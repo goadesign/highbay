@@ -3663,7 +3663,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
 
   // ProjectHome leads with the failed service boundary check, preserves the saved feature, and wires explicit retry.
   assert.equal(adoptionLeadsProjectHome(failed.workspaceAdoption, undefined, false), true);
-  assert.equal(adoptionLeadsProjectHome(undefined, { state: "discarded", message: "Files were kept." }, false), true);
+  assert.equal(adoptionLeadsProjectHome(undefined, { state: "discarded", message: "Files were kept." }, false), false);
   assert.equal(adoptionLeadsProjectHome(undefined, { state: "discarded" }, false), false);
   const homeRetryCards = renderToStaticMarkup(WorkspaceAdoptionCards({
     workspaceAdoption: failed.workspaceAdoption,
@@ -6357,8 +6357,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // predates the server's data: it asks for a reload instead of promising to
   // catch up.
   const noticeProps = {
-    sessionStatus: "active", unsavedLines: [], fileNames: [], showReconnecting: true,
-    hasPendingLink: false, openingPendingLink: false, replacementLinkRejected: false,
+    sessionStatus: "active", unsavedLines: [], fileNames: [], readError: { workspaceReplaced: false },
+    openFailed: false, replacementLinkRejected: false,
     onOpenPendingLink: () => {}, onStayOnPage: () => {}, updateStatus: null, updateProgress: null,
     selectedFileNames: [], disabled: false, onInstallUpdate: () => {}, onCheckUpdateRestart: () => {},
     onReloadPage: () => {},

@@ -8685,6 +8685,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .recovery-banner {
     padding-inline: clamp(16px, 5vw, 72px);
   }
+  .workspace-reopen {
+    max-inline-size: 64ch;
+  }
   .recovery-draft {
     margin: var(--s3) auto;
     width: min(100%, 700px);
@@ -116838,7 +116841,7 @@ function adoptionBlocksStart(adoption) {
 return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
 }
 function adoptionLeadsProjectHome(adoption, repair, hasMigration) {
-return isActiveTestRepair(repair) || discardedRepairNotice(repair) !== void 0 || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "fix_tests" || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
+return isActiveTestRepair(repair) || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "fix_tests" || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
 }
 function isGoRepositoryClass(cls) {
 return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
@@ -117250,10 +117253,11 @@ mergeChecks,
 onNavigate,
 onRetry
 }) {
-let repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption), request = composer === null ? null : /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("section", { className: "project-composer-card", children: composer });
+let repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption), discardedNotice = discardedRepairNotice(workspace.test_repair), request = composer === null ? null : /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("section", { className: "project-composer-card", children: composer });
 return /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)(WorkspaceStage, { layout: "project", view: "project", children: [
 repair === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)(import_jsx_runtime50.Fragment, { children: [
 adoptionFirst ? adoptionPanel : null,
+discardedNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("p", { className: "repair-copy repair-discard-notice", children: discardedNotice }),
 request
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)(StageLead, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("h1", { children: "Highbay is fixing the failing tests" }),
@@ -126287,7 +126291,7 @@ function WorkspaceNotices({
 sessionStatus,
 unsavedLines,
 fileNames,
-showReconnecting,
+readError,
 otherProject,
 openFailed,
 replacementLinkRejected,
@@ -126302,10 +126306,19 @@ onInstallUpdate,
 onCheckUpdateRestart,
 onReloadPage
 }) {
-let copyUnsent = (0, import_react55.useRef)(null);
+let copyUnsent = (0, import_react55.useRef)(null), readBlocked = sessionStatus === "active" && readError !== null;
 return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
 sessionStatus === "ended" ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(SessionEndedNotice, { unsavedLines, fileNames, copyButtonRef: copyUnsent }) : null,
-showReconnecting && !uiBuildChanged ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "recovery-banner recovery-stack", role: "status", children: [
+readBlocked && readError.workspaceReplaced ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "recovery-banner recovery-stack", role: "status", children: [
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("strong", { children: "The project folder changed" }),
+/* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("p", { className: "workspace-reopen", children: [
+"Once work finishes, the project owner can reopen Highbay. In the project folder, run ",
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("code", { children: "highbay stop" }),
+", then ",
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("code", { children: "highbay" }),
+". Restore the original folder if prompted."
+] })
+] }) : readBlocked && !uiBuildChanged ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "recovery-banner recovery-stack", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("strong", { children: "Reconnecting to the Highbay server\u2026" }),
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { children: "Actions are paused until the page catches up." })
 ] }) : null,
@@ -126337,7 +126350,7 @@ UpdateBanner,
 available: updateStatus2,
 progress: updateProgress,
 uiBuildChanged,
-readBlocked: showReconnecting,
+readBlocked,
 selectedFileNames,
 disabled,
 onInstall: onInstallUpdate,
@@ -131846,7 +131859,7 @@ onUpdateBuild
 WorkspaceAdoptionCards,
 {
 workspaceAdoption,
-testRepair: workspace.test_repair,
+testRepair: activeRepair,
 migration: showMigration ? workspaceMigration : void 0,
 designing: workspace.designing,
 roles: team.roles,
@@ -132612,7 +132625,7 @@ request,
 refresh,
 render,
 canAct,
-readError: () => readError,
+readError: () => readError?.message ?? null,
 announceStatus: (text) => {
 status.textContent = text;
 },
@@ -132685,7 +132698,7 @@ async function refreshOnce(current, controller, preserveStage) {
 let overview = await request("get_workspace", {}, controller.signal);
 if (controller.signal.aborted) return !1;
 if (!overview.ok)
-return overview.kind !== "session" && (reconnecting = !0, readError = overview.message), render(), !1;
+return overview.kind !== "session" && (reconnecting = !0, readError = { message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" }), render(), !1;
 let latest = overview.result;
 if (current.kind === "project-design" && (currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render())), !await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal)) return !1;
 let openBuild = latest.open_build, showsBuild = showsOpenBuild(current, openBuild);
@@ -132713,7 +132726,7 @@ observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items)
 });
 if (read.kind === "aborted" || read.kind === "outdated") return !1;
 if (read.kind === "retry")
-return reconnecting = !0, readError = read.message, render(), !1;
+return reconnecting = !0, readError = { message: read.message }, render(), !1;
 if (read.kind === "verdict")
 return workspace = latest, navigate({ kind: "verdict", id: read.changeID, runID: read.runID }), !1;
 read.selected !== void 0 && (selected = read.selected), answerDraft !== null && read.carriedDrafts?.has(answerDraft.key) && (answerDraft = null), subjectError = read.subjectError, read.followAddress !== void 0 && (address = read.followAddress, refreshRequest?.controller === controller && (refreshRequest.address = address), window.history.replaceState(null, "", workspaceURL(address)));
@@ -132865,7 +132878,7 @@ await browserPause(waitRetryMS, controller.signal);
 continue;
 }
 if (result.kind === "aborted" || result.kind === "session") break;
-refreshRequest?.controller.abort(), reconnecting = !0, readError = result.message, render();
+refreshRequest?.controller.abort(), reconnecting = !0, readError = { message: result.message }, render();
 }
 await browserPause(waitRetryMS, controller.signal);
 }
@@ -132884,7 +132897,7 @@ WorkspaceNotices,
 sessionStatus,
 unsavedLines: [briefState.draft.words, agents.state.channelDraft.words, ...agents.agentDraftWords(), companion.state.designNote?.words ?? "", unsentAnswer, ...documentDrafts.unsent()].filter(Boolean),
 fileNames: [...briefState.draft.fileNames, ...channelFiles.map((file2) => file2.name)],
-showReconnecting: readError !== null && workspace !== null && sessionStatus === "active",
+readError: workspace === null && !readError?.workspaceReplaced ? null : readError,
 otherProject: sessionState.otherProject?.session.project_name,
 openFailed: sessionState.openFailed,
 replacementLinkRejected: sessionState.replacementLinkRejected,
@@ -132901,7 +132914,7 @@ onReloadPage: sessionCtrl.reloadPage
 }
 )
 ), workspace === null || session === null) {
-view.dataset.stage = "loading", viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { className: "workspace-status", children: readError ?? "Loading project\u2026" }));
+view.dataset.stage = "loading", viewRoot.render(readError?.workspaceReplaced ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { className: "workspace-status", children: readError?.message ?? "Loading project\u2026" }));
 return;
 }
 let { team, waiting, unreadable } = workspace, openBuild = workspace.open_build, targetProgress = openBuild?.target_progress, target = targetProgress?.target, agreementTitles = new Map(workspace.agreement_summaries.map((item) => [changeRevisionKey(item), item.summary])), activeTitles = (target?.agreements ?? []).flatMap((item) => {
@@ -133197,7 +133210,7 @@ followRequest?.abort();
 },
 pauseDocumentSaves: documentDrafts.pause,
 onSessionChanged: () => {
-reconnecting = workspace !== null, followRequest?.abort(), refreshRequest?.controller.abort(), refreshRequest = null, currentDesign.reset(), buildStartFailure = void 0, verdictRead = null, mergeNotice = void 0, proposalArrival = void 0, adoption.resetSession(), agents.resetSession(), render();
+reconnecting = workspace !== null, readError?.workspaceReplaced && (readError = null), followRequest?.abort(), refreshRequest?.controller.abort(), refreshRequest = null, currentDesign.reset(), buildStartFailure = void 0, verdictRead = null, mergeNotice = void 0, proposalArrival = void 0, adoption.resetSession(), agents.resetSession(), render();
 },
 onInitialRefreshSucceeded: brief.recoverDraft
 };

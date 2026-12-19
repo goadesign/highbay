@@ -114,7 +114,7 @@ function openWorkspace(
   let verdictSetAside: SetAsideSelection | undefined;
   let mergeNotice: { summary: string; branch: string; commit: string; designDocPath?: string } | undefined;
   let selected: SelectedChangeContent | null = null;
-  let readError: string | null = null;
+  let readError: { message: string; workspaceReplaced?: boolean } | null = null;
   let subjectError: string | null = null;
   let proposalError: string | null = null;
   let proposalPending = false;
@@ -172,7 +172,7 @@ function openWorkspace(
     refresh,
     render,
     canAct,
-    readError: () => readError,
+    readError: () => readError?.message ?? null,
     announceStatus: (text) => { status.textContent = text; },
     openChannel: () => agents.openChannel(),
     getMergedDesign: () => currentDesign.state.snapshot,
@@ -264,7 +264,7 @@ function openWorkspace(
     if (!overview.ok) {
       if (overview.kind !== "session") {
         reconnecting = true;
-        readError = overview.message;
+        readError = { message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" };
       }
       render();
       return false;
@@ -310,7 +310,7 @@ function openWorkspace(
           // Keep the previous workspace version so the follow loop reloads
           // the card and design together even if no further changes arrive.
           reconnecting = true;
-          readError = read.message;
+          readError = { message: read.message };
           render();
           return false;
         }
@@ -584,7 +584,7 @@ function openWorkspace(
           if (result.kind === "aborted" || result.kind === "session") break;
           refreshRequest?.controller.abort();
           reconnecting = true;
-          readError = result.message;
+          readError = { message: result.message };
           render();
         }
         await browserPause(waitRetryMS, controller.signal);
@@ -612,7 +612,7 @@ function openWorkspace(
         sessionStatus={sessionStatus}
         unsavedLines={[briefState.draft.words, agents.state.channelDraft.words, ...agents.agentDraftWords(), companion.state.designNote?.words ?? "", unsentAnswer, ...documentDrafts.unsent()].filter(Boolean)}
         fileNames={[...briefState.draft.fileNames, ...channelFiles.map((file) => file.name)]}
-        showReconnecting={readError !== null && workspace !== null && sessionStatus === "active"}
+        readError={workspace === null && !readError?.workspaceReplaced ? null : readError}
         otherProject={sessionState.otherProject?.session.project_name}
         openFailed={sessionState.openFailed}
         replacementLinkRejected={sessionState.replacementLinkRejected}
@@ -628,10 +628,9 @@ function openWorkspace(
         onReloadPage={sessionCtrl.reloadPage}
       />,
     );
-
     if (workspace === null || session === null) {
       view.dataset.stage = "loading";
-      viewRoot.render(<p className="workspace-status">{readError ?? "Loading project…"}</p>);
+      viewRoot.render(readError?.workspaceReplaced ? null : <p className="workspace-status">{readError?.message ?? "Loading project…"}</p>);
       return;
     }
 
@@ -980,6 +979,7 @@ function openWorkspace(
     pauseDocumentSaves: documentDrafts.pause,
     onSessionChanged: () => {
       reconnecting = workspace !== null;
+      if (readError?.workspaceReplaced) readError = null;
       followRequest?.abort();
       refreshRequest?.controller.abort();
       refreshRequest = null;

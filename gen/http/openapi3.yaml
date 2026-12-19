@@ -31997,6 +31997,19 @@ paths:
                                 name: forbidden
                                 temporary: false
                                 timeout: false
+                "422":
+                    description: 'workspace_replaced: The project folder no longer matches the folder opened by this running Highbay server. The owner must restore the original folder or reopen the project from the terminal.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: workspace_replaced
+                                temporary: false
+                                timeout: false
     /workspace/story/refresh:
         get:
             tags:

@@ -8941,6 +8941,11 @@ func MakeMergeConflict(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "merge_conflict", false, false, false)
 }
 
+// MakeWorkspaceReplaced builds a goa.ServiceError from an error.
+func MakeWorkspaceReplaced(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "workspace_replaced", false, false, false)
+}
+
 // MakeInvalidCoverage builds a goa.ServiceError from an error.
 func MakeInvalidCoverage(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "invalid_coverage", false, false, false)

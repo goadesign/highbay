@@ -8085,6 +8085,25 @@ type GetWorkspaceForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GetWorkspaceWorkspaceReplacedResponseBody is the type of the "highbay"
+// service "get_workspace" endpoint HTTP response body for the
+// "workspace_replaced" error.
+type GetWorkspaceWorkspaceReplacedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // ListChangesForbiddenResponseBody is the type of the "highbay" service
 // "list_changes" endpoint HTTP response body for the "forbidden" error.
 type ListChangesForbiddenResponseBody struct {
@@ -44532,6 +44551,20 @@ func NewGetServiceImportFileForbiddenResponseBody(res *goa.ServiceError) *GetSer
 // result of the "get_workspace" endpoint of the "highbay" service.
 func NewGetWorkspaceForbiddenResponseBody(res *goa.ServiceError) *GetWorkspaceForbiddenResponseBody {
 	body := &GetWorkspaceForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetWorkspaceWorkspaceReplacedResponseBody builds the HTTP response body
+// from the result of the "get_workspace" endpoint of the "highbay" service.
+func NewGetWorkspaceWorkspaceReplacedResponseBody(res *goa.ServiceError) *GetWorkspaceWorkspaceReplacedResponseBody {
+	body := &GetWorkspaceWorkspaceReplacedResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

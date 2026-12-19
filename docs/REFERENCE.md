@@ -1510,10 +1510,12 @@ left the isolated files. The project branch and saved requests are preserved.
 Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict` (`409`)
 when the repair is merging or already merged.
 
-If Discover stays paused after you discard a repair while replacing the
-initial checkout, let other project work finish. In the project folder,
-run `highbay stop` and then `highbay` to reopen Discover and read the saved
-discard result.
+After replacing the initial checkout and discarding a repair, the owner can
+see in Discover where Highbay left the isolated files. If Discover says the
+project folder changed, let other project work finish, then run `highbay stop`
+followed by `highbay` in the project folder. Reopen Discover to read the saved
+result. If Highbay asks for the original folder on startup, restore it before
+opening the project.
 
 #### `get_test_repair_diff`
 
@@ -1748,7 +1750,8 @@ request on `candidate_commit`. Returns `LegacyCleanup` (`200 OK`), or
 Stops the cleanup worker and removes its verified isolated worktree and branch.
 Like [`discard_test_repair`](#discard_test_repair), it reports where it left
 isolated files after a checkout replacement. The landed migration stays in
-place and the feature waits for a cleanup decision. Returns `LegacyCleanup`
+place and the feature waits for a cleanup decision. After reopening the
+project, the saved result is shown with that decision. Returns `LegacyCleanup`
 (`200 OK`), or `not_found` (`404`) or `conflict` (`409`).
 
 #### `get_legacy_cleanup_diff`
@@ -1939,6 +1942,10 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `has_current_design`, `waiting`, and `unreadable`, plus optional `open_build`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
 `test_repair`, `migration`, and `current_design_source`.
+
+The running server returns `workspace_replaced` (`422`) when it confirms
+the project folder was replaced. Discover shows how the owner can reopen the
+project. It shows its ordinary reconnect state for a lost connection.
 
 - `current_design_source` identifies the checked-out commit, saved diagram
   layout version, and whether the commit passed verification. The browser
