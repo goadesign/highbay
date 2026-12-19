@@ -397,9 +397,9 @@ await until(() => page.$('main[data-view="verdict"]') && page.text("main h1") ==
   "Review result did not open the failed verification result");
 expect(!page.$$("main button").some((btn) => btn.textContent.includes("Approve and merge")),
   "a failed verdict must not expose Approve and merge");
-const evidenceLink = page.$$("main a").find((link) => link.textContent.includes("See verification evidence"));
-expect(evidenceLink !== undefined, "failed verdict lost the See verification evidence link");
-evidenceLink.click();
+const evidenceTab = page.$$(".verdict-tabs a").find((link) => link.textContent.trim() === "Evidence & runs");
+expect(evidenceTab !== undefined, "the failed result lost its evidence tab");
+evidenceTab.click();
 await until(() => page.$('main[data-view="verdict"] .verification-evidence'), "evidence tab did not open");
 page.win.history.pushState(null, "", "/views?change=" + input.change + "&verdict=failed-build&tab=evidence&run=passed-build");
 page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));

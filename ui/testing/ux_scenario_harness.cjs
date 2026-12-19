@@ -2364,9 +2364,49 @@ async function checkStartupReviewPane(buildTab, origin, captureDir) {
   }
 }
 
-// visitFailedResult opens Review result during verification-failed, measures &
-// captures desktop/phone views, then navigates back to Build so the recovery
-// flow continues seamlessly.
+// requireCurrentEvidenceLink keeps one destination for the current run while
+// permitting links to specific runs and flows.
+async function requireCurrentEvidenceLink(tab) {
+  const duplicates = await evaluate(tab, `(() => {
+    const evidence = Array.from(document.querySelectorAll(".verdict-tabs a"))
+      .find(link => link.textContent.trim() === "Evidence & runs");
+    if (!evidence) throw new Error("Evidence & runs is missing from Validate");
+    return Array.from(document.querySelectorAll("main a"))
+      .filter(link => link !== evidence && link.href === evidence.href)
+      .map(link => link.textContent.trim());
+  })()`);
+  if (duplicates.length > 0) {
+    throw new Error(`Validate repeats the current evidence destination: ${duplicates.join(", ")}`);
+  }
+}
+
+// checkFailedEvidenceKeyboard uses the adjacent tabs to open the failed run
+// on a phone viewport and return to its scenario summary.
+async function checkFailedEvidenceKeyboard(tab, viewport, theme) {
+  await setViewportAndTheme(tab, viewport, theme);
+  for (const { from, to, modifiers, ready } of [
+    { from: "Overview", to: "Evidence & runs", modifiers: 0, ready: ".verification-evidence" },
+    { from: "Evidence & runs", to: "Overview", modifiers: 8, ready: ".verification-record" },
+  ]) {
+    await evaluate(tab, `Array.from(document.querySelectorAll(".verdict-tabs a"))
+      .find(link => link.textContent.trim() === ${JSON.stringify(from)}).focus()`);
+    const press = async (key, windowsVirtualKeyCode, modifiers = 0) => {
+      const event = { key, code: key, windowsVirtualKeyCode, modifiers };
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...event }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...event }, tab.sessionId);
+    };
+    await press("Tab", 9, modifiers);
+    const focused = await evaluate(tab, `document.activeElement.matches(".verdict-tabs a") &&
+      document.activeElement.textContent.trim()`);
+    if (focused !== to) throw new Error(`Validate keyboard order from ${from} reached ${focused}, expected ${to}`);
+    await press("Enter", 13);
+    const visible = await until(tab, `document.querySelector(${JSON.stringify(ready)}) !== null &&
+      document.querySelector('.verdict-tabs [aria-current="page"]')?.textContent.trim() === ${JSON.stringify(to)}`);
+    if (visible.timed_out) throw new Error(`Validate did not open ${to} from the keyboard`);
+  }
+}
+
+// visitFailedResult opens and captures a failed result before resuming the repair.
 async function visitFailedResult(tab, origin, captureDir, scenarioName, viewports, themes) {
   const clicked = await evaluate(
     tab,
@@ -2385,6 +2425,7 @@ async function visitFailedResult(tab, origin, captureDir, scenarioName, viewport
   if (loaded.timed_out) {
     throw new Error("verify-repair-recovery: failed verification result page did not load");
   }
+  await requireCurrentEvidenceLink(tab);
   await waitForPaint(tab);
   const { viewportMetrics, captures } = await measureAndCaptureViewports(
     tab,
@@ -2394,6 +2435,20 @@ async function visitFailedResult(tab, origin, captureDir, scenarioName, viewport
     viewports,
     themes
   );
+  const phone = viewports.find(viewport => viewport.mobile);
+  if (phone !== undefined) {
+    for (const theme of themes) {
+      await checkFailedEvidenceKeyboard(tab, phone, theme);
+      if (captureDir) {
+        // Keep a frame of the last failure after scrolling past the Activity shelf.
+        await evaluate(tab, `document.querySelector('ul[aria-label="Agreed flows"] > li:last-child')
+          .scrollIntoView({ block: "center", behavior: "instant" })`);
+        await waitForPaint(tab);
+        await capturePNG(tab, path.join(captureDir, scenarioName, `failed-result-scrolled-${phone.name}-${theme}.png`));
+      }
+    }
+    await setViewportAndTheme(tab, viewports[0], themes[0]);
+  }
 
   // Return to Build before continuing the repair lifecycle.
   const backToBuild = await evaluate(
@@ -2454,6 +2509,7 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
   if (mergeReady.timed_out) {
     throw new Error("verify-repair-recovery: Approve and merge button did not appear on Validate");
   }
+  await requireCurrentEvidenceLink(tab);
   await waitForPaint(tab);
   const { viewportMetrics, captures } = await measureAndCaptureViewports(
     tab,
