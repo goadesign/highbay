@@ -593,6 +593,10 @@ rl.once("line", async (line) => {
 			return
 		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/commit-unfixed" {
+			if err := os.WriteFile(modeFile, []byte("fail\n"), 0o600); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
 			cmd := exec.CommandContext(r.Context(), "git", "-C", repo, "commit", "--allow-empty", "-m", "Advance without fixing tests")
 			if out, err := cmd.CombinedOutput(); err != nil {
 				http.Error(w, string(out), http.StatusInternalServerError)
