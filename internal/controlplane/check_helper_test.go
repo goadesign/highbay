@@ -46,13 +46,14 @@ type (
 		Events []string
 	}
 
-	// publishGate holds a check helper of this test binary inside its first
-	// manifest write, while it holds that directory's lock, until the test
-	// releases it. TestMain's check-run role joins the gate whose directory
-	// checkHelperPublishGateEnv names: it opens dir/release for reading,
+	// helperGate holds a check helper of this test binary at one point of
+	// its operation until the test releases it: inside its first manifest
+	// write, while it holds that directory's lock, or while it reads the Go
+	// settings. TestMain's check-run role joins the gate whose directory the
+	// point's environment variable names: it opens dir/release for reading,
 	// opens dir/in-write for writing, which returns once held's reader is
 	// there, and waits for one byte on dir/release.
-	publishGate struct {
+	helperGate struct {
 		// dir holds the two FIFOs.
 		dir string
 		// held is closed once a helper reports that it is held.
@@ -66,9 +67,17 @@ const (
 	// checkHelperSpansEnv names the file TestMain's check-run role writes
 	// its spans to, when set.
 	checkHelperSpansEnv = "CONTROLPLANE_TEST_HELPER_SPANS"
-	// checkHelperPublishGateEnv names the directory of the publishGate
-	// TestMain's check-run role joins, when set.
+	// checkHelperPublishGateEnv names the directory of the helperGate
+	// TestMain's check-run role joins in its first manifest write, when set.
 	checkHelperPublishGateEnv = "CONTROLPLANE_TEST_PUBLISH_GATE"
+	// checkHelperGoSettingsGateEnv names the directory of the helperGate
+	// TestMain's check-run role joins while it reads the Go settings, when
+	// set. Once released, the read waits for the operation to end and fails
+	// with its cause.
+	checkHelperGoSettingsGateEnv = "CONTROLPLANE_TEST_GO_SETTINGS_GATE"
+	// checkHelperGoUnavailableEnv makes TestMain's check-run role fail to
+	// read the Go settings at once, as a machine without Go does, when set.
+	checkHelperGoUnavailableEnv = "CONTROLPLANE_TEST_GO_UNAVAILABLE"
 )
 
 // TestCheckHelperFinishesTheOperationWhenItsServerIsKilled verifies that the
@@ -210,17 +219,17 @@ func waitForUnlock(t *testing.T, ctx context.Context, dir string) {
 	t.Fatal("the check helper still holds the operation directory")
 }
 
-// newPublishGate creates a publish gate and points the check helpers this
-// test starts at it. Its cleanup releases a held helper and ends the wait
-// for one that never came.
-func newPublishGate(t *testing.T) *publishGate {
+// newHelperGate creates a helper gate and points the check helpers this
+// test starts at it through env. Its cleanup releases a held helper and ends
+// the wait for one that never came.
+func newHelperGate(t *testing.T, env string) *helperGate {
 	t.Helper()
 	dir := realTempDir(t)
 	for _, name := range []string{"in-write", "release"} {
 		require.NoError(t, unix.Mkfifo(filepath.Join(dir, name), 0o600))
 	}
-	t.Setenv(checkHelperPublishGateEnv, dir)
-	g := &publishGate{dir: dir, held: make(chan struct{})}
+	t.Setenv(env, dir)
+	g := &helperGate{dir: dir, held: make(chan struct{})}
 	go func() {
 		// Opening the FIFO for reading returns once a helper opens it to
 		// report that it is held.
@@ -256,9 +265,9 @@ func newPublishGate(t *testing.T) *publishGate {
 	return g
 }
 
-// holdAtPublishGate holds this check helper at the publish gate in dir; see
-// publishGate.
-func holdAtPublishGate(dir string) error {
+// holdAtHelperGate holds this check helper at the helper gate in dir; see
+// helperGate.
+func holdAtHelperGate(dir string) error {
 	release, err := os.OpenFile(filepath.Join(dir, "release"), os.O_RDWR, 0)
 	if err != nil {
 		return err
@@ -293,8 +302,10 @@ func readExportedSpans(t *testing.T, path string) []exportedSpan {
 }
 
 // runTestCheckHelper is TestMain's check-run role: the check helper with the
-// native Go runner, recording spans to checkHelperSpansEnv and joining the
-// publish gate of checkHelperPublishGateEnv when they are set.
+// native Go runner, recording spans to checkHelperSpansEnv, joining the helper
+// gates of checkHelperPublishGateEnv and checkHelperGoSettingsGateEnv, and
+// failing to read the Go settings for checkHelperGoUnavailableEnv, when they
+// are set.
 func runTestCheckHelper() int {
 	var tp trace.TracerProvider = noop.NewTracerProvider()
 	if path := os.Getenv(checkHelperSpansEnv); path != "" {
@@ -305,11 +316,26 @@ func runTestCheckHelper() int {
 		var once sync.Once
 		fsyncDir = func(fd int) error {
 			var err error
-			once.Do(func() { err = holdAtPublishGate(gate) })
+			once.Do(func() { err = holdAtHelperGate(gate) })
 			return errors.Join(err, prior(fd))
 		}
 	}
-	if err := RunCheckHelper(testGoToolchain, tp, os.Stdin, os.Stdout); err != nil {
+	resolveGo := testGoToolchain
+	if os.Getenv(checkHelperGoUnavailableEnv) != "" {
+		resolveGo = func(context.Context) (CheckGo, error) {
+			return CheckGo{}, errors.New("read the local Go settings: go: command not found")
+		}
+	}
+	if gate := os.Getenv(checkHelperGoSettingsGateEnv); gate != "" {
+		resolveGo = func(ctx context.Context) (CheckGo, error) {
+			if err := holdAtHelperGate(gate); err != nil {
+				return CheckGo{}, err
+			}
+			<-ctx.Done()
+			return CheckGo{}, fmt.Errorf("read the local Go settings: %w", context.Cause(ctx))
+		}
+	}
+	if err := RunCheckHelper(resolveGo, tp, os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}

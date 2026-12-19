@@ -454,8 +454,9 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	assert.Equal(t, 1, afterDrop2.Slices[1].openFindingCount())
 	assert.Equal(t, preDrop2.Slices[1].LatestCheckFailure, afterDrop2.Slices[1].LatestCheckFailure)
 	assert.Empty(t, afterDrop2.AssembledCommit)
-	assert.False(t, copyBranchExists(t.Context(), repo, testwriter.BuilderRole.Branch(2)),
-		"dropped build 2 must never publish refs/heads/%s", testwriter.BuilderRole.Branch(2))
+	published, err := copyBranchExists(t.Context(), repo, testwriter.BuilderRole.Branch(2))
+	require.NoError(t, err)
+	assert.False(t, published, "dropped build 2 must never publish refs/heads/%s", testwriter.BuilderRole.Branch(2))
 }
 
 // TestStudioWorkerPlanUsesTheCurrentParallelLimit checks the slot planner

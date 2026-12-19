@@ -177,6 +177,8 @@ var errCheckTimeLimit = errors.New("the check reached its configured time limit"
 // RunCheckHelper runs checks for the project server. It validates its source
 // and operation descriptors, supervises native commands until they finish or
 // the server lease ends, and returns the result on the helper's output stream.
+// Go settings it cannot read make the operation unavailable, unless the
+// operation ended during the read: then the error says why it ended.
 func RunCheckHelper(
 	resolveGo func(context.Context) (CheckGo, error), tp trace.TracerProvider,
 	stdin io.Reader, stdout io.Writer,
@@ -214,7 +216,13 @@ func RunCheckHelper(
 	op.goTool, err = resolveGo(ctx)
 	if err != nil {
 		cleanupErr := errors.Join(op.closeLive(), removeOperationScratch(op.dir))
-		err = genhighbay.MakeUnavailable(errors.Join(err, cleanupErr))
+		if cause := context.Cause(ctx); cause != nil {
+			// The operation ended while the helper read the Go settings, so
+			// the failure is why it ended, not a machine without Go.
+			err = errors.Join(fmt.Errorf("check was canceled while reading the local Go settings: %w", cause), err, cleanupErr)
+		} else {
+			err = genhighbay.MakeUnavailable(errors.Join(err, cleanupErr))
+		}
 	} else {
 		switch spec.Tool {
 		case checkToolProject:

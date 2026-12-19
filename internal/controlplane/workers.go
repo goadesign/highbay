@@ -192,7 +192,10 @@ func (c *ControlPlane) readTestWriterAssignment(
 				owned.file.ChangeID,
 			)), "join test-writer copy")
 		case testwriter.Refused:
-			joined := copyBranchExists(work, repo, testwriter.TestsRole.Branch(owned.file.Number))
+			joined, lookupErr := copyBranchExists(work, repo, testwriter.TestsRole.Branch(owned.file.Number))
+			if lookupErr != nil {
+				return nil, recordBuildError(span, lookupErr, "join test-writer copy")
+			}
 			return nil, recordBuildError(span, copyOffBranchRefusal(
 				testwriter.TestsRole, owned.file.ChangeID, testwriter.TestsRole.Branch(owned.file.Number), joined, facts, "get_test_writer_assignment",
 			), "join test-writer copy")
@@ -390,7 +393,11 @@ func (c *ControlPlane) ReportTestsFinished(
 	}
 	if hasCopy {
 		ownBranch := testwriter.TestsRole.Branch(saved.Number)
-		if !copyBranchExists(work, repo, ownBranch) {
+		exists, err := copyBranchExists(work, repo, ownBranch)
+		if err != nil {
+			return nil, recordBuildError(span, err, "check assignment read")
+		}
+		if !exists {
 			return nil, recordBuildError(span, genhighbay.MakeAssignmentUnread(fmt.Errorf(
 				"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment.",
 				saved.ChangeID,
@@ -515,17 +522,22 @@ func (c *ControlPlane) loadWorkerBuild(
 	}, state, nil
 }
 
-// copyBranchExists reports whether refs/heads/<branch> exists in repo.
-func copyBranchExists(ctx context.Context, repo, branch string) bool {
+// copyBranchExists reports whether refs/heads/<branch> exists in repo. Only
+// Git's answer that the branch is absent reports false with no error; a lookup
+// that fails, including one whose ctx ended, returns its error, so callers
+// never refuse a worker over a branch they could not look up.
+func copyBranchExists(ctx context.Context, repo, branch string) (bool, error) {
 	_, err := runGitRead(ctx, repo, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
 	if err == nil {
-		return true
+		return true, nil
 	}
+	// show-ref --verify exits 1 for a missing ref and 128 when it cannot read
+	// the repository.
 	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		return false
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return false, nil
 	}
-	return false
+	return false, fmt.Errorf("look up branch %s: %w", branch, err)
 }
 
 // copyOffBranchRefusal builds the structured CopyOffBranch error and its

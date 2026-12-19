@@ -812,7 +812,11 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 	}
 	sliceBranch := testwriter.SliceBranch(saved.Number, sl.ServiceKey)
 	if hasCopy {
-		if !copyBranchExists(work, repo, sliceBranch) {
+		exists, err := copyBranchExists(work, repo, sliceBranch)
+		if err != nil {
+			return builderReadyCopy{}, err
+		}
+		if !exists {
 			return builderReadyCopy{}, genhighbay.MakeAssignmentUnread(fmt.Errorf(
 				"Slice %s on change %s started after your last read. Call get_builder_assignment without arguments.",
 				sl.ServiceKey, saved.ChangeID,
