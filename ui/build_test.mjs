@@ -4066,6 +4066,26 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.doesNotMatch(releasedHtml, /Migration and cleanup settled|Migration and legacy cleanup settled|Migrate to Golden Path first/);
   assert.match(releasedHtml, />Start designing</);
 
+  const completedMigration = {
+    ...cleanupMigration, state: "ready", feature_commit: cleanupCommitB,
+    cleanup: { ...readyCleanup, state: "merged" },
+  };
+  const completedBrief = {
+    ...briefStageProps.brief,
+    delivery: { ...briefStageProps.brief.delivery, commit: startCommit,
+      service: { type: "existing", value: { package_dir: "." } } },
+  };
+  const completedHtml = renderToStaticMarkup(WorkspaceBriefStage({
+    ...briefStageProps, brief: completedBrief, migration: completedMigration, workspaceAdoption: undefined,
+  }));
+  assert.match(completedHtml, /<h1>Migration complete<\/h1>/);
+  assert.match(completedHtml, /Adopting .*the module root/);
+  assert.equal(completedHtml.match(/>Start designing</g)?.length, 1);
+  assert.match(completedHtml, /href="\/views\?change=chg-migrate"[^>]*>Open migration/);
+  assert.match(completedHtml, /Branch <code>main<\/code>[\s\S]*Ready at <code>ddddddd<\/code>/);
+  assert.match(completedHtml, /Commit <code>aaaaaaa<\/code>/);
+  assert.doesNotMatch(completedHtml, /Your request is saved|Migrate to Golden Path first|Start designing your saved/);
+
   // Baseline-failed migration copy aligns across Designing row and migration card.
   const waitingMigration = {
     feature_change_id: "chg-feature",

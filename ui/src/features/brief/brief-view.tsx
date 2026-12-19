@@ -97,6 +97,7 @@ export function BriefView({
   const delivery = brief.delivery;
   const heldByMigration = migration !== undefined && migration.feature_change_id === brief.change_id;
   const postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== undefined;
+  const landedMigrationReady = postMigrationReady && migration.migration_commit !== undefined;
   const migrationRestart = heldByMigration && migration.state === "restart";
   const migrationCheckoutChanged = heldByMigration &&
     (migration.state === "checkout_changed" || migration.state === "original_folder_required");
@@ -178,7 +179,7 @@ export function BriefView({
   const commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === undefined &&
     (showSavedStatus || (canStartSaved && !read));
   const requestStatus = blockedByTests || settledRepair !== undefined
-    ? null : architectWork ?? (commitMoveAcknowledgesSave ? null : showSavedStatus ? (
+    ? null : architectWork ?? (commitMoveAcknowledgesSave || (landedMigrationReady && canStartSaved) ? null : showSavedStatus ? (
     <p className="stage-subtitle">Your request is saved.</p>
   ) : heldByMigration ? null :
     <p className="stage-subtitle">{read ? "The Architect read this request."
@@ -264,12 +265,13 @@ export function BriefView({
               <p>
                 Baseline tests now pass on commit <code>{currentCommitShort}</code>. Your original words and files stay saved while Highbay migrates the existing behavior first.
               </p>
-            ) : postMigrationReady ? (
+            ) : landedMigrationReady ? (
               <p>
-                {migration.migration_commit === undefined
-                  ? <>Tests passed on commit <code>{currentCommitShort}</code> with no service boundary exceptions left. Start designing your saved request now.</>
-                  : <>Migration and cleanup settled on commit <code>{currentCommitShort}</code>. Start designing your saved request now.</>}
+                Branch <code>{migration.target_branch}</code>
+                {currentCommit === delivery?.commit ? null : <> · Ready at <code>{currentCommitShort}</code></>}
               </p>
+            ) : postMigrationReady ? (
+              <p>Tests passed on commit <code>{currentCommitShort}</code> with no service boundary exceptions left. Start designing your saved request now.</p>
             ) : null}
             {savedStrategySelector}
             {savedServiceSelector}
@@ -292,6 +294,11 @@ export function BriefView({
                 </Button>
               )
             )}
+            {landedMigrationReady && migration.migration_change_id !== undefined && onNavigate !== undefined ? (
+              <WorkspaceLink variant="quiet" address={{ kind: "change", id: migration.migration_change_id }} onNavigate={onNavigate}>
+                Open migration
+              </WorkspaceLink>
+            ) : null}
             {startSavedMessage !== null ? <p className="workspace-error" role="alert">{startSavedMessage}</p> : null}
           </div>
         ) : null}
@@ -419,7 +426,7 @@ export function OriginalBrief({ brief, stale, repairView = false, showHeading = 
           {delivery.strategy === "migrate_first" ? <span>Separate migration first</span> : null}
           {kept === undefined ? null : <span>{kept} boundary {kept === 1 ? "exception" : "exceptions"} kept at start</span>}
           {delivery.service?.type === "existing" ? (
-            <span>Adopting <code>{delivery.service.value.package_dir}</code></span>
+            <span>Adopting {delivery.service.value.package_dir === "." ? "the module root" : <code>{delivery.service.value.package_dir}</code>}</span>
           ) : delivery.service?.type === "new_service" ? (
             <span>Adding a new service</span>
           ) : null}

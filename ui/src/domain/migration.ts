@@ -335,7 +335,7 @@ export function migrationHeadingForBrief(
   if (action === "start" && migration.state === "ready") {
     return migration.migration_commit === undefined
       ? "No migration needed — ready to start your request"
-      : "Migration finished — ready to start your request";
+      : "Migration complete";
   }
   if (action === "start" && migration.state === "restart") {
     return "Restart migration on the passing commit";
