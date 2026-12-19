@@ -1513,7 +1513,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.match(afterMergedRepair, /View test output[\s\S]*aria-label="Earlier repair"[\s\S]*Fix merged on branch/);
   assert.match(afterMergedRepair, /aria-label="Earlier repair"[\s\S]*Original tests against the fix/);
-  assert.match(afterMergedRepair, /Posts your correction to Project channel for the Architect\.[\s\S]*Show who requested it\./);
+  assert.match(afterMergedRepair, /Posts to Project channel\.[\s\S]*Show who requested it\./);
   assert.doesNotMatch(afterMergedRepair, /A revised proposal comes back for review/);
   const fixingCurrent = renderToStaticMarkup(React.createElement(BriefView, {
     ...olderRequest,
