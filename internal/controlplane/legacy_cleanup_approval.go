@@ -260,7 +260,7 @@ func (c *ControlPlane) applyLegacyCleanup(
 	if err != nil {
 		return err
 	}
-	if err := cleanup.checkout(c.cards.dir, migration).remove(ctx, string(commit), false); err != nil {
+	if err := cleanup.checkout(c.cards.dir, migration).removeMerged(ctx, string(commit)); err != nil {
 		otel.Handle(err)
 	}
 	return nil
@@ -340,16 +340,14 @@ func (c *ControlPlane) admitLegacyCleanupDiscard(id genhighbay.LegacyCleanupID) 
 func (c *ControlPlane) finishLegacyCleanupDiscard(ctx context.Context, feature *briefRecord) error {
 	migration := *feature.Delivery.Migration
 	cleanup := migration.Cleanup
-	if err := c.requireBoundAdoptionWorkspace(migration.Target); err != nil {
-		return err
-	}
 	if err := c.team.Service.StopLegacyCleanupWorker(ctx, cleanup.workerHandle()); err != nil {
 		return err
 	}
-	if err := cleanup.checkout(c.cards.dir, migration).remove(ctx, "", true); err != nil {
+	message, err := c.discardRepositoryCheckout(ctx, cleanup.checkout(c.cards.dir, migration), migration.Target)
+	if err != nil {
 		return err
 	}
-	cleanup.State = "discarded"
+	cleanup.State, cleanup.Message = "discarded", message
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.cards.replaceBriefManifest(*feature)

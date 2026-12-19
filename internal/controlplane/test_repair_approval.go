@@ -354,7 +354,7 @@ func (c *ControlPlane) applyTestRepair(
 	if err != nil {
 		return testRepairRecord{}, err
 	}
-	if err := repair.checkout(c.cards.dir).remove(ctx, string(commit), false); err != nil {
+	if err := repair.checkout(c.cards.dir).removeMerged(ctx, string(commit)); err != nil {
 		otel.Handle(err)
 	}
 	return repair, nil
@@ -487,7 +487,7 @@ func (c *ControlPlane) requireRepairCheckout(
 		return genhighbay.MakeConflict(err)
 	}
 	if ref != repair.TargetRef {
-		return genhighbay.MakeConflict(errors.New("check out the branch where this repair started before approving"))
+		return genhighbay.MakeConflict(errors.New("check out the branch where this repair started before continuing"))
 	}
 	return nil
 }
@@ -530,16 +530,14 @@ func (c *ControlPlane) admitRepairDiscard(id genhighbay.TestRepairID) (testRepai
 
 // finishRepairDiscard completes the recorded discard after its check exits.
 func (c *ControlPlane) finishRepairDiscard(ctx context.Context, repair testRepairRecord) (testRepairRecord, error) {
-	if err := c.requireBoundAdoptionWorkspace(repair.Target); err != nil {
-		return testRepairRecord{}, err
-	}
 	if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
 		return testRepairRecord{}, err
 	}
-	if err := repair.checkout(c.cards.dir).remove(ctx, "", true); err != nil {
+	message, err := c.discardRepositoryCheckout(ctx, repair.checkout(c.cards.dir), repair.Target)
+	if err != nil {
 		return testRepairRecord{}, err
 	}
-	repair.State = "discarded"
+	repair.State, repair.Message = "discarded", message
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := c.cards.saveTestRepair(repair); err != nil {

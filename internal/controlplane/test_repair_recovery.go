@@ -36,7 +36,7 @@ func (c *ControlPlane) resumeTestRepair() {
 	}
 	switch repair.State {
 	case "working", "preparing":
-		if err := c.requireBoundAdoptionWorkspace(repair.Target); err != nil {
+		if err := c.requireRepositoryWorkWorkspace(repair.Target, "repair"); err != nil {
 			repair.State, repair.Message = "setup_failed", err.Error()
 			if err := c.cards.saveTestRepair(repair); err != nil {
 				otel.Handle(err)

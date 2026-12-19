@@ -224,7 +224,9 @@ func (c *ControlPlane) repositoryBriefAdoption(
 	if err := c.requireCurrentAdoption(ctx, target); err != nil {
 		return nil, err
 	}
-	delivery.DesignTarget = &target
+	if target.Class.IsGoa() {
+		delivery.DesignTarget = &target
+	}
 	return adoption, nil
 }
 

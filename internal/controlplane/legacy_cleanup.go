@@ -94,7 +94,7 @@ func (c *ControlPlane) CheckLegacyCleanup(ctx context.Context) (*genhighbay.Lega
 		(state != "working" && state != "interrupted" && state != "ready_for_approval") {
 		return nil, genhighbay.MakeConflict(errors.New("the cleanup cannot start a check now"))
 	}
-	if err := c.requireBoundAdoptionWorkspace(migration.Target); err != nil {
+	if err := c.requireRepositoryWorkWorkspace(migration.Target, "cleanup"); err != nil {
 		return nil, err
 	}
 	commit, retired, err := c.checkedLegacyCleanup(ctx, *migration, *cleanup)

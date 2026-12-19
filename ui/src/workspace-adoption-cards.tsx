@@ -17,7 +17,9 @@ import type { Transport } from "./transport";
 import {
   describeRoleAttention, roleAttentionKind, type RoleAttentionMap,
 } from "./domain/roles";
-import { baselineRepairUnderway, canStartTestRepair, isActiveTestRepair, originalProofDiverged } from "./domain/test-repair";
+import {
+  baselineRepairUnderway, canStartTestRepair, discardedRepairNotice, isActiveTestRepair, originalProofDiverged,
+} from "./domain/test-repair";
 import type {
   RepositoryMigration, SubmittedBrief, TeamRoleState,
   TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceChange,
@@ -102,6 +104,7 @@ export function WorkspaceAdoptionCards({
   onRefresh,
 }: WorkspaceAdoptionCardsProps): React.ReactElement | null {
   const activeRepair = isActiveTestRepair(testRepair) ? testRepair : undefined;
+  const discardedNotice = discardedRepairNotice(testRepair);
   const underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== undefined;
   const migrationCheckAction = migration === undefined ? undefined : serviceCheckStep(workspaceAdoption, migration);
   const showAdoptionPanel = !underway && workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption) &&
@@ -114,7 +117,7 @@ export function WorkspaceAdoptionCards({
   const showMigrationPanel = migration !== undefined &&
     !(options?.inFeatureBrief && (migration.state === "restart" || migrationCheck !== undefined ||
       migrationReviewInBrief || (migration.state === "ready" && migration.migration_commit === undefined)));
-  if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel) return null;
+  if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel && discardedNotice === undefined) return null;
   const repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal);
   const evidence = adoption.state.evidence;
   const selectedFindingFile = evidence?.kind === "repository_file" ? evidence.read.selected : undefined;
@@ -153,6 +156,7 @@ export function WorkspaceAdoptionCards({
     : undefined;
   return (
     <>
+      {discardedNotice === undefined ? null : <p className="stage-subtitle">{discardedNotice}</p>}
       {activeRepair === undefined ? null : (
         <TestRepairPanel
           repair={activeRepair}

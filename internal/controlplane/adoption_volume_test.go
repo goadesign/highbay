@@ -127,10 +127,41 @@ func TestRepairRecoveryCanBeDiscarded(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, genhighbay.TestRepairState("setup_failed"), stopped.State)
+	assert.Contains(t, stopped.Message, "Discard the isolated repair in Discover")
 	assert.NoDirExists(t, stopped.worktree(cp.cards.dir))
+	user := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
+	// The replacement repository can contain a ref with the same name. With no
+	// linked worktree to establish ownership, Discard must leave that ref alone.
+	branch := unproven.checkout(cp.cards.dir).Branch
+	adoptionTestGit(t, repo, "branch", "--", branch, string(target.Commit))
+	discarded, err := cp.DiscardTestRepair(user, &genhighbay.DiscardTestRepairPayload{RepairID: unproven.ID})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.TestRepairState("discarded"), discarded.State)
+	require.NotNil(t, discarded.Message)
+	assert.Contains(t, *discarded.Message, branch)
+	assert.Equal(t, string(target.Commit), adoptionTestGit(t, repo, "rev-parse", "refs/heads/"+branch))
+
+	// The actual private worktree and its registered branch still establish
+	// ownership even if the workspace's old device number cannot be verified.
+	linked := unproven
+	linked.ID = genhighbay.TestRepairID(newOperationID())
+	linked.State = "discarding"
+	checkout := linked.checkout(cp.cards.dir)
+	require.NoError(t, checkout.create(t.Context(), string(target.Commit)))
+	require.NoError(t, cp.cards.saveTestRepair(linked))
+	cp.resumeTestRepair()
+	cp.work.wait(checkWork)
+	settled, found, err := cp.cards.loadTestRepair()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, genhighbay.TestRepairState("discarded"), settled.State)
+	assert.Empty(t, settled.Message)
+	assert.NoDirExists(t, checkout.Directory)
+	assert.Empty(t, adoptionTestGit(t, repo, "branch", "--list", checkout.Branch))
 
 	// Block the accepted worker at preparation until Discard cancels it.
 	// Discard holds workspaceMu while it waits for the worker to finish.
+	repair.ID = genhighbay.TestRepairID(newOperationID())
 	require.NoError(t, cp.cards.saveTestRepair(repair))
 	entered := make(chan struct{})
 	cp.mu.Lock()
@@ -145,8 +176,7 @@ func TestRepairRecoveryCanBeDiscarded(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the repair worker did not reach preparation")
 	}
-	user := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
-	discarded, err := cp.DiscardTestRepair(user, &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID})
+	discarded, err = cp.DiscardTestRepair(user, &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestRepairState("discarded"), discarded.State)
 	assert.NoDirExists(t, repair.worktree(cp.cards.dir))

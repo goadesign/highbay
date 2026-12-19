@@ -30,7 +30,7 @@ func (c *ControlPlane) resumeLegacyCleanup() {
 		if c.repositoryWork != nil {
 			return
 		}
-		if err := c.requireBoundAdoptionWorkspace(feature.Delivery.Migration.Target); err != nil {
+		if err := c.requireRepositoryWorkWorkspace(feature.Delivery.Migration.Target, "cleanup"); err != nil {
 			cleanup.State, cleanup.Message = "setup_failed", err.Error()
 			if err := c.cards.replaceBriefManifest(feature); err != nil {
 				otel.Handle(err)

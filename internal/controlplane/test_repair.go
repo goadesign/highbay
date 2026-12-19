@@ -107,7 +107,7 @@ func (c *ControlPlane) CheckTestRepair(ctx context.Context) (*genhighbay.TestRep
 		(repair.State != "working" && repair.State != "ready_for_approval" && repair.State != "interrupted") {
 		return nil, genhighbay.MakeConflict(errors.New("the repair cannot start a check now"))
 	}
-	if err := c.requireBoundAdoptionWorkspace(repair.Target); err != nil {
+	if err := c.requireRepositoryWorkWorkspace(repair.Target, "repair"); err != nil {
 		return nil, err
 	}
 	commit, changes, err := c.checkedRepairCandidate(ctx, repair)

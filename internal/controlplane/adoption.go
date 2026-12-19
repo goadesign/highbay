@@ -176,12 +176,14 @@ func (c *ControlPlane) openBoundAdoptionRoot(target adoptionTarget) (*os.Root, e
 	return root, err
 }
 
-// requireBoundAdoptionWorkspace checks the module's physical location before
-// starting work on a saved Git tree. The checkout may have advanced.
-func (c *ControlPlane) requireBoundAdoptionWorkspace(target adoptionTarget) error {
+// requireRepositoryWorkWorkspace checks the physical module before checking
+// or resuming an isolated repair or cleanup. The checkout may have advanced.
+func (c *ControlPlane) requireRepositoryWorkWorkspace(target adoptionTarget, work string) error {
 	root, err := c.openBoundAdoptionRoot(target)
 	if err != nil {
-		return err
+		return genhighbay.MakeUnprocessable(fmt.Errorf(
+			"the selected workspace changed since this %s started. Discard the isolated %s in Discover", work, work,
+		))
 	}
 	return root.Close()
 }

@@ -539,7 +539,8 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   function discardTestRepair(repairID: string) {
     return runAction("repair", "discard", () => host.request("discard_test_repair", { repair_id: repairID }), (repair) => {
       clearCandidateReview("repair", repairID);
-      return repair.reason.type === "failed_baseline" ? "Baseline test repair discarded." : "Update discarded.";
+      const status = repair.reason.type === "failed_baseline" ? "Baseline test repair discarded." : "Update discarded.";
+      return repair.message === undefined ? status : `${status} ${repair.message}`;
     });
   }
 
@@ -568,9 +569,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   }
 
   function discardLegacyCleanup(cleanupID: string) {
-    return runAction("cleanup", "discard", () => host.request("discard_legacy_cleanup", { cleanup_id: cleanupID }), () => {
+    return runAction("cleanup", "discard", () => host.request("discard_legacy_cleanup", { cleanup_id: cleanupID }), (cleanup) => {
       clearCandidateReview("cleanup", cleanupID);
-      return "Legacy cleanup discarded.";
+      const status = "Legacy cleanup discarded.";
+      return cleanup.message === undefined ? status : `${status} ${cleanup.message}`;
     });
   }
 
