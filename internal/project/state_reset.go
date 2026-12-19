@@ -47,6 +47,17 @@ type (
 		// remove runs.
 		main string
 	}
+
+	// checkoutRefusal is why removing the checkout dir would lose work, and
+	// what the person can do before running the reset again.
+	checkoutRefusal struct {
+		// dir is the checkout's top folder.
+		dir string
+		// reason states what removing the checkout would lose.
+		reason string
+		// recovery is the step that makes the checkout safe to remove.
+		recovery string
+	}
 )
 
 var (
@@ -74,9 +85,11 @@ func (s *State) InspectReset(ctx context.Context) (ResetScope, error) {
 // without removing anything while a verification run, a check helper or a
 // started service may still be running, when a checkout now holds work that
 // removing it would lose, and when the scope differs from confirmed. It then
-// removes each checkout with git worktree remove, moves the state out of
-// project discovery and removes it. When that removal is interrupted, the
-// next highbay down finishes it.
+// checks each checkout again and removes it with git worktree remove. When a
+// later checkout now holds work, Reset keeps it and the rest of the saved
+// state and names the checkouts it already removed. Last it moves the state
+// out of project discovery and removes it. When that removal is interrupted,
+// the next highbay down finishes it.
 func (s *State) Reset(ctx context.Context, lock *Lock, confirmed ResetScope) (err error) {
 	opened, err := os.OpenRoot(filepath.Dir(s.Dir))
 	if err != nil {
@@ -95,9 +108,18 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed ResetScope) (er
 			current.Attachments != confirmed.Attachments || !slices.Equal(current.Settings, confirmed.Settings) {
 			return ErrResetScopeChanged
 		}
-		for _, checkout := range checkouts {
-			if err := removeStateCheckout(ctx, checkout); err != nil {
-				return err
+		// A person can save a file in a later checkout while Git removes an
+		// earlier one, and git worktree remove deletes ignored files and
+		// commits no ref keeps without asking, so each checkout is checked
+		// again just before Git removes it. A file saved while Git removes
+		// that same checkout is not covered.
+		for i, checkout := range checkouts {
+			_, err := inspectStateCheckout(ctx, checkout.path)
+			if err == nil {
+				err = removeStateCheckout(ctx, checkout)
+			}
+			if err != nil {
+				return stoppedAfterCheckouts(checkouts[:i], checkout, err)
 			}
 		}
 		// The removal keeps this marker until every other entry is gone, so
@@ -218,7 +240,7 @@ func (s *State) stateCheckouts(ctx context.Context) ([]stateCheckout, error) {
 // the person can do before running the reset again.
 func inspectStateCheckout(ctx context.Context, dir string) (stateCheckout, error) {
 	refuse := func(reason, recovery string) (stateCheckout, error) {
-		return stateCheckout{}, fmt.Errorf("the checkout %s %s; nothing was removed. %s, then run highbay reset again", dir, reason, recovery)
+		return stateCheckout{}, &checkoutRefusal{dir: dir, reason: reason, recovery: recovery}
 	}
 	unknown := func() (stateCheckout, error) {
 		return refuse("is not a Git working tree Highbay can check", "Move anything you need out of it and delete the folder")
@@ -294,8 +316,8 @@ func readStateGit(ctx context.Context, dir string, args ...string) (string, erro
 }
 
 // removeStateCheckout removes one checkout through its repository. Without
-// --force, Git itself refuses a working tree that gained changes since the
-// check.
+// --force, Git itself refuses a working tree that gained uncommitted or
+// untracked files since the check, but it deletes ignored files.
 func removeStateCheckout(ctx context.Context, checkout stateCheckout) error {
 	cmd := exec.CommandContext(ctx, "git", "-C", checkout.main, "-c", "core.hooksPath=/dev/null",
 		"worktree", "remove", "--", checkout.path)
@@ -304,4 +326,40 @@ func removeStateCheckout(ctx context.Context, checkout stateCheckout) error {
 		return fmt.Errorf("remove the Git working tree %s: %w: %s", checkout.path, err, bytes.TrimSpace(out))
 	}
 	return nil
+}
+
+// stoppedAfterCheckouts reports err, which stopped Reset at the checkout at
+// after it removed the checkouts in removed. A refusal came before Git ran,
+// so it kept that checkout; after a Git failure, Git may have removed part of
+// it. Either way the project's record and the rest of its saved state stay
+// for a retry to review.
+func stoppedAfterCheckouts(removed []stateCheckout, at stateCheckout, err error) error {
+	var refusal *checkoutRefusal
+	isRefusal := errors.As(err, &refusal)
+	if isRefusal && len(removed) == 0 {
+		return err
+	}
+	paths := make([]string, 0, len(removed))
+	for _, checkout := range removed {
+		paths = append(paths, checkout.path)
+	}
+	done := "reset removed the checkouts " + strings.Join(paths, ", ")
+	if len(paths) == 1 {
+		done = "reset removed the checkout " + paths[0]
+	}
+	if isRefusal {
+		return fmt.Errorf("the checkout %s %s; %s before it and kept this one, the project's record and the rest of "+
+			"its saved state. %s, then run highbay reset again", refusal.dir, refusal.reason, done, refusal.recovery)
+	}
+	stopped := "reset stopped at the checkout " + at.path
+	if len(paths) > 0 {
+		stopped = done + ", then stopped at the checkout " + at.path
+	}
+	return fmt.Errorf("%s: %w. Git may have removed part of that checkout; the project's record and the rest of its "+
+		"saved state are kept. Run highbay reset again to review what is left", stopped, err)
+}
+
+// Error states the refusal for a reset that has removed nothing yet.
+func (r *checkoutRefusal) Error() string {
+	return fmt.Sprintf("the checkout %s %s; nothing was removed. %s, then run highbay reset again", r.dir, r.reason, r.recovery)
 }

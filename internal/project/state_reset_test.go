@@ -3,6 +3,7 @@
 package project
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -206,6 +207,89 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 			assert.Contains(t, resetTestGit(t, workspace, "worktree", "list"), checkout)
 			if tc.kept != "" {
 				assert.FileExists(t, filepath.Join(checkout, tc.kept))
+			}
+		})
+	}
+}
+
+// TestResetStopsAtACheckoutThatChangesDuringRemoval runs Git behind a
+// wrapper that acts while Reset removes the first of two checkouts: it saves
+// an ignored file in the second, or fails a removal. Reset stops there,
+// keeps the project's record, and names what it already removed.
+func TestResetStopsAtACheckoutThatChangesDuringRemoval(t *testing.T) {
+	cases := []struct {
+		name string
+		// saveAfterFirst saves .env in the second checkout once Git has
+		// removed the first, and fail makes Git fail on the checkout at
+		// that index.
+		saveAfterFirst bool
+		fail           int
+		refusal        string
+		// removed is how many checkouts Reset removed before it stopped.
+		removed int
+	}{
+		{name: "an ignored file saved in a later checkout", saveAfterFirst: true, fail: -1, removed: 1,
+			refusal: "the checkout {second} has files Git ignores, such as .env, that removing it would delete; " +
+				"reset removed the checkout {first} before it and kept this one, the project's record and the rest of " +
+				"its saved state. Move any you need out of the checkout and delete the others, then run highbay reset again"},
+		{name: "Git failing on a later checkout", fail: 1, removed: 1,
+			refusal: "reset removed the checkout {first}, then stopped at the checkout {second}: remove the Git working tree " +
+				"{second}: exit status 1: fatal: test failure. Git may have removed part of that checkout; the project's " +
+				"record and the rest of its saved state are kept. Run highbay reset again to review what is left"},
+		{name: "Git failing on the first checkout", fail: 0,
+			refusal: "reset stopped at the checkout {first}: remove the Git working tree {first}: exit status 1: " +
+				"fatal: test failure. Git may have removed part of that checkout; the project's record and the rest of " +
+				"its saved state are kept. Run highbay reset again to review what is left"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := physicalTempDir(t)
+			require.NoError(t, os.Chmod(root, 0o700))
+			workspace := resetTestRepository(t, filepath.Join(physicalTempDir(t), "workspace"))
+			require.NoError(t, os.WriteFile(filepath.Join(workspace, ".git", "info", "exclude"), []byte(".env\n"), 0o600))
+			state := initializedState(t, root, workspace)
+			require.NoError(t, os.MkdirAll(state.CardsDir(), 0o700))
+			for _, name := range []string{".highbay-cleanup-" + strings.Repeat("b", 32), ".highbay-test-repair-" + strings.Repeat("a", 32)} {
+				resetTestGit(t, workspace, "worktree", "add", "--quiet", "--detach", filepath.Join(state.CardsDir(), name), "HEAD")
+			}
+			scope, err := state.InspectReset(t.Context())
+			require.NoError(t, err)
+			require.Len(t, scope.Checkouts, 2)
+			first, second := scope.Checkouts[0], scope.Checkouts[1]
+
+			gitPath, err := exec.LookPath("git")
+			require.NoError(t, err)
+			script := "#!/bin/sh\n"
+			if tc.fail >= 0 {
+				script += fmt.Sprintf("case \"$*\" in *\"worktree remove -- %s\") echo 'fatal: test failure' >&2; exit 1;; esac\n",
+					scope.Checkouts[tc.fail])
+			}
+			script += fmt.Sprintf("%q \"$@\"\ncode=$?\n", gitPath)
+			if tc.saveAfterFirst {
+				script += fmt.Sprintf("case \"$*\" in *\"worktree remove -- %s\") printf late > %q;; esac\n",
+					first, filepath.Join(second, ".env"))
+			}
+			bin := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(script+"exit $code\n"), 0o700))
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+			lock, err := state.Reopen(t.Context(), state.Record.ID)
+			require.NoError(t, err)
+			err = state.Reset(t.Context(), lock, scope)
+			require.NoError(t, lock.Close())
+			require.EqualError(t, err, strings.NewReplacer("{first}", first, "{second}", second).Replace(tc.refusal))
+
+			assert.FileExists(t, filepath.Join(state.Dir, "project.json"), "the project's record stays for a retry")
+			listed := resetTestGit(t, workspace, "worktree", "list")
+			for i, checkout := range scope.Checkouts {
+				if i < tc.removed {
+					assert.NotContains(t, listed, checkout)
+				} else {
+					assert.Contains(t, listed, checkout)
+				}
+			}
+			if tc.saveAfterFirst {
+				assert.FileExists(t, filepath.Join(second, ".env"))
 			}
 		})
 	}
