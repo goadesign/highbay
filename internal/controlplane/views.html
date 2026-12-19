@@ -117041,7 +117041,7 @@ let setupHeading = change.delivery === void 0 ? void 0 : repositorySetupHeading(
 if (change.state === "reading" && setupHeading === void 0) return "Being drafted";
 if (change.delivery === void 0) return "Starting the Architect";
 if (change.action === "retry") return "Needs retry";
-if (change.state === "reading" || change.delivery.state === "queued")
+if (setupHeading !== void 0 || change.delivery.state === "queued")
 return repairRowLabel(testRepair) ?? setupHeading ?? "Waiting for baseline";
 switch (change.delivery.state) {
 case "sending":

@@ -456,7 +456,7 @@ export function deliveryRowLabel(
   if (change.state === "reading" && setupHeading === undefined) return "Being drafted";
   if (change.delivery === undefined) return "Starting the Architect";
   if (change.action === "retry") return "Needs retry";
-  if (change.state === "reading" || change.delivery.state === "queued") {
+  if (setupHeading !== undefined || change.delivery.state === "queued") {
     return repairRowLabel(testRepair) ?? setupHeading ?? "Waiting for baseline";
   }
   switch (change.delivery.state) {

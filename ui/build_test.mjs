@@ -1247,6 +1247,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     "Choose service",
   );
   const savedReader = { state: "reading", action: "none", delivery: { commit: commitA, state: "sent" } };
+  const unreadRequest = { ...savedReader, state: "brief_saved" };
   const queuedRequest = { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "queued" } };
   const failedCurrent = {
     ...staleBaseline,
@@ -1265,6 +1266,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   ];
   for (const [setup, heading] of blockedSetup) {
     assert.equal(deliveryRowLabel(savedReader, setup), heading, `a read request waits for ${setup.next_action}`);
+    assert.equal(deliveryRowLabel(unreadRequest, setup), heading, `a sent, unread request waits for ${setup.next_action}`);
     assert.equal(deliveryRowLabel(queuedRequest, setup), heading, `a queued request waits for ${setup.next_action}`);
   }
   assert.equal(deliveryRowLabel({ state: "reading", action: "none" }, failedCurrent), "Being drafted");
@@ -1277,13 +1279,18 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     worker_action: "none",
   };
   assert.equal(deliveryRowLabel(savedReader, failedCurrent, workingRepair), "Fixing baseline tests");
+  assert.equal(deliveryRowLabel(unreadRequest, failedCurrent, workingRepair), "Fixing baseline tests");
   assert.equal(deliveryRowLabel(queuedRequest, failedCurrent, workingRepair), "Fixing baseline tests");
   assert.equal(
+    deliveryRowLabel(unreadRequest, { ...ambiguousGo, next_action: "send_request" }),
+    "Sent to Architect",
+  );
+  assert.equal(
     deliveryRowLabel(
-      { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "sent" } },
+      { ...unreadRequest, delivery: { ...unreadRequest.delivery, state: "sending" } },
       { ...ambiguousGo, next_action: "send_request" },
     ),
-    "Sent to Architect",
+    "Sending to Architect",
   );
   assert.equal(
     deliveryRowLabel(
@@ -9621,6 +9628,45 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   }));
   assert.equal(unknownRepairHtml.includes("Open Test repair terminal"), false,
     "unavailable test repair status must not show an Open Test repair terminal blocker");
+
+  const startingCheck = { ...baseRepair.reason.value, commit: "a".repeat(40) };
+  const reviewableRepair = {
+    ...baseRepair,
+    base_commit: startingCheck.commit,
+    state: "ready_for_approval",
+    diff_available: true,
+    approval: { type: "available", value: {} },
+    reason: { type: "failed_baseline", value: startingCheck },
+    candidate: {
+      commit: "b".repeat(40),
+      candidate_check: { op_id: "c".repeat(32), state: "passed", build_failed_packages: [], failed_packages: [] },
+      changed_files: [{ path: "orders.go", change: "modified", category: "production" }],
+    },
+  };
+  const startingOutputButtons = (baseline) => {
+    const html = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
+      workspaceAdoption: {
+        repository: {
+          class: "go", source: "committed_tree", commit: baseline.commit, module_path: baseline.module_path,
+          dirty: false, findings: [], main_packages: [],
+        },
+        baseline,
+        next_action: "fix_tests",
+      },
+      testRepair: reviewableRepair,
+      roles: [], roleAttention: new Map(), disabled: false, primaryBaselineAction: false,
+      adoption: {
+        ...adoptionStub,
+        state: { ...adoptionStub.state, baseline: { pending: null, error: null } },
+        isOutputOpen: () => false,
+      },
+    }));
+    return Array.from(html.matchAll(/>(View (?:starting )?test output)<\/button>/g), ([, label]) => label);
+  };
+  assert.deepEqual(startingOutputButtons(startingCheck), ["View starting test output"]);
+  assert.deepEqual(startingOutputButtons({ ...startingCheck, op_id: "d".repeat(32) }),
+    ["View starting test output", "View test output"]);
+
   const discardNotice = "Highbay left the private branch highbay/fix-kept in place.";
   const reopenedDiscard = (message) => renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
     testRepair: { ...baseRepair, state: "discarded", message },
