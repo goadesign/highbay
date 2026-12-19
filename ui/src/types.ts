@@ -1216,6 +1216,7 @@ export interface StartRepositoryBriefRequestBody {
   attachments: TeamMessageAttachment[];
   brief: string;
   commit: string;
+  import_check_op_id?: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   skeptic_choice?: RoleAgentModel;
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
@@ -1224,6 +1225,7 @@ export interface StartRepositoryBriefRequestBody {
 
 export interface StartSavedRepositoryBriefRequestBody {
   commit: string;
+  import_check_op_id?: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
 }
@@ -10820,6 +10822,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "commit": {
         "type": "string"
       },
+      "import_check_op_id": {
+        "type": "string"
+      },
       "service": {
         "type": "object",
         "anyOf": [
@@ -10888,6 +10893,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "commit": {
+        "type": "string"
+      },
+      "import_check_op_id": {
         "type": "string"
       },
       "service": {

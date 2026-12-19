@@ -27967,6 +27967,7 @@ paths:
                                   name: i76
                             brief: "\U0004BB0D"
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            import_check_op_id: b13ddd47d77f06657c33d1184eecc60c
                             service:
                                 type: existing
                                 value:
@@ -28124,6 +28125,7 @@ paths:
                             $ref: '#/components/schemas/StartSavedRepositoryBriefRequestBody'
                         example:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            import_check_op_id: 89c14c1b9f09e03c4f09a131955facba
                             service:
                                 type: existing
                                 value:
@@ -54668,6 +54670,11 @@ components:
                     description: Commit shown in Discover when the owner requests design.
                     example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                import_check_op_id:
+                    type: string
+                    description: Passing baseline shown in the service import review. Required for a choice after rerunning a failed baseline.
+                    example: b13ddd47d77f06657c33d1184eecc60c
+                    pattern: ^[0-9a-f]{32}$
                 service:
                     type: object
                     description: Adopt an existing process or add a new service.
@@ -54732,6 +54739,7 @@ components:
                       name: i76
                 brief: "\U0004BB0D"
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                import_check_op_id: b13ddd47d77f06657c33d1184eecc60c
                 service:
                     type: existing
                     value:
@@ -54756,6 +54764,11 @@ components:
                     description: Commit shown in Discover when the owner requests design.
                     example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                import_check_op_id:
+                    type: string
+                    description: Passing baseline shown in the service import review. Required for a choice after rerunning a failed baseline.
+                    example: 89c14c1b9f09e03c4f09a131955facba
+                    pattern: ^[0-9a-f]{32}$
                 service:
                     type: object
                     description: Adopt an existing process or add a new service.
@@ -54797,6 +54810,7 @@ components:
             description: Request body for start_saved_repository_brief.
             example:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                import_check_op_id: 89c14c1b9f09e03c4f09a131955facba
                 service:
                     type: existing
                     value:

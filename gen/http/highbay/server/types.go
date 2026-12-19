@@ -445,6 +445,9 @@ type StartRepositoryBriefRequestBody struct {
 	// Executable, model, and effort for the Skeptic's next launch. Omit to keep
 	// the project's current choice.
 	SkepticChoice *RoleAgentModelRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
+	// Passing baseline shown in the service import review. Required for a choice
+	// after rerunning a failed baseline.
+	ImportCheckOpID *string `form:"import_check_op_id,omitempty" json:"import_check_op_id,omitempty" xml:"import_check_op_id,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -459,6 +462,9 @@ type StartRepositoryBriefRequestBody struct {
 // StartSavedRepositoryBriefRequestBody is the type of the "highbay" service
 // "start_saved_repository_brief" endpoint HTTP request body.
 type StartSavedRepositoryBriefRequestBody struct {
+	// Passing baseline shown in the service import review. Required for a choice
+	// after rerunning a failed baseline.
+	ImportCheckOpID *string `form:"import_check_op_id,omitempty" json:"import_check_op_id,omitempty" xml:"import_check_op_id,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -49585,9 +49591,10 @@ func NewSubmitBriefPayload(body *SubmitBriefRequestBody) *highbay.SubmitBriefPay
 // start_repository_brief endpoint payload.
 func NewStartRepositoryBriefPayload(body *StartRepositoryBriefRequestBody) *highbay.StartRepositoryBriefPayload {
 	v := &highbay.StartRepositoryBriefPayload{
-		SubmissionKey: *body.SubmissionKey,
-		Brief:         *body.Brief,
-		Commit:        highbay.RepositoryCommit(*body.Commit),
+		SubmissionKey:   *body.SubmissionKey,
+		Brief:           *body.Brief,
+		ImportCheckOpID: body.ImportCheckOpID,
+		Commit:          highbay.RepositoryCommit(*body.Commit),
 	}
 	if body.Strategy != nil {
 		strategy := highbay.RepositoryStrategy(*body.Strategy)
@@ -49637,7 +49644,8 @@ func NewStartRepositoryBriefPayload(body *StartRepositoryBriefRequestBody) *high
 // start_saved_repository_brief endpoint payload.
 func NewStartSavedRepositoryBriefPayload(body *StartSavedRepositoryBriefRequestBody, changeID string) *highbay.StartSavedRepositoryBriefPayload {
 	v := &highbay.StartSavedRepositoryBriefPayload{
-		Commit: highbay.RepositoryCommit(*body.Commit),
+		ImportCheckOpID: body.ImportCheckOpID,
+		Commit:          highbay.RepositoryCommit(*body.Commit),
 	}
 	if body.Strategy != nil {
 		strategy := highbay.RepositoryStrategy(*body.Strategy)
@@ -51199,6 +51207,9 @@ func ValidateStartRepositoryBriefRequestBody(body *StartRepositoryBriefRequestBo
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.ImportCheckOpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.import_check_op_id", *body.ImportCheckOpID, "^[0-9a-f]{32}$"))
+	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
@@ -51232,6 +51243,9 @@ func ValidateStartRepositoryBriefRequestBody(body *StartRepositoryBriefRequestBo
 func ValidateStartSavedRepositoryBriefRequestBody(body *StartSavedRepositoryBriefRequestBody) (err error) {
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ImportCheckOpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.import_check_op_id", *body.ImportCheckOpID, "^[0-9a-f]{32}$"))
 	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))

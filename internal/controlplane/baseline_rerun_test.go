@@ -120,6 +120,11 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, "queued", queued.Delivery.State)
+	draft, err := cp.SubmitBrief(user, &genhighbay.SubmitBriefPayload{
+		SubmissionKey: "3ff5613f-1a4f-4736-ae37-9ecb8a238fcc", Brief: "Save an unsent request.",
+		Attachments: []*genhighbay.TeamMessageAttachment{},
+	})
+	require.NoError(t, err)
 	cp.work.wait(checkWork)
 	goCommands.reset()
 	goCommands.setOnRun(nil)
@@ -157,6 +162,12 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	require.NotNil(t, checking.Adoption)
 	assert.Equal(t, rerun, checking.Adoption.Baseline)
 	assert.Equal(t, failed, checking.Adoption.PreviousBaseline)
+	assertMigrationBriefAction(t, cp, user, draft.ChangeID, "none")
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: draft.ChangeID, Commit: commit, Service: service,
+		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+	})
+	assert.Equal(t, "conflict", goaErrorName(err))
 	release()
 	cp.work.wait(checkWork)
 	_, err = client.RerunBaselineCheck(user, request)
@@ -195,6 +206,7 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	assert.Equal(t, "sent", afterQueued.Delivery.State)
 	fixture := team.Service.(*teamServiceFixture)
 	assert.NotContains(t, fixture.calls, "wake:"+sent.ChangeID)
+	assert.NotContains(t, fixture.calls, "wake:"+draft.ChangeID)
 	assert.Equal(t, 1, strings.Count(strings.Join(fixture.calls, "\n"), "wake:"+queued.ChangeID))
 	var testRuns int
 	for _, command := range goCommands.recorded() {
@@ -203,4 +215,58 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 1, testRuns)
+}
+
+// TestRerunBaselineWaitsForOwnerAfterRestart leaves interrupted work visible
+// even when a queued request would otherwise restart its first baseline.
+func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
+	goCommands := newFakeCheckGo(t)
+	repo := realTempDir(t)
+	writeTree(t, repo, map[string]string{
+		"go.mod":  "module example.com/shop\n\ngo 1.27\n",
+		"main.go": "package main\nfunc main() {}\n",
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "go.mod", "main.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Existing module")
+	team := testTeamBinding()
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	}
+	cp := newControlPlane(t, opts)
+	_, target, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	failed := &genhighbay.BaselineCheck{
+		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
+	}
+	require.NoError(t, cp.cards.saveAdoption(savedAdoption{BaselineTarget: target, Baseline: failed}))
+	brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "3f1c2b8a-6d4e-4f7a-9b1c-2d3e4f5a6b7c", Commit: target.Commit,
+		Brief: "Add a report.", Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
+		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+	})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	started := &genhighbay.BaselineCheck{
+		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "running",
+	}
+	require.NoError(t, cp.cards.saveAdoption(savedAdoption{
+		BaselineTarget: target, Baseline: started, PreviousBaseline: failed,
+	}))
+	require.NoError(t, cp.Close())
+
+	reopened := newControlPlane(t, opts)
+	reopened.work.wait(checkWork)
+	view, err := reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption)
+	assert.Equal(t, started.OpID, view.Adoption.Baseline.OpID)
+	assert.Equal(t, "interrupted", view.Adoption.Baseline.State)
+	assert.Equal(t, failed, view.Adoption.PreviousBaseline)
+	assert.Zero(t, len(goCommands.recorded()))
+	held, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, "queued", held.Delivery.State)
 }

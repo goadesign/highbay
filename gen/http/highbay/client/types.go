@@ -445,6 +445,9 @@ type StartRepositoryBriefRequestBody struct {
 	// Executable, model, and effort for the Skeptic's next launch. Omit to keep
 	// the project's current choice.
 	SkepticChoice *RoleAgentModelRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
+	// Passing baseline shown in the service import review. Required for a choice
+	// after rerunning a failed baseline.
+	ImportCheckOpID *string `form:"import_check_op_id,omitempty" json:"import_check_op_id,omitempty" xml:"import_check_op_id,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -459,6 +462,9 @@ type StartRepositoryBriefRequestBody struct {
 // StartSavedRepositoryBriefRequestBody is the type of the "highbay" service
 // "start_saved_repository_brief" endpoint HTTP request body.
 type StartSavedRepositoryBriefRequestBody struct {
+	// Passing baseline shown in the service import review. Required for a choice
+	// after rerunning a failed baseline.
+	ImportCheckOpID *string `form:"import_check_op_id,omitempty" json:"import_check_op_id,omitempty" xml:"import_check_op_id,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -35235,9 +35241,10 @@ func NewSubmitBriefRequestBody(p *highbay.SubmitBriefPayload) *SubmitBriefReques
 // payload of the "start_repository_brief" endpoint of the "highbay" service.
 func NewStartRepositoryBriefRequestBody(p *highbay.StartRepositoryBriefPayload) *StartRepositoryBriefRequestBody {
 	body := &StartRepositoryBriefRequestBody{
-		SubmissionKey: p.SubmissionKey,
-		Brief:         p.Brief,
-		Commit:        string(p.Commit),
+		SubmissionKey:   p.SubmissionKey,
+		Brief:           p.Brief,
+		ImportCheckOpID: p.ImportCheckOpID,
+		Commit:          string(p.Commit),
 	}
 	if p.Strategy != nil {
 		strategy := string(*p.Strategy)
@@ -35293,7 +35300,8 @@ func NewStartRepositoryBriefRequestBody(p *highbay.StartRepositoryBriefPayload) 
 // service.
 func NewStartSavedRepositoryBriefRequestBody(p *highbay.StartSavedRepositoryBriefPayload) *StartSavedRepositoryBriefRequestBody {
 	body := &StartSavedRepositoryBriefRequestBody{
-		Commit: string(p.Commit),
+		ImportCheckOpID: p.ImportCheckOpID,
+		Commit:          string(p.Commit),
 	}
 	if p.Strategy != nil {
 		strategy := string(*p.Strategy)

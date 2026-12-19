@@ -5902,6 +5902,9 @@ type StartRepositoryBriefPayload struct {
 	// Executable, model, and effort for the Skeptic's next launch. Omit to keep
 	// the project's current choice.
 	SkepticChoice *RoleAgentModel
+	// Passing baseline shown in the service import review. Required for a choice
+	// after rerunning a failed baseline.
+	ImportCheckOpID *string
 	// Commit shown in Discover when the owner requests design.
 	Commit RepositoryCommit
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -5918,6 +5921,9 @@ type StartRepositoryBriefPayload struct {
 type StartSavedRepositoryBriefPayload struct {
 	// The saved brief to start.
 	ChangeID string
+	// Passing baseline shown in the service import review. Required for a choice
+	// after rerunning a failed baseline.
+	ImportCheckOpID *string
 	// Commit shown in Discover when the owner requests design.
 	Commit RepositoryCommit
 	// For review_service_imports choose leave_as_is, or migrate_first when

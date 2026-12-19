@@ -1897,7 +1897,7 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 		}
 		err = json.Unmarshal([]byte(*highbayStartRepositoryBriefBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"strategy\": \"leave_as_is\",\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"\U0004bb0d\",\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"import_check_op_id\": \"b13ddd47d77f06657c33d1184eecc60c\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"strategy\": \"leave_as_is\",\n      \"submission_key\": \"9d1554a7-9e90-4e08-a025-0b45b3ad8f4e\"\n   }'")
 		}
 		if body.Attachments == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
@@ -1923,6 +1923,9 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 			if err2 := validateRoleAgentModelRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+		if body.ImportCheckOpID != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.import_check_op_id", *body.ImportCheckOpID, "^[0-9a-f]{32}$"))
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 		if body.Strategy != nil {
@@ -1952,9 +1955,10 @@ func BuildStartRepositoryBriefPayload(highbayStartRepositoryBriefBody *string) (
 		}
 	}
 	v := &highbay.StartRepositoryBriefPayload{
-		SubmissionKey: body.SubmissionKey,
-		Brief:         body.Brief,
-		Commit:        highbay.RepositoryCommit(body.Commit),
+		SubmissionKey:   body.SubmissionKey,
+		Brief:           body.Brief,
+		ImportCheckOpID: body.ImportCheckOpID,
+		Commit:          highbay.RepositoryCommit(body.Commit),
 	}
 	if body.Strategy != nil {
 		strategy := highbay.RepositoryStrategy(*body.Strategy)
@@ -2015,7 +2019,10 @@ func BuildStartSavedRepositoryBriefPayload(highbayStartSavedRepositoryBriefBody 
 		}
 		err = json.Unmarshal([]byte(*highbayStartSavedRepositoryBriefBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"strategy\": \"leave_as_is\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"import_check_op_id\": \"89c14c1b9f09e03c4f09a131955facba\",\n      \"service\": {\n         \"type\": \"existing\",\n         \"value\": {\n            \"package_dir\": \"lp\"\n         }\n      },\n      \"strategy\": \"leave_as_is\"\n   }'")
+		}
+		if body.ImportCheckOpID != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.import_check_op_id", *body.ImportCheckOpID, "^[0-9a-f]{32}$"))
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 		if body.Strategy != nil {
@@ -2058,7 +2065,8 @@ func BuildStartSavedRepositoryBriefPayload(highbayStartSavedRepositoryBriefBody 
 		}
 	}
 	v := &highbay.StartSavedRepositoryBriefPayload{
-		Commit: highbay.RepositoryCommit(body.Commit),
+		ImportCheckOpID: body.ImportCheckOpID,
+		Commit:          highbay.RepositoryCommit(body.Commit),
 	}
 	if body.Strategy != nil {
 		strategy := highbay.RepositoryStrategy(*body.Strategy)

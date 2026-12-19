@@ -164,6 +164,11 @@ observed repository class, module path, commit, and any readiness findings:
   scoped to the repair's starting commit or merged fix. To fix the tests
   yourself, commit the fix and select **Check for repository changes**. Run the
   check on the new commit, then select **Start designing** once it passes.
+  If you fixed the test runner and the committed code is the same, select
+  **Rerun baseline tests** on the current failure. Highbay runs that commit's
+  tests again with your file and network access. The earlier output and
+  source stay available. If the passing run finds service boundary issues,
+  review them before continuing.
   Select **Have Highbay fix tests** to start a dedicated repair worker in an
   isolated branch and worktree. Discover opens **Agents**
   on desktop when it sees the repair worker. Closing the panel saves your
