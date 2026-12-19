@@ -1246,13 +1246,38 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     deliveryRowLabel({ state: "brief_saved", action: "start" }, ambiguousGo),
     "Choose service",
   );
-  assert.equal(
-    deliveryRowLabel(
-      { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "queued" } },
-      { ...ambiguousGo, next_action: "fix_tests" },
-    ),
-    "Fix baseline tests",
-  );
+  const savedReader = { state: "reading", action: "none", delivery: { commit: commitA, state: "sent" } };
+  const queuedRequest = { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "queued" } };
+  const failedCurrent = {
+    ...staleBaseline,
+    next_action: "fix_tests",
+    baseline: { ...staleBaseline.baseline, commit: commitB, state: "tests_failed" },
+  };
+  const blockedSetup = [
+    [failedCurrent, "Existing tests failed"],
+    [{
+      ...staleBaseline, next_action: "wait_for_baseline",
+      baseline: { ...staleBaseline.baseline, commit: commitB, state: "running" },
+    }, "Checking baseline tests before starting"],
+    [staleBaseline, "Run baseline tests before starting"],
+    [nonGo, "Resolve repository blockers before starting"],
+    [{ ...staleBaseline, next_action: "prepare_dependency_update" }, "Update design dependencies before starting"],
+  ];
+  for (const [setup, heading] of blockedSetup) {
+    assert.equal(deliveryRowLabel(savedReader, setup), heading, `a read request waits for ${setup.next_action}`);
+    assert.equal(deliveryRowLabel(queuedRequest, setup), heading, `a queued request waits for ${setup.next_action}`);
+  }
+  assert.equal(deliveryRowLabel({ state: "reading", action: "none" }, failedCurrent), "Being drafted");
+  assert.equal(deliveryRowLabel({ ...savedReader, state: "proposal" }, failedCurrent), undefined);
+  assert.equal(deliveryRowLabel(savedReader, { ...staleBaseline, next_action: "send_request" }), "Being drafted");
+  const workingRepair = {
+    state: "working",
+    base_commit: commitB,
+    reason: { type: "failed_baseline", value: failedCurrent.baseline },
+    worker_action: "none",
+  };
+  assert.equal(deliveryRowLabel(savedReader, failedCurrent, workingRepair), "Fixing baseline tests");
+  assert.equal(deliveryRowLabel(queuedRequest, failedCurrent, workingRepair), "Fixing baseline tests");
   assert.equal(
     deliveryRowLabel(
       { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "sent" } },
