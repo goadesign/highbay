@@ -1,6 +1,6 @@
 // Pure presentation helpers for isolated baseline test repairs in Discover.
 import type {
-  CheckedFileSource, GetTestRepairFileRequest, RepairCandidate, RepairCheck, RepairDiffPage, RepairFileChange,
+  BaselineCheck, CheckedFileSource, GetTestRepairFileRequest, RepairCandidate, RepairCheck, RepairDiffPage, RepairFileChange,
   RepairFileComparison, TestRepair, WorkspaceAdoption,
 } from "../types";
 import { shortCommit, type AdoptionBadgeVariant } from "./adoption";
@@ -74,6 +74,27 @@ export interface PartitionedRepairFiles {
 // or waiting for owner review/recovery (excluding settled merged/discarded records).
 export function isActiveTestRepair(repair: TestRepair | undefined): repair is TestRepair {
   return repair !== undefined && repair.state !== "merged" && repair.state !== "discarded";
+}
+
+// repairStartingBaseline returns the exact failed check the repair started from.
+// A dependency update has no starting test output.
+export function repairStartingBaseline(repair: TestRepair | undefined): BaselineCheck | undefined {
+  return repair?.reason.type === "failed_baseline" ? repair.reason.value : undefined;
+}
+
+// earlierStartingBaselineForRequest identifies a retained starting check when
+// the request is scoped to the repair's base or a fix that actually merged.
+// The active repair panel and current baseline offer their own output.
+export function earlierStartingBaselineForRequest(
+  repair: TestRepair | undefined, savedCommit: string | undefined, current: BaselineCheck | undefined,
+): BaselineCheck | undefined {
+  if (repair?.state !== "merged" && repair?.state !== "discarded") return;
+  if (savedCommit === undefined || current === undefined) return;
+  const starting = repairStartingBaseline(repair);
+  if (starting === undefined || starting.op_id === current.op_id) return;
+  if (savedCommit === repair.base_commit || (repair.state === "merged" && savedCommit === repair.candidate?.commit)) {
+    return starting;
+  }
 }
 
 // discardedRepairNotice reports work the server had to leave behind after discard.

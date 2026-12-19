@@ -179,7 +179,7 @@ func checkTestRepairInBrowser(t *testing.T) {
 		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	require.NotNil(t, facts.TestRepair)
-	assert.True(t, facts.TestRepair.StartOffered, "Discover did not offer Have Highbay fix tests first after baseline failure")
+	assert.True(t, facts.TestRepair.StartOffered, "Discover did not offer Have Highbay fix tests after baseline failure")
 	assert.True(t, facts.TestRepair.WorkingShown, "starting repair did not show the active Fixing tests state")
 	assert.True(t, facts.TestRepair.ReviewShown, "checked candidate did not show separate Candidate tests, Original tests, Changed tests and fixtures, and Module dependencies changed sections")
 	assert.True(t, facts.TestRepair.CandidateOutputOpened, "View candidate test output did not open the candidate test output sheet")

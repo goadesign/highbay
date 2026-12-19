@@ -5145,7 +5145,7 @@ baseline and **View starting test output** in its repair also use
 [`get_baseline_test_failures`](#get_baseline_test_failures) to list saved
 failures and open their retained output. **View source** uses
 [`get_baseline_test_source`](#get_baseline_test_source) to open the reported
-line and test declaration from the checked commit. **Have Highbay fix tests first**
+line and test declaration from the checked commit. **Have Highbay fix tests**
 starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
 diff** reads commit-bound diff pages via
 [`get_test_repair_diff`](#get_test_repair_diff), whose file headings (or, in a
