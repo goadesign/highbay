@@ -1259,11 +1259,15 @@ the other operation directories. The project state owner removes it on
 reset or retirement.
 
 A check helper supervises Go commands in process groups. The project server
-keeps the helper's input open while it owns the check. If the server stops,
-the helper stops its Go commands and finishes the saved output. It removes
-scratch after confirming the processes stopped. Go runs with the project
-server user's ordinary file and network access. Docker starts only declared
-verification service dependencies backed by an approved image.
+keeps the helper's input open while it owns the check. The server releases
+the operation lock after a failed start or after the helper exits and
+recovery finishes. An unrelated process that inherits a copy during startup
+cannot extend that lock after ownership ends. If the server stops first,
+the helper holds its copy while it stops the Go commands and finishes the
+saved output. It removes scratch after confirming the processes stopped.
+Go runs with the project server user's ordinary file and network access.
+Docker starts only declared verification service dependencies backed by an
+approved image.
 
 The helper checks for an explicitly required host command using the test
 files Go selects. It reports the first source location that needs a missing

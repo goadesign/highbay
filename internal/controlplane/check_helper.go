@@ -207,7 +207,9 @@ func RunCheckHelper(
 	if err != nil {
 		return err
 	}
-	// Closing the directory, last, releases the operation's lock.
+	// Drop the helper's copy last. A surviving server still owns the lock
+	// through its wait and recovery. If the server exited, this copy protects
+	// the operation until the helper finishes.
 	defer dir.Close()
 	defer unix.Close(checkHelperScratchFD)
 	op.evidenceLock = dir
@@ -296,6 +298,20 @@ func lockNewOperationDir(dir string) (*os.File, error) {
 		return nil, errors.Join(fmt.Errorf("lock check directory %s: %w", dir, err), os.Remove(dir), unix.Close(fd))
 	}
 	return os.NewFile(uintptr(fd), dir), nil
+}
+
+// releaseCheckLock ends ownership before closing its descriptor. An
+// unrelated child between fork and exec can still hold a close-on-exec
+// copy. Only the owner may release this lock, after the helper exits or
+// when no helper started.
+func releaseCheckLock(lock *os.File) error {
+	return errors.Join(unix.Flock(int(lock.Fd()), unix.LOCK_UN), lock.Close())
+}
+
+// discardUnstartedCheck removes staged files before releasing a lock that
+// was never handed to a running helper.
+func discardUnstartedCheck(lock *os.File) error {
+	return errors.Join(removeOperationScratch(lock), releaseCheckLock(lock))
 }
 
 // dupDirectory returns a close-on-exec duplicate of the held directory fd,
@@ -597,7 +613,7 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	defer func() {
 		retErr = errors.Join(retErr, op.closeLive())
 		if lock != nil {
-			retErr = errors.Join(retErr, removeOperationScratch(lock), lock.Close())
+			retErr = errors.Join(retErr, discardUnstartedCheck(lock))
 		}
 	}()
 	if sliceSnap != nil && sliceSnap.clean {
@@ -744,24 +760,24 @@ func (c *ControlPlane) startCheckHelper(
 	spec.ScratchDir = op.workPath(".")
 	raw, err := json.Marshal(spec)
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, removeOperationScratch(lock), lock.Close())
+		return checkHelperResult{}, errors.Join(err, discardUnstartedCheck(lock))
 	}
 	grant, err := dupDirectory(op.grantFD, "grant")
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, removeOperationScratch(lock), lock.Close())
+		return checkHelperResult{}, errors.Join(err, discardUnstartedCheck(lock))
 	}
 	workspace, err := dupDirectory(op.workspaceFD, "workspace")
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, grant.Close(), removeOperationScratch(lock), lock.Close())
+		return checkHelperResult{}, errors.Join(err, grant.Close(), discardUnstartedCheck(lock))
 	}
 	scratchFD, err := unix.Open(spec.ScratchDir, openDirFlags, 0)
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), removeOperationScratch(lock), lock.Close())
+		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), discardUnstartedCheck(lock))
 	}
 	scratch := os.NewFile(uintptr(scratchFD), spec.ScratchDir)
 	stdinR, stdinW, err := os.Pipe()
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), scratch.Close(), removeOperationScratch(lock), lock.Close())
+		return checkHelperResult{}, errors.Join(err, grant.Close(), workspace.Close(), scratch.Close(), discardUnstartedCheck(lock))
 	}
 	var stdout bytes.Buffer
 	stderr := &boundedBuffer{n: maxCheckMessageBytes}
@@ -770,8 +786,8 @@ func (c *ControlPlane) startCheckHelper(
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdinR, &stdout, stderr
 	cmd.ExtraFiles = []*os.File{lock, grant, workspace, scratch}
 	if err := cmd.Start(); err != nil {
-		return checkHelperResult{}, errors.Join(fmt.Errorf("start the check helper: %w", err), removeOperationScratch(lock),
-			lock.Close(), grant.Close(), workspace.Close(), scratch.Close(), stdinR.Close(), stdinW.Close())
+		return checkHelperResult{}, errors.Join(fmt.Errorf("start the check helper: %w", err), discardUnstartedCheck(lock),
+			grant.Close(), workspace.Close(), scratch.Close(), stdinR.Close(), stdinW.Close())
 	}
 	// The helper inherits the operation lock. Keep the original handle
 	// through Wait so an early exit can safely recover its staged files.
@@ -788,7 +804,7 @@ func (c *ControlPlane) startCheckHelper(
 	// A helper that exited before accepting the operation may have left
 	// the server's staged source. Recover this operation alone when idle.
 	inUse, recoveryErr := recoverHeldCheck(lock)
-	closeErr = errors.Join(closeErr, lock.Close())
+	closeErr = errors.Join(closeErr, releaseCheckLock(lock))
 	result, err := decodeCheckHelperResult(stdout.Bytes(), spec.Tool)
 	if err != nil {
 		return checkHelperResult{}, fmt.Errorf("the check helper of operation %s ended without a result: %w: %s\nRead saved output with read_check_output(op_id: %q); output may be incomplete.",

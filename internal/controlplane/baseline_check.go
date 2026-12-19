@@ -280,19 +280,19 @@ func (c *ControlPlane) runExportedModuleCheck(
 		return checkHelperResult{}, err
 	}
 	if err := op.prepareScratch(lock, ""); err != nil {
-		return checkHelperResult{}, errors.Join(err, removeOperationScratch(lock), lock.Close())
+		return checkHelperResult{}, errors.Join(err, discardUnstartedCheck(lock))
 	}
 	source := op.workPath("src")
 	if err := os.Mkdir(source, 0o700); err != nil {
-		return checkHelperResult{}, errors.Join(err, removeOperationScratch(lock), lock.Close())
+		return checkHelperResult{}, errors.Join(err, discardUnstartedCheck(lock))
 	}
 	evidence, err := openCheckEvidence(lock)
 	if err != nil {
-		return checkHelperResult{}, errors.Join(err, removeOperationScratch(lock), lock.Close())
+		return checkHelperResult{}, errors.Join(err, discardUnstartedCheck(lock))
 	}
 	originalModule, err := export(source, evidence)
 	if err := errors.Join(err, evidence.Close()); err != nil {
-		return checkHelperResult{}, errors.Join(err, removeOperationScratch(lock), lock.Close())
+		return checkHelperResult{}, errors.Join(err, discardUnstartedCheck(lock))
 	}
 	return c.runBoundModuleCheck(ctx, op, tool, lock, originalModule)
 }
@@ -302,7 +302,7 @@ func (c *ControlPlane) runBoundModuleCheck(
 	ctx context.Context, op *checkOperation, tool string, lock *os.File, originalModule string,
 ) (_ checkHelperResult, retErr error) {
 	if err := op.openExportedSliceTree(op.workPath("src"), ""); err != nil {
-		return checkHelperResult{}, errors.Join(err, op.closeLive(), removeOperationScratch(lock), lock.Close())
+		return checkHelperResult{}, errors.Join(err, op.closeLive(), discardUnstartedCheck(lock))
 	}
 	defer func() { retErr = errors.Join(retErr, op.closeLive()) }()
 	spec := checkHelperSpec{
