@@ -180,14 +180,17 @@ func (f *fakeCheckGo) setBeforeRun(before func(context.Context, string)) {
 
 // testGoToolchain uses the developer's Go for real local tests and a
 // controlled command only when the test explicitly installed that fixture.
-func testGoToolchain(ctx context.Context) (CheckGo, error) {
+// Its go env read always runs to completion, so an operation that ends during
+// it is seen by the next step; a test that needs the operation to end during
+// the read holds it there with checkHelperGoSettingsGateEnv.
+func testGoToolchain(context.Context) (CheckGo, error) {
 	goBin, err := exec.LookPath("go")
 	if err != nil {
 		return CheckGo{}, err
 	}
 	var values map[string]string
 	keys := []string{"GOCACHE", "GOMODCACHE", "GOPROXY", "GOSUMDB", "GOPRIVATE", "GONOPROXY", "GONOSUMDB"}
-	cmd := exec.CommandContext(ctx, goBin, append([]string{"env", "-json"}, keys...)...)
+	cmd := exec.Command(goBin, append([]string{"env", "-json"}, keys...)...)
 	output, err := cmd.Output()
 	if err != nil {
 		return CheckGo{}, err

@@ -177,8 +177,12 @@ var errCheckTimeLimit = errors.New("the check reached its configured time limit"
 // RunCheckHelper runs checks for the project server. It validates its source
 // and operation descriptors, supervises native commands until they finish or
 // the server lease ends, and returns the result on the helper's output stream.
-// Go settings it cannot read make the operation unavailable, unless the
-// operation ended during the read: then the error says why it ended.
+// resolveGo reads the developer's Go settings under ctx. When ctx ends during
+// the read, its error wraps ctx.Err(), context.Canceled; any other error means
+// the settings could not be read, and makes the operation unavailable. Only
+// the resolver knows whether the operation's end stopped its read, so a
+// context that ends after it returned, during cleanup, does not turn a machine
+// without Go into a canceled check.
 func RunCheckHelper(
 	resolveGo func(context.Context) (CheckGo, error), tp trace.TracerProvider,
 	stdin io.Reader, stdout io.Writer,
@@ -215,11 +219,14 @@ func RunCheckHelper(
 	var result checkHelperResult
 	op.goTool, err = resolveGo(ctx)
 	if err != nil {
+		// The operation's end stopped the read only if the resolver says so.
+		canceled := errors.Is(err, context.Canceled)
 		cleanupErr := errors.Join(op.closeLive(), removeOperationScratch(op.dir))
-		if cause := context.Cause(ctx); cause != nil {
-			// The operation ended while the helper read the Go settings, so
-			// the failure is why it ended, not a machine without Go.
-			err = errors.Join(fmt.Errorf("check was canceled while reading the local Go settings: %w", cause), err, cleanupErr)
+		if canceled {
+			err = errors.Join(
+				fmt.Errorf("check was canceled while reading the local Go settings: %w", context.Cause(ctx)),
+				err, cleanupErr,
+			)
 		} else {
 			err = genhighbay.MakeUnavailable(errors.Join(err, cleanupErr))
 		}

@@ -454,7 +454,8 @@ func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
 // holds no path. A server that stops while the helper reads the Go settings
 // is such a failure, not a missing Go. A refusal whose tool error instructs
 // the caller, such as a busy working copy or a machine without Go, stays an
-// outcome with the history's own wording.
+// outcome with the history's own wording, also when the server stops after the
+// Go settings could not be read: callers and both spans see the same outcome.
 func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 
 	const (
@@ -477,6 +478,7 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 		{"helper failed", helper, "error"},
 		{"busy", outcome, "unset"},
 		{"Go unavailable", outcome, "unset"},
+		{"Go unavailable, then the server stopped", outcome, "unset"},
 	} {
 		t.Run(tc.state, func(t *testing.T) {
 			daemon := newFakeCheckGo(t)
@@ -511,7 +513,7 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 						}
 					}
 				})
-			case "Go unavailable":
+			case "Go unavailable", "Go unavailable, then the server stopped":
 				t.Setenv(checkHelperGoUnavailableEnv, "1")
 			}
 			for _, name := range []string{"check_project", "update_dependencies"} {
@@ -529,7 +531,7 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 					cp.checkHelper = func() *exec.Cmd { return exec.Command(filepath.Join(t.TempDir(), "missing-helper")) }
 				case "busy":
 					cp.builderCopyTurn <- struct{}{}
-				case "server stopped reading Go":
+				case "server stopped reading Go", "Go unavailable, then the server stopped":
 					gate := newHelperGate(t, checkHelperGoSettingsGateEnv)
 					go func() {
 						select {
@@ -557,7 +559,7 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 					<-cp.builderCopyTurn
 				}
 				require.Error(t, err, name)
-				if tc.state == "Go unavailable" {
+				if tc.state == "Go unavailable" || tc.state == "Go unavailable, then the server stopped" {
 					var service *goa.ServiceError
 					require.ErrorAs(t, err, &service, "callers still get the service error")
 					assert.Equal(t, "unavailable", service.Name)

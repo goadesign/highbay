@@ -72,11 +72,12 @@ const (
 	checkHelperPublishGateEnv = "CONTROLPLANE_TEST_PUBLISH_GATE"
 	// checkHelperGoSettingsGateEnv names the directory of the helperGate
 	// TestMain's check-run role joins while it reads the Go settings, when
-	// set. Once released, the read waits for the operation to end and fails
-	// with its cause.
+	// set. Once released, the read waits for the operation to end, then fails
+	// because it ended, as a killed go env does, or, with
+	// checkHelperGoUnavailableEnv, for its own reason.
 	checkHelperGoSettingsGateEnv = "CONTROLPLANE_TEST_GO_SETTINGS_GATE"
 	// checkHelperGoUnavailableEnv makes TestMain's check-run role fail to
-	// read the Go settings at once, as a machine without Go does, when set.
+	// read the Go settings, as a machine without Go does, when set.
 	checkHelperGoUnavailableEnv = "CONTROLPLANE_TEST_GO_UNAVAILABLE"
 )
 
@@ -321,7 +322,8 @@ func runTestCheckHelper() int {
 		}
 	}
 	resolveGo := testGoToolchain
-	if os.Getenv(checkHelperGoUnavailableEnv) != "" {
+	unavailable := os.Getenv(checkHelperGoUnavailableEnv) != ""
+	if unavailable {
 		resolveGo = func(context.Context) (CheckGo, error) {
 			return CheckGo{}, errors.New("read the local Go settings: go: command not found")
 		}
@@ -331,8 +333,13 @@ func runTestCheckHelper() int {
 			if err := holdAtHelperGate(gate); err != nil {
 				return CheckGo{}, err
 			}
+			// The helper's context ends only after the server stopped the
+			// operation, so the server already holds that end.
 			<-ctx.Done()
-			return CheckGo{}, fmt.Errorf("read the local Go settings: %w", context.Cause(ctx))
+			if unavailable {
+				return CheckGo{}, errors.New("read the local Go settings: go: command not found")
+			}
+			return CheckGo{}, fmt.Errorf("read the local Go settings: %w", ctx.Err())
 		}
 	}
 	if err := RunCheckHelper(resolveGo, tp, os.Stdin, os.Stdout); err != nil {
