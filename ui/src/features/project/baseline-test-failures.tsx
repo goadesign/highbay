@@ -1,5 +1,5 @@
 // Named failures and their retained output in the original baseline check.
-import React, { useId } from "react";
+import React from "react";
 import { Button, LinkButton } from "../../ui";
 import type { BaselineFailureList } from "../../domain/adoption";
 import type { BaselineTestFailure } from "../../types";
@@ -11,40 +11,52 @@ export function BaselineTestFailures({ evidence, disabled, onLoad, onRead, onSou
   onRead: (cursor: string) => void;
   onSource: (failure: BaselineTestFailure, opener: HTMLButtonElement) => void;
 }) {
-  const heading = useId();
   const { page, loading, error } = evidence;
+  const packages = new Map<string, BaselineTestFailure[]>();
+  for (const failure of page?.failures ?? []) {
+    const rows = packages.get(failure.package);
+    if (rows === undefined) packages.set(failure.package, [failure]);
+    else rows.push(failure);
+  }
   return (
-    <section className="baseline-test-failures" aria-labelledby={heading}>
-      <h3 id={heading}>Failed tests</h3>
+    <section className="baseline-test-failures" aria-label="Reported test failures">
+      {packages.size === 0 ? null : <h3>Reported test failures</h3>}
       {loading && page === null ? <p role="status">Loading failed tests…</p> : null}
       {error === null ? null : <p role="alert">{error}</p>}
-      {page?.capture === "unavailable" ? <p>This check saved output without a failed-test list.</p> : null}
-      {page?.capture === "partial" ? <p>This check saved an incomplete failed-test list.</p> : null}
+      {page?.capture === "unavailable" ? <p>A list of failed tests is unavailable.</p> : null}
+      {page?.capture === "partial" ? <p>The failed-test list is incomplete.</p> : null}
       {page?.capture === "complete" && page.failures.length === 0 ? (
-        <p>Go reported no named test failures. Read the check output below.</p>
+        <p>Go did not identify an individual failed test.</p>
       ) : null}
-      {page === null || page.failures.length === 0 ? null : (
+      {packages.size === 0 ? null : <p>Package errors may appear only in the check output.</p>}
+      {packages.size === 0 ? null : (
         <ul className="baseline-test-failure-list">
-          {page.failures.map((failure) => {
-            const cursor = failure.output_cursor;
-            return (
-              <li key={JSON.stringify([failure.package, failure.test])}>
-                {cursor === undefined ? <code>{failure.test}</code> : (
-                  <LinkButton variant="text" disabled={disabled}
-                    aria-label={`Read output for ${failure.test} in ${failure.package}`}
-                    onClick={() => onRead(cursor)}>
-                    <code>{failure.test}</code>
-                  </LinkButton>
-                )}
-                <code>{failure.package}</code>
-                <LinkButton variant="text" disabled={disabled}
-                  aria-label={`View source for ${failure.test} in ${failure.package}`}
-                  onClick={(event) => onSource(failure, event.currentTarget)}>
-                  View source
-                </LinkButton>
-              </li>
-            );
-          })}
+          {Array.from(packages, ([pkg, failures]) => (
+            <li key={pkg}>
+              <h4><code>{pkg}</code></h4>
+              <ul>
+                {failures.map((failure) => {
+                  const cursor = failure.output_cursor;
+                  return (
+                    <li key={failure.test}>
+                      {cursor === undefined ? <code>{failure.test}</code> : (
+                        <LinkButton variant="text" disabled={disabled}
+                          aria-label={`Read output for ${failure.test} in ${pkg}`}
+                          onClick={() => onRead(cursor)}>
+                          <code>{failure.test}</code>
+                        </LinkButton>
+                      )}
+                      <LinkButton variant="text" disabled={disabled}
+                        aria-label={`View source for ${failure.test} in ${pkg}`}
+                        onClick={(event) => onSource(failure, event.currentTarget)}>
+                        View source
+                      </LinkButton>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
         </ul>
       )}
       {page?.next_cursor === undefined && error === null ? null : (

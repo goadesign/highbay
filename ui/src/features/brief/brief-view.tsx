@@ -309,8 +309,8 @@ export function BriefView({
         {waitingOnAdoption && canStartSaved ? adoptionPanel : null}
         {showEarlierBaseline ? (
           <LinkButton variant="text" disabled={disabled}
-            onClick={() => onOpenStartingOutput(previousBaseline.op_id, "Earlier test output")}>
-            View earlier test output
+            onClick={() => onOpenStartingOutput(previousBaseline.op_id, "Earlier baseline tests failed")}>
+            View earlier test results
           </LinkButton>
         ) : null}
         {offline || (waitingOnAdoption && direction === undefined) || hasDesign
@@ -370,8 +370,8 @@ export function BriefView({
             ) : null}
             {earlierStartingCheck === undefined ? null : (
               <LinkButton variant="text" disabled={disabled}
-                onClick={() => onOpenStartingOutput(earlierStartingCheck.op_id, "Starting test output")}>
-                View starting test output
+                onClick={() => onOpenStartingOutput(earlierStartingCheck.op_id, "Original baseline failed")}>
+                View starting test results
               </LinkButton>
             )}
             {settledRepair?.state === "merged" ? originalRepairEvidence : null}

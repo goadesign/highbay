@@ -1,5 +1,5 @@
 /* Existing-repository Discover summary, findings ledger, baseline status,
-   per-request service selector, and check output viewer. */
+   per-request service selector, and repair review. */
 
 .adoption-card {
   display: grid;
@@ -251,12 +251,6 @@
   color: var(--muted);
 }
 
-.adoption-output-meta {
-  margin: 0 0 var(--s2);
-  color: var(--muted);
-  font-size: 13px;
-}
-
 .adoption-file-content {
   display: grid;
   gap: var(--s2);
@@ -265,96 +259,6 @@
 
 .adoption-file-content > button {
   justify-self: start;
-}
-
-.adoption-output-pre {
-  margin: 0;
-  padding: var(--s3);
-  border-radius: var(--r-md);
-  background: var(--term-bg);
-  color: var(--term-text);
-  font: 400 12.5px/1.5 var(--mono);
-  max-block-size: calc(100dvh - 190px);
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.baseline-test-failures {
-  display: grid;
-  gap: var(--s2);
-  margin-block-end: var(--s4);
-  min-inline-size: 0;
-}
-
-.baseline-test-failures h3,
-.baseline-test-failures p {
-  margin: 0;
-}
-
-.baseline-test-failures h3 {
-  font-size: 14px;
-}
-
-.baseline-test-failures p {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.baseline-test-failure-list {
-  display: grid;
-  max-block-size: min(32dvh, 16rem);
-  margin: 0;
-  padding: 0;
-  overflow: auto;
-  list-style: none;
-}
-
-.baseline-test-failure-list li {
-  display: grid;
-  justify-items: start;
-  gap: var(--s1);
-  padding-block: var(--s2);
-  border-block-end: 1px solid var(--border);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.baseline-test-failure-list button {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  text-align: start;
-  white-space: normal;
-}
-
-.baseline-test-failure-list li > code:nth-child(2) {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.baseline-source {
-  display: grid;
-  gap: var(--s3);
-  justify-items: start;
-  min-inline-size: 0;
-}
-
-.baseline-source-file {
-  display: grid;
-  gap: var(--s2);
-  inline-size: 100%;
-  min-inline-size: 0;
-}
-
-.baseline-source-file h4 {
-  margin: 0;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-
-.baseline-source-file .source-code {
-  max-block-size: 45dvh;
-  overflow: auto;
 }
 
 /* A saved patch: each file's path stays above its lines while they scroll.

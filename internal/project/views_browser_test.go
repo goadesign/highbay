@@ -449,26 +449,49 @@ rl.once("line", async (line) => {
     });
   }
   const beforeTest = "Running Go tests in the selected module\n";
-  const output = passing
+  const unnamed = mode === "unnamed-fail";
+  const damagedLog = mode === "setup-damaged-log";
+  const setupFailed = mode === "setup-fail" || damagedLog;
+  let output = passing
     ? "ok  example.com/orders/cmd/worker 0.01s\n"
-    : beforeTest + "--- FAIL: TestOrdersBaseline (0.00s)\n" +
+    : unnamed ? beforeTest : beforeTest + "--- FAIL: TestOrdersBaseline (0.00s)\n" +
       "    /src/cmd/worker/main_test.go:4: starting failure\n" +
       "    item checked\n".repeat(72) + "FAIL\texample.com/orders/cmd/worker\n";
-  const raw = Buffer.from(output, "utf8");
-  fs.writeFileSync(path.join(spec.dir, "output.log"), raw);
-  fs.writeFileSync(path.join(spec.dir, "output.json"), JSON.stringify({ captured: raw.length, dropped: 0 }));
+  const failures = unnamed ? [] : [{
+    package: "example.com/orders/cmd/worker", test: "TestOrdersBaseline", output_offset: Buffer.byteLength(beforeTest),
+    reported_site: { path: "cmd/worker/main_test.go", line: 4 },
+  }];
   if (!passing) {
+    for (const [index, pkg] of (unnamed ? [] : ["cmd/worker", "inventory", "shipping"]).entries()) {
+      for (let item = 0; item < 11; item++) {
+        const test = item === 0 && index === 0 ? "TestOrdersBaseline/missing_order" : "TestReport" + item;
+        failures.push({ package: "example.com/orders/" + pkg, test, output_offset: Buffer.byteLength(output) });
+        output += "--- FAIL: " + test + " (0.00s)\n";
+      }
+    }
+    for (let index = 0; index < 24; index++) {
+      output += "panic: startup failed before tests\n" + "    setup stack frame\n".repeat(36) +
+        "FAIL\texample.com/orders/integration/check" + index + "\n";
+    }
+  }
+  if (!setupFailed) {
+    const raw = Buffer.from(output, "utf8");
+    fs.writeFileSync(path.join(spec.dir, "output.log"), raw);
+    fs.writeFileSync(path.join(spec.dir, "output.json"), JSON.stringify({ captured: raw.length, dropped: 0 }));
+  } else if (damagedLog) {
+    fs.writeFileSync(path.join(spec.dir, "output.json"), "<unreadable output metadata>");
+  }
+  if (!passing && !setupFailed) {
     fs.writeFileSync(path.join(spec.dir, "baseline-test-failures.json"), JSON.stringify({
-      complete: true,
-      failures: [{
-        package: "example.com/orders/cmd/worker", test: "TestOrdersBaseline", output_offset: Buffer.byteLength(beforeTest),
-        reported_site: { path: "cmd/worker/main_test.go", line: 4 },
-      }],
+      complete: mode !== "partial-fail",
+      failures,
     }));
   }
   const result = passing
     ? { baseline: { state: "passed", message: "The selected Go module passed go test ./... with GOWORK=off." } }
-    : { baseline: { state: "tests_failed", message: "Go tests failed in the selected module." } };
+    : setupFailed
+      ? { baseline: { state: "setup_failed", message: "Go toolchain unavailable.\nInstall a Go toolchain and try again." } }
+      : { baseline: { state: "tests_failed", message: "Go tests failed in the selected module.\n" + output.slice(-6000) } };
   process.stdin.destroy();
   process.stdout.write(JSON.stringify(result) + "\n", () => process.exit(0));
 });
@@ -601,7 +624,18 @@ rl.once("line", async (line) => {
 			return
 		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/commit-unfixed" {
-			if err := os.WriteFile(modeFile, []byte("fail\n"), 0o600); err != nil {
+			mode := "fail"
+			switch r.URL.Query().Get("result") {
+			case "unnamed":
+				mode = "unnamed-fail"
+			case "partial":
+				mode = "partial-fail"
+			case "setup":
+				mode = "setup-fail"
+			case "damaged":
+				mode = "setup-damaged-log"
+			}
+			if err := os.WriteFile(modeFile, []byte(mode+"\n"), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
@@ -653,7 +687,7 @@ rl.once("line", async (line) => {
 	assert.True(t, facts.Adoption.ClassShown, "Discover did not show the existing Go repository readiness card")
 	assert.True(t, facts.Adoption.ServiceSelected, "the Radix service picker did not select cmd/worker")
 	assert.True(t, facts.Adoption.BaselineFailed, "standalone baseline check did not transition to Tests failed")
-	assert.True(t, facts.Adoption.OutputOpened, "View test output did not open the recorded baseline output")
+	assert.True(t, facts.Adoption.OutputOpened, "View test results did not open the recorded baseline output")
 	assert.True(t, facts.Adoption.SavedWithScope, "Start designing did not save the request with the selected cmd/worker scope")
 	assert.True(t, facts.Adoption.StaleCommitOffered, "committing a fix did not update the open brief to offer Start designing on the new commit")
 	assert.True(t, facts.Adoption.AutoSentNoManual, "passing baseline did not notify the Architect automatically without showing manual Send")
