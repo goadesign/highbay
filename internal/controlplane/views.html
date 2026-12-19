@@ -91678,6 +91678,7 @@ request === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div",
 }
 function RowRequest({
 words,
+help = "Sends your note to the Architect. A revised proposal comes back for review.",
 saving,
 disabled,
 error: error62,
@@ -91701,7 +91702,7 @@ event.nativeEvent.isComposing || event.key === "Escape" && (event.preventDefault
 },
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("label", { className: "row-request-label", htmlFor: fieldID, children: "Tell the Architect what should change" }),
-/* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { className: "row-request-help", id: helpID, children: "Sends your note to the Architect; a revised proposal comes back for review." }),
+/* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { className: "row-request-help", id: helpID, children: help }),
 /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(
 Textarea,
 {
@@ -119400,7 +119401,7 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), findings = repository.findings.filter(({ code }) => !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry baseline check" : summary?.stale ? "Check commit ".concat(commitShort) : "Check baseline tests", canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "", baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test output" : baselineOnlyOutput ? "View baseline test output" : "View check output", recovery = inFeatureBrief && next === "fix_tests" && canStartRepair, outputPaneTitle = recovery ? "Existing tests" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output", stillFailing = recovery && check2?.read === !0 && check2.from.baseline?.op_id === baseline?.op_id && check2.from.repository.commit === currentCommit, quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), findings = repository.findings.filter(({ code }) => !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry baseline check" : summary?.stale ? "Check commit ".concat(commitShort) : "Check baseline tests", canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "", baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test output" : baselineOnlyOutput ? "View baseline test output" : "View check output", recovery = inFeatureBrief && next === "fix_tests" && canStartRepair, outputPaneTitle = recovery ? "Existing tests" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output", sameCheckedCommit = recovery && check2?.read === !0 && check2.from.baseline?.op_id === baseline?.op_id && check2.from.repository.commit === currentCommit, quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
 "ul",
 {
 className: "adoption-findings",
@@ -119530,7 +119531,7 @@ children: recovery ? check2?.read === !1 ? "Checking\u2026" : "Check for reposit
 }
 ) : null
 ] }),
-recovery ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "adoption-blocker-status", role: "status", children: stillFailing ? "The existing tests still block this request." : null }) : null
+recovery ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "adoption-blocker-status", role: "status", children: sameCheckedCommit ? "No new commit found." : null }) : null
 ] }) : next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Check again" }) }) : null,
 recovery ? repositoryFindings : null
 ]
@@ -127077,6 +127078,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
 RowRequest,
 {
 words: current.words,
+help: waitingOnAdoption ? "Posts your correction to Project channel for the Architect." : void 0,
 saving: sendingNote,
 disabled,
 error: current.error,

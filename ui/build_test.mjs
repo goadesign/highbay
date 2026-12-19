@@ -1472,7 +1472,10 @@ test("Discover views derive manual actions strictly from server brief.action and
       onStartRepair() {},
     }),
   };
-  const direction = { direction: { system_scope: "Refunds publish status.", outcomes: ["See the refund status."] } };
+  const direction = {
+    revision: 1,
+    direction: { system_scope: "Refunds publish status.", outcomes: ["See the refund status."] },
+  };
   for (const progress of [
     {},
     { architect_read_at: olderRequest.brief.architect_read_at },
@@ -1497,6 +1500,10 @@ test("Discover views derive manual actions strictly from server brief.action and
   const afterMergedRepair = renderToStaticMarkup(React.createElement(BriefView, {
     ...olderRequest,
     brief: { ...olderRequest.brief, outcomes: direction },
+    activeNote: {
+      key: "refund-correction", changeID: sentBrief.change_id, subject: direction.direction.system_scope,
+      context: { kind: "correction" }, words: "Show who requested it.", error: null,
+    },
     testRepair: {
       repair_id: "earlier-repair", base_commit: commitA, state: "merged", target_branch: "main",
       reason: { type: "failed_baseline", value: { ...failedCommit.baseline, commit: commitA } },
@@ -1506,6 +1513,8 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.match(afterMergedRepair, /View test output[\s\S]*aria-label="Earlier repair"[\s\S]*Fix merged on branch/);
   assert.match(afterMergedRepair, /aria-label="Earlier repair"[\s\S]*Original tests against the fix/);
+  assert.match(afterMergedRepair, /Posts your correction to Project channel for the Architect\.[\s\S]*Show who requested it\./);
+  assert.doesNotMatch(afterMergedRepair, /A revised proposal comes back for review/);
   const fixingCurrent = renderToStaticMarkup(React.createElement(BriefView, {
     ...olderRequest,
     testRepair: {

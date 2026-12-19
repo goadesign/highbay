@@ -167,7 +167,7 @@ export function AdoptionPanel({
       : "View check output";
   const recovery = inFeatureBrief && next === "fix_tests" && canStartRepair;
   const outputPaneTitle = recovery ? "Existing tests" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output";
-  const stillFailing = recovery && check?.read === true && check.from.baseline?.op_id === baseline?.op_id &&
+  const sameCheckedCommit = recovery && check?.read === true && check.from.baseline?.op_id === baseline?.op_id &&
     check.from.repository.commit === currentCommit;
   const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
   const retryDependencies = next === "retry_design_dependencies";
@@ -337,7 +337,7 @@ export function AdoptionPanel({
           </div>
           {recovery ? (
             <p className="adoption-blocker-status" role="status">
-              {stillFailing ? "The existing tests still block this request." : null}
+              {sameCheckedCommit ? "No new commit found." : null}
             </p>
           ) : null}
         </div>

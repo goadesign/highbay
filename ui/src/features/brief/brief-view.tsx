@@ -214,6 +214,7 @@ export function BriefView({
     return (
       <RowRequest
         words={current.words}
+        help={waitingOnAdoption ? "Posts your correction to Project channel for the Architect." : undefined}
         saving={sendingNote}
         disabled={disabled}
         error={current.error}

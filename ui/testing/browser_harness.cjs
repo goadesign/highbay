@@ -2999,8 +2999,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
     .find((button) => button.textContent.trim() === 'Check for repository changes')?.click(), true`);
   if ((await until(tab, `document.querySelector('.adoption-baseline [role="status"]')
-    ?.textContent.includes('The existing tests still block this request.')`)).timed_out) {
-    throw new Error("Checking for repository changes did not report the unchanged failure");
+    ?.textContent.includes('No new commit found.')`)).timed_out) {
+    throw new Error("Checking for repository changes did not report the unchanged commit");
   }
   const changeID = new URL(savedAddress).searchParams.get("change");
   const startPath = "/workspace/adoption/briefs/" + encodeURIComponent(changeID) + "/start";
