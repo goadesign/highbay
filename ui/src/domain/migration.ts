@@ -107,27 +107,29 @@ export function migrationOffersImportReview(migration: RepositoryMigration | und
   return migration?.state === "review_service_imports" || migration?.state === "unowned_files";
 }
 
-// migrationStatusSummary describes the overall migrate-first lifecycle state.
+// migrationStatusSummary pairs each migration action with its evidence. The
+// current failed check can be newer than the checkout expected by the migration.
 export function migrationStatusSummary(
   migration: RepositoryMigration,
-  baselineFailed = false,
+  failedBaselineCommit?: string,
 ): MigrationStatusSummary {
   const startShort = shortCommit(migration.starting_commit) ?? migration.starting_commit;
+  const checkedShort = shortCommit(failedBaselineCommit ?? migration.checkout_commit);
   const migrationShort = shortCommit(migration.migration_commit);
   const featureShort = shortCommit(migration.feature_commit);
   switch (migration.state) {
     case "waiting_for_baseline":
-      if (baselineFailed) {
+      if (failedBaselineCommit !== undefined) {
         return {
           badgeVariant: "warning",
           badgeLabel: "Tests failed",
-          detail: `Your feature request is saved until baseline tests pass on commit ${startShort}. Fix the failing tests below to continue.`,
+          detail: `Baseline tests failed on commit ${checkedShort}. Fix the failing tests to continue.`,
         };
       }
       return {
         badgeVariant: "accent",
         badgeLabel: "Waiting for baseline",
-        detail: `Your feature request is saved until baseline tests pass on commit ${startShort} before Highbay starts migrating the existing behavior to the Golden Path.`,
+        detail: "Your feature request stays saved until baseline tests pass.",
       };
     case "waiting_for_architect":
       return {
@@ -151,13 +153,13 @@ export function migrationStatusSummary(
       return {
         badgeVariant: "warning",
         badgeLabel: "Review boundaries",
-        detail: `Baseline tests passed on commit ${startShort}. Review the service boundary exceptions to continue your saved request.`,
+        detail: `Baseline tests passed on commit ${checkedShort}. Review the existing imports to continue.`,
       };
     case "restart":
       return {
         badgeVariant: "accent",
         badgeLabel: "Ready to restart",
-        detail: `Baseline tests passed on the current checkout after commit ${startShort}. Restart migration on the passing commit to keep your feature queued while migrating first.`,
+        detail: `Baseline tests passed on commit ${checkedShort}. Restart migration on this commit.`,
       };
     case "designing":
       return {

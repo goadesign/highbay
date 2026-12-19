@@ -194,7 +194,7 @@ export function WorkspaceAdoptionCards({
           pending={adoption.state.cleanup.pending}
           error={adoption.state.cleanup.error}
           confirmedKey={adoption.state.confirmedCleanupKey}
-          baselineFailed={workspaceAdoption?.next_action === "fix_tests"}
+          failedBaselineCommit={workspaceAdoption?.next_action === "fix_tests" ? workspaceAdoption.baseline?.commit : undefined}
           serviceCheck={migrationCheck === undefined || migrationCheckAction === undefined
             ? undefined
             : {
@@ -332,9 +332,17 @@ export function WorkspaceBriefStage({
   const migrationRestart = migrationForBrief?.state === "restart";
   const currentCommit = postMigrationReady ? migrationForBrief.feature_commit : workspaceAdoption?.repository.commit;
   const serviceStep = serviceCheckStep(workspaceAdoption, migrationForBrief);
-  // Retrying the check cannot change an already accepted service or start a second migration.
-  const savedScope = serviceStep !== undefined &&
-    (brief.delivery?.commit === currentCommit || migrationForBrief !== undefined) ? brief.delivery : undefined;
+  const canStartSaved = brief.action === "start" && currentCommit !== undefined;
+  const offersImportReview = migrationForBrief === undefined
+    ? workspaceAdoption?.next_action === "review_service_imports"
+    : migrationOffersImportReview(migrationForBrief);
+  const review = canStartSaved && offersImportReview ? currentServiceImports(workspaceAdoption) : undefined;
+  // A rerun on the accepted commit keeps the saved service, including when the
+  // owner retries a review decision after losing the response.
+  const sameCommitMigrationReview = migrationForBrief?.state === "review_service_imports" &&
+    review !== undefined && brief.delivery?.commit === review.baseline.commit;
+  const savedScope = sameCommitMigrationReview || (serviceStep !== undefined &&
+    (brief.delivery?.commit === currentCommit || migrationForBrief !== undefined)) ? brief.delivery : undefined;
   const strategyRepository = savedScope === undefined && !postMigrationReady && !migrationRestart && brief.action === "start" &&
     needsAdoptionStrategy(workspaceAdoption) ? workspaceAdoption?.repository : undefined;
   const chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy;
@@ -346,12 +354,6 @@ export function WorkspaceBriefStage({
   const resolvedSavedService = showSavedService && workspaceAdoption !== undefined
     ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService)
     : savedScope?.service;
-  const canStartSaved = brief.action === "start" && currentCommit !== undefined;
-  const offersImportReview = migrationForBrief === undefined
-    ? workspaceAdoption?.next_action === "review_service_imports"
-    : migrationOffersImportReview(migrationForBrief);
-  const review = canStartSaved && offersImportReview
-    ? currentServiceImports(workspaceAdoption) : undefined;
   const staleSavedBrief = !postMigrationReady && brief.delivery !== undefined && currentCommit !== undefined &&
     brief.delivery.commit !== currentCommit;
   const originalProof = testRepair?.candidate?.original_test_proof;

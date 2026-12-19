@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -54,8 +55,9 @@ func checkRepositoryMigrationInBrowser(t *testing.T) {
 	runBrowserGit(t, repo, "add", "go.mod", "go.sum", "cmd/orders/main.go", "design/orders.go")
 	runBrowserGit(t, repo, "commit", "-m", "Initial custom-layout Goa service")
 
-	// Prepare a newer commit with a boundary exception that has a service owner.
-	// The browser advances the original branch to it after saving the migration.
+	// Prepare two newer commits with the same assignable boundary exception.
+	// The browser checks a failure and its rerun on the first, then an ordinary
+	// passing check on the second while the migration still holds the original commit.
 	runBrowserGit(t, repo, "switch", "-c", "assignable-imports")
 	for path, content := range map[string]string{
 		importguard.InventoryPath: `{"orders":{"service_package":"gen/orders","composition":"highbay",
@@ -69,6 +71,8 @@ func checkRepositoryMigrationInBrowser(t *testing.T) {
 	}
 	runBrowserGit(t, repo, "add", importguard.InventoryPath, "services/orders/orders.go", "shared/state.go")
 	runBrowserGit(t, repo, "commit", "-m", "Add an assignable service import")
+	runBrowserGit(t, repo, "branch", "rerun-imports")
+	runBrowserGit(t, repo, "commit", "--allow-empty", "-m", "Advance the checkout for an ordinary check")
 	runBrowserGit(t, repo, "switch", "main")
 
 	helperDir := t.TempDir()
@@ -81,23 +85,33 @@ const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity 
 rl.once("line", (line) => {
   rl.close();
   const spec = JSON.parse(line);
-  const output = "ok  \texample.com/orders/cmd/orders\t0.01s\n";
+  const failed = process.argv[2] === "fail";
+  const output = failed ? "FAIL\texample.com/orders/cmd/orders\n" : "ok  \texample.com/orders/cmd/orders\t0.01s\n";
   const raw = Buffer.from(output, "utf8");
   fs.writeFileSync(path.join(spec.dir, "output.log"), raw);
   fs.writeFileSync(path.join(spec.dir, "output.json"), JSON.stringify({ captured: raw.length, dropped: 0 }));
+  const baseline = failed
+    ? { state: "tests_failed", message: "Go tests failed in the selected module." }
+    : { state: "passed", message: "Baseline tests passed." };
   const result = spec.tool === "run_baseline_check"
-    ? { baseline: { state: "passed", message: "Baseline tests passed." } }
+    ? { baseline }
     : { error: { message: "unexpected check tool: " + spec.tool } };
   process.stdin.destroy();
   process.stdout.write(JSON.stringify(result) + "\n", () => process.exit(0));
 });
 `), 0o600))
 
+	var failNextBaseline atomic.Bool
 	vp := startViewsProject(t, controlplane.Options{
 		WorkspaceDir:     repo,
 		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
 
-		CheckHelper:  func() *exec.Cmd { return exec.Command(node, helperScript) },
+		CheckHelper: func() *exec.Cmd {
+			if failNextBaseline.Swap(false) {
+				return exec.Command(node, helperScript, "fail")
+			}
+			return exec.Command(node, helperScript)
+		},
 		CheckTimeout: time.Minute,
 	})
 	guideToken := vp.agent(t, "guide")
@@ -105,20 +119,26 @@ rl.once("line", (line) => {
 	const reviewPath = "/__test/migration-branch/review"
 	const mainPath = "/__test/migration-branch/main"
 	const advancePath = "/__test/migration-branch/advance"
+	const rerunPath = "/__test/migration-branch/advance-rerun"
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && (r.URL.Path == reviewPath || r.URL.Path == mainPath || r.URL.Path == advancePath) {
+		if r.Method == http.MethodPost && (r.URL.Path == reviewPath || r.URL.Path == mainPath || r.URL.Path == advancePath || r.URL.Path == rerunPath) {
 			args := []string{"switch", "main"}
 			switch r.URL.Path {
 			case reviewPath:
 				args = []string{"switch", "-c", "boundary-review"}
 			case advancePath:
 				args = []string{"merge", "--ff-only", "assignable-imports"}
+			case rerunPath:
+				args = []string{"merge", "--ff-only", "rerun-imports"}
 			}
 			cmd := exec.CommandContext(r.Context(), "git", append([]string{"-C", repo}, args...)...)
 			if out, err := cmd.CombinedOutput(); err != nil {
 				http.Error(w, string(out), http.StatusInternalServerError)
 				return
+			}
+			if r.URL.Path == rerunPath {
+				failNextBaseline.Store(true)
 			}
 			w.WriteHeader(http.StatusNoContent)
 			return

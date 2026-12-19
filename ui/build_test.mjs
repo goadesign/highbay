@@ -3940,6 +3940,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const restartMigration = {
     feature_change_id: "chg-feature",
     starting_commit: startCommit,
+    checkout_commit: repairedCommit,
     target_branch: "main",
     state: "restart",
   };
@@ -3971,6 +3972,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   }));
   assert.ok(restartPanelHtml.includes("Ready to restart"));
   assert.ok(restartPanelHtml.includes("Open saved request"));
+  assert.ok(restartPanelHtml.includes(`Baseline tests passed on commit ${repairedCommit.slice(0, 7)}. Restart migration`));
 
   // Repository-wide findings on a different commit do not change the action
   // that is authorized for this saved migration.
@@ -4016,15 +4018,23 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.doesNotMatch(homeRestartHtml, /Review boundaries/);
 
   // An explicit rerun of that newer commit can require a fresh review. The
-  // owner submits the passing operation for the commit they reviewed.
+  // owner picks a service and submits it with the passing operation they reviewed.
   const rerunReview = importReviewFixture(repairedCommit);
+  const noServingEntrypoint = {
+    code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point", detail: "Pick one.", files: [],
+  };
+  rerunReview.repository.findings.push(noServingEntrypoint);
+  rerunReview.repository.main_packages = ["cmd/orders", "cmd/worker"];
   rerunReview.previous_baseline = { ...rerunReview.baseline, op_id: "b".repeat(32), state: "tests_failed" };
-  const migrationImportReview = { ...restartMigration, state: "review_service_imports", checkout_commit: repairedCommit };
+  const migrationImportReview = { ...restartMigration, state: "review_service_imports" };
+  const chosenService = { type: "existing", value: { package_dir: "cmd/worker" } };
   const restartReview = WorkspaceBriefStage({
     ...briefStageProps, migration: migrationImportReview, workspaceAdoption: rerunReview,
+    savedServiceChoices: { "chg-feature": chosenService },
   });
   const restartReviewHtml = renderToStaticMarkup(restartReview);
   assert.match(restartReviewHtml, /Review existing service boundaries/);
+  assert.match(restartReviewHtml, /Adoption target/);
   assert.match(restartReviewHtml, /Keep and start design/);
   assert.doesNotMatch(restartReviewHtml, /Restart migration on the passing commit|>Restart migration</);
   assert.equal(deliveryRowLabel(briefStageProps.brief, rerunReview, undefined, migrationImportReview),
@@ -4035,7 +4045,27 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(homeReviewHtml, /Review boundaries[\s\S]*Open saved request/);
   assert.doesNotMatch(homeReviewHtml, /Ready to restart/);
   restartReview.props.importReview.props.onChoose("migrate_first");
-  assert.deepEqual(startedPayloads.pop(), ["chg-feature", repairedCommit, undefined, "migrate_first", rerunReview.baseline.op_id]);
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", repairedCommit, chosenService, "migrate_first", rerunReview.baseline.op_id]);
+
+  // A same-commit rerun shows the service already saved with the request and
+  // sends that scope again so retrying a lost response matches the accepted request.
+  const sameCommitReview = importReviewFixture(startCommit);
+  sameCommitReview.repository.findings.push(noServingEntrypoint);
+  sameCommitReview.repository.main_packages = ["cmd/legacy", "cmd/worker"];
+  const reviewSavedScope = WorkspaceBriefStage({
+    ...briefStageProps,
+    migration: { ...migrationImportReview, checkout_commit: startCommit },
+    workspaceAdoption: sameCommitReview,
+    savedServiceChoices: { "chg-feature": chosenService },
+  });
+  const savedScopeHtml = renderToStaticMarkup(reviewSavedScope);
+  assert.match(savedScopeHtml, /Adopting <code>cmd\/legacy<\/code>/);
+  assert.doesNotMatch(savedScopeHtml, /Adoption target|Main package to adopt/,
+    "Reviewing again on the same commit must not offer to change the saved service");
+  reviewSavedScope.props.importReview.props.onChoose("leave_as_is");
+  assert.deepEqual(startedPayloads.pop(), [
+    "chg-feature", startCommit, briefStageProps.brief.delivery.service, "leave_as_is", sameCommitReview.baseline.op_id,
+  ]);
 
   // A held migration that the current review blocks says why it waits, shows
   // that review with only Leave as is, and sends leave_as_is for the commit the
@@ -4123,6 +4153,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const waitingMigration = {
     feature_change_id: "chg-feature",
     starting_commit: startCommit,
+    checkout_commit: startCommit,
     target_branch: "main",
     state: "waiting_for_baseline",
   };
@@ -4130,12 +4161,13 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     repository: {
       class: "go",
       source: "committed_tree",
-      commit: startCommit,
+      commit: repairedCommit,
       dirty: false,
       module_path: "example.com/orders",
       main_packages: ["cmd/orders"],
       findings: [],
     },
+    baseline: { commit: repairedCommit, op_id: "c".repeat(32), state: "tests_failed", module_path: "example.com/orders" },
     next_action: "fix_tests",
   };
   assert.equal(
@@ -4153,7 +4185,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     pending: null,
     error: null,
     confirmedKey: null,
-    baselineFailed: true,
+    failedBaselineCommit: failedBaselineAdoption.baseline.commit,
     onStartCleanup: () => {},
     onSkipCleanup: () => {},
     onApproveCleanup: () => {},
@@ -4166,7 +4198,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onRefresh: () => {},
   }));
   assert.ok(failedBaselinePanelHtml.includes("Tests failed"));
-  assert.ok(failedBaselinePanelHtml.includes("saved until baseline tests pass"));
+  assert.ok(failedBaselinePanelHtml.includes(`Baseline tests failed on commit ${repairedCommit.slice(0, 7)}`));
   assert.equal(failedBaselinePanelHtml.includes("Waiting for baseline"), false);
 
   const restartWithServiceElement = WorkspaceBriefStage({

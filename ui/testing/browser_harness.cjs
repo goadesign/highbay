@@ -4024,6 +4024,7 @@ async function runMigrationScenario(dt, input, facts) {
   const restored = await fetch(input.origin + "/__test/migration-branch/main", { method: "POST" });
   if (!restored.ok) throw new Error("Could not return to the migration fixture's branch: " + await restored.text());
   await navigate(tab, input.origin + "/views");
+  await checkMigrationRerunCommit(tab, input, originalCommit);
   await checkMigrationRestartWithImports(tab, input, featureID, originalCommit);
 
   // Call the real Architect credential's brief-only begin_migration_change endpoint.
@@ -4066,6 +4067,53 @@ async function runMigrationScenario(dt, input, facts) {
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// Project Home credits the commit that failed and then passed its rerun while
+// the saved migration still names an older starting commit.
+async function checkMigrationRerunCommit(tab, input, originalCommit) {
+  const advanced = await fetch(input.origin + "/__test/migration-branch/advance-rerun", { method: "POST" });
+  if (!advanced.ok) throw new Error("Could not advance the rerun fixture: " + await advanced.text());
+  await reload(tab);
+  const commit = (await readBrowserWorkspace(tab, input)).adoption.repository.commit;
+  if (commit === originalCommit) throw new Error("The rerun fixture needs a different commit from the saved migration");
+  const short = commit.slice(0, 7);
+  const action = (label) => `Array.from(document.querySelectorAll('main button')).find(button =>
+    button.textContent.trim() === ${JSON.stringify(label)})`;
+  const check = action("Check commit " + short);
+  if ((await until(tab, `Boolean(${check})`)).timed_out) throw new Error("The rerun fixture commit could not be checked");
+  await evaluate(tab, `(${check}).click()`);
+  const rerun = action("Rerun baseline tests");
+  if ((await until(tab, `Boolean(${rerun})`)).timed_out) throw new Error("The newer failure did not offer a rerun");
+  const failed = await readBrowserWorkspace(tab, input);
+  if (failed.adoption?.baseline?.commit !== commit || failed.adoption.baseline.state !== "tests_failed" ||
+      failed.migration?.state !== "waiting_for_baseline" || failed.migration.starting_commit !== originalCommit) {
+    throw new Error("The saved migration fixture did not hold the original commit while the newer baseline failed");
+  }
+  const failedSummary = await evaluate(tab, `document.querySelector('.repair-card[data-state="waiting_for_baseline"] .repair-copy')?.textContent`);
+  await captureBriefScreens(tab, input.capture_directory, "migration-rerun-failed-home");
+  await setViewport(tab, 1440, 900, false);
+  await evaluate(tab, `(${rerun}).click()`);
+  const reviewCard = `document.querySelector('.repair-card[data-state="review_service_imports"]')`;
+  if ((await until(tab, `Boolean(${reviewCard})`)).timed_out) throw new Error("The passing rerun did not open import review");
+  const passed = await readBrowserWorkspace(tab, input);
+  if (passed.adoption?.baseline?.commit !== commit || passed.adoption.baseline.state !== "passed" ||
+      passed.adoption.previous_baseline?.op_id !== failed.adoption.baseline.op_id ||
+      passed.migration?.starting_commit !== originalCommit || passed.migration.checkout_commit !== commit) {
+    throw new Error("The reviewed migration fixture did not record the newer passing baseline and its earlier failure");
+  }
+  const passedSummary = await evaluate(tab, `(${reviewCard}).querySelector('.repair-copy')?.textContent`);
+  await captureBriefScreens(tab, input.capture_directory, "migration-rerun-passed-home");
+  await setViewport(tab, 1440, 900, false);
+  const oldCommit = originalCommit.slice(0, 7);
+  if (!failedSummary?.includes(`commit ${short}`) || failedSummary.includes(oldCommit) ||
+      !passedSummary?.includes(`commit ${short}`) || passedSummary.includes(oldCommit)) {
+    throw new Error(`Project Home did not name the checked commit ${short}. Failed: ${failedSummary} Passed: ${passedSummary}`);
+  }
+  if (!await evaluate(tab, `Array.from((${reviewCard}).querySelectorAll('a')).some(link => link.textContent.trim() === 'Open saved request') &&
+    document.querySelector('main')?.innerText.includes('Review existing service boundaries')`)) {
+    throw new Error("Project Home and Work did not point to the same saved import review");
+  }
 }
 
 // The newer commit has a boundary exception a service owns. The saved

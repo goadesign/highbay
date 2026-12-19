@@ -36,7 +36,7 @@ export interface RepositoryMigrationPanelProps {
   pending: "start" | "skip" | "approve" | "discard" | null;
   error: string | null;
   confirmedKey: string | null;
-  baselineFailed?: boolean;
+  failedBaselineCommit?: string;
   serviceCheck?: MigrationServiceCheckState;
   inFeatureBrief?: boolean;
   placement?: "above" | "below";
@@ -64,7 +64,7 @@ export function RepositoryMigrationPanel({
   pending,
   error,
   confirmedKey,
-  baselineFailed = false,
+  failedBaselineCommit,
   serviceCheck,
   inFeatureBrief = false,
   placement = "above",
@@ -93,7 +93,7 @@ export function RepositoryMigrationPanel({
     ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== undefined ? cleanup : undefined);
   const status = activeCleanup !== undefined && migration.state === "cleanup"
     ? cleanupStatusSummary(activeCleanup, migration.target_branch)
-    : migrationStatusSummary(migration, baselineFailed);
+    : migrationStatusSummary(migration, failedBaselineCommit);
   const startShort = shortCommit(migration.starting_commit);
   const migrationShort = shortCommit(migration.migration_commit);
   const featureShort = shortCommit(migration.feature_commit);
