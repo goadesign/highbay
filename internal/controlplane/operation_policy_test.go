@@ -226,7 +226,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"get_change": designReads, "preview_architecture": designReads, "diff": designReads, "get_verification": runReads, "list_verifications": runReads, "list_traces": common, "get_story_refresh": designReads,
 		"read_check_output": {CallerUser, CallerGuide, CallerBuilder, CallerTestRepair, CallerLegacyCleanup},
 		"list_changes":      designReads, "get_workspace": {CallerUser}, "wait_for_changes": {CallerUser}, "decline_revision": {CallerUser},
-		"run_baseline_check": {CallerUser}, "start_repository_brief": {CallerUser},
+		"run_baseline_check": {CallerUser}, "rerun_baseline_check": {CallerUser}, "start_repository_brief": {CallerUser},
 		"get_baseline_test_failures":     {CallerUser},
 		"get_baseline_test_source":       {CallerUser},
 		"list_repository_finding_files":  {CallerUser},

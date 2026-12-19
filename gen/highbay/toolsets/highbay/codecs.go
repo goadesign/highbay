@@ -5805,6 +5805,36 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Result or recovery instructions after the operation ends.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
+		JSONType:    "object",
+		Description: "Failed baseline that the owner reran. Its operation ID still opens its original logs and test source.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Server-issued operation ID. Use it to open the check's recorded output.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit of the files used by the test runner.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Import path of the selected Go module at that commit.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Progress or outcome of the selected module's check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Result or recovery instructions after the operation ends.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check_failure")},
 		JSONType:    "string",
 		Description: "Why committing or resolving the design dependencies stopped before Go could select them. Present when the owner can retry the check.",
@@ -6326,6 +6356,36 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Result or recovery instructions after the operation ends.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
+		JSONType:    "object",
+		Description: "Failed baseline that the owner reran. Its operation ID still opens its original logs and test source.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Server-issued operation ID. Use it to open the check's recorded output.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit of the files used by the test runner.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Import path of the selected Go module at that commit.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Progress or outcome of the selected module's check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Result or recovery instructions after the operation ends.",
 	},
@@ -13903,6 +13963,36 @@ var getBriefResultFields = []tools.FieldMetadata{
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Result or recovery instructions after the operation ends.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
+		JSONType:    "object",
+		Description: "Failed baseline that the owner reran. Its operation ID still opens its original logs and test source.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Server-issued operation ID. Use it to open the check's recorded output.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit of the files used by the test runner.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Import path of the selected Go module at that commit.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Progress or outcome of the selected module's check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Result or recovery instructions after the operation ends.",
 	},
@@ -80758,6 +80848,13 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
+		case "previous_baseline":
+			if err := validateBeginChangeResultBaselineCheckTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Failed baseline that the owner reran. Its operation ID still opens its original logs and test source.",
+			); err != nil {
+				return err
+			}
 		case "repository":
 			if err := validateBeginChangeResultRepositoryInspectionTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -80778,6 +80875,7 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 				"dependency_check_failure",
 				"import_check_failure",
 				"next_action",
+				"previous_baseline",
 				"repository",
 				"service_imports",
 			})
@@ -96130,6 +96228,9 @@ func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *toolhttp.WorkspaceAd
 	if v.Baseline != nil {
 		res.Baseline = decodeBaselineCheckTransportToBaselineCheck(v.Baseline)
 	}
+	if v.PreviousBaseline != nil {
+		res.PreviousBaseline = decodeBaselineCheckTransportToBaselineCheck(v.PreviousBaseline)
+	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = decodeServiceImportCheckFailureTransportToServiceImportCheckFailure(v.ImportCheckFailure)
 	}
@@ -96433,6 +96534,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *
 	res.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBaselineCheckTransport(v.Baseline)
+	}
+	if v.PreviousBaseline != nil {
+		res.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport(v.PreviousBaseline)
 	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(v.ImportCheckFailure)

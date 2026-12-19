@@ -713,6 +713,12 @@ paths:
                                     import_check_failure:
                                         message: f
                                     next_action: fix_tests
+                                    previous_baseline:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: interrupted
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -1767,6 +1773,12 @@ paths:
                                     import_check_failure:
                                         message: f
                                     next_action: fix_tests
+                                    previous_baseline:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: interrupted
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -8796,6 +8808,12 @@ paths:
                                     import_check_failure:
                                         message: f
                                     next_action: fix_tests
+                                    previous_baseline:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: interrupted
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -12890,6 +12908,12 @@ paths:
                                     import_check_failure:
                                         message: f
                                     next_action: fix_tests
+                                    previous_baseline:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: interrupted
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -13302,6 +13326,12 @@ paths:
                                     import_check_failure:
                                         message: f
                                     next_action: fix_tests
+                                    previous_baseline:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: interrupted
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -16582,6 +16612,12 @@ paths:
                                     import_check_failure:
                                         message: f
                                     next_action: fix_tests
+                                    previous_baseline:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: interrupted
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -27805,6 +27841,100 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /workspace/adoption/baseline/rerun:
+        post:
+            tags:
+                - highbay
+            summary: rerun_baseline_check highbay
+            description: Rerun the project owner's displayed test failure against the same committed Go module. An accepted action starts a new server-owned operation and keeps the previous check's output and source. Read get_workspace for progress and the new result.
+            operationId: highbay#rerun_baseline_check
+            requestBody:
+                description: Request body for rerun_baseline_check.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RerunBaselineCheckRequestBody'
+                        example:
+                            op_id: 6f379bedfdd3c1a82c3f9eb2684626c6
+            responses:
+                "202":
+                    description: Accepted response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BaselineCheck'
+                            example:
+                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                message: Quaerat pariatur.
+                                module_path: Ut fugit explicabo deleniti quasi rerum.
+                                op_id: Fuga dolore.
+                                state: tests_failed
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The displayed failure no longer matches the selected commit or another repository operation is running.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The displayed baseline does not report a test failure that can be rerun.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "501":
+                    description: 'not_implemented: The project server has no configured check runner.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_implemented
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The project server is shutting down.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /workspace/adoption/briefs:
         post:
             tags:
@@ -31223,6 +31353,12 @@ paths:
                                     import_check_failure:
                                         message: f
                                     next_action: fix_tests
+                                    previous_baseline:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: interrupted
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -33696,6 +33832,12 @@ components:
                     import_check_failure:
                         message: f
                     next_action: fix_tests
+                    previous_baseline:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        message: Provident ullam consequatur quos non ullam.
+                        module_path: A suscipit dolores minus.
+                        op_id: Perferendis iste suscipit error et magni tenetur.
+                        state: interrupted
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -34634,6 +34776,12 @@ components:
                     import_check_failure:
                         message: f
                     next_action: fix_tests
+                    previous_baseline:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        message: Provident ullam consequatur quos non ullam.
+                        module_path: A suscipit dolores minus.
+                        op_id: Perferendis iste suscipit error et magni tenetur.
+                        state: interrupted
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -51459,6 +51607,19 @@ components:
                 - scenario
                 - hook
                 - touching_agreements
+        RerunBaselineCheckRequestBody:
+            type: object
+            properties:
+                op_id:
+                    type: string
+                    description: Operation ID of the current failed baseline displayed in Discover.
+                    example: 6f379bedfdd3c1a82c3f9eb2684626c6
+                    pattern: ^[0-9a-f]{32}$
+            description: Request body for rerun_baseline_check.
+            example:
+                op_id: 6f379bedfdd3c1a82c3f9eb2684626c6
+            required:
+                - op_id
         ResolveDesignUpdateRequestBody:
             type: object
             properties:
@@ -77665,6 +77826,8 @@ components:
                         - retry_service_imports
                         - review_service_imports
                         - send_request
+                previous_baseline:
+                    $ref: '#/components/schemas/BaselineCheck'
                 repository:
                     $ref: '#/components/schemas/RepositoryInspection'
                 service_imports:
@@ -77681,6 +77844,12 @@ components:
                 import_check_failure:
                     message: f
                 next_action: fix_tests
+                previous_baseline:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    message: Provident ullam consequatur quos non ullam.
+                    module_path: A suscipit dolores minus.
+                    op_id: Perferendis iste suscipit error et magni tenetur.
+                    state: interrupted
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -78833,6 +79002,12 @@ components:
                     import_check_failure:
                         message: f
                     next_action: fix_tests
+                    previous_baseline:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        message: Provident ullam consequatur quos non ullam.
+                        module_path: A suscipit dolores minus.
+                        op_id: Perferendis iste suscipit error et magni tenetur.
+                        state: interrupted
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9

@@ -3773,6 +3773,9 @@ type BeginChangeResultWorkspaceAdoptionTransport struct {
 	Repository *BeginChangeResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BeginChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
+	// Failed baseline that the owner reran. Its operation ID still opens its
+	// original logs and test source.
+	PreviousBaseline *BeginChangeResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// Why committing or resolving the design dependencies stopped before Go could
 	// select them. Present when the owner can retry the check.
 	DependencyCheckFailure *string `json:"dependency_check_failure,omitempty"`
@@ -3806,6 +3809,11 @@ func ValidateBeginChangeResultWorkspaceAdoptionTransport(value *BeginChangeResul
 	}
 	if value.Baseline != nil {
 		if err2 := ValidateBeginChangeResultBaselineCheckTransport(value.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.PreviousBaseline != nil {
+		if err2 := ValidateBeginChangeResultBaselineCheckTransport(value.PreviousBaseline); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -4643,6 +4651,9 @@ type BeginMigrationChangeResultWorkspaceAdoptionTransport struct {
 	Repository *BeginMigrationChangeResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BeginMigrationChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
+	// Failed baseline that the owner reran. Its operation ID still opens its
+	// original logs and test source.
+	PreviousBaseline *BeginMigrationChangeResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// Why committing or resolving the design dependencies stopped before Go could
 	// select them. Present when the owner can retry the check.
 	DependencyCheckFailure *string `json:"dependency_check_failure,omitempty"`
@@ -4676,6 +4687,11 @@ func ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport(value *BeginMi
 	}
 	if value.Baseline != nil {
 		if err2 := ValidateBeginMigrationChangeResultBaselineCheckTransport(value.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.PreviousBaseline != nil {
+		if err2 := ValidateBeginMigrationChangeResultBaselineCheckTransport(value.PreviousBaseline); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -11924,6 +11940,9 @@ type GetBriefResultWorkspaceAdoptionTransport struct {
 	Repository *GetBriefResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *GetBriefResultBaselineCheckTransport `json:"baseline,omitempty"`
+	// Failed baseline that the owner reran. Its operation ID still opens its
+	// original logs and test source.
+	PreviousBaseline *GetBriefResultBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// Why committing or resolving the design dependencies stopped before Go could
 	// select them. Present when the owner can retry the check.
 	DependencyCheckFailure *string `json:"dependency_check_failure,omitempty"`
@@ -11957,6 +11976,11 @@ func ValidateGetBriefResultWorkspaceAdoptionTransport(value *GetBriefResultWorks
 	}
 	if value.Baseline != nil {
 		if err2 := ValidateGetBriefResultBaselineCheckTransport(value.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.PreviousBaseline != nil {
+		if err2 := ValidateGetBriefResultBaselineCheckTransport(value.PreviousBaseline); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -63505,6 +63529,19 @@ func encodeBaselineCheckToBeginChangeResultBaselineCheckTransport(v *highbay.Bas
 	return res
 }
 
+func encodeBaselineCheckToBeginChangeResultBaselineCheckTransport2(v *highbay.BaselineCheck) *BeginChangeResultBaselineCheckTransport {
+	res := &BeginChangeResultBaselineCheckTransport{
+		OpID:       &v.OpID,
+		ModulePath: &v.ModulePath,
+		State:      &v.State,
+		Message:    v.Message,
+	}
+	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
 func encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport(v *highbay.BaselineCheck) *BeginMigrationChangeResultBaselineCheckTransport {
 	res := &BeginMigrationChangeResultBaselineCheckTransport{
 		OpID:       &v.OpID,
@@ -63518,7 +63555,33 @@ func encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport(v *hi
 	return res
 }
 
+func encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport2(v *highbay.BaselineCheck) *BeginMigrationChangeResultBaselineCheckTransport {
+	res := &BeginMigrationChangeResultBaselineCheckTransport{
+		OpID:       &v.OpID,
+		ModulePath: &v.ModulePath,
+		State:      &v.State,
+		Message:    v.Message,
+	}
+	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
 func encodeBaselineCheckToGetBriefResultBaselineCheckTransport(v *highbay.BaselineCheck) *GetBriefResultBaselineCheckTransport {
+	res := &GetBriefResultBaselineCheckTransport{
+		OpID:       &v.OpID,
+		ModulePath: &v.ModulePath,
+		State:      &v.State,
+		Message:    v.Message,
+	}
+	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeBaselineCheckToGetBriefResultBaselineCheckTransport2(v *highbay.BaselineCheck) *GetBriefResultBaselineCheckTransport {
 	res := &GetBriefResultBaselineCheckTransport{
 		OpID:       &v.OpID,
 		ModulePath: &v.ModulePath,
@@ -84793,6 +84856,9 @@ func encodeWorkspaceAdoptionToBeginChangeResultWorkspaceAdoptionTransport(v *hig
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBeginChangeResultBaselineCheckTransport(v.Baseline)
 	}
+	if v.PreviousBaseline != nil {
+		res.PreviousBaseline = encodeBaselineCheckToBeginChangeResultBaselineCheckTransport2(v.PreviousBaseline)
+	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = encodeServiceImportCheckFailureToBeginChangeResultServiceImportCheckFailureTransport(v.ImportCheckFailure)
 	}
@@ -84813,6 +84879,9 @@ func encodeWorkspaceAdoptionToBeginMigrationChangeResultWorkspaceAdoptionTranspo
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport(v.Baseline)
 	}
+	if v.PreviousBaseline != nil {
+		res.PreviousBaseline = encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport2(v.PreviousBaseline)
+	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = encodeServiceImportCheckFailureToBeginMigrationChangeResultServiceImportCheckFailureTransport(v.ImportCheckFailure)
 	}
@@ -84832,6 +84901,9 @@ func encodeWorkspaceAdoptionToGetBriefResultWorkspaceAdoptionTransport(v *highba
 	res.Repository = encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToGetBriefResultBaselineCheckTransport(v.Baseline)
+	}
+	if v.PreviousBaseline != nil {
+		res.PreviousBaseline = encodeBaselineCheckToGetBriefResultBaselineCheckTransport2(v.PreviousBaseline)
 	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = encodeServiceImportCheckFailureToGetBriefResultServiceImportCheckFailureTransport(v.ImportCheckFailure)

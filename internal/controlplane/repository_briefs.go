@@ -502,7 +502,7 @@ func (c *ControlPlane) advanceRepositoryBriefs(ctx context.Context, commit genhi
 	}
 	ctx, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
 	defer cancel()
-	_, err := c.runBaselineCheck(ctx, commit)
+	_, err := c.runBaselineCheck(ctx, commit, false)
 	if err != nil && !expectedRequestRefusal(err) && ctx.Err() == nil {
 		otel.Handle(err)
 	}

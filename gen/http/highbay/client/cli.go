@@ -1521,6 +1521,31 @@ func BuildRunBaselineCheckPayload(highbayRunBaselineCheckBody *string) (*highbay
 	return v, nil
 }
 
+// BuildRerunBaselineCheckPayload builds the payload for the highbay
+// rerun_baseline_check endpoint from CLI flags.
+func BuildRerunBaselineCheckPayload(highbayRerunBaselineCheckBody *string) (*highbay.RerunBaselineCheckPayload, error) {
+	var err error
+	var body RerunBaselineCheckRequestBody
+	{
+		if highbayRerunBaselineCheckBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRerunBaselineCheckBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"op_id\": \"6f379bedfdd3c1a82c3f9eb2684626c6\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", body.OpID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RerunBaselineCheckPayload{
+		OpID: body.OpID,
+	}
+
+	return v, nil
+}
+
 // BuildGetBaselineTestFailuresPayload builds the payload for the highbay
 // get_baseline_test_failures endpoint from CLI flags.
 func BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpID *string, highbayGetBaselineTestFailuresCursor *string) (*highbay.GetBaselineTestFailuresPayload, error) {

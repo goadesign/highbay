@@ -5228,6 +5228,129 @@ func EncodeRunBaselineCheckError(encoder func(context.Context, http.ResponseWrit
 	}
 }
 
+// EncodeRerunBaselineCheckResponse returns an encoder for responses returned
+// by the highbay rerun_baseline_check endpoint.
+func EncodeRerunBaselineCheckResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.BaselineCheck)
+		enc := encoder(ctx, w)
+		body := NewRerunBaselineCheckResponseBody(res)
+		w.WriteHeader(http.StatusAccepted)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeRerunBaselineCheckRequest returns a decoder for requests sent to the
+// highbay rerun_baseline_check endpoint.
+func DecodeRerunBaselineCheckRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.RerunBaselineCheckPayload, error) {
+	return func(r *http.Request) (*highbay.RerunBaselineCheckPayload, error) {
+		var payload *highbay.RerunBaselineCheckPayload
+		var (
+			body RerunBaselineCheckRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateRerunBaselineCheckRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewRerunBaselineCheckPayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeRerunBaselineCheckError returns an encoder for errors returned by the
+// rerun_baseline_check highbay endpoint.
+func EncodeRerunBaselineCheckError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRerunBaselineCheckConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRerunBaselineCheckUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "not_implemented":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRerunBaselineCheckNotImplementedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotImplemented)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRerunBaselineCheckUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRerunBaselineCheckForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeGetBaselineTestFailuresResponse returns an encoder for responses
 // returned by the highbay get_baseline_test_failures endpoint.
 func EncodeGetBaselineTestFailuresResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -18369,6 +18492,9 @@ func marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(v *highbay.W
 	}
 	if v.Baseline != nil {
 		res.Baseline = marshalHighbayBaselineCheckToBaselineCheckResponseBody(v.Baseline)
+	}
+	if v.PreviousBaseline != nil {
+		res.PreviousBaseline = marshalHighbayBaselineCheckToBaselineCheckResponseBody(v.PreviousBaseline)
 	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = marshalHighbayServiceImportCheckFailureToServiceImportCheckFailureResponseBody(v.ImportCheckFailure)

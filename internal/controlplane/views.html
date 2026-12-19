@@ -101244,6 +101244,9 @@ return { path: "/workspace/overview", body: void 0 };
 function encodeRunBaselineCheck(request) {
 return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
 }
+function encodeRerunBaselineCheck(request) {
+return { path: "/workspace/adoption/baseline/rerun", body: JSON.stringify(request) };
+}
 function encodeGetBaselineTestFailures(request) {
 let query = new URLSearchParams();
 request.cursor !== void 0 && query.set("cursor", String(request.cursor));
@@ -101583,6 +101586,9 @@ return isServerError(value);
 function decodeRunBaselineCheckFailure(_status, value) {
 return isServerError(value);
 }
+function decodeRerunBaselineCheckFailure(_status, value) {
+return isServerError(value);
+}
 function decodeGetBaselineTestFailuresFailure(_status, value) {
 return isServerError(value);
 }
@@ -101836,6 +101842,7 @@ get_update_status: { method: "GET", success: 200, encode: encodeGetUpdateStatus,
 apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode: isApplyUpdateResult, decodeFailure: decodeApplyUpdateFailure },
 get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
 run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
+rerun_baseline_check: { method: "POST", success: 202, encode: encodeRerunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRerunBaselineCheckFailure },
 get_baseline_test_failures: { method: "GET", success: 200, encode: encodeGetBaselineTestFailures, decode: isBaselineTestFailurePage, decodeFailure: decodeGetBaselineTestFailuresFailure },
 get_baseline_test_source: { method: "GET", success: 200, encode: encodeGetBaselineTestSource, decode: isBaselineTestSource, decodeFailure: decodeGetBaselineTestSourceFailure },
 list_repository_finding_files: { method: "GET", success: 200, encode: encodeListRepositoryFindingFiles, decode: isRepositoryFindingFilePage, decodeFailure: decodeListRepositoryFindingFilesFailure },
@@ -107862,6 +107869,18 @@ type: "array",
 items: {
 $ref: "#/$defs/BuildAgreement"
 }
+}
+},
+additionalProperties: !1
+},
+RerunBaselineCheckRequestBody: {
+type: "object",
+required: [
+"op_id"
+],
+properties: {
+op_id: {
+type: "string"
 }
 },
 additionalProperties: !1
@@ -114517,6 +114536,9 @@ enum: [
 "review_service_imports",
 "send_request"
 ]
+},
+previous_baseline: {
+$ref: "#/$defs/BaselineCheck"
 },
 repository: {
 $ref: "#/$defs/RepositoryInspection"
