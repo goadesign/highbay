@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -228,8 +229,6 @@ func (c *ControlPlane) migrationReady(
 	switch c.rerunMigrationStep(delivery, saved) {
 	case migrationImportReviewRequired:
 		return nil, genhighbay.MakeUnprocessable(errors.New("review the service imports from the rerun before starting migration in Discover"))
-	case "unowned_files":
-		return nil, migrationBlocker(saved.ServiceImports)
 	case "ready":
 		return nil, genhighbay.MakeUnprocessable(errors.New("this passing Golden Path commit is ready for the saved feature"))
 	}
@@ -258,9 +257,6 @@ func (c *ControlPlane) rerunMigrationStep(delivery briefDelivery, saved savedAdo
 		}
 		return ""
 	}
-	if err := migrationBlocker(saved.ServiceImports); err != nil {
-		return "unowned_files"
-	}
 	if delivery.ImportCheck != saved.Baseline.OpID {
 		return migrationImportReviewRequired
 	}
@@ -280,17 +276,22 @@ func (c *ControlPlane) reviewRerunMigration(
 		return nil, false, err
 	}
 	step := c.rerunMigrationStep(*prior, saved)
-	if step == "" {
-		if prior.Commit == delivery.Commit && saved.Rerun && importCheck != nil && saved.Baseline != nil &&
-			*importCheck == prior.ImportCheck &&
-			*importCheck == saved.Baseline.OpID && delivery.Strategy != nil && *delivery.Strategy == "migrate_first" {
-			return &feature, false, nil
-		}
+	replay := step == "" && prior.Commit == delivery.Commit && saved.Rerun &&
+		importCheck != nil && saved.Baseline != nil && *importCheck == prior.ImportCheck &&
+		*importCheck == saved.Baseline.OpID && delivery.Strategy != nil && *delivery.Strategy == "migrate_first"
+	if step == "" && !replay {
 		return nil, false, nil
 	}
 	target := saved.BaselineTarget
 	if delivery.Commit != target.Commit {
 		return nil, false, genhighbay.MakeConflict(errors.New("the service import review changed. Review the current baseline in Discover"))
+	}
+	sameCommit := prior.Commit == target.Commit
+	if sameCommit && delivery.Service != nil && !reflect.DeepEqual(delivery.Service, prior.Service) {
+		return nil, false, genhighbay.MakeConflict(errors.New("this migration already has a saved service for this commit; reopen its service import review in Discover"))
+	}
+	if replay {
+		return &feature, false, nil
 	}
 	if _, started, err := c.cards.loadBrief(migrationChangeID(feature)); err != nil {
 		return nil, false, err
@@ -312,7 +313,6 @@ func (c *ControlPlane) reviewRerunMigration(
 		}
 		return nil, false, migrationHoldsFeature()
 	}
-	sameCommit := prior.Commit == target.Commit
 	if sameCommit {
 		delivery.Service = prior.Service
 	} else if err := validateRepositoryService(insp, delivery.Service); err != nil {
@@ -599,14 +599,14 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 		return result, nil
 	}
 	var unowned unownedFilesError
+	step := c.rerunMigrationStep(*feature.Delivery, saved)
 	if !c.sameAdoptionTarget(saved.BaselineTarget, migration.Target) {
 		if _, resolved, err := c.migrationRestartPoint(ctx, *migration, saved); err == nil && resolved {
 			result.State, result.FeatureCommit = "ready", &saved.BaselineTarget.Commit
+		} else if step == migrationImportReviewRequired && (err == nil || errors.As(err, &unowned)) {
+			result.State = step
 		} else if err == nil {
 			result.State = "restart"
-			if step := c.rerunMigrationStep(*feature.Delivery, saved); step == migrationImportReviewRequired {
-				result.State = step
-			}
 		} else if errors.As(err, &unowned) {
 			result.State = "unowned_files"
 		} else if errors.Is(err, ErrWorkspaceReplaced) {
@@ -624,7 +624,7 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 	}
 	// The last baseline checked the migration's own commit. A checkout that
 	// left that branch needs it back; a newer commit on it needs a baseline.
-	if step := c.rerunMigrationStep(*feature.Delivery, saved); step != "" {
+	if step != "" {
 		if insp, err := c.migrationBaselineCheckout(ctx, *migration, saved); err == nil {
 			adoption := c.adoptionForDesign(insp, saved.BaselineTarget, saved, c.activeAdoptionBaseline)
 			if step == "ready" && adoption.NextAction == "send_request" {
