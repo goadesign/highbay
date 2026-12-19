@@ -537,6 +537,11 @@ button.workspace-link:disabled {
   min-inline-size: 0;
 }
 
+/* A saved approval may leave only the agreement in Overview. Keep it in the reading column. */
+.workspace-main[data-view="verdict"] > .stage-lead:empty {
+  display: none;
+}
+
 .stage-rail {
   display: flex;
   flex-direction: column;
