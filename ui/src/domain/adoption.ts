@@ -299,6 +299,18 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
   }
 }
 
+// repositorySetupHeading names a repository setup step that can hold a saved
+// request before its first proposal. Its wording is shared by Work and Discover.
+export function repositorySetupHeading(action: WorkspaceAdoption["next_action"] | undefined): string | undefined {
+  switch (action) {
+    case "fix_tests": return "Existing tests failed";
+    case "wait_for_baseline": return "Checking baseline tests before starting";
+    case "prepare_dependency_update": return "Update design dependencies before starting";
+    case "run_baseline": return "Run baseline tests before starting";
+    case "resolve_findings": return "Resolve repository blockers before starting";
+  }
+}
+
 // findingBadge maps each finding severity to a closed Badge variant and label.
 export function findingBadge(severity: RepositoryFinding["severity"]): { variant: AdoptionBadgeVariant; label: string } {
   switch (severity) {
@@ -440,18 +452,14 @@ export function deliveryRowLabel(
     if (needsServiceChoice(adoption)) return "Choose service";
     return "Ready to start";
   }
-  if (change.state === "reading") return "Being drafted";
+  const setupHeading = change.delivery === undefined ? undefined : repositorySetupHeading(adoption?.next_action);
+  if (change.state === "reading" && setupHeading === undefined) return "Being drafted";
   if (change.delivery === undefined) return "Starting the Architect";
   if (change.action === "retry") return "Needs retry";
+  if (setupHeading !== undefined || change.delivery.state === "queued") {
+    return repairRowLabel(testRepair) ?? setupHeading ?? "Waiting for baseline";
+  }
   switch (change.delivery.state) {
-    case "queued": {
-      const repairLabel = repairRowLabel(testRepair);
-      if (repairLabel !== undefined) return repairLabel;
-      if (adoption?.next_action === "fix_tests") return "Fix baseline tests";
-      if (adoption?.next_action === "prepare_dependency_update") return "Update design dependencies";
-      if (adoption?.next_action === "resolve_findings") return "Action needed";
-      return "Waiting for baseline";
-    }
     case "sending":
       return "Sending to Architect";
     case "sent":

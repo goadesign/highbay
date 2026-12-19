@@ -7,11 +7,13 @@ import {
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
-  adoptionReadinessBadge, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace, needsServiceChoice, shortCommit,
+  adoptionReadinessBadge, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace, needsServiceChoice,
+  repositorySetupHeading, shortCommit,
 } from "../../domain/adoption";
 import { migrationHeadingForBrief } from "../../domain/migration";
 import {
-  baselineRepairUnderway, isActiveTestRepair, repairHeadingForBrief, settledRepairForRequest,
+  baselineRepairUnderway, earlierStartingBaselineForRequest, isActiveTestRepair, repairHeadingForBrief,
+  settledRepairForRequest,
 } from "../../domain/test-repair";
 import { agentIsRunning } from "../../domain/launch-choices";
 import { formatShortDateTime } from "../../domain/roles";
@@ -29,6 +31,7 @@ interface BriefViewProps {
   testRepair?: TestRepair;
   migration?: RepositoryMigration;
   adoptionPanel?: React.ReactNode;
+  onOpenStartingOutput: (opID: string, title: string) => void;
   originalRepairEvidence?: React.ReactNode;
   importReview?: React.ReactNode;
   savedStrategySelector?: React.ReactNode;
@@ -62,6 +65,7 @@ export function BriefView({
   testRepair,
   migration,
   adoptionPanel,
+  onOpenStartingOutput,
   originalRepairEvidence,
   importReview,
   savedStrategySelector,
@@ -152,6 +156,10 @@ export function BriefView({
       ? "Dependency update discarded" : "Test repair discarded"
       : undefined;
   const repairLeads = setupHeading === undefined && requestLeads && !read && repairResult !== undefined;
+  const earlierStartingCheck = hasDesign ? undefined
+    : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline);
+  const showRepairHistory = !repairLeads && settledRepair !== undefined;
+  const showEarlierRepair = showRepairHistory || earlierStartingCheck !== undefined;
   const original = <OriginalBrief brief={brief} stale={staleDelivery}
     repairView={underway !== undefined || repairLeads}
     showHeading={blockedByTests || underway !== undefined || repairLeads} />;
@@ -333,14 +341,22 @@ export function BriefView({
           </>
         ) : null}
         <BriefSources sources={direction?.source_reads} />
-        {repairLeads && settledRepair?.state === "merged" ? originalRepairEvidence : null}
-        {!repairLeads && settledRepair !== undefined ? (
+        {!showEarlierRepair && repairLeads && settledRepair?.state === "merged" ? originalRepairEvidence : null}
+        {showEarlierRepair ? (
           <section aria-label="Earlier repair">
             <h2>Earlier repair</h2>
-            <p className="stage-subtitle">
-              {repairResult}{settledRepair.state === "merged" ? <> on branch <code>{settledRepair.target_branch}</code></> : null}.
-            </p>
-            {settledRepair.state === "merged" ? originalRepairEvidence : null}
+            {showRepairHistory ? (
+              <p className="stage-subtitle">
+                {repairResult}{settledRepair.state === "merged" ? <> on branch <code>{settledRepair.target_branch}</code></> : null}.
+              </p>
+            ) : null}
+            {earlierStartingCheck === undefined ? null : (
+              <LinkButton variant="text" disabled={disabled}
+                onClick={() => onOpenStartingOutput(earlierStartingCheck.op_id, "Starting test output")}>
+                View starting test output
+              </LinkButton>
+            )}
+            {settledRepair?.state === "merged" ? originalRepairEvidence : null}
           </section>
         ) : null}
         {showManualRetry || (sending && !running && !architectStopped) ? (
@@ -369,18 +385,6 @@ export function BriefView({
       )}
     </WorkspaceStage>
   );
-}
-
-// repositorySetupHeading follows the workspace's next action when repository
-// setup still needs to run or requires a decision before the first proposal.
-function repositorySetupHeading(action: WorkspaceAdoption["next_action"] | undefined): string | undefined {
-  switch (action) {
-    case "fix_tests": return "Existing tests failed";
-    case "wait_for_baseline": return "Checking baseline tests before starting";
-    case "prepare_dependency_update": return "Update design dependencies before starting";
-    case "run_baseline": return "Run baseline tests before starting";
-    case "resolve_findings": return "Resolve repository blockers before starting";
-  }
 }
 
 // OriginalBrief keeps the submitted words and files available while the design changes around them.

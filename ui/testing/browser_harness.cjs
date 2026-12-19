@@ -3003,9 +3003,10 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   if ((await until(tab, failedAgain)).timed_out) throw new Error("The newer commit did not report its failed baseline");
   await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
     .find((button) => button.textContent.trim() === 'Check for repository changes')?.click(), true`);
+  // The local go.work and its symlinks from the earlier blocker check are still untracked.
   if ((await until(tab, `document.querySelector('.adoption-baseline [role="status"]')
-    ?.textContent.includes('No new commit found.')`)).timed_out) {
-    throw new Error("Checking for repository changes did not report the unchanged commit");
+    ?.textContent === 'To check a local fix, commit it first.'`)).timed_out) {
+    throw new Error("Rechecking with uncommitted files did not say to commit a local fix");
   }
   const changeID = new URL(savedAddress).searchParams.get("change");
   const startPath = "/workspace/adoption/briefs/" + encodeURIComponent(changeID) + "/start";
@@ -3217,9 +3218,9 @@ async function runTestRepairScenario(dt, input, facts) {
     `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Check baseline tests')?.click(), true`);
   const startOffered = await until(tab,
     `Boolean(document.querySelector('.adoption-baseline')?.textContent.includes('Tests failed') &&
-      Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'Have Highbay fix tests first'))`);
+      Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'Have Highbay fix tests'))`);
   if (startOffered.timed_out) {
-    throw new Error("Failed baseline did not offer Have Highbay fix tests first: " +
+    throw new Error("Failed baseline did not offer Have Highbay fix tests: " +
       await evaluate(tab, "document.querySelector('.adoption-card')?.innerText"));
   }
   const saveRequest = `Array.from(document.querySelectorAll('main [data-brief-form] button')).find((button) =>
@@ -3229,7 +3230,7 @@ async function runTestRepairScenario(dt, input, facts) {
   }
 
   await evaluate(tab,
-    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Have Highbay fix tests first')?.click(), true`);
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Have Highbay fix tests')?.click(), true`);
   const fixing = `document.querySelector('main h1')?.textContent === 'Highbay is fixing the failing tests' &&
     Boolean(document.querySelector('.repair-card[data-state=working]'))`;
   const workingShown = await until(tab, fixing);

@@ -159,11 +159,13 @@ observed repository class, module path, commit, and any readiness findings:
   open the reported line or the test declaration in the commit that was
   checked, when Highbay can locate them. **Back to output** returns to where
   you were reading. In a repair, choose **View starting test output** to
-  reopen the check that prompted it. You can fix the
-  tests yourself, commit, and select **Start designing** on the open request for
-  the new commit without re-entering your words or files, or select **Have
-  Highbay fix tests first** to start a dedicated repair worker in an isolated
-  branch and worktree without touching your checkout. Discover opens **Agents**
+  reopen the check that prompted it. This action also appears under **Earlier
+  repair** when a later repository check is current and the saved request is
+  scoped to the repair's starting commit or merged fix. To fix the tests
+  yourself, commit the fix and select **Check for repository changes**. Run the
+  check on the new commit, then select **Start designing** once it passes.
+  Select **Have Highbay fix tests** to start a dedicated repair worker in an
+  isolated branch and worktree. Discover opens **Agents**
   on desktop when it sees the repair worker. Closing the panel saves your
   preference. On a phone, select **Agents** to see the worker. Select **Save
   request** while the tests are failing or the repair is running to keep your

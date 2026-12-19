@@ -10,7 +10,7 @@ import { CheckedFileSourceContent } from "./checked-file-source";
 import { displayFilePath } from "../../domain/file-paths";
 import {
   canDiscardTestRepair, partitionRepairFiles,
-  repairCheckSummary, repairConfirmationKey, repairConfirmationLabel,
+  repairCheckSummary, repairConfirmationKey, repairConfirmationLabel, repairStartingBaseline,
   repairStatusSummary, requiresDeliberateRepairConfirmation, sharedOriginalTestProof,
   type RepairCheckKind, type RepairDiffState,
 } from "../../domain/test-repair";
@@ -129,7 +129,7 @@ export function TestRepairPanel({
   const confirmID = useId();
   const status = repairStatusSummary(repair);
   const dependencyUpdate = repair.reason.type === "dependency_floor";
-  const startingCheck = repair.reason.type === "failed_baseline" ? repair.reason.value : undefined;
+  const startingCheck = repairStartingBaseline(repair);
   const underwayCheck = underway ? startingCheck : undefined;
   const baseShort = shortCommit(repair.base_commit);
   const candidate = repair.candidate;

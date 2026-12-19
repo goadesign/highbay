@@ -51,7 +51,7 @@ interface AdoptionPanelProps {
   onRunBaseline: (commit: string) => void;
   onStartRepair?: (commit: string) => void;
   onOpenOutput: (opID: string, title?: string) => void;
-  onOpenBaselineOutput: (opID: string, title: string) => void;
+  onOpenBaselineOutput?: (opID: string, title: string) => void;
   // onRefresh reads the workspace again, which scans the repository again. It
   // resolves true once that read, or a later read of the same page that
   // replaced it, is shown.
@@ -159,16 +159,20 @@ export function AdoptionPanel({
       : summary?.stale
         ? `Check commit ${commitShort}`
         : "Check baseline tests";
-  const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.op_id !== "";
+  const openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput;
+  const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.op_id !== "" &&
+    openCheckOutput !== undefined;
   const baselineOnlyOutput = servicePending && baseline?.state === "passed";
   const outputButtonLabel = baseline?.state === "tests_failed"
     ? "View test output"
     : baselineOnlyOutput
       ? "View baseline test output"
       : "View check output";
-  const recovery = inFeatureBrief && next === "fix_tests" && canStartRepair;
+  const failedCheck = next === "fix_tests";
+  const recovery = failedCheck && canStartRepair;
+  const compactRecovery = inFeatureBrief && recovery;
   const outputPaneTitle = recovery ? "Existing tests" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output";
-  const sameCheckedCommit = recovery && check?.read === true && check.from.baseline?.op_id === baseline?.op_id &&
+  const sameCheckedCommit = failedCheck && check?.read === true && check.from.baseline?.op_id === baseline?.op_id &&
     check.from.repository.commit === currentCommit;
   const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
   const retryDependencies = next === "retry_design_dependencies";
@@ -209,10 +213,7 @@ export function AdoptionPanel({
       variant={recovery ? "primary" : next === "fix_tests" ? "secondary" : "ghost"}
       disabled={disabled}
       aria-pressed={outputOpen || undefined}
-      onClick={() => {
-        const open = baseline.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput;
-        open(baseline.op_id, outputPaneTitle);
-      }}
+      onClick={() => openCheckOutput(baseline.op_id, outputPaneTitle)}
     >
       {outputButtonLabel}
     </Button>
@@ -224,7 +225,7 @@ export function AdoptionPanel({
       data-placement={placement === "below" ? "below" : undefined}
       aria-label="Repository readiness"
     >
-      {recovery ? null : <header className="adoption-head">
+      {compactRecovery ? null : <header className="adoption-head">
         <div className="adoption-title">
           <h2>{repositoryClassLabel(repository.class)}</h2>
           <div className="adoption-meta">
@@ -236,7 +237,7 @@ export function AdoptionPanel({
         {(showBaseline && next !== "review_service_imports" && !servicePending) || (requestSaved && headBadge.label === "Ready")
           ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
       </header>}
-      {recovery ? null : repositoryFindings}
+      {compactRecovery ? null : repositoryFindings}
 
       {showHomeServiceFailure ? (
         <div className="adoption-baseline" aria-label={retryDependencies ? "Design dependency check" : "Service boundary check"}>
@@ -282,8 +283,8 @@ export function AdoptionPanel({
       ) : null}
 
       {showBaseline ? (
-        <div className="adoption-baseline" data-recovery={recovery || undefined}>
-          {recovery ? (
+        <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
+          {compactRecovery ? (
             <p className="adoption-baseline-copy">
               {baseline === undefined ? null : <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</>}
               Tests must pass before design can continue.
@@ -315,7 +316,7 @@ export function AdoptionPanel({
                 disabled={disabled || startingRepair}
                 onClick={() => onStartRepair(currentCommit)}
               >
-                {startingRepair ? "Starting repair…" : recovery ? "Have Highbay fix tests" : "Have Highbay fix tests first"}
+                {startingRepair ? "Starting repair…" : "Have Highbay fix tests"}
               </Button>
             ) : null}
             {canRunBaseline && currentCommit !== undefined ? (
@@ -330,16 +331,15 @@ export function AdoptionPanel({
             ) : null}
             {recovery ? null : openOutput}
             {next === "fix_tests" || next === "resolve_findings" ? (
-              <Button variant="secondary" disabled={disabled || (recovery && check?.read === false)}
-                onClick={recovery ? () => recheck(adoption) : onRefresh}>
-                {recovery ? check?.read === false ? "Checking…" : "Check for repository changes"
-                  : next === "fix_tests" ? "Refresh repository" : "Check again"}
+              <Button variant="secondary" disabled={disabled || (failedCheck && check?.read === false)}
+                onClick={failedCheck ? () => recheck(adoption) : onRefresh}>
+                {failedCheck ? check?.read === false ? "Checking…" : "Check for repository changes" : "Check again"}
               </Button>
             ) : null}
           </div>
-          {recovery ? (
+          {failedCheck ? (
             <p className="adoption-blocker-status" role="status">
-              {sameCheckedCommit ? "No new commit found." : null}
+              {sameCheckedCommit ? repository.dirty ? "To check a local fix, commit it first." : "No new commit found." : null}
             </p>
           ) : null}
         </div>
@@ -350,7 +350,7 @@ export function AdoptionPanel({
           </Button>
         </div>
       ) : null}
-      {recovery ? repositoryFindings : null}
+      {compactRecovery ? repositoryFindings : null}
     </section>
   );
 }

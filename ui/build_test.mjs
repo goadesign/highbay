@@ -1246,19 +1246,51 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     deliveryRowLabel({ state: "brief_saved", action: "start" }, ambiguousGo),
     "Choose service",
   );
+  const savedReader = { state: "reading", action: "none", delivery: { commit: commitA, state: "sent" } };
+  const unreadRequest = { ...savedReader, state: "brief_saved" };
+  const queuedRequest = { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "queued" } };
+  const failedCurrent = {
+    ...staleBaseline,
+    next_action: "fix_tests",
+    baseline: { ...staleBaseline.baseline, commit: commitB, state: "tests_failed" },
+  };
+  const blockedSetup = [
+    [failedCurrent, "Existing tests failed"],
+    [{
+      ...staleBaseline, next_action: "wait_for_baseline",
+      baseline: { ...staleBaseline.baseline, commit: commitB, state: "running" },
+    }, "Checking baseline tests before starting"],
+    [staleBaseline, "Run baseline tests before starting"],
+    [nonGo, "Resolve repository blockers before starting"],
+    [{ ...staleBaseline, next_action: "prepare_dependency_update" }, "Update design dependencies before starting"],
+  ];
+  for (const [setup, heading] of blockedSetup) {
+    assert.equal(deliveryRowLabel(savedReader, setup), heading, `a read request waits for ${setup.next_action}`);
+    assert.equal(deliveryRowLabel(unreadRequest, setup), heading, `a sent, unread request waits for ${setup.next_action}`);
+    assert.equal(deliveryRowLabel(queuedRequest, setup), heading, `a queued request waits for ${setup.next_action}`);
+  }
+  assert.equal(deliveryRowLabel({ state: "reading", action: "none" }, failedCurrent), "Being drafted");
+  assert.equal(deliveryRowLabel({ ...savedReader, state: "proposal" }, failedCurrent), undefined);
+  assert.equal(deliveryRowLabel(savedReader, { ...staleBaseline, next_action: "send_request" }), "Being drafted");
+  const workingRepair = {
+    state: "working",
+    base_commit: commitB,
+    reason: { type: "failed_baseline", value: failedCurrent.baseline },
+    worker_action: "none",
+  };
+  assert.equal(deliveryRowLabel(savedReader, failedCurrent, workingRepair), "Fixing baseline tests");
+  assert.equal(deliveryRowLabel(unreadRequest, failedCurrent, workingRepair), "Fixing baseline tests");
+  assert.equal(deliveryRowLabel(queuedRequest, failedCurrent, workingRepair), "Fixing baseline tests");
   assert.equal(
-    deliveryRowLabel(
-      { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "queued" } },
-      { ...ambiguousGo, next_action: "fix_tests" },
-    ),
-    "Fix baseline tests",
+    deliveryRowLabel(unreadRequest, { ...ambiguousGo, next_action: "send_request" }),
+    "Sent to Architect",
   );
   assert.equal(
     deliveryRowLabel(
-      { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "sent" } },
+      { ...unreadRequest, delivery: { ...unreadRequest.delivery, state: "sending" } },
       { ...ambiguousGo, next_action: "send_request" },
     ),
-    "Sent to Architect",
+    "Sending to Architect",
   );
   assert.equal(
     deliveryRowLabel(
@@ -1337,6 +1369,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     sendingNote: false,
     onSend: () => {},
     onStartSaved: () => {},
+    onOpenStartingOutput: () => {},
     onStartArchitect: () => {},
     onCorrect: () => {},
     onDraftNote: () => {},
@@ -1470,6 +1503,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       inFeatureBrief: true,
       canStartRepair: true,
       onStartRepair() {},
+      onOpenBaselineOutput() {},
     }),
   };
   const direction = {
@@ -1498,6 +1532,12 @@ test("Discover views derive manual actions strictly from server brief.action and
   }
   // The request started on the repair's base, and its checked fix is the
   // current checkout. A new failure on that checkout must lead over its proof.
+  const priorFailure = { ...failedCommit.baseline, op_id: "11111111111111111111111111111111", commit: commitA };
+  const mergedRepair = {
+    repair_id: "earlier-repair", base_commit: commitA, state: "merged", target_branch: "main",
+    reason: { type: "failed_baseline", value: priorFailure },
+    candidate: { commit: commitB },
+  };
   const afterMergedRepair = renderToStaticMarkup(React.createElement(BriefView, {
     ...olderRequest,
     brief: { ...olderRequest.brief, outcomes: direction },
@@ -1505,17 +1545,30 @@ test("Discover views derive manual actions strictly from server brief.action and
       key: "refund-correction", changeID: sentBrief.change_id, subject: direction.direction.system_scope,
       context: { kind: "correction" }, words: "Show who requested it.", error: null,
     },
-    testRepair: {
-      repair_id: "earlier-repair", base_commit: commitA, state: "merged", target_branch: "main",
-      reason: { type: "failed_baseline", value: { ...failedCommit.baseline, commit: commitA } },
-      candidate: { commit: commitB },
-    },
+    testRepair: mergedRepair,
     originalRepairEvidence: React.createElement("p", null, "Original tests against the fix"),
   }));
   assert.match(afterMergedRepair, /View test output[\s\S]*aria-label="Earlier repair"[\s\S]*Fix merged on branch/);
+  assert.equal((afterMergedRepair.match(/View starting test output/g) ?? []).length, 1);
   assert.match(afterMergedRepair, /aria-label="Earlier repair"[\s\S]*Original tests against the fix/);
   assert.match(afterMergedRepair, /Posts to Project channel\.[\s\S]*Show who requested it\./);
   assert.doesNotMatch(afterMergedRepair, /A revised proposal comes back for review/);
+
+  const showEarlier = (requestCommit, baseline, testRepair = mergedRepair) =>
+    renderToStaticMarkup(React.createElement(BriefView, {
+      ...olderRequest,
+      adoption: { ...failedCommit, baseline },
+      brief: { ...olderRequest.brief, delivery: { ...olderRequest.brief.delivery, commit: requestCommit } },
+      testRepair,
+    }));
+  assert.match(showEarlier(commitB, failedCommit.baseline), /View starting test output/);
+  assert.doesNotMatch(showEarlier("c".repeat(40), failedCommit.baseline), /View starting test output/);
+  const discardedRepair = { ...mergedRepair, state: "discarded", candidate: undefined };
+  assert.doesNotMatch(showEarlier(commitA, priorFailure, discardedRepair), /View starting test output/);
+  assert.match(
+    showEarlier(commitA, { ...priorFailure, op_id: failedCommit.baseline.op_id }, discardedRepair),
+    /View starting test output/,
+  );
   const fixingCurrent = renderToStaticMarkup(React.createElement(BriefView, {
     ...olderRequest,
     testRepair: {
@@ -2071,7 +2124,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     "Review test fix",
   );
 
-  // AdoptionPanel exposes Have Highbay fix tests first only when canStartRepair is true.
+  // Work leads with test output and offers repair only when one can start.
   const canStartHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: failedAdoption,
     disabled: false,
@@ -2081,9 +2134,10 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onRunBaseline: () => {},
     onStartRepair: () => {},
     onOpenOutput: () => {},
+    onOpenBaselineOutput: () => {},
     onRefresh: () => {},
   }));
-  assert.ok(canStartHtml.includes("Have Highbay fix tests first"));
+  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test output<\/button>[\s\S]*Have Highbay fix tests[\s\S]*Check for repository changes/);
   const activeRepairAdoptionHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: failedAdoption,
     disabled: false,
@@ -2095,7 +2149,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
-  assert.equal(activeRepairAdoptionHtml.includes("Have Highbay fix tests first"), false);
+  assert.doesNotMatch(activeRepairAdoptionHtml, /Have Highbay fix tests/);
 
   const renderRepair = (repair) => renderToStaticMarkup(React.createElement(TestRepairPanel, {
     repair,
@@ -9574,6 +9628,45 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   }));
   assert.equal(unknownRepairHtml.includes("Open Test repair terminal"), false,
     "unavailable test repair status must not show an Open Test repair terminal blocker");
+
+  const startingCheck = { ...baseRepair.reason.value, commit: "a".repeat(40) };
+  const reviewableRepair = {
+    ...baseRepair,
+    base_commit: startingCheck.commit,
+    state: "ready_for_approval",
+    diff_available: true,
+    approval: { type: "available", value: {} },
+    reason: { type: "failed_baseline", value: startingCheck },
+    candidate: {
+      commit: "b".repeat(40),
+      candidate_check: { op_id: "c".repeat(32), state: "passed", build_failed_packages: [], failed_packages: [] },
+      changed_files: [{ path: "orders.go", change: "modified", category: "production" }],
+    },
+  };
+  const startingOutputButtons = (baseline) => {
+    const html = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
+      workspaceAdoption: {
+        repository: {
+          class: "go", source: "committed_tree", commit: baseline.commit, module_path: baseline.module_path,
+          dirty: false, findings: [], main_packages: [],
+        },
+        baseline,
+        next_action: "fix_tests",
+      },
+      testRepair: reviewableRepair,
+      roles: [], roleAttention: new Map(), disabled: false, primaryBaselineAction: false,
+      adoption: {
+        ...adoptionStub,
+        state: { ...adoptionStub.state, baseline: { pending: null, error: null } },
+        isOutputOpen: () => false,
+      },
+    }));
+    return Array.from(html.matchAll(/>(View (?:starting )?test output)<\/button>/g), ([, label]) => label);
+  };
+  assert.deepEqual(startingOutputButtons(startingCheck), ["View starting test output"]);
+  assert.deepEqual(startingOutputButtons({ ...startingCheck, op_id: "d".repeat(32) }),
+    ["View starting test output", "View test output"]);
+
   const discardNotice = "Highbay left the private branch highbay/fix-kept in place.";
   const reopenedDiscard = (message) => renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
     testRepair: { ...baseRepair, state: "discarded", message },
@@ -16167,9 +16260,10 @@ test("Check again on a blocked commit says so once its own read still finds the 
       },
       next_action: "resolve_findings",
     });
-    const show = (adoption) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
+    const show = (adoption, inFeatureBrief = false) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
       adoption, disabled: false, startingBaseline: false, baselineError: null,
-      onRunBaseline: () => {}, onOpenOutput: () => {},
+      inFeatureBrief, canStartRepair: adoption.next_action === "fix_tests",
+      onRunBaseline: () => {}, onOpenOutput: () => {}, onOpenBaselineOutput: () => {}, onStartRepair: () => {},
       renderFindingFiles: () => null,
       onRefresh: () => new Promise((resolve) => { reads.push(resolve); }),
     })));
@@ -16181,7 +16275,7 @@ test("Check again on a blocked commit says so once its own read still finds the 
       }
     };
     const button = () => Array.from(dom.window.document.querySelectorAll("button"))
-      .find((item) => item.textContent === "Check again" || item.textContent === "Checking…");
+      .find((item) => ["Check again", "Check for repository changes", "Checking…"].includes(item.textContent));
     const status = () => dom.window.document.querySelector('[role="status"]')?.textContent;
     const shown = read();
     show(shown);
@@ -16207,6 +16301,29 @@ test("Check again on a blocked commit says so once its own read still finds the 
     show(read());
     assert.equal(button().textContent, "Check again");
     assert.equal(status(), "", "a check whose read was not shown says nothing");
+
+    const failedCheck = (dirty) => ({
+      repository: { ...read().repository, dirty, findings: [] },
+      baseline: {
+        state: "tests_failed", op_id: "1".repeat(32), commit: read().repository.commit,
+        module_path: "example.com/orders",
+      },
+      next_action: "fix_tests",
+    });
+    for (const [index, inFeatureBrief] of [false, true].entries()) {
+      show(failedCheck(false), inFeatureBrief);
+      assert.equal(status(), "", "the failed check waits for an explicit recheck");
+      assert.equal(button().textContent, "Check for repository changes");
+      ReactDOM.flushSync(() => button().click());
+      await settle(2 + index * 3, true);
+      assert.equal(status(), "No new commit found.");
+      ReactDOM.flushSync(() => button().click());
+      show(failedCheck(true), inFeatureBrief);
+      await settle(3 + index * 3, true);
+      assert.equal(status(), "To check a local fix, commit it first.");
+      ReactDOM.flushSync(() => button().click());
+      await settle(4 + index * 3, false);
+    }
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);

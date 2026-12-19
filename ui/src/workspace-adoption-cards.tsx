@@ -19,6 +19,7 @@ import {
 } from "./domain/roles";
 import {
   baselineRepairUnderway, canStartTestRepair, discardedRepairNotice, isActiveTestRepair, originalProofDiverged,
+  repairStartingBaseline,
 } from "./domain/test-repair";
 import type {
   RepositoryMigration, SubmittedBrief, TeamRoleState,
@@ -104,6 +105,9 @@ export function WorkspaceAdoptionCards({
   onRefresh,
 }: WorkspaceAdoptionCardsProps): React.ReactElement | null {
   const activeRepair = isActiveTestRepair(testRepair) ? testRepair : undefined;
+  const startingCheck = repairStartingBaseline(activeRepair);
+  const repairShowsCurrentOutput = startingCheck !== undefined &&
+    startingCheck.op_id === workspaceAdoption?.baseline?.op_id;
   const discardedNotice = discardedRepairNotice(testRepair);
   const underway = baselineRepairUnderway(activeRepair, workspaceAdoption) !== undefined;
   const migrationCheckAction = migration === undefined ? undefined : serviceCheckStep(workspaceAdoption, migration);
@@ -239,7 +243,7 @@ export function WorkspaceAdoptionCards({
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onStartRepair={(commit) => void adoption.startTestRepair(commit)}
           onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
-          onOpenBaselineOutput={adoption.openBaselineOutput}
+          onOpenBaselineOutput={repairShowsCurrentOutput ? undefined : adoption.openBaselineOutput}
           onRefresh={adoption.recheckRepositoryFindings}
           renderFindingFiles={(files) => (
             <RepositoryFindingFiles
@@ -376,6 +380,7 @@ export function WorkspaceBriefStage({
       testRepair={testRepair}
       migration={migrationForBrief}
       adoptionPanel={adoptionPanel}
+      onOpenStartingOutput={adoption.openBaselineOutput}
       originalRepairEvidence={testRepair !== undefined && originalProof !== undefined && originalProofDiverged(originalProof) ? (
         <RepairCheckCard heading="Original tests against the fix" kind="original" check={originalProof} commit={testRepair.base_commit}
           outputButtonLabel="View original test output" outputTitle="Original test output"
