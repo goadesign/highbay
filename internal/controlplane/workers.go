@@ -522,20 +522,28 @@ func (c *ControlPlane) loadWorkerBuild(
 	}, state, nil
 }
 
-// copyBranchExists reports whether refs/heads/<branch> exists in repo. Only
-// Git's answer that the branch is absent reports false with no error; a lookup
-// that fails, including one whose ctx ended, returns its error, so callers
-// never refuse a worker over a branch they could not look up.
+// copyBranchExists reports whether refs/heads/<branch> resolves to an object
+// in repo. Only Git's confirmation that the ref is absent reports false with
+// no error. An unreadable ref, missing object, or canceled lookup returns an
+// error before callers decide whether to refuse a worker or create a branch.
 func copyBranchExists(ctx context.Context, repo, branch string) (bool, error) {
-	_, err := runGitRead(ctx, repo, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
+	ref := "refs/heads/" + branch
+	_, err := runGitRead(ctx, repo, "show-ref", "--verify", "--quiet", ref)
 	if err == nil {
 		return true, nil
 	}
-	// show-ref --verify exits 1 for a missing ref and 128 when it cannot read
-	// the repository.
+	// Verification exits 1 for both missing refs and some broken refs.
+	// The existence check reserves exit 2 for an absent ref. If the ref
+	// exists, the original verification failure still applies.
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && exit.ExitCode() == 1 {
-		return false, nil
+		_, lookupErr := runGitRead(ctx, repo, "show-ref", "--exists", ref)
+		if errors.As(lookupErr, &exit) && exit.ExitCode() == 2 {
+			return false, nil
+		}
+		if lookupErr != nil {
+			err = lookupErr
+		}
 	}
 	return false, fmt.Errorf("look up branch %s: %w", branch, err)
 }
