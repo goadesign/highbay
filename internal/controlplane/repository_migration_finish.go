@@ -152,11 +152,7 @@ func (c *ControlPlane) requireMigrationCheckout(
 	ctx context.Context, migration repositoryMigration, expected genhighbay.RepositoryCommit,
 ) error {
 	target := migration.Target
-	if c.activeWorkspaceDir != target.Directory ||
-		c.boundWorkspaceDev != target.Device || c.boundWorkspaceIno != target.Inode {
-		return migrationStartingPointChanged()
-	}
-	_, root, err := openModuleRootWithIdentity(target.Directory, target.Device, target.Inode)
+	root, err := c.openBoundAdoptionRoot(target)
 	if err != nil {
 		return migrationStartingPointChanged()
 	}

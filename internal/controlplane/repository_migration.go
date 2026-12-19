@@ -183,7 +183,7 @@ func (c *ControlPlane) migrationReady(
 	ctx context.Context, migration repositoryMigration, insp repoclass.Inspection, target adoptionTarget,
 	saved savedAdoption,
 ) (*genhighbay.WorkspaceAdoption, error) {
-	if target != migration.Target || insp.GitRoot != migration.Repo {
+	if !c.sameAdoptionTarget(migration.Target, target) || insp.GitRoot != migration.Repo {
 		return nil, migrationStartingPointChanged()
 	}
 	ref, err := existingStarterBranch(ctx, migration.Repo)
@@ -328,7 +328,7 @@ func (c *ControlPlane) migrationRestartCheckout(
 	if err != nil {
 		return repoclass.Inspection{}, err
 	}
-	if observed != target || insp.GitRoot != migration.Repo || insp.ModulePrefix != migration.Prefix ||
+	if !c.sameAdoptionTarget(target, observed) || insp.GitRoot != migration.Repo || insp.ModulePrefix != migration.Prefix ||
 		target.Module != migration.Target.Module || !target.Class.IsGo() {
 		return repoclass.Inspection{}, migrationHoldsFeature()
 	}
@@ -436,7 +436,7 @@ func (c *ControlPlane) readRepositoryMigrationProgress(
 		return result, nil
 	}
 	var unowned unownedFilesError
-	if saved.BaselineTarget != migration.Target {
+	if !c.sameAdoptionTarget(saved.BaselineTarget, migration.Target) {
 		if _, resolved, err := c.migrationRestartPoint(ctx, *migration, saved); err == nil && resolved {
 			result.State, result.FeatureCommit = "ready", &saved.BaselineTarget.Commit
 		} else if err == nil {

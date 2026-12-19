@@ -155,7 +155,7 @@ func (c *ControlPlane) approvedServiceImports(
 	if filepath.Join(repo, filepath.FromSlash(prefix)) != target.Directory {
 		return nil, nil
 	}
-	_, root, err := openModuleRootWithIdentity(target.Directory, target.Device, target.Inode)
+	root, err := openSavedAdoptionRoot(target)
 	if err != nil {
 		return nil, err
 	}

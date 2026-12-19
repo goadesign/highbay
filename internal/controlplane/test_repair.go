@@ -107,6 +107,9 @@ func (c *ControlPlane) CheckTestRepair(ctx context.Context) (*genhighbay.TestRep
 		(repair.State != "working" && repair.State != "ready_for_approval" && repair.State != "interrupted") {
 		return nil, genhighbay.MakeConflict(errors.New("the repair cannot start a check now"))
 	}
+	if err := c.requireBoundAdoptionWorkspace(repair.Target); err != nil {
+		return nil, err
+	}
 	commit, changes, err := c.checkedRepairCandidate(ctx, repair)
 	if err != nil {
 		return nil, err
@@ -186,7 +189,7 @@ func (c *ControlPlane) admitTestRepair(
 		if err != nil {
 			return testRepairRecord{}, err
 		}
-		if saved.Baseline == nil || saved.Baseline.State != "tests_failed" || saved.BaselineTarget != target {
+		if saved.Baseline == nil || saved.Baseline.State != "tests_failed" || !c.sameAdoptionTarget(saved.BaselineTarget, target) {
 			if floorErr != nil {
 				return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not resolve the committed design dependencies"))
 			}
@@ -269,14 +272,7 @@ func (c *ControlPlane) repositoryWorkerAction(
 func (c *ControlPlane) prepareTestRepair(ctx context.Context, repair testRepairRecord) {
 	work, cancel := context.WithTimeout(ctx, mergeWriteTimeout)
 	defer cancel()
-	message := repositoryWorkerLaunchFailure
-	err := repair.checkout(c.cards.dir).create(work, string(repair.Target.Commit))
-	if err != nil {
-		message = isolatedCheckoutFailure(err)
-	} else {
-		folder := filepath.Join(repair.worktree(c.cards.dir), filepath.FromSlash(repair.Prefix))
-		err = c.team.Service.StartTestRepairWorker(work, repair.workerHandle(), folder, repair.reason().Kind())
-	}
+	message, err := c.startTestRepairWorker(work, repair)
 	if ctx.Err() != nil {
 		// Shutdown keeps the accepted preparation for the next server.
 		// Discard owns its own saved state after canceling this task.
@@ -291,6 +287,23 @@ func (c *ControlPlane) prepareTestRepair(ctx context.Context, repair testRepairR
 	if err != nil {
 		otel.Handle(err)
 	}
+}
+
+// startTestRepairWorker revalidates the original checkout before creating or
+// resuming the isolated worker, including when startup recovered its request.
+func (c *ControlPlane) startTestRepairWorker(ctx context.Context, repair testRepairRecord) (string, error) {
+	c.workspaceMu.RLock()
+	err := c.requireBoundAdoptionWorkspace(repair.Target)
+	c.workspaceMu.RUnlock()
+	if err != nil {
+		return err.Error(), err
+	}
+	if err := repair.checkout(c.cards.dir).create(ctx, string(repair.Target.Commit)); err != nil {
+		return isolatedCheckoutFailure(err), err
+	}
+	folder := filepath.Join(repair.worktree(c.cards.dir), filepath.FromSlash(repair.Prefix))
+	return repositoryWorkerLaunchFailure,
+		c.team.Service.StartTestRepairWorker(ctx, repair.workerHandle(), folder, repair.reason().Kind())
 }
 
 // updateTestRepair records an asynchronous result only while its exact attempt
@@ -412,16 +425,8 @@ func (c *ControlPlane) repairWorkerAction(
 	if action == "none" {
 		return "none", nil
 	}
-	if c.activeWorkspaceDir != repair.Target.Directory ||
-		c.boundWorkspaceDev != repair.Target.Device || c.boundWorkspaceIno != repair.Target.Inode {
-		return "none", genhighbay.MakeConflict(errors.New("the selected workspace changed since this repair started"))
-	}
-	if err := c.requireCurrentAdoption(ctx, repair.Target); err != nil {
+	if err := c.requireRepairCheckout(ctx, repair, repair.Target.Commit); err != nil {
 		return "none", err
-	}
-	ref, err := existingStarterBranch(ctx, repair.Repo)
-	if err != nil || ref != repair.TargetRef {
-		return "none", genhighbay.MakeConflict(errors.New("check out the branch where this repair started before resuming"))
 	}
 	return action, nil
 }

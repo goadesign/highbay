@@ -62,8 +62,8 @@ func (c *ControlPlane) runBaselineCheck(
 	if err != nil {
 		return nil, err
 	}
-	state := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
-	if saved.BaselineTarget == target && state.Baseline != nil {
+	state := c.workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
+	if c.sameAdoptionTarget(saved.BaselineTarget, target) && state.Baseline != nil {
 		if saved.needsImportScan() {
 			if saved, err = c.saveCheckedAdoption(saved); err != nil {
 				return nil, err

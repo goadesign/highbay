@@ -94,6 +94,9 @@ func (c *ControlPlane) CheckLegacyCleanup(ctx context.Context) (*genhighbay.Lega
 		(state != "working" && state != "interrupted" && state != "ready_for_approval") {
 		return nil, genhighbay.MakeConflict(errors.New("the cleanup cannot start a check now"))
 	}
+	if err := c.requireBoundAdoptionWorkspace(migration.Target); err != nil {
+		return nil, err
+	}
 	commit, retired, err := c.checkedLegacyCleanup(ctx, *migration, *cleanup)
 	if err != nil {
 		return nil, err
@@ -127,8 +130,12 @@ func (c *ControlPlane) prepareLegacyCleanup(ctx context.Context, feature briefRe
 	cleanup := *migration.Cleanup
 	checkout := cleanup.checkout(c.cards.dir, migration)
 	message := repositoryWorkerLaunchFailure
-	err := checkout.create(work, string(cleanup.Base))
+	c.workspaceMu.RLock()
+	err := c.requireBoundAdoptionWorkspace(migration.Target)
+	c.workspaceMu.RUnlock()
 	if err != nil {
+		message = err.Error()
+	} else if err = checkout.create(work, string(cleanup.Base)); err != nil {
 		message = isolatedCheckoutFailure(err)
 	} else {
 		folder := filepath.Join(checkout.Directory, filepath.FromSlash(migration.Prefix))

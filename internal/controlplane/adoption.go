@@ -37,6 +37,7 @@ type (
 		Directory string                      `json:"directory"`
 		Device    uint64                      `json:"device"`
 		Inode     uint64                      `json:"inode"`
+		VolumeID  string                      `json:"volume_id,omitempty"`
 		Class     repoclass.Class             `json:"class"`
 		Commit    genhighbay.RepositoryCommit `json:"commit"`
 		Module    string                      `json:"module"`
@@ -102,7 +103,7 @@ func (c *ControlPlane) inspectAdoptionDirectory(
 		return repoclass.Inspection{}, adoptionTarget{}, errors.New("repository inspection returned a different workspace")
 	}
 	target := adoptionTarget{
-		Directory: dir, Device: dev, Inode: ino, Class: insp.Class,
+		Directory: dir, Device: dev, Inode: ino, VolumeID: c.initialWorkspaceVolumeID, Class: insp.Class,
 		Commit: genhighbay.RepositoryCommit(insp.Git.HeadCommit),
 	}
 	if insp.Module != nil {
@@ -131,11 +132,84 @@ func validateAdoptionCommit(
 	return nil
 }
 
+// sameAdoptionTarget matches saved authorization to the same committed module.
+// When both inputs are saved records, the startup observation can resolve the
+// second record's volume only if that record's own directory proof matches.
+func (c *ControlPlane) sameAdoptionTarget(saved, observed adoptionTarget) bool {
+	if c.matchesStartupAdoption(observed) {
+		observed.Device = c.initialWorkspaceDev
+		observed.VolumeID = c.initialWorkspaceVolumeID
+	}
+	return saved.Commit == observed.Commit && saved.Module == observed.Module &&
+		saved.Class == observed.Class &&
+		saved.matchesWorkspace(observed.Directory, observed.Device, observed.Inode, observed.VolumeID)
+}
+
+// matchesStartupAdoption checks the first-use directory without taking the
+// workspace lock. An existing project's adoption uses that original folder.
+func (c *ControlPlane) matchesStartupAdoption(target adoptionTarget) bool {
+	return target.matchesWorkspace(c.initialWorkspaceRoot, c.initialWorkspaceDev,
+		c.initialWorkspaceIno, c.initialWorkspaceVolumeID)
+}
+
+// matchesWorkspace accepts the saved physical directory. A record without
+// a verified volume ID keeps the device and inode checks it originally had.
+func (target adoptionTarget) matchesWorkspace(dir string, dev, ino uint64, volumeID string) bool {
+	if target.Directory != dir || target.Inode != ino {
+		return false
+	}
+	if target.VolumeID == "" {
+		return target.Device == dev
+	}
+	return samePersistedVolume(target.Device, target.VolumeID, dev, volumeID)
+}
+
+// openBoundAdoptionRoot checks a saved target against the running binding,
+// then opens the directory using the running server's device and inode.
+// The caller holds the workspace lock.
+func (c *ControlPlane) openBoundAdoptionRoot(target adoptionTarget) (*os.Root, error) {
+	if !target.matchesWorkspace(c.activeWorkspaceDir, c.boundWorkspaceDev,
+		c.boundWorkspaceIno, c.initialWorkspaceVolumeID) {
+		return nil, adoptionNotReady()
+	}
+	_, root, err := openModuleRootWithIdentity(target.Directory, c.boundWorkspaceDev, c.boundWorkspaceIno)
+	return root, err
+}
+
+// requireBoundAdoptionWorkspace checks the module's physical location before
+// starting work on a saved Git tree. The checkout may have advanced.
+func (c *ControlPlane) requireBoundAdoptionWorkspace(target adoptionTarget) error {
+	root, err := c.openBoundAdoptionRoot(target)
+	if err != nil {
+		return err
+	}
+	return root.Close()
+}
+
+// openSavedAdoptionRoot verifies the physical location of saved import evidence.
+// That evidence may apply to an ancestor commit and does not require a live
+// checkout at the reviewed commit.
+func openSavedAdoptionRoot(target adoptionTarget) (*os.Root, error) {
+	dir, root, err := designeval.OpenModuleRoot(target.Directory)
+	if err != nil {
+		return nil, genhighbay.MakeUnprocessable(err)
+	}
+	dev, ino, volume, err := statWorkspaceRoot(root)
+	if err != nil {
+		return nil, errors.Join(genhighbay.MakeUnprocessable(err), root.Close())
+	}
+	if !target.matchesWorkspace(dir, dev, ino, volume) {
+		refusal := genhighbay.MakeUnprocessable(errors.New("the checked workspace directory was replaced or removed"))
+		return nil, errors.Join(refusal, root.Close())
+	}
+	return root, nil
+}
+
 // requireCurrentAdoption rechecks the workspace before accepting a brief or
 // check. An external commit after this check leaves stale evidence,
 // whose target cannot authorize any later wake on the new commit.
 func (c *ControlPlane) requireCurrentAdoption(ctx context.Context, target adoptionTarget) error {
-	_, root, err := openModuleRootWithIdentity(target.Directory, target.Device, target.Inode)
+	root, err := c.openBoundAdoptionRoot(target)
 	if err != nil {
 		return err
 	}
@@ -206,7 +280,7 @@ func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.W
 func (c *ControlPlane) adoptionForDesign(
 	insp repoclass.Inspection, target adoptionTarget, saved savedAdoption, active string,
 ) *genhighbay.WorkspaceAdoption {
-	state := workspaceAdoption(insp, target, saved, active)
+	state := c.workspaceAdoption(insp, target, saved, active)
 	if !insp.Class.IsGoa() || state.NextAction == "resolve_findings" {
 		return state
 	}
@@ -298,7 +372,7 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, che
 
 // workspaceAdoption projects current facts beside the last decisions and
 // observations. No old choice or check can make a different target ready.
-func workspaceAdoption(
+func (c *ControlPlane) workspaceAdoption(
 	insp repoclass.Inspection, target adoptionTarget, saved savedAdoption, active string,
 ) *genhighbay.WorkspaceAdoption {
 	repo := &genhighbay.RepositoryInspection{
@@ -344,7 +418,7 @@ func workspaceAdoption(
 	case insp.Class == repoclass.ClassNew:
 		readiness = "write_request"
 	case !insp.Class.IsGo() || target.Commit == "":
-	case baseline == nil || saved.BaselineTarget != target || saved.needsImportScan():
+	case baseline == nil || !c.sameAdoptionTarget(saved.BaselineTarget, target) || saved.needsImportScan():
 		readiness = "run_baseline"
 	default:
 		switch baseline.State {

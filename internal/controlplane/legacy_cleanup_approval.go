@@ -340,6 +340,9 @@ func (c *ControlPlane) admitLegacyCleanupDiscard(id genhighbay.LegacyCleanupID) 
 func (c *ControlPlane) finishLegacyCleanupDiscard(ctx context.Context, feature *briefRecord) error {
 	migration := *feature.Delivery.Migration
 	cleanup := migration.Cleanup
+	if err := c.requireBoundAdoptionWorkspace(migration.Target); err != nil {
+		return err
+	}
 	if err := c.team.Service.StopLegacyCleanupWorker(ctx, cleanup.workerHandle()); err != nil {
 		return err
 	}
