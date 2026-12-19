@@ -2,7 +2,6 @@
 // service selector, and captured check-output pane for existing repositories.
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { Badge, Button, DetailPane, PillSwitch, Select, WorkspaceLink } from "../../ui";
-import { formatBytes } from "../../domain/attachments";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type {
   BaselineTestFailure, DependencyFloorBlock, RepositoryFinding,
@@ -17,6 +16,7 @@ import {
 import type { Transport } from "../../transport";
 import { BaselineTestFailures } from "./baseline-test-failures";
 import { BaselineTestSourceView } from "./baseline-test-source";
+import { CheckOutputLog } from "./check-output-log";
 import { ServiceImportFiles } from "./service-import-files";
 
 // FindingFilesRenderer receives the bounded list of files the scan can supply.
@@ -169,15 +169,18 @@ export function AdoptionPanel({
     openCheckOutput !== undefined;
   const baselineOnlyOutput = servicePending && baseline?.state === "passed";
   const outputButtonLabel = baseline?.state === "tests_failed"
-    ? "View test output"
+    ? "View test results"
     : baselineOnlyOutput
       ? "View baseline test output"
-      : "View check output";
+      : baseline?.state === "setup_failed" || baseline?.state === "interrupted"
+        ? "View check details"
+        : "View check output";
   const failedCheck = next === "fix_tests";
   const rerunnable = failedCheck ? baseline : undefined;
   const recovery = failedCheck && canStartRepair;
   const compactRecovery = inFeatureBrief && recovery;
-  const outputPaneTitle = recovery ? "Existing tests" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output";
+  const outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed"
+    : baselineOnlyOutput ? "Baseline test output" : "Baseline check output";
   const sameCheckedCommit = failedCheck && check?.read === true && check.from.baseline?.op_id === baseline?.op_id &&
     check.from.repository.commit === currentCommit;
   const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
@@ -740,11 +743,16 @@ export function BaselineOutputPane({
   onViewSource, onReturnToOutput,
 }: BaselineOutputPaneProps) {
   const [expanded, setExpanded] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const logID = useId();
   const log = useRef<HTMLDivElement>(null);
+  const focusLog = useRef(false);
   const body = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const outputPosition = useRef<{ scrollTop: number; opener: HTMLButtonElement }>(null);
   const showingSource = output.source !== undefined;
+  const showsResult = output.failures !== undefined;
+  const showingLog = !showsResult || logOpen;
   const checkedCommit = baselineEvidence === undefined ? undefined : (
     <>
       {baselineEvidence.earlier ? "Earlier check · commit" : "Checked commit"}{" "}
@@ -763,6 +771,12 @@ export function BaselineOutputPane({
       outputPosition.current = null;
     }
   }, [showingSource]);
+  useLayoutEffect(() => {
+    if (showingLog && focusLog.current) {
+      log.current?.focus();
+      focusLog.current = false;
+    }
+  }, [showingLog]);
   return (
     <div data-baseline-output>
       <DetailPane
@@ -785,14 +799,35 @@ export function BaselineOutputPane({
             onRetry={() => { if (output.source !== undefined) onViewSource(output.source); }} />
         )}
         <div hidden={showingSource}>
+          {showsResult ? (
+            <div className="check-output-actions">
+              <Button variant={output.failures?.page?.failures.length === 0 ? "primary" : "secondary"}
+                aria-expanded={showingLog} aria-controls={logID}
+                onClick={() => setLogOpen(!logOpen)}>
+                {showingLog ? "Hide check output" : "Show check output"}
+              </Button>
+            </div>
+          ) : null}
+          <div id={logID} ref={log} className="check-output-log" role="region" aria-label="Check log"
+            tabIndex={-1} hidden={!showingLog}>
+            {showingLog ? (
+              <CheckOutputLog output={output} baseline={baselineEvidence} disabled={disabled}
+                onLoadMore={onLoadMore} onReadFullOutput={onReadFullOutput} />
+            ) : null}
+          </div>
           {output.failures === undefined ? null : (
             <BaselineTestFailures
               evidence={output.failures}
               disabled={disabled}
               onLoad={onLoadFailures}
               onRead={(cursor) => {
+                if (showingLog) {
+                  log.current?.focus();
+                } else {
+                  focusLog.current = true;
+                  setLogOpen(true);
+                }
                 onReadFailure(cursor);
-                log.current?.focus();
               }}
               onSource={(failure, opener) => {
                 outputPosition.current = { scrollTop: body.current?.scrollTop ?? 0, opener };
@@ -800,36 +835,6 @@ export function BaselineOutputPane({
               }}
             />
           )}
-          <div ref={log} role="region" aria-label="Check log" tabIndex={-1}>
-            {output.fromFailure ? (
-              <div className="adoption-actions">
-                <Button variant="secondary" disabled={disabled} onClick={onReadFullOutput}>Read output from start</Button>
-              </div>
-            ) : null}
-            {output.error !== null ? <p className="workspace-error" role="alert">{output.error}</p> : null}
-            {output.failures !== undefined && output.droppedBytes > 0 ? (
-              <p className="adoption-output-meta">Output truncated. {formatBytes(output.droppedBytes)} omitted.</p>
-            ) : output.failures === undefined && (output.capturedBytes > 0 || output.droppedBytes > 0) ? (
-              <p className="adoption-output-meta">
-                Captured {formatBytes(output.capturedBytes)}
-                {output.droppedBytes > 0 ? ` (${formatBytes(output.droppedBytes)} truncated)` : ""}.
-              </p>
-            ) : null}
-            {output.loading && output.text === "" ? (
-              <p role="status">Loading check output…</p>
-            ) : output.text !== "" ? (
-              <pre className="adoption-output-pre" tabIndex={0}>{output.text}</pre>
-            ) : output.error === null ? (
-              <p className="adoption-baseline-copy">No output was captured for this check.</p>
-            ) : null}
-            {output.nextCursor !== undefined ? (
-              <div className="adoption-actions">
-                <Button variant="secondary" disabled={disabled || output.loading} onClick={onLoadMore}>
-                  {output.loading ? "Loading…" : "Load more output"}
-                </Button>
-              </div>
-            ) : null}
-          </div>
         </div>
       </DetailPane>
     </div>

@@ -140,6 +140,8 @@ happening, whether they need to do anything, and what they can do if they want t
     handles, or internal state names. Every displayed string comes from
     Highbay's fixed wording, a value Highbay holds, or text a named agent writes
     into a named field.
+    Put outcomes and next actions in the main view. Keep the original evidence
+    one action away and present it in a form the person can read and use.
 13. **Never lose what the person wrote.** Unsaved text and attached files
     survive a refresh, a new revision, a reconnect, an expired or rejected
     link, and navigation. A draft tied to an older version says so and never

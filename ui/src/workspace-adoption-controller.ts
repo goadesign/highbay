@@ -285,7 +285,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       capturedBytes: result.result.captured_bytes,
       droppedBytes: result.result.dropped_bytes,
       error: null,
-    } : { ...shown, loading: false, error: result.message } };
+    } : { ...shown, loading: false, error: { status: result.status, message: result.message } } };
     host.render();
   }
 

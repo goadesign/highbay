@@ -42,7 +42,7 @@ export interface BaselineOutputState {
   nextCursor: string | undefined;
   capturedBytes: number;
   droppedBytes: number;
-  error: string | null;
+  error: { status: number; message: string } | null;
   fromFailure: boolean;
   failures?: BaselineFailureList;
   source?: BaselineSourceRead;
@@ -52,6 +52,8 @@ export interface BaselineOutputState {
 export interface BaselineEvidence {
   commit: string;
   earlier: boolean;
+  state: BaselineCheck["state"];
+  diagnostic?: string;
 }
 
 // baselineEvidenceForOperation identifies a result still held by Discover or
@@ -61,16 +63,19 @@ export function baselineEvidenceForOperation(
   opID: string, adoption: WorkspaceAdoption | undefined, repair: TestRepair | undefined,
 ): BaselineEvidence | undefined {
   const current = adoption?.baseline;
-  if (current?.op_id === opID) {
-    return { commit: current.commit, earlier: current.commit !== adoption?.repository.commit };
-  }
   const previous = adoption?.previous_baseline;
-  if (previous?.op_id === opID) {
-    return { commit: previous.commit, earlier: true };
+  const baseline = current?.op_id === opID ? current : previous?.op_id === opID ? previous : undefined;
+  if (baseline !== undefined) {
+    return {
+      commit: baseline.commit,
+      earlier: baseline === previous || baseline.commit !== adoption?.repository.commit,
+      state: baseline.state,
+      diagnostic: baseline.state === "setup_failed" || baseline.state === "interrupted" ? baseline.message : undefined,
+    };
   }
   const start = repair?.reason;
   if (start?.type === "failed_baseline" && start.value.op_id === opID) {
-    return { commit: start.value.commit, earlier: true };
+    return { commit: start.value.commit, earlier: true, state: "tests_failed" };
   }
 }
 
@@ -405,8 +410,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeVariant: "destructive",
         badgeLabel: "Tests failed",
         heading: "Baseline tests",
-        detail: baseline.message ??
-          `Baseline tests failed on commit ${checkedShort}. Have Highbay fix them on an isolated branch for your review, or fix them yourself, commit, and check again.`,
+        detail: `Checked commit ${checkedShort}. Fix the failures before starting design.`,
         stale: false,
       };
     case "setup_failed":
@@ -414,8 +418,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeVariant: "warning",
         badgeLabel: "Setup failed",
         heading: "Baseline tests",
-        detail: baseline.message ??
-          `Baseline tests could not run on commit ${checkedShort} because the check environment or dependency download failed. Fix the environment issue and try again.`,
+        detail: `The check on commit ${checkedShort} could not report a test result.`,
         stale: false,
       };
     case "interrupted":
@@ -423,8 +426,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeVariant: "warning",
         badgeLabel: "Interrupted",
         heading: "Baseline tests",
-        detail: baseline.message ??
-          `The server stopped while running baseline tests on commit ${checkedShort}. Run the baseline check again.`,
+        detail: `The check on commit ${checkedShort} stopped before reporting a result.`,
         stale: false,
       };
   }

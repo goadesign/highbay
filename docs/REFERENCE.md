@@ -5235,12 +5235,11 @@ newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief)
 [`start_saved_repository_brief`](#start_saved_repository_brief) with the tested
 commit. **Check baseline tests** uses [`run_baseline_check`](#run_baseline_check).
 **Rerun baseline tests** uses [`rerun_baseline_check`](#rerun_baseline_check).
-**View check output** / **View baseline test output** / **View test output** /
-**View candidate test output** / **View original test output** read pages via
-[`read_check_output`](#read_check_output). **View test output** on a failed
-baseline and **View starting test output** in its repair also use
-[`get_baseline_test_failures`](#get_baseline_test_failures) to list saved
-failures and open their retained output. **View source** uses
+**View test results** on a failed baseline and **View starting test results**
+in its repair use [`get_baseline_test_failures`](#get_baseline_test_failures) to
+list reported tests by package. **Show check output** opens the saved log.
+Check output is paged via [`read_check_output`](#read_check_output).
+**View source** uses
 [`get_baseline_test_source`](#get_baseline_test_source) to open the reported
 line and test declaration from the checked commit. **Have Highbay fix tests**
 starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
