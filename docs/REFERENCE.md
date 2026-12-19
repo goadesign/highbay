@@ -3193,7 +3193,7 @@ the link. The developer's caches remain available to later checks.
 | `no_build` (`409`), `assignment_unread` (`409`), `copy_off_branch` (`409`), `working_folder_missing` (`409`), `working_copy_busy` (`409`) | As for `generate_code`. |
 | `conflict` (`409`) | On a system's build: every slice assigned to this Builder's slot is already verified at the current base generation (Highbay starts verification when the sibling slices and tests are ready); for `update_dependencies`, also when the open build or the shared base changed while dependencies were resolved (read the current assignment, then retry). |
 | `unprocessable` (`422`) | The Builder's working folder has no Go module, or its project folder contains the system temporary folder, where checks keep their short temporary folder links. |
-| `unavailable` (`503`) | Highbay could not read the host Go toolchain or cache settings. The error names the failed setup step. |
+| `unavailable` (`503`) | Highbay could not read the host Go toolchain or cache settings. The error names the failed setup step. When the check's time limit or a server stop ends the check during that read, the error says the check was canceled instead. |
 | An error naming a path | The files changed while they were copied. The server checks again at every stop and start. |
 
 <a id="test-commands"></a>

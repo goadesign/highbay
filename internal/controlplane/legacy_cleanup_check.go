@@ -29,17 +29,22 @@ func (c *ControlPlane) checkLegacyCandidate(ctx context.Context, feature briefRe
 		return "", nil
 	})
 	stopping := ctx.Err() != nil || c.serverCtx.Err() != nil
-	if stopping && report.State != "interrupted" {
-		return
-	}
+	// A finished verdict, such as a machine without Go, is saved for this
+	// candidate even while the server stops. Only a check the stop ended
+	// leaves the cleanup interrupted.
 	if report.State != "passed" {
 		c.updateLegacyCleanup(feature, "checking", func(current *legacyCleanupRecord) {
 			current.State = "working"
-			if stopping {
+			if stopping && report.State == "interrupted" {
 				current.State = "interrupted"
 			}
 			current.Candidate.ModuleCheck = report
 		})
+		return
+	}
+	// A stopping server starts no Story. After a restart, the cleanup is
+	// interrupted and the worker checks the same candidate again.
+	if stopping {
 		return
 	}
 	runID := verifyrun.NewRunID()

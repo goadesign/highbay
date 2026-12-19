@@ -451,8 +451,11 @@ func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
 // update_dependencies through the request wrapper and the real helper into
 // each kind of failure, and reads the saved diagnostics history: the request
 // span and the operation span both end in error with the same sentence, which
-// holds no path. A refusal whose tool error instructs the caller stays an
-// outcome with the history's own wording.
+// holds no path. A server that stops while the helper reads the Go settings
+// is such a failure, not a missing Go. A refusal whose tool error instructs
+// the caller, such as a busy working copy or a machine without Go, stays an
+// outcome with the history's own wording, also when the server stops after the
+// Go settings could not be read: callers and both spans see the same outcome.
 func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 
 	const (
@@ -471,8 +474,11 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 		{"time limit", timeLimit, "error"},
 		{"caller deadline", deadline, "error"},
 		{"canceled", canceled, "error"},
+		{"server stopped reading Go", canceled, "error"},
 		{"helper failed", helper, "error"},
 		{"busy", outcome, "unset"},
+		{"Go unavailable", outcome, "unset"},
+		{"Go unavailable, then the server stopped", outcome, "unset"},
 	} {
 		t.Run(tc.state, func(t *testing.T) {
 			daemon := newFakeCheckGo(t)
@@ -507,6 +513,8 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 						}
 					}
 				})
+			case "Go unavailable", "Go unavailable, then the server stopped":
+				t.Setenv(checkHelperGoUnavailableEnv, "1")
 			}
 			for _, name := range []string{"check_project", "update_dependencies"} {
 				provider := sdktrace.NewTracerProvider()
@@ -523,6 +531,16 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 					cp.checkHelper = func() *exec.Cmd { return exec.Command(filepath.Join(t.TempDir(), "missing-helper")) }
 				case "busy":
 					cp.builderCopyTurn <- struct{}{}
+				case "server stopped reading Go", "Go unavailable, then the server stopped":
+					gate := newHelperGate(t, checkHelperGoSettingsGateEnv)
+					go func() {
+						select {
+						case <-gate.held:
+							cp.cancelServer()
+							assert.NoError(t, gate.release())
+						case <-t.Context().Done():
+						}
+					}()
 				}
 				endpoints := genhighbay.NewEndpoints(cp)
 				applyOperationPolicy(endpoints, cp.tracer("highbay/requests"), cp.beginOperationActivity, cp.BeginOperation)
@@ -541,7 +559,7 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 					<-cp.builderCopyTurn
 				}
 				require.Error(t, err, name)
-				if tc.state == "engine unavailable" {
+				if tc.state == "Go unavailable" || tc.state == "Go unavailable, then the server stopped" {
 					var service *goa.ServiceError
 					require.ErrorAs(t, err, &service, "callers still get the service error")
 					assert.Equal(t, "unavailable", service.Name)

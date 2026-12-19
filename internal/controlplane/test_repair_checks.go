@@ -159,13 +159,12 @@ func (c *ControlPlane) runRepairVerdict(
 	result, err := run(work)
 	check := result.Repair
 	cause := context.Cause(work)
-	if cause == nil {
-		if err != nil {
-			return checkHelperResult{Repair: repairSetupFailure(opID, validText([]byte(clipText(err.Error(), 1500))))}
-		}
-		return result
+	// A returned request refusal is already the check's outcome, even if the
+	// server stops or the deadline expires before it can publish that result.
+	if err != nil && (cause == nil || expectedRequestRefusal(err)) {
+		return checkHelperResult{Repair: repairSetupFailure(opID, validText([]byte(clipText(err.Error(), 1500))))}
 	}
-	if err == nil && check.State != "interrupted" {
+	if cause == nil || (err == nil && check.State != "interrupted") {
 		return result
 	}
 	var message string

@@ -117,7 +117,9 @@ func (c *ControlPlane) finishBaselineCheck(
 	endCheckSpan(span, err)
 	if err != nil {
 		outcome = &baselineOutcome{State: "setup_failed", Message: err.Error()}
-		if c.serverCtx.Err() != nil {
+		// A refusal, such as a machine without Go, is the check's outcome even
+		// when the server stopped after it.
+		if c.serverCtx.Err() != nil && !expectedRequestRefusal(err) {
 			outcome.State = "interrupted"
 		}
 	}

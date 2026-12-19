@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -670,7 +671,9 @@ func TestReviewN1N2(t *testing.T) {
 			cp.buildCopyFactory = nil
 			assert.Equal(t, testwriter.SliceBranch(3, "shop"), productionBuildGit(t, builderDir, "symbolic-ref", "--short", "HEAD"))
 			assert.Equal(t, testwriter.TestsRole.Branch(3), productionBuildGit(t, testsDir, "symbolic-ref", "--short", "HEAD"))
-			assert.False(t, copyBranchExists(t.Context(), repo, "highbay/tests-2"))
+			exists, err := copyBranchExists(t.Context(), repo, "highbay/tests-2")
+			require.NoError(t, err)
+			assert.False(t, exists)
 			assert.Equal(t, "Left uncommitted when change cy started", productionBuildGit(t, repo, "log", "-1", "--format=%s", "highbay/tests-1"))
 			if !builderReadsX {
 				assert.Equal(t, bx.CurrentBaseCommit(), productionBuildGit(t, repo, "rev-parse", "highbay/build-2-shop"),
@@ -699,7 +702,9 @@ func TestReviewN1N2(t *testing.T) {
 				require.NoError(t, err)
 				assert.Equal(t, "highbay/build-5-shop", productionBuildGit(t, builderDir, "symbolic-ref", "--short", "HEAD"))
 				assert.Equal(t, "highbay/tests-5", productionBuildGit(t, testsDir, "symbolic-ref", "--short", "HEAD"))
-				assert.False(t, copyBranchExists(t.Context(), repo, "highbay/tests-4"))
+				exists, err = copyBranchExists(t.Context(), repo, "highbay/tests-4")
+				require.NoError(t, err)
+				assert.False(t, exists)
 				assert.Equal(t, "Left uncommitted when change cy2 started", productionBuildGit(t, repo, "log", "-1", "--format=%s", "highbay/build-4-shop"))
 				assert.Equal(t, "Left uncommitted when change cy2 started", productionBuildGit(t, repo, "log", "-1", "--format=%s", "highbay/tests-3"))
 			} else {
@@ -931,6 +936,60 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 			})
 		}
 	})
+}
+
+// TestCopyBranchExistsTellsAMissingBranchFromAFailedLookup verifies that only
+// Git's answer that a branch is absent reads as missing. A malformed ref,
+// dangling branch, missing object, canceled lookup, and non-repository
+// directory return errors to callers before they act on the branch.
+func TestCopyBranchExistsTellsAMissingBranchFromAFailedLookup(t *testing.T) {
+	t.Parallel()
+	repo := realTempDir(t)
+	runGitForTest(t, repo, "init", "-q", "-b", "main", "--ref-format=files")
+	runGitForTest(t, repo, "-c", "user.name=Alice", "-c", "user.email=alice@example.com",
+		"commit", "-q", "--allow-empty", "-m", "base")
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	// Git rejects malformed refs, so write the two loose ref files directly.
+	branches := filepath.Join(repo, ".git", "refs", "heads", "highbay")
+	require.NoError(t, os.MkdirAll(branches, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(branches, "malformed"), []byte("not-an-object-id\n"), 0o644))
+	require.NoError(t, os.WriteFile(
+		filepath.Join(branches, "missing-object"), []byte(strings.Repeat("1", len(head))+"\n"), 0o644,
+	))
+	runGitForTest(t, repo, "symbolic-ref", "refs/heads/highbay/dangling", "refs/heads/highbay/missing-target")
+
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, tc := range []struct {
+		// name is the lookup's situation.
+		name string
+		// ctx, dir and branch are the lookup's arguments.
+		ctx         context.Context
+		dir, branch string
+		// exists is the answer; failed says the lookup returns an error.
+		exists, failed bool
+	}{
+		{"present", t.Context(), repo, "main", true, false},
+		{"absent", t.Context(), repo, "highbay/build-9-shop", false, false},
+		{"malformed", t.Context(), repo, "highbay/malformed", false, true},
+		{"dangling symbolic ref", t.Context(), repo, "highbay/dangling", false, true},
+		{"missing object", t.Context(), repo, "highbay/missing-object", false, true},
+		{"context ended", ended, repo, "main", false, true},
+		{"not a repository", t.Context(), realTempDir(t), "main", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			exists, err := copyBranchExists(tc.ctx, tc.dir, tc.branch)
+			assert.Equal(t, tc.exists, exists)
+			if !tc.failed {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorContains(t, err, "look up branch "+tc.branch+": ")
+			if tc.ctx.Err() != nil {
+				assert.ErrorIs(t, err, context.Canceled, "the lookup keeps why its context ended")
+			}
+		})
+	}
 }
 
 // freshBuildableAfterDrop creates a buildable change card whose madeFrom.Start

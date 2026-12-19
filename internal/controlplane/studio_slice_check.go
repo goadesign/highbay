@@ -487,12 +487,22 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	}
 	ensureQueuedSliceBranchLocked := func(claimed, baseCommit string, buildNum int) error {
 		nextBranch := testwriter.SliceBranch(buildNum, claimed)
-		if !copyBranchExists(work, ready.repo, nextBranch) {
-			zeroOID := strings.Repeat("0", len(baseCommit))
-			if _, refErr := runGitWrite(work, ready.repo, "update-ref", "refs/heads/"+nextBranch, baseCommit, zeroOID); refErr != nil {
-				if !copyBranchExists(work, ready.repo, nextBranch) {
-					return refErr
-				}
+		exists, err := copyBranchExists(work, ready.repo, nextBranch)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return nil
+		}
+		zeroOID := strings.Repeat("0", len(baseCommit))
+		if _, refErr := runGitWrite(work, ready.repo, "update-ref", "refs/heads/"+nextBranch, baseCommit, zeroOID); refErr != nil {
+			// Another writer may have created the branch first.
+			created, lookupErr := copyBranchExists(work, ready.repo, nextBranch)
+			if lookupErr != nil {
+				return errors.Join(refErr, lookupErr)
+			}
+			if !created {
+				return refErr
 			}
 		}
 		return nil

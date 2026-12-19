@@ -597,15 +597,16 @@ func summarizeCheckFailure(request, span trace.Span, name string, operation cont
 }
 
 // checkFailureSummary names why a check operation that ran its helper failed.
+// A refusal whose tool error is the caller's instruction, such as a busy
+// working copy or a machine without Go, is the outcome the caller received,
+// even when the operation's context ended after it: it returns "" for such a
+// refusal, as for no failure, so the history keeps the refusal's own wording.
 // The time limit and a cancellation are read from the operation's own
 // context: the helper runs in another process and its error reaches this one
 // as text. Only the limit checkDeadline set names the configured duration; a
-// deadline the caller brought is reported as the caller's. Any other failure
-// whose tool error
-// is the caller's instruction, such as a busy working copy, is the helper's.
-// It returns "" for no failure and for such a refusal.
+// deadline the caller brought is reported as the caller's.
 func checkFailureSummary(operation context.Context, err error, timeout time.Duration) string {
-	if err == nil {
+	if err == nil || expectedRequestRefusal(err) {
 		return ""
 	}
 	switch {
@@ -616,8 +617,6 @@ func checkFailureSummary(operation context.Context, err error, timeout time.Dura
 		return "Stopped at the caller's deadline before it finished. Call it again with more time."
 	case operation.Err() != nil:
 		return "Canceled before it finished: the caller went away or the server was stopping."
-	case expectedRequestRefusal(err):
-		return ""
 	default:
 		return "The check helper failed before it produced a result. Call it again."
 	}

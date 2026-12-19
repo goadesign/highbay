@@ -413,7 +413,7 @@ func TestReportV1DropDuringTipReadSavesNothing(t *testing.T) {
 	readBothAssignments(t, cp)
 	realGit, err := exec.LookPath("git")
 	require.NoError(t, err)
-	gate := newPublishGate(t)
+	gate := newHelperGate(t, checkHelperPublishGateEnv)
 	defer func() { assert.NoError(t, gate.release()) }()
 	bin := t.TempDir()
 	script := "#!/bin/sh\nfor arg do\n" +
@@ -476,7 +476,7 @@ func TestReportV1DropCapturesTipsAtPublication(t *testing.T) {
 	receive(t, checking)
 	realGit, err := exec.LookPath("git")
 	require.NoError(t, err)
-	gate := newPublishGate(t)
+	gate := newHelperGate(t, checkHelperPublishGateEnv)
 	defer func() { assert.NoError(t, gate.release()) }()
 	bin := t.TempDir()
 	script := "#!/bin/sh\nfor arg do\n" +

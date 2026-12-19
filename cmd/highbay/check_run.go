@@ -5,7 +5,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -22,6 +21,15 @@ import (
 // checkRunFlushTimeout bounds how long a check helper flushes its spans to a
 // configured exporter after the operation, as highbay serve does at shutdown.
 const checkRunFlushTimeout = 5 * time.Second
+
+// goSettingsTimeLimit bounds one `go env` read, separately from the operation.
+const goSettingsTimeLimit = 15 * time.Second
+
+// errGoSettingsTimeLimit reports that `go env` outlived goSettingsTimeLimit
+// while the operation was still running. It is not the cause the operation
+// ended with, so RunCheckHelper reports Go as unavailable instead of the check
+// as canceled.
+var errGoSettingsTimeLimit = fmt.Errorf("Go did not report its settings within %s", goSettingsTimeLimit)
 
 // runCheckRun runs `highbay check-run`: it selects the developer's Go
 // toolchain and trace provider from the server's environment, runs
@@ -43,23 +51,30 @@ func (runtime projectRuntime) runCheckRun(args []string) (err error) {
 	return controlplane.RunCheckHelper(checkGoToolchain, tracerProvider, os.Stdin, os.Stdout)
 }
 
-// checkGoToolchain reads the developer's local Go settings. Only module
+// checkGoToolchain reads the developer's local Go settings for RunCheckHelper
+// within goSettingsTimeLimit.
+func checkGoToolchain(operation context.Context) (controlplane.CheckGo, error) {
+	return readGoToolchain(operation, goSettingsTimeLimit)
+}
+
+// readGoToolchain reads the developer's local Go settings with
+// controlplane.ReadGoEnv, under operation and within limit. Only module
 // preparation receives the Go module proxy and authentication configuration.
-func checkGoToolchain(ctx context.Context) (controlplane.CheckGo, error) {
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+// When the operation ends the read, the error wraps the cause the operation
+// ended with; when limit ends the read first, it wraps errGoSettingsTimeLimit
+// instead. A failure
+// `go env` reports on its own, including a missing go command, stays that
+// failure even if the operation ends afterwards.
+func readGoToolchain(operation context.Context, limit time.Duration) (controlplane.CheckGo, error) {
+	read, cancel := context.WithTimeoutCause(operation, limit, errGoSettingsTimeLimit)
 	defer cancel()
 	common := []string{"GOROOT", "GOCACHE", "GOMODCACHE", "CGO_ENABLED", "CC", "CXX"}
 	resolve := []string{"GOPROXY", "GONOPROXY", "GOPRIVATE", "GOSUMDB", "GONOSUMDB", "GOINSECURE", "GOVCS", "GOAUTH"}
-	cmd := exec.CommandContext(ctx, "go", append(append([]string{"env", "-json"}, common...), resolve...)...)
-	cmd.Env = append(cmd.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", "GOFLAGS=",
+	settings := append(os.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", "GOFLAGS=",
 		"GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH)
-	out, err := cmd.Output()
+	values, err := controlplane.ReadGoEnv(read, settings, slices.Concat(common, resolve))
 	if err != nil {
 		return controlplane.CheckGo{}, fmt.Errorf("read the local Go toolchain and cache settings: %w", err)
-	}
-	var values map[string]string
-	if err := json.Unmarshal(out, &values); err != nil {
-		return controlplane.CheckGo{}, fmt.Errorf("decode the local Go settings: %w", err)
 	}
 	for _, name := range []string{"GOROOT", "GOCACHE", "GOMODCACHE"} {
 		if !filepath.IsAbs(values[name]) {
