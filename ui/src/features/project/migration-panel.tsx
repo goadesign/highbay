@@ -172,8 +172,10 @@ export function RepositoryMigrationPanel({
 
       <p className="repair-copy">
         {serviceCheck?.summary ?? status.detail}
-        {cleanup?.state === "discarded" && cleanup.message !== undefined ? <> {cleanup.message}</> : null}
       </p>
+      {cleanup?.state === "discarded" && cleanup.message !== undefined ? (
+        <p className="repair-copy repair-discard-notice">{cleanup.message}</p>
+      ) : null}
 
       {serviceCheck?.failure === undefined ? null : (
         <p className="workspace-error" role="alert">{serviceCheck.failure}</p>

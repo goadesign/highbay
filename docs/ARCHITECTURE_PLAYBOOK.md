@@ -351,8 +351,12 @@ work or applying a repair. A plain Go request waits for a passing baseline on
 its selected commit. Its saved scope can use a fresh baseline after the owner
 replaces the checkout. When the owner discards a repair or cleanup, Highbay
 stops its worker and removes its verified linked worktree and private branch.
-If the worktree is absent and the original workspace cannot be verified,
-Highbay discards the attempt and reports that it left the private branch alone.
+If the workspace identity changed and the isolated folder no longer has a
+verified Git link, Highbay ends the attempt, leaves Git refs alone, and reports
+where the owner can recover the retained files. When the isolated folder is
+absent, Highbay requires the original workspace identity to remove the private
+branch. A discard that encounters an inspection error without evidence of a
+changed workspace remains pending for retry.
 
 `init_project` stages and checks the starter before publication and writes a
 random workspace identity token into `.git/highbay-workspace-id` (inside Git

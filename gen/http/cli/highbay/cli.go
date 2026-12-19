@@ -1996,14 +1996,14 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    skip-legacy-cleanup: Keep the remaining legacy files after the migration reaches its original branch. Highbay records the owner's decision so the same saved feature can start on that commit.`)
 	fmt.Fprintln(os.Stderr, `    start-legacy-cleanup: Prepare an isolated cleanup of superseded files from before the verified migration. Repeat to resume the same attempt when its worker stops.`)
 	fmt.Fprintln(os.Stderr, `    approve-legacy-cleanup: Apply the exact cleanup commit to the verified migration's original branch after both required checks pass.`)
-	fmt.Fprintln(os.Stderr, `    discard-legacy-cleanup: Stop the cleanup worker and discard its isolated work, leaving the migration in place and the feature waiting for a cleanup decision.`)
+	fmt.Fprintln(os.Stderr, `    discard-legacy-cleanup: Stop the cleanup worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The migration stays in place and the feature waits for a cleanup decision.`)
 	fmt.Fprintln(os.Stderr, `    get-legacy-cleanup-diff: Read one page from the saved diff of the exact checked cleanup candidate.`)
 	fmt.Fprintln(os.Stderr, `    get-legacy-cleanup-file-source: Read a listed retired file at the verified migration commit that the cleanup deletes it from.`)
 	fmt.Fprintln(os.Stderr, `    get-legacy-cleanup-assignment: Read the isolated module and current results assigned to the authenticated cleanup worker.`)
 	fmt.Fprintln(os.Stderr, `    check-legacy-cleanup: Check a worker's clean commit of retired-file deletions. Highbay runs the selected module tests and the accepted migration Story on that exact commit.`)
 	fmt.Fprintln(os.Stderr, `    start-test-repair: Start an isolated repair for failed baseline tests or incompatible dependencies. Highbay observes the reason at the selected commit and prepares a separate copy.`)
 	fmt.Fprintln(os.Stderr, `    approve-test-repair: Apply the exact inspected candidate to the original clean local branch. Highbay fast-forwards only from the saved starting commit, then records the candidate's passing baseline.`)
-	fmt.Fprintln(os.Stderr, `    discard-test-repair: Stop the repair worker and remove its isolated copy. The project branch and any saved feature request are preserved.`)
+	fmt.Fprintln(os.Stderr, `    discard-test-repair: Stop the repair worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The project branch and any saved feature request are preserved.`)
 	fmt.Fprintln(os.Stderr, `    get-test-repair-diff: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair, commit and check that captured the diff.`)
 	fmt.Fprintln(os.Stderr, `    get-test-repair-file: Open one changed file from the exact repair the project owner is reviewing. Highbay compares the recorded commits and returns text hunks when the file fits the inline limit.`)
 	fmt.Fprintln(os.Stderr, `    get-test-repair-file-source: Read the complete text of a file named by the reviewed repair candidate. Deleted files use the repair's starting commit; all other files use the checked candidate.`)
@@ -3372,7 +3372,7 @@ func highbayDiscardLegacyCleanupUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Stop the cleanup worker and discard its isolated work, leaving the migration in place and the feature waiting for a cleanup decision.`)
+	fmt.Fprintln(os.Stderr, `Stop the cleanup worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The migration stays in place and the feature waits for a cleanup decision.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -cleanup-id STRING: The attempt the owner wants to discard.`)
@@ -3502,7 +3502,7 @@ func highbayDiscardTestRepairUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Stop the repair worker and remove its isolated copy. The project branch and any saved feature request are preserved.`)
+	fmt.Fprintln(os.Stderr, `Stop the repair worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The project branch and any saved feature request are preserved.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -repair-id STRING: The owner's attempt to discard.`)

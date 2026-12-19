@@ -102,7 +102,7 @@ func legacyCleanupMethods() {
 		})
 	})
 	Method("discard_legacy_cleanup", func() {
-		Description("Stop the cleanup worker and discard its isolated work, leaving the migration in place and the feature waiting for a cleanup decision.")
+		Description("Stop the cleanup worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The migration stays in place and the feature waits for a cleanup decision.")
 		Payload(func() {
 			Attribute("cleanup_id", LegacyCleanupID, "The attempt the owner wants to discard.")
 			Required("cleanup_id")

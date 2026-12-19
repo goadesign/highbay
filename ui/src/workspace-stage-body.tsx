@@ -183,7 +183,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const workspaceAdoption = workspace.adoption;
   const workspaceMigration = workspace.migration;
   const activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : undefined;
-  const adoptionLeadsHome = adoptionLeadsProjectHome(workspaceAdoption, activeRepair !== undefined, workspaceMigration !== undefined);
+  const adoptionLeadsHome = adoptionLeadsProjectHome(workspaceAdoption, workspace.test_repair, workspaceMigration !== undefined);
   const renderAdoptionPanel = (options?: AdoptionCardsOptions, showMigration = true) => (
     <WorkspaceAdoptionCards
       workspaceAdoption={workspaceAdoption}

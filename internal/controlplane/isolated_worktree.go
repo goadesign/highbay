@@ -24,22 +24,32 @@ type isolatedWorktree struct {
 	Branch string
 }
 
-// discardRepositoryCheckout removes the saved attempt's linked worktree. If
-// the worktree is absent, only the verified workspace authorizes deleting its
-// private branch. Otherwise the attempt ends with the branch left alone.
+// discardRepositoryCheckout removes the saved attempt's verified linked
+// worktree. Without a verified link, a changed workspace ends the attempt
+// without removing files or refs. Inspection failures in an unchanged
+// workspace leave the discard pending for retry.
 func (c *ControlPlane) discardRepositoryCheckout(
 	ctx context.Context, checkout isolatedWorktree, target adoptionTarget,
 ) (string, error) {
-	linked, err := checkout.inspectLink(ctx)
-	if err != nil {
-		return "", err
+	present, linkErr := checkout.inspectLink(ctx)
+	if linkErr != nil && !present {
+		return "", linkErr
 	}
-	if !linked {
+	if !present || linkErr != nil {
 		root, err := c.openBoundAdoptionRoot(target)
-		if err != nil {
-			return fmt.Sprintf("Highbay could not verify the original workspace. It left any private branch named %s in place.", checkout.Branch), nil
+		if errors.Is(err, ErrWorkspaceReplaced) || (!present && errors.Is(err, fs.ErrNotExist)) {
+			if err := ctx.Err(); err != nil {
+				return "", err
+			}
+			if present {
+				return fmt.Sprintf("Discard finished. The checkout changed, so Highbay kept this folder for recovery.\n%s", checkout.Directory), nil
+			}
+			return checkout.retainedBranchNotice(ctx)
 		}
-		if err := root.Close(); err != nil {
+		if err != nil {
+			return "", err
+		}
+		if err := errors.Join(linkErr, root.Close()); err != nil {
 			return "", err
 		}
 	}
@@ -47,12 +57,32 @@ func (c *ControlPlane) discardRepositoryCheckout(
 	if err != nil {
 		return "", err
 	}
-	if linked {
+	if present {
 		if _, err := runMergeGit(ctx, checkout.Repo, os.DevNull, "", "worktree", "remove", "--force", "--", checkout.Directory); err != nil {
 			return "", err
 		}
 	}
 	return "", checkout.deleteBranch(ctx, tip)
+}
+
+// retainedBranchNotice reports an exact branch observed in the current
+// checkout after discarding an attempt whose private folder is absent.
+func (w isolatedWorktree) retainedBranchNotice(ctx context.Context) (string, error) {
+	repo, prefix, err := resolveStarterRepo(ctx, w.Repo)
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errNoRepository) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if repo != w.Repo || prefix != "" {
+		return "", nil
+	}
+	tip, err := w.branchTip(ctx)
+	if tip == "" || err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Highbay left branch %s in the checkout because it could not verify the original workspace.", w.Branch), nil
 }
 
 // create checks out the starting commit in a separate linked
@@ -161,8 +191,9 @@ func (w isolatedWorktree) removeMerged(ctx context.Context, expected string) err
 	return w.deleteBranch(ctx, tip)
 }
 
-// inspectLink verifies any existing checkout before removal. An absent path
-// proves nothing about the repository that contains the private branch.
+// inspectLink returns whether it observed an existing path, and any failure
+// to inspect the path or verify its Git link. Absence proves nothing about
+// the repository that contains the private branch.
 func (w isolatedWorktree) inspectLink(ctx context.Context) (bool, error) {
 	if _, err := os.Lstat(w.Directory); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {

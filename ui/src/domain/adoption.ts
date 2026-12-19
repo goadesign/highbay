@@ -4,7 +4,7 @@ import type {
   TestRepair, WorkspaceAdoption, WorkspaceChange,
 } from "../types";
 import { migrationRowLabel } from "./migration";
-import { repairRowLabel } from "./test-repair";
+import { discardedRepairNotice, isActiveTestRepair, repairRowLabel } from "./test-repair";
 
 export type AdoptionBadgeVariant = "default" | "accent" | "success" | "warning" | "destructive" | "outline";
 
@@ -114,10 +114,10 @@ export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): bo
 // adoptionLeadsProjectHome reports whether repository setup or recovery leads Project Home above the composer.
 export function adoptionLeadsProjectHome(
   adoption: WorkspaceAdoption | undefined,
-  hasActiveRepair: boolean,
+  repair: TestRepair | undefined,
   hasMigration: boolean,
 ): boolean {
-  if (hasActiveRepair || hasMigration) return true;
+  if (isActiveTestRepair(repair) || discardedRepairNotice(repair) !== undefined || hasMigration) return true;
   return adoption !== undefined && (
     adoptionBlocksStart(adoption) ||
     adoption.next_action === "fix_tests" ||
