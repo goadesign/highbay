@@ -158,6 +158,37 @@ func TestCheckHelperWithoutASpecStartsNoGoCommand(t *testing.T) {
 	assert.Empty(t, checkGo.recorded())
 }
 
+// TestCheckReclaimsScratchWhenTheHelperExitsBeforeStarting covers the gap
+// between the server exporting a commit and the helper accepting its files.
+func TestCheckReclaimsScratchWhenTheHelperExitsBeforeStarting(t *testing.T) {
+	cp := newControlPlane(t, Options{
+		CardsDir: filepath.Join(realTempDir(t), "project data", "cards"),
+		CheckHelper: func() *exec.Cmd {
+			return exec.Command("/bin/sh", "-c", "exit 1")
+		},
+		CheckTimeout: time.Minute,
+	})
+	var scratch string
+	var external bool
+	id := newOperationID()
+	_, err := cp.runExportedModuleCheck(t.Context(), id, checkToolBaseline, func(source, evidence string) (string, error) {
+		scratch = filepath.Dir(source)
+		external = scratch != evidence
+		if external {
+			t.Cleanup(func() { assert.NoError(t, os.RemoveAll(scratch)) })
+			require.FileExists(t, filepath.Join(evidence, checkScratchFile))
+		}
+		require.NoError(t, os.WriteFile(filepath.Join(source, "go.mod"), []byte("module example.test/source\n"), 0o600))
+		return "", nil
+	})
+	require.ErrorContains(t, err, "ended without a result")
+	if !external {
+		t.Skip("the test host has no short executable directory on the data volume")
+	}
+	assert.NoDirExists(t, scratch)
+	assert.NoDirExists(t, filepath.Join(cp.checkWorkDir, id))
+}
+
 func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {
 	newFakeCheckGo(t)
 	spansFile := filepath.Join(realTempDir(t), "spans.jsonl")

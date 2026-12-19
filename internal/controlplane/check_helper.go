@@ -778,12 +778,15 @@ func (c *ControlPlane) startCheckHelper(
 	})
 	waitErr := cmd.Wait()
 	stop()
+	// A helper that exited before accepting the operation may have left
+	// the server's staged source. Recover this operation alone when idle.
+	_, recoveryErr := recoverIdleCheck(spec.Dir)
 	result, err := decodeCheckHelperResult(stdout.Bytes(), spec.Tool)
 	if err != nil {
 		return checkHelperResult{}, fmt.Errorf("the check helper of operation %s ended without a result: %w: %s\nRead saved output with read_check_output(op_id: %q); output may be incomplete.",
-			spec.OpID, errors.Join(err, waitErr, writeErr, closeErr, closeStdin()), stderr.buf.String(), spec.OpID)
+			spec.OpID, errors.Join(err, waitErr, writeErr, closeErr, closeStdin(), recoveryErr), stderr.buf.String(), spec.OpID)
 	}
-	if err := errors.Join(waitErr, writeErr, closeErr, closeStdin()); err != nil {
+	if err := errors.Join(waitErr, writeErr, closeErr, closeStdin(), recoveryErr); err != nil {
 		trace.SpanFromContext(ctx).RecordError(err)
 	}
 	if result.Error != nil {

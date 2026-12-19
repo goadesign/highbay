@@ -145,45 +145,50 @@ func CheckOperationsInUse(cardsDir string) (bool, error) {
 		if !entry.IsDir() || !opIDPattern.MatchString(entry.Name()) {
 			continue
 		}
-		dir := filepath.Join(work, entry.Name())
-		fd, err := unix.Open(dir, openDirFlags, 0)
+		busy, err := recoverIdleCheck(filepath.Join(work, entry.Name()))
+		inUse = inUse || busy
 		if err != nil {
-			recoveryErr = errors.Join(recoveryErr, err)
-			continue
-		}
-		if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
-			closeErr := unix.Close(fd)
-			if errors.Is(err, unix.EWOULDBLOCK) {
-				inUse = true
-				recoveryErr = errors.Join(recoveryErr, closeErr)
-			} else {
-				recoveryErr = errors.Join(recoveryErr, err, closeErr)
-			}
-			continue
-		}
-		var entryStat unix.Stat_t
-		statErr := unix.Fstatat(fd, activeCheckFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW)
-		receiptErr := unix.Fstatat(fd, checkScratchFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW)
-		if !errors.Is(statErr, os.ErrNotExist) {
-			inUse = inUse || statErr == nil
-			if statErr == nil && receiptErr == nil {
-				statErr = fmt.Errorf(
-					"check %s did not confirm its Go commands stopped; verify they have exited before clearing %s and retrying cleanup",
-					entry.Name(), filepath.Join(dir, activeCheckFile))
-			}
-			recoveryErr = errors.Join(recoveryErr, statErr, unix.Close(fd))
-			continue
-		}
-		if receiptErr == nil {
-			receiptErr = removeOperationScratch(dir)
-		} else if errors.Is(receiptErr, os.ErrNotExist) {
-			receiptErr = nil
-		}
-		if err := errors.Join(receiptErr, unix.Close(fd)); err != nil {
 			recoveryErr = errors.Join(recoveryErr, fmt.Errorf("recover check %s: %w", entry.Name(), err))
 		}
 	}
 	return inUse, recoveryErr
+}
+
+// recoverIdleCheck uses the operation lock to clean a registered directory
+// that a server or helper left before starting a Go command.
+func recoverIdleCheck(dir string) (_ bool, retErr error) {
+	fd, err := unix.Open(dir, openDirFlags, 0)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	defer func() { retErr = errors.Join(retErr, unix.Close(fd)) }()
+	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return true, nil
+		}
+		return false, err
+	}
+	var entryStat unix.Stat_t
+	activeErr := unix.Fstatat(fd, activeCheckFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW)
+	receiptErr := unix.Fstatat(fd, checkScratchFile, &entryStat, unix.AT_SYMLINK_NOFOLLOW)
+	if !errors.Is(activeErr, os.ErrNotExist) {
+		if activeErr == nil && receiptErr == nil {
+			return true, fmt.Errorf(
+				"check %s did not confirm its Go commands stopped; verify they have exited before clearing %s and retrying cleanup",
+				filepath.Base(dir), filepath.Join(dir, activeCheckFile))
+		}
+		return activeErr == nil, activeErr
+	}
+	if receiptErr == nil {
+		return false, removeOperationScratch(dir)
+	}
+	if errors.Is(receiptErr, os.ErrNotExist) {
+		return false, nil
+	}
+	return false, receiptErr
 }
 
 // CheckProject implementation lives in check_project_async.go.
