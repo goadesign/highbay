@@ -6,7 +6,7 @@ require (
 	github.com/goadesign/highbay v0.0.0-20261201101518-b38f95fd223b
 	github.com/goadesign/highbay/examples/incidents v0.0.0
 	github.com/stretchr/testify v1.12.1
-	goa.design/goa-ai v0.92.9
+	goa.design/goa-ai v0.92.10
 	goa.design/goa/v3 v3.38.0
 	google.golang.org/grpc v1.86.0
 )
