@@ -51,8 +51,8 @@ type projectRuntime struct {
 	removeTerminal func(context.Context, string) error
 	// stopHerdr opens the local Core connection used for explicit project shutdown.
 	stopHerdr func(context.Context) (herdrDownClient, error)
-	// upgradeInput supplies the console and whether it accepts an interactive answer.
-	upgradeInput func() (io.Reader, bool)
+	// consoleInput supplies the console and whether it accepts an interactive answer.
+	consoleInput func() (io.Reader, bool)
 	// listen binds only the saved project address; tests observe the actual close boundary.
 	listen func(string, string) (net.Listener, error)
 	// idleWindow overrides the project's quiet period in tests.
@@ -117,7 +117,7 @@ func productionProjectRuntime() projectRuntime {
 		preflight:        preflightProjectStart,
 		teamDependencies: projectTeamDependencies,
 		stopHerdr:        dialHerdrForProjectStop,
-		upgradeInput:     terminalUpgradeInput,
+		consoleInput:     terminalConsoleInput,
 		startTerminal: func(ctx context.Context, state *project.State) (string, error) {
 			return startProjectTerminal(ctx, state, projectHerdrProgram)
 		},

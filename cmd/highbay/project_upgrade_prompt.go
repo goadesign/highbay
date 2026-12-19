@@ -17,8 +17,8 @@ import (
 	"golang.org/x/term"
 )
 
-// terminalUpgradeInput opens the foreground question only on a real terminal.
-func terminalUpgradeInput() (io.Reader, bool) {
+// terminalConsoleInput opens a foreground question only on a real terminal.
+func terminalConsoleInput() (io.Reader, bool) {
 	return os.Stdin, term.IsTerminal(int(os.Stdin.Fd()))
 }
 
