@@ -21,7 +21,7 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.1
 	go.temporal.io/api v1.64.6
 	go.temporal.io/sdk v1.53.0
-	goa.design/goa-ai v0.92.9
+	goa.design/goa-ai v0.92.10
 	goa.design/goa/v3 v3.38.0
 	goa.design/model v1.17.0
 	goa.design/pulse v1.11.2
