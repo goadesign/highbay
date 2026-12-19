@@ -11567,6 +11567,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 13.5px;
     overflow-wrap: anywhere;
   }
+  .repair-discard-notice {
+    white-space: pre-wrap;
+  }
   .repair-alert-row {
     display: flex;
     flex-wrap: wrap;
@@ -122220,13 +122223,8 @@ retiredCount > 0 ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("span", { child
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Badge, { variant: serviceCheck?.variant ?? status.badgeVariant, children: serviceCheck?.label ?? status.badgeLabel })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("p", { className: "repair-copy", children: [
-serviceCheck?.summary ?? status.detail,
-cleanup?.state === "discarded" && cleanup.message !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
-" ",
-cleanup.message
-] }) : null
-] }),
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "repair-copy", children: serviceCheck?.summary ?? status.detail }),
+cleanup?.state === "discarded" && cleanup.message !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "repair-copy repair-discard-notice", children: cleanup.message }) : null,
 serviceCheck?.failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "workspace-error", role: "alert", children: serviceCheck.failure }),
 serviceCheck?.notice !== void 0 && (showServiceAction || checkingDesign) ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "repair-copy", id: serviceNoticeID, children: serviceCheck.notice }) : null,
 serviceCheck?.retryError !== void 0 && serviceCheck.retryError !== null ? /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "workspace-error", role: "alert", children: serviceCheck.retryError }) : null,
@@ -130220,7 +130218,7 @@ onRetry: onRetryServiceCheck,
 onNavigate
 } : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime94.jsxs)(import_jsx_runtime94.Fragment, { children: [
-discardedNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "repair-copy", children: discardedNotice }),
+discardedNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)("p", { className: "repair-copy repair-discard-notice", children: discardedNotice }),
 activeRepair === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
 TestRepairPanel,
 {

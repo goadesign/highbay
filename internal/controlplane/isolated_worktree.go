@@ -42,7 +42,7 @@ func (c *ControlPlane) discardRepositoryCheckout(
 				return "", err
 			}
 			if present {
-				return fmt.Sprintf("Discard finished. Highbay left %s in place. Check that path for files you want to recover.", checkout.Directory), nil
+				return fmt.Sprintf("Discard finished. The checkout changed, so Highbay kept this folder for recovery.\n%s", checkout.Directory), nil
 			}
 			return checkout.retainedBranchNotice(ctx)
 		}

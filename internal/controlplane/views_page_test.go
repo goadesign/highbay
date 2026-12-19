@@ -67,7 +67,7 @@ await control(origin, "release", { key });
 await until(() => page.sent("POST", input.discard).some((request) => request.status === 200),
   "the accepted Discard did not return its saved result");
 await until(() => page.text(".recovery-banner").includes("Actions are paused"), "the old workspace binding was accepted");
-await until(() => page.$$(".repair-copy").filter((notice) => notice.textContent.includes(input.retained)).length === 1,
+await until(() => page.$$(".repair-discard-notice").filter((notice) => notice.textContent.endsWith("\n" + input.retained)).length === 1,
   "the old page did not show exactly one saved recovery notice after its refresh failed");
 expect(discard() === undefined, "the old page still shows a discard action for the completed repair");
 page.close();
@@ -77,7 +77,7 @@ page.close();
 	page = startPageServer(t, pageControlPlane(t, options))
 	runPageScript(t, page, map[string]any{"retained": checkout.Directory}, `
 const page = await openPage(origin, { link: input.link });
-await until(() => page.$$(".repair-copy").filter((notice) => notice.textContent.includes(input.retained)).length === 1,
+await until(() => page.$$(".repair-discard-notice").filter((notice) => notice.textContent.endsWith("\n" + input.retained)).length === 1,
   "reopening the project did not show exactly one saved recovery notice");
 expect(page.$(".recovery-banner") === null, "the reopened project was still disconnected");
 page.close();
