@@ -45,9 +45,10 @@ func (f *repositoryBriefTeam) WakeArchitect(
 }
 
 // TestRepositoryBriefSavesWithoutCheckRunner keeps the owner's words and files
-// readable while that commit waits for a baseline runner.
+// readable until a baseline passes, even when the owner replaces the checkout.
 func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
-	repo := realTempDir(t)
+	parent := realTempDir(t)
+	repo := filepath.Join(parent, "checkout")
 	writeWorkspaceFiles(t, repo, map[string]string{
 		"go.mod":  "module example.com/service\n\ngo 1.27\n",
 		"main.go": "package main\nfunc main() {}\n",
@@ -58,9 +59,10 @@ func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
 	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	team := testTeamBinding()
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
-	cp := newControlPlane(t, Options{
+	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
-	})
+	}
+	cp := newControlPlane(t, opts)
 
 	saved, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
 		SubmissionKey: "03bef682-f061-4806-95e9-741bf76d9bcc", Commit: commit,
@@ -80,6 +82,29 @@ func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
 	require.NotNil(t, reopened.Delivery)
 	assert.Equal(t, commit, reopened.Delivery.Commit)
 	assert.EqualValues(t, "queued", reopened.Delivery.State)
+
+	// Keep the same commit and path but give the checkout a new inode.
+	require.NoError(t, cp.Close())
+	original := filepath.Join(parent, "original")
+	require.NoError(t, os.Rename(repo, original))
+	adoptionTestGit(t, parent, "clone", "--quiet", "--no-local", "--", original, repo)
+	cp = newControlPlane(t, opts)
+	cp.work.wait(checkWork)
+	_, target, err := cp.inspectAdoption(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, commit, target.Commit)
+	require.NoError(t, cp.cards.saveAdoption(savedAdoption{
+		BaselineTarget: target,
+		ImportScan:     noServiceDesign,
+		Baseline: &genhighbay.BaselineCheck{
+			OpID: newOperationID(), Commit: commit, ModulePath: target.Module, State: "passed",
+		},
+	}))
+	assert.True(t, cp.notifyQueuedBriefs(t.Context(), commit))
+	ready, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, ready.Delivery)
+	assert.EqualValues(t, "sent", ready.Delivery.State)
 }
 
 // TestRepositoryBriefReportsMissingDesignManifest verifies the workspace can

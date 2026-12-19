@@ -238,8 +238,8 @@ goa.design/clue v1.3.1-0.20261109061747-50e17733ab62 h1:hiZH6/z1ORR0SGZsMWmOfffC
 goa.design/clue v1.3.1-0.20261109061747-50e17733ab62/go.mod h1:muy0Lv/pGiircX+TkH6LWrnONb5qClCmS1X8uFK50aw=
 goa.design/goa-ai v0.92.8 h1:T5huPleL61Ah3cSJ65hgkuAWR5FAWU0R+5fc59aoD+c=
 goa.design/goa-ai v0.92.8/go.mod h1:4un8HnR0C0tAmOhYdB0F5Ml+Flta7cCk4mru5Un/CTs=
-goa.design/goa-ai v0.92.9 h1:F8UqnzL2BPQyhzypeIMEKHdQyt/Jlw5erDrIRWcI4NQ=
-goa.design/goa-ai v0.92.9/go.mod h1:4un8HnR0C0tAmOhYdB0F5Ml+Flta7cCk4mru5Un/CTs=
+goa.design/goa-ai v0.92.10 h1:J7oRe4IuvTaFfYtFMCTc4WqO4lnaWd3rkSkKAdXUIAU=
+goa.design/goa-ai v0.92.10/go.mod h1:4un8HnR0C0tAmOhYdB0F5Ml+Flta7cCk4mru5Un/CTs=
 goa.design/goa/v3 v3.37.2-0.20261214233037-fa6fb2f7120b h1:C8Yvo2disoUSIw40fG85BQqOdVV6mnBsTab86gdt9BE=
 goa.design/goa/v3 v3.37.2-0.20261214233037-fa6fb2f7120b/go.mod h1:xmh+FlTcacfI2GbVIs140kgkwReEAtxvWLmxGeS1lmI=
 goa.design/goa/v3 v3.38.0 h1:WH4dMYMberu5TfH0pgQybEV5XJ1zZYDdq39wZoMhUoY=

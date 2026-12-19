@@ -675,6 +675,11 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	cp.mu.Lock()
 	saved, found, loadErr := cp.cards.loadTestRepair()
 	saved.State = "merging"
+	if saved.Target.VolumeID != "" {
+		// Keep the recorded APFS volume and inode while simulating the old
+		// mount's device number in both records that recovery reads.
+		saved.Target.Device++
+	}
 	repairErr := cp.cards.saveTestRepair(saved)
 	baselineErr := cp.cards.saveAdoption(savedAdoption{BaselineTarget: saved.Target, Baseline: saved.Baseline})
 	cp.mu.Unlock()

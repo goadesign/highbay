@@ -25,7 +25,7 @@ type adoptionDependencies struct {
 // adoptionDependencyResult returns the recorded check only for its inputs.
 func (c *ControlPlane) adoptionDependencyResult(saved savedAdoption, target adoptionTarget) *adoptionDependencies {
 	result := saved.Dependencies
-	if result != nil && result.Target == target && result.Policy == c.moduleFloorPolicy {
+	if result != nil && c.sameAdoptionTarget(result.Target, target) && result.Policy == c.moduleFloorPolicy {
 		return result
 	}
 	return nil
@@ -74,6 +74,11 @@ func (c *ControlPlane) startAdoptionDependencyCheck(
 	}
 	check := adoptionDependencies{Target: target, Policy: c.moduleFloorPolicy, OpID: newOperationID(), State: "checking"}
 	saved.Dependencies = &check
+	if saved.BaselineTarget.VolumeID == "" && c.sameAdoptionTarget(saved.BaselineTarget, target) {
+		// Retain proof on this authorized write only if the existing check
+		// still matches its original device, directory and committed module.
+		saved.BaselineTarget.VolumeID = target.VolumeID
+	}
 	if err := c.cards.saveAdoption(saved); err != nil {
 		return err
 	}
@@ -137,13 +142,9 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 func (c *ControlPlane) saveAdoptionDependencyResult(ctx context.Context, check adoptionDependencies) error {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
-	currentErr := adoptionNotReady()
-	if c.activeWorkspaceDir == check.Target.Directory && c.boundWorkspaceDev == check.Target.Device &&
-		c.boundWorkspaceIno == check.Target.Inode {
-		probe, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
-		currentErr = c.requireCurrentAdoption(probe, check.Target)
-		cancel()
-	}
+	probe, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
+	currentErr := c.requireCurrentAdoption(probe, check.Target)
+	cancel()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.activeAdoptionBaseline != check.OpID {

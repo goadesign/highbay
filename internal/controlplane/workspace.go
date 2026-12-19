@@ -308,29 +308,37 @@ func openWorkspaceRootAndStat(dir string) (string, uint64, uint64, string, error
 	if err != nil {
 		return "", 0, 0, "", fmt.Errorf("open workspace %s: %w", cleanDir, err)
 	}
-	dirFile, openErr := root.Open(".")
-	var rootInfo fs.FileInfo
-	var volID string
-	var statErr, volErr, closeDirErr error
-	if openErr == nil {
-		rootInfo, statErr = dirFile.Stat()
-		if statErr == nil {
-			volID, volErr = volumeIDForFD(int(dirFile.Fd()))
-		}
-		closeDirErr = dirFile.Close()
+	dev, ino, volumeID, err := statWorkspaceRoot(root)
+	if err := errors.Join(err, root.Close()); err != nil {
+		return "", 0, 0, "", err
 	}
-	closeRootErr := root.Close()
-	if err := errors.Join(openErr, statErr, volErr, closeDirErr, closeRootErr); err != nil {
-		return "", 0, 0, "", fmt.Errorf("stat opened workspace %s: %w", cleanDir, err)
+	return cleanDir, dev, ino, volumeID, nil
+}
+
+// statWorkspaceRoot reads device, inode and durable volume from one opened
+// directory. It leaves the caller's root open for work bound to that identity.
+func statWorkspaceRoot(root *os.Root) (dev, ino uint64, volumeID string, err error) {
+	dir, err := root.Open(".")
+	if err != nil {
+		return 0, 0, "", fmt.Errorf("open workspace %s: %w", root.Name(), err)
+	}
+	defer func() { err = errors.Join(err, dir.Close()) }()
+	rootInfo, err := dir.Stat()
+	if err != nil {
+		return 0, 0, "", fmt.Errorf("stat opened workspace %s: %w", root.Name(), err)
 	}
 	st, ok := rootInfo.Sys().(*syscall.Stat_t)
 	if !ok || st == nil {
-		return "", 0, 0, "", fmt.Errorf("workspace %s did not report unix stat identity", cleanDir)
+		return 0, 0, "", fmt.Errorf("workspace %s did not report unix stat identity", root.Name())
 	}
 	if uint64(st.Dev) == 0 || st.Ino == 0 {
-		return "", 0, 0, "", fmt.Errorf("workspace %s reported zero device/inode identity", cleanDir)
+		return 0, 0, "", fmt.Errorf("workspace %s reported zero device/inode identity", root.Name())
 	}
-	return cleanDir, uint64(st.Dev), st.Ino, volID, nil
+	volumeID, err = volumeIDForFD(int(dir.Fd()))
+	if err != nil {
+		return 0, 0, "", fmt.Errorf("read workspace volume %s: %w", root.Name(), err)
+	}
+	return uint64(st.Dev), st.Ino, volumeID, nil
 }
 
 // currentWorkspaceDir returns the currently bound workspace directory path.
