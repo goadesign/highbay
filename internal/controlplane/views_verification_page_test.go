@@ -81,7 +81,7 @@ const search = "?change=" + input.change + "&verdict=" + input.run;
 let page = await openPage(origin, {link: input.link, search});
 const approve = await until(() => findButton(page, "Approve and merge"), "the exact current passed result was not actionable");
 expect(page.text("main h1") === "1 scenario passed", "the verdict did not show the current result");
-link(page, "See verification evidence").click();
+link(page, "Evidence & runs").click();
 const picker = await until(() => page.$('main[data-view="verdict"] .verification-evidence [role="combobox"]'), "the run picker did not open");
 picker.focus();
 picker.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
@@ -160,8 +160,9 @@ await until(() => page.$('main[data-view="verdict"]'), "the earlier approved res
 expect(!page.$$("main button").some(button => button.textContent.trim() === "Merge"),
   "the superseded result still offered to retry its merge");
 expect(page.text("main h1") === "Approval on record", "the earlier approval still claimed a pending merge");
-const approval = page.$$("main a").find(link => link.textContent === "Verification and approval record");
-approval.click();
+const evidenceTab = page.$$(".verdict-tabs a").find(link => link.textContent.trim() === "Evidence & runs");
+expect(evidenceTab !== undefined, "the superseded result lost its evidence tab");
+evidenceTab.click();
 const recorded = await until(() => page.$$(".verification-record").find(section =>
   section.querySelector("h2")?.textContent === "Approval on record"), "the superseded approval record could not be read");
 expect(!recorded.textContent.includes("Approved by") && !recorded.textContent.includes("uid:"),

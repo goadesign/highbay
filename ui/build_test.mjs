@@ -14014,6 +14014,64 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   assert.match(renderScenarioPreview(passedResult.review.story_context.test_coverage.coverage_statements),
     />Scenarios<\/h2>[\s\S]*Enforces the \$500 refund cap\./,
     "the Scenarios heading remains alongside its passing preview row");
+  const checksOnlyResult = {
+    ...passedResult,
+    state: {
+      type: "completed",
+      value: {
+        ...passedResult.state.value,
+        report: {
+          ...passedResult.state.value.report,
+          counts: { required: 2, passed: 2, failed: 0, not_run: 0, harness_error: 0 },
+          scenarios: [...passedResult.state.value.report.scenarios, { id: "audit_export_ok", outcome: "passed" }],
+        },
+      },
+    },
+    review: {
+      ...passedResult.review,
+      story_context: { ...passedResult.review.story_context, changed_flow_keys: [] },
+    },
+  };
+  const checksOnlyHtml = renderToStaticMarkup(React.createElement(VerdictView, {
+    address: { kind: "verdict", id: "chg-1", runID: "run-2" },
+    result: checksOnlyResult,
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [checksOnlyResult] },
+    onNavigate: () => {},
+    pending: false,
+  }));
+  assert.match(checksOnlyHtml, /<h1>Existing checks and tests passed<\/h1>/);
+  assert.match(checksOnlyHtml, />2 scenarios passed<\/p>/, "the checks-only overview keeps its total outside the evidence link");
+
+  const approvedResult = {
+    ...passedResult,
+    review: {
+      ...passedResult.review,
+      approval: {
+        state: "recorded", approved_by: "owner", artifacts: {}, scenario_count: 1,
+        agreements: passedResult.agreements, candidate_commit: passedResult.candidate_commit,
+        suite_commit: passedResult.suite_commit, test_source: passedResult.test_source,
+        run_id: passedResult.run_id, target_id: passedResult.target_id,
+        suite_id: passedResult.state.value.suite_id, environment: passedResult.state.value.environment,
+        report_digest: passedResult.state.value.report.report_digest,
+      },
+    },
+  };
+  const approvalOverview = {
+    address: { kind: "verdict", id: "chg-1", runID: "run-2" },
+    result: approvedResult,
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [approvedResult] },
+    onNavigate: () => {},
+    pending: false,
+  };
+  const approvalHtml = renderToStaticMarkup(React.createElement(VerdictView, approvalOverview));
+  assert.equal(approvalHtml.match(/href="\/views\?change=chg-1&amp;verdict=run-2&amp;tab=evidence"/g)?.length, 1,
+    "the saved approval has one route to the current evidence");
+  const approvalEvidenceHtml = renderToStaticMarkup(React.createElement(VerdictView, {
+    ...approvalOverview,
+    address: { ...approvalOverview.address, tab: "evidence" },
+  }));
+  assert.match(approvalEvidenceHtml, /<h2>Approval on record<\/h2>/);
+
   const fifteenFlows = Array.from({ length: 15 }, (_, idx) => ({ key: `flow_${idx + 1}`, title: `Flow ${idx + 1}` }));
   const fifteenResult = {
     ...passedResult,
