@@ -11,6 +11,8 @@ import (
 // resumeLegacyCleanup restores worker preparation and retains any Story
 // run already accepted by its independent supervisor.
 func (c *ControlPlane) resumeLegacyCleanup() {
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	feature, err := c.findLegacyCleanup(func(cleanup legacyCleanupRecord) bool {
@@ -26,6 +28,13 @@ func (c *ControlPlane) resumeLegacyCleanup() {
 	switch cleanup.State {
 	case "preparing", "working":
 		if c.repositoryWork != nil {
+			return
+		}
+		if err := c.requireRepositoryWorkWorkspace(feature.Delivery.Migration.Target, "cleanup"); err != nil {
+			cleanup.State, cleanup.Message = "setup_failed", err.Error()
+			if err := c.cards.replaceBriefManifest(feature); err != nil {
+				otel.Handle(err)
+			}
 			return
 		}
 		cleanup.State, cleanup.Message = "preparing", ""

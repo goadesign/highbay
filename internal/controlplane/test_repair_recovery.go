@@ -22,6 +22,8 @@ func (c *ControlPlane) resumeFirstUseWork() {
 // resumeTestRepair keeps checked evidence on disk and settles abandoned
 // running states. Unfinished Git writes reconcile only their saved identity.
 func (c *ControlPlane) resumeTestRepair() {
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	repair, found, err := c.cards.loadTestRepair()
@@ -34,6 +36,13 @@ func (c *ControlPlane) resumeTestRepair() {
 	}
 	switch repair.State {
 	case "working", "preparing":
+		if err := c.requireRepositoryWorkWorkspace(repair.Target, "repair"); err != nil {
+			repair.State, repair.Message = "setup_failed", err.Error()
+			if err := c.cards.saveTestRepair(repair); err != nil {
+				otel.Handle(err)
+			}
+			return
+		}
 		repair.State, repair.Message = "preparing", ""
 		if err := c.cards.saveTestRepair(repair); err != nil {
 			otel.Handle(err)

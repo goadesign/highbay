@@ -49,7 +49,7 @@ func (c *ControlPlane) acceptDesignCheckRetry(delivery *briefDelivery) error {
 		saved.Dependencies = nil
 		changed = true
 	}
-	if saved.ImportCheckFailure != nil && saved.BaselineTarget == *delivery.DesignTarget {
+	if saved.ImportCheckFailure != nil && c.sameAdoptionTarget(saved.BaselineTarget, *delivery.DesignTarget) {
 		saved.ImportCheckFailure = nil
 		changed = true
 	}
@@ -71,7 +71,7 @@ func (c *ControlPlane) startDesignImports(
 	defer c.mu.Unlock()
 	saved, err := c.cards.loadAdoption()
 	if err != nil || c.activeAdoptionBaseline != "" || !saved.needsDesignCheck() ||
-		saved.BaselineTarget != target || saved.Baseline.OpID != opID || saved.ImportCheckFailure != nil {
+		!c.sameAdoptionTarget(saved.BaselineTarget, target) || saved.Baseline.OpID != opID || saved.ImportCheckFailure != nil {
 		return err
 	}
 	if err := c.requireDesignStart(ctx, target); err != nil {
@@ -115,7 +115,7 @@ func (c *ControlPlane) finishDesignImports(
 	if err != nil {
 		return err
 	}
-	if current.BaselineTarget != target || current.Baseline == nil || current.Baseline.OpID != opID {
+	if !c.sameAdoptionTarget(current.BaselineTarget, target) || current.Baseline == nil || current.Baseline.OpID != opID {
 		return adoptionNotReady()
 	}
 	if err := c.requireDesignStart(c.serverCtx, target); err != nil {
@@ -145,9 +145,6 @@ func (c *ControlPlane) finishDesignImports(
 // request naming it, before execution and again before publishing evidence.
 // The caller holds the workspace and card locks.
 func (c *ControlPlane) requireDesignStart(ctx context.Context, target adoptionTarget) error {
-	if c.activeWorkspaceDir != target.Directory || c.boundWorkspaceDev != target.Device || c.boundWorkspaceIno != target.Inode {
-		return adoptionNotReady()
-	}
 	if err := c.requireCurrentAdoption(ctx, target); err != nil {
 		return err
 	}
@@ -161,7 +158,7 @@ func (c *ControlPlane) requireDesignStart(ctx context.Context, target adoptionTa
 	}
 	if !slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool {
 		d := brief.Delivery
-		return d != nil && d.DesignTarget != nil && *d.DesignTarget == target
+		return d != nil && d.DesignTarget != nil && c.sameAdoptionTarget(*d.DesignTarget, target)
 	}) {
 		return adoptionNotReady()
 	}

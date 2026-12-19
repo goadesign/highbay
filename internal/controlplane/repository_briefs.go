@@ -392,10 +392,12 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 			continue
 		}
 		// An authorized check can outlive any state of the separate notice.
-		if target := brief.Delivery.DesignTarget; resumeDesignCheck && target != nil && *target == saved.BaselineTarget {
+		if target := brief.Delivery.DesignTarget; resumeDesignCheck && target != nil &&
+			c.matchesStartupAdoption(*target) && c.sameAdoptionTarget(saved.BaselineTarget, *target) {
 			queued[target.Commit] = struct{}{}
 		}
-		if target := brief.Delivery.DesignTarget; target != nil {
+		if target := brief.Delivery.DesignTarget; target != nil && target.Class.IsGoa() &&
+			c.matchesStartupAdoption(*target) {
 			result := c.adoptionDependencyResult(saved, *target)
 			if result == nil || result.State == "checking" {
 				queued[target.Commit] = struct{}{}
@@ -405,7 +407,9 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 			migration := brief.Delivery.Migration
 			switch migration.Notice {
 			case "queued":
-				queued[brief.Delivery.Commit] = struct{}{}
+				if c.matchesStartupAdoption(migration.Target) {
+					queued[brief.Delivery.Commit] = struct{}{}
+				}
 			case "sending":
 				migration.Notice = "retry"
 				if err := c.cards.replaceBriefManifest(brief); err != nil {
@@ -418,7 +422,7 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 		case "queued":
 			if brief.Delivery.Migration != nil {
 				released = append(released, brief)
-			} else {
+			} else if target := brief.Delivery.DesignTarget; target == nil || c.matchesStartupAdoption(*target) {
 				queued[brief.Delivery.Commit] = struct{}{}
 			}
 		case "sending":
@@ -549,8 +553,16 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 	if target.Commit != commit {
 		return true
 	}
+	// A queued request for the same Git commit can still belong to another
+	// physical checkout. Only its own saved target can authorize a restart.
+	queuedCount := len(queued)
+	queued = slices.DeleteFunc(queued, func(brief briefRecord) bool {
+		delivery := brief.Delivery
+		return (delivery.DesignTarget != nil && !c.sameAdoptionTarget(*delivery.DesignTarget, target)) ||
+			(delivery.Migration != nil && !c.sameAdoptionTarget(delivery.Migration.Target, target))
+	})
 	authorizedDesign := slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool {
-		return brief.Delivery != nil && brief.Delivery.DesignTarget != nil && *brief.Delivery.DesignTarget == target
+		return brief.Delivery != nil && brief.Delivery.DesignTarget != nil && c.sameAdoptionTarget(*brief.Delivery.DesignTarget, target)
 	})
 	c.mu.RLock()
 	saved, err := c.reviewedAdoption()
@@ -560,8 +572,11 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 		otel.Handle(err)
 		return false
 	}
-	checkedBaseline := saved.BaselineTarget == target && saved.Baseline != nil &&
+	checkedBaseline := c.sameAdoptionTarget(saved.BaselineTarget, target) && saved.Baseline != nil &&
 		(saved.Baseline.State == "passed" || saved.Baseline.State == "tests_failed")
+	if len(queued) == 0 && queuedCount != 0 && !authorizedDesign {
+		return true
+	}
 	if len(queued) == 0 && !authorizedDesign && !checkedBaseline {
 		return false
 	}

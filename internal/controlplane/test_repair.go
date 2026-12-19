@@ -107,6 +107,9 @@ func (c *ControlPlane) CheckTestRepair(ctx context.Context) (*genhighbay.TestRep
 		(repair.State != "working" && repair.State != "ready_for_approval" && repair.State != "interrupted") {
 		return nil, genhighbay.MakeConflict(errors.New("the repair cannot start a check now"))
 	}
+	if err := c.requireRepositoryWorkWorkspace(repair.Target, "repair"); err != nil {
+		return nil, err
+	}
 	commit, changes, err := c.checkedRepairCandidate(ctx, repair)
 	if err != nil {
 		return nil, err
@@ -186,7 +189,7 @@ func (c *ControlPlane) admitTestRepair(
 		if err != nil {
 			return testRepairRecord{}, err
 		}
-		if saved.Baseline == nil || saved.Baseline.State != "tests_failed" || saved.BaselineTarget != target {
+		if saved.Baseline == nil || saved.Baseline.State != "tests_failed" || !c.sameAdoptionTarget(saved.BaselineTarget, target) {
 			if floorErr != nil {
 				return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not resolve the committed design dependencies"))
 			}
@@ -412,16 +415,8 @@ func (c *ControlPlane) repairWorkerAction(
 	if action == "none" {
 		return "none", nil
 	}
-	if c.activeWorkspaceDir != repair.Target.Directory ||
-		c.boundWorkspaceDev != repair.Target.Device || c.boundWorkspaceIno != repair.Target.Inode {
-		return "none", genhighbay.MakeConflict(errors.New("the selected workspace changed since this repair started"))
-	}
-	if err := c.requireCurrentAdoption(ctx, repair.Target); err != nil {
+	if err := c.requireRepairCheckout(ctx, repair, repair.Target.Commit); err != nil {
 		return "none", err
-	}
-	ref, err := existingStarterBranch(ctx, repair.Repo)
-	if err != nil || ref != repair.TargetRef {
-		return "none", genhighbay.MakeConflict(errors.New("check out the branch where this repair started before resuming"))
 	}
 	return action, nil
 }
