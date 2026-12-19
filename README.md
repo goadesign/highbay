@@ -293,6 +293,7 @@ Run `highbay update` (or click **Update & Restart** in the workspace banner when
   - In an existing Go or Goa repository, Highbay classifies the committed module (plain Go, custom Goa layout, or Golden Path Goa layout), runs baseline tests (`GOWORK=off go test ./...`) on the observed commit, and guides the Architect to adopt or align the system to the Golden Path while implementing your request. Non-Go folders and incomplete scans are rejected before creating a project record; see [Existing Go and Goa repositories](docs/HOW_IT_WORKS.md#existing-go-and-goa-repositories).
   - In an existing Highbay project, `highbay` opens the ordinary change loop using `eval/` or a custom evaluator registered with `highbay verification set` (which skips starting a Tester; see [what a build adds](docs/HOW_IT_WORKS.md#what-a-build-adds)).
 - **Managing project servers:** Run `highbay` in a project folder to open or reopen the workspace (`npx @goadesign/highbay` if installed via npm), `highbay --print-link` for a single-use JSON session URL, and `highbay status` to inspect the current stage and roles. Use `highbay stop` to stop this folder's project server and the agents Highbay launched for it. Use `highbay down` to shut down all local Highbay projects and their shared services. See [Terminal and browser automation](docs/REFERENCE.md#terminal-and-browser-automation).
+- **Starting a project over:** Use [`highbay reset`](docs/REFERENCE.md#highbay-reset) to remove a project's saved Highbay work while keeping its source files and Git history.
 
 ---
 
