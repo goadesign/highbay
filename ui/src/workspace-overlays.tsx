@@ -17,6 +17,7 @@ import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-view";
 import { ArrivalToast, Button, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea, TextInput, finishLiveLayout } from "./ui";
+import { baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyName, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import { displayFilePath } from "./domain/file-paths";
 import {
@@ -249,6 +250,8 @@ export function WorkspaceOverlays({
         <BaselineOutputPane
           key={evidence.output.opID}
           output={evidence.output}
+          baselineEvidence={evidence.output.failures === undefined ? undefined
+            : baselineEvidenceForOperation(evidence.output.opID, workspace.adoption, workspace.test_repair)}
           disabled={disabled}
           onClose={adoption.closeEvidence}
           onLoadMore={adoption.loadMoreOutput}

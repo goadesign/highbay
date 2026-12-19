@@ -1,6 +1,6 @@
 // Baseline check execution, captured check-output reading, isolated baseline
 // test repair, and migrate-first legacy cleanup orchestration for Discover.
-import type { BaselineOutputState } from "./domain/adoption";
+import { baselineEvidenceForOperation, type BaselineOutputState } from "./domain/adoption";
 import type { CleanupStoryReportState } from "./domain/migration";
 import type { CheckedFileSourceRead, RepairDiffState, RepairFileState, ReviewedFile } from "./domain/test-repair";
 import type { Outcome } from "./transport";
@@ -458,8 +458,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     repair: TestRepair | undefined,
     cleanup: LegacyCleanup | undefined,
   ) {
-    const reason = repair?.reason;
-    followStartingChecks(adoption?.baseline?.op_id, reason?.type === "failed_baseline" ? reason.value.op_id : undefined);
+    const output = shownOutput();
+    if (output?.failures !== undefined && baselineEvidenceForOperation(output.opID, adoption, repair) === undefined) {
+      clearEvidence();
+    }
     reconcileRepositoryFindings(adoption);
     reconcileRepairReview(repair);
     reconcileCleanupReview(cleanup);
@@ -474,14 +476,6 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // address: what it shows belongs to the page it was opened on.
   function followAddress(from: string, to: string) {
     if (from !== to) clearEvidence();
-  }
-
-  // Replacing a starting check removes its evidence unless the repair still pins it.
-  function followStartingChecks(current: string | undefined, repair: string | undefined) {
-    const output = shownOutput();
-    if (output?.failures !== undefined && output.opID !== current && output.opID !== repair) {
-      clearEvidence();
-    }
   }
 
   // Read source for a recorded test without moving the saved output cursor.
@@ -757,7 +751,6 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     showRepairComparison,
     openCleanupSource,
     followAddress,
-    followStartingChecks,
     runBaseline,
     openOutput,
     openBaselineOutput,

@@ -116802,6 +116802,14 @@ function currentServiceImports(adoption) {
 if (!(adoption?.baseline?.state !== "passed" || adoption.baseline.commit !== adoption.repository.commit || adoption.service_imports === void 0))
 return { baseline: adoption.baseline, findings: adoption.service_imports };
 }
+function baselineEvidenceForOperation(opID, adoption, repair) {
+let current = adoption?.baseline;
+if (current?.op_id === opID)
+return { commit: current.commit, earlier: current.commit !== adoption?.repository.commit };
+let start = repair?.reason;
+if (start?.type === "failed_baseline" && start.value.op_id === opID)
+return { commit: start.value.commit, earlier: !0 };
+}
 function isUnblockedNewWorkspace(adoption) {
 return adoption === void 0 ? !0 : adoption.repository.class === "new" && adoption.next_action === "write_request" && adoption.repository.findings.length === 0;
 }
@@ -117606,8 +117614,8 @@ let seq = evidenceSeq;
 await host.refresh() && seq === evidenceSeq && closeEvidence();
 }
 function reconcileWorkspace(adoption, repair, cleanup) {
-let reason = repair?.reason;
-followStartingChecks(adoption?.baseline?.op_id, reason?.type === "failed_baseline" ? reason.value.op_id : void 0), reconcileRepositoryFindings(adoption), reconcileRepairReview(repair), reconcileCleanupReview(cleanup);
+let output2 = shownOutput();
+output2?.failures !== void 0 && baselineEvidenceForOperation(output2.opID, adoption, repair) === void 0 && clearEvidence(), reconcileRepositoryFindings(adoption), reconcileRepairReview(repair), reconcileCleanupReview(cleanup);
 let diff = state.diff;
 if (diff.subjectID !== null && !diff.staleCandidate) {
 let current = candidateDiffVersion(diff.kind, diff.subjectID, repair, cleanup);
@@ -117616,10 +117624,6 @@ let current = candidateDiffVersion(diff.kind, diff.subjectID, repair, cleanup);
 }
 function followAddress(from, to) {
 from !== to && clearEvidence();
-}
-function followStartingChecks(current, repair) {
-let output2 = shownOutput();
-output2?.failures !== void 0 && output2.opID !== current && output2.opID !== repair && clearEvidence();
 }
 async function viewBaselineSource(failure2) {
 let output2 = shownOutput();
@@ -117820,7 +117824,6 @@ openRepairSource,
 showRepairComparison,
 openCleanupSource,
 followAddress,
-followStartingChecks,
 runBaseline,
 openOutput,
 openBaselineOutput,
@@ -119180,10 +119183,6 @@ both: "Failure and test declaration"
 function BaselineTestSourceView({ source, onRetry }) {
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("div", { className: "baseline-source", children: [
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("code", { children: source.test }) }),
-source.state === "ready" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("p", { className: "adoption-output-meta", children: [
-"Checked commit ",
-/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("code", { title: source.result.commit, children: shortCommit(source.result.commit) })
-] }) : null,
 source.state === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { role: "status", children: "Loading source from the starting commit\u2026" }) : null,
 source.state === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { className: "workspace-error", role: "alert", children: source.message }),
@@ -119487,6 +119486,12 @@ retryDependencies ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Button,
 ] }) : null,
 showBaseline ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-baseline", "data-recovery": recovery || void 0, children: [
 recovery ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("p", { className: "adoption-baseline-copy", children: [
+baseline === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(import_jsx_runtime55.Fragment, { children: [
+"Checked commit ",
+/* @__PURE__ */ (0, import_jsx_runtime55.jsx)("code", { children: shortCommit(baseline.commit) }),
+".",
+" "
+] }),
 "Tests must pass before design can continue.",
 canStartRepair && onStartRepair !== void 0 ? " Highbay can prepare a fix on a separate branch for your review." : null
 ] }) : summary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(import_jsx_runtime55.Fragment, { children: [
@@ -119828,6 +119833,7 @@ children: [
 }
 function BaselineOutputPane({
 output: output2,
+baselineEvidence,
 disabled,
 onClose,
 onLoadMore,
@@ -119837,7 +119843,11 @@ onReadFullOutput,
 onViewSource,
 onReturnToOutput
 }) {
-let [expanded, setExpanded] = (0, import_react33.useState)(!1), log = (0, import_react33.useRef)(null), body = (0, import_react33.useRef)(null), back = (0, import_react33.useRef)(null), outputPosition = (0, import_react33.useRef)(null), showingSource = output2.source !== void 0;
+let [expanded, setExpanded] = (0, import_react33.useState)(!1), log = (0, import_react33.useRef)(null), body = (0, import_react33.useRef)(null), back = (0, import_react33.useRef)(null), outputPosition = (0, import_react33.useRef)(null), showingSource = output2.source !== void 0, checkedCommit = baselineEvidence === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(import_jsx_runtime55.Fragment, { children: [
+baselineEvidence.earlier ? "Earlier check \xB7 commit" : "Checked commit",
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime55.jsx)("code", { title: baselineEvidence.commit, children: shortCommit(baselineEvidence.commit) })
+] });
 return (0, import_react33.useLayoutEffect)(() => {
 if (body.current !== null) {
 if (showingSource)
@@ -119852,6 +119862,7 @@ DetailPane,
 {
 place: expanded ? "sheet" : "side",
 title: showingSource ? "Starting test source" : output2.title,
+sub: checkedCommit,
 returnTo: showingSource ? "output" : "your tests",
 onExpand: expanded ? void 0 : () => setExpanded(!0),
 onClose,
@@ -126364,6 +126375,7 @@ evidence?.kind === "output" ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 BaselineOutputPane,
 {
 output: evidence.output,
+baselineEvidence: evidence.output.failures === void 0 ? void 0 : baselineEvidenceForOperation(evidence.output.opID, workspace.adoption, workspace.test_repair),
 disabled,
 onClose: adoption.closeEvidence,
 onLoadMore: adoption.loadMoreOutput,

@@ -11,7 +11,8 @@ import type {
 import {
   adoptionReadinessBadge, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
   repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
-  type AdoptionService, type AdoptionStrategy, type BaselineOutputState, type BoundaryChoice, type BoundaryReview,
+  type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
+  type BoundaryChoice, type BoundaryReview,
 } from "../../domain/adoption";
 import type { Transport } from "../../transport";
 import { BaselineTestFailures } from "./baseline-test-failures";
@@ -284,6 +285,7 @@ export function AdoptionPanel({
         <div className="adoption-baseline" data-recovery={recovery || undefined}>
           {recovery ? (
             <p className="adoption-baseline-copy">
+              {baseline === undefined ? null : <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</>}
               Tests must pass before design can continue.
               {canStartRepair && onStartRepair !== undefined
                 ? " Highbay can prepare a fix on a separate branch for your review."
@@ -702,6 +704,7 @@ export function StrategyChoiceSection({
 
 interface BaselineOutputPaneProps {
   output: BaselineOutputState;
+  baselineEvidence?: BaselineEvidence;
   disabled: boolean;
   onClose: () => void;
   onLoadMore: () => void;
@@ -717,7 +720,7 @@ interface BaselineOutputPaneProps {
 // transform, never resized; see detail-pane.css). Expand widens the pane to
 // the full sheet place for long logs; Collapse returns it to the side.
 export function BaselineOutputPane({
-  output, disabled, onClose, onLoadMore, onLoadFailures, onReadFailure, onReadFullOutput,
+  output, baselineEvidence, disabled, onClose, onLoadMore, onLoadFailures, onReadFailure, onReadFullOutput,
   onViewSource, onReturnToOutput,
 }: BaselineOutputPaneProps) {
   const [expanded, setExpanded] = useState(false);
@@ -726,6 +729,12 @@ export function BaselineOutputPane({
   const back = useRef<HTMLButtonElement>(null);
   const outputPosition = useRef<{ scrollTop: number; opener: HTMLButtonElement }>(null);
   const showingSource = output.source !== undefined;
+  const checkedCommit = baselineEvidence === undefined ? undefined : (
+    <>
+      {baselineEvidence.earlier ? "Earlier check · commit" : "Checked commit"}{" "}
+      <code title={baselineEvidence.commit}>{shortCommit(baselineEvidence.commit)}</code>
+    </>
+  );
   useLayoutEffect(() => {
     if (body.current === null) return;
     if (showingSource) {
@@ -743,6 +752,7 @@ export function BaselineOutputPane({
       <DetailPane
         place={expanded ? "sheet" : "side"}
         title={showingSource ? "Starting test source" : output.title}
+        sub={checkedCommit}
         returnTo={showingSource ? "output" : "your tests"}
         onExpand={expanded ? undefined : () => setExpanded(true)}
         onClose={onClose}

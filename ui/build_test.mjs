@@ -1486,6 +1486,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       brief: { ...sentBrief, attachments: [{ name: "requirements.txt", size_bytes: 12 }], ...progress },
     }));
     assert.match(failedHtml, /<h1>Existing tests failed<\/h1>/);
+    assert.match(failedHtml, /Checked commit <code>bbbbbbb<\/code>/);
     assert.match(failedHtml, /data-variant="primary"[^>]*>View test output<\/button>[\s\S]*Have Highbay fix tests/);
     assert.match(failedHtml, /Check for repository changes[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
     assert.equal((failedHtml.match(/class="brief-original"/g) ?? []).length, 1);
@@ -5023,6 +5024,9 @@ test("starting test source cancels when the check is replaced, but a repair can 
   const { createAdoptionController } = module.exports;
   const oldCheck = "a".repeat(32);
   const newCheck = "b".repeat(32);
+  const repairBase = { op_id: oldCheck, commit: "a".repeat(40), state: "tests_failed" };
+  const current = { op_id: newCheck, commit: "b".repeat(40), state: "tests_failed" };
+  const workspace = { baseline: current, repository: { commit: current.commit } };
   const failure = { package: "example.com/project", test: "TestBehavior" };
   let sourceSignal;
   let resolveSource;
@@ -5047,11 +5051,15 @@ test("starting test source cancels when the check is replaced, but a repair can 
   });
   controller.openBaselineOutput(oldCheck, "Starting test output");
   const source = controller.viewBaselineSource(failure);
-  controller.followStartingChecks(newCheck, oldCheck);
+  const opened = controller.state.evidence.output;
+  controller.reconcileWorkspace(workspace, {
+    reason: { type: "failed_baseline", value: repairBase },
+  }, undefined);
   assert.equal(sourceSignal.aborted, false);
+  assert.equal(controller.state.evidence.output, opened);
   assert.equal(controller.state.evidence.output.source.state, "loading");
 
-  controller.followStartingChecks(newCheck, undefined);
+  controller.reconcileWorkspace(workspace, undefined, undefined);
   assert.equal(sourceSignal.aborted, true);
   resolveSource({ ok: true, result: { files: [] } });
   await source;
@@ -6523,6 +6531,16 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.ok(baselineHtml.includes('class="dp-expand">Expand<'), baselineHtml);
   assert.ok(baselineHtml.includes("go test ok"), baselineHtml);
   assert.equal(baselineHtml.includes('role="dialog"'), false);
+  const earlierBaseline = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
+    output: {
+      title: "Existing tests", opID: "op-old", loading: false, text: "Earlier output",
+      source: { package: "example.com/project", test: "TestBehavior", state: "loading" },
+      capturedBytes: 0, droppedBytes: 0, error: null,
+    },
+    baselineEvidence: { commit: "a".repeat(40), earlier: true },
+    disabled: false, onClose() {}, onReturnToOutput() {},
+  }));
+  assert.match(earlierBaseline, /Starting test source[\s\S]*Earlier check · commit <code title="a{40}">aaaaaaa<\/code>/);
 
   // The review record content is shared by the proposal rail and the
   // Architecture overlay: the same findings render in both places.
