@@ -39,6 +39,7 @@ interface AdoptionPanelProps {
   startingRepair?: boolean;
   repairError?: string | null;
   primaryBaselineAction?: boolean;
+  showBoundaryReviewBadge?: boolean;
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
@@ -107,6 +108,7 @@ export function AdoptionPanel({
   startingRepair = false,
   repairError = null,
   primaryBaselineAction = false,
+  showBoundaryReviewBadge = true,
   hideServiceNotice = false,
   strategyChoiceShown = false,
   requestSaved = false,
@@ -149,6 +151,7 @@ export function AdoptionPanel({
   const commitShort = shortCommit(currentCommit);
   const showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== undefined;
   const servicePending = hasServiceCheck(adoption);
+  const showReview = showBoundaryReviewBadge && next === "review_service_imports";
   const findings = repository.findings.filter(({ code }) =>
     !(hideServiceNotice && code === "no_serving_entrypoint") &&
     !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design")));
@@ -237,7 +240,7 @@ export function AdoptionPanel({
             {repository.dirty ? <span>Uncommitted changes</span> : null}
           </div>
         </div>
-        {(showBaseline && next !== "review_service_imports" && !servicePending) || (requestSaved && headBadge.label === "Ready")
+        {(showBaseline && !showReview && !servicePending) || (requestSaved && headBadge.label === "Ready")
           ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
       </header>}
       {compactRecovery ? null : repositoryFindings}

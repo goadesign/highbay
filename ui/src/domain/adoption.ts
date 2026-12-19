@@ -26,15 +26,6 @@ export function currentServiceImports(adoption: WorkspaceAdoption | undefined): 
   return { baseline: adoption.baseline, findings: adoption.service_imports };
 }
 
-// migrationRestartNeedsImportReview reports when a passing rerun found exceptions
-// the owner must choose how to handle before the saved migration can restart.
-export function migrationRestartNeedsImportReview(
-  adoption: WorkspaceAdoption | undefined,
-  migration: RepositoryMigration | undefined,
-): boolean {
-  return migration?.state === "restart" && adoption?.next_action === "review_service_imports";
-}
-
 export interface BaselineSummary {
   badgeVariant: AdoptionBadgeVariant;
   badgeLabel: string;
@@ -454,7 +445,6 @@ export function deliveryRowLabel(
     return adoptionReadinessBadge(adoption).label;
   }
   if (held !== undefined) {
-    if (migrationRestartNeedsImportReview(adoption, held)) return "Review existing service boundaries";
     return migrationRowLabel(held, change.action, testRepair, adoption?.next_action === "fix_tests");
   }
   const currentCommit = adoption?.repository.commit;

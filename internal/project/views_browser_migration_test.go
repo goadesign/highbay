@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/importguard"
 )
 
 // checkRepositoryMigrationInBrowser drives Discover on a custom-layout Goa repo
@@ -52,6 +53,23 @@ func checkRepositoryMigrationInBrowser(t *testing.T) {
 	runBrowserGit(t, repo, "config", "user.email", "test@example.com")
 	runBrowserGit(t, repo, "add", "go.mod", "go.sum", "cmd/orders/main.go", "design/orders.go")
 	runBrowserGit(t, repo, "commit", "-m", "Initial custom-layout Goa service")
+
+	// Prepare a newer commit with a boundary exception that has a service owner.
+	// The browser advances the original branch to it after saving the migration.
+	runBrowserGit(t, repo, "switch", "-c", "assignable-imports")
+	for path, content := range map[string]string{
+		importguard.InventoryPath: `{"orders":{"service_package":"gen/orders","composition":"highbay",
+			"implementation_dir":"services/orders","command_dir":"services/orders/cmd/orders","generated":[],"clients":[]}}`,
+		"services/orders/orders.go": "package orders\nimport _ \"example.com/orders/shared\"\n",
+		"shared/state.go":           "package shared\nvar Enabled bool\n",
+	} {
+		file := filepath.Join(repo, path)
+		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+		require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
+	}
+	runBrowserGit(t, repo, "add", importguard.InventoryPath, "services/orders/orders.go", "shared/state.go")
+	runBrowserGit(t, repo, "commit", "-m", "Add an assignable service import")
+	runBrowserGit(t, repo, "switch", "main")
 
 	helperDir := t.TempDir()
 	helperScript := filepath.Join(helperDir, "migration_helper.cjs")
@@ -86,12 +104,16 @@ rl.once("line", (line) => {
 
 	const reviewPath = "/__test/migration-branch/review"
 	const mainPath = "/__test/migration-branch/main"
+	const advancePath = "/__test/migration-branch/advance"
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && (r.URL.Path == reviewPath || r.URL.Path == mainPath) {
+		if r.Method == http.MethodPost && (r.URL.Path == reviewPath || r.URL.Path == mainPath || r.URL.Path == advancePath) {
 			args := []string{"switch", "main"}
-			if r.URL.Path == reviewPath {
+			switch r.URL.Path {
+			case reviewPath:
 				args = []string{"switch", "-c", "boundary-review"}
+			case advancePath:
+				args = []string{"merge", "--ff-only", "assignable-imports"}
 			}
 			cmd := exec.CommandContext(r.Context(), "git", append([]string{"-C", repo}, args...)...)
 			if out, err := cmd.CombinedOutput(); err != nil {

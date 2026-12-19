@@ -101,8 +101,7 @@ export function BriefView({
   const migrationRestart = heldByMigration && migration.state === "restart";
   const migrationCheckoutChanged = heldByMigration &&
     (migration.state === "checkout_changed" || migration.state === "original_folder_required");
-  const heldImportReview = heldByMigration && (migration.state === "unowned_files" || migrationRestart) &&
-    importReview !== undefined;
+  const heldImportReview = heldByMigration && importReview !== undefined;
   const adoptionPending = (adoption !== undefined && !isUnblockedNewWorkspace(adoption)) || isActiveTestRepair(testRepair);
   const currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit;
   const currentCommitShort = shortCommit(currentCommit);
@@ -149,8 +148,7 @@ export function BriefView({
   // repair remains historical evidence even when a new check fails.
   const setupHeading = underway !== undefined ? "Highbay is fixing the failing tests"
     : check !== undefined ? adoptionReadinessBadge(check).label
-    : heldByMigration && !(migrationRestart && heldImportReview) &&
-      (activeRepair === undefined || migration.state !== "waiting_for_baseline")
+    : heldByMigration && (activeRepair === undefined || migration.state !== "waiting_for_baseline")
       ? migrationHeadingForBrief(migration, brief.action, blockedByTests)
       : activeRepair !== undefined ? repairHeadingForBrief(activeRepair)
         : canStartSaved ? undefined : repositoryHeading;
@@ -267,7 +265,7 @@ export function BriefView({
         ) : null}
         {canStartSaved && currentCommitShort !== undefined ? (
           <div className="brief-delivery">
-            {migrationRestart && !heldImportReview ? (
+            {migrationRestart ? (
               <p>
                 Baseline tests now pass on commit <code>{currentCommitShort}</code>. Your original words and files stay saved while Highbay migrates the existing behavior first.
               </p>

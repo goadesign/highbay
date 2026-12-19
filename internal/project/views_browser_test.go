@@ -592,6 +592,14 @@ rl.once("line", async (line) => {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/stale-baseline-device" {
+			if err := staleBrowserBaselineDevice(vp.state.CardsDir()); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/commit-unfixed" {
 			if err := os.WriteFile(modeFile, []byte("fail\n"), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -655,6 +663,43 @@ rl.once("line", async (line) => {
 		assert.LessOrEqual(t, r.DocumentScrollWidth, r.ViewportWidth, "horizontal overflow at %dpx", r.Width)
 	}
 	browser.stopAndCheck(t)
+}
+
+// staleBrowserBaselineDevice simulates reopening a legacy saved check after a
+// device renumbering. The repository, commit, operation, and logs are real
+// fixture data. Replace its saved identity atomically for polling readers.
+func staleBrowserBaselineDevice(cardsDir string) error {
+	filename := filepath.Join(cardsDir, "workspace-adoption.json")
+	raw, err := os.ReadFile(filename)
+	if err != nil {
+		return err
+	}
+	var saved, target map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(saved["baseline_target"], &target); err != nil {
+		return err
+	}
+	var device uint64
+	if err := json.Unmarshal(target["device"], &device); err != nil {
+		return err
+	}
+	target["device"] = strconv.AppendUint(nil, device^1, 10)
+	delete(target, "volume_id")
+	saved["baseline_target"], err = json.Marshal(target)
+	if err != nil {
+		return err
+	}
+	raw, err = json.Marshal(saved)
+	if err != nil {
+		return err
+	}
+	replacement := filename + ".browser-fixture"
+	if err := os.WriteFile(replacement, raw, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(replacement, filename)
 }
 
 func runBrowserGit(t *testing.T, dir string, args ...string) {

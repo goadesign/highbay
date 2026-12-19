@@ -8,7 +8,7 @@ import { shortCommit, type AdoptionBadgeVariant, type serviceCheckStep } from ".
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
   cleanupStatusSummary, cleanupStoryCheckSummary,
-  isActiveLegacyCleanup, migrationStatusSummary, partitionRetiredFiles,
+  isActiveLegacyCleanup, migrationOffersImportReview, migrationStatusSummary, partitionRetiredFiles,
   requiresDeliberateCleanupConfirmation, type CleanupStoryReportState,
 } from "../../domain/migration";
 import {
@@ -21,7 +21,7 @@ import { ReviewFileGroup } from "./review-file-group";
 export interface MigrationServiceCheckState {
   label: string;
   variant: AdoptionBadgeVariant;
-  action: NonNullable<ReturnType<typeof serviceCheckStep>> | "review_service_imports";
+  action: NonNullable<ReturnType<typeof serviceCheckStep>>;
   summary: string;
   failure?: string;
   notice?: string;
@@ -132,7 +132,7 @@ export function RepositoryMigrationPanel({
   const showMigrationLink = migration.migration_change_id !== undefined &&
     (migration.state === "designing" || migration.state === "waiting_for_architect");
   const showFeatureLink = !inFeatureBrief && (migration.state === "ready" || migration.state === "restart" ||
-    migration.state === "unowned_files" || serviceCheck !== undefined);
+    migrationOffersImportReview(migration) || serviceCheck !== undefined);
   const checkingDesign = serviceCheck?.action === "checking_service_imports" ||
     serviceCheck?.action === "checking_design_dependencies";
   const showServiceAction = !inFeatureBrief && serviceCheck?.onRetry !== undefined && !checkingDesign;

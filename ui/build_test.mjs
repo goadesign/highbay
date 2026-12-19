@@ -3972,26 +3972,25 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(restartPanelHtml.includes("Ready to restart"));
   assert.ok(restartPanelHtml.includes("Open saved request"));
 
+  // Repository-wide findings on a different commit do not change the action
+  // that is authorized for this saved migration.
+  const ordinaryRestartAdoption = importReviewFixture(repairedCommit);
   const restartNoServiceElement = WorkspaceBriefStage({
     ...briefStageProps,
     migration: restartMigration,
     workspaceAdoption: {
+      ...ordinaryRestartAdoption,
       repository: {
-        class: "go",
-        source: "committed_tree",
-        commit: repairedCommit,
-        dirty: false,
-        module_path: "example.com/orders",
-        main_packages: ["cmd/orders"],
-        findings: [],
+        ...ordinaryRestartAdoption.repository, class: "go", main_packages: ["cmd/orders"],
       },
-      next_action: "send_request",
     },
   });
   assert.equal(restartNoServiceElement.props.startSavedLabel, "Restart migration");
   assert.equal(restartNoServiceElement.props.savedStrategySelector, undefined,
     "Restart migration must hide the strategy picker because migrate_first stays authoritative on the server");
   assert.equal(restartNoServiceElement.props.savedServiceSelector, undefined);
+  assert.equal(restartNoServiceElement.props.importReview, undefined,
+    "Only the saved migration's action can offer service-boundary choices");
   restartNoServiceElement.props.onStartSaved();
   assert.equal(startedPayloads.length, 3);
   assert.equal(startedPayloads[2][0], "chg-feature");
@@ -3999,32 +3998,44 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(startedPayloads[2][2], undefined);
   assert.equal(startedPayloads[2][3], undefined,
     "Restart migration must omit strategy on the wire");
+  assert.equal(startedPayloads[2][4], undefined,
+    "Restart migration must omit the import check ID on the wire");
   const restartHtml = renderToStaticMarkup(restartNoServiceElement);
   assert.ok(restartHtml.includes("Restart migration on the passing commit"));
   assert.ok(restartHtml.includes(repairedCommit.slice(0, 7)));
   assert.ok(restartHtml.includes("Existing Go repository"));
   assert.equal(restartHtml.includes("Ready to restart"), false,
     "Saved Restart screen must not repeat the buttonless migration card below Restart migration");
+  assert.doesNotMatch(restartHtml, /Keep and start design|Fix imports first/);
+  assert.equal(deliveryRowLabel(briefStageProps.brief, ordinaryRestartAdoption, undefined, restartMigration),
+    "Restart migration");
+  const homeRestartHtml = renderToStaticMarkup(WorkspaceAdoptionCards({
+    ...homeHeldProps, migration: restartMigration, workspaceAdoption: ordinaryRestartAdoption,
+  }));
+  assert.match(homeRestartHtml, /Ready to restart[\s\S]*Open saved request/);
+  assert.doesNotMatch(homeRestartHtml, /Review boundaries/);
 
-  // A rerun that finds exceptions holds the existing request for review even
-  // when the checked commit has not changed since it was saved.
-  const rerunReview = importReviewFixture(startCommit);
+  // An explicit rerun of that newer commit can require a fresh review. The
+  // owner submits the passing operation for the commit they reviewed.
+  const rerunReview = importReviewFixture(repairedCommit);
+  rerunReview.previous_baseline = { ...rerunReview.baseline, op_id: "b".repeat(32), state: "tests_failed" };
+  const migrationImportReview = { ...restartMigration, state: "review_service_imports", checkout_commit: repairedCommit };
   const restartReview = WorkspaceBriefStage({
-    ...briefStageProps, migration: restartMigration, workspaceAdoption: rerunReview,
+    ...briefStageProps, migration: migrationImportReview, workspaceAdoption: rerunReview,
   });
   const restartReviewHtml = renderToStaticMarkup(restartReview);
   assert.match(restartReviewHtml, /Review existing service boundaries/);
   assert.match(restartReviewHtml, /Keep and start design/);
   assert.doesNotMatch(restartReviewHtml, /Restart migration on the passing commit|>Restart migration</);
-  assert.equal(deliveryRowLabel(briefStageProps.brief, rerunReview, undefined, restartMigration),
+  assert.equal(deliveryRowLabel(briefStageProps.brief, rerunReview, undefined, migrationImportReview),
     "Review existing service boundaries");
   const homeReviewHtml = renderToStaticMarkup(WorkspaceAdoptionCards({
-    ...homeHeldProps, migration: restartMigration, workspaceAdoption: rerunReview,
+    ...homeHeldProps, migration: migrationImportReview, workspaceAdoption: rerunReview,
   }));
   assert.match(homeReviewHtml, /Review boundaries[\s\S]*Open saved request/);
   assert.doesNotMatch(homeReviewHtml, /Ready to restart/);
   restartReview.props.importReview.props.onChoose("migrate_first");
-  assert.deepEqual(startedPayloads.pop(), ["chg-feature", startCommit, undefined, "migrate_first", rerunReview.baseline.op_id]);
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", repairedCommit, undefined, "migrate_first", rerunReview.baseline.op_id]);
 
   // A held migration that the current review blocks says why it waits, shows
   // that review with only Leave as is, and sends leave_as_is for the commit the
