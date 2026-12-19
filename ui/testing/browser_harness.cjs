@@ -2712,12 +2712,16 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
   }
   const output = `document.querySelector('[data-baseline-output] .adoption-output-pre')`;
   const body = `document.querySelector('[data-baseline-output] .dp-body')`;
+  const checkedCommit = `document.querySelector('[data-baseline-output] .dp-head .dp-sub code')`;
   const before = await evaluate(tab, `(() => {
     const opener = ${button};
     opener.focus({ preventScroll: true });
     ${output}.scrollTop = 120;
     ${body}.scrollTop = 60;
-    const before = { output: ${output}.textContent, inner: ${output}.scrollTop, outer: ${body}.scrollTop };
+    const before = {
+      commit: ${checkedCommit}?.title, output: ${output}.textContent,
+      inner: ${output}.scrollTop, outer: ${body}.scrollTop,
+    };
     opener.click();
     return before;
   })()`);
@@ -2737,12 +2741,13 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
   await captureBriefScreens(tab, input.capture_directory, capture);
   await setViewport(tab, 390, 844);
   const shownCommit = await evaluate(tab, `(() => {
-    const commit = document.querySelector('.baseline-source .adoption-output-meta code');
-    if (!commit?.offsetWidth || !/^[a-f0-9]{7}$/.test(commit.textContent)) return false;
+    const commit = ${checkedCommit};
+    if (!commit?.offsetWidth || !/^[a-f0-9]{7}$/.test(commit.textContent) ||
+        commit.title !== ${JSON.stringify(before.commit)}) return false;
     const bounds = commit.getBoundingClientRect();
     return bounds.left >= 0 && bounds.right <= innerWidth && commit.title.startsWith(commit.textContent);
   })()`);
-  if (!shownCommit) throw new Error("The phone source pane hid its checked commit");
+  if (!shownCommit) throw new Error("The phone source pane did not keep the checked commit visible in its header");
   const phoneActions = await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] .dp-head button'))
     .filter((b) => b.offsetWidth > 0).map((b) => b.getAttribute("aria-label") || b.textContent.trim())`);
   if (phoneActions.length !== 1 || phoneActions[0] !== "Back to output") {
