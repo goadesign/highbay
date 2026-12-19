@@ -125,19 +125,12 @@ export function VerdictView({
     kind: "change", id: waiting.change_id, proposal: { revision: waiting.request_revision },
   };
   const agreements = merged?.merged_agreements ?? result.agreements;
-  const evidenceLink = (
-    <WorkspaceLink variant="accent" address={evidenceAddress} onNavigate={onNavigate}>
-      {result.state.type === "completed" && passed && result.state.value.report.counts.passed > 1
-        ? `See all ${result.state.value.report.counts.passed} passing scenarios`
-        : "See verification evidence"} <Icon name="chevron" />
-    </WorkspaceLink>
-  );
   const checksSummary = !checksOnly || story.state !== "recorded" ? null : (
     <section className="verification-record">
-      <div className="section-heading">
-        <h2 className="stage-eyebrow">What ran and passed</h2>
-        {evidenceLink}
-      </div>
+      <h2 className="stage-eyebrow">What ran and passed</h2>
+      {result.state.type === "completed" && result.state.value.report.counts.passed > 1 ? (
+        <p className="overview-status">{result.state.value.report.counts.passed} scenarios passed</p>
+      ) : null}
       <Ledger label="Checked services">
         {story.checked_services.map((service) => (
           <LedgerRow key={service} icon="check" tone="ok">{service} checks and tests</LedgerRow>
@@ -315,9 +308,6 @@ export function VerdictView({
                 {approval.state === "unverified"
                   ? <p role="alert" className="workspace-error">{approval.reason}</p>
                   : onMerge === undefined ? null : <p>Your approval is saved.</p>}
-                <WorkspaceLink variant="quiet" address={evidenceAddress} onNavigate={onNavigate}>
-                  Verification and approval record
-                </WorkspaceLink>
               </>
             ) : (
               <>
@@ -349,10 +339,7 @@ export function VerdictView({
 
                 {agreedFlows.length > 0 ? (
                   <section className="verification-record" aria-label="Agreed flows verified">
-                    <div className="section-heading">
-                      <h2 className="stage-eyebrow">Agreed flows</h2>
-                      {checksSummary === null ? evidenceLink : null}
-                    </div>
+                    <h2 className="stage-eyebrow">Agreed flows</h2>
                     <Ledger label="Agreed flows">
                       {agreedFlows.map((flow) => (
                         <LedgerRow
@@ -394,7 +381,7 @@ export function VerdictView({
                       >
                         <div className="verdict-flow-head">
                           <span className="verdict-flow-title">
-                            <WorkspaceLink address={evidenceAddress} onNavigate={onNavigate}>{group.title}</WorkspaceLink>
+                            <strong>{group.title}</strong>
                             {group.kind === "unchanged" ? <span className="verdict-flow-story">Unchanged</span> : null}
                           </span>
                           <Badge variant={group.status === "passed" ? "success" : group.status === "failed" ? "destructive" : "outline"}>
@@ -426,12 +413,7 @@ export function VerdictView({
                   </>
                 ) : hasMappedFlows ? null : (
                   <section className="verification-record">
-                    {agreedFlows.length > 0 ? null : (
-                      <div className="section-heading">
-                        <h2 className="stage-eyebrow">Scenarios</h2>
-                        {evidenceLink}
-                      </div>
-                    )}
+                    {agreedFlows.length > 0 ? null : <h2 className="stage-eyebrow">Scenarios</h2>}
                     <VerificationGroups result={result} onNavigate={onNavigate} preview />
                   </section>
                 )}

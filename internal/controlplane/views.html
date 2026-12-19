@@ -131421,15 +131421,12 @@ let checkedServices = story.state === "recorded" ? story.checked_services : [], 
 kind: "change",
 id: waiting.change_id,
 proposal: { revision: waiting.request_revision }
-}, agreements = merged?.merged_agreements ?? result.agreements, evidenceLink = /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(WorkspaceLink, { variant: "accent", address: evidenceAddress, onNavigate, children: [
-result.state.type === "completed" && passed && result.state.value.report.counts.passed > 1 ? "See all ".concat(result.state.value.report.counts.passed, " passing scenarios") : "See verification evidence",
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime98.jsx)(Icon, { name: "chevron" })
-] }), checksSummary = !checksOnly || story.state !== "recorded" ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("section", { className: "verification-record", children: [
-/* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "section-heading", children: [
+}, agreements = merged?.merged_agreements ?? result.agreements, checksSummary = !checksOnly || story.state !== "recorded" ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("section", { className: "verification-record", children: [
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("h2", { className: "stage-eyebrow", children: "What ran and passed" }),
-evidenceLink
-] }),
+result.state.type === "completed" && result.state.value.report.counts.passed > 1 ? /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("p", { className: "overview-status", children: [
+result.state.value.report.counts.passed,
+" scenarios passed"
+] }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(Ledger, { label: "Checked services", children: story.checked_services.map((service) => /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(LedgerRow, { icon: "check", tone: "ok", children: [
 service,
 " checks and tests"
@@ -131567,10 +131564,7 @@ children: [
 ] })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(import_jsx_runtime98.Fragment, { children: [
 result.state.type === "not_completed" ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { role: "status", children: result.state.value.summary }) : null,
-approvalSaved ? /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(import_jsx_runtime98.Fragment, { children: [
-approval.state === "unverified" ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { role: "alert", className: "workspace-error", children: approval.reason }) : onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { children: "Your approval is saved." }),
-/* @__PURE__ */ (0, import_jsx_runtime98.jsx)(WorkspaceLink, { variant: "quiet", address: evidenceAddress, onNavigate, children: "Verification and approval record" })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(import_jsx_runtime98.Fragment, { children: [
+approvalSaved ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(import_jsx_runtime98.Fragment, { children: approval.state === "unverified" ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { role: "alert", className: "workspace-error", children: approval.reason }) : onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { children: "Your approval is saved." }) }) : /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(import_jsx_runtime98.Fragment, { children: [
 earlierFailures.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("p", { className: "verdict-repaired-note", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("span", { children: earlierFailures.length === 1 ? "1 earlier failed attempt on this build was repaired." : "".concat(earlierFailures.length, " earlier failed attempts on this build were repaired.") }),
 /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(
@@ -131599,10 +131593,7 @@ resultRunID: result.run_id
 )
 ] }) : null,
 agreedFlows.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("section", { className: "verification-record", "aria-label": "Agreed flows verified", children: [
-/* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "section-heading", children: [
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("h2", { className: "stage-eyebrow", children: "Agreed flows" }),
-checksSummary === null ? evidenceLink : null
-] }),
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(Ledger, { label: "Agreed flows", children: agreedFlows.map((flow) => /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(
 LedgerRow,
 {
@@ -131635,7 +131626,7 @@ icon: group.status === "passed" ? "check" : group.status === "failed" ? "close" 
 tone: group.status === "passed" ? "ok" : group.status === "failed" ? "danger" : void 0,
 children: /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "verdict-flow-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("span", { className: "verdict-flow-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime98.jsx)(WorkspaceLink, { address: evidenceAddress, onNavigate, children: group.title }),
+/* @__PURE__ */ (0, import_jsx_runtime98.jsx)("strong", { children: group.title }),
 group.kind === "unchanged" ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("span", { className: "verdict-flow-story", children: "Unchanged" }) : null
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(Badge, { variant: group.status === "passed" ? "success" : group.status === "failed" ? "destructive" : "outline", children: group.summary })
@@ -131651,10 +131642,7 @@ checksSummary !== null ? /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)(import_j
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { className: "stage-subtitle", children: "Highbay ran the existing package and scenario suites on this build. No new test cases were added." }),
 checksSummary
 ] }) : hasMappedFlows ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("section", { className: "verification-record", children: [
-agreedFlows.length > 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "section-heading", children: [
-/* @__PURE__ */ (0, import_jsx_runtime98.jsx)("h2", { className: "stage-eyebrow", children: "Scenarios" }),
-evidenceLink
-] }),
+agreedFlows.length > 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("h2", { className: "stage-eyebrow", children: "Scenarios" }),
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(VerificationGroups, { result, onNavigate, preview: !0 })
 ] }),
 environmentNote !== void 0 || checksOnly ? /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("section", { className: "verification-record", children: [
