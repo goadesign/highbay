@@ -339,7 +339,7 @@ export function AdoptionPanel({
           </div>
           {recovery ? (
             <p className="adoption-blocker-status" role="status">
-              {sameCheckedCommit ? "No new commit found." : null}
+              {sameCheckedCommit ? repository.dirty ? "To check a local fix, commit it first." : "No new commit found." : null}
             </p>
           ) : null}
         </div>
