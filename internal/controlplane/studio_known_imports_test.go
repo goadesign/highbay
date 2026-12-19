@@ -77,9 +77,10 @@ func TestStudioSliceImportCheckLeavesOutApprovedImports(t *testing.T) {
 
 	// serve passes the approved issues through the helper's JSON input, and
 	// only a Studio slice check accepts them.
+	evidence := filepath.Join(realTempDir(t), strings.Repeat("ab", 16))
 	spec := checkHelperSpec{
 		Tool: checkToolProject, OpID: strings.Repeat("ab", 16), GrantRoot: module, WorkspaceRel: ".",
-		CheckTimeout: time.Minute, Dir: filepath.Join(realTempDir(t), strings.Repeat("ab", 16)),
+		CheckTimeout: time.Minute, Dir: evidence, ScratchDir: evidence,
 		StudioKnownImports: []importguard.SourceIssue{approved},
 	}
 	raw, err := json.Marshal(spec)

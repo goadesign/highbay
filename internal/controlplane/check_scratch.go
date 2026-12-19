@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/user"
 	"path/filepath"
 	"strings"
 
@@ -19,10 +18,10 @@ import (
 // checkScratchRecord identifies a directory created before staging. The
 // owner derives its parent and name independently when it cleans the check.
 type checkScratchRecord struct {
-	// Location chooses the account home or the system temporary folder.
-	Location string `json:"location"`
 	// Device is the device shared by the parent and the new directory.
 	Device uint64 `json:"device"`
+	// VolumeID lets a verified APFS volume survive a changed device number.
+	VolumeID string `json:"volume_id,omitempty"`
 	// ParentInode identifies the independently resolved parent.
 	ParentInode uint64 `json:"parent_inode"`
 	// Inode identifies the directory created exclusively for this check.
@@ -39,76 +38,37 @@ const (
 	checkTempPathBudget = 35
 )
 
-// prepareScratch selects a short physical path on the data volume. If
-// neither parent can provide it, the check can still run from its own data
-// directory. The fallback keeps the existing socket support in start.
+// prepareScratch selects a short physical path under the system temporary
+// folder on the data volume. A check that runs from its operation directory
+// can still use the short socket path supplied by start.
 func (op *checkOperation) prepareScratch(lock *os.File, grant string) error {
-	if grant != "" {
-		if _, err := shortCheckSystemRoot(grant); err != nil {
-			return err
-		}
+	parent, err := shortCheckSystemRoot(grant)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(parent, checkScratchLeaf(op.id))
+	if len(filepath.Join(dir, "tmp")) > checkTempPathBudget || strings.ContainsAny(dir, " \t\n\r") {
+		return nil
+	}
+	fd, err := unix.Open(parent, openDirFlags, 0)
+	if err != nil {
+		return err
 	}
 	var data unix.Stat_t
 	if err := unix.Fstat(int(lock.Fd()), &data); err != nil {
-		return err
+		return errors.Join(err, unix.Close(fd))
 	}
 	if err := syncDir(filepath.Dir(op.dir)); err != nil {
-		return fmt.Errorf("save the check operation directory: %w", err)
+		return errors.Join(fmt.Errorf("save the check operation directory: %w", err), unix.Close(fd))
 	}
-	for _, location := range []string{"system", "home"} {
-		parent, err := checkScratchParent(location)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		leaf := checkScratchLeaf(op.id)
-		dir := filepath.Join(parent, leaf)
-		if len(filepath.Join(dir, "tmp")) > checkTempPathBudget || strings.ContainsAny(dir, " \t\n\r") {
-			continue
-		}
-		if grant != "" {
-			inside, err := abspath.Within(grant, dir)
-			if err != nil {
-				return err
-			}
-			if inside {
-				continue
-			}
-		}
-		fd, err := unix.Open(parent, openDirFlags, 0)
-		if err != nil {
-			return err
-		}
-		scratch, createErr := claimCheckScratch(int(lock.Fd()), fd, uint64(data.Dev), location, op.id)
-		closeErr := unix.Close(fd)
-		if err := errors.Join(createErr, closeErr); err != nil {
-			return fmt.Errorf("prepare check execution files: %w", err)
-		}
-		if scratch {
-			op.scratchDir = dir
-			return nil
-		}
+	scratch, err := claimCheckScratch(int(lock.Fd()), fd, uint64(data.Dev), op.id)
+	if err := errors.Join(err, unix.Close(fd)); err != nil {
+		return fmt.Errorf("prepare check execution files: %w", err)
+	}
+	if scratch {
+		op.scratchDir = dir
 	}
 	return nil
-}
-
-// checkScratchParent uses paths the project and its evidence cannot choose.
-// Resolving links here makes the path passed to native commands physical.
-func checkScratchParent(location string) (string, error) {
-	switch location {
-	case "home":
-		account, err := user.Current()
-		if err != nil {
-			return "", fmt.Errorf("look up the check operator's home: %w", err)
-		}
-		return abspath.Eval(account.HomeDir)
-	case "system":
-		return abspath.Eval(tempLinkRoot)
-	default:
-		return "", fmt.Errorf("unknown check execution location %q", location)
-	}
 }
 
 // checkScratchLeaf is derived from the operation ID to fit Unix socket paths.
@@ -121,7 +81,7 @@ func checkScratchLeaf(id string) string {
 // writing there. Once allocated, the receipt becomes durable before anyone
 // is given this directory to copy source into.
 func claimCheckScratch(
-	operationFD, parentFD int, dataDev uint64, location, id string,
+	operationFD, parentFD int, dataDev uint64, id string,
 ) (bool, error) {
 	var parent unix.Stat_t
 	if err := unix.Fstat(parentFD, &parent); err != nil {
@@ -132,6 +92,10 @@ func claimCheckScratch(
 	}
 	executable, err := checkMountExecutable(parentFD)
 	if err != nil || !executable {
+		return false, err
+	}
+	volumeID, err := volumeIDForFD(parentFD)
+	if err != nil {
 		return false, err
 	}
 	leaf := checkScratchLeaf(id)
@@ -158,7 +122,7 @@ func claimCheckScratch(
 		return false, err
 	}
 	record := checkScratchRecord{
-		Location: location, Device: uint64(parent.Dev), ParentInode: parent.Ino, Inode: dir.Ino,
+		Device: uint64(parent.Dev), VolumeID: volumeID, ParentInode: parent.Ino, Inode: dir.Ino,
 	}
 	raw, err := json.Marshal(record)
 	if err != nil {
@@ -193,36 +157,28 @@ func removeRecordedCheckScratch(dir string, operationFD int) (retErr error) {
 	if !opIDPattern.MatchString(id) {
 		return fmt.Errorf("invalid check operation ID %q", id)
 	}
-	parent, err := checkScratchParent(record.Location)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
+	parent, err := abspath.Eval(tempLinkRoot)
 	if err != nil {
-		return err
+		return fmt.Errorf("locate the system temporary directory for recovery: %w", err)
 	}
 	parentFD, err := unix.Open(parent, openDirFlags, 0)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
 	if err != nil {
 		return err
 	}
 	defer func() { retErr = errors.Join(retErr, unix.Close(parentFD)) }()
 	var st unix.Stat_t
-	leaf := checkScratchLeaf(id)
-	err = unix.Fstatat(parentFD, leaf, &st, unix.AT_SYMLINK_NOFOLLOW)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
 	if err := unix.Fstat(parentFD, &st); err != nil {
 		return err
 	}
-	if uint64(st.Dev) != record.Device || st.Ino != record.ParentInode {
+	liveDevice := uint64(st.Dev)
+	liveVolume, err := volumeIDForFD(parentFD)
+	if err != nil {
+		return err
+	}
+	if st.Ino != record.ParentInode || !samePersistedVolume(record.Device, record.VolumeID, liveDevice, liveVolume) {
 		return fmt.Errorf("the check execution parent %s has changed; inspect the original volume before retrying cleanup", parent)
 	}
+	leaf := checkScratchLeaf(id)
 	fd, err := unix.Openat(parentFD, leaf, openDirFlags, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -231,7 +187,7 @@ func removeRecordedCheckScratch(dir string, operationFD int) (retErr error) {
 		return err
 	}
 	defer func() { retErr = errors.Join(retErr, unix.Close(fd)) }()
-	if err := verifyCheckScratch(fd, record); err != nil {
+	if err := verifyCheckScratch(fd, liveDevice, record.Inode); err != nil {
 		return err
 	}
 	root, err := os.OpenRoot(filepath.Join(parent, leaf))
@@ -243,7 +199,7 @@ func removeRecordedCheckScratch(dir string, operationFD int) (retErr error) {
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(verifyCheckScratch(int(rootFile.Fd()), record), rootFile.Close()); err != nil {
+	if err := errors.Join(verifyCheckScratch(int(rootFile.Fd()), liveDevice, record.Inode), rootFile.Close()); err != nil {
 		return err
 	}
 	owner, found, err := readAtNoFollow(fd, checkScratchOwner)
@@ -288,7 +244,7 @@ func removeRecordedCheckScratch(dir string, operationFD int) (retErr error) {
 	if err := unix.Fstatat(parentFD, leaf, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
 		return err
 	}
-	if uint64(st.Dev) != record.Device || st.Ino != record.Inode || !ownedCheckScratch(st) {
+	if uint64(st.Dev) != liveDevice || st.Ino != record.Inode || !ownedCheckScratch(st) {
 		return errors.New("the check execution directory was replaced during cleanup")
 	}
 	if err := unix.Unlinkat(fd, checkScratchOwner, 0); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -318,7 +274,7 @@ func verifyCheckExecution(operationFD, scratchFD int, operationID string) error 
 	if err := decodeObject(raw, &record); err != nil {
 		return err
 	}
-	if err := verifyCheckScratch(scratchFD, record); err != nil {
+	if err := verifyCheckScratch(scratchFD, record.Device, record.Inode); err != nil {
 		return err
 	}
 	owner, found, err := readAtNoFollow(scratchFD, checkScratchOwner)
@@ -332,12 +288,12 @@ func verifyCheckExecution(operationFD, scratchFD int, operationID string) error 
 }
 
 // verifyCheckScratch compares an open directory with the receipt.
-func verifyCheckScratch(fd int, record checkScratchRecord) error {
+func verifyCheckScratch(fd int, device, inode uint64) error {
 	var st unix.Stat_t
 	if err := unix.Fstat(fd, &st); err != nil {
 		return err
 	}
-	if uint64(st.Dev) != record.Device || st.Ino != record.Inode || !ownedCheckScratch(st) {
+	if uint64(st.Dev) != device || st.Ino != inode || !ownedCheckScratch(st) {
 		return errors.New("the check execution directory no longer matches its receipt")
 	}
 	return nil

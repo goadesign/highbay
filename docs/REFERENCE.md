@@ -3250,9 +3250,9 @@ Checks and dependency updates share the developer's configured Go module
 and build caches. Dependency preparation can fetch modules. Tests reuse the
 prepared modules and use an operation-specific home and temporary directory
 for Go and test commands. Highbay uses a short physical execution path on
-the same filesystem as its project data when the system temporary folder or
-the account home can provide one that allows execution outside the source
-grant. `TMPDIR` then names the real directory, so Go and tests see the same
+the same filesystem as its project data when the system temporary folder
+allows execution outside the source grant. `TMPDIR` then names the real
+directory, so Go and tests see the same
 path. If the check has to run under the Highbay project data directory,
 Highbay uses a short temporary link when its physical path is too long.
 A Unix socket path holds at most 103 bytes on macOS and 107 on Linux.

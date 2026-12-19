@@ -76,6 +76,15 @@ func TestCheckTempLinkRefusesAGrantHoldingTheSystemTemporaryFolder(t *testing.T)
 			op.grantRoot = grant
 			assertServiceError(t, op.createTempLink(), "unprocessable")
 			assert.Nil(t, op.tempLink)
+
+			live := &checkOperation{id: newOperationID()}
+			live.dir = filepath.Join(realTempDir(t), live.id)
+			lock, err := lockNewOperationDir(live.dir)
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, lock.Close()) })
+			assertServiceError(t, live.prepareScratch(lock, grant), "unprocessable")
+			assert.Empty(t, live.scratchDir)
+			assert.NoFileExists(t, live.path(checkScratchFile))
 		})
 	}
 }

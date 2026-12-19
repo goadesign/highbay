@@ -1248,8 +1248,8 @@ long for Unix sockets. Before populating an external execution directory,
 the check records the directory's identity while holding its operation lock.
 Recovery can clean that directory under the lock if the operation has no
 active command marker. It verifies that an existing directory still belongs
-to the check, including after a volume remount. A missing directory needs no
-cleanup.
+to the check, including after a volume remount. It treats a missing execution
+directory as cleaned up only after it verifies the original parent.
 
 A check helper supervises Go commands in process groups. The project server
 keeps the helper's input open while it owns the check. If the server stops,

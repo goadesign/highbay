@@ -79,6 +79,9 @@ func shortCheckSystemRoot(grant string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve the system temporary folder %s: %w", tempLinkRoot, err)
 	}
+	if grant == "" {
+		return root, nil
+	}
 	inside, err := abspath.Within(grant, root)
 	if err != nil {
 		return "", fmt.Errorf("compare the project folder with the system temporary folder: %w", err)

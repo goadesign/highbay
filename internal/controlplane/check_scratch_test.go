@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -17,6 +18,7 @@ import (
 func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 	for _, state := range []string{
 		"idle", "active", "replaced", "wrong owner", "invalid receipt", "remounted absent", "remounted present",
+		"same volume new device",
 	} {
 		t.Run(state, func(t *testing.T) {
 			cards := filepath.Join(realTempDir(t), "project data", "cards")
@@ -74,26 +76,35 @@ func TestCheckRecoversOnlyItsIdleScratch(t *testing.T) {
 			case "invalid receipt":
 				record, err := os.ReadFile(op.path(checkScratchFile))
 				require.NoError(t, err)
-				require.NoError(t, os.WriteFile(op.path(checkScratchFile), []byte(`{"location":"/"}`), 0o600))
+				require.NoError(t, os.WriteFile(op.path(checkScratchFile), []byte("{"), 0o600))
 				_, err = CheckOperationsInUse(cards)
-				require.ErrorContains(t, err, "unknown check execution location")
+				require.Error(t, err)
 				assert.FileExists(t, op.workPath("source.go"))
 				require.NoError(t, os.WriteFile(op.path(checkScratchFile), record, 0o600))
-			case "remounted absent", "remounted present":
+			case "remounted absent", "remounted present", "same volume new device":
 				raw, err := os.ReadFile(op.path(checkScratchFile))
 				require.NoError(t, err)
 				var record checkScratchRecord
 				require.NoError(t, json.Unmarshal(raw, &record))
-				record.Device++
-				changed, err := json.Marshal(record)
-				require.NoError(t, err)
-				require.NoError(t, os.WriteFile(op.path(checkScratchFile), changed, 0o600))
-				if state == "remounted absent" {
-					require.NoError(t, os.RemoveAll(op.scratchDir))
-				} else {
+				if state != "same volume new device" || record.VolumeID != "" {
+					record.Device++
+					if state != "same volume new device" && record.VolumeID != "" {
+						record.VolumeID = "apfs:" + strings.Repeat("f", 32)
+					}
+					changed, err := json.Marshal(record)
+					require.NoError(t, err)
+					require.NoError(t, os.WriteFile(op.path(checkScratchFile), changed, 0o600))
+				}
+				if state != "same volume new device" {
+					if state == "remounted absent" {
+						require.NoError(t, os.RemoveAll(op.scratchDir))
+					}
 					_, err = CheckOperationsInUse(cards)
 					require.ErrorContains(t, err, "inspect the original volume")
-					assert.FileExists(t, op.workPath("source.go"))
+					assert.FileExists(t, op.path(checkScratchFile))
+					if state == "remounted present" {
+						assert.FileExists(t, op.workPath("source.go"))
+					}
 					require.NoError(t, os.WriteFile(op.path(checkScratchFile), raw, 0o600))
 				}
 			}

@@ -139,8 +139,9 @@ func TestCheckHelperFinishesTheOperationWhenItsServerIsKilled(t *testing.T) {
 func TestCheckHelperWithoutASpecStartsNoGoCommand(t *testing.T) {
 	checkGo := newFakeCheckGo(t)
 	id := strings.Repeat("ab", 16)
+	evidence := filepath.Join(realTempDir(t), id)
 	spec := checkHelperSpec{
-		Tool: checkToolProject, OpID: id, Dir: filepath.Join(realTempDir(t), id),
+		Tool: checkToolProject, OpID: id, Dir: evidence, ScratchDir: evidence,
 		GrantRoot: realTempDir(t), WorkspaceRel: "../sibling", CheckTimeout: time.Minute,
 	}
 	outside, err := json.Marshal(spec)
