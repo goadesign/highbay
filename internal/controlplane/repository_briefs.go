@@ -30,7 +30,7 @@ func (c *ControlPlane) StartRepositoryBrief(
 		SubmissionKey: p.SubmissionKey, Brief: p.Brief, Attachments: p.Attachments,
 		ArchitectChoice: p.ArchitectChoice, SkepticChoice: p.SkepticChoice,
 	}, delivery, func() error {
-		_, err := c.repositoryBriefAdoption(ctx, delivery)
+		_, err := c.repositoryBriefAdoption(ctx, delivery, p.ImportCheckOpID)
 		return err
 	})
 	if err == nil && created {
@@ -54,7 +54,7 @@ func (c *ControlPlane) StartSavedRepositoryBrief(
 	c.workspaceMu.RLock()
 	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
 	delivery.Strategy = p.Strategy
-	brief, changed, err := c.setSavedRepositoryScope(ctx, p.ChangeID, delivery)
+	brief, changed, err := c.setSavedRepositoryScope(ctx, p.ChangeID, delivery, p.ImportCheckOpID)
 	if err == nil && changed {
 		if delivery.Migration != nil && !briefNeedsMigration(brief) {
 			c.work.start(checkWork, func() { c.resumeMigratedFeature(context.WithoutCancel(ctx), brief) })
@@ -72,7 +72,7 @@ func (c *ControlPlane) StartSavedRepositoryBrief(
 // setSavedRepositoryScope saves a first or renewed scope without touching the
 // original words, attachments, or browser submission identity.
 func (c *ControlPlane) setSavedRepositoryScope(
-	ctx context.Context, changeID string, delivery *briefDelivery,
+	ctx context.Context, changeID string, delivery *briefDelivery, importCheck *string,
 ) (briefRecord, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -86,6 +86,15 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	migrationPending := briefNeedsMigration(brief)
 	restart := migrationPending && (brief.Delivery.Migration.Cleanup == nil || !brief.Delivery.Migration.Cleanup.settled())
 	leaving := restart && delivery.Strategy != nil && *delivery.Strategy == "leave_as_is"
+	if restart {
+		renewed, changed, err := c.reviewRerunMigration(ctx, brief, delivery, importCheck)
+		if renewed != nil || err != nil {
+			if err != nil {
+				return brief, false, err
+			}
+			return *renewed, changed, nil
+		}
+	}
 	if restart && !leaving {
 		if delivery.Strategy != nil {
 			return briefRecord{}, false, genhighbay.MakeUnprocessable(errors.New("this request already has a migration strategy; omit strategy when restarting it"))
@@ -136,7 +145,7 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	}
 	switch {
 	case leaving:
-		if err := c.leaveHeldMigration(ctx, brief, delivery); err != nil {
+		if err := c.leaveHeldMigration(ctx, brief, delivery, importCheck); err != nil {
 			return briefRecord{}, false, err
 		}
 	case restart:
@@ -156,7 +165,7 @@ func (c *ControlPlane) setSavedRepositoryScope(
 			return briefRecord{}, false, err
 		}
 	default:
-		adoption, err := c.repositoryBriefAdoption(ctx, delivery)
+		adoption, err := c.repositoryBriefAdoption(ctx, delivery, importCheck)
 		if err != nil {
 			return briefRecord{}, false, err
 		}
@@ -165,6 +174,17 @@ func (c *ControlPlane) setSavedRepositoryScope(
 				return briefRecord{}, false, genhighbay.MakeUnprocessable(errors.New("fix the baseline tests before starting this saved request"))
 			}
 			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this brief already started with a different repository scope"))
+		}
+		if importCheck != nil && adoption.PreviousBaseline != nil && brief.Delivery != nil &&
+			brief.Delivery.Commit == delivery.Commit && brief.Delivery.State != "queued" {
+			if delivery.Migration != nil || !reflect.DeepEqual(brief.Delivery.Service, delivery.Service) {
+				return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has an authorized service and delivery"))
+			}
+			// A review may allow later design work, but cannot send a
+			// previously delivered or explicitly retryable request again.
+			delivery.State, delivery.DesignTarget = brief.Delivery.State, brief.Delivery.DesignTarget
+			brief.Delivery = delivery
+			return brief, true, c.saveAcceptedRepositoryScope(brief)
 		}
 	}
 	if brief.OriginalSubmission == nil && brief.SubmissionKey != brief.ChangeID {
@@ -191,7 +211,7 @@ func (c *ControlPlane) saveAcceptedRepositoryScope(brief briefRecord) error {
 // baseline conditions before accepting scope for a new or saved request. The
 // caller holds the workspace and card locks across the save.
 func (c *ControlPlane) repositoryBriefAdoption(
-	ctx context.Context, delivery *briefDelivery,
+	ctx context.Context, delivery *briefDelivery, importCheck *string,
 ) (*genhighbay.WorkspaceAdoption, error) {
 	scope := delivery.briefRepositoryScope
 	if c.serverCtx.Err() != nil {
@@ -215,7 +235,7 @@ func (c *ControlPlane) repositoryBriefAdoption(
 		return nil, err
 	}
 	adoption := c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)
-	if err := c.admitRepositoryStrategy(ctx, insp, target, adoption, delivery); err != nil {
+	if err := c.admitRepositoryStrategy(ctx, insp, target, adoption, delivery, importCheck); err != nil {
 		return nil, err
 	}
 	if !c.adoptionAllowsBriefStart(adoption) {
@@ -253,6 +273,9 @@ func (c *ControlPlane) briefNextAction(
 	migration *genhighbay.RepositoryMigration,
 ) genhighbay.BriefAction {
 	if migration != nil && migration.State == migrationOriginalFolderRequired {
+		return "none"
+	}
+	if adoption != nil && adoption.NextAction == "wait_for_baseline" && adoption.PreviousBaseline != nil {
 		return "none"
 	}
 	if adoption != nil && (adoption.NextAction == "check_design_dependencies" ||
@@ -502,7 +525,7 @@ func (c *ControlPlane) advanceRepositoryBriefs(ctx context.Context, commit genhi
 	}
 	ctx, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
 	defer cancel()
-	_, err := c.runBaselineCheck(ctx, commit)
+	_, err := c.runBaselineCheck(ctx, commit, false)
 	if err != nil && !expectedRequestRefusal(err) && ctx.Err() == nil {
 		otel.Handle(err)
 	}

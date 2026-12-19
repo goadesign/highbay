@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/repoclass"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
@@ -31,22 +32,57 @@ func (c *ControlPlane) RunBaselineCheck(
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return nil, err
 	}
-	return c.runBaselineCheck(ctx, p.Commit)
+	return c.runBaselineCheck(ctx, p.Commit, true)
 }
 
-// runBaselineCheck starts or reuses a check for an authorized repository commit.
+// RerunBaselineCheck replaces exactly the current failed check shown to the
+// owner with a new server-owned operation on the same committed module.
+func (c *ControlPlane) RerunBaselineCheck(
+	ctx context.Context, p *genhighbay.RerunBaselineCheckPayload,
+) (*genhighbay.BaselineCheck, error) {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return nil, err
+	}
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	insp, target, err := c.inspectBaselineCheck(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.requirePendingAdoption(); err != nil {
+		return nil, err
+	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return nil, err
+	}
+	if saved.Baseline == nil || saved.Baseline.OpID != p.OpID ||
+		!c.sameAdoptionTarget(saved.BaselineTarget, target) {
+		return nil, genhighbay.MakeConflict(errors.New("The baseline check or selected commit changed. Review the current baseline status in Discover."))
+	}
+	if c.repositoryWork != nil || c.activeAdoptionBaseline != "" {
+		return nil, genhighbay.MakeConflict(errors.New("wait for the current repository operation before rerunning the baseline tests"))
+	}
+	if c.adoptionForDesign(insp, target, saved, "").NextAction != "fix_tests" {
+		return nil, genhighbay.MakeUnprocessable(errors.New("rerun requires the current baseline to report failed tests; follow the next step shown in Discover"))
+	}
+	next := savedAdoption{
+		BaselineTarget: target, PreviousBaseline: saved.Baseline,
+		Dependencies: c.adoptionDependencyResult(saved, target),
+	}
+	return c.startBaselineCheck(ctx, insp, next)
+}
+
+// runBaselineCheck starts or reuses an authorized baseline. Only a direct
+// owner action can retry an explicit rerun that stopped before a test verdict.
 func (c *ControlPlane) runBaselineCheck(
-	ctx context.Context, commit genhighbay.RepositoryCommit,
+	ctx context.Context, commit genhighbay.RepositoryCommit, ownerAction bool,
 ) (*genhighbay.BaselineCheck, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
-	if c.checkHelper == nil || c.checkWorkDir == "" {
-		return nil, genhighbay.MakeNotImplemented(errors.New("the project server has no configured check runner"))
-	}
-	if c.serverCtx.Err() != nil {
-		return nil, genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
-	}
-	insp, target, err := c.inspectAdoption(ctx)
+	insp, target, err := c.inspectBaselineCheck(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -64,6 +100,9 @@ func (c *ControlPlane) runBaselineCheck(
 	}
 	state := c.workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
 	if c.sameAdoptionTarget(saved.BaselineTarget, target) && state.Baseline != nil {
+		if saved.PreviousBaseline != nil && !ownerAction {
+			return state.Baseline, nil
+		}
 		if saved.needsImportScan() {
 			if saved, err = c.saveCheckedAdoption(saved); err != nil {
 				return nil, err
@@ -82,6 +121,35 @@ func (c *ControlPlane) runBaselineCheck(
 	if state.NextAction != "run_baseline" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("resolve the repository setup shown in Discover before running the baseline check"))
 	}
+	next := savedAdoption{BaselineTarget: target, Dependencies: c.adoptionDependencyResult(saved, target)}
+	if c.sameAdoptionTarget(saved.BaselineTarget, target) {
+		next.PreviousBaseline = saved.PreviousBaseline
+	}
+	return c.startBaselineCheck(ctx, insp, next)
+}
+
+// inspectBaselineCheck requires a configured runner on a project still
+// accepting work. The caller holds the workspace lock across acceptance.
+func (c *ControlPlane) inspectBaselineCheck(
+	ctx context.Context,
+) (repoclass.Inspection, adoptionTarget, error) {
+	if c.checkHelper == nil || c.checkWorkDir == "" {
+		return repoclass.Inspection{}, adoptionTarget{},
+			genhighbay.MakeNotImplemented(errors.New("the project server has no configured check runner"))
+	}
+	if c.serverCtx.Err() != nil {
+		return repoclass.Inspection{}, adoptionTarget{},
+			genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
+	}
+	return c.inspectAdoption(ctx)
+}
+
+// startBaselineCheck saves the operation before handing it to the runner.
+// Both locks are held through the target recheck and the active-slot claim.
+func (c *ControlPlane) startBaselineCheck(
+	ctx context.Context, insp repoclass.Inspection, next savedAdoption,
+) (*genhighbay.BaselineCheck, error) {
+	target := next.BaselineTarget
 	if c.activeAdoptionBaseline != "" {
 		return nil, genhighbay.MakeConflict(errors.New("another repository check is still running; wait for it to finish"))
 	}
@@ -91,7 +159,7 @@ func (c *ControlPlane) runBaselineCheck(
 	result := genhighbay.BaselineCheck{
 		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "running",
 	}
-	next := savedAdoption{Baseline: &result, BaselineTarget: target, Dependencies: c.adoptionDependencyResult(saved, target)}
+	next.Baseline = &result
 	if err := c.cards.saveAdoption(next); err != nil {
 		return nil, err
 	}

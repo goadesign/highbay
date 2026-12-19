@@ -7199,6 +7199,167 @@ func DecodeRunBaselineCheckResponse(decoder func(*http.Response) goahttp.Decoder
 	}
 }
 
+// BuildRerunBaselineCheckRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "rerun_baseline_check"
+// endpoint
+func (c *Client) BuildRerunBaselineCheckRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RerunBaselineCheckHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "rerun_baseline_check", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeRerunBaselineCheckRequest returns an encoder for requests sent to the
+// highbay rerun_baseline_check server.
+func EncodeRerunBaselineCheckRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.RerunBaselineCheckPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "rerun_baseline_check", "*highbay.RerunBaselineCheckPayload", v)
+		}
+		body := NewRerunBaselineCheckRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "rerun_baseline_check", err)
+		}
+		return nil
+	}
+}
+
+// DecodeRerunBaselineCheckResponse returns a decoder for responses returned by
+// the highbay rerun_baseline_check endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeRerunBaselineCheckResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeRerunBaselineCheckResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "rerun_baseline_check", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "rerun_baseline_check", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusAccepted:
+			var (
+				body RerunBaselineCheckResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "rerun_baseline_check", err)
+			}
+			err = ValidateRerunBaselineCheckResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "rerun_baseline_check", err)
+			}
+			res := NewRerunBaselineCheckBaselineCheckAccepted(&body)
+			return res, nil
+		case http.StatusConflict:
+			var (
+				body RerunBaselineCheckConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "rerun_baseline_check", err)
+			}
+			err = ValidateRerunBaselineCheckConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "rerun_baseline_check", err)
+			}
+			return nil, NewRerunBaselineCheckConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body RerunBaselineCheckUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "rerun_baseline_check", err)
+			}
+			err = ValidateRerunBaselineCheckUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "rerun_baseline_check", err)
+			}
+			return nil, NewRerunBaselineCheckUnprocessable(&body)
+		case http.StatusNotImplemented:
+			var (
+				body RerunBaselineCheckNotImplementedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "rerun_baseline_check", err)
+			}
+			err = ValidateRerunBaselineCheckNotImplementedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "rerun_baseline_check", err)
+			}
+			return nil, NewRerunBaselineCheckNotImplemented(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body RerunBaselineCheckUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "rerun_baseline_check", err)
+			}
+			err = ValidateRerunBaselineCheckUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "rerun_baseline_check", err)
+			}
+			return nil, NewRerunBaselineCheckUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body RerunBaselineCheckForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "rerun_baseline_check", err)
+			}
+			err = ValidateRerunBaselineCheckForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "rerun_baseline_check", err)
+			}
+			return nil, NewRerunBaselineCheckForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "rerun_baseline_check", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "rerun_baseline_check", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetBaselineTestFailuresRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service
 // "get_baseline_test_failures" endpoint
@@ -23644,6 +23805,9 @@ func unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(v *Workspa
 	res.Repository = unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v.Baseline)
+	}
+	if v.PreviousBaseline != nil {
+		res.PreviousBaseline = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v.PreviousBaseline)
 	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = unmarshalServiceImportCheckFailureResponseBodyToHighbayServiceImportCheckFailure(v.ImportCheckFailure)

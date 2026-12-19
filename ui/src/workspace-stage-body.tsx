@@ -12,7 +12,7 @@ import { WorkspaceDesignTab } from "./workspace-design-tab";
 import type { buildStageWork } from "./features/build/build-model";
 import type { GuideStageWork } from "./workspace-stage-activity";
 import {
-  WorkspaceAdoptionCards, WorkspaceBriefStage, type AdoptionCardsOptions,
+  WorkspaceAdoptionCards, WorkspaceBriefStage, type AdoptionCardsOptions, type WorkspaceBriefStageProps,
 } from "./workspace-adoption-cards";
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { DependencyUpdate } from "./features/project/adoption-panel";
@@ -135,12 +135,7 @@ export interface WorkspaceStageBodyProps {
   savedStrategyChoices: Readonly<Record<string, AdoptionStrategy>>;
   onChangeSavedService: (changeID: string, service: AdoptionService) => void;
   onChangeSavedStrategy: (changeID: string, strategy: AdoptionStrategy) => void;
-  onStartSavedBrief: (
-    changeID: string,
-    commit: string,
-    service: AdoptionService | undefined,
-    strategy: AdoptionStrategy | undefined,
-  ) => void;
+  onStartSavedBrief: WorkspaceBriefStageProps["onStartSavedBrief"];
   onSendBrief: (changeID: string) => void;
   composer: React.ReactNode;
   hasUnsavedRequest: boolean;

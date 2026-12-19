@@ -239,6 +239,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(calls[3].operation, "start_repository_brief");
   assert.equal(calls[3].payload.commit, adoption.repository.commit);
   assert.equal(calls[3].payload.strategy, "leave_as_is");
+  assert.equal(calls[3].payload.import_check_op_id, adoption.baseline.op_id);
   host.getAdoption = () => importReviewFixture("b".repeat(40));
   review.props.onChoose("migrate_first");
   await new Promise(setImmediate);
@@ -254,6 +255,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(composer().strategySelector, undefined, "another tab already settled this commit");
   await submit();
   assert.equal(calls[5].payload.strategy, undefined);
+  assert.equal(calls[5].payload.import_check_op_id, undefined);
   assert.equal(composer().startNotice, undefined);
   const earlierStart = composer().onSubmit;
   host.getAdoption = () => ({
@@ -3862,7 +3864,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(unownedHtml, /move each one into a service or delete it, commit your changes,[\s\S]*Check commit/);
   assert.equal(deliveryRowLabel({ ...pending.brief, state: "brief_saved" }, reviewAdoption), "Review existing service boundaries");
   queued.props.importReview.props.onChoose("leave_as_is");
-  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is"]);
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is", reviewAdoption.baseline.op_id]);
   const kept = {
     ...pending, brief: {
       ...pending.brief, action: "none",
@@ -4004,6 +4006,26 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(restartHtml.includes("Ready to restart"), false,
     "Saved Restart screen must not repeat the buttonless migration card below Restart migration");
 
+  // A rerun that finds exceptions holds the existing request for review even
+  // when the checked commit has not changed since it was saved.
+  const rerunReview = importReviewFixture(startCommit);
+  const restartReview = WorkspaceBriefStage({
+    ...briefStageProps, migration: restartMigration, workspaceAdoption: rerunReview,
+  });
+  const restartReviewHtml = renderToStaticMarkup(restartReview);
+  assert.match(restartReviewHtml, /Review existing service boundaries/);
+  assert.match(restartReviewHtml, /Keep and start design/);
+  assert.doesNotMatch(restartReviewHtml, /Restart migration on the passing commit|>Restart migration</);
+  assert.equal(deliveryRowLabel(briefStageProps.brief, rerunReview, undefined, restartMigration),
+    "Review existing service boundaries");
+  const homeReviewHtml = renderToStaticMarkup(WorkspaceAdoptionCards({
+    ...homeHeldProps, migration: restartMigration, workspaceAdoption: rerunReview,
+  }));
+  assert.match(homeReviewHtml, /Review boundaries[\s\S]*Open saved request/);
+  assert.doesNotMatch(homeReviewHtml, /Ready to restart/);
+  restartReview.props.importReview.props.onChoose("migrate_first");
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", startCommit, undefined, "migrate_first", rerunReview.baseline.op_id]);
+
   // A held migration that the current review blocks says why it waits, shows
   // that review with only Leave as is, and sends leave_as_is for the commit the
   // review checked. Discover links to the saved request.
@@ -4034,7 +4056,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(heldHtml, /One Go file is outside every service in your design, so a migration can&#x27;t fix it\. To migrate instead, move it into a service or delete it/);
   assert.match(heldHtml, /Go files outside a declared service[\s\S]*services\/stray\/helper\.go/);
   heldElement.props.importReview.props.onChoose("leave_as_is");
-  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is"]);
+  assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, undefined, "leave_as_is", blockedAdoption.baseline.op_id]);
   const heldPanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
     migration: heldMigration,
     disabled: false,

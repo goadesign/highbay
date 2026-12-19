@@ -173,6 +173,77 @@ func TestHeldMigrationWaitsForEveryFileToHaveAService(t *testing.T) {
 	assert.Nil(t, workspace.Migration)
 }
 
+// TestRerunMigrationNeedsTheNewImportReview keeps an existing migrate-first
+// request queued until the owner chooses against the passing rerun's findings.
+func TestRerunMigrationNeedsTheNewImportReview(t *testing.T) {
+	cp, repo, fixture := newHeldMigrationProject(t)
+	adoptionTestGit(t, repo, "rm", "-q", heldMigrationStray)
+	adoptionTestGit(t, repo, "commit", "-q", "-m", "Only designed services")
+	user := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerGuide, CallerID: "architect"})
+	_, target, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	failed := &genhighbay.BaselineCheck{
+		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
+	}
+	require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: failed, BaselineTarget: target}))
+	request := heldMigrationRequest(target.Commit)
+	feature, err := cp.StartRepositoryBrief(user, request)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	rerun, err := cp.RerunBaselineCheck(user, &genhighbay.RerunBaselineCheckPayload{OpID: failed.OpID})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Adoption)
+	require.NotNil(t, workspace.Migration)
+	assert.Equal(t, "restart", workspace.Migration.State)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), workspace.Adoption.NextAction)
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
+	assert.NotContains(t, fixture.calls, "wake-migration")
+	_, err = cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{Brief: "Migrate."})
+	assert.Equal(t, "unprocessable", goaErrorName(err))
+
+	newRequest := heldMigrationRequest(target.Commit)
+	newRequest.SubmissionKey = "3f1c2b8a-6d4e-4f7a-9b1c-2d3e4f5a6b7d"
+	newRequest.Strategy = new(genhighbay.RepositoryStrategy("leave_as_is"))
+	newRequest.ImportCheckOpID = &failed.OpID
+	_, err = cp.StartRepositoryBrief(user, newRequest)
+	assert.Equal(t, "conflict", goaErrorName(err))
+	newRequest.ImportCheckOpID = nil
+	_, err = cp.StartRepositoryBrief(user, newRequest)
+	assert.Equal(t, "conflict", goaErrorName(err))
+
+	choose := &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: target.Commit, Service: request.Service, Strategy: request.Strategy,
+	}
+	_, err = cp.StartSavedRepositoryBrief(user, choose)
+	assert.Equal(t, "conflict", goaErrorName(err))
+	choose.ImportCheckOpID = &failed.OpID
+	_, err = cp.StartSavedRepositoryBrief(user, choose)
+	assert.Equal(t, "conflict", goaErrorName(err))
+	cp.work.wait(checkWork)
+	assert.NotContains(t, fixture.calls, "wake-migration")
+
+	choose.ImportCheckOpID = &rerun.OpID
+	resumed, err := cp.StartSavedRepositoryBrief(user, choose)
+	require.NoError(t, err)
+	assert.Equal(t, feature.Brief, resumed.Brief)
+	assert.Equal(t, feature.Attachments, resumed.Attachments)
+	cp.work.wait(checkWork)
+	_, err = cp.StartSavedRepositoryBrief(user, choose)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	assert.Equal(t, 1, slicesCount(fixture.calls, "wake-migration"))
+	saved, found, err := cp.savedRepositoryMigration()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, rerun.OpID, saved.Delivery.ImportCheck)
+	assert.Equal(t, "sent", saved.Delivery.Migration.Notice)
+}
+
 // TestMigrationRestartWaitsForEveryFileToHaveAService moves a held migration's
 // checkout to a newer commit with a file no service owns. Restart is neither
 // offered nor accepted there, a tab still showing the older commit cannot

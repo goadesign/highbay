@@ -251,6 +251,12 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       () => "Baseline check started.");
   }
 
+  // Rerun the check the owner saw, using the same in-flight guard and refresh as the first run.
+  function rerunBaseline(opID: string) {
+    return runAction("baseline", "start", () => host.request("rerun_baseline_check", { op_id: opID }),
+      () => "Baseline check started.");
+  }
+
   // readOutputPage reads one page of the shown output's log. A page from
   // cursor replaces the text unless append continues it.
   async function readOutputPage(opID: string, cursor: string | undefined, append: boolean) {
@@ -771,6 +777,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     openCleanupSource,
     followAddress,
     runBaseline,
+    rerunBaseline,
     openOutput,
     openBaselineOutput,
     loadBaselineFailures,

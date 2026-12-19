@@ -21,7 +21,7 @@ import { ReviewFileGroup } from "./review-file-group";
 export interface MigrationServiceCheckState {
   label: string;
   variant: AdoptionBadgeVariant;
-  action: NonNullable<ReturnType<typeof serviceCheckStep>>;
+  action: NonNullable<ReturnType<typeof serviceCheckStep>> | "review_service_imports";
   summary: string;
   failure?: string;
   notice?: string;

@@ -2980,9 +2980,12 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
 
-  // A later commit can become a known failure while this same request stays saved.
+  // Rerun the failed check without changing the saved request or its commit.
   const savedAddress = await evaluate(tab, "location.href");
   const savedCommit = await evaluate(tab, "document.querySelector('.brief-scope code').textContent");
+  await checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedCommit);
+
+  // A later commit can become a known failure while this same request stays saved.
   const advanced = await fetch(input.origin + "/__test/commit-unfixed", { method: "POST" });
   if (!advanced.ok) throw new Error("could not advance to another failing commit: " + advanced.status);
   const newerCommit = await evaluate(tab,
@@ -3107,6 +3110,131 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// checkBaselineRerunInDiscover lets another tab start a held check while the
+// saved request has the previous output open and a request in flight.
+async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedCommit) {
+  const route = "/workspace/adoption/baseline/rerun";
+  const rerun = `Array.from(document.querySelectorAll('.adoption-actions button'))
+    .find((button) => button.textContent.trim() === 'Rerun baseline tests')`;
+  const earlier = `Array.from(document.querySelectorAll('main button'))
+    .find((button) => button.textContent.trim() === 'View earlier test output')`;
+  const readAdoption = `fetch('/workspace/overview', {
+    headers: { Authorization: ${JSON.stringify(tab.session)} },
+  }).then(async (response) => {
+    if (!response.ok) throw new Error('Could not read adoption: ' + response.status);
+    return (await response.json()).adoption;
+  })`;
+  const original = (await evaluate(tab, readAdoption)).baseline;
+  if (original?.state !== "tests_failed" || original.commit.slice(0, 7) !== savedCommit) {
+    throw new Error("The starting baseline must be a failure on the saved request's commit");
+  }
+  if ((await until(tab, `Boolean(${rerun})`)).timed_out) throw new Error("The saved request offers no baseline rerun");
+  for (const [width, height] of [[1280, 820], [390, 844]]) {
+    await setViewport(tab, width, height, width === 390);
+    const fits = await evaluate(tab, `(() => {
+      const bounds = (${rerun}).getBoundingClientRect();
+      return bounds.width > 0 && bounds.left >= 0 && bounds.right <= innerWidth &&
+        document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+    })()`);
+    if (!fits) throw new Error("The baseline rerun action overflowed at " + width + "px");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-rerun-ready");
+  await setViewport(tab, 1440, 900);
+
+  // Delay this tab's POST so the Home tab wins using the same displayed failure.
+  await evaluate(tab, `(() => {
+    const send = window.fetch.bind(window);
+    const gate = new Promise((resolve) => { window.__releaseBaselineRerun = resolve; });
+    window.fetch = async (url, options) => {
+      if (url === ${JSON.stringify(route)}) await gate;
+      return send(url, options);
+    };
+    const button = ${rerun};
+    button.click();
+    button.click();
+    return true;
+  })()`);
+  if ((await until(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
+    .some((button) => button.disabled && button.textContent.trim() === 'Starting check…')`)).timed_out) {
+    throw new Error("The saved request did not block repeat clicks while its rerun was pending");
+  }
+  await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
+    .find((button) => button.textContent.trim() === 'View test output')?.click(), true`);
+  const openedLog = `document.querySelector('[data-baseline-output] pre')?.textContent.includes('FAIL: TestOrdersBaseline')`;
+  if ((await until(tab, openedLog)).timed_out) throw new Error("The prior baseline log could not be opened");
+
+  const home = await openTab(dt);
+  await setViewport(home, 1440, 900);
+  await navigate(home, input.origin + "/views");
+  if ((await until(home, `Boolean(${rerun})`)).timed_out) throw new Error("Project Home offers no baseline rerun");
+  await captureBriefScreens(home, input.capture_directory, "adoption-home-rerun-ready");
+  await setViewport(home, 1440, 900);
+  const finishURL = input.origin + "/__test/finish-baseline?rerun=";
+  const hold = await fetch(finishURL + "hold", { method: "POST" });
+  if (!hold.ok) throw new Error("Could not hold the rerun verdict: " + hold.status);
+  const posts = (page) => page.requests.filter((entry) => entry.method === "POST" && entry.url.endsWith(route));
+  try {
+    await evaluate(home, `(${rerun}).click(), true`);
+    const running = await until(home, `document.querySelector('.adoption-baseline')?.textContent.includes('Running') &&
+      !(${rerun}) && Boolean(${earlier})`);
+    if (running.timed_out || posts(home).length !== 1 || posts(home)[0].status !== 202) {
+      throw new Error("Project Home did not start exactly one rerun and keep the earlier failure accessible");
+    }
+    await dt.send("Page.bringToFront", {}, tab.sessionId);
+    const retained = await until(tab, `(${openedLog}) && document.querySelector('[data-baseline-output] .dp-sub')
+      ?.textContent.includes('Earlier check · commit')`);
+    if (retained.timed_out) throw new Error("The other tab's open log lost its earlier check identity");
+    await evaluate(tab, "window.__releaseBaselineRerun(), true");
+    const rejected = await until(tab, `Boolean(document.querySelector('.adoption-baseline [role=alert]')) &&
+      document.querySelector('main h1')?.textContent === 'Checking baseline tests before starting' &&
+      !Array.from(document.querySelectorAll('main button')).some((button) => button.textContent.trim() === 'Start designing') &&
+      !(${rerun}) && (${openedLog})`);
+    if (rejected.timed_out || posts(tab).length !== 1 || posts(tab)[0].status !== 409) {
+      throw new Error("The stale tab did not show the refusal, preserve the earlier log, and hold the saved start");
+    }
+    await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-rerun-running-output");
+    await setViewport(tab, 1440, 900);
+    await dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+    }, tab.sessionId);
+    if ((await until(tab, "!document.querySelector('[data-baseline-output] .dp')")).timed_out) {
+      throw new Error("The previous baseline output did not close");
+    }
+    await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-rerun-conflict");
+  } finally {
+    const release = await fetch(finishURL + "finish", { method: "POST" });
+    if (!release.ok) throw new Error("Could not release the rerun verdict: " + release.status);
+    await closeTab(dt, tab, home);
+  }
+
+  await setViewport(tab, 1440, 900);
+  await reload(tab);
+  const reopened = await until(tab, `location.href === ${JSON.stringify(savedAddress)} &&
+    document.querySelector('.brief-original')?.textContent.includes('Adopt the worker package') &&
+    document.querySelector('.brief-scope code')?.textContent === ${JSON.stringify(savedCommit)} &&
+    !(${rerun}) && Boolean(${earlier}) && !document.querySelector('.adoption-baseline [role=alert]')`);
+  if (reopened.timed_out) throw new Error("The saved request did not reopen with access to the earlier result");
+  const { value: settled } = await until(tab, `(${readAdoption})
+    .then((adoption) => adoption.baseline?.state === 'passed' && adoption)`);
+  if (!settled || settled.baseline.commit !== original.commit ||
+      settled.baseline.op_id === original.op_id || settled.previous_baseline?.op_id !== original.op_id) {
+    throw new Error("The rerun did not save a fresh passing result on the same commit with the original evidence");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-rerun-passed");
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${earlier}).click(), true`);
+  if ((await until(tab, openedLog)).timed_out) throw new Error("Reopening did not recover the original failure log");
+  await checkStartingTestSource(tab, input, {
+    test: "TestOrdersBaseline", pkg: "example.com/orders/cmd/worker",
+    path: "cmd/worker/main_test.go", expected: 't.Fatal("starting failure")',
+    line: 4, mark: "reported_failure", capture: "adoption-baseline-rerun-earlier-source",
+  });
+  await dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+  }, tab.sessionId);
+  await setViewport(tab, 1440, 900);
 }
 
 // checkRepositoryFindingInDiscover opens the committed file from a blocker

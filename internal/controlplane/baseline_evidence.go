@@ -96,8 +96,8 @@ func (c *ControlPlane) requireBaselineEvidenceOwner(ctx context.Context) error {
 	return nil
 }
 
-// baselineForEvidence admits only the owner-visible Discover result or the
-// actual starting point of the saved repair. A candidate check is never a baseline.
+// baselineForEvidence admits the latest Discover result, the failed check it
+// reran, or the actual starting point of the saved repair.
 func (c *ControlPlane) baselineForEvidence(opID string) (*genhighbay.BaselineCheck, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -107,6 +107,9 @@ func (c *ControlPlane) baselineForEvidence(opID string) (*genhighbay.BaselineChe
 	}
 	if saved.Baseline != nil && saved.Baseline.OpID == opID {
 		return saved.Baseline, nil
+	}
+	if saved.PreviousBaseline != nil && saved.PreviousBaseline.OpID == opID {
+		return saved.PreviousBaseline, nil
 	}
 	repair, found, err := c.cards.loadTestRepair()
 	if err != nil {

@@ -148,7 +148,10 @@ export function createBriefController(host: BriefControllerHost) {
     }
   }
 
-  async function submitDraft(shown: WorkspaceAdoption | undefined, decision?: BoundaryChoice) {
+  async function submitDraft(
+    shown: WorkspaceAdoption | undefined,
+    decision?: { strategy: BoundaryChoice; importCheckOpID: string },
+  ) {
     if (action !== null || !host.canAct()) return;
     if (!state.draft.attempted && state.draft.skipPermissions === false) return;
     const adoption = host.getAdoption();
@@ -187,12 +190,14 @@ export function createBriefController(host: BriefControllerHost) {
       const service = useAdoptionStart && adoption !== undefined && needsServiceChoice(adoption)
         ? resolveServiceSelection(adoption.repository.main_packages, state.draft.service)
         : undefined;
-      const strategy = decision ?? (useAdoptionStart && needsAdoptionStrategy(adoption)
+      const strategy = decision?.strategy ?? (useAdoptionStart && needsAdoptionStrategy(adoption)
         ? resolveStrategySelection(state.draft.strategy)
         : undefined);
       const attempt = markAttempted(true);
       const result = useAdoptionStart
-        ? await host.request("start_repository_brief", { ...payload, commit: repoCommit, service, strategy })
+        ? await host.request("start_repository_brief", {
+          ...payload, commit: repoCommit, service, strategy, import_check_op_id: decision?.importCheckOpID,
+        })
         : await host.request("submit_brief", payload);
       if (state.draft !== attempt) return;
       if (result.ok) acceptBrief(result.result);
@@ -216,6 +221,7 @@ export function createBriefController(host: BriefControllerHost) {
     commit: string,
     service: AdoptionService | undefined,
     strategy: AdoptionStrategy | undefined,
+    importCheckOpID?: string,
   ) {
     if (state.startingSaved || !host.canAct()) return;
     state.startingSaved = true;
@@ -226,6 +232,7 @@ export function createBriefController(host: BriefControllerHost) {
       commit,
       service,
       strategy,
+      import_check_op_id: importCheckOpID,
     });
     state.startingSaved = false;
     if (!result.ok) {
@@ -301,7 +308,7 @@ export function createBriefController(host: BriefControllerHost) {
             request={host.request} onOpenOutput={host.adoption.openOutput}
             openFile={host.adoption.openImportPath(review.baseline.op_id)}
             onOpenFile={host.adoption.openImportFile} onCloseFile={host.adoption.closeEvidence}
-            onChoose={(strategy) => void submitDraft(adoption, strategy)} />
+            onChoose={(strategy) => void submitDraft(adoption, { strategy, importCheckOpID: review.baseline.op_id })} />
         )}
         strategySelector={strategyRepository === undefined ? undefined : (
           <StrategyChoiceSection

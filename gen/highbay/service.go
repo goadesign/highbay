@@ -493,6 +493,11 @@ type Service interface {
 	// committed service inventory without evaluating the design. Read the
 	// workspace for progress and the outcome, even after disconnecting.
 	RunBaselineCheck(context.Context, *RunBaselineCheckPayload) (res *BaselineCheck, err error)
+	// Rerun the project owner's displayed test failure against the same committed
+	// Go module. An accepted action starts a new server-owned operation and keeps
+	// the previous check's output and source. Read get_workspace for progress and
+	// the new result.
+	RerunBaselineCheck(context.Context, *RerunBaselineCheckPayload) (res *BaselineCheck, err error)
 	// Read failed test names recorded by the baseline shown in Discover or the
 	// baseline pinned to the saved repair. A failure cursor opens retained output
 	// from that original operation. Old checks may have no named evidence. This
@@ -888,7 +893,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [127]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [128]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -5087,6 +5092,13 @@ type RequiredTest struct {
 	TouchingAgreements []*BuildAgreement
 }
 
+// RerunBaselineCheckPayload is the payload type of the highbay service
+// rerun_baseline_check method.
+type RerunBaselineCheckPayload struct {
+	// Operation ID of the current failed baseline displayed in Discover.
+	OpID string
+}
+
 // ResolveDesignUpdatePayload is the payload type of the highbay service
 // resolve_design_update method.
 type ResolveDesignUpdatePayload struct {
@@ -5890,6 +5902,9 @@ type StartRepositoryBriefPayload struct {
 	// Executable, model, and effort for the Skeptic's next launch. Omit to keep
 	// the project's current choice.
 	SkepticChoice *RoleAgentModel
+	// Passing baseline shown in the service import review. Required for a choice
+	// after rerunning a failed baseline.
+	ImportCheckOpID *string
 	// Commit shown in Discover when the owner requests design.
 	Commit RepositoryCommit
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -5906,6 +5921,9 @@ type StartRepositoryBriefPayload struct {
 type StartSavedRepositoryBriefPayload struct {
 	// The saved brief to start.
 	ChangeID string
+	// Passing baseline shown in the service import review. Required for a choice
+	// after rerunning a failed baseline.
+	ImportCheckOpID *string
 	// Commit shown in Discover when the owner requests design.
 	Commit RepositoryCommit
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -8461,6 +8479,9 @@ type WorkspaceAdoption struct {
 	Repository *RepositoryInspection
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheck
+	// Failed baseline that the owner reran. Its operation ID still opens its
+	// original logs and test source.
+	PreviousBaseline *BaselineCheck
 	// Why committing or resolving the design dependencies stopped before Go could
 	// select them. Present when the owner can retry the check.
 	DependencyCheckFailure *string
@@ -30940,6 +30961,9 @@ type jsonWorkspaceAdoptionTransport struct {
 	Repository *jsonRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *jsonBaselineCheckTransport `json:"baseline,omitempty"`
+	// Failed baseline that the owner reran. Its operation ID still opens its
+	// original logs and test source.
+	PreviousBaseline *jsonBaselineCheckTransport `json:"previous_baseline,omitempty"`
 	// Why committing or resolving the design dependencies stopped before Go could
 	// select them. Present when the owner can retry the check.
 	DependencyCheckFailure *string `json:"dependency_check_failure,omitempty"`
@@ -30973,6 +30997,11 @@ func validatejsonWorkspaceAdoptionTransport(value *jsonWorkspaceAdoptionTranspor
 	}
 	if value.Baseline != nil {
 		if err2 := validatejsonBaselineCheckTransport(value.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.PreviousBaseline != nil {
+		if err2 := validatejsonBaselineCheckTransport(value.PreviousBaseline); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -32637,6 +32666,11 @@ func validateWorkspaceAdoptionOriginal(value *WorkspaceAdoption) (err error) {
 	}
 	if value.Baseline != nil {
 		if err2 := validateBaselineCheckOriginal(value.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.PreviousBaseline != nil {
+		if err2 := validateBaselineCheckOriginal(value.PreviousBaseline); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -100182,7 +100216,7 @@ func EncodeTestRepair(in *TestRepair) ([]byte, error) {
 			actual, _ := in.Reason.AsFailedBaseline()
 			var obj *jsonBaselineCheckTransport
 			if actual != nil {
-				obj = encodeBaselineCheckToBaselineCheckTransport2(actual)
+				obj = encodeBaselineCheckToBaselineCheckTransport3(actual)
 			}
 			u := reasonValue
 			u.SetFailedBaseline((*jsonBaselineCheckTransport)(obj))
@@ -100270,7 +100304,7 @@ func ValidateTestRepairValue(in *TestRepair) error {
 			actual, _ := in.Reason.AsFailedBaseline()
 			var obj *jsonBaselineCheckTransport
 			if actual != nil {
-				obj = encodeBaselineCheckToBaselineCheckTransport2(actual)
+				obj = encodeBaselineCheckToBaselineCheckTransport3(actual)
 			}
 			u := reasonValue
 			u.SetFailedBaseline((*jsonBaselineCheckTransport)(obj))
@@ -100396,7 +100430,7 @@ func EncodeTestRepairAssignment(in *TestRepairAssignment) ([]byte, error) {
 			actual, _ := in.Reason.AsFailedBaseline()
 			var obj *jsonBaselineCheckTransport
 			if actual != nil {
-				obj = encodeBaselineCheckToBaselineCheckTransport2(actual)
+				obj = encodeBaselineCheckToBaselineCheckTransport3(actual)
 			}
 			u := reasonValue
 			u.SetFailedBaseline((*jsonBaselineCheckTransport)(obj))
@@ -100452,7 +100486,7 @@ func ValidateTestRepairAssignmentValue(in *TestRepairAssignment) error {
 			actual, _ := in.Reason.AsFailedBaseline()
 			var obj *jsonBaselineCheckTransport
 			if actual != nil {
-				obj = encodeBaselineCheckToBaselineCheckTransport2(actual)
+				obj = encodeBaselineCheckToBaselineCheckTransport3(actual)
 			}
 			u := reasonValue
 			u.SetFailedBaseline((*jsonBaselineCheckTransport)(obj))
@@ -108930,6 +108964,9 @@ func EncodeWorkspaceAdoption(in *WorkspaceAdoption) ([]byte, error) {
 		if in.Baseline != nil {
 			body.Baseline = encodeBaselineCheckToBaselineCheckTransport(in.Baseline)
 		}
+		if in.PreviousBaseline != nil {
+			body.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport2(in.PreviousBaseline)
+		}
 		if in.ImportCheckFailure != nil {
 			body.ImportCheckFailure = encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(in.ImportCheckFailure)
 		}
@@ -108972,6 +109009,9 @@ func ValidateWorkspaceAdoptionValue(in *WorkspaceAdoption) error {
 		body.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(in.Repository)
 		if in.Baseline != nil {
 			body.Baseline = encodeBaselineCheckToBaselineCheckTransport(in.Baseline)
+		}
+		if in.PreviousBaseline != nil {
+			body.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport2(in.PreviousBaseline)
 		}
 		if in.ImportCheckFailure != nil {
 			body.ImportCheckFailure = encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(in.ImportCheckFailure)
@@ -109018,6 +109058,9 @@ func DecodeWorkspaceAdoption(data []byte) (out *WorkspaceAdoption, err error) {
 		out.Repository = decodeRepositoryInspectionTransportToRepositoryInspection(body.Repository)
 		if body.Baseline != nil {
 			out.Baseline = decodeBaselineCheckTransportToBaselineCheck(body.Baseline)
+		}
+		if body.PreviousBaseline != nil {
+			out.PreviousBaseline = decodeBaselineCheckTransportToBaselineCheck(body.PreviousBaseline)
 		}
 		if body.ImportCheckFailure != nil {
 			out.ImportCheckFailure = decodeServiceImportCheckFailureTransportToServiceImportCheckFailure(body.ImportCheckFailure)
@@ -117494,6 +117537,9 @@ func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *jsonWorkspaceAdoptio
 	if v.Baseline != nil {
 		res.Baseline = decodeBaselineCheckTransportToBaselineCheck(v.Baseline)
 	}
+	if v.PreviousBaseline != nil {
+		res.PreviousBaseline = decodeBaselineCheckTransportToBaselineCheck(v.PreviousBaseline)
+	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = decodeServiceImportCheckFailureTransportToServiceImportCheckFailure(v.ImportCheckFailure)
 	}
@@ -118050,6 +118096,19 @@ func encodeBaselineCheckToBaselineCheckTransport(v *BaselineCheck) *jsonBaseline
 }
 
 func encodeBaselineCheckToBaselineCheckTransport2(v *BaselineCheck) *jsonBaselineCheckTransport {
+	res := &jsonBaselineCheckTransport{
+		OpID:       &v.OpID,
+		ModulePath: &v.ModulePath,
+		State:      &v.State,
+		Message:    v.Message,
+	}
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeBaselineCheckToBaselineCheckTransport3(v *BaselineCheck) *jsonBaselineCheckTransport {
 	res := &jsonBaselineCheckTransport{
 		OpID:       &v.OpID,
 		ModulePath: &v.ModulePath,
@@ -125704,7 +125763,7 @@ func encodeTestRepairToTestRepairTransport(v *TestRepair) *jsonTestRepairTranspo
 		actual, _ := v.Reason.AsFailedBaseline()
 		var obj *jsonBaselineCheckTransport
 		if actual != nil {
-			obj = encodeBaselineCheckToBaselineCheckTransport2(actual)
+			obj = encodeBaselineCheckToBaselineCheckTransport3(actual)
 		}
 		u := reasonValue
 		u.SetFailedBaseline((*jsonBaselineCheckTransport)(obj))
@@ -126988,6 +127047,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBaselineCheckTransport(v.Baseline)
 	}
+	if v.PreviousBaseline != nil {
+		res.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport2(v.PreviousBaseline)
+	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(v.ImportCheckFailure)
 	}
@@ -127008,6 +127070,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport2(v *WorkspaceAdoption) 
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBaselineCheckTransport(v.Baseline)
 	}
+	if v.PreviousBaseline != nil {
+		res.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport2(v.PreviousBaseline)
+	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(v.ImportCheckFailure)
 	}
@@ -127027,6 +127092,9 @@ func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport3(v *WorkspaceAdoption) 
 	res.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBaselineCheckTransport(v.Baseline)
+	}
+	if v.PreviousBaseline != nil {
+		res.PreviousBaseline = encodeBaselineCheckToBaselineCheckTransport2(v.PreviousBaseline)
 	}
 	if v.ImportCheckFailure != nil {
 		res.ImportCheckFailure = encodeServiceImportCheckFailureToServiceImportCheckFailureTransport(v.ImportCheckFailure)
@@ -128665,6 +128733,13 @@ func validateArchitectBriefJSONValue2(path string, value any, description string
 			); err != nil {
 				return err
 			}
+		case "previous_baseline":
+			if err := validateArchitectBriefJSONValue13(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Failed baseline that the owner reran. Its operation ID still opens its original logs and test source.",
+			); err != nil {
+				return err
+			}
 		case "repository":
 			if err := validateArchitectBriefJSONValue35(
 				generatedJSONChildPath(path, key, false),
@@ -128685,6 +128760,7 @@ func validateArchitectBriefJSONValue2(path string, value any, description string
 				"dependency_check_failure",
 				"import_check_failure",
 				"next_action",
+				"previous_baseline",
 				"repository",
 				"service_imports",
 			})
@@ -166215,6 +166291,9 @@ func checkArchitectBriefWorkspaceAdoptionValue(in *WorkspaceAdoption, active map
 		}
 		if suffix, err := checkArchitectBriefBaselineCheckValue(in.Baseline, active); err != nil {
 			return generatedJSONChildPath("", "baseline", false) + suffix, err
+		}
+		if suffix, err := checkArchitectBriefBaselineCheckValue(in.PreviousBaseline, active); err != nil {
+			return generatedJSONChildPath("", "previous_baseline", false) + suffix, err
 		}
 		if in.DependencyCheckFailure != nil {
 			if !utf8.ValidString(string(*in.DependencyCheckFailure)) {

@@ -11734,6 +11734,11 @@ func ValidateWorkspaceAdoptionTransport(body *WorkspaceAdoptionTransport) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.PreviousBaseline != nil {
+		if err2 := ValidateBaselineCheckTransport(body.PreviousBaseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.DependencyCheckFailure != nil {
 		if utf8.RuneCountInString(*body.DependencyCheckFailure) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.dependency_check_failure", *body.DependencyCheckFailure, utf8.RuneCountInString(*body.DependencyCheckFailure), 1, true))

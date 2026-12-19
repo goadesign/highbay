@@ -406,6 +406,13 @@ type RunBaselineCheckRequestBody struct {
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 }
 
+// RerunBaselineCheckRequestBody is the type of the "highbay" service
+// "rerun_baseline_check" endpoint HTTP request body.
+type RerunBaselineCheckRequestBody struct {
+	// Operation ID of the current failed baseline displayed in Discover.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+}
+
 // SubmitBriefRequestBody is the type of the "highbay" service "submit_brief"
 // endpoint HTTP request body.
 type SubmitBriefRequestBody struct {
@@ -438,6 +445,9 @@ type StartRepositoryBriefRequestBody struct {
 	// Executable, model, and effort for the Skeptic's next launch. Omit to keep
 	// the project's current choice.
 	SkepticChoice *RoleAgentModelRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
+	// Passing baseline shown in the service import review. Required for a choice
+	// after rerunning a failed baseline.
+	ImportCheckOpID *string `form:"import_check_op_id,omitempty" json:"import_check_op_id,omitempty" xml:"import_check_op_id,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -452,6 +462,9 @@ type StartRepositoryBriefRequestBody struct {
 // StartSavedRepositoryBriefRequestBody is the type of the "highbay" service
 // "start_saved_repository_brief" endpoint HTTP request body.
 type StartSavedRepositoryBriefRequestBody struct {
+	// Passing baseline shown in the service import review. Required for a choice
+	// after rerunning a failed baseline.
+	ImportCheckOpID *string `form:"import_check_op_id,omitempty" json:"import_check_op_id,omitempty" xml:"import_check_op_id,omitempty"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -1997,6 +2010,21 @@ type ApproveAndMergeResponseBody struct {
 // RunBaselineCheckResponseBody is the type of the "highbay" service
 // "run_baseline_check" endpoint HTTP response body.
 type RunBaselineCheckResponseBody struct {
+	// Server-issued operation ID. Use it to open the check's recorded output.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// Exact commit of the files used by the test runner.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// Import path of the selected Go module at that commit.
+	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
+	// Progress or outcome of the selected module's check.
+	State string `form:"state" json:"state" xml:"state"`
+	// Result or recovery instructions after the operation ends.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// RerunBaselineCheckResponseBody is the type of the "highbay" service
+// "rerun_baseline_check" endpoint HTTP response body.
+type RerunBaselineCheckResponseBody struct {
 	// Server-issued operation ID. Use it to open the check's recorded output.
 	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
 	// Exact commit of the files used by the test runner.
@@ -7580,6 +7608,99 @@ type RunBaselineCheckUnavailableResponseBody struct {
 // RunBaselineCheckForbiddenResponseBody is the type of the "highbay" service
 // "run_baseline_check" endpoint HTTP response body for the "forbidden" error.
 type RunBaselineCheckForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RerunBaselineCheckConflictResponseBody is the type of the "highbay" service
+// "rerun_baseline_check" endpoint HTTP response body for the "conflict" error.
+type RerunBaselineCheckConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RerunBaselineCheckUnprocessableResponseBody is the type of the "highbay"
+// service "rerun_baseline_check" endpoint HTTP response body for the
+// "unprocessable" error.
+type RerunBaselineCheckUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RerunBaselineCheckNotImplementedResponseBody is the type of the "highbay"
+// service "rerun_baseline_check" endpoint HTTP response body for the
+// "not_implemented" error.
+type RerunBaselineCheckNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RerunBaselineCheckUnavailableResponseBody is the type of the "highbay"
+// service "rerun_baseline_check" endpoint HTTP response body for the
+// "unavailable" error.
+type RerunBaselineCheckUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RerunBaselineCheckForbiddenResponseBody is the type of the "highbay" service
+// "rerun_baseline_check" endpoint HTTP response body for the "forbidden" error.
+type RerunBaselineCheckForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -15653,6 +15774,9 @@ type WorkspaceAdoptionResponseBody struct {
 	Repository *RepositoryInspectionResponseBody `form:"repository" json:"repository" xml:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
+	// Failed baseline that the owner reran. Its operation ID still opens its
+	// original logs and test source.
+	PreviousBaseline *BaselineCheckResponseBody `form:"previous_baseline,omitempty" json:"previous_baseline,omitempty" xml:"previous_baseline,omitempty"`
 	// Why committing or resolving the design dependencies stopped before Go could
 	// select them. Present when the owner can retry the check.
 	DependencyCheckFailure *string `form:"dependency_check_failure,omitempty" json:"dependency_check_failure,omitempty" xml:"dependency_check_failure,omitempty"`
@@ -36809,6 +36933,19 @@ func NewRunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RunBaselineChe
 	return body
 }
 
+// NewRerunBaselineCheckResponseBody builds the HTTP response body from the
+// result of the "rerun_baseline_check" endpoint of the "highbay" service.
+func NewRerunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RerunBaselineCheckResponseBody {
+	body := &RerunBaselineCheckResponseBody{
+		OpID:       res.OpID,
+		Commit:     string(res.Commit),
+		ModulePath: res.ModulePath,
+		State:      res.State,
+		Message:    res.Message,
+	}
+	return body
+}
+
 // NewGetBaselineTestFailuresResponseBody builds the HTTP response body from
 // the result of the "get_baseline_test_failures" endpoint of the "highbay"
 // service.
@@ -44178,6 +44315,80 @@ func NewRunBaselineCheckForbiddenResponseBody(res *goa.ServiceError) *RunBaselin
 	return body
 }
 
+// NewRerunBaselineCheckConflictResponseBody builds the HTTP response body from
+// the result of the "rerun_baseline_check" endpoint of the "highbay" service.
+func NewRerunBaselineCheckConflictResponseBody(res *goa.ServiceError) *RerunBaselineCheckConflictResponseBody {
+	body := &RerunBaselineCheckConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRerunBaselineCheckUnprocessableResponseBody builds the HTTP response body
+// from the result of the "rerun_baseline_check" endpoint of the "highbay"
+// service.
+func NewRerunBaselineCheckUnprocessableResponseBody(res *goa.ServiceError) *RerunBaselineCheckUnprocessableResponseBody {
+	body := &RerunBaselineCheckUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRerunBaselineCheckNotImplementedResponseBody builds the HTTP response
+// body from the result of the "rerun_baseline_check" endpoint of the "highbay"
+// service.
+func NewRerunBaselineCheckNotImplementedResponseBody(res *goa.ServiceError) *RerunBaselineCheckNotImplementedResponseBody {
+	body := &RerunBaselineCheckNotImplementedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRerunBaselineCheckUnavailableResponseBody builds the HTTP response body
+// from the result of the "rerun_baseline_check" endpoint of the "highbay"
+// service.
+func NewRerunBaselineCheckUnavailableResponseBody(res *goa.ServiceError) *RerunBaselineCheckUnavailableResponseBody {
+	body := &RerunBaselineCheckUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRerunBaselineCheckForbiddenResponseBody builds the HTTP response body
+// from the result of the "rerun_baseline_check" endpoint of the "highbay"
+// service.
+func NewRerunBaselineCheckForbiddenResponseBody(res *goa.ServiceError) *RerunBaselineCheckForbiddenResponseBody {
+	body := &RerunBaselineCheckForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetBaselineTestFailuresForbiddenResponseBody builds the HTTP response
 // body from the result of the "get_baseline_test_failures" endpoint of the
 // "highbay" service.
@@ -49270,6 +49481,16 @@ func NewRunBaselineCheckPayload(body *RunBaselineCheckRequestBody) *highbay.RunB
 	return v
 }
 
+// NewRerunBaselineCheckPayload builds a highbay service rerun_baseline_check
+// endpoint payload.
+func NewRerunBaselineCheckPayload(body *RerunBaselineCheckRequestBody) *highbay.RerunBaselineCheckPayload {
+	v := &highbay.RerunBaselineCheckPayload{
+		OpID: *body.OpID,
+	}
+
+	return v
+}
+
 // NewGetBaselineTestFailuresPayload builds a highbay service
 // get_baseline_test_failures endpoint payload.
 func NewGetBaselineTestFailuresPayload(opID string, cursor *string) *highbay.GetBaselineTestFailuresPayload {
@@ -49370,9 +49591,10 @@ func NewSubmitBriefPayload(body *SubmitBriefRequestBody) *highbay.SubmitBriefPay
 // start_repository_brief endpoint payload.
 func NewStartRepositoryBriefPayload(body *StartRepositoryBriefRequestBody) *highbay.StartRepositoryBriefPayload {
 	v := &highbay.StartRepositoryBriefPayload{
-		SubmissionKey: *body.SubmissionKey,
-		Brief:         *body.Brief,
-		Commit:        highbay.RepositoryCommit(*body.Commit),
+		SubmissionKey:   *body.SubmissionKey,
+		Brief:           *body.Brief,
+		ImportCheckOpID: body.ImportCheckOpID,
+		Commit:          highbay.RepositoryCommit(*body.Commit),
 	}
 	if body.Strategy != nil {
 		strategy := highbay.RepositoryStrategy(*body.Strategy)
@@ -49422,7 +49644,8 @@ func NewStartRepositoryBriefPayload(body *StartRepositoryBriefRequestBody) *high
 // start_saved_repository_brief endpoint payload.
 func NewStartSavedRepositoryBriefPayload(body *StartSavedRepositoryBriefRequestBody, changeID string) *highbay.StartSavedRepositoryBriefPayload {
 	v := &highbay.StartSavedRepositoryBriefPayload{
-		Commit: highbay.RepositoryCommit(*body.Commit),
+		ImportCheckOpID: body.ImportCheckOpID,
+		Commit:          highbay.RepositoryCommit(*body.Commit),
 	}
 	if body.Strategy != nil {
 		strategy := highbay.RepositoryStrategy(*body.Strategy)
@@ -50890,6 +51113,18 @@ func ValidateRunBaselineCheckRequestBody(body *RunBaselineCheckRequestBody) (err
 	return
 }
 
+// ValidateRerunBaselineCheckRequestBody runs the validations defined on
+// RerunBaselineCheckRequestBody
+func ValidateRerunBaselineCheckRequestBody(body *RerunBaselineCheckRequestBody) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
+	}
+	return
+}
+
 // ValidateSubmitBriefRequestBody runs the validations defined on
 // SubmitBriefRequestBody
 func ValidateSubmitBriefRequestBody(body *SubmitBriefRequestBody) (err error) {
@@ -50972,6 +51207,9 @@ func ValidateStartRepositoryBriefRequestBody(body *StartRepositoryBriefRequestBo
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.ImportCheckOpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.import_check_op_id", *body.ImportCheckOpID, "^[0-9a-f]{32}$"))
+	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
@@ -51005,6 +51243,9 @@ func ValidateStartRepositoryBriefRequestBody(body *StartRepositoryBriefRequestBo
 func ValidateStartSavedRepositoryBriefRequestBody(body *StartSavedRepositoryBriefRequestBody) (err error) {
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ImportCheckOpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.import_check_op_id", *body.ImportCheckOpID, "^[0-9a-f]{32}$"))
 	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))

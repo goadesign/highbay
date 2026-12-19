@@ -994,6 +994,10 @@ export interface RequiredTest {
   touching_agreements: BuildAgreement[];
 }
 
+export interface RerunBaselineCheckRequestBody {
+  op_id: string;
+}
+
 export interface ResolveDesignUpdateRequestBody {
   resolution: "use_user_edit" | "keep_architect_version";
 }
@@ -1212,6 +1216,7 @@ export interface StartRepositoryBriefRequestBody {
   attachments: TeamMessageAttachment[];
   brief: string;
   commit: string;
+  import_check_op_id?: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   skeptic_choice?: RoleAgentModel;
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
@@ -1220,6 +1225,7 @@ export interface StartRepositoryBriefRequestBody {
 
 export interface StartSavedRepositoryBriefRequestBody {
   commit: string;
+  import_check_op_id?: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   strategy?: "adopt_with_request" | "migrate_first" | "leave_as_is";
 }
@@ -2137,6 +2143,7 @@ export interface WorkspaceAdoption {
   dependency_check_failure?: string;
   import_check_failure?: ServiceImportCheckFailure;
   next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "check_design_dependencies" | "checking_design_dependencies" | "retry_design_dependencies" | "prepare_service_imports" | "checking_service_imports" | "retry_service_imports" | "review_service_imports" | "send_request";
+  previous_baseline?: BaselineCheck;
   repository: RepositoryInspection;
   service_imports?: ServiceImportReview;
 }
@@ -2265,6 +2272,8 @@ export type ApplyUpdateRequest = ApplyUpdateRequestBody;
 export type GetWorkspaceRequest = Record<string, never>;
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
+
+export type RerunBaselineCheckRequest = RerunBaselineCheckRequestBody;
 
 export interface GetBaselineTestFailuresRequest {
   "op_id": string;
@@ -2557,6 +2566,7 @@ export interface Operations {
   apply_update: { request: ApplyUpdateRequest; result: ApplyUpdateResult; failure: ServerError };
   get_workspace: { request: GetWorkspaceRequest; result: WorkspaceOverview; failure: ServerError };
   run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
+  rerun_baseline_check: { request: RerunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
   get_baseline_test_failures: { request: GetBaselineTestFailuresRequest; result: BaselineTestFailurePage; failure: ServerError };
   get_baseline_test_source: { request: GetBaselineTestSourceRequest; result: BaselineTestSource; failure: ServerError };
   list_repository_finding_files: { request: ListRepositoryFindingFilesRequest; result: RepositoryFindingFilePage; failure: ServerError };
@@ -2709,6 +2719,10 @@ function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
   return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
+}
+
+function encodeRerunBaselineCheck(request: RerunBaselineCheckRequest): EncodedRequest {
+  return { path: "/workspace/adoption/baseline/rerun", body: JSON.stringify(request) };
 }
 
 function encodeGetBaselineTestFailures(request: GetBaselineTestFailuresRequest): EncodedRequest {
@@ -3197,6 +3211,10 @@ function decodeRunBaselineCheckFailure(_status: number, value: unknown): value i
   return isServerError(value);
 }
 
+function decodeRerunBaselineCheckFailure(_status: number, value: unknown): value is Operations["rerun_baseline_check"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeGetBaselineTestFailuresFailure(_status: number, value: unknown): value is Operations["get_baseline_test_failures"]["failure"] {
   return isServerError(value);
 }
@@ -3545,6 +3563,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode: isApplyUpdateResult, decodeFailure: decodeApplyUpdateFailure },
   get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
   run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
+  rerun_baseline_check: { method: "POST", success: 202, encode: encodeRerunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRerunBaselineCheckFailure },
   get_baseline_test_failures: { method: "GET", success: 200, encode: encodeGetBaselineTestFailures, decode: isBaselineTestFailurePage, decodeFailure: decodeGetBaselineTestFailuresFailure },
   get_baseline_test_source: { method: "GET", success: 200, encode: encodeGetBaselineTestSource, decode: isBaselineTestSource, decodeFailure: decodeGetBaselineTestSourceFailure },
   list_repository_finding_files: { method: "GET", success: 200, encode: encodeListRepositoryFindingFiles, decode: isRepositoryFindingFilePage, decodeFailure: decodeListRepositoryFindingFilesFailure },
@@ -9594,6 +9613,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RerunBaselineCheckRequestBody": {
+    "type": "object",
+    "required": [
+      "op_id"
+    ],
+    "properties": {
+      "op_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ResolveDesignUpdateRequestBody": {
     "type": "object",
     "required": [
@@ -10791,6 +10822,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "commit": {
         "type": "string"
       },
+      "import_check_op_id": {
+        "type": "string"
+      },
       "service": {
         "type": "object",
         "anyOf": [
@@ -10859,6 +10893,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "commit": {
+        "type": "string"
+      },
+      "import_check_op_id": {
         "type": "string"
       },
       "service": {
@@ -16245,6 +16282,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "review_service_imports",
           "send_request"
         ]
+      },
+      "previous_baseline": {
+        "$ref": "#/$defs/BaselineCheck"
       },
       "repository": {
         "$ref": "#/$defs/RepositoryInspection"

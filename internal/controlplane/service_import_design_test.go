@@ -150,7 +150,7 @@ func init() {
 	stored.Delivery.State = "retry"
 	require.NoError(t, cp.cards.replaceBriefManifest(stored))
 	delivery := queuedRepositoryDelivery(request.Commit, request.Service)
-	_, changed, err := cp.setSavedRepositoryScope(user, request.ChangeID, delivery)
+	_, changed, err := cp.setSavedRepositoryScope(user, request.ChangeID, delivery, nil)
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.NoError(t, cp.Close())

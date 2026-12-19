@@ -47,6 +47,9 @@ type (
 	savedAdoption struct {
 		Baseline       *genhighbay.BaselineCheck `json:"baseline,omitempty"`
 		BaselineTarget adoptionTarget            `json:"baseline_target"`
+		// PreviousBaseline identifies the failure replaced by an explicit
+		// rerun. Its original operation still owns the logs and test source.
+		PreviousBaseline *genhighbay.BaselineCheck `json:"previous_baseline,omitempty"`
 		// Dependencies records the outcome of selecting the committed design dependencies.
 		Dependencies *adoptionDependencies `json:"dependencies,omitempty"`
 		// ImportScan distinguishes an older pass from an inspected module,
@@ -465,6 +468,9 @@ func (c *ControlPlane) workspaceAdoption(
 	}
 	state := &genhighbay.WorkspaceAdoption{
 		Repository: repo, Baseline: baseline, NextAction: genhighbay.WorkspaceNextAction(readiness),
+	}
+	if saved.PreviousBaseline != nil && c.sameAdoptionWorkspace(saved.BaselineTarget, target) {
+		state.PreviousBaseline = saved.PreviousBaseline
 	}
 	if readiness == "send_request" && saved.ServiceImports != nil {
 		state.ServiceImports = saved.ServiceImports

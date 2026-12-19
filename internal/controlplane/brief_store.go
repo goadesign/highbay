@@ -58,7 +58,7 @@ type (
 		// DesignTarget identifies the module the owner authorized for checks and
 		// design. A commit can contain several modules. Older requests may omit it.
 		DesignTarget *adoptionTarget `json:"design_target,omitempty"`
-		// ImportCheck identifies the reviewed evidence the owner explicitly left in place.
+		// ImportCheck identifies the evidence the owner chose to keep or migrate.
 		ImportCheck string `json:"import_check,omitempty"`
 		// KeptServiceImports preserves the count shown when the owner accepted that check.
 		KeptServiceImports *int `json:"kept_service_imports,omitempty"`
@@ -156,7 +156,9 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 			return briefRecord{}, false, fmt.Errorf("decode brief notification: %w", err)
 		}
 		kept := delivery.Strategy != nil && *delivery.Strategy == "leave_as_is"
-		if kept != (delivery.KeptServiceImports != nil) || kept != (delivery.ImportCheck != "") {
+		migrate := delivery.Strategy != nil && *delivery.Strategy == "migrate_first"
+		if kept != (delivery.KeptServiceImports != nil) || (kept && delivery.ImportCheck == "") ||
+			(delivery.ImportCheck != "" && (!opIDPattern.MatchString(delivery.ImportCheck) || (!kept && !migrate))) {
 			return briefRecord{}, false, errors.New("saved service import decision does not match the repository strategy")
 		}
 		if err := validateSavedRepositoryMigration(brief); err != nil {
