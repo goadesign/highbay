@@ -259,11 +259,17 @@ func proposalPackageSource(name string, candidates map[string]bool, workerImplem
 }
 
 // proposalPackageDirectories finds possible importers in the committed tree.
-// The Go tool decides which files and imports participate in those packages.
+// The search is restricted at the source to eligible Go sources (non-test
+// files outside the generated gen tree) so unrelated blobs (records,
+// binaries, documents) are never opened. The Go tool decides which files
+// and imports participate in those packages.
 func proposalPackageDirectories(
 	ctx context.Context, repo, prefix, commit string, eval *designeval.SystemEvaluation,
 ) (map[string]bool, error) {
-	args := []string{"grep", "-a", "-E", "-l", "-z"}
+	// gitread passes --literal-pathspecs for every query. This call site is
+	// the one exception: fixed glob pathspecs below select eligible sources,
+	// so re-enable pathspec interpretation immediately before grep only.
+	args := []string{"--no-literal-pathspecs", "grep", "-a", "-E", "-l", "-z"}
 	for _, key := range slices.Sorted(maps.Keys(eval.ServicePackages)) {
 		args = append(args, "-e", regexp.QuoteMeta(eval.ServicePackages[key]))
 		for _, agent := range eval.WorkerAgentPackages[key] {
@@ -272,10 +278,19 @@ func proposalPackageDirectories(
 	}
 	// A Go import string may spell a package path using numeric escapes.
 	args = append(args, "-e", `\\([xuU]|[0-7])`, commit, "--")
+	// The module directory is escaped so the globs match it literally even
+	// when it contains glob characters; a submodule path matches no files.
+	base := ""
 	moduleDir := path.Clean(prefix)
 	if moduleDir != "." {
-		args = append(args, moduleDir)
+		base = strings.NewReplacer("\\", `[\\]`, "*", "[*]", "?", "[?]", "[", "[[]").
+			Replace(moduleDir) + "/"
 	}
+	args = append(args,
+		":(glob)"+base+"**/*.go",
+		":(exclude,glob)"+base+"**/*_test.go",
+		":(exclude,glob)"+base+"gen/**/*.go",
+	)
 	data, err := gitread.Command(ctx, repo, args...).Output()
 	dirs := make(map[string]bool)
 	if err != nil {
@@ -297,10 +312,7 @@ func proposalPackageDirectories(
 				return nil, errors.New("git grep returned a path outside the project module")
 			}
 		}
-		if strings.HasSuffix(rel, ".go") && !strings.HasSuffix(rel, "_test.go") &&
-			!strings.HasPrefix(rel, "gen/") {
-			dirs[path.Dir(rel)] = true
-		}
+		dirs[path.Dir(rel)] = true
 	}
 	return dirs, nil
 }
