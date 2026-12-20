@@ -4264,6 +4264,322 @@ func (u *DecisionStanding) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// DesignEvidenceDetail holds exactly one of its branch values.
+type DesignEvidenceDetail struct {
+	kind    DesignEvidenceDetailKind
+	catalog *DesignEvidencePage
+	item    *DesignEvidenceContent
+}
+
+// DesignEvidenceDetailKind records which DesignEvidenceDetail branch is selected.
+type DesignEvidenceDetailKind string
+
+const (
+	// DesignEvidenceDetailKindCatalog identifies the catalog branch.
+	DesignEvidenceDetailKindCatalog DesignEvidenceDetailKind = "catalog"
+	// DesignEvidenceDetailKindItem identifies the item branch.
+	DesignEvidenceDetailKindItem DesignEvidenceDetailKind = "item"
+)
+
+// Kind returns the selected branch.
+func (u DesignEvidenceDetail) Kind() DesignEvidenceDetailKind {
+	return u.kind
+}
+
+// NewDesignEvidenceDetailCatalog constructs DesignEvidenceDetail with the catalog branch set.
+func NewDesignEvidenceDetailCatalog(v *DesignEvidencePage) DesignEvidenceDetail {
+	return DesignEvidenceDetail{
+		kind:    DesignEvidenceDetailKindCatalog,
+		catalog: v,
+	}
+}
+
+// AsCatalog returns the value when the catalog branch is selected.
+func (u DesignEvidenceDetail) AsCatalog() (_ *DesignEvidencePage, ok bool) {
+	if u.kind != DesignEvidenceDetailKindCatalog {
+		return
+	}
+	return u.catalog, true
+}
+
+// SetCatalog selects the catalog branch and stores v.
+func (u *DesignEvidenceDetail) SetCatalog(v *DesignEvidencePage) {
+	*u = DesignEvidenceDetail{
+		kind:    DesignEvidenceDetailKindCatalog,
+		catalog: v,
+	}
+}
+
+// NewDesignEvidenceDetailItem constructs DesignEvidenceDetail with the item branch set.
+func NewDesignEvidenceDetailItem(v *DesignEvidenceContent) DesignEvidenceDetail {
+	return DesignEvidenceDetail{
+		kind: DesignEvidenceDetailKindItem,
+		item: v,
+	}
+}
+
+// AsItem returns the value when the item branch is selected.
+func (u DesignEvidenceDetail) AsItem() (_ *DesignEvidenceContent, ok bool) {
+	if u.kind != DesignEvidenceDetailKindItem {
+		return
+	}
+	return u.item, true
+}
+
+// SetItem selects the item branch and stores v.
+func (u *DesignEvidenceDetail) SetItem(v *DesignEvidenceContent) {
+	*u = DesignEvidenceDetail{
+		kind: DesignEvidenceDetailKindItem,
+		item: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignEvidenceDetail) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignEvidenceDetail) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(DesignEvidenceDetailKindCatalog),
+			string(DesignEvidenceDetailKindItem),
+		})
+	case DesignEvidenceDetailKindCatalog:
+		if u.catalog == nil {
+			return nil, goa.MissingFieldError("value", "DesignEvidenceDetail")
+		}
+		return u.catalog, nil
+	case DesignEvidenceDetailKindItem:
+		if u.item == nil {
+			return nil, goa.MissingFieldError("value", "DesignEvidenceDetail")
+		}
+		return u.item, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(DesignEvidenceDetailKindCatalog),
+			string(DesignEvidenceDetailKindItem),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u DesignEvidenceDetail) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *DesignEvidenceDetail) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "DesignEvidenceDetail")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(DesignEvidenceDetailKindCatalog):
+		var v *DesignEvidencePage
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCatalog(v)
+	case string(DesignEvidenceDetailKindItem):
+		var v *DesignEvidenceContent
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetItem(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "DesignEvidenceDetail")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(DesignEvidenceDetailKindCatalog),
+			string(DesignEvidenceDetailKindItem),
+		})
+	}
+	return nil
+}
+
+// DesignEvidenceSelection holds exactly one of its branch values.
+type DesignEvidenceSelection struct {
+	kind    DesignEvidenceSelectionKind
+	catalog *DesignEvidenceCatalog
+	item    *DesignEvidenceItem
+}
+
+// DesignEvidenceSelectionKind records which DesignEvidenceSelection branch is selected.
+type DesignEvidenceSelectionKind string
+
+const (
+	// DesignEvidenceSelectionKindCatalog identifies the catalog branch.
+	DesignEvidenceSelectionKindCatalog DesignEvidenceSelectionKind = "catalog"
+	// DesignEvidenceSelectionKindItem identifies the item branch.
+	DesignEvidenceSelectionKindItem DesignEvidenceSelectionKind = "item"
+)
+
+// Kind returns the selected branch.
+func (u DesignEvidenceSelection) Kind() DesignEvidenceSelectionKind {
+	return u.kind
+}
+
+// NewDesignEvidenceSelectionCatalog constructs DesignEvidenceSelection with the catalog branch set.
+func NewDesignEvidenceSelectionCatalog(v *DesignEvidenceCatalog) DesignEvidenceSelection {
+	return DesignEvidenceSelection{
+		kind:    DesignEvidenceSelectionKindCatalog,
+		catalog: v,
+	}
+}
+
+// AsCatalog returns the value when the catalog branch is selected.
+func (u DesignEvidenceSelection) AsCatalog() (_ *DesignEvidenceCatalog, ok bool) {
+	if u.kind != DesignEvidenceSelectionKindCatalog {
+		return
+	}
+	return u.catalog, true
+}
+
+// SetCatalog selects the catalog branch and stores v.
+func (u *DesignEvidenceSelection) SetCatalog(v *DesignEvidenceCatalog) {
+	*u = DesignEvidenceSelection{
+		kind:    DesignEvidenceSelectionKindCatalog,
+		catalog: v,
+	}
+}
+
+// NewDesignEvidenceSelectionItem constructs DesignEvidenceSelection with the item branch set.
+func NewDesignEvidenceSelectionItem(v *DesignEvidenceItem) DesignEvidenceSelection {
+	return DesignEvidenceSelection{
+		kind: DesignEvidenceSelectionKindItem,
+		item: v,
+	}
+}
+
+// AsItem returns the value when the item branch is selected.
+func (u DesignEvidenceSelection) AsItem() (_ *DesignEvidenceItem, ok bool) {
+	if u.kind != DesignEvidenceSelectionKindItem {
+		return
+	}
+	return u.item, true
+}
+
+// SetItem selects the item branch and stores v.
+func (u *DesignEvidenceSelection) SetItem(v *DesignEvidenceItem) {
+	*u = DesignEvidenceSelection{
+		kind: DesignEvidenceSelectionKindItem,
+		item: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignEvidenceSelection) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignEvidenceSelection) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(DesignEvidenceSelectionKindCatalog),
+			string(DesignEvidenceSelectionKindItem),
+		})
+	case DesignEvidenceSelectionKindCatalog:
+		if u.catalog == nil {
+			return nil, goa.MissingFieldError("value", "DesignEvidenceSelection")
+		}
+		return u.catalog, nil
+	case DesignEvidenceSelectionKindItem:
+		if u.item == nil {
+			return nil, goa.MissingFieldError("value", "DesignEvidenceSelection")
+		}
+		return u.item, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(DesignEvidenceSelectionKindCatalog),
+			string(DesignEvidenceSelectionKindItem),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u DesignEvidenceSelection) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *DesignEvidenceSelection) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "DesignEvidenceSelection")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(DesignEvidenceSelectionKindCatalog):
+		var v *DesignEvidenceCatalog
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCatalog(v)
+	case string(DesignEvidenceSelectionKindItem):
+		var v *DesignEvidenceItem
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetItem(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "DesignEvidenceSelection")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(DesignEvidenceSelectionKindCatalog),
+			string(DesignEvidenceSelectionKindItem),
+		})
+	}
+	return nil
+}
+
 // DesignTextSource holds exactly one of its branch values.
 type DesignTextSource struct {
 	kind     DesignTextSourceKind

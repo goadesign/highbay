@@ -766,7 +766,8 @@ Preview needs no server, Change Card, or model key. Interrupt and termination
 signals cancel the command. It removes its temporary folders before exiting
 and names any folder it could not remove. For a system's Areas, Decisions,
 and [design evaluation](#design-evaluation) diagnostics, call
-[`get_studio_snapshot`](#get_studio_snapshot).
+[`get_studio_snapshot`](#get_studio_snapshot) for the overview and
+[`read_design_detail`](#read_design_detail) for the exact entries.
 
 - `-dir <path>`: the module's root, holding `go.mod`, `go.sum` and `design/`
   (default `.`).
@@ -1187,6 +1188,7 @@ all act for that owner.
 | [`confirm_intent`](#confirm_intent) | ✓ | | | | | | MCP tool and HTTP |
 | [`decline_revision`](#decline_revision) | ✓ | | | | | | MCP tool and HTTP |
 | [`get_studio_snapshot`](#get_studio_snapshot) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
+| [`read_design_detail`](#read_design_detail) | ✓ | ✓ | ✓ | ✓ | | | MCP tool |
 | [`get_studio_source_index`](#get_studio_source_index) | ✓ | | | | | | HTTP |
 | [`get_repository_document`](#get_repository_document) | ✓ | | | | | | HTTP |
 | [`answer_decisions`](#answer_decisions) | ✓ | | | | | | HTTP |
@@ -2234,8 +2236,9 @@ revision:
 | `skeptic_status` | `pending` (a complete system design awaits review), `running` (the Skeptic started), `reviewed`, `same_model_family` (reviewed by the same agent family as the Architect), `waived_while_running` (the user agreed before the review finished), or `did_not_run` (the Skeptic could not start, the draft is incomplete, or no review applies). |
 | `skeptic_findings` | The review notes, as [`submit_design_review`](#submit_design_review) records them, carried forward across revisions. |
 
-The Architect and the Skeptic read a card's full design through
-[`get_studio_snapshot`](#get_studio_snapshot).
+The Architect and the Skeptic read a card's design overview through
+[`get_studio_snapshot`](#get_studio_snapshot), then its exact parts
+through [`read_design_detail`](#read_design_detail).
 
 The change's latest revision, the proposed revision when one waits and
 otherwise the card, also reports the answers the user has chosen on it and not
@@ -2458,9 +2461,9 @@ current target stay visible in the project workspace.
 checks that nothing blocks agreement, and refuses with `unprocessable` and
 the first blocker's message otherwise. The gate applies to every
 `confirm_intent` on such a revision, whatever the caller saw.
-[`get_studio_snapshot`](#get_studio_snapshot) reports the same verdict on a
-proposal as `agreement`: `state` (`ready`, `skeptic_running` or `blocked`)
-and the `blockers` in the order `confirm_intent` checks them.
+[`get_studio_snapshot`](#get_studio_snapshot) reports the same verdict state
+for a proposal in `agreement_state`. The state is `ready`,
+`skeptic_running`, or `blocked`.
 
 | Blocker `kind` | When | Message starts |
 | --- | --- | --- |
@@ -2528,11 +2531,13 @@ and the Skeptic decide about it. They apply to Change Cards whose saved
 
 #### `get_studio_snapshot`
 
-`GET /studio/snapshot` or MCP tool `get_studio_snapshot`. **Input:**
-`change_id?`, `request_revision?`. **Output:** `StudioSnapshot`.
-
-Reads one subject's evaluated design. The Architect, the Skeptic, and the
-Builders use it to see the same design.
+Pass optional `change_id` and `request_revision` to either
+`GET /studio/snapshot` or the MCP tool `get_studio_snapshot`.
+HTTP returns the full `StudioSnapshot` for the browser. MCP returns a
+`DesignOverview` that names the exact revision, its review status and
+Agreement verdict, and the first references to the evidence. The Architect,
+Skeptic, and Builders open the relevant evidence with
+[`read_design_detail`](#read_design_detail).
 If evaluation of the checked-out commit times out, the method returns
 `unavailable` (`503`) and the browser offers **Retry**.
 
@@ -2541,6 +2546,26 @@ If evaluation of the checked-out commit times out, the method returns
 | No `change_id` | `repository_head` is the design in the project's current commit (`head_commit`). Highbay evaluates it when the commit holds Go design files with `go.mod` and `go.sum`. `head_verified` is `true` when the latest verification run of one of the owner's changes passed at that commit or an approval names it. |
 | `change_id` | The latest revision: `proposal` while the card waits for agreement or a proposed revision waits beside it, `confirmed` otherwise. |
 | `change_id` and `request_revision` | The named revision. The card's current revision is `confirmed` once agreed and `proposal` before. A waiting draft is `proposal`. The `early_agreement_review.proposal_revision` returns the accepted design as `confirmed`, using the proposal ID the Skeptic needs to report. |
+
+##### MCP overview
+
+| Field | Meaning |
+| --- | --- |
+| Subject identity (`subject_kind`, `head_commit`, and the card's `change_id`/`request_revision`) | Which exact design this overview describes, as selected by the input table above. |
+| `refresh_state` | The evaluation's state: `none`, `running`, `succeeded`, `succeeded_with_diagnostics` or `failed`. For the Architect's current draft proposal, a running or failed `refresh_story` replaces the saved outcome. |
+| `stale` | `true` when the draft's latest evaluation failed and the overview shows the last design that evaluated. |
+| `skeptic_status` | The Skeptic's review status for this revision. It is `did_not_run` for `repository_head`. |
+| `agreement_state` | The [agreement gate](#agreement-gate)'s verdict for the current proposal. Values are `ready`, `skeptic_running`, or `blocked`. |
+| `compared_with` | The baseline for the change list. Values are `none`, `base_commit`, or `confirmed_revision`. |
+| `head_verified` | `true` when the latest verification run of one of the owner's changes passed at `head_commit` or an approval names it. |
+| `base_commit` | The commit the subject is compared with. |
+| `sections` | How many entries each design section holds, so the reader can choose what to open next with [`read_design_detail`](#read_design_detail). |
+| `evidence` | The first review references. Each Flow reference reports its declared `example_count` and whether Story test generation includes it (`included`), excludes it as `unfinished`, cannot generate the plan (`generation_blocked`), or produces no scenario for it (`not_generated`). Open `verification_plan` to see exact scenario and Example keys. |
+
+##### HTTP snapshot
+
+`GET /studio/snapshot` serves the browser's Agreement blockers, layout,
+source files, and step-through data.
 
 | Field | Meaning |
 | --- | --- |
@@ -2570,6 +2595,46 @@ If evaluation of the checked-out commit times out, the method returns
 | `forbidden` (`403`) | The card belongs to another owner. |
 | `conflict` (`409`) | `request_revision` does not identify a saved design for the change. |
 | `unprocessable` (`422`) | `request_revision` was supplied without `change_id`. |
+
+#### `read_design_detail`
+
+Pass `target` and `selection` to the MCP tool `read_design_detail`. The
+tool returns one page as `detail`. It reads a specific part of the design
+identified by [`get_studio_snapshot`](#get_studio_snapshot) or
+[`preview_architecture`](#preview_architecture).
+
+The target can be a saved revision
+`{"type":"revision","value":{"change_id":"...","request_revision":"..."}}`
+or the committed design `{"type":"head_commit","value":"<commit>"}`.
+Choose a catalog or item selection.
+
+- A **catalog** selection is `{"type":"catalog","value":{"kind":"...","scope":"...","cursor":"..."}}`
+  (`scope` and `cursor` optional). `scope` is the exact service, Flow, or
+  container key the entries belong to. Omit it to list that kind across
+  the design. The reply carries `detail` as
+  `{"type":"catalog","value":{...}}`, listing that kind's entries within
+  the scope, with `next_cursor` when more remain.
+- An **item** selection is `{"type":"item","value":{"kind":"...","reference":"...","cursor":"..."}}`
+  (`cursor` optional). The reply carries `detail` as
+  `{"type":"item","value":{...}}`, with `format`, `text`, and
+  `total_bytes`, plus `next_cursor` when more remains. Each page carries
+  up to 16 KiB before transport encoding. Concatenate the `text` pages to
+  read the JSON record. It contains the full `key`, the owning `scope`
+  when applicable, and the exact `value`. For a Markdown or Go file,
+  `key` is the file path and `value` is the authored text. A long key or
+  scope may be absent from the catalog row when the row has room for the reference only.
+
+Pass a returned `next_cursor` unchanged to read the next page. If
+repository HEAD moved, call [`get_studio_snapshot`](#get_studio_snapshot)
+again to open the new commit. If evidence changed within the same target,
+reopen that catalog and use its current references.
+
+| Refusal | When |
+| --- | --- |
+| `conflict` (`409`) | The exact target or the referenced content changed. Use [`get_studio_snapshot`](#get_studio_snapshot) for a new repository commit. Reopen the catalog for changed evidence in the same target. |
+| `not_found` (`404`) | No card has the target's `change_id`. |
+| `unprocessable` (`422`) | The reference, selection, or cursor is invalid. |
+| `unavailable` (`503`) | Evaluation of the committed design times out. |
 
 #### `get_studio_source_index`
 
@@ -2904,7 +2969,8 @@ Pass a succeeded `op_id` as `story_refresh_op_id` to
 `stories` is a summary. For a causal flow it lists only the trunk steps,
 each as `start` (the trigger), `outcome` (a step marked `AsOutcome()`) or
 `step`, and leaves out branch steps, Areas, examples and Decisions. The
-full causal design is in [`get_studio_snapshot`](#get_studio_snapshot).
+full causal design is read through [`get_studio_snapshot`](#get_studio_snapshot)'s
+overview and [`read_design_detail`](#read_design_detail).
 
 When a design file imports the Story language but the draft's `go.mod`
 does not require `github.com/goadesign/highbay/story`, the `diagnostic` of the
@@ -3001,7 +3067,7 @@ A *system* is one repository, one Go module, that holds its services under
 `services/<svc>/`. Its design has four parts, which Highbay evaluates
 together when the Architect refreshes the draft ([`refresh_story`](#refresh_story)),
 when a build starts or advances its base commit, and when
-[`get_studio_snapshot`](#get_studio_snapshot) reads the repository's design.
+[`get_studio_snapshot`](#get_studio_snapshot) returns the repository design's overview.
 A Change Card keeps the evaluation of the draft it was made from. The
 [Story language reference](../story/README.md) defines the Story and Pulse
 functions.
@@ -3562,23 +3628,26 @@ original capture.
 
 #### `preview_architecture`
 
-`POST /changes/preview`. **Input:** `change_id`, `request_revision`.
-**Output:** `ArchitecturePreviewResult`.
+Pass `change_id` and `request_revision` to either `POST /changes/preview`
+or the MCP tool `preview_architecture`. Both read the architecture saved
+with the revision in force or the proposal beside a confirmed revision.
+The user reads it before agreeing and starting work.
 
-Returns the architecture saved with the revision that `request_revision`
-names: the revision in force, whether it is confirmed or still awaiting
-confirmation, or the revision proposed beside a confirmed change. The user
-reads it before agreeing and starting work.
-The architecture is the one the [`refresh_story`](#refresh_story) operation
-the Architect proposed or revised with evaluated: the C4 `containers` and
-`edges`, `agent_policies`, and `tools` with their `input_binding`. It reads
-and evaluates no file. It reports what the design declares; it does not
-compare it with the change. A tool's `requires_confirmation` shows a design
+HTTP returns the full `ArchitecturePreviewResult` with C4 containers and
+relationships, agent policies, and evaluated tool contracts. MCP returns
+an `ArchitectureOverview` with the design digest, section sizes, and the
+first evidence references. Open an individual container, relationship,
+policy, or tool contract with [`read_design_detail`](#read_design_detail).
+
+Both transports use the architecture evaluated by the
+[`refresh_story`](#refresh_story) operation the Architect adopted. They
+report the design declarations without opening or evaluating project
+files. A tool's `requires_confirmation` shows a design
 declares a confirmation gate, not that the application delivers it.
 The Incidents example's `commander` service implements one: its rollback
 waits until the on-call engineer answers through `confirm_mitigation`.
-For a system, [`get_studio_snapshot`](#get_studio_snapshot) gives the full
-evaluated design: flows, Decisions, service contracts and the C4 model.
+Open [`get_studio_snapshot`](#get_studio_snapshot) for the system's design
+and review status.
 
 | Refusal | When |
 | --- | --- |
@@ -4578,7 +4647,9 @@ rebases onto the updated base if clean. Each `agreements` item names the
 exact saved change and revision in the published target. It includes the
 authorized commitments on Flows involving this service and counts the other
 commitments. Pass that item's `change_id` and `request_revision` to
-[`get_studio_snapshot`](#get_studio_snapshot) to read its complete design.
+[`get_studio_snapshot`](#get_studio_snapshot) for the overview, then read
+the complete design in pages with [`read_design_detail`](#read_design_detail)
+for that exact target.
 Repair findings include open carry findings, the latest failed slice check,
 and public reasons from the verification attempt that reopened this slice.
 Private checks contribute only a general reason.

@@ -135,6 +135,9 @@ type Endpoints struct {
 	RecordDissentResponse       goa.Endpoint
 	SaveDiagramLayout           goa.Endpoint
 	WriteBaselineLayout         goa.Endpoint
+	GetDesignOverview           goa.Endpoint
+	GetArchitectureOverview     goa.Endpoint
+	ReadDesignDetail            goa.Endpoint
 	SubmitDesignUpdate          goa.Endpoint
 	OpenDesignDocument          goa.Endpoint
 	CancelDesignUpdate          goa.Endpoint
@@ -278,6 +281,9 @@ func NewEndpoints(s Service) *Endpoints {
 		RecordDissentResponse:       NewRecordDissentResponseEndpoint(s),
 		SaveDiagramLayout:           NewSaveDiagramLayoutEndpoint(s),
 		WriteBaselineLayout:         NewWriteBaselineLayoutEndpoint(s),
+		GetDesignOverview:           NewGetDesignOverviewEndpoint(s),
+		GetArchitectureOverview:     NewGetArchitectureOverviewEndpoint(s),
+		ReadDesignDetail:            NewReadDesignDetailEndpoint(s),
 		SubmitDesignUpdate:          NewSubmitDesignUpdateEndpoint(s),
 		OpenDesignDocument:          NewOpenDesignDocumentEndpoint(s),
 		CancelDesignUpdate:          NewCancelDesignUpdateEndpoint(s),
@@ -411,6 +417,9 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.RecordDissentResponse = m(e.RecordDissentResponse)
 	e.SaveDiagramLayout = m(e.SaveDiagramLayout)
 	e.WriteBaselineLayout = m(e.WriteBaselineLayout)
+	e.GetDesignOverview = m(e.GetDesignOverview)
+	e.GetArchitectureOverview = m(e.GetArchitectureOverview)
+	e.ReadDesignDetail = m(e.ReadDesignDetail)
 	e.SubmitDesignUpdate = m(e.SubmitDesignUpdate)
 	e.OpenDesignDocument = m(e.OpenDesignDocument)
 	e.CancelDesignUpdate = m(e.CancelDesignUpdate)
@@ -1475,6 +1484,33 @@ func NewSaveDiagramLayoutEndpoint(s Service) goa.Endpoint {
 func NewWriteBaselineLayoutEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		return s.WriteBaselineLayout(ctx)
+	}
+}
+
+// NewGetDesignOverviewEndpoint returns an endpoint function that calls the
+// method "get_design_overview" of service "highbay".
+func NewGetDesignOverviewEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetDesignOverviewPayload)
+		return s.GetDesignOverview(ctx, p)
+	}
+}
+
+// NewGetArchitectureOverviewEndpoint returns an endpoint function that calls
+// the method "get_architecture_overview" of service "highbay".
+func NewGetArchitectureOverviewEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*PreviewArchitecturePayload)
+		return s.GetArchitectureOverview(ctx, p)
+	}
+}
+
+// NewReadDesignDetailEndpoint returns an endpoint function that calls the
+// method "read_design_detail" of service "highbay".
+func NewReadDesignDetailEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*DesignEvidenceQuery)
+		return s.ReadDesignDetail(ctx, p)
 	}
 }
 

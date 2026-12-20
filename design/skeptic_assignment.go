@@ -9,7 +9,7 @@ import (
 // SkepticNextAction names one call the Skeptic may make from its current work outcome.
 var SkepticNextAction = Type("SkepticNextAction", String, func() {
 	Description("One valid next call for the Skeptic, computed by Highbay from the same saved state that derived the work outcome: read the work again, open the proposal snapshot or the original brief, update the progress checklist the person sees, or submit the review.")
-	Enum("get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review")
+	Enum("get_skeptic_assignment", "get_studio_snapshot", "read_design_detail", "get_change", "get_brief", "report_progress", "submit_design_review")
 })
 
 // SavedBrief is the original-brief variant for a change whose brief the person saved.
@@ -41,7 +41,7 @@ var OriginalBrief = Type("OriginalBrief", func() {
 var SkepticReviewOwed = Type("SkepticReviewOwed", func() {
 	Description("The Skeptic owes a review of this proposal revision: no submitted review covers it, and no carried defect repair from an earlier review awaits a verdict on it. Inspect the whole revision and submit the review for exactly that revision.")
 	Attribute("change_id", String, "Change Card identifier of the proposal to review.")
-	Attribute("reviewed_revision", String, "Exact request_revision to inspect with get_studio_snapshot and submit against.", func() {
+	Attribute("reviewed_revision", String, "Exact request_revision to open with get_studio_snapshot and read_design_detail and then submit against.", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})
 	Attribute("remaining_owed", Int, "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.", func() {
@@ -55,7 +55,7 @@ var SkepticReviewOwed = Type("SkepticReviewOwed", func() {
 var SkepticRecheckOwed = Type("SkepticRecheckOwed", func() {
 	Description("The Skeptic owes verdicts on carried defect repairs: defects from an earlier review were repaired into this proposal revision, and each defect in defect_ids needs exactly one passed or failed recheck in the submission for reviewed_revision. New findings from inspecting the revision ride in the same submission.")
 	Attribute("change_id", String, "Change Card identifier of the proposal carrying the repairs.")
-	Attribute("reviewed_revision", String, "Exact request_revision carrying the repairs, inspected with get_studio_snapshot and submitted against.", func() {
+	Attribute("reviewed_revision", String, "Exact request_revision carrying the repairs, inspected with get_studio_snapshot and read_design_detail and submitted against.", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})
 	Attribute("defect_ids", ArrayOfRequired(String), "IDs of the open defects to recheck, in the order Highbay recorded them. The submission must carry one recheck result for each.")
@@ -73,7 +73,7 @@ var SkepticRecheckOwed = Type("SkepticRecheckOwed", func() {
 var SkepticEarlyAgreementOwed = Type("SkepticEarlyAgreementOwed", func() {
 	Description("The design was agreed while its review was waived; the Skeptic still owes that review. Inspect proposal_revision and submit the review for exactly that revision with empty rechecks. It stays owed while a newer proposal waits.")
 	Attribute("change_id", String, "Change Card identifier of the agreed design.")
-	Attribute("proposal_revision", String, "Exact request_revision of the waived proposal to review, read with get_studio_snapshot.", func() {
+	Attribute("proposal_revision", String, "Exact request_revision of the waived proposal to open with get_studio_snapshot and read_design_detail.", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})
 	Attribute("remaining_owed", Int, "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.", func() {

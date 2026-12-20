@@ -84,7 +84,7 @@ func assignmentNotice(owed controlplane.AssignmentGeneration) string {
 			changeID := strings.ReplaceAll(strconv.Quote(owed.ChangeID), "@", "\\u0040")
 			return "Highbay: The Skeptic's review needs your attention. " +
 				"Call get_change with change_id " + changeID + ". " +
-				"Call get_studio_snapshot for that change using proposed_revision.request_revision when present, otherwise request_revision. " +
+				"Call get_studio_snapshot for that change using proposed_revision.request_revision when present, otherwise request_revision. Open its relevant review evidence with read_design_detail. " +
 				"Repair open defects, then save a revised proposal for the Skeptic to recheck. " +
 				"For a needs_decision finding whose stale_target is false and that has no addressed_by_decision_key, link a Decision and ask the person to answer it. " +
 				"Use record_dissent_response to explain why you kept the design after a dissent."

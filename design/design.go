@@ -878,7 +878,6 @@ var _ = Service("highbay", func() {
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "request_revision names neither the revision in force nor the proposed revision, for example a proposal that another proposal replaced; read the current revisions with get_change.")
 		Error("unprocessable", ErrorResult, "The request or evaluated design did not meet Checkpoint 2 requirements, or the revision records no architecture to show; the message states which check failed.")
-		Tool("preview_architecture", "Read the saved Checkpoint 2 C4 container topology and Goa-AI guardrails of one Change Card revision: the one in force or the proposed one. Highbay reads and evaluates no file. The result reports what the design declares; it does not compare the design with the Change Card's requirements.")
 		HTTP(func() {
 			POST("/changes/preview")
 			Response(StatusOK)
@@ -1202,6 +1201,7 @@ var _ = Service("highbay", func() {
 	serviceStartupMethods()
 	verificationReviewMethod()
 	studioMethods()
+	designReviewMethods()
 	designUpdateMethods()
 })
 

@@ -551,12 +551,15 @@ var StudioAgreementBlocker = Type("StudioAgreementBlocker", func() {
 	Required("kind", "message")
 })
 
+// studioAgreementStates declares the possible Agreement actions shared by both design reads.
+func studioAgreementStates() {
+	Enum("ready", "skeptic_running", "blocked")
+}
+
 // StudioAgreementReadiness reports the server's canonical Agreement gate verdict for a proposal revision.
 var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
 	Description("Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent's gate rules. Invariant: state is ready iff blockers is empty; state is skeptic_running iff blockers holds a single skeptic_running item; state is blocked iff blockers holds at least one non-skeptic_running item.")
-	Attribute("state", String, "ready when blockers is empty (Agree & Build enabled); skeptic_running when blockers holds only skeptic_running (Agree without review enabled); blocked when any other blocker is present.", func() {
-		Enum("ready", "skeptic_running", "blocked")
-	})
+	Attribute("state", String, "Server verdict on what Agreement actions the person can take.", studioAgreementStates)
 	Attribute("blockers", ArrayOf(StudioAgreementBlocker), "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_running, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.")
 	Required("state", "blockers")
 })
@@ -630,9 +633,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("repository_documents", RepositoryDocumentCatalog, "Read-only repository Markdown paths at head_commit for the user in Current design.")
 	Attribute("head_verified", Boolean, "True when repository_head has a passed verification report; false shows Design read from repository · Not yet checked.")
 	Attribute("dependency_floor_block", DependencyFloorBlock, "Selected module versions that prevent Current design from being evaluated at head_commit.")
-	Attribute("refresh_state", String, "Latest system design evaluation state.", func() {
-		Enum("none", "running", "succeeded", "succeeded_with_diagnostics", "failed")
-	})
+	studioRefreshState()
 	Attribute("stale", Boolean, "True when the latest draft evaluation failed and the canvas retains the last valid twin.")
 	Attribute("diagnostics", ArrayOf(StudioDesignDiagnostic), "Structured system design evaluation diagnostics.")
 	Attribute("model_json", String, "Evaluated goa.design/model JSON consumed by ModelViewer, including the scope and sequence views returned on this snapshot.")
@@ -647,9 +648,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("decisions", ArrayOf(RevisionDecision), "All Decisions across Flows and which options this revision implements.")
 	Attribute("decision_removals", ArrayOf(DecisionRemoval), "Previously accepted choices whose removal still needs a response.")
 	Attribute("decision_answers", ArrayOf(DecisionAnswerState), "Revision-bound Decision answer records.")
-	Attribute("skeptic_status", String, "Skeptic review state for this revision.", func() {
-		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
-	})
+	studioSkepticStatus()
 	Attribute("skeptic_findings", ArrayOf(SkepticFinding), "Server-owned Skeptic findings.")
 	Attribute("defects_to_recheck", ArrayOf(String), "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.")
 	Attribute("agreement", StudioAgreementReadiness, "Server-evaluated Agreement gate readiness, present if and only if subject_kind is proposal.")
@@ -659,9 +658,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("pulse_streams", ArrayOf(StudioPulseStream), "Declared Pulse event streams.")
 	Attribute("pulse_pools", ArrayOf(StudioPulsePool), "Declared Pulse worker pools.")
 	Attribute("design_docs", StudioDesignDocs, "Modular docs/design/ specifications and read-only Go design source tree.")
-	Attribute("compared_with", String, "Comparison baseline used to compute changes: none when viewing repository_head or an initial greenfield Change Card with no prior baseline; base_commit when comparing against the Change Card's starting repository commit; confirmed_revision when comparing a waiting mid-build Proposed Revision against the agreed revision in force.", func() {
-		Enum("none", "base_commit", "confirmed_revision")
-	})
+	studioComparisonKind()
 	Attribute("base_commit", String, "Repository commit SHA compared against when compared_with is base_commit.", func() {
 		Pattern("^[0-9a-f]{40}$")
 	})
@@ -820,7 +817,6 @@ func studioMethods() {
 		Error("conflict", ErrorResult, "request_revision does not name the agreed revision, waiting proposal, or waived review's proposal.")
 		Error("unprocessable", ErrorResult, "Reading a request_revision requires a change_id.")
 		Error("unavailable", ErrorResult, "The committed design evaluation exceeded its time budget. The caller can retry.")
-		Tool("get_studio_snapshot", "Read the evaluated System Studio snapshot. Pass change_id and request_revision for an exact saved revision. Omit request_revision to read that change's latest revision. Omit both fields to read the repository's committed design.")
 		HTTP(func() {
 			GET("/studio/snapshot")
 			Param("change_id")
@@ -926,7 +922,7 @@ func studioMethods() {
 	Method("get_skeptic_assignment", func() {
 		Description("Return the Skeptic's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated Skeptic session; it takes no payload. The call returns at once when a review, defect recheck, or waived early-agreement review is owed, and otherwise waits up to about 30 seconds for work to appear before returning the current outcome. The outcome is derived from the saved proposals and submitted reviews alone: reading it marks nothing read, and every owed outcome carries the change, the exact revision to inspect, and how the original request is reached.")
 		Result(SkepticAssignmentOutcome)
-		Tool("get_skeptic_assignment", "Read your current work outcome; it takes no arguments and Highbay derives the work from your session. The result's work says exactly one of: review_owed (inspect reviewed_revision with get_studio_snapshot, then submit_design_review for that revision), recheck_owed (check each repair named in defect_ids on reviewed_revision and submit exactly one passed or failed verdict per defect ID, with any new findings in the same submission), early_agreement_owed (inspect proposal_revision and submit its review with empty rechecks), or no_work. next_actions names the valid next calls; follow it. original_brief says how to reach the original request: saved_brief opens with get_brief, no_saved_brief reads it with get_change.")
+		Tool("get_skeptic_assignment", "Read your current work outcome; it takes no arguments and Highbay derives the work from your session. The result's work says exactly one of: review_owed (open reviewed_revision with get_studio_snapshot, inspect relevant evidence with read_design_detail, then submit_design_review for that revision), recheck_owed (check each repair named in defect_ids on reviewed_revision and submit exactly one passed or failed verdict per defect ID, with any new findings in the same submission), early_agreement_owed (inspect proposal_revision and submit its review with empty rechecks), or no_work. next_actions names the valid next calls; follow it. original_brief says how to reach the original request: saved_brief opens with get_brief, no_saved_brief reads it with get_change.")
 		HTTP(func() {
 			GET("/assignments/skeptic")
 			Response(StatusOK)

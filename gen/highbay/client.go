@@ -135,6 +135,9 @@ type Client struct {
 	RecordDissentResponseEndpoint       goa.Endpoint
 	SaveDiagramLayoutEndpoint           goa.Endpoint
 	WriteBaselineLayoutEndpoint         goa.Endpoint
+	GetDesignOverviewEndpoint           goa.Endpoint
+	GetArchitectureOverviewEndpoint     goa.Endpoint
+	ReadDesignDetailEndpoint            goa.Endpoint
 	SubmitDesignUpdateEndpoint          goa.Endpoint
 	OpenDesignDocumentEndpoint          goa.Endpoint
 	CancelDesignUpdateEndpoint          goa.Endpoint
@@ -146,7 +149,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, rerunBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, rerunBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -268,6 +271,9 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		RecordDissentResponseEndpoint:       recordDissentResponse,
 		SaveDiagramLayoutEndpoint:           saveDiagramLayout,
 		WriteBaselineLayoutEndpoint:         writeBaselineLayout,
+		GetDesignOverviewEndpoint:           getDesignOverview,
+		GetArchitectureOverviewEndpoint:     getArchitectureOverview,
+		ReadDesignDetailEndpoint:            readDesignDetail,
 		SubmitDesignUpdateEndpoint:          submitDesignUpdate,
 		OpenDesignDocumentEndpoint:          openDesignDocument,
 		CancelDesignUpdateEndpoint:          cancelDesignUpdate,
@@ -2259,6 +2265,59 @@ func (c *Client) WriteBaselineLayout(ctx context.Context) (res *WriteBaselineLay
 		return
 	}
 	return ires.(*WriteBaselineLayoutResult), nil
+}
+
+// GetDesignOverview calls the "get_design_overview" endpoint of the "highbay"
+// service.
+// GetDesignOverview may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The Change Card does not exist.
+//   - "conflict" (type *goa.ServiceError): The revision is no longer saved.
+//   - "unprocessable" (type *goa.ServiceError): Reading request_revision requires change_id.
+//   - "unavailable" (type *goa.ServiceError): Committed design evaluation timed out. Retry the read.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetDesignOverview(ctx context.Context, p *GetDesignOverviewPayload) (res *DesignOverview, err error) {
+	var ires any
+	ires, err = c.GetDesignOverviewEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignOverview), nil
+}
+
+// GetArchitectureOverview calls the "get_architecture_overview" endpoint of
+// the "highbay" service.
+// GetArchitectureOverview may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The Change Card does not exist.
+//   - "conflict" (type *goa.ServiceError): The revision is neither in force nor proposed.
+//   - "unprocessable" (type *goa.ServiceError): The saved architecture or request fails a Checkpoint 2 prerequisite.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetArchitectureOverview(ctx context.Context, p *PreviewArchitecturePayload) (res *ArchitectureOverview, err error) {
+	var ires any
+	ires, err = c.GetArchitectureOverviewEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ArchitectureOverview), nil
+}
+
+// ReadDesignDetail calls the "read_design_detail" endpoint of the "highbay"
+// service.
+// ReadDesignDetail may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The Change Card does not exist.
+//   - "conflict" (type *goa.ServiceError): The revision, repository HEAD or referenced evidence changed. Reopen the index.
+//   - "unprocessable" (type *goa.ServiceError): The selection or page position is invalid.
+//   - "unavailable" (type *goa.ServiceError): Committed design evaluation timed out. Retry the read.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ReadDesignDetail(ctx context.Context, p *DesignEvidenceQuery) (res *DesignEvidenceResult, err error) {
+	var ires any
+	ires, err = c.ReadDesignDetailEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignEvidenceResult), nil
 }
 
 // SubmitDesignUpdate calls the "submit_design_update" endpoint of the
