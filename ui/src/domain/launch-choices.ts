@@ -6,6 +6,27 @@ import type { ConfigurableAgentRole } from "./roles";
 export type AgentChoices = Partial<Record<ConfigurableAgentRole, RoleAgentChoice>>;
 export type AgentModels = Partial<Record<ConfigurableAgentRole, RoleAgentModel>>;
 
+// ModelAction identifies the control that submitted a launch or preference change.
+export type ModelAction =
+  | { kind: "start"; role: ConfigurableAgentRole; serviceKey: string | undefined }
+  | { kind: "model" | "permissions"; role: ConfigurableAgentRole }
+  | { kind: "builder-limit" };
+
+// ModelActionFailure keeps the server's refusal with the control that can retry it.
+export interface ModelActionFailure {
+  target: ModelAction;
+  message: string;
+}
+
+// AgentRestartFailure ties a refused restart to the terminal and its initiating view.
+export interface AgentRestartFailure {
+  handle: string;
+  role: ConfigurableAgentRole;
+  serviceKey: string | undefined;
+  source: "models" | "workspace";
+  message: string;
+}
+
 // CLIENT_NAMES maps every supported coding-agent client key to its product name.
 export const CLIENT_NAMES: Readonly<Record<RoleAgentChoice["client"], string>> = {
   claude: "Claude Code",

@@ -41,8 +41,11 @@ interface AgentChoiceFieldsProps {
   statusLabel?: string;
   running?: boolean;
   disabled?: boolean;
+  modelError?: string;
+  permissionError?: string;
   parallelBuilders?: {
     value: number;
+    error?: string;
     onChange: (limit: number) => void;
   };
   pendingContent?: React.ReactNode;
@@ -59,6 +62,8 @@ export function AgentChoiceFields({
   statusLabel,
   running = false,
   disabled = false,
+  modelError,
+  permissionError,
   parallelBuilders,
   pendingContent,
   onChange,
@@ -363,6 +368,7 @@ export function AgentChoiceFields({
           </div>
         ) : null}
 
+        {modelError === undefined ? null : <p role="alert" className="model-error">Couldn't save the model. {modelError}</p>}
         {onPermissions !== undefined && choice !== undefined && agent !== undefined && (agent.yolo_supported || choice.yolo) ? (
           <div className="model-permissions">
             <label className="model-permission-label">
@@ -383,6 +389,9 @@ export function AgentChoiceFields({
             )}
           </div>
         ) : null}
+        {permissionError === undefined ? null : (
+          <p role="alert" className="model-error">Couldn't save the permission setting. {permissionError}</p>
+        )}
 
         {editingCustomClient !== null ? (
           <label className="model-id-field">
@@ -459,6 +468,9 @@ export function AgentChoiceFields({
             </RadioGroup.Root>
             <span>Builders in parallel</span>
           </div>
+        )}
+        {parallelBuilders?.error === undefined ? null : (
+          <p role="alert" className="model-error">Couldn't save the Builder limit. {parallelBuilders.error}</p>
         )}
       </div>
 

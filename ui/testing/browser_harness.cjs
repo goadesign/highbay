@@ -2121,15 +2121,21 @@ async function runFirstBriefScenario(dt, input, facts) {
     throw new Error("Models hid the saved choice when its launch options could not be read");
   }
   await evaluate(tab, `(${startArchitect}).click(), true`);
-  const retryMessage = `${modelsPanel}?.querySelector('[role="alert"]')?.textContent
-    .includes("Codex did not respond when Highbay checked its launch options. Try again.")`;
+  const retryMessage = `(${startArchitect})?.closest('.model-pending-line')?.querySelector('[role="alert"]')?.textContent
+    .includes("Couldn't start Architect. Codex did not respond when Highbay checked its launch options. Try again.")`;
   if ((await until(tab, `(${retryMessage}) && (${hasCodex}) && (${startArchitect})?.disabled === false`)).timed_out) {
-    throw new Error("A failed Start must name Codex and keep the selected client and retry action");
+    throw new Error("A failed Start must give its cause beside Start Architect and leave the role ready to retry");
+  }
+  if (await evaluate(tab, `${modelsPanel}?.querySelectorAll('[role="alert"]').length !== 1`)) {
+    throw new Error("Models repeated the failed Start outside its control");
+  }
+  if (!await evaluate(tab, `${modelsPanel}?.querySelector('.models-discovery')?.textContent.includes("Couldn’t check launch options for Codex.")`)) {
+    throw new Error("Models did not place the option check next to Refresh installed");
   }
   await captureBriefScreens(tab, input.capture_directory, "models-options-unavailable");
   await evaluate(tab, `(${refreshInstalled}).click(), true`);
-  if ((await until(tab, `(${hasCodex}) && !(${unchecked}) && !!(${refreshInstalled})`)).timed_out) {
-    throw new Error("Refreshing Models must keep Codex and clear the recovered option check");
+  if ((await until(tab, `(${hasCodex}) && !(${unchecked}) && (${retryMessage}) && !(${startArchitect})?.disabled`)).timed_out) {
+    throw new Error("Refreshing Models must clear discovery feedback and leave the failed Start beside its retry");
   }
   await captureBriefScreens(tab, input.capture_directory, "models-options-recovered");
   const saveArchitectChoice = async (client) => {

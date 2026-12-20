@@ -465,9 +465,12 @@ export function WorkspaceOverlays({
           options={agentsState.options}
           draft={agentsState.modelDraft}
           discoveryError={agentsState.optionsError}
-          actionError={agentsState.teamActionError}
+          actionFailure={agentsState.modelActionFailure}
+          pendingAction={agentsState.pendingModelAction}
+          restartingHandle={agentsState.restartingHandle}
+          restartFailure={agentsState.restartFailure?.source === "models" ? agentsState.restartFailure : null}
           refreshing={agentsState.refreshingOptions}
-          working={disabled || agentsState.teamActionPending || agentsState.restartRole}
+          working={disabled || agentsState.pendingModelAction !== null || agentsState.restartRole}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
           onRefresh={() => void agents.refreshOptions()}
@@ -620,7 +623,8 @@ function WorkspaceTerminals({
         restarting={agentsState.restartingHandle === terminalRole.handle}
         showPaneLabel
         labelledByTab={false}
-        toolbarError={agentsState.restartErrorHandle === terminalRole.handle ? agentsState.restartErrorMessage : undefined}
+        toolbarError={agentsState.restartFailure?.source === "workspace" && agentsState.restartFailure.handle === terminalRole.handle
+          ? agentsState.restartFailure.message : undefined}
         showEscapeHint
         dockControls={{
           navigation: <>

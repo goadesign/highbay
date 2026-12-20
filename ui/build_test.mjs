@@ -6634,7 +6634,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     singleServiceKey: undefined,
     adoption: { state: { evidence: null, diff: { open: false }, storyReport: { open: false } }, closeEvidence: () => {}, loadMoreOutput: () => {}, closeRepairDiff: () => {}, loadMoreRepairDiff: () => {}, reloadRepairDiff: () => {}, closeCleanupStoryReport: () => {} },
     agents: {
-      state: { open: true, tab: "activity", terminal: { role: "builder", handle: "builder-1", service_key: "alpha" }, channelDraft: { words: "", recipient: { to: "team" }, replyTo: undefined }, channelFiles: [], focusComposerSeq: 0, focusMessageID: null, focusMessageSeq: 0, quickMessageOpen: false, sendingMessage: false, dismissingMessageKeys: new Set(), dismissMessageError: null, channelError: null, channelReadError: null, channelReading: { firstVisibleID: null, following: true, scrollTop: 0 }, conversation: null, options: null, optionsChecked: true, refreshingOptions: false, optionsError: null, modelDraft: {}, teamActionPending: false, teamActionError: null, restartRole: false, terminalRevisions: new Map(), focusTerminalHandle: null },
+      state: { open: true, tab: "activity", terminal: { role: "builder", handle: "builder-1", service_key: "alpha" }, channelDraft: { words: "", recipient: { to: "team" }, replyTo: undefined }, channelFiles: [], focusComposerSeq: 0, focusMessageID: null, focusMessageSeq: 0, quickMessageOpen: false, sendingMessage: false, dismissingMessageKeys: new Set(), dismissMessageError: null, channelError: null, channelReadError: null, channelReading: { firstVisibleID: null, following: true, scrollTop: 0 }, conversation: null, options: null, optionsChecked: true, refreshingOptions: false, optionsError: null, modelDraft: {}, pendingModelAction: null, modelActionFailure: null, restartFailure: null, restartRole: false, terminalRevisions: new Map(), focusTerminalHandle: null },
       deliveryTracker: () => undefined,
       mergedMessages: () => [],
       openChannel: () => {}, openTerminal: () => {}, close: () => {}, selectTab: () => {},
@@ -11020,10 +11020,15 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // and clears restart errors on recovery or matching startModelRole.
   const restartRequests = [];
   let failRestart = true;
+  let failStart = false;
   const ctrl = agentsCtrlMod.createAgentsController({
     request: async (op, payload) => {
       restartRequests.push({ op, payload });
       if (op === "restart_team_role" && failRestart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
+      if (op === "start_team_role" && failStart) return { ok: false, kind: "server", message: "Could not read launch options" };
+      if (op === "list_team_agent_options") return {
+        ok: true, result: { agents: [], build_roles: ["builder", "test_writer"], suggested_choices: {} },
+      };
       return { ok: true, result: {} };
     },
     refresh: async () => true,
@@ -11037,33 +11042,63 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     { op: "restart_team_role", payload: { role: "builder", service_key: "billing" } },
   );
   assert.equal(ctrl.state.restartingHandle, null);
-  assert.equal(ctrl.state.restartErrorHandle, "builder-billing");
-  assert.equal(ctrl.state.restartErrorMessage, "herdr-core refused restart");
+  assert.equal(ctrl.state.restartFailure?.handle, "builder-billing");
+  assert.equal(ctrl.state.restartFailure?.message, "herdr-core refused restart");
   failRestart = false;
   await ctrl.restartTerminal(liveOscErrorBuilder);
-  assert.equal(ctrl.state.restartErrorHandle, "builder-billing",
+  assert.equal(ctrl.state.restartFailure?.handle, "builder-billing",
     "restarting another role must not clear Billing's visible restart error");
-  assert.equal(ctrl.state.restartErrorMessage, "herdr-core refused restart");
+  assert.equal(ctrl.state.restartFailure?.message, "herdr-core refused restart");
   const crashedBillingWaiting = [
     { request: { type: "agent", value: { role: "builder", handle: "builder-billing", service_key: "billing", kind: "error", summary: "Agent session failed" } } },
   ];
   ctrl.reconcileRoles([crashedManagedBuilder], crashedBillingWaiting);
-  assert.equal(ctrl.state.restartErrorHandle, "builder-billing",
+  assert.equal(ctrl.state.restartFailure?.handle, "builder-billing",
     "reconcileRoles preserves restart error while role still owes error recovery");
   ctrl.reconcileRoles([{ ...crashedManagedBuilder, state: "starting" }], []);
-  assert.equal(ctrl.state.restartErrorHandle, null,
+  assert.equal(ctrl.state.restartFailure, null,
     "reconcileRoles clears restart error once role leaves error state");
-  assert.equal(ctrl.state.restartErrorMessage, null);
   failRestart = true;
   await ctrl.restartTerminal(crashedManagedBuilder);
-  assert.equal(ctrl.state.restartErrorHandle, "builder-billing");
+  assert.equal(ctrl.state.restartFailure?.handle, "builder-billing");
   await ctrl.startModelRole("builder", "orders");
-  assert.equal(ctrl.state.restartErrorHandle, "builder-billing",
+  assert.equal(ctrl.state.restartFailure?.handle, "builder-billing",
     "startModelRole for a different service preserves Billing's restart error");
   await ctrl.startModelRole("builder", "billing");
-  assert.equal(ctrl.state.restartErrorHandle, null,
+  assert.equal(ctrl.state.restartFailure, null,
     "startModelRole for the same role/service clears its restart error");
-  assert.equal(ctrl.state.restartErrorMessage, null);
+
+  // Refreshing installed options does not retry a refused start. The same
+  // role and service clear their own feedback once Start succeeds.
+  failStart = true;
+  const refusedStart = ctrl.startModelRole("builder", "billing");
+  const failedStartTarget = { kind: "start", role: "builder", serviceKey: "billing" };
+  assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.pendingModelAction)), failedStartTarget);
+  await refusedStart;
+  assert.equal(ctrl.state.pendingModelAction, null);
+  const failedStart = { target: failedStartTarget, message: "Could not read launch options" };
+  assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.modelActionFailure)), failedStart);
+  await ctrl.refreshOptions();
+  assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.modelActionFailure)), failedStart);
+  failStart = false;
+  await ctrl.startModelRole("builder", "billing");
+  assert.equal(ctrl.state.modelActionFailure, null);
+
+  const saving = ctrl.saveModelChoice("builder", { client: "codex", program: "/bin/codex", yolo: false });
+  assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.pendingModelAction)), { kind: "model", role: "builder" });
+  await saving;
+  assert.equal(ctrl.state.pendingModelAction, null);
+
+  // A healthy managed terminal can refuse a restart from Models while its
+  // current process is still running. Keep that outcome with the same handle.
+  const healthyBuilder = { ...liveOscErrorBuilder, state: "working" };
+  ctrl.openModels({});
+  await ctrl.restartTerminal(healthyBuilder);
+  ctrl.reconcileRoles([healthyBuilder], []);
+  assert.equal(ctrl.state.restartFailure?.handle, healthyBuilder.handle);
+  assert.equal(ctrl.state.restartFailure?.source, "models");
+  ctrl.reconcileRoles([{ ...healthyBuilder, handle: "replacement" }], []);
+  assert.equal(ctrl.state.restartFailure, null);
 
   // 4. NeedsYouTray renders valid non-nested inline Restart for crashed managed errors and routes attached/helper errors to channel.
   const attentionMod = bundleModule("src/ui/attention.tsx");

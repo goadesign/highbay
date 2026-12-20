@@ -403,9 +403,13 @@ function describeAgent(
     onClick: (event) => agents.openTerminal(role, event.currentTarget),
   } : undefined;
   const start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
-    id: "recovery", label: "Start", disabled: disabled || agents.state.teamActionPending,
+    id: "recovery", label: "Start", disabled: disabled || agents.state.pendingModelAction !== null,
     onClick: () => void agents.startModelRole(roleKind, role.service_key),
   } : undefined;
+  const startFailure = agents.state.modelActionFailure;
+  const startError = start !== undefined && agents.state.modelsOpener === null && startFailure?.target.kind === "start" &&
+    startFailure.target.role === roleKind && startFailure.target.serviceKey === role.service_key
+    ? `Couldn't start ${name}. ${startFailure.message}` : undefined;
   const firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools";
   const restartLabel = agentActivityRestartLabel(role, state, name);
   const restart = restartLabel !== undefined ? {
@@ -473,7 +477,8 @@ function describeAgent(
     stateDetail: state.type === "stopped" || state.type === "reported" && sent !== undefined ? history : pendingStep,
     checklistStatus, steps, milestones: role.milestones, message,
     working: tone === "working",
-    error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
+    error: agents.state.restartFailure?.source === "workspace" && agents.state.restartFailure.handle === role.handle
+      ? agents.state.restartFailure.message : startError,
     actions: [recovery, tone === "you" ? terminal : undefined, compose, tone !== "you" ? terminal : undefined]
       .filter((item) => item !== undefined),
     primaryAction: recovery?.id ?? (tone === "you" ? terminal?.id : undefined),
