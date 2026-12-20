@@ -51,6 +51,11 @@ facts this skill lists. A facilitator who explains or coaches ends up
 measuring itself, not Highbay. When you are tempted to explain something, write
 it in your own notes for the report's limitations section instead.
 
+An intervention is a facilitator or operator action that changes what the
+participant can do by changing the session's state or access, such as
+restarting a stopped agent. Record actions under the tester's hint procedure
+with that hint. Leave the participant's decisions and answers to them.
+
 Use the person's own task and participant profile when they give them.
 Otherwise use the defaults:
 
@@ -179,7 +184,7 @@ file, and exact heading or status text.
 | During setup, proposal, build, and verification | Visible text every 15 seconds, with a frame for heading or status changes and at least once a minute. |
 | When a role asks for help | The attention notice, what opening its Terminal displays, and what changes after the participant responds. |
 | Before every human decision | The full text the participant can read, including each Decision and its options, review notes, and the flow's examples. |
-| Before a hint or other intervention | The visible status, question or error, and available next actions. Reuse a frame that already shows this state. |
+| Before a hint or intervention | The visible status, question or error, and available next actions. Reuse a frame that already shows this state. |
 | Before answering each Decision | The diagram while an option is previewed, by hovering over or focusing it. |
 | While the Skeptic is reviewing | The status line and the primary button. If the participant agrees without waiting for the review, capture the screen before and after. |
 | During each build | The build's progress for each service, and the verification evidence before the participant approves. |
@@ -262,6 +267,10 @@ Each round trip works like this:
 5. Append the reply to the transcript. On `continue`, send the participant
    only the questions, the hint, the change request and the screen task,
    word for word.
+
+**When an intervention occurs**, add its time, affected step, actor, action,
+and visible result to the transcript, with the frame from before it. Give
+the tester that record even if the participant has no step report yet.
 
 **While the participant waits.** Keep capturing on section 2's schedule
 whether or not a report is due. The participant's brief limits it to the
@@ -404,7 +413,7 @@ Before handing the report over, check it against the transcripts:
   finding that rests on a paraphrase of it goes back to the tester.
 - Every finding about a screen names its frames and their times, and the
   frames show what the finding says.
-- The counts of hints, errors, and milestones match the transcripts.
+- The counts of hints, interventions, errors, and milestones match the transcripts.
 - Every change request in the report was relayed word for word, as the
   transcript shows, and every planned change has exactly one outcome per
   attempt.

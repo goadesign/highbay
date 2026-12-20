@@ -133,11 +133,11 @@ one level at a time, and record every hint:
    facilitator copies that one document to the participant.
 3. The step itself, stated plainly.
 
-A hint marks the step "completed with help" in the results. A terminal
-workaround that the user must enter after setup can complete the product task
-while still failing the
-zero-command journey goal; record both outcomes. Hints are
-evidence of where the UX failed, not a way to rescue the session.
+A step that completes with a hint or after an intervention that enabled it
+is "completed with help". Record the hint levels and the interventions the
+facilitator reports separately. A terminal workaround the user must enter
+after setup can complete the product task while still failing the zero-command
+journey goal. Record both outcomes.
 
 **Record what you see** in `observations.md` as numbered observations. Each
 one gets the step where it happened, what the participant did or said
@@ -147,11 +147,10 @@ one gets the step where it happened, what the participant did or said
 - **Usability issue:** Highbay works as documented, but the participant
   misread it, hesitated, or took a wrong action because the interface,
   output, or docs were unclear—or Highbay or its Architect imposed unnecessary
-  user toil or upfront questioning (for example, asking the user for
-  derivable plumbing such as a Go module path or folder name, or conducting
-  a multi-question chat interview before showing the first flows and
-  Decisions), even if documented and even if the participant complied
-  without hesitating.
+  user toil or questioning (see "Judge each pause before help" below).
+  Asking the user for a Go module path that Highbay can derive creates extra
+  work even when the participant complies. So does a multi-question interview
+  before showing the first flows and Decisions.
 - **Documentation gap:** the participant needed something the README does
   not say or only links to.
 - **Missing capability:** the participant needed a step to initialize,
@@ -214,9 +213,9 @@ grade the screen as it stood before the check.
 what Highbay showed at the pause. Can they tell why it matters to their goal
 and what they can do next? When Highbay asks them to decide, check whether the
 choice belongs to them. A clear question still interrupts needlessly if the
-request already answers it, Highbay can derive the answer, or the team can
-meet the request within the agreed scope without a decision. When the choice
-belongs to the participant, check whether the screen shows what each option
+request answers it, existing project evidence settles it, or Highbay's agents
+can meet the request within the agreed scope without a decision. When the
+choice belongs to the participant, check what the screen says each option
 would change. If you ask about the pause, keep the prompt neutral, such as
 “What would you do next?”
 
