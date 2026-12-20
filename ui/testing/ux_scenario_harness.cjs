@@ -4737,6 +4737,84 @@ async function openActivityWithPointer(tab) {
   }
 }
 
+// checkActivityChannelPost opens the post shown beside a saved review and
+// returns to the same Activity control and scroll position.
+async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
+  const card = '.activity-panel-role:has([data-milestone="review_submitted"])';
+  const action = `${card} .activity-panel-messages button`;
+  const excerpt = "I reviewed the reservation design and recorded two findings for the Architect.";
+  const dock = '#highbay-agents[data-state="open"]';
+  const activityTab = `${dock}[data-tab="channel"] [role="tab"][aria-selected="false"]`;
+  const viewportAndDock = `const dock = document.querySelector(${JSON.stringify(dock)});
+    const viewport = dock.querySelector(".activity-panel-details");`;
+  const geometry = `(() => {
+    ${viewportAndDock}
+    const main = document.querySelector("#highbay-workspace-view > main");
+    return { height: dock.offsetHeight, stageBottom: main.getBoundingClientRect().bottom,
+      top: viewport.scrollTop, left: viewport.scrollLeft };
+  })()`;
+  async function click(selector) {
+    const point = await evaluate(tab, `(() => {
+      const button = document.querySelector(${JSON.stringify(selector)});
+      if (button === null) return null;
+      const bounds = button.getBoundingClientRect();
+      const x = (bounds.left + bounds.right) / 2;
+      const y = (bounds.top + bounds.bottom) / 2;
+      return button.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+    })()`);
+    if (point === null) throw new Error(`answer-receipt: ${selector} was clipped`);
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await tab.dt.send("Input.dispatchMouseEvent", { ...point, type, button: "left", clickCount: 1 }, tab.sessionId);
+    }
+  }
+
+  await setQuestionActivity(tab, true);
+  if ((await until(tab, `Boolean(document.querySelector(${JSON.stringify(action)}))`)).timed_out) {
+    throw new Error("answer-receipt: the completed Skeptic card did not offer its channel post");
+  }
+  const widths = captureDir ? viewports : [viewports[0], viewports.find(view => view.width <= 600)].filter(Boolean);
+  for (const viewport of widths) {
+    for (const theme of captureDir ? themes : [themes[0]]) {
+      await setViewportAndTheme(tab, viewport, theme);
+      await evaluate(tab, `(() => {
+        ${viewportAndDock}
+        const card = viewport.querySelector(${JSON.stringify(card)});
+        viewport.scrollTo({ top: card.offsetTop, left: card.offsetLeft, behavior: "instant" });
+      })()`);
+      await waitForPaint(tab);
+      const heading = await evaluate(tab, `(() => {
+        const card = document.querySelector(${JSON.stringify(card)});
+        const action = document.querySelector(${JSON.stringify(action)});
+        const label = document.getElementById(action.getAttribute("aria-describedby"));
+        return label?.textContent === ${JSON.stringify(excerpt)} &&
+          card.querySelector(".activity-panel-state") === null &&
+          action.getBoundingClientRect().bottom <= card.querySelector(".activity-panel-work").getBoundingClientRect().top;
+      })()`);
+      if (!heading) throw new Error("answer-receipt: the outcome and channel post are not distinct in Activity");
+      if (captureDir) {
+        await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-channel-post-${viewport.name}-${theme}.png`));
+      }
+      const before = await evaluate(tab, geometry);
+      await click(action);
+      const post = await until(tab, `(() => {
+        const selected = document.activeElement;
+        return selected?.matches(".channel-line[data-highlighted]") && selected.textContent.includes(${JSON.stringify(excerpt)});
+      })()`);
+      if (post.timed_out) throw new Error("answer-receipt: Activity did not focus the displayed channel post");
+      await click(activityTab);
+      const returned = await until(tab, `document.activeElement === document.querySelector(${JSON.stringify(action)})`);
+      if (returned.timed_out) throw new Error("answer-receipt: Activity did not restore focus to the post action");
+      const after = await evaluate(tab, geometry);
+      if (Math.abs(after.top - before.top) > 1 || Math.abs(after.left - before.left) > 1 ||
+          Math.abs(after.height - before.height) > 1 || Math.abs(after.stageBottom - before.stageBottom) > 1) {
+        throw new Error(`answer-receipt: visiting the post moved Activity or the stage: ${JSON.stringify({ before, after })}`);
+      }
+    }
+  }
+  await setQuestionActivity(tab, false);
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+}
+
 // checkActivityOverflow keeps Activity open in two real readers while the
 // Tester joins below the visible Builder, then exercises the scroll cue.
 async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports, themes, captureDir) {
@@ -6297,6 +6375,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     // 1. Perform any user browser gesture required BEFORE advancing the server milestone,
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
     if (scenarioName === "answer-receipt" && state.step_name === "proposal-with-choices") {
+      await checkActivityChannelPost(tab, viewports, themes, captureDir);
       await setViewportAndTheme(tab, primaryVP, primaryTheme);
       await checkQuestionFlowList(tab);
     }

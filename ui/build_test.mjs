@@ -6301,14 +6301,16 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const panel = renderToStaticMarkup(React.createElement(ActivityDetails, {
     cards: [{ subjectID: "proposal", role: {
       handle: "guide-1", title: "Architect", steps: baseRole.progress.steps,
-      message: { text: "Please also check partial refunds", onOpen: () => {} },
+      message: { id: "#team:7", text: "Please also check partial refunds", onOpen: () => {} },
     } }],
     active: true,
     focusHandle: null,
     onFocusHandled: () => {},
   }));
-  assert.ok(panel.includes("Write service contracts") && panel.includes("Open in Project channel"));
-  assert.ok(panel.includes("Please also check partial refunds"), "Activity shows the latest message under the checklist");
+  assertAppearsBefore(panel, "Open in Project channel", "Write service contracts",
+    "Activity offers the channel action before the checklist");
+  assertAppearsBefore(panel, "Please also check partial refunds", "Write service contracts",
+    "The action's message excerpt appears beside it before the checklist");
 
   const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
   const stoppedArchitect = {
@@ -6409,6 +6411,16 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     changes: [], serviceTitles: new Map(), agents: { state: { open, tab: "activity", terminal: null }, mergedMessages: () => [] },
     disabled: false, disconnected: false,
   }));
+  const finishedSkeptic = {
+    ...skepticRole, state: "waiting",
+    milestones: [{ kind: "review_submitted", status: "done", title: "Review submitted" }],
+  };
+  const finished = renderProjectActivity([{ actor: { type: "agent", value: {
+    handle: finishedSkeptic.handle, state: { type: "idle", value: {} },
+  } } }], [finishedSkeptic], true);
+  assert.match(finished, /data-milestone="review_submitted"[\s\S]*Review submitted/);
+  assert.doesNotMatch(finished, /class="activity-panel-state"[^>]*>Finished|Open in Project channel/,
+    "A saved review supplies the completed card's outcome without implying a channel post");
   for (const { states, first, order } of [
     {
       states: ["working", "working", "working"],

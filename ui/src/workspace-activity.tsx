@@ -496,6 +496,7 @@ function describeAgent(
     : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, true, props.changes, serviceTitles)
     : state.type === "current" && state.value.status === "between_steps" ? detail : undefined;
   const message = latest === undefined ? undefined : {
+    id: latest.id,
     text: rewriteTeamMentions(channelMessageContent(latest.text).prose, latest.mentions, serviceTitles, singleServiceKey),
     onOpen: () => agents.focusChannelMessage(latest.id),
   };
@@ -505,7 +506,8 @@ function describeAgent(
   };
   const draft = agents.state.agentComposerHandle === role.handle ? agents.state.agentMessageDrafts.get(role.handle) : undefined;
   const roleView: ActivityPanelRole = {
-    handle: role.handle, title: name, status: tone, summary: detail, delivery: sent,
+    handle: role.handle, title: name, status: tone, delivery: sent,
+    summary: state.type === "idle" && role.milestones?.length ? undefined : detail,
     // History stays beside a delivery line, which takes the summary's place.
     stateDetail: state.type === "stopped" || state.type === "reported" && sent !== undefined ? history : pendingStep,
     checklistStatus, steps, milestones: role.milestones, message,
