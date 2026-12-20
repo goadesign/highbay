@@ -854,7 +854,8 @@ func TestStoryRefreshEndsItsReadingStepBeforeWaiting(t *testing.T) {
 		release := filepath.Join(gateDir, "release")
 		// The fake compiler waits for release, or ends when a failed test
 		// removes its gate folder.
-		installFakeGo(t, "#!/bin/sh\n: > "+started+"\nwhile [ ! -f "+release+" ] && [ -d "+gateDir+" ]; do "+
+		installFakeGo(t, "#!/bin/sh\n: > "+shellQuoteForTest(started)+"\n"+
+			"while [ ! -f "+shellQuoteForTest(release)+" ] && [ -d "+shellQuoteForTest(gateDir)+" ]; do "+
 			"sleep 0.02; done\nexit 1\n")
 		cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
 		cp.storyRefreshWait = time.Minute
