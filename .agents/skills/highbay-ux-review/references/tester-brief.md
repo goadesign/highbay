@@ -210,6 +210,21 @@ reports an off-screen check, such as `git log` or `highbay status` during a
 wait, record it as evidence that the screen left that question open, and
 grade the screen as it stood before the check.
 
+**Judge each pause before help.** Use the participant's original request and
+what Highbay showed at the pause. Can they tell why it matters to their goal
+and what they can do next? When Highbay asks them to decide, check whether the
+choice belongs to them. A clear question still interrupts needlessly if the
+request already answers it, Highbay can derive the answer, or the team can
+meet the request within the agreed scope without a decision. When the choice
+belongs to the participant, check whether the screen shows what each option
+would change. If you ask about the pause, keep the prompt neutral, such as
+“What would you do next?”
+
+Record the interruption, confusion, delay, and outside help in your
+observations even when the milestone completes. Report completion separately
+from whether the person could continue unaided. After a fix, observe the
+same step before help in the new attempt and compare it with the saved evidence.
+
 **Severity floors.** Rate each of these 3 or higher, and 4 when it leaves
 the user no way forward on the screen:
 

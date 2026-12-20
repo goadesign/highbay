@@ -179,6 +179,7 @@ file, and exact heading or status text.
 | During setup, proposal, build, and verification | Visible text every 15 seconds, with a frame for heading or status changes and at least once a minute. |
 | When a role asks for help | The attention notice, what opening its Terminal displays, and what changes after the participant responds. |
 | Before every human decision | The full text the participant can read, including each Decision and its options, review notes, and the flow's examples. |
+| Before a hint or other intervention | The visible status, question or error, and available next actions. Reuse a frame that already shows this state. |
 | Before answering each Decision | The diagram while an option is previewed, by hovering over or focusing it. |
 | While the Skeptic is reviewing | The status line and the primary button. If the participant agrees without waiting for the review, capture the screen before and after. |
 | During each build | The build's progress for each service, and the verification evidence before the participant approves. |
