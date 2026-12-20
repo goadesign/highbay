@@ -295,7 +295,6 @@ export function DecisionStepper({
     : (active.answerStatus === "options_updated" || active.answerStatus === "superseded") && active.answer !== undefined
       ? <>Your earlier choice (<strong>{active.answer}</strong>) changed in this revision. Choose an option below to continue.</>
       : undefined;
-  const flow = snapshot.flows.find((item) => item.key === decision?.flow_key);
   const localQuestions = questions.filter((item) => item.earlier === undefined);
   const options: QuestionChoice[] = decision?.options.map((option) => ({
     label: option.label,
@@ -328,7 +327,6 @@ export function DecisionStepper({
     <section className="decision-stepper" aria-label="Design questions" data-activity-question={questionIdentity}>
       <QuestionCard key={active.key} question={active.text}
         explanation={decision?.architect_view ?? active.ambiguity?.explanation}
-        exampleCase={flow?.examples[0]?.input}
         options={options}
         progress={localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : undefined}
         headerAction={changedChoice ? undefined : reviewLater}

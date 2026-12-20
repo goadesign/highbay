@@ -141,19 +141,6 @@
   margin: 0;
 }
 
-.ui-question-case {
-  padding: var(--s4) var(--s5);
-  background: var(--surface-2);
-  border-block-end: 1px solid var(--border);
-  font-size: 14.5px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-.ui-question-case strong {
-  color: var(--text);
-  font-weight: 600;
-}
-
 .ui-question-option {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

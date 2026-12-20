@@ -160,5 +160,5 @@ function rowPriority(row: ActivityRow): number {
     const tone = agentActivityTone(row.value.state);
     return { you: 0, working: 1, queued: 2, stopped: 2, done: 2 }[tone];
   }
-  return row.type === "highbay" && row.value !== "verification_passed" ? 1 : 2;
+  return row.type === "design_check" || row.type === "highbay" && row.value !== "verification_passed" ? 1 : 2;
 }

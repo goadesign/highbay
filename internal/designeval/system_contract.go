@@ -138,7 +138,15 @@ type (
 		// Embedded holds the authored assets if they come from a draft or an
 		// agreed tree instead of the commit supplying replacement packages.
 		Embedded ModuleSource
+		// Progress, when set, receives each SystemStep as the evaluation
+		// enters it, on the evaluating goroutine. It must return promptly.
+		Progress func(SystemStep)
 	}
+
+	// SystemStep names a stage of EvaluateSystem that a caller can report
+	// while the evaluation runs. Checking and staging the files before
+	// SystemStepCompiling report no step.
+	SystemStep string
 
 	// SuiteScenario describes one repair or holdout scenario declared in eval/.
 	SuiteScenario struct {
@@ -173,6 +181,14 @@ const (
 	OutcomeSucceededWithDiagnostics = "succeeded_with_diagnostics"
 	// OutcomeFailed indicates a Go syntax/type error or fatal DSL failure.
 	OutcomeFailed = "failed"
+
+	// SystemStepCompiling covers loading the design's module dependencies
+	// and compiling the design program.
+	SystemStepCompiling SystemStep = "compiling"
+	// SystemStepGenerating covers running the compiled design program, which
+	// evaluates the design and generates its Goa code in memory to read the
+	// services, flows and contracts. Nothing generated is written to the project.
+	SystemStepGenerating SystemStep = "generating"
 )
 
 // IsAuthoredDesignPath reports whether cleanPath belongs to the authored system
@@ -396,7 +412,7 @@ func (e *Evaluator) EvaluateSystem(
 	var deps map[string]string
 	if err := e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
 		module := ModuleSnapshot{Files: combined, Source: snapshot.Source, Embedded: snapshot.Embedded}
-		res, deps, err = evaluateWithMatrix(ctx, module, workDir, e.buildCacheDir, true)
+		res, deps, err = evaluateWithMatrix(ctx, module, workDir, e.buildCacheDir, true, snapshot.Progress)
 		return err
 	}); err != nil {
 		return nil, err

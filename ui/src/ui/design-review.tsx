@@ -233,7 +233,6 @@ interface QuestionChoice {
 interface QuestionCardProps {
   question: string;
   explanation?: string;
-  exampleCase?: string;
   progress?: { position: number; count: number };
   headerAction?: React.ReactNode;
   options: readonly QuestionChoice[];
@@ -256,7 +255,7 @@ export interface QuestionDraft {
 
 // QuestionCard sends an option on activation and keeps impact preview beside it.
 export function QuestionCard({
-  question, explanation, exampleCase, progress, headerAction, options, answer, answerNotice, draft, disabled,
+  question, explanation, progress, headerAction, options, answer, answerNotice, draft, disabled,
   impactSummary, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
@@ -283,11 +282,6 @@ export function QuestionCard({
         <p className="ui-question-current">Current answer · <strong>{answer}</strong></p>
       )}
       <div className="ui-question-box">
-        {exampleCase === undefined ? null : (
-          <div className="ui-question-case">
-            <span>Example case: <strong>{exampleCase}</strong></span>
-          </div>
-        )}
         <div role="group" aria-labelledby={id} onKeyDown={(event) => {
           if (disabled || event.metaKey || event.ctrlKey || event.altKey) return;
           const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".ui-question-pick"));

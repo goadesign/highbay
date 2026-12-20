@@ -215,7 +215,7 @@ func (c *ControlPlane) checkRepairDesign(
 	if err != nil {
 		return result, new(err.Error())
 	}
-	if _, err := c.evaluateSystemAt(ctx, repair.Repo, prefix, commit, "", authored, manifests); err != nil {
+	if _, err := c.evaluateSystemAt(ctx, repair.Repo, prefix, commit, "", authored, manifests, nil); err != nil {
 		result.Message = "Highbay could not evaluate the updated design."
 		output := designeval.GenerationDiagnostic(err)
 		result.ExampleLocations = repairExampleLocations(output, repair.Target.Module, authored)

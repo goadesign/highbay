@@ -14174,6 +14174,7 @@ type WorkspaceActivityActor struct {
 	kind         WorkspaceActivityActorKind
 	agent        *WorkspaceAgentActivity
 	highbay      WorkspaceOperationActivity
+	designCheck  *DesignCheckProgress
 	designUpdate *WorkspaceDesignUpdateActivity
 }
 
@@ -14185,6 +14186,8 @@ const (
 	WorkspaceActivityActorKindAgent WorkspaceActivityActorKind = "agent"
 	// WorkspaceActivityActorKindHighbay identifies the highbay branch.
 	WorkspaceActivityActorKindHighbay WorkspaceActivityActorKind = "highbay"
+	// WorkspaceActivityActorKindDesignCheck identifies the design_check branch.
+	WorkspaceActivityActorKindDesignCheck WorkspaceActivityActorKind = "design_check"
 	// WorkspaceActivityActorKindDesignUpdate identifies the design_update branch.
 	WorkspaceActivityActorKindDesignUpdate WorkspaceActivityActorKind = "design_update"
 )
@@ -14242,6 +14245,30 @@ func (u *WorkspaceActivityActor) SetHighbay(v WorkspaceOperationActivity) {
 	}
 }
 
+// NewWorkspaceActivityActorDesignCheck constructs WorkspaceActivityActor with the design_check branch set.
+func NewWorkspaceActivityActorDesignCheck(v *DesignCheckProgress) WorkspaceActivityActor {
+	return WorkspaceActivityActor{
+		kind:        WorkspaceActivityActorKindDesignCheck,
+		designCheck: v,
+	}
+}
+
+// AsDesignCheck returns the value when the design_check branch is selected.
+func (u WorkspaceActivityActor) AsDesignCheck() (_ *DesignCheckProgress, ok bool) {
+	if u.kind != WorkspaceActivityActorKindDesignCheck {
+		return
+	}
+	return u.designCheck, true
+}
+
+// SetDesignCheck selects the design_check branch and stores v.
+func (u *WorkspaceActivityActor) SetDesignCheck(v *DesignCheckProgress) {
+	*u = WorkspaceActivityActor{
+		kind:        WorkspaceActivityActorKindDesignCheck,
+		designCheck: v,
+	}
+}
+
 // NewWorkspaceActivityActorDesignUpdate constructs WorkspaceActivityActor with the design_update branch set.
 func NewWorkspaceActivityActorDesignUpdate(v *WorkspaceDesignUpdateActivity) WorkspaceActivityActor {
 	return WorkspaceActivityActor{
@@ -14280,6 +14307,7 @@ func (u WorkspaceActivityActor) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(WorkspaceActivityActorKindAgent),
 			string(WorkspaceActivityActorKindHighbay),
+			string(WorkspaceActivityActorKindDesignCheck),
 			string(WorkspaceActivityActorKindDesignUpdate),
 		})
 	case WorkspaceActivityActorKindAgent:
@@ -14289,6 +14317,11 @@ func (u WorkspaceActivityActor) Value() (any, error) {
 		return u.agent, nil
 	case WorkspaceActivityActorKindHighbay:
 		return u.highbay, nil
+	case WorkspaceActivityActorKindDesignCheck:
+		if u.designCheck == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivityActor")
+		}
+		return u.designCheck, nil
 	case WorkspaceActivityActorKindDesignUpdate:
 		if u.designUpdate == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceActivityActor")
@@ -14298,6 +14331,7 @@ func (u WorkspaceActivityActor) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceActivityActorKindAgent),
 			string(WorkspaceActivityActorKindHighbay),
+			string(WorkspaceActivityActorKindDesignCheck),
 			string(WorkspaceActivityActorKindDesignUpdate),
 		})
 	}
@@ -14346,6 +14380,12 @@ func (u *WorkspaceActivityActor) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetHighbay(v)
+	case string(WorkspaceActivityActorKindDesignCheck):
+		var v *DesignCheckProgress
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDesignCheck(v)
 	case string(WorkspaceActivityActorKindDesignUpdate):
 		var v *WorkspaceDesignUpdateActivity
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -14359,6 +14399,7 @@ func (u *WorkspaceActivityActor) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(WorkspaceActivityActorKindAgent),
 			string(WorkspaceActivityActorKindHighbay),
+			string(WorkspaceActivityActorKindDesignCheck),
 			string(WorkspaceActivityActorKindDesignUpdate),
 		})
 	}

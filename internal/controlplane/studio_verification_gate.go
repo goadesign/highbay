@@ -431,7 +431,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	evalRes, evalErr := c.evaluateSystemAt(compileCtx, repo, prefix, candidateCommit, "", expected, map[string]string{
 		"go.mod": string(goModBytes),
 		"go.sum": string(goSumBytes),
-	})
+	}, nil)
 	if evalErr != nil {
 		if compileCtx.Err() != nil || c.serverCtx.Err() != nil {
 			return fmt.Errorf("system design dependency verification interrupted: %w", evalErr)

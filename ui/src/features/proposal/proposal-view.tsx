@@ -271,7 +271,13 @@ export function ProposalView({
     ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option)
     : undefined;
   const previewOpen = previewOption !== undefined;
-  const flow = snapshot.flows.find((item) => item.key === (activeQuestion?.decision?.flow_key ?? flowKey));
+  const questionFlowKey = activeQuestion?.decision?.flow_key;
+  const questionFlow = questionFlowKey === undefined ? undefined
+    : snapshot.flows.find((item) => item.key === questionFlowKey);
+  // The flow list opens only the flow the person picked. The question's flow
+  // stays beside the question, so the list never repeats it and All flows
+  // always returns to the list.
+  const flow = snapshot.flows.find((item) => item.key === flowKey);
   const questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey);
   const followingQuestion = questionIndex < 0 ? undefined : unanswered[questionIndex + 1];
   const skipQuestion = followingQuestion === undefined ? undefined : () => onDecision(followingQuestion.key);
@@ -634,10 +640,7 @@ export function ProposalView({
 
   // Focused question view (opened from Needs you, a review finding, or editing a recorded answer).
   if (decisionKey !== undefined) {
-    const questionFlow = removingQuestion ? undefined
-      : activeQuestion?.decision?.flow_key !== undefined
-      ? snapshot.flows.find((item) => item.key === activeQuestion.decision?.flow_key)
-      : snapshot.flows[0];
+    const focusedFlow = removingQuestion ? undefined : questionFlow;
     return (
       <WorkspaceStage layout="split" view="proposal" question>
         <StageLead>
@@ -648,18 +651,18 @@ export function ProposalView({
           {receiptNotice}
         </StageLead>
         {detail !== undefined || reviewOpen ? (
-          <div className="dp-slot">{detailPane(previewOpen ? "the architecture impact" : questionFlow?.title ?? "your request")}</div>
-        ) : removingQuestion ? null : previewOpen || questionFlow !== undefined ? (
+          <div className="dp-slot">{detailPane(previewOpen ? "the architecture impact" : focusedFlow?.title ?? "your request")}</div>
+        ) : removingQuestion ? null : previewOpen || focusedFlow !== undefined ? (
           <StageRail
             title={previewOpen ? undefined : "This is about"}
             label={previewOpen ? "Architecture impact" : "This is about"}
-            action={previewOpen || questionFlow === undefined ? undefined : wholeFlowLink(questionFlow.key)}
+            action={previewOpen || focusedFlow === undefined ? undefined : wholeFlowLink(focusedFlow.key)}
           >
             <DecisionImpactRail
               snapshot={snapshot}
               decision={activeQuestion?.decision}
               option={previewOption}
-              questionFlow={questionFlow}
+              questionFlow={focusedFlow}
               previewOpen={previewOpen}
               onClosePreview={closePreview}
               designAddress={designAddress}
@@ -752,8 +755,6 @@ export function ProposalView({
     );
   }
 
-  const questionFlow = activeQuestion === undefined ? undefined : activeQuestion.decision?.flow_key !== undefined
-    ? snapshot.flows.find((item) => item.key === activeQuestion.decision?.flow_key) : snapshot.flows[0];
   const questionRail = showInlineStepper || savedReceipt !== null;
   return (
     <WorkspaceStage layout="overview" view="proposal" readyWalk={false}>

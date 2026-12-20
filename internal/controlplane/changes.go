@@ -47,7 +47,7 @@ type projectChanges struct {
 	activity           []*genhighbay.WorkspaceActivity
 	testRepair         *genhighbay.TestRepair
 	migration          *genhighbay.RepositoryMigration
-	storyRefreshState  string
+	storyEvaluation    storyEvaluationVersion
 	unreadableCards    []unreadableChangeFile
 	unreadableBriefs   []unreadableChangeFile
 	unknown            []*genhighbay.UnreadableWorkspaceChange
@@ -599,12 +599,12 @@ func (c *ControlPlane) readProjectChanges(
 		held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
 		checkableMerges: checkable, mergedChanges: merged, currentDesign: currentDesign, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, blockingDefect: blockingDefect,
-		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyRefreshState: story.State,
+		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyEvaluation: story,
 		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}
 	if team != nil {
 		state.terminalRequests = workspaceTerminalRequests(state)
-		state.activity = selectWorkspaceActivity(state, owner, baselineChecking)
+		state.activity = selectWorkspaceActivity(state, baselineChecking)
 	}
 	// Use the wire encoders so an absent progress union is omitted from
 	// settled runs and a new stage changes the version a browser waits on.

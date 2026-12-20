@@ -477,57 +477,13 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                     - subject:
                                         type: verification
                                         value:
@@ -535,57 +491,13 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                     - subject:
                                         type: verification
                                         value:
@@ -593,57 +505,13 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                     - subject:
                                         type: verification
                                         value:
@@ -651,57 +519,13 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -1653,57 +1477,13 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                     - subject:
                                         type: verification
                                         value:
@@ -1711,57 +1491,13 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -8630,57 +8366,13 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                     - subject:
                                         type: verification
                                         value:
@@ -8688,57 +8380,13 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                     - subject:
                                         type: verification
                                         value:
@@ -8746,57 +8394,13 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -31235,57 +30839,13 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                     - subject:
                                         type: verification
                                         value:
@@ -31293,57 +30853,13 @@ paths:
                                             run_id: "5"
                                       work:
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                         - actor:
-                                            type: agent
+                                            type: design_check
                                             value:
-                                                handle: v1
-                                                state:
-                                                    type: reported
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
+                                                step: generating
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -42975,6 +42491,24 @@ components:
                 - answer
                 - selection
                 - seen_revision
+        DesignCheckProgress:
+            type: object
+            properties:
+                step:
+                    type: string
+                    description: The step the check has reached.
+                    example: generating
+                    enum:
+                        - reading_draft
+                        - compiling
+                        - generating
+                        - finding_service_code
+                        - finishing
+            description: Highbay's check of the project's design draft, from the moment refresh_story starts reading the draft until the check ends. It belongs to the project because the draft names no change. It disappears when the check ends, or when refresh_story fails before starting it.
+            example:
+                step: generating
+            required:
+                - step
         DesignNoteReference:
             type: object
             properties:
@@ -77620,60 +77154,16 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/WorkspaceActivityWork'
-                    description: Current agents in team order, followed by saved Design updates in queue order and Highbay operations.
+                    description: Current agents in team order, followed by saved Design updates in queue order, Highbay operations and the running design check.
                     example:
                         - actor:
-                            type: agent
+                            type: design_check
                             value:
-                                handle: v1
-                                state:
-                                    type: reported
-                                    value:
-                                        last_report:
-                                            headline: 3f
-                                            reported_at: "2001-11-20T00:00:21Z"
-                                            steps:
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                            subject:
-                                                type: request
-                                                value: 2j2
+                                step: generating
                         - actor:
-                            type: agent
+                            type: design_check
                             value:
-                                handle: v1
-                                state:
-                                    type: reported
-                                    value:
-                                        last_report:
-                                            headline: 3f
-                                            reported_at: "2001-11-20T00:00:21Z"
-                                            steps:
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                            subject:
-                                                type: request
-                                                value: 2j2
+                                step: generating
                     minItems: 1
             description: Current observed activity for one subject, in an order that is independent of progress updates.
             example:
@@ -77684,57 +77174,13 @@ components:
                         run_id: "5"
                 work:
                     - actor:
-                        type: agent
+                        type: design_check
                         value:
-                            handle: v1
-                            state:
-                                type: reported
-                                value:
-                                    last_report:
-                                        headline: 3f
-                                        reported_at: "2001-11-20T00:00:21Z"
-                                        steps:
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                        subject:
-                                            type: request
-                                            value: 2j2
+                            step: generating
                     - actor:
-                        type: agent
+                        type: design_check
                         value:
-                            handle: v1
-                            state:
-                                type: reported
-                                value:
-                                    last_report:
-                                        headline: 3f
-                                        reported_at: "2001-11-20T00:00:21Z"
-                                        steps:
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                        subject:
-                                            type: request
-                                            value: 2j2
+                            step: generating
             required:
                 - subject
                 - work
@@ -77743,33 +77189,11 @@ components:
             properties:
                 actor:
                     type: object
-                    description: A role, project operation, or saved Design update.
+                    description: A role, project operation, running design check, or saved Design update.
                     example:
-                        type: agent
+                        type: design_check
                         value:
-                            handle: v1
-                            state:
-                                type: reported
-                                value:
-                                    last_report:
-                                        headline: 3f
-                                        reported_at: "2001-11-20T00:00:21Z"
-                                        steps:
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                        subject:
-                                            type: request
-                                            value: 2j2
+                            step: generating
                     anyOf:
                         - type: object
                           properties:
@@ -77791,14 +77215,24 @@ components:
                             value:
                                 type: string
                                 description: An observed Highbay operation, including a passing verification result that does not require action.
-                                example: baseline
+                                example: build_setup
                                 enum:
                                     - initializing
                                     - baseline
-                                    - evaluating_design
                                     - build_setup
                                     - verification_running
                                     - verification_passed
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - design_check
+                            value:
+                                $ref: '#/components/schemas/DesignCheckProgress'
                           required:
                             - type
                             - value
@@ -77816,31 +77250,9 @@ components:
             description: Work observed by the server, including saved Design updates still in the queue.
             example:
                 actor:
-                    type: agent
+                    type: design_check
                     value:
-                        handle: v1
-                        state:
-                            type: reported
-                            value:
-                                last_report:
-                                    headline: 3f
-                                    reported_at: "2001-11-20T00:00:21Z"
-                                    steps:
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
-                                    subject:
-                                        type: request
-                                        value: 2j2
+                        step: generating
             required:
                 - actor
         WorkspaceAdoption:
@@ -78557,57 +77969,13 @@ components:
                                 run_id: "5"
                           work:
                             - actor:
-                                type: agent
+                                type: design_check
                                 value:
-                                    handle: v1
-                                    state:
-                                        type: reported
-                                        value:
-                                            last_report:
-                                                headline: 3f
-                                                reported_at: "2001-11-20T00:00:21Z"
-                                                steps:
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                subject:
-                                                    type: request
-                                                    value: 2j2
+                                    step: generating
                             - actor:
-                                type: agent
+                                type: design_check
                                 value:
-                                    handle: v1
-                                    state:
-                                        type: reported
-                                        value:
-                                            last_report:
-                                                headline: 3f
-                                                reported_at: "2001-11-20T00:00:21Z"
-                                                steps:
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                subject:
-                                                    type: request
-                                                    value: 2j2
+                                    step: generating
                         - subject:
                             type: verification
                             value:
@@ -78615,57 +77983,13 @@ components:
                                 run_id: "5"
                           work:
                             - actor:
-                                type: agent
+                                type: design_check
                                 value:
-                                    handle: v1
-                                    state:
-                                        type: reported
-                                        value:
-                                            last_report:
-                                                headline: 3f
-                                                reported_at: "2001-11-20T00:00:21Z"
-                                                steps:
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                subject:
-                                                    type: request
-                                                    value: 2j2
+                                    step: generating
                             - actor:
-                                type: agent
+                                type: design_check
                                 value:
-                                    handle: v1
-                                    state:
-                                        type: reported
-                                        value:
-                                            last_report:
-                                                headline: 3f
-                                                reported_at: "2001-11-20T00:00:21Z"
-                                                steps:
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                subject:
-                                                    type: request
-                                                    value: 2j2
+                                    step: generating
                 adoption:
                     $ref: '#/components/schemas/WorkspaceAdoption'
                 agreement_summaries:
@@ -78930,57 +78254,13 @@ components:
                             run_id: "5"
                       work:
                         - actor:
-                            type: agent
+                            type: design_check
                             value:
-                                handle: v1
-                                state:
-                                    type: reported
-                                    value:
-                                        last_report:
-                                            headline: 3f
-                                            reported_at: "2001-11-20T00:00:21Z"
-                                            steps:
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                            subject:
-                                                type: request
-                                                value: 2j2
+                                step: generating
                         - actor:
-                            type: agent
+                            type: design_check
                             value:
-                                handle: v1
-                                state:
-                                    type: reported
-                                    value:
-                                        last_report:
-                                            headline: 3f
-                                            reported_at: "2001-11-20T00:00:21Z"
-                                            steps:
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                            subject:
-                                                type: request
-                                                value: 2j2
+                                step: generating
                     - subject:
                         type: verification
                         value:
@@ -78988,57 +78268,13 @@ components:
                             run_id: "5"
                       work:
                         - actor:
-                            type: agent
+                            type: design_check
                             value:
-                                handle: v1
-                                state:
-                                    type: reported
-                                    value:
-                                        last_report:
-                                            headline: 3f
-                                            reported_at: "2001-11-20T00:00:21Z"
-                                            steps:
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                            subject:
-                                                type: request
-                                                value: 2j2
+                                step: generating
                         - actor:
-                            type: agent
+                            type: design_check
                             value:
-                                handle: v1
-                                state:
-                                    type: reported
-                                    value:
-                                        last_report:
-                                            headline: 3f
-                                            reported_at: "2001-11-20T00:00:21Z"
-                                            steps:
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                            subject:
-                                                type: request
-                                                value: 2j2
+                                step: generating
                 adoption:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9

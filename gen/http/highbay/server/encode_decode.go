@@ -17065,6 +17065,15 @@ func marshalHighbayWorkspaceActivityWorkToWorkspaceActivityWorkResponseBody(v *h
 			u := res.Actor
 			u.SetHighbay((string)(obj))
 			res.Actor = u
+		case "design_check":
+			actual, _ := v.Actor.AsDesignCheck()
+			var obj *DesignCheckProgressResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignCheckProgressToDesignCheckProgressResponseBody(actual)
+			}
+			u := res.Actor
+			u.SetDesignCheck((*DesignCheckProgressResponseBody)(obj))
+			res.Actor = u
 		case "design_update":
 			actual, _ := v.Actor.AsDesignUpdate()
 			var obj *WorkspaceDesignUpdateActivityResponseBody
@@ -17279,6 +17288,17 @@ func marshalHighbayStoppedAgentActivityToStoppedAgentActivityResponseBody(v *hig
 // *highbay.EmptyAgentReport.
 func marshalHighbayEmptyAgentReportToEmptyAgentReportResponseBody(v *highbay.EmptyAgentReport) *EmptyAgentReportResponseBody {
 	res := &EmptyAgentReportResponseBody{}
+
+	return res
+}
+
+// marshalHighbayDesignCheckProgressToDesignCheckProgressResponseBody builds a
+// value of type *DesignCheckProgressResponseBody from a value of type
+// *highbay.DesignCheckProgress.
+func marshalHighbayDesignCheckProgressToDesignCheckProgressResponseBody(v *highbay.DesignCheckProgress) *DesignCheckProgressResponseBody {
+	res := &DesignCheckProgressResponseBody{
+		Step: string(v.Step),
+	}
 
 	return res
 }
