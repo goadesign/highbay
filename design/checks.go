@@ -44,7 +44,7 @@ var ReadCheckOutputPayload = Type("ReadCheckOutputPayload", func() {
 
 // CheckOutputPage is one bounded page of captured output.
 var CheckOutputPage = Type("CheckOutputPage", func() {
-	Description("One page of at most 16 KiB of a check operation's captured output.")
+	Description("One page of a check operation's captured output. Direct HTTP reads by the browser owner return up to 1 MiB. Other reads return up to 16 KiB.")
 	Attribute("text", String, "The page text.")
 	Attribute("next_cursor", String, "Cursor for the following page; absent when this page reaches the end.")
 	Attribute("captured_bytes", Int64, "Total bytes captured for the operation.")

@@ -130,7 +130,7 @@ func (c *ControlPlane) readRepositoryDiff(
 	if _, err := file.ReadAt(raw, offset); err != nil {
 		return nil, fmt.Errorf("read the saved repair diff: %w", err)
 	}
-	body, consumed := outputText(raw, end == size)
+	body, consumed := outputText(raw, end == size, maxCheckMessageBytes)
 	result := &genhighbay.RepairDiffPage{
 		CandidateCommit: commit, CheckOpID: opID, ModuleDirectory: moduleDirectory, FileHeadings: headings,
 		Text: body,

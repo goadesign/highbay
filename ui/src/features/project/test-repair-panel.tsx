@@ -3,7 +3,7 @@
 import React, { useId, useLayoutEffect, useMemo, useRef } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog } from "../../ui";
 import type { GetTestRepairFileRequest, RepairCheck, TestRepair } from "../../types";
-import { shortCommit } from "../../domain/adoption";
+import { shortCommit, type OpenCheckOutput } from "../../domain/adoption";
 import { ReviewFileGroup } from "./review-file-group";
 import { SavedPatch } from "./saved-patch";
 import { CheckedFileSourceContent } from "./checked-file-source";
@@ -35,8 +35,8 @@ export interface TestRepairPanelProps {
   onConfirmChange: (key: string, checked: boolean) => void;
   onOpenDiff: (repairID: string) => void;
   onOpenFile: (selected: GetTestRepairFileRequest) => void;
-  onOpenOutput: (opID: string, title: string) => void;
-  onOpenBaselineOutput: (opID: string, title: string) => void;
+  onOpenOutput: OpenCheckOutput;
+  onOpenBaselineOutput: OpenCheckOutput;
   onRefresh: () => void;
 }
 
@@ -57,7 +57,7 @@ export function RepairCheckCard({
   outputButtonLabel: string;
   outputTitle: string;
   disabled: boolean;
-  onOpenOutput: (opID: string, title: string) => void;
+  onOpenOutput: OpenCheckOutput;
 }) {
   const summary = repairCheckSummary(check, kind, commit);
   const canViewOutput = check.state !== "running" && check.op_id !== "";
@@ -94,7 +94,7 @@ export function RepairCheckCard({
           <LinkButton
             variant="text"
             disabled={disabled}
-            onClick={() => onOpenOutput(check.op_id, outputTitle)}
+            onClick={(event) => onOpenOutput(check.op_id, outputTitle, event.currentTarget)}
           >
             {outputButtonLabel}
           </LinkButton>
@@ -220,7 +220,8 @@ export function TestRepairPanel({
         <div className="adoption-actions">
           {startingCheck === undefined ? null : (
             <Button variant="secondary" disabled={disabled}
-              onClick={() => onOpenBaselineOutput(startingCheck.op_id, underway ? "Baseline tests failed" : "Original baseline failed")}>
+              onClick={(event) => onOpenBaselineOutput(startingCheck.op_id,
+                underway ? "Baseline tests failed" : "Original baseline failed", event.currentTarget)}>
               {underway ? "View test results" : "View starting test results"}
             </Button>
           )}

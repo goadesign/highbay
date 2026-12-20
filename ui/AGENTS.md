@@ -10,6 +10,10 @@ that works before Highbay knows the system's name. Let the next action
 identify whose turn it is. Report a quiet result only where the person
 opened a view expecting that result.
 
+Use familiar icons for Back, Close, Expand and other standard actions. Give
+each an accessible name, a tooltip, and a touch target. Use a text label when
+the difference matters, as in opening one test versus the full check log.
+
 ## Product names
 
 Use the same name for a thing wherever it appears, including headings, buttons,
@@ -236,8 +240,9 @@ To review the real UI interactively without LLMs or Docker, run:
 | `SplitPane` | Render a resizable desktop two-pane layout with pointer drag, keyboard resizing, double-click reset, persistence, and mobile single-column collapse. |
 | `Icon` | Add a decorative shape to an already named control. |
 | `ModalDialog` | Open a centered dialog or right-hand side sheet using the browser's modal behavior. |
-| `DetailPane`, `DetailPanePlace`, `DetailPaneProps` | Open reading detail beside the work (saved answers, independent review, assumptions, design checks, design history, check output) in the rail, side, overlay, or sheet place without hiding or blocking the page. The place alone decides the desktop close control ("← Back to {returnTo}" for rail/sheet, × named "Close {title}" for side/overlay); `returnTo` is required for every place because the phone sheet's 48 px back button is named from it. The pane owns heading focus on open, Escape to close, and focus return to the opener. A host can set `back` to return to a parent view within the pane and pass `bodyRef` to restore its reading position. A rail pane runs from its host column's left edge and the stage body's top edge to the window's right and bottom edges: the pane records its resting top in `--dp-rest-top` (re-recorded by a `ResizeObserver` on the host column, stage body and design studio header when layout moves it — never on scroll), and CSS moves its top from there flush under the app bar as the window scrolls, so the change head, step bar and tabs stay visible above it at rest. Hosts render it inside the column it replaces (`.dp-slot`), and `returnTo` names that resting column content — the submitted-request card (`.req-card`), the flow context, or the diagram. An overlay pane anchors by layout inside its host stage container (below the Design tabs) at `--dp-overlay-width` (480px); hosts that inset a canvas by the pane read that token. |
+| `DetailPane`, `DetailPanePlace`, `DetailPaneProps` | Open reading detail beside the work (saved answers, independent review, assumptions, design checks, design history, check output) in the rail, side, overlay, or sheet place without hiding or blocking the page. For header navigation, the place decides the desktop close control ("← Back to {returnTo}" for rail/sheet, × named "Close {title}" for side/overlay); `returnTo` is required for every place because the phone sheet's 48 px back button is named from it. The pane owns heading focus on open, Escape to close, and focus return to the opener. A host can set `back` to return to a parent view within the pane and pass `bodyRef` to restore its reading position. A rail pane runs from its host column's left edge and the stage body's top edge to the window's right and bottom edges: the pane records its resting top in `--dp-rest-top` (re-recorded by a `ResizeObserver` on the host column, stage body and design studio header when layout moves it — never on scroll), and CSS moves its top from there flush under the app bar as the window scrolls, so the change head, step bar and tabs stay visible above it at rest. Hosts render it inside the column it replaces (`.dp-slot`), and `returnTo` names that resting column content — the submitted-request card (`.req-card`), the flow context, or the diagram. An overlay pane anchors by layout inside its host stage container (below the Design tabs) at `--dp-overlay-width` (480px); hosts that inset a canvas by the pane read that token. |
 | `SourceCode` | Show source read-only: Go tokens in the theme's source colors, line numbers outside the copied text, long lines wrapped at spaces and after the slashes of quoted paths with a hanging indent, and marked lines. It never scrolls sideways. |
+| `CheckLogText` | Show all received check output in one continuous reading region. Defer layout of offscreen sections and highlight matches across section boundaries. |
 | `tokenizeSource` | Split Go source into lines of comment, string, number, keyword, and identifier tokens with their byte columns. |
 | `patchLines` | Read unified diff text, a whole patch or one file's hunks, into `SourceCode` lines with each line's role. Lines inside a hunk are read by the hunk header's line counts, never by their text, so an added line that reads `+++ b/x` keeps its mark and no hunk line is taken for a file header. |
 | `Stage` | Show where the Architect is in the design. |
@@ -258,6 +263,12 @@ To review the real UI interactively without LLMs or Docker, run:
 | `ProgressChecklist` | Show the steps for the person’s selected work and mark its current step. |
 | `BuildScopeCard` | Link to the saved agreements in the displayed build from Build and Validate. |
 | `WorkspaceBar`, `ChangeHeader`, `WorkspaceLink` | Show the invariant global project bar, render the change-scoped Discover–Validate stepper beneath it, and move to an addressed view. |
+
+A `DetailPane` with a reading footer keeps Close at the end of the footer
+while the evidence scrolls. The start holds Back to the immediate parent or a
+root evidence link such as **Full check log**. Back restores the parent's
+reading position and opener. Close returns to the project opener. Other
+reading panes use the place-based header controls described above.
 
 Run the build to enforce these boundaries and regenerate the embedded page.
 For a journey change, check the rendered widescreen, desktop, and phone layouts

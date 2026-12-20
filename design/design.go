@@ -1176,12 +1176,12 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("read_check_output", func() {
-		Description("Return one page of at most 16 KiB of check output, with a cursor for the next page and the count of bytes not captured. A repair worker can read only its baseline and repair checks.")
+		Description("Return one page of check output, with a cursor for the next page and the count of bytes not captured. A direct HTTP read by the browser owner returns up to 1 MiB. Other reads return up to 16 KiB. A repair worker can read only its baseline and repair checks.")
 		Payload(ReadCheckOutputPayload)
 		Result(CheckOutputPage)
 		Error("not_found", ErrorResult, "No accessible output exists for the selected operation.")
 		Error("unprocessable", ErrorResult, "The request does not specify exactly one of op_id or cursor, or the cursor is invalid.")
-		Tool("read_check_output", "Read output for a check you can access. For the first page pass only the check's op_id. For a later page pass only the previous page's next_cursor as cursor. A positive dropped_bytes count means part of the output was not captured.")
+		Tool("read_check_output", "Read up to 16 KiB of saved output for a check you can access. For the first page pass only the check's op_id. For a later page pass only the previous page's next_cursor as cursor. A positive dropped_bytes count means part of the output was not captured.")
 		HTTP(func() {
 			POST("/workspace/check/output")
 			Response(StatusOK)
