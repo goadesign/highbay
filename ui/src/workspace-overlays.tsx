@@ -260,8 +260,9 @@ export function WorkspaceOverlays({
       <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />
       {evidence?.kind === "output" ? (
         <BaselineOutputPane
-          key={evidence.output.opID}
+          key={adoption.evidenceVersion}
           output={evidence.output}
+          opener={evidence.opener}
           baselineEvidence={baselineEvidenceForOperation(evidence.output.opID, workspace.adoption, workspace.test_repair)}
           disabled={disabled}
           onClose={adoption.closeEvidence}
@@ -269,6 +270,7 @@ export function WorkspaceOverlays({
           onLoadFailures={() => void adoption.loadBaselineFailures()}
           onReadFailure={adoption.readOutputFromFailure}
           onReadFullOutput={adoption.readFullOutput}
+          onReturnToResults={adoption.returnToBaselineFailures}
           onViewSource={(failure) => void adoption.viewBaselineSource(failure)}
           onReturnToOutput={adoption.returnToBaselineOutput}
         />

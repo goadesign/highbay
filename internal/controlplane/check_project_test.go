@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -593,6 +594,47 @@ func TestReadCheckOutputBudgetsTheTextTheCallerReceives(t *testing.T) {
 		p = &genhighbay.ReadCheckOutputPayload{Cursor: page.NextCursor}
 	}
 	assert.Equal(t, validText(raw), got.String(), "the pages hold every captured byte, invalid ones as U+FFFD")
+	// The owner's browser and the owner's MCP calls use the same credential
+	// and cursor format, but only direct browser reads use the larger budget.
+	id = strings.Repeat("cd", 16)
+	browserText := strings.Repeat("x", browserCheckOutputBytes-1) + "é\nlast"
+	writeTree(t, filepath.Join(cp.checkWorkDir, id), map[string]string{
+		outputFile:     browserText,
+		outputMetaFile: fmt.Sprintf(`{"captured":%d,"dropped":3}`, len(browserText)),
+	})
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/workspace/check/output",
+		strings.NewReader(fmt.Sprintf(`{"op_id":%q}`, id)))
+	request.Header.Set("Authorization", "Bearer generation-token")
+	request.Header.Set("Content-Type", "application/json")
+	handler := NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{
+		"generation-token": {ID: "developer@example.com"},
+	}))
+	read := httptest.NewRecorder()
+	handler.ServeHTTP(read, request)
+	require.Equal(t, http.StatusOK, read.Code)
+	type outputPage struct {
+		Text         string  `json:"text"`
+		NextCursor   *string `json:"next_cursor"`
+		DroppedBytes int64   `json:"dropped_bytes"`
+	}
+	var first outputPage
+	require.NoError(t, json.Unmarshal(read.Body.Bytes(), &first))
+	require.Len(t, first.Text, browserCheckOutputBytes-1)
+	assert.Equal(t, int64(3), first.DroppedBytes)
+	require.NotNil(t, first.NextCursor)
+	rest, err := client.ReadCheckOutput(t.Context(), &genhighbay.ReadCheckOutputPayload{Cursor: first.NextCursor})
+	require.NoError(t, err)
+	assert.Equal(t, "é\nlast", rest.Text)
+	assert.Nil(t, rest.NextCursor)
+
+	result := mcpRequest(t, srv.URL, "generation-token", "tools/call", "read_check_output",
+		fmt.Sprintf(`{"name":"read_check_output","arguments":{"op_id":%q}}`, id))
+	var call struct {
+		StructuredContent outputPage `json:"structuredContent"`
+	}
+	require.NoError(t, json.Unmarshal(result, &call))
+	assert.Len(t, call.StructuredContent.Text, maxCheckMessageBytes)
+	assert.NotNil(t, call.StructuredContent.NextCursor)
 	// A page holds 5461 replacement characters (16383 bytes), so the 16384
 	// invalid bytes fill three pages with one left; it and the 10002 bytes
 	// of "é…ok" fit the fourth.

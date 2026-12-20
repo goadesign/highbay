@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -23,12 +24,21 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+// browserCheckOutputBytes bounds one direct browser response before JSON
+// encoding. The browser requests one page at a time and may read every page.
+const browserCheckOutputBytes = 1 << 20
+
+// browserCheckOutputKey identifies the authenticated owner's direct HTTP
+// read. MCP calls use the smaller model-facing budget even for that owner.
+type browserCheckOutputKey struct{}
+
 // opIDPattern is the shape of an operation ID: 32 lowercase hex digits.
 var opIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-// ReadCheckOutput returns one page of an operation's captured output as at
-// most 16 KiB of valid UTF-8 text, starting at the cursor, with the next
-// cursor and the operation's captured and dropped byte counts (raw bytes).
+// ReadCheckOutput returns one page of an operation's captured UTF-8 output
+// from the cursor, with the next cursor and original captured and dropped
+// byte counts. Direct reads by the browser owner can receive up to 1 MiB
+// per page. All other calls can receive up to 16 KiB.
 // A saved output shorter than its accounting is an error, never an empty
 // page. It requires an authenticated principal.
 func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCheckOutputPayload) (res *genhighbay.CheckOutputPage, retErr error) {
@@ -110,7 +120,11 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 		return nil, err
 	}
 	defer f.Close()
-	buf := make([]byte, min(int64(maxCheckMessageBytes), meta.Captured-offset))
+	pageBytes := maxCheckMessageBytes
+	if browser, _ := ctx.Value(browserCheckOutputKey{}).(bool); browser {
+		pageBytes = browserCheckOutputBytes
+	}
+	buf := make([]byte, min(int64(pageBytes), meta.Captured-offset))
 	logBytes := min(int64(len(buf)), max(0, logEnd-offset))
 	if n, err := f.ReadAt(buf[:logBytes], offset); int64(n) < logBytes {
 		return nil, fmt.Errorf("the output of op_id %q ends before byte %d that its accounting records; its operation directory was changed: %w", opID, offset+logBytes, err)
@@ -120,7 +134,7 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 			return nil, fmt.Errorf("read service import report of op_id %q: %w", opID, err)
 		}
 	}
-	text, consumed := outputText(buf, offset+int64(len(buf)) == meta.Captured)
+	text, consumed := outputText(buf, offset+int64(len(buf)) == meta.Captured, pageBytes)
 	page := &genhighbay.CheckOutputPage{Text: text, CapturedBytes: meta.Captured, DroppedBytes: meta.Dropped}
 	if next := offset + int64(consumed); next < meta.Captured {
 		cursor := encodeCursor(opID, next)
@@ -129,15 +143,30 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 	return page, nil
 }
 
-// outputText converts raw captured bytes into at most maxCheckMessageBytes
-// of valid UTF-8 text, the text a caller receives, and returns it with the
+// browserCheckOutput marks only the direct HTTP owner's call before the
+// generated handler reads the page. It uses the trusted session principal.
+func browserCheckOutput(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if principal, ok := PrincipalFromContext(r.Context()); ok && principal.Kind == CallerUser {
+			r = r.WithContext(context.WithValue(r.Context(), browserCheckOutputKey{}, true))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// outputText converts raw capture bytes into at most limit bytes of UTF-8
+// text, the text a caller receives, and returns it with the
 // number of raw bytes it covers, where the next page starts. Each invalid
 // byte becomes U+FFFD (3 bytes), as JSON encoding would make it, so the
 // budget holds after transport. A character cut off at the end of raw is
 // left for the next page unless atEnd. The first character always fits, so
 // every page makes progress.
-func outputText(raw []byte, atEnd bool) (string, int) {
+func outputText(raw []byte, atEnd bool, limit int) (string, int) {
+	if len(raw) <= limit && utf8.Valid(raw) {
+		return string(raw), len(raw)
+	}
 	var b strings.Builder
+	b.Grow(min(len(raw), limit))
 	i := 0
 	for i < len(raw) {
 		if !atEnd && !utf8.FullRune(raw[i:]) && i > 0 {
@@ -148,7 +177,7 @@ func outputText(raw []byte, atEnd bool) (string, int) {
 		if r == utf8.RuneError && size == 1 {
 			piece = string(utf8.RuneError)
 		}
-		if b.Len()+len(piece) > maxCheckMessageBytes {
+		if b.Len()+len(piece) > limit {
 			break
 		}
 		b.WriteString(piece)

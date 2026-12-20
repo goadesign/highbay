@@ -16,6 +16,9 @@ const paths = {
   maximize: "M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5",
   restore: "M4 9h5V4m6 0v5h5M9 20v-5H4m11 5v-5h5",
   arrow: "M4 12h15m-6-6 6 6-6 6",
+  back: "M20 12H5m6-6-6 6 6 6",
+  search: "M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z",
+  down: "M12 4v15m-6-6 6 6 6-6",
 } as const;
 
 // Icon supplies a shape while the surrounding control supplies its name.

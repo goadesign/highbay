@@ -1,14 +1,15 @@
 // Named failures and their retained output in the original baseline check.
 import React from "react";
-import { Button, LinkButton } from "../../ui";
+import { Button, Icon, LinkButton } from "../../ui";
 import type { BaselineFailureList } from "../../domain/adoption";
 import type { BaselineTestFailure } from "../../types";
 
-export function BaselineTestFailures({ evidence, disabled, onLoad, onRead, onSource }: {
+export function BaselineTestFailures({ evidence, disabled, returned, onLoad, onRead, onSource }: {
   evidence: BaselineFailureList;
   disabled: boolean;
+  returned?: Pick<BaselineTestFailure, "package" | "test">;
   onLoad: () => void;
-  onRead: (cursor: string) => void;
+  onRead: (failure: BaselineTestFailure, cursor: string, opener: HTMLButtonElement) => void;
   onSource: (failure: BaselineTestFailure, opener: HTMLButtonElement) => void;
 }) {
   const { page, loading, error } = evidence;
@@ -20,7 +21,6 @@ export function BaselineTestFailures({ evidence, disabled, onLoad, onRead, onSou
   }
   return (
     <section className="baseline-test-failures" aria-label="Reported test failures">
-      {packages.size === 0 ? null : <h3>Reported test failures</h3>}
       {loading && page === null ? <p role="status">Loading failed tests…</p> : null}
       {error === null ? null : <p role="alert">{error}</p>}
       {page?.capture === "unavailable" ? <p>A list of failed tests is unavailable.</p> : null}
@@ -28,29 +28,31 @@ export function BaselineTestFailures({ evidence, disabled, onLoad, onRead, onSou
       {page?.capture === "complete" && page.failures.length === 0 ? (
         <p>Go did not identify an individual failed test.</p>
       ) : null}
-      {packages.size === 0 ? null : <p>Package errors may appear only in the check output.</p>}
       {packages.size === 0 ? null : (
         <ul className="baseline-test-failure-list">
           {Array.from(packages, ([pkg, failures]) => (
             <li key={pkg}>
-              <h4><code>{pkg}</code></h4>
+              <h4><CodeIdentifier value={pkg} /></h4>
               <ul>
                 {failures.map((failure) => {
                   const cursor = failure.output_cursor;
                   return (
-                    <li key={failure.test}>
-                      {cursor === undefined ? <code>{failure.test}</code> : (
+                    <li key={failure.test}
+                      data-returned={returned?.package === pkg && returned.test === failure.test ? true : undefined}>
+                      {cursor === undefined ? <>
+                        <CodeIdentifier value={failure.test} />
+                        <LinkButton variant="text" disabled={disabled}
+                          aria-label={`View source for ${failure.test} in ${pkg}`}
+                          onClick={(event) => onSource(failure, event.currentTarget)}>
+                          View source
+                        </LinkButton>
+                      </> : (
                         <LinkButton variant="text" disabled={disabled}
                           aria-label={`Read output for ${failure.test} in ${pkg}`}
-                          onClick={() => onRead(cursor)}>
-                          <code>{failure.test}</code>
+                          onClick={(event) => onRead(failure, cursor, event.currentTarget)}>
+                          <CodeIdentifier value={failure.test} /> <Icon name="chevron" />
                         </LinkButton>
                       )}
-                      <LinkButton variant="text" disabled={disabled}
-                        aria-label={`View source for ${failure.test} in ${pkg}`}
-                        onClick={(event) => onSource(failure, event.currentTarget)}>
-                        View source
-                      </LinkButton>
                     </li>
                   );
                 })}
@@ -66,4 +68,12 @@ export function BaselineTestFailures({ evidence, disabled, onLoad, onRead, onSou
       )}
     </section>
   );
+}
+
+// CodeIdentifier prefers wrapping after a slash and preserves the exact
+// identifier when the person selects and copies it.
+export function CodeIdentifier({ value }: { value: string }) {
+  return <code>{value.split("/").map((part, index) => (
+    <React.Fragment key={index}>{index === 0 ? null : <>/<wbr /></>}{part}</React.Fragment>
+  ))}</code>;
 }

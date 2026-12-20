@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"net/http"
@@ -79,7 +80,10 @@ func newFakeCheckGo(t *testing.T) *fakeCheckGo {
 	require.NoError(t, err)
 	path := filepath.Join(t.TempDir(), "check-go")
 	shellQuote := func(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'" }
-	script := "#!/bin/sh\nexec " + shellQuote(self) + " check-go " + shellQuote(srv.URL) + " \"$@\"\n"
+	// The fake command completes its response and output before exiting. Keep
+	// race detection without its default exit delay for each invocation.
+	script := "#!/bin/sh\nGORACE=\"${GORACE:+$GORACE }atexit_sleep_ms=0\" exec " +
+		shellQuote(self) + " check-go " + shellQuote(srv.URL) + " \"$@\"\n"
 	require.NoError(t, os.WriteFile(path, []byte(script), 0o700))
 	t.Setenv(testGoExecutableEnv, path)
 	return state
@@ -111,38 +115,39 @@ func (f *fakeCheckGo) handle(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// runFakeCheckGo observes a real child process's argv, environment, and cwd.
-func runFakeCheckGo(endpoint string, args []string) error {
+// runFakeCheckGo reports the child process's argv, environment, and cwd. It
+// closes the controller response and writes the output before returning its exit code.
+func runFakeCheckGo(endpoint string, args []string) (int, error) {
 	dir, err := os.Getwd()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	tmp, err := filepath.EvalSymlinks(os.Getenv("TMPDIR"))
 	if err != nil {
-		return err
+		return 0, err
 	}
 	raw, err := json.Marshal(checkGoCommand{Args: args, Env: os.Environ(), Dir: dir, Tmp: tmp})
 	if err != nil {
-		return err
+		return 0, err
 	}
 	client := &http.Client{Timeout: time.Minute}
+	defer client.CloseIdleConnections()
 	response, err := client.Post(endpoint, "application/json", bytes.NewReader(raw))
 	if err != nil {
-		return err
+		return 0, err
 	}
-	defer response.Body.Close()
 	var result checkGoResult
-	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
-		return err
+	decodeErr := json.NewDecoder(response.Body).Decode(&result)
+	if err := errors.Join(decodeErr, response.Body.Close()); err != nil {
+		return 0, err
 	}
 	if _, err := io.WriteString(os.Stderr, result.Stderr); err != nil {
-		return err
+		return 0, err
 	}
 	if _, err := io.WriteString(os.Stdout, result.Stdout); err != nil {
-		return err
+		return 0, err
 	}
-	os.Exit(result.ExitCode)
-	return nil
+	return result.ExitCode, nil
 }
 
 // source returns the operation-owned source, even for manifest-only commands.

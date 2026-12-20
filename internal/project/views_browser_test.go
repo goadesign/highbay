@@ -464,10 +464,21 @@ rl.once("line", async (line) => {
   if (!passing) {
     for (const [index, pkg] of (unnamed ? [] : ["cmd/worker", "inventory", "shipping"]).entries()) {
       for (let item = 0; item < 11; item++) {
-        const test = item === 0 && index === 0 ? "TestOrdersBaseline/missing_order" : "TestReport" + item;
-        failures.push({ package: "example.com/orders/" + pkg, test, output_offset: Buffer.byteLength(output) });
+        const test = item === 0 && index === 0 ? "TestOrdersBaseline/missing_order" : "TestReport" + item +
+          "/when_the_order_has_several_shipments_in_different_warehouses" +
+          "/and_the_worker_updates_the_requested_shipping_address";
+        const failure = { package: "example.com/orders/" + pkg, test };
+        if (item !== 0 || index !== 0) failure.output_offset = Buffer.byteLength(output);
+        failures.push(failure);
         output += "--- FAIL: " + test + " (0.00s)\n";
       }
+    }
+    if (mode === "hold-fail") {
+      // Put diagnostic text across the direct-browser page boundary.
+      const line = "    module fixture step complete\n";
+      const beforeMarker = (1 << 20) - 12 - Buffer.byteLength(output);
+      output += line.repeat(Math.floor(beforeMarker / line.length)) +
+        " ".repeat(beforeMarker % line.length) + "check-output-page-marker\n";
     }
     for (let index = 0; index < 24; index++) {
       output += "panic: startup failed before tests\n" + "    setup stack frame\n".repeat(36) +
@@ -477,7 +488,9 @@ rl.once("line", async (line) => {
   if (!setupFailed) {
     const raw = Buffer.from(output, "utf8");
     fs.writeFileSync(path.join(spec.dir, "output.log"), raw);
-    fs.writeFileSync(path.join(spec.dir, "output.json"), JSON.stringify({ captured: raw.length, dropped: 0 }));
+    fs.writeFileSync(path.join(spec.dir, "output.json"), JSON.stringify({
+      captured: raw.length, dropped: mode === "hold-fail" ? 4096 : 0,
+    }));
   } else if (damagedLog) {
     fs.writeFileSync(path.join(spec.dir, "output.json"), "<unreadable output metadata>");
   }

@@ -14,7 +14,7 @@ export function DropdownMenu({ label, trigger, children, disabled, onClosed }: {
   const portalContainer = useDialogPortalContainer();
   return (
     <Menu.Root modal={false}>
-      <Menu.Trigger className="workspace-link" aria-label={label} disabled={disabled}>{trigger}</Menu.Trigger>
+      <Menu.Trigger className="workspace-link" aria-label={label} title={label} disabled={disabled}>{trigger}</Menu.Trigger>
       <Menu.Portal container={portalContainer}>
         <Menu.Content className="workspace-options-panel" sideOffset={5} align="end"
           onCloseAutoFocus={onClosed === undefined ? undefined : () => queueMicrotask(onClosed)}>
@@ -26,6 +26,10 @@ export function DropdownMenu({ label, trigger, children, disabled, onClosed }: {
 }
 
 // DropdownItem invokes an action and lets the menu restore focus to the trigger.
-export function DropdownItem({ children, onSelect }: { children: React.ReactNode; onSelect: () => void }) {
-  return <Menu.Item className="workspace-option" onSelect={onSelect}>{children}</Menu.Item>;
+export function DropdownItem({ children, onSelect, disabled }: {
+  children: React.ReactNode;
+  onSelect: () => void;
+  disabled?: boolean;
+}) {
+  return <Menu.Item className="workspace-option" onSelect={onSelect} disabled={disabled}>{children}</Menu.Item>;
 }

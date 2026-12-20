@@ -9248,7 +9248,7 @@ paths:
             tags:
                 - highbay
             summary: read_check_output highbay
-            description: Return one page of at most 16 KiB of check output, with a cursor for the next page and the count of bytes not captured. A repair worker can read only its baseline and repair checks.
+            description: Return one page of check output, with a cursor for the next page and the count of bytes not captured. A direct HTTP read by the browser owner returns up to 1 MiB. Other reads return up to 16 KiB. A repair worker can read only its baseline and repair checks.
             operationId: highbay#read_check_output
             parameters:
                 - name: read_check_output_request_body
@@ -17630,7 +17630,7 @@ definitions:
                 type: string
                 description: The page text.
                 example: Vel qui ratione maiores eveniet.
-        description: One page of at most 16 KiB of a check operation's captured output.
+        description: One page of a check operation's captured output. Direct HTTP reads by the browser owner return up to 1 MiB. Other reads return up to 16 KiB.
         example:
             captured_bytes: 3542818214103718799
             dropped_bytes: 4992140570090331292
