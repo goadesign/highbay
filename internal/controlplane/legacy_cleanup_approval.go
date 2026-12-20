@@ -119,8 +119,14 @@ func (c *ControlPlane) legacyCleanupResult(ctx context.Context, feature briefRec
 		c.requireMigrationCheckout(ctx, *feature.Delivery.Migration, cleanup.Base) == nil {
 		result.WorkerAction = action
 	}
-	if cleanup.Message != "" {
-		result.Message = &cleanup.Message
+	// A merged cleanup has no failure left to explain, so its message is
+	// only what the cleanup after the merge kept.
+	message := cleanup.Message
+	if cleanup.State == "merged" {
+		message = cleanup.KeptNotice
+	}
+	if message != "" {
+		result.Message = &message
 	}
 	if err := c.requireLegacyCleanupApproval(ctx, feature, state, candidate); err != nil {
 		result.Approval.SetUnavailable(&genhighbay.RepairApprovalUnavailable{Reason: err.Error()})
@@ -256,7 +262,7 @@ func (c *ControlPlane) applyLegacyCleanup(
 	// also says what Highbay kept. A restart in between finds the record
 	// still merging and repeats the cleanup for the same landed commit.
 	notice := c.cleanUpMergedCheckout(ctx, cleanup.checkout(c.cards.dir, migration), commit)
-	cleanup.State, cleanup.Commit, cleanup.Message = "merged", commit, notice
+	cleanup.State, cleanup.Commit, cleanup.Message, cleanup.KeptNotice = "merged", commit, "", notice
 	c.mu.Lock()
 	err = c.cards.replaceBriefManifest(*feature)
 	c.mu.Unlock()

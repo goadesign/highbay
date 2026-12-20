@@ -463,6 +463,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	saved, err = cp.loadMigrationFeature(feature.ChangeID)
 	require.NoError(t, err)
 	assert.Equal(t, "verifying_story", saved.Delivery.Migration.Cleanup.State)
+	assert.NotEmpty(t, saved.Delivery.Migration.Cleanup.Message, "the refused attempt's failure stays saved")
 	saved.Delivery.Migration.Cleanup.Candidate = &checkedCandidate
 	saved.Delivery.Migration.Cleanup.State = "merging"
 	require.NoError(t, cp.cards.replaceBriefManifest(saved))
@@ -507,6 +508,23 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.NotNil(t, overview.Migration)
 	require.NotNil(t, overview.Migration.Cleanup)
 	assert.Equal(t, &keptIgnored, overview.Migration.Cleanup.Message)
+	// A record an earlier build merged can still hold the failure of an
+	// attempt that later succeeded, and no kept notice. It reports nothing.
+	cp.mu.Lock()
+	earlierBuild, err := cp.loadMigrationFeature(feature.ChangeID)
+	require.NoError(t, err)
+	mergedRecord := *earlierBuild.Delivery.Migration.Cleanup
+	earlierBuild.Delivery.Migration.Cleanup.Message = "git merge failed: exit status 128"
+	earlierBuild.Delivery.Migration.Cleanup.KeptNotice = ""
+	require.NoError(t, cp.cards.replaceBriefManifest(earlierBuild))
+	cp.mu.Unlock()
+	overview, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Nil(t, overview.Migration.Cleanup.Message, "a merged cleanup reports no earlier failure")
+	cp.mu.Lock()
+	*earlierBuild.Delivery.Migration.Cleanup = mergedRecord
+	require.NoError(t, cp.cards.replaceBriefManifest(earlierBuild))
+	cp.mu.Unlock()
 
 	// If Git already moved, later edits cannot prevent recording that fact.
 	cp.mu.Lock()
@@ -526,7 +544,8 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.Equal(t, "merged", recovered.Delivery.Migration.Cleanup.State)
 	assert.Equal(t, "Highbay kept this working copy and branch "+cleanupBranch+
 		" because the branch changed after the approval. Check both for work you want to keep.\n"+cleanupCopy,
-		recovered.Delivery.Migration.Cleanup.Message)
+		recovered.Delivery.Migration.Cleanup.KeptNotice)
+	assert.Empty(t, recovered.Delivery.Migration.Cleanup.Message, "the merge clears the earlier attempt's failure")
 	assert.Equal(t, laterTip, adoptionTestGit(t, repo, "rev-parse", "refs/heads/"+cleanupBranch))
 	data, err = os.ReadFile(edited)
 	require.NoError(t, err)
