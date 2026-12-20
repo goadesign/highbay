@@ -2216,10 +2216,25 @@ async function runFirstBriefScenario(dt, input, facts) {
     throw new Error("Closing Models did not return to launch settings when Agents was already open");
   }
   await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
+  await setViewport(tab, 1440, 520);
+  // Opening Activity can also come from the workspace while an editor holds focus.
+  await evaluate(tab, `document.querySelector('textarea[name=brief]').focus(),
+    document.getElementById('highbay-agents-toggle').click(), true`);
+  const visibleEditor = await until(tab, `(() => {
+    const field = document.querySelector('textarea[name=brief]');
+    const stage = field?.closest('main');
+    if (!stage || !(${activityOpen}) || document.activeElement !== field) return false;
+    return field.getBoundingClientRect().bottom <= stage.getBoundingClientRect().bottom + 1;
+  })()`);
+  if (visibleEditor.timed_out) throw new Error("Opening Activity covered the focused request editor");
+  await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
+  await setViewport(tab, 1440, 900);
   await evaluate(tab, `(() => {
     const field = document.querySelector('textarea[name=brief]');
+    const details = Array.from({ length: 30 }, (_, index) =>
+      "Parcel row " + (index + 1) + ": carrier, tracking number, arrival window and scan exceptions for warehouse staff.").join(String.fromCharCode(10, 10));
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field,
-      "Show warehouse staff which parcels arrive today, and flag parcels with missing scans.");
+      "Show warehouse staff which parcels arrive today, and flag parcels with missing scans." + String.fromCharCode(10, 10) + details);
     field.dispatchEvent(new Event("input", { bubbles: true }));
     const picker = document.querySelector('[data-brief-form] input[type=file]');
     const files = new DataTransfer();
@@ -2427,6 +2442,90 @@ async function runFirstBriefScenario(dt, input, facts) {
     await evaluate(tab, `document.querySelector('#highbay-terminal-back').click(), true`);
     if ((await until(tab, `!document.querySelector('.workspace-terminal') && document.activeElement === window.__terminalOpener`)).timed_out) {
       throw new Error("All agents did not return to the original terminal action");
+    }
+    const stageForReading = 'document.querySelector("#highbay-workspace-view > main")';
+    const scrollPosition = `(() => ({
+      stage: (${stageForReading}).scrollTop,
+      stageRange: (${stageForReading}).scrollHeight - (${stageForReading}).clientHeight,
+      body: document.body.scrollTop,
+      document: document.scrollingElement.scrollTop,
+      bodyRange: document.body.scrollHeight - document.body.clientHeight,
+      documentRange: document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight,
+    }))()`;
+    await evaluate(tab, `(${stageForReading}).scrollTop = 400`);
+    if ((await until(tab, `${scrollPosition}.stage > 0`)).timed_out) {
+      throw new Error("Could not leave the request at a nonzero reading position before navigation");
+    }
+    await evaluate(tab, `window.__previousReadingStage = (${stageForReading}),
+      document.querySelector('.workspace-where a').click(), true`);
+    const projectWithDock = await until(tab, `(() => {
+      const stage = ${stageForReading};
+      return stage?.dataset.view === "project" && stage !== window.__previousReadingStage && stage.scrollTop === 0 &&
+        document.querySelector('#highbay-agents[data-state=open]') !== null;
+    })()`);
+    if (projectWithDock.timed_out) throw new Error("Going to the project did not keep Agents open across the new stage");
+    await evaluate(tab, "history.back(), true");
+    const reopenedRequest = await until(tab, `(() => {
+      const stage = ${stageForReading};
+      return stage?.dataset.view === "brief" && !window.__previousReadingStage.isConnected &&
+        stage.scrollTop === 0 && document.querySelector('#highbay-agents[data-state=open]') !== null;
+    })()`);
+    if (reopenedRequest.timed_out) throw new Error("Reopening the request with Agents open did not start its new stage at the top");
+    // Closing grows the reading viewport. Near the end the larger page
+    // clamps the offset, and opening must still return to the same passage.
+    for (const { label, deltaY, ready } of [
+      { label: "middle", deltaY: 1100, ready: `${scrollPosition}.stage > 700` },
+      { label: "end", deltaY: 10000, ready: `(() => {
+        const bounds = ${scrollPosition};
+        return bounds.stageRange > 1100 && Math.abs(bounds.stage - bounds.stageRange) <= 1;
+      })()` },
+    ]) {
+      const point = await evaluate(tab, `(() => {
+        const bounds = (${stageForReading}).getBoundingClientRect();
+        return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+      })()`);
+      await tab.dt.send("Input.dispatchMouseEvent", { type: "mouseWheel", ...point, deltaX: 0, deltaY }, tab.sessionId);
+      if ((await until(tab, ready)).timed_out) throw new Error(`Could not scroll the request to the ${label}`);
+      const beforeCollapse = await evaluate(tab, scrollPosition);
+      if (input.capture_directory) {
+        await captureScreenshot(tab, path.join(input.capture_directory, `agents-reading-${label}-open.png`));
+      }
+      await evaluate(tab, `document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]').focus({ preventScroll: true })`);
+      const escapeDock = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escapeDock }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escapeDock }, tab.sessionId);
+      if ((await until(tab, `!document.querySelector('#highbay-agents') && document.activeElement === (${channelBtnExpr})`)).timed_out) {
+        throw new Error("Closing Agents from the keyboard did not restore its button");
+      }
+      const collapsed = await evaluate(tab, scrollPosition);
+      const collapsedTop = Math.max(collapsed.body, collapsed.document);
+      const expectedTop = Math.min(beforeCollapse.stage, Math.max(collapsed.bodyRange, collapsed.documentRange));
+      if (Math.abs(collapsedTop - expectedTop) > 1) {
+        throw new Error(`Closing Agents lost the request reading position at the ${label}: ` +
+          JSON.stringify({ beforeCollapse, collapsed }));
+      }
+      if (input.capture_directory) {
+        await captureScreenshot(tab, path.join(input.capture_directory, `agents-reading-${label}-collapsed.png`));
+      }
+      let reopenTop = beforeCollapse.stage;
+      if (label === "middle") {
+        await tab.dt.send("Input.dispatchMouseEvent", {
+          type: "mouseWheel", ...point, deltaX: 0, deltaY: -200,
+        }, tab.sessionId);
+        if ((await until(tab, `${scrollPosition}.body < ${collapsed.body}`)).timed_out) {
+          throw new Error("The request could not scroll while Agents was closed");
+        }
+        reopenTop = (await evaluate(tab, scrollPosition)).body;
+      }
+      await evaluate(tab, `(${channelBtnExpr}).click(), true`);
+      const resumed = await until(tab, `(() => {
+        const bounds = ${scrollPosition};
+        return !!(${activity}) && Math.abs(bounds.stage - Math.min(${reopenTop}, bounds.stageRange)) <= 1;
+      })()`);
+      if (resumed.timed_out) {
+        throw new Error(`Reopening Agents lost the request reading position at the ${label}: ` +
+          JSON.stringify(await evaluate(tab, scrollPosition)));
+      }
     }
     await setViewport(tab, 390, 844, true);
     await openActivityTerminal();

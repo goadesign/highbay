@@ -8,7 +8,7 @@ import type { PausableBuild, SetAsideSelection } from "./features/build/build-vi
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
-  Button, ChangeHeader, WorkspaceBar,
+  Button, ChangeHeader, WorkspaceBar, resetWorkspaceScroll,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
@@ -36,7 +36,7 @@ import {
   collectPendingConfirmations, completedProposalArrival,
   hasMissingAgreementTitle, hasUnsentProposalDraft,
   proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange,
-  resetWorkspaceScroll, selectedDesignRevisionFor,
+  selectedDesignRevisionFor,
   sessionKey, showsOpenBuild, stageScrollKey,
   unsentProposalDraftText, verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,

@@ -23,7 +23,7 @@ export { SourceCode } from "./source-code";
 export { patchLines } from "./patch-lines";
 export { tokenizeSource } from "./source-text";
 export {
-  StageLead, StageRail, WorkspaceStage, useNarrowViewport, type StageLayout,
+  StageLead, StageRail, WorkspaceStage, resetWorkspaceScroll, useNarrowViewport, type StageLayout,
 } from "./stage";
 export {
   ArrivalToast, NeedsYouTray,
