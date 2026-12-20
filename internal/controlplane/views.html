@@ -38210,23 +38210,25 @@ slices.filter((slice) => slice.state !== "checked" || slice.conflict_paths.lengt
 return phase === "repairing" ? { label: "Repairing", attention: !1, pulse } : phase === "verification_failed" ? { label: "Repairing", attention: !1, pulse } : { label: openBuild.checked_slices !== void 0 && openBuild.total_slices !== void 0 && openBuild.total_slices > 1 ? "Building \xB7 ".concat(openBuild.checked_slices, " of ").concat(openBuild.total_slices) : "Building", attention: !1, pulse };
 }
 function buildStageWorkers(target, saved, roles) {
-let buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id)), currentDetails = buildDetailsForTarget(target.target.id, saved), usesTester = currentDetails !== null && currentDetails.test_writer.tests.state !== "not_used", baseTesterStatus = target.setup.progress.state === "ready" ? buildTesterStatus(currentDetails, usesTester) : void 0, testerRole = baseTesterStatus !== void 0 ? roles.find((role) => role.role === "test_writer" && (role.progress?.change_id !== void 0 && buildChangeIDs.has(role.progress.change_id) || role.active_change_id !== void 0 && buildChangeIDs.has(role.active_change_id))) ?? roles.find((role) => role.role === "test_writer" && role.assignment !== "no_work") ?? roles.find((role) => role.role === "test_writer") : void 0, serverTesterBlocker = workerBlockerForTester(target.worker_blockers), blockedTester = baseTesterStatus !== void 0 && !baseTesterStatus.ready && !baseTesterStatus.attention && !target.paused && serverTesterBlocker !== void 0 ? workerBlockerSummary(serverTesterBlocker.blocker) : void 0, testerStatus = blockedTester === void 0 || baseTesterStatus === void 0 ? baseTesterStatus : { ...baseTesterStatus, label: blockedTester, active: !1, attention: !0 };
-return { currentDetails, usesTester, testerStatus, testerRole };
+let buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id)), currentDetails = buildDetailsForTarget(target.target.id, saved), usesTester = currentDetails !== null && currentDetails.test_writer.tests.state !== "not_used", baseTesterStatus = target.setup.progress.state === "ready" ? buildTesterStatus(currentDetails, usesTester) : void 0, serverTesterBlocker = workerBlockerForTester(target.worker_blockers), testerBlocker = baseTesterStatus?.ready === !0 ? void 0 : serverTesterBlocker, testerRole = baseTesterStatus !== void 0 ? roles.find((role) => role.role === "test_writer" && role.handle === testerBlocker?.worker.handle) ?? roles.find((role) => role.role === "test_writer" && (role.progress?.change_id !== void 0 && buildChangeIDs.has(role.progress.change_id) || role.active_change_id !== void 0 && buildChangeIDs.has(role.active_change_id))) ?? roles.find((role) => role.role === "test_writer" && role.assignment !== "no_work") ?? roles.find((role) => role.role === "test_writer") : void 0, blockedTester = baseTesterStatus !== void 0 && !baseTesterStatus.ready && !baseTesterStatus.attention && !target.paused && serverTesterBlocker !== void 0 ? workerBlockerSummary(serverTesterBlocker.blocker) : void 0, testerStatus = blockedTester === void 0 || baseTesterStatus === void 0 ? baseTesterStatus : { ...baseTesterStatus, label: blockedTester, active: !1, attention: !0 };
+return { currentDetails, usesTester, testerStatus, testerRole, testerBlocker };
 }
 function buildStageWork(target, saved, roles, activity) {
 if (target === void 0) return;
-let workers = buildStageWorkers(target, saved, roles), subject = activity.find(({ subject: subject2 }) => subject2.type === "build" && subject2.value === target.target.id), reports = /* @__PURE__ */ new Map(), displayed = /* @__PURE__ */ new Set();
+let workers = buildStageWorkers(target, saved, roles), subject = activity.find(({ subject: subject2 }) => subject2.type === "build" && subject2.value === target.target.id), live = new Map(activity.flatMap(({ work }) => work.flatMap(({ actor }) => actor.type === "agent" ? [[actor.value.handle, actor.value]] : []))), reports = /* @__PURE__ */ new Map(), displayed = /* @__PURE__ */ new Set();
 for (let { actor } of subject?.work ?? [])
 actor.type === "agent" ? reports.set(actor.value.handle, actor) : actor.type === "highbay" && actor.value === "build_setup" && target.setup.progress.state === "preparing" && displayed.add(actor);
-let tester = workers.testerStatus?.ready === !0 || workers.testerRole === void 0 ? void 0 : reports.get(workers.testerRole.handle), testerReport = workers.testerStatus?.state === "reported" ? void 0 : tester;
+let { testerRole, testerBlocker } = workers, tester = workers.testerStatus?.ready === !0 || testerRole === void 0 ? void 0 : reports.get(testerRole.handle), testerReport = workers.testerStatus?.state === "reported" ? void 0 : tester;
 testerReport !== void 0 && displayed.add(testerReport);
-let rows = buildServices(target, saved), services = rows.map((row) => {
-let builder = builderRoleForSlice(roles, row, rows.length), report = builder !== void 0 && (builder.service_key === void 0 ? builder.handle === row.workerHandle || rows.length === 1 : builder.service_key === row.id) && !row.checked ? reports.get(builder.handle) : void 0;
-return report !== void 0 && displayed.add(report), { ...row, builder, activity: report?.value };
+let testerActivity = tester?.value ?? (testerRole !== void 0 && testerBlocker?.worker.handle === testerRole.handle ? live.get(testerRole.handle) : void 0), rows = buildServices(target, saved), services = rows.map((row) => {
+let blocked = row.blocker === void 0 ? void 0 : roles.find(({ handle }) => handle === row.blocker?.worker.handle), builder = blocked ?? builderRoleForSlice(roles, row, rows.length), report = (blocked !== void 0 || builder !== void 0 && (builder.service_key === void 0 ? builder.handle === row.workerHandle || rows.length === 1 : builder.service_key === row.id)) && builder !== void 0 && !row.checked ? reports.get(builder.handle) : void 0;
+report !== void 0 && displayed.add(report);
+let activity2 = report?.value ?? (blocked === void 0 ? void 0 : live.get(blocked.handle));
+return { ...row, builder, activity: activity2, report: report?.value };
 });
 return {
 ...workers,
-testerActivity: tester?.value,
+testerActivity,
 testerReport: testerReport?.value,
 services,
 displayed,
@@ -121638,11 +121640,11 @@ wait,
 offline,
 busy,
 serviceTitles,
-children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+children: service.report === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 BuildWorkerReport,
 {
 role,
-activity: service.activity,
+activity: service.report,
 label: "Builder checklist",
 offline,
 targetID,
@@ -122144,7 +122146,7 @@ settled: !1
 });
 }
 for (let service of services) {
-let isAttention = !paused && (service.blocker !== void 0 || !service.checked && (service.attention === !0 || service.conflicts.length > 0)), isChecked = service.checked && !isAttention, isActive = !isChecked && !isAttention && !paused && (service.active ?? !0), status = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep2 = isActive ? buildWorkerStep(service.activity) : void 0;
+let isAttention = !paused && (service.blocker !== void 0 || !service.checked && (service.attention === !0 || service.conflicts.length > 0)), isChecked = service.checked && !isAttention, isActive = !isChecked && !isAttention && !paused && (service.active ?? !0), status = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep2 = isActive ? buildWorkerStep(service.report) : void 0;
 rows.push({
 key: "service:".concat(service.id),
 kind: "service",
@@ -128920,6 +128922,7 @@ testerStatus,
 testerRole,
 testerActivity,
 testerReport,
+testerBlocker,
 services: stageServices
 } = work, loadingSlices = setup.progress.state === "ready" && currentDetails === null && buildError === void 0 && subjectError === null && (openBuild.total_slices ?? 0) > 0, designAddress = (design) => ({
 kind: "change",
@@ -128932,7 +128935,7 @@ return {
 title: service?.title ?? row.title,
 address: service?.container_key === void 0 || viewKey === void 0 ? void 0 : designAddress({ kind: "architecture", viewKey, selection: service.container_key })
 };
-}), testerBlocker = testerStatus?.ready ? void 0 : workerBlockerForTester(worker_blockers), agreedFlowKeys = new Set(evaluation?.proposal_flow_keys), agreedFlows = evaluation?.flows.filter((flow) => agreedFlowKeys.has(flow.key)).map((flow) => ({
+}), agreedFlowKeys = new Set(evaluation?.proposal_flow_keys), agreedFlows = evaluation?.flows.filter((flow) => agreedFlowKeys.has(flow.key)).map((flow) => ({
 id: flow.key,
 story: flow.story,
 title: flow.title,

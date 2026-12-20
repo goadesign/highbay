@@ -50,7 +50,10 @@ export interface BuildStageWorkers {
   currentDetails: Extract<ChangeBuild["build"], { state: "started" }> | null;
   usesTester: boolean;
   testerStatus?: BuildTesterStatus;
+  // testerRole is the Tester a blocker names, else the build's Tester.
   testerRole?: TeamRoleState;
+  // testerBlocker is the server-reported Tester blocker while tests are not ready.
+  testerBlocker?: BuildWorkerBlocker;
 }
 
 // WorkspaceBuildBarStatus describes the top-bar build pill's text, tone, and
@@ -437,15 +440,17 @@ export function buildStageWorkers(
   const baseTesterStatus = target.setup.progress.state === "ready"
     ? buildTesterStatus(currentDetails, usesTester)
     : undefined;
+  const serverTesterBlocker = workerBlockerForTester(target.worker_blockers);
+  const testerBlocker = baseTesterStatus?.ready === true ? undefined : serverTesterBlocker;
   const testerRole = baseTesterStatus !== undefined
-    ? roles.find((role) =>
+    ? roles.find((role) => role.role === "test_writer" && role.handle === testerBlocker?.worker.handle)
+        ?? roles.find((role) =>
         role.role === "test_writer" && (
           (role.progress?.change_id !== undefined && buildChangeIDs.has(role.progress.change_id)) ||
           (role.active_change_id !== undefined && buildChangeIDs.has(role.active_change_id))
         )) ?? roles.find((role) => role.role === "test_writer" && role.assignment !== "no_work")
         ?? roles.find((role) => role.role === "test_writer")
     : undefined;
-  const serverTesterBlocker = workerBlockerForTester(target.worker_blockers);
   const blockedTester = baseTesterStatus !== undefined && !baseTesterStatus.ready && !baseTesterStatus.attention &&
     !target.paused && serverTesterBlocker !== undefined
     ? workerBlockerSummary(serverTesterBlocker.blocker)
@@ -453,7 +458,7 @@ export function buildStageWorkers(
   const testerStatus = blockedTester === undefined || baseTesterStatus === undefined
     ? baseTesterStatus
     : { ...baseTesterStatus, label: blockedTester, active: false, attention: true };
-  return { currentDetails, usesTester, testerStatus, testerRole };
+  return { currentDetails, usesTester, testerStatus, testerRole, testerBlocker };
 }
 
 // buildStageWork attaches each reported checklist to its exact current build
@@ -467,6 +472,12 @@ export function buildStageWork(
   if (target === undefined) return undefined;
   const workers = buildStageWorkers(target, saved, roles);
   const subject = activity.find(({ subject }) => subject.type === "build" && subject.value === target.target.id);
+  // Highbay files each agent's live activity under one subject. Before a
+  // worker reads its assignment that subject is Project, not this build, so a
+  // worker the build reports waiting takes its actions from wherever its
+  // activity is. Only a report on this build is shown in Build.
+  const live = new Map(activity.flatMap(({ work }) => work.flatMap(({ actor }) =>
+    actor.type === "agent" ? [[actor.value.handle, actor.value] as const] : [])));
   const reports = new Map<string, Extract<WorkspaceActivityWork["actor"], { type: "agent" }>>();
   const displayed = new Set<WorkspaceActivityWork["actor"]>();
   for (const { actor } of subject?.work ?? []) {
@@ -478,23 +489,30 @@ export function buildStageWork(
   // A Tester that still owes work keeps its actions in Build. Once it
   // submits, the saved test status describes Highbay's check, so its report
   // stays in the Activity panel instead.
-  const tester = workers.testerStatus?.ready === true || workers.testerRole === undefined
-    ? undefined : reports.get(workers.testerRole.handle);
+  const { testerRole, testerBlocker } = workers;
+  const tester = workers.testerStatus?.ready === true || testerRole === undefined
+    ? undefined : reports.get(testerRole.handle);
   const testerReport = workers.testerStatus?.state === "reported" ? undefined : tester;
   if (testerReport !== undefined) displayed.add(testerReport);
+  const testerActivity = tester?.value ??
+    (testerRole !== undefined && testerBlocker?.worker.handle === testerRole.handle ? live.get(testerRole.handle) : undefined);
   const rows = buildServices(target, saved);
   const services = rows.map((row) => {
-    const builder = builderRoleForSlice(roles, row, rows.length);
-    const assigned = builder !== undefined && (builder.service_key === undefined
+    // The Builder a blocker names is the one working on this service now.
+    const blocked = row.blocker === undefined ? undefined
+      : roles.find(({ handle }) => handle === row.blocker?.worker.handle);
+    const builder = blocked ?? builderRoleForSlice(roles, row, rows.length);
+    const assigned = blocked !== undefined || (builder !== undefined && (builder.service_key === undefined
       ? builder.handle === row.workerHandle || rows.length === 1
-      : builder.service_key === row.id);
-    const report = assigned && !row.checked ? reports.get(builder.handle) : undefined;
+      : builder.service_key === row.id));
+    const report = assigned && builder !== undefined && !row.checked ? reports.get(builder.handle) : undefined;
     if (report !== undefined) displayed.add(report);
-    return { ...row, builder, activity: report?.value };
+    const activity = report?.value ?? (blocked === undefined ? undefined : live.get(blocked.handle));
+    return { ...row, builder, activity, report: report?.value };
   });
   return {
     ...workers,
-    testerActivity: tester?.value,
+    testerActivity,
     testerReport: testerReport?.value,
     services,
     displayed,

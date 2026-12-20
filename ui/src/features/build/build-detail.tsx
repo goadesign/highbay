@@ -35,7 +35,10 @@ export interface BuildServiceDetailRow {
   conflicts: readonly string[];
   address?: WorkspaceAddress;
   builder?: TeamRoleState;
+  // activity is the Builder's live activity, for its actions in this row.
   activity?: WorkspaceAgentActivity;
+  // report is that activity while it reports on this build, for its checklist.
+  report?: WorkspaceAgentActivity;
   blocker?: BuildWorkerBlocker;
 }
 
@@ -314,8 +317,10 @@ export function BuildDetailPane({
       ) : (
         <BuildWorkerControls role={role} activity={service.activity} actions={workerActions} wait={wait}
           offline={offline} busy={busy} serviceTitles={serviceTitles}>
-          <BuildWorkerReport role={role} activity={service.activity} label="Builder checklist"
-            offline={offline} targetID={targetID} serviceTitles={serviceTitles} />
+          {service.report === undefined ? null : (
+            <BuildWorkerReport role={role} activity={service.report} label="Builder checklist"
+              offline={offline} targetID={targetID} serviceTitles={serviceTitles} />
+          )}
         </BuildWorkerControls>
       )}
     </>;

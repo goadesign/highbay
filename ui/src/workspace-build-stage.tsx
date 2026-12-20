@@ -7,7 +7,6 @@ import { copyReviewTitle } from "./domain/roles";
 import {
   activeAutoVerifyFailure, buildPreparationSteps,
   buildWorkerName, isStartableBlocker, type buildStageWork,
-  workerBlockerForTester,
 } from "./features/build/build-model";
 import {
   AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow,
@@ -182,7 +181,7 @@ export function WorkspaceBuildStage({
     }
   }
   const {
-    currentDetails, testerStatus, testerRole, testerActivity, testerReport, services: stageServices,
+    currentDetails, testerStatus, testerRole, testerActivity, testerReport, testerBlocker, services: stageServices,
   } = work;
   const loadingSlices = setup.progress.state === "ready" &&
     currentDetails === null &&
@@ -205,7 +204,6 @@ export function WorkspaceBuildStage({
         : designAddress({ kind: "architecture", viewKey, selection: service.container_key }),
     };
   });
-  const testerBlocker = testerStatus?.ready ? undefined : workerBlockerForTester(worker_blockers);
 
   const agreedFlowKeys = new Set(evaluation?.proposal_flow_keys);
   const agreedFlows = evaluation?.flows.filter((flow) => agreedFlowKeys.has(flow.key)).map((flow) => ({

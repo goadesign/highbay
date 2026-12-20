@@ -424,7 +424,7 @@ export function BuildView({
     const isChecked = service.checked && !isAttention;
     const isActive = !isChecked && !isAttention && !paused && (service.active ?? true);
     const status: BuildRowStatus = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
-    const currentStep = isActive ? buildWorkerStep(service.activity) : undefined;
+    const currentStep = isActive ? buildWorkerStep(service.report) : undefined;
     rows.push({
       key: `service:${service.id}`,
       kind: "service",
