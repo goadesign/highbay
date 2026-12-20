@@ -341,22 +341,16 @@
 
 .overview-tabs {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
   padding-block-end: 10px;
   border-block-end: 1px solid var(--border);
   font-size: 13.5px;
 }
-.overview-tabs::-webkit-scrollbar {
-  display: none;
-}
 .overview-tabs .workspace-link {
   position: relative;
   flex: none;
-  white-space: nowrap;
+  max-inline-size: 100%;
   padding: 5px 11px;
   border-radius: var(--r-sm);
 }
