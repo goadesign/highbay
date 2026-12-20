@@ -639,8 +639,9 @@ function buildDetailsForTarget(targetID: string, details: ChangeBuild["build"] |
 // sliceBlocker returns the server-reported worker blocker that applies to one
 // service slice. Every Builder blocker names the service its Builder works on
 // now, a working-copy review included, so a slice that Builder checked earlier
-// keeps its saved history and never takes the blocker or its action. A waiting
-// worker applies even to the checked slice it is repairing; any other blocker
+// keeps its saved history and never takes the blocker or its action. A worker
+// waiting for the person applies even to a checked slice, because between
+// slices the server names the last one that Builder checked; any other blocker
 // applies only to a slice not yet checked.
 function sliceBlocker(target: BuildTargetProgress, slice: BuilderSliceProgress): BuildWorkerBlocker | undefined {
   if (target.paused) return undefined;
