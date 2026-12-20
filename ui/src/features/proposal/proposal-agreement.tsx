@@ -1,7 +1,6 @@
 // Agreement always refers to the proposal the person is reading.
 import React, { useId, useState } from "react";
 import { Button, Ledger, LedgerRow, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
-import { startFlow } from "../../domain/design-path";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import type { WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import type { ServicePlacement, StudioAgreementReadiness, StudioFlow } from "../../types";
@@ -81,7 +80,10 @@ export function ProposalAgreement(props: ProposalAgreementProps) {
   const flowLink = (flow: StudioFlow) => {
     const qualifier = qualifiers.get(flow);
     const title = qualifier === undefined ? flow.title : `${flow.title} · ${qualifier}`;
-    return <WorkspaceLink address={{ kind: "change", id: changeID, proposal: { revision, saved, walk: startFlow(flow) } }}
+    const example = flow.examples[0];
+    return <WorkspaceLink address={{ kind: "change", id: changeID, proposal: { revision, saved, walk: {
+      kind: "flow", flowKey: flow.key, path: example === undefined ? undefined : { kind: "example", key: example.key },
+    } } }}
       onNavigate={openUnfinishedFlow}>{title}</WorkspaceLink>;
   };
   const firstUnfinished = unfinishedFlows[0];

@@ -91009,6 +91009,9 @@ onAskSelection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime34.jsx)
 function clampScroll(value, max2) {
 return max2 <= 0 ? 0 : Math.min(max2, Math.max(0, Math.round(value)));
 }
+function clampFittedOffset(offset4, minimum, maximum) {
+return maximum < minimum ? (minimum + maximum) / 2 : Math.min(maximum, Math.max(minimum, offset4));
+}
 function smallestDiagramLabel(stage) {
 let labels = stage.querySelectorAll('text[data-field="name"], text[data-field="label"]'), smallest = 1 / 0;
 for (let label of Array.from(labels)) {
@@ -91031,7 +91034,7 @@ box.height > 0 && (target === void 0 || box.top < target.top) && (target = box);
 }
 if (target === void 0) return;
 let frame = stage.getBoundingClientRect(), x2 = target.left + target.width / 2 - frame.left - stage.clientLeft, y2 = target.top + target.height / 2 - frame.top - stage.clientTop;
-return x2 >= 0 && x2 <= stage.clientWidth - insetRight && y2 >= 0 && y2 <= stage.clientHeight ? { x: x2, y: y2 } : void 0;
+return x2 >= 0 && x2 <= stage.clientWidth - insetRight && y2 >= 0 && y2 <= stage.clientHeight ? { x: x2, y: y2, source: "reading" } : void 0;
 }
 function computeDiagramFit(params) {
 let { box, width, height, sequence, fitWhole = !1, insetRight = 0 } = params, fitWidth = fitWhole && insetRight < width ? width - insetRight : width, padding = Math.min(36, fitWidth / 4, height / 4), widthScale = (fitWidth - 2 * padding) / box.width, heightScale = (height - 2 * padding) / box.height, wholeScale = Math.min(widthScale, heightScale), scale = sequence ? fitWhole ? Math.min(wholeScale, 0.75) : 0.75 : Math.min(fitWhole ? wholeScale : Math.max(wholeScale, 0.62), 0.78), scaledWidth = box.width * scale, scaledHeight = box.height * scale, scrollX = scaledWidth > width - 2 * padding + 1, scrollY = scaledHeight > height - 2 * padding + 1, canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width, canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height, tx = scrollX ? padding - box.x * scale : (width - insetRight) / 2 - (box.x + box.width / 2) * scale, ty = scrollY ? padding - box.y * scale : height / 2 - (box.y + box.height / 2) * scale, scrollLeft = !scrollX || sequence || width < 640 ? 0 : clampScroll((canvasWidth - width) / 2 + insetRight / 2, canvasWidth - width);
@@ -91073,11 +91076,11 @@ curScrollTop,
 factor,
 hasPanned,
 sequence,
-cursor,
+anchor: anchor2,
 insetRight = 0
 } = params, padding = Math.min(36, width / 4, height / 4), wholeScale = Math.min((width - 2 * padding) / box.width, (height - 2 * padding) / box.height), minScale = Math.min(0.25, wholeScale * 0.5, curScale), scale = Math.min(5, Math.max(minScale, curScale * factor));
 if (Math.abs(scale - curScale) < 1e-6) return;
-let scaledWidth = box.width * scale, scaledHeight = box.height * scale, scrollX = scaledWidth > width - 2 * padding + 1, scrollY = scaledHeight > height - 2 * padding + 1, canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width, canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height, visTx = curTx - curScrollLeft, visTy = curTy - curScrollTop, centeredVisTx = (width - insetRight) / 2 - (box.x + box.width / 2) * scale, centeredVisTy = height / 2 - (box.y + box.height / 2) * scale, preserveView = hasPanned || cursor !== void 0 || curScrollLeft > 0 || curScrollTop > 0, pivotX = cursor?.x ?? (width - insetRight) / 2, pivotY = cursor?.y ?? height / 2, nextVisTx = !scrollX || !preserveView ? centeredVisTx : pivotX - (pivotX - visTx) / curScale * scale, nextVisTy = scrollY ? preserveView ? pivotY - (pivotY - visTy) / curScale * scale : sequence ? padding - box.y * scale : centeredVisTy : centeredVisTy, tx = scrollX ? padding - box.x * scale : nextVisTx, ty = scrollY ? padding - box.y * scale : nextVisTy, scrollLeft = scrollX ? clampScroll(tx - nextVisTx, canvasWidth - width) : 0, scrollTop = scrollY ? clampScroll(ty - nextVisTy, canvasHeight - height) : 0;
+let scaledWidth = box.width * scale, scaledHeight = box.height * scale, scrollX = scaledWidth > width - 2 * padding + 1, scrollY = scaledHeight > height - 2 * padding + 1, canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width, canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height, visTx = curTx - curScrollLeft, visTy = curTy - curScrollTop, centeredVisTx = (width - insetRight) / 2 - (box.x + box.width / 2) * scale, centeredVisTy = height / 2 - (box.y + box.height / 2) * scale, preserveView = hasPanned || anchor2 !== void 0 || curScrollLeft > 0 || curScrollTop > 0, pivotX = anchor2?.x ?? (width - insetRight) / 2, pivotY = anchor2?.y ?? height / 2, nextVisTx = preserveView ? pivotX - (pivotX - visTx) / curScale * scale : centeredVisTx, nextVisTy = preserveView ? pivotY - (pivotY - visTy) / curScale * scale : sequence ? padding - box.y * scale : centeredVisTy, left = padding - box.x * scale, top = padding - box.y * scale, reading = anchor2?.source === "reading", tx = scrollX ? left : reading ? clampFittedOffset(nextVisTx, left, width - insetRight - padding - (box.x + box.width) * scale) : centeredVisTx, ty = scrollY ? top : reading ? clampFittedOffset(nextVisTy, top, height - padding - (box.y + box.height) * scale) : centeredVisTy, scrollLeft = scrollX ? clampScroll(tx - nextVisTx, canvasWidth - width) : 0, scrollTop = scrollY ? clampScroll(ty - nextVisTy, canvasHeight - height) : 0;
 return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop };
 }
 
@@ -91175,7 +91178,7 @@ if (!ready || panned.current || userZoomed.current) return;
 let stage = host.current, diagram = viewer.current;
 stage === null || diagram === null || (fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole, insetRight: viewportInsetRight }), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
 }, [viewportInsetRight, ready, sequence, compact, effectiveEmbedded]);
-let applyZoom = (0, import_react16.useCallback)((factor, cursor) => {
+let applyZoom = (0, import_react16.useCallback)((factor, anchor2) => {
 let stage = host.current;
 return stage === null || !zoomDiagramCentered(
 stage,
@@ -91183,7 +91186,7 @@ scroller.current,
 factor,
 panned.current,
 sequence,
-cursor,
+anchor2,
 viewportInsetRight
 ) ? !1 : (userZoomed.current = !0, setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight), !0);
 }, [sequence, readableLabelSize, effectiveEmbedded, viewportInsetRight]), zoomToReadLabels = () => {
@@ -91216,7 +91219,7 @@ event.ctrlKey || event.metaKey || event.altKey || event.target instanceof Elemen
 if (!(event.target instanceof Element) || event.target.closest("svg") === null || event.deltaY === 0) return;
 event.preventDefault(), event.stopPropagation();
 let factor = event.deltaY < 0 ? ZOOM_STEP_FACTOR : 1 / ZOOM_STEP_FACTOR, rect = stage.getBoundingClientRect();
-applyZoom(factor, event.deltaY < 0 ? { x: event.clientX - rect.left - stage.clientLeft, y: event.clientY - rect.top - stage.clientTop } : void 0);
+applyZoom(factor, event.deltaY < 0 ? { x: event.clientX - rect.left - stage.clientLeft, y: event.clientY - rect.top - stage.clientTop, source: "wheel" } : void 0);
 };
 return stage.addEventListener("pointerdown", onPointerDown, !0), window.addEventListener("pointermove", onPointerMove, !0), window.addEventListener("pointerup", clearDrag, !0), window.addEventListener("pointercancel", clearDrag, !0), stage.addEventListener("click", onClickCapture, !0), stage.addEventListener("keydown", onKeyDownCapture, !0), stage.addEventListener("wheel", onWheelCapture, { capture: !0, passive: !1 }), () => {
 stage.removeEventListener("pointerdown", onPointerDown, !0), window.removeEventListener("pointermove", onPointerMove, !0), window.removeEventListener("pointerup", clearDrag, !0), window.removeEventListener("pointercancel", clearDrag, !0), stage.removeEventListener("click", onClickCapture, !0), stage.removeEventListener("keydown", onKeyDownCapture, !0), stage.removeEventListener("wheel", onWheelCapture, !0);
@@ -91237,9 +91240,7 @@ let box = drawing.getBBox();
 box.height > 0 && box.width > 0 && (stage.style.setProperty("--diagram-aspect", String(box.width / box.height)), sequence && stage.style.setProperty("--sequence-content-height", "".concat(Math.ceil(box.height * 0.75), "px")));
 } catch {
 }
-sequence ? window.requestAnimationFrame(() => {
-viewer.current !== null && host.current !== null && (fitDiagramCentered(host.current, scroller.current, viewer.current, { sequence: !0, fitWhole, insetRight: viewportInsetRight }), setSmallLabels(smallestDiagramLabel(host.current) < readableLabelSize));
-}) : fitDiagramCentered(stage, scroller.current, diagram, { sequence: !1, fitWhole, insetRight: viewportInsetRight }), setReady(!0);
+fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole, insetRight: viewportInsetRight }), setReady(!0);
 }
 setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
 }
@@ -91546,7 +91547,7 @@ insetRight: options.insetRight
 });
 applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
 }
-function zoomDiagramCentered(stage, scroller, factor, hasPanned, sequence, cursor, insetRight = 0) {
+function zoomDiagramCentered(stage, scroller, factor, hasPanned, sequence, anchor2, insetRight = 0) {
 let canvas = readDiagramCanvas(stage);
 if (canvas === void 0) return !1;
 let { svg, drawing, box, width, height } = canvas, { curScale, curTx, curTy } = readCurrentTransform(drawing), layout = computeCenteredZoomLayout({
@@ -91561,7 +91562,7 @@ curScrollTop: scroller?.scrollTop ?? 0,
 factor,
 hasPanned,
 sequence,
-cursor,
+anchor: anchor2,
 insetRight
 });
 return layout === void 0 ? !1 : (applyDiagramLayout(stage, scroller, svg, drawing, layout), !0);
@@ -125827,11 +125828,15 @@ waitingForProposals ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { class
 ] }), unfinishedFlows = agreementUnfinishedFlows(props), qualifiers = flowTitleQualifiers(flows, (flow) => flow.key), describesCoverage = unfinishedFlows.length > 0 ? coverageID : void 0, currentFlowKey = walk?.kind === "flow" ? walk.flowKey : void 0, otherFlows = unfinishedFlows.filter((flow) => flow.key !== currentFlowKey), currentUnfinished = otherFlows.length < unfinishedFlows.length, closeEarlyAgreement = () => setControls({ ...controls, early: !1, expanded: !1 }), openUnfinishedFlow = (address) => {
 closeEarlyAgreement(), onNavigate(address);
 }, flowLink = (flow) => {
-let qualifier = qualifiers.get(flow), title = qualifier === void 0 ? flow.title : "".concat(flow.title, " \xB7 ").concat(qualifier);
+let qualifier = qualifiers.get(flow), title = qualifier === void 0 ? flow.title : "".concat(flow.title, " \xB7 ").concat(qualifier), example = flow.examples[0];
 return /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
 WorkspaceLink,
 {
-address: { kind: "change", id: changeID, proposal: { revision, saved, walk: startFlow(flow) } },
+address: { kind: "change", id: changeID, proposal: { revision, saved, walk: {
+kind: "flow",
+flowKey: flow.key,
+path: example === void 0 ? void 0 : { kind: "example", key: example.key }
+} } },
 onNavigate: openUnfinishedFlow,
 children: title
 }

@@ -13580,13 +13580,45 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     factor: 1.2,
     hasPanned: true,
     sequence: false,
-    cursor,
+    anchor: { ...cursor, source: "wheel" },
   });
   assert.ok(cursorZoomed !== undefined, "cursor zoom produces next layout");
   const worldAfterX = (cursor.x - (cursorZoomed.tx - cursorZoomed.scrollLeft)) / cursorZoomed.scale;
   const worldAfterY = (cursor.y - (cursorZoomed.ty - cursorZoomed.scrollTop)) / cursorZoomed.scale;
   assert.ok(Math.abs(worldAfterX - worldBeforeX) <= 1.5, "cursor zoom preserves diagram X under cursor");
   assert.ok(Math.abs(worldAfterY - worldBeforeY) <= 1.5, "cursor zoom preserves diagram Y under cursor");
+
+  const readingBox = { x: 0, y: 0, width: 1000, height: 1070 };
+  const readingFit = layoutMod.computeDiagramFit({
+    box: readingBox, width: 1200, height: 500, sequence: false, fitWhole: true,
+  });
+  const selected = { x: 500, y: 250 };
+  const reading = layoutMod.computeCenteredZoomLayout({
+    box: readingBox, width: 1200, height: 500, curScale: readingFit.scale,
+    curTx: readingFit.tx, curTy: readingFit.ty, curScrollLeft: 0, curScrollTop: 0,
+    factor: 1.68, hasPanned: false, sequence: false, anchor: { ...selected, source: "reading" },
+  });
+  const selectedWorldX = (selected.x - readingFit.tx) / readingFit.scale;
+  const selectedWorldY = (selected.y - readingFit.ty) / readingFit.scale;
+  assert.equal(reading.scrollX, false, "the enlarged drawing still fits across the desktop");
+  assert.equal(reading.scrollY, true, "the enlarged drawing can be scrolled vertically");
+  assert.equal(reading.tx + selectedWorldX * reading.scale, selected.x,
+    "reading zoom holds the selected screen point on a fitting axis");
+  assert.ok(Math.abs(reading.ty + selectedWorldY * reading.scale - reading.scrollTop - selected.y) <= 1,
+    "reading zoom holds the selected screen point on a scrolling axis");
+
+  const narrowFit = layoutMod.computeDiagramFit({
+    box: readingBox, width: 800, height: 500, sequence: false, fitWhole: true,
+  });
+  const edge = layoutMod.computeCenteredZoomLayout({
+    box: readingBox, width: 800, height: 500, curScale: narrowFit.scale,
+    curTx: narrowFit.tx, curTy: narrowFit.ty, curScrollLeft: 0, curScrollTop: 0,
+    factor: 1.68, hasPanned: false, sequence: false,
+    anchor: { x: narrowFit.tx + 900 * narrowFit.scale, y: 250, source: "reading" },
+  });
+  assert.equal(edge.scrollX, false);
+  assert.equal(edge.tx, 36, "reading zoom stops at the frame edge when the selected point cannot stay in place");
+  assert.ok(edge.tx + readingBox.width * edge.scale < 800, "the entire fitting axis remains visible");
 
   // 2. flowDocumentMarkdown omits single-service linear diagrams, retains multi-service diagrams,
   //    and humanizes snake_case branch headings.

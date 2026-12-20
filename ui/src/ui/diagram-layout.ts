@@ -11,6 +11,12 @@ export interface DiagramBox {
   height: number;
 }
 
+export interface DiagramZoomAnchor {
+  x: number;
+  y: number;
+  source: "wheel" | "reading";
+}
+
 export interface DiagramViewportLayout {
   scale: number;
   tx: number;
@@ -26,6 +32,12 @@ export interface DiagramViewportLayout {
 function clampScroll(value: number, max: number): number {
   if (max <= 0) return 0;
   return Math.min(max, Math.max(0, Math.round(value)));
+}
+
+// clampFittedOffset keeps the drawing inside the frame, as close to the
+// requested position as its margins allow.
+function clampFittedOffset(offset: number, minimum: number, maximum: number): number {
+  return maximum < minimum ? (minimum + maximum) / 2 : Math.min(maximum, Math.max(minimum, offset));
 }
 
 // smallestDiagramLabel measures element names, relationship labels, and step
@@ -46,7 +58,7 @@ export function smallestDiagramLabel(stage: HTMLElement): number {
 
 // readingZoomAnchor keeps a visible selection in place. An untouched sequence
 // starts at its topmost step so a narrow viewport does not hide the first call.
-export function readingZoomAnchor(stage: HTMLElement, insetRight: number, startsSequence: boolean) {
+export function readingZoomAnchor(stage: HTMLElement, insetRight: number, startsSequence: boolean): DiagramZoomAnchor | undefined {
   const selection = stage.querySelector("g.node.selected, g.edge.mdl-selected, g.sequence-note.mdl-selected");
   const selectedLabel = selection?.querySelector('text[data-field="label"]') ?? selection;
   let target = selectedLabel?.getBoundingClientRect();
@@ -61,7 +73,9 @@ export function readingZoomAnchor(stage: HTMLElement, insetRight: number, starts
   const frame = stage.getBoundingClientRect();
   const x = target.left + target.width / 2 - frame.left - stage.clientLeft;
   const y = target.top + target.height / 2 - frame.top - stage.clientTop;
-  return x >= 0 && x <= stage.clientWidth - insetRight && y >= 0 && y <= stage.clientHeight ? { x, y } : undefined;
+  return x >= 0 && x <= stage.clientWidth - insetRight && y >= 0 && y <= stage.clientHeight
+    ? { x, y, source: "reading" }
+    : undefined;
 }
 
 // computeDiagramFit frames an opened diagram inside the visible stage.
@@ -150,8 +164,8 @@ export function computeResizedDiagramState(params: {
 
 // computeCenteredZoomLayout calculates the next zoomed layout in stage-viewport
 // coordinates, keeping the diagram centered on button zoom, preserving the exact
-// diagram point under a wheel cursor or scrolled/panned center, and placing all
-// scrolled SVG content at non-negative coordinates reachable via scrollLeft/scrollTop.
+// diagram point under a wheel cursor or scrolled/panned center on scrollable
+// axes. Reading zoom also holds its anchor on a fitting axis when it can.
 export function computeCenteredZoomLayout(params: {
   box: DiagramBox;
   width: number;
@@ -164,12 +178,12 @@ export function computeCenteredZoomLayout(params: {
   factor: number;
   hasPanned: boolean;
   sequence: boolean;
-  cursor?: { x: number; y: number };
+  anchor?: DiagramZoomAnchor;
   insetRight?: number;
 }): DiagramViewportLayout | undefined {
   const {
     box, width, height, curScale, curTx, curTy, curScrollLeft, curScrollTop,
-    factor, hasPanned, sequence, cursor, insetRight = 0,
+    factor, hasPanned, sequence, anchor, insetRight = 0,
   } = params;
   const padding = Math.min(36, width / 4, height / 4);
   const wholeScale = Math.min((width - 2 * padding) / box.width, (height - 2 * padding) / box.height);
@@ -186,19 +200,22 @@ export function computeCenteredZoomLayout(params: {
   const visTy = curTy - curScrollTop;
   const centeredVisTx = (width - insetRight) / 2 - (box.x + box.width / 2) * scale;
   const centeredVisTy = height / 2 - (box.y + box.height / 2) * scale;
-  const preserveView = hasPanned || cursor !== undefined || curScrollLeft > 0 || curScrollTop > 0;
-  const pivotX = cursor?.x ?? (width - insetRight) / 2;
-  const pivotY = cursor?.y ?? height / 2;
-  const nextVisTx = !scrollX || !preserveView
-    ? centeredVisTx
-    : pivotX - ((pivotX - visTx) / curScale) * scale;
-  const nextVisTy = !scrollY
-    ? centeredVisTy
-    : !preserveView
-      ? (sequence ? padding - box.y * scale : centeredVisTy)
-      : pivotY - ((pivotY - visTy) / curScale) * scale;
-  const tx = scrollX ? padding - box.x * scale : nextVisTx;
-  const ty = scrollY ? padding - box.y * scale : nextVisTy;
+  const preserveView = hasPanned || anchor !== undefined || curScrollLeft > 0 || curScrollTop > 0;
+  const pivotX = anchor?.x ?? (width - insetRight) / 2;
+  const pivotY = anchor?.y ?? height / 2;
+  const nextVisTx = preserveView ? pivotX - ((pivotX - visTx) / curScale) * scale : centeredVisTx;
+  const nextVisTy = preserveView
+    ? pivotY - ((pivotY - visTy) / curScale) * scale
+    : (sequence ? padding - box.y * scale : centeredVisTy);
+  const left = padding - box.x * scale;
+  const top = padding - box.y * scale;
+  const reading = anchor?.source === "reading";
+  const tx = scrollX ? left : reading
+    ? clampFittedOffset(nextVisTx, left, width - insetRight - padding - (box.x + box.width) * scale)
+    : centeredVisTx;
+  const ty = scrollY ? top : reading
+    ? clampFittedOffset(nextVisTy, top, height - padding - (box.y + box.height) * scale)
+    : centeredVisTy;
   const scrollLeft = scrollX ? clampScroll(tx - nextVisTx, canvasWidth - width) : 0;
   const scrollTop = scrollY ? clampScroll(ty - nextVisTy, canvasHeight - height) : 0;
   return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop };

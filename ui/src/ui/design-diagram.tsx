@@ -12,7 +12,8 @@ import {
 } from "./diagram-card";
 import {
   SEQUENCE_FIXED_SCALE, computeCenteredZoomLayout,
-  computeDiagramFit, computeResizedDiagramState, readingZoomAnchor, smallestDiagramLabel, type DiagramViewportLayout,
+  computeDiagramFit, computeResizedDiagramState, readingZoomAnchor, smallestDiagramLabel,
+  type DiagramViewportLayout, type DiagramZoomAnchor,
 } from "./diagram-layout";
 import { Icon } from "./icon";
 import { usePresence } from "./motion";
@@ -254,10 +255,10 @@ function FittedDiagram({
     }
   }, [viewportInsetRight, ready, sequence, compact, effectiveEmbedded]);
 
-  const applyZoom = useCallback((factor: number, cursor?: { x: number; y: number }) => {
+  const applyZoom = useCallback((factor: number, anchor?: DiagramZoomAnchor) => {
     const stage = host.current;
     if (stage === null || !zoomDiagramCentered(
-      stage, scroller.current, factor, panned.current, sequence, cursor, viewportInsetRight,
+      stage, scroller.current, factor, panned.current, sequence, anchor, viewportInsetRight,
     )) return false;
     userZoomed.current = true;
     setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize);
@@ -340,7 +341,7 @@ function FittedDiagram({
       const factor = event.deltaY < 0 ? ZOOM_STEP_FACTOR : 1 / ZOOM_STEP_FACTOR;
       const rect = stage.getBoundingClientRect();
       applyZoom(factor, event.deltaY < 0
-        ? { x: event.clientX - rect.left - stage.clientLeft, y: event.clientY - rect.top - stage.clientTop }
+        ? { x: event.clientX - rect.left - stage.clientLeft, y: event.clientY - rect.top - stage.clientTop, source: "wheel" }
         : undefined);
     };
     stage.addEventListener("pointerdown", onPointerDown, true);
@@ -386,18 +387,8 @@ function FittedDiagram({
             // Detached or headless SVG environments skip getBBox sizing.
           }
         }
-        if (sequence) {
-          // Wait one animation frame after --sequence-content-height updates layout
-          // before computing the readable initial sequence scale.
-          window.requestAnimationFrame(() => {
-            if (viewer.current !== null && host.current !== null) {
-              fitDiagramCentered(host.current, scroller.current, viewer.current, { sequence: true, fitWhole, insetRight: viewportInsetRight });
-              setSmallLabels(smallestDiagramLabel(host.current) < readableLabelSize);
-            }
-          });
-        } else {
-          fitDiagramCentered(stage, scroller.current, diagram, { sequence: false, fitWhole, insetRight: viewportInsetRight });
-        }
+        // Read the updated stage size and fit before the reader can zoom.
+        fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole, insetRight: viewportInsetRight });
         setReady(true);
       }
       setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize);
@@ -847,7 +838,7 @@ function zoomDiagramCentered(
   factor: number,
   hasPanned: boolean,
   sequence: boolean,
-  cursor?: { x: number; y: number },
+  anchor?: DiagramZoomAnchor,
   insetRight = 0,
 ): boolean {
   const canvas = readDiagramCanvas(stage);
@@ -866,7 +857,7 @@ function zoomDiagramCentered(
     factor,
     hasPanned,
     sequence,
-    cursor,
+    anchor,
     insetRight,
   });
   if (layout === undefined) return false;
