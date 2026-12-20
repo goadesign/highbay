@@ -10771,6 +10771,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 12px;
     flex: none;
   }
+  .delivery-status[data-in-channel=true][data-recovery=true] {
+    padding-block: 2px;
+  }
   .delivery-indicator {
     position: relative;
     display: inline-flex;
@@ -10809,6 +10812,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: 1px;
     min-width: 0;
     flex: 1;
+  }
+  .delivery-copy > .ui-button {
+    justify-self: start;
+    min-block-size: 24px;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
   }
   .delivery-summary {
     font-weight: 600;
@@ -123841,6 +123852,7 @@ className: "delivery-status",
 "data-in-channel": inChannel || void 0,
 "data-phase": phase,
 "data-animated": animate || void 0,
+"data-recovery": showRecovery || void 0,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("span", { className: "delivery-indicator", "aria-hidden": "true", children: phase === "read" ? /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(Icon, { name: "check" }) : null }),
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("span", { className: "delivery-copy", role: "status", children: showRecovery ? /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(

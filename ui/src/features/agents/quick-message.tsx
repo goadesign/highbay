@@ -112,6 +112,7 @@ export function DeliveryStatusLine({
       data-in-channel={inChannel || undefined}
       data-phase={phase}
       data-animated={animate || undefined}
+      data-recovery={showRecovery || undefined}
     >
       <span className="delivery-indicator" aria-hidden="true">
         {phase === "read" ? <Icon name="check" /> : null}
