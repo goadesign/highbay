@@ -26,6 +26,10 @@
   flex: none;
 }
 
+.delivery-status[data-in-channel="true"][data-recovery="true"] {
+  padding-block: 2px;
+}
+
 .delivery-indicator {
   position: relative;
   display: inline-flex;
@@ -69,6 +73,15 @@
   gap: 1px;
   min-width: 0;
   flex: 1;
+}
+
+.delivery-copy > .ui-button {
+  justify-self: start;
+  min-block-size: 24px;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
 }
 
 .delivery-summary {

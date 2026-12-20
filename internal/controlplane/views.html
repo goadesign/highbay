@@ -10758,6 +10758,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 12px;
     flex: none;
   }
+  .delivery-status[data-in-channel=true][data-recovery=true] {
+    padding-block: 2px;
+  }
   .delivery-indicator {
     position: relative;
     display: inline-flex;
@@ -10796,6 +10799,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: 1px;
     min-width: 0;
     flex: 1;
+  }
+  .delivery-copy > .ui-button {
+    justify-self: start;
+    min-block-size: 24px;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
   }
   .delivery-summary {
     font-weight: 600;
@@ -123848,10 +123859,11 @@ serviceTitles,
 singleServiceKey,
 onOpenChannel,
 startRole,
+recovery,
 compact = !1,
 inChannel = !1
 }) {
-let { phase, agent, queuedCount, sent } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), errorID = (0, import_react46.useId)(), messageKey = teamMessageRefKey(teamMessageToRef(sent)), start = phase === "offline" && canStartRoleSession(agent) ? startRole : void 0, starting = start !== void 0 && matchesStart(start.pending, agent.role, agent.service_key, messageKey), failure2 = start?.failure, error62 = failure2 != null && matchesStart(failure2.target, agent.role, agent.service_key, messageKey) ? failure2.message : void 0, animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking"), countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", summary;
+let { phase, agent, queuedCount, sent } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), errorID = (0, import_react46.useId)(), messageKey = teamMessageRefKey(teamMessageToRef(sent)), start = phase === "offline" && canStartRoleSession(agent) ? startRole : void 0, starting = start !== void 0 && matchesStart(start.pending, agent.role, agent.service_key, messageKey), failure2 = start?.failure, error62 = failure2 != null && matchesStart(failure2.target, agent.role, agent.service_key, messageKey) ? failure2.message : void 0, animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking"), countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", showRecovery = recovery !== void 0 && !offline && phase === "unread" && agent.state === "waiting" && agent.has_terminal, summary;
 switch (phase) {
 case "waking":
 summary = "".concat(countPrefix, " \xB7 Starting the ").concat(name, "\u2026");
@@ -123886,9 +123898,19 @@ className: "delivery-status",
 "data-in-channel": inChannel || void 0,
 "data-phase": phase,
 "data-animated": animate || void 0,
+"data-recovery": showRecovery || void 0,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("span", { className: "delivery-indicator", "aria-hidden": "true", children: phase === "read" ? /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(Icon, { name: "check" }) : null }),
-/* @__PURE__ */ (0, import_jsx_runtime71.jsx)("span", { className: "delivery-copy", role: "status", children: /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("strong", { className: "delivery-summary", children: summary }) }),
+/* @__PURE__ */ (0, import_jsx_runtime71.jsx)("span", { className: "delivery-copy", role: "status", children: showRecovery ? /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(
+UnreadDeliveryHelp,
+{
+summary,
+name,
+agent,
+recovery
+},
+JSON.stringify([messageKey, agent.handle, agent.terminal_managed, agent.state_since])
+) : /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("strong", { className: "delivery-summary", children: summary }) }),
 /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("span", { className: "delivery-actions", children: [
 start !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(
 Button,
@@ -123911,6 +123933,32 @@ error62
 ]
 }
 );
+}
+function UnreadDeliveryHelp({ summary, name, agent, recovery: { composer, openTerminal } }) {
+let trigger = (0, import_react46.useRef)(null);
+return (0, import_react46.useLayoutEffect)(() => {
+let button = trigger.current;
+return () => {
+button !== null && button.ownerDocument.activeElement === button && focusDeliveryComposer(composer.current);
+};
+}, [composer]), /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)(Popover2, { label: summary, triggerRef: trigger, onCloseAutoFocus: (event) => {
+if (trigger.current?.isConnected) return;
+event.preventDefault();
+let editor = composer.current;
+editor !== null && editor.ownerDocument.activeElement === editor.ownerDocument.body && focusDeliveryComposer(editor);
+}, children: [
+/* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("p", { children: [
+"If the ",
+name,
+" stays idle, ask it to read Project channel in ",
+agent.terminal_managed ? "its terminal" : "the terminal where you started it",
+"."
+] }),
+agent.terminal_managed ? /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(Button, { variant: "secondary", onClick: () => openTerminal(agent, trigger.current ?? void 0), children: "Open terminal" }) : null
+] });
+}
+function focusDeliveryComposer(editor) {
+editor?.isConnected && editor.closest("[hidden], [inert]") === null && editor.focus({ preventScroll: !0 });
 }
 function ChannelReplyDraft({ name, disabled, onCancel }) {
 return /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("div", { className: "channel-reply-draft", children: [
@@ -124416,6 +124464,7 @@ offline,
 serviceTitles,
 singleServiceKey,
 startRole,
+recovery: active && team?.chorus_status === "connected" ? { composer, openTerminal: onTerminal } : void 0,
 inChannel: !0
 }
 ),
@@ -125788,11 +125837,7 @@ children: "Agree now"
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "primary", onClick: closeEarlyAgreement, children: "Wait for the review" })
 ] }),
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("p", { children: [
-"The independent review continues while ",
-updating ? "the build takes the update" : "the build starts",
-"."
-] }),
+/* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: updating ? "The build will use this update without waiting for the review." : "The build will start without waiting for the review." }),
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: "Findings appear in Validate before you approve. You can pause the build at any time." }),
 earlyOpen ? coverageNote : null,
 launchChoices
