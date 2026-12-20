@@ -852,7 +852,10 @@ func TestStoryRefreshEndsItsReadingStepBeforeWaiting(t *testing.T) {
 		gateDir := t.TempDir()
 		started := filepath.Join(gateDir, "started")
 		release := filepath.Join(gateDir, "release")
-		installFakeGo(t, "#!/bin/sh\n: > "+started+"\nwhile [ ! -f "+release+" ]; do sleep 0.02; done\nexit 1\n")
+		// The fake compiler waits for release, or ends when a failed test
+		// removes its gate folder.
+		installFakeGo(t, "#!/bin/sh\n: > "+started+"\nwhile [ ! -f "+release+" ] && [ -d "+gateDir+" ]; do "+
+			"sleep 0.02; done\nexit 1\n")
 		cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
 		cp.storyRefreshWait = time.Minute
 		results := make(chan *genhighbay.StoryRefresh, 2)
@@ -861,18 +864,37 @@ func TestStoryRefreshEndsItsReadingStepBeforeWaiting(t *testing.T) {
 			assert.NoError(t, err)
 			results <- result
 		}
+		// reading counts the calls still reading the draft; alice is the only caller.
+		reading := func() int {
+			cp.storyRefreshMu.Lock()
+			defer cp.storyRefreshMu.Unlock()
+			calls := 0
+			for _, count := range cp.storyRefreshAdmissions {
+				calls += count
+			}
+			return calls
+		}
 
+		// The first call starts the check and stops counting before it waits.
 		go call()
 		require.Eventually(t, func() bool {
 			_, statErr := os.Stat(started)
 			return statErr == nil
 		}, 5*time.Second, 10*time.Millisecond)
+		assert.Zero(t, reading(), "the starting call stops reading before it waits")
+
+		// The second call counts while it reads the draft. Holding the draft
+		// lock keeps it reading, before the running check it will reuse.
+		cp.draftMu.Lock()
 		go call()
-		require.Eventually(t, func() bool {
-			cp.storyRefreshMu.Lock()
-			defer cp.storyRefreshMu.Unlock()
-			return len(cp.storyRefreshAdmissions) == 0
-		}, 5*time.Second, 10*time.Millisecond)
+		counted := assert.Eventually(t, func() bool { return reading() == 1 }, 5*time.Second, 10*time.Millisecond)
+		cp.draftMu.Unlock()
+		require.True(t, counted, "the second call never counted as reading the draft")
+
+		// Released, it reuses the running check and stops counting before it
+		// waits; the check cannot finish until release.
+		require.Eventually(t, func() bool { return reading() == 0 }, 5*time.Second, 10*time.Millisecond,
+			"the reusing call stops reading before it waits")
 		version, _ := cp.storyEvaluation("alice@example.com", madeFromRecord{}, false)
 		assert.Equal(t, storyRefreshStateRunning, version.State)
 		assert.Len(t, results, 0, "both calls are still waiting for the check")
