@@ -101,43 +101,26 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		}
 		delivery.Strategy = brief.Delivery.Strategy
 	}
-	if brief.Delivery != nil && reflect.DeepEqual(brief.Delivery.briefRepositoryScope, delivery.briefRepositoryScope) {
-		// A request from an earlier server may have a scope but no
-		// authorization to run the design. Start can also resume a check.
-		saved, err := c.cards.loadAdoption()
-		if err == nil && c.activeAdoptionBaseline == "" && brief.Delivery.State != "sending" {
-			target, err := c.dependencyRetryTarget(ctx, brief, saved)
-			if err != nil {
-				return briefRecord{}, false, err
-			}
-			if target != nil {
-				if restart {
-					if err := c.requireMigrationCheckout(ctx, *brief.Delivery.Migration, delivery.Commit); err != nil {
-						return briefRecord{}, false, err
-					}
-				}
-				brief.Delivery.DesignTarget = target
-				return brief, true, c.saveAcceptedRepositoryScope(brief)
-			}
-		}
-		if err != nil || !saved.needsDesignCheck() || saved.BaselineTarget.Commit != delivery.Commit ||
-			c.activeAdoptionBaseline != "" || brief.Delivery.State == "sending" {
+	sameScope := brief.Delivery != nil && reflect.DeepEqual(brief.Delivery.briefRepositoryScope, delivery.briefRepositoryScope)
+	if sameScope && importCheck == nil {
+		saved, err := c.reviewedAdoption()
+		if err != nil {
 			return brief, false, err
 		}
-		if err := c.requirePendingAdoption(); err != nil {
-			return briefRecord{}, false, err
-		}
-		if err := c.requireCurrentAdoption(ctx, saved.BaselineTarget); err != nil {
-			return briefRecord{}, false, err
-		}
-		if restart {
-			if err := c.requireMigrationCheckout(ctx, *brief.Delivery.Migration, delivery.Commit); err != nil {
-				return briefRecord{}, false, err
-			}
-		}
-		brief.Delivery.DesignTarget = &saved.BaselineTarget
-		return brief, true, c.saveAcceptedRepositoryScope(brief)
+		return c.retrySavedRepositoryCheck(ctx, brief, delivery, saved, restart)
 	}
+	if sameScope && importCheck != nil && *importCheck == brief.Delivery.ImportCheck {
+		saved, err := c.cards.loadAdoption()
+		if err != nil {
+			return brief, false, err
+		}
+		if saved.Baseline == nil || saved.Baseline.OpID != *importCheck || saved.Baseline.State != "passed" {
+			return brief, false, genhighbay.MakeConflict(errors.New(serviceImportReviewChanged))
+		}
+		return brief, false, c.requireCurrentAdoption(ctx, saved.BaselineTarget)
+	}
+	// A new check can require its own decision even when the owner keeps
+	// the same scope. Validate it along with the other explicit choices.
 	if _, proposed, err := c.cards.load(changeID); err != nil {
 		return briefRecord{}, false, err
 	} else if proposed {
@@ -175,7 +158,7 @@ func (c *ControlPlane) setSavedRepositoryScope(
 			}
 			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this brief already started with a different repository scope"))
 		}
-		if importCheck != nil && adoption.PreviousBaseline != nil && brief.Delivery != nil &&
+		if importCheck != nil && (sameScope || adoption.PreviousBaseline != nil) && brief.Delivery != nil &&
 			brief.Delivery.Commit == delivery.Commit && brief.Delivery.State != "queued" {
 			if delivery.Migration != nil || !reflect.DeepEqual(brief.Delivery.Service, delivery.Service) {
 				return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has an authorized service and delivery"))
@@ -195,6 +178,45 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	}
 	brief.Delivery = delivery
 	brief.ArchitectReadAt = nil
+	return brief, true, c.saveAcceptedRepositoryScope(brief)
+}
+
+// retrySavedRepositoryCheck resumes an interrupted check for the existing
+// scope. Renewing a service import review requires the owner's current check ID.
+// The caller holds the workspace and card locks.
+func (c *ControlPlane) retrySavedRepositoryCheck(
+	ctx context.Context, brief briefRecord, delivery *briefDelivery, saved savedAdoption, restart bool,
+) (briefRecord, bool, error) {
+	if c.activeAdoptionBaseline != "" || brief.Delivery.State == "sending" {
+		return brief, false, nil
+	}
+	target, err := c.dependencyRetryTarget(ctx, brief, saved)
+	if err != nil {
+		return brief, false, err
+	}
+	if target == nil {
+		if saved.needsDesignCheck() && saved.BaselineTarget.Commit == delivery.Commit {
+			if err := c.requirePendingAdoption(); err != nil {
+				return brief, false, err
+			}
+			if err := c.requireCurrentAdoption(ctx, saved.BaselineTarget); err != nil {
+				return brief, false, err
+			}
+			target = &saved.BaselineTarget
+		} else {
+			if saved.Rerun && saved.ServiceImports != nil && saved.ImportDecision == "" &&
+				saved.Baseline != nil && saved.Baseline.Commit == delivery.Commit && saved.Baseline.State == "passed" {
+				_, err = c.repositoryBriefAdoption(ctx, delivery, nil)
+			}
+			return brief, false, err
+		}
+	}
+	if restart {
+		if err := c.requireMigrationCheckout(ctx, *brief.Delivery.Migration, delivery.Commit); err != nil {
+			return brief, false, err
+		}
+	}
+	brief.Delivery.DesignTarget = target
 	return brief, true, c.saveAcceptedRepositoryScope(brief)
 }
 

@@ -506,12 +506,13 @@ function BlockerEvidence({ finding, renderFindingFiles }: {
   );
 }
 
-// ServiceBoundaryReview keeps the evidence and both explicit choices together
-// for a new request and for a saved request waiting on its baseline.
+// ServiceBoundaryReview shows the passing check and choices available for the
+// request. A delivered request can confirm the exceptions and retain its scope.
 export function ServiceBoundaryReview({
-  review, disabled, outputOpen, openFile, request, onChoose, onOpenOutput, onOpenFile, onCloseFile,
+  review, continuingRequest, disabled, outputOpen, openFile, request, onChoose, onOpenOutput, onOpenFile, onCloseFile,
 }: {
   review: BoundaryReview;
+  continuingRequest: boolean;
   disabled: boolean;
   outputOpen: boolean;
   openFile: string | undefined;
@@ -548,14 +549,16 @@ export function ServiceBoundaryReview({
       <div className="adoption-boundary-outcomes">
         <div className="adoption-boundary-outcome">
           <Button variant="primary" disabled={disabled} onClick={() => onChoose("leave_as_is")}>
-            Keep and start design
+            {continuingRequest ? "Keep existing exceptions" : "Keep and start design"}
           </Button>
-          <p>
+          {continuingRequest ? <p>
+            Review the exceptions found this time before continuing the saved request.
+          </p> : <p>
             Design your request now. Only {total === 1 ? "this existing exception" : `these ${total} existing exceptions`} may
             stay.
-          </p>
+          </p>}
         </div>
-        {unowned === undefined ? (
+        {unowned === undefined && !continuingRequest ? (
           <div className="adoption-boundary-outcome">
             <Button variant="secondary" disabled={disabled} onClick={() => onChoose("migrate_first")}>
               Fix imports first
@@ -564,7 +567,7 @@ export function ServiceBoundaryReview({
           </div>
         ) : null}
       </div>
-      {unowned === undefined ? null : (
+      {unowned === undefined || continuingRequest ? null : (
         <p className="adoption-baseline-copy">
           {unowned.count === 1 ? "One Go file is" : `${unowned.count} Go files are`} outside every service in your
           design, so a migration can&apos;t fix {unowned.count === 1 ? "it" : "them"}. To migrate instead,

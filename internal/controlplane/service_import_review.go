@@ -17,6 +17,9 @@ import (
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
+// serviceImportReviewChanged asks the owner to reopen superseded review evidence.
+const serviceImportReviewChanged = "the service import review changed; reopen it in Discover"
+
 // saveCheckedAdoption records only a summary in the workspace and returns what
 // it saved. The check owns the exact evidence, including the identities that a
 // later build must match. A pass whose commit holds a Go file the import scan

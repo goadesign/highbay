@@ -218,14 +218,17 @@ observed repository class, module path, commit, and any readiness findings:
   it only when every finding is in a file a designed service owns; otherwise it
   says how many files no service owns and how to make a migration possible. Or
   choose **Keep and start design** to keep only those exact reviewed
-  service-source occurrences (`N boundary exceptions kept at start` on **Your request**)
+  service-source occurrences (`N boundary exceptions kept at last review` on **Your request**)
   while Highbay blocks new or moved imports, edits to files refused as a whole
   by location, and client signature, external mock, missing-client, or local
   `replace` violations. A build cannot bring back an import missing from its
   starting commit. Fresh projects and modules with neither a service
   inventory nor a system design to generate one enforce the rules with no
-  exceptions. If the repository moves to a new commit before the first
-  proposal, reopen the request in Discover to check and confirm the new commit.
+  exceptions. If a rerun asks you to review the same commit after the Architect
+  received the request, choose **Keep existing exceptions** to confirm that
+  check and continue the saved request. If the repository moves to a new commit
+  before the first proposal, reopen the request in Discover to check and confirm
+  the new commit.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
 saves your request and returns the current setup state. Finish any baseline

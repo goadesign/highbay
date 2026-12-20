@@ -16,7 +16,7 @@ import {
   settledRepairForRequest,
 } from "../../domain/test-repair";
 import { agentIsRunning } from "../../domain/launch-choices";
-import { formatShortDateTime } from "../../domain/roles";
+import { canStartRoleSession, formatShortDateTime } from "../../domain/roles";
 import type {
   BriefSourceRead, RepositoryMigration, SubmittedBrief, TeamSnapshot, TestRepair, WorkspaceAdoption,
 } from "../../types";
@@ -47,6 +47,7 @@ interface BriefViewProps {
   sendingNote: boolean;
   onSend: () => void;
   onStartSaved?: () => void;
+  onOpenModels: (opener: HTMLButtonElement) => void;
   onCorrect: (subject: string) => void;
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
@@ -81,6 +82,7 @@ export function BriefView({
   sendingNote,
   onSend,
   onStartSaved,
+  onOpenModels,
   onCorrect,
   onDraftNote,
   onCancelNote,
@@ -138,6 +140,8 @@ export function BriefView({
   const architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery &&
     architect?.availability === "stopped" &&
     (architect.state === "ended" || architect.state === "error" || sent);
+  const architectNeedsStart = brief.architect_read_at !== undefined && !hasDesign && !waitingOnAdoption && sent &&
+    architect !== undefined && canStartRoleSession(architect);
   const showManualRetry = !architectStopped && brief.action === "retry" &&
     (waitingOnAdoption || !running);
   const underway = !hasDesign && waitingOnAdoption
@@ -182,8 +186,17 @@ export function BriefView({
     (canStartSaved && (startingBaseline || notice !== undefined));
   const commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === undefined &&
     (showSavedStatus || (canStartSaved && !read));
-  const requestStatus = blockedByTests || settledRepair !== undefined
-    ? null : architectWork ?? (commitMoveAcknowledgesSave || (landedMigrationReady && canStartSaved) ? null : showSavedStatus ? (
+  const requestStatus = blockedByTests ? null : architectNeedsStart ? (
+    <>
+      <p className="stage-subtitle">The Architect read this request. Start the Architect to continue.</p>
+      <div className="workspace-actions">
+        <Button variant="primary" disabled={disabled} onClick={(event) => onOpenModels(event.currentTarget)}>
+          Open Models
+        </Button>
+      </div>
+    </>
+  ) : settledRepair !== undefined ? null
+    : architectWork ?? (commitMoveAcknowledgesSave || (landedMigrationReady && canStartSaved) ? null : showSavedStatus ? (
     <p className="stage-subtitle">Your request is saved.</p>
   ) : heldByMigration ? null :
     <p className="stage-subtitle">{read ? "The Architect read this request."
@@ -209,6 +222,7 @@ export function BriefView({
         ? direction !== undefined ? "What the design covers" : "Your request"
         : direction !== undefined
           ? "What the proposal will cover"
+          : architectNeedsStart ? "Your request"
           : architectStopped || showManualRetry
             ? "Your request is saved"
             : "Designing your request");
@@ -434,7 +448,7 @@ export function OriginalBrief({ brief, stale, repairView = false, showHeading = 
         <div className="brief-scope">
           {repairView ? null : <span>Commit <code>{shortCommit(delivery.commit)}</code></span>}
           {delivery.strategy === "migrate_first" ? <span>Separate migration first</span> : null}
-          {kept === undefined ? null : <span>{kept} boundary {kept === 1 ? "exception" : "exceptions"} kept at start</span>}
+          {kept === undefined ? null : <span>{kept} boundary {kept === 1 ? "exception" : "exceptions"} kept at last review</span>}
           {delivery.service?.type === "existing" ? (
             <span>Adopting {delivery.service.value.package_dir === "." ? "the module root" : <code>{delivery.service.value.package_dir}</code>}</span>
           ) : delivery.service?.type === "new_service" ? (

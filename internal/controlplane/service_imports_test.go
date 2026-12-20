@@ -17,9 +17,160 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/repoclass"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestRenewReviewForReadBrief exercises the owner's decision on fresh evidence
+// after a rerun. The Architect keeps the same brief and can resume the draft.
+func TestRenewReviewForReadBrief(t *testing.T) {
+	commands := newFakeCheckGo(t)
+	commands.setOnRun(func(*checkGoCommand) (string, string, int) { return "ok", "", 0 })
+	repo := realTempDir(t)
+	const service = "services/shop/shop.go"
+	const design = "design/design.go"
+	const draftText = "package design\n\nconst ReportTitle = \"Order report\"\n"
+	writeTree(t, repo, map[string]string{
+		"go.mod":                  "module example.com/shop\n\ngo 1.27\n",
+		"go.sum":                  "",
+		"main.go":                 "package main\nfunc main() {}\n",
+		"eval/go.mod":             "module example.com/shop/eval\n\ngo 1.27\n",
+		design:                    "package design\n\nconst ReportTitle = \"Reports\"\n",
+		service:                   "package shop\nimport _ \"example.com/shop/shared\"\n",
+		"shared/state.go":         "package shared\nvar Enabled bool\n",
+		heldMigrationStray:        "package stray\n",
+		importguard.InventoryPath: shopInventoryFixture,
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "go.mod", "go.sum", "main.go", "eval/go.mod", design, "services", "shared", importguard.InventoryPath)
+	adoptionTestGit(t, repo, "commit", "-m", "Existing service")
+	fixture := &teamServiceFixture{}
+	team := &TeamBinding{Owner: "owner", Service: fixture}
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		ObserveWorkspace: func(ctx context.Context, root string) (WorkspaceObservation, error) {
+			view, err := ObserveLocalWorkspace(ctx, root)
+			view.Inspection.Class = repoclass.ClassGoaGoldenPath
+			return view, err
+		},
+	}
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})
+	cp := newControlPlane(t, opts)
+	_, target, err := cp.inspectAdoption(user)
+	require.NoError(t, err)
+	prior := &genhighbay.BaselineCheck{
+		OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "passed",
+	}
+	// An older import check recorded a single exception. The new scan also
+	// finds the file that has no service owner, so the old decision cannot carry over.
+	priorImports, err := serviceImportSummary([]importguard.SourceFinding{{
+		SourceIssue: importguard.SourceIssue{
+			Rule: importguard.RuleModulePackage, Service: "shop", File: service, Imported: "example.com/shop/shared",
+		}, Message: "imports a shared package",
+	}})
+	require.NoError(t, err)
+	saved := savedAdoption{
+		Baseline: prior, BaselineTarget: target, ImportScan: importsChecked, ServiceImports: priorImports,
+		Dependencies: &adoptionDependencies{Target: target, Policy: cp.moduleFloorPolicy, OpID: newOperationID(), State: "passed"},
+	}
+	require.NoError(t, cp.cards.saveAdoption(saved))
+	request := heldMigrationRequest(target.Commit)
+	request.Brief = "Add an order report."
+	request.Strategy = new(genhighbay.RepositoryStrategy("leave_as_is"))
+	request.ImportCheckOpID = &prior.OpID
+	brief, err := cp.StartRepositoryBrief(user, request)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: brief.ChangeID})
+	require.NoError(t, err)
+	read, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, read.ArchitectReadAt)
+	require.NotNil(t, read.Delivery)
+	require.Equal(t, "sent", read.Delivery.State)
+	require.Equal(t, 1, slicesCount(fixture.calls, "wake:"+brief.ChangeID))
+	draft, err := cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{design: draftText})
+
+	// A remount can leave an earlier design target without a verified volume.
+	// The new baseline authorizes only the directory and commit bound by the server.
+	record, found, err := cp.cards.loadBrief(brief.ChangeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	oldTarget := target
+	oldTarget.Device, oldTarget.VolumeID = target.Device+1, ""
+	record.Delivery.DesignTarget = &oldTarget
+	require.NoError(t, cp.cards.replaceBriefManifest(record))
+	previousFailure := *prior
+	previousFailure.OpID, previousFailure.State = newOperationID(), "tests_failed"
+	saved.Baseline, saved.ServiceImports = &previousFailure, nil
+	require.NoError(t, cp.cards.saveAdoption(saved))
+	rerun, err := cp.RerunBaselineCheck(user, &genhighbay.RerunBaselineCheckPayload{OpID: previousFailure.OpID})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption)
+	require.Equal(t, rerun.OpID, view.Adoption.Baseline.OpID)
+	require.Equal(t, "passed", view.Adoption.Baseline.State)
+	require.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), view.Adoption.NextAction)
+	require.NotNil(t, view.Adoption.ServiceImports)
+	require.Greater(t, view.Adoption.ServiceImports.Total, priorImports.Total)
+	assertMigrationBriefAction(t, cp, user, brief.ChangeID, "start")
+	_, err = cp.RefreshStory(guide)
+	assert.Equal(t, "unprocessable", goaErrorName(err))
+
+	choose := &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: brief.ChangeID, Commit: target.Commit, Service: request.Service, Strategy: request.Strategy,
+	}
+	_, err = cp.StartSavedRepositoryBrief(user, choose)
+	assert.Equal(t, "conflict", goaErrorName(err), "the original scope alone cannot approve fresh evidence")
+	choose.ImportCheckOpID = &prior.OpID
+	_, err = cp.StartSavedRepositoryBrief(user, choose)
+	assert.Equal(t, "conflict", goaErrorName(err), "the earlier approval cannot stand for the fresh review")
+	choose.ImportCheckOpID = &rerun.OpID
+	continued, err := cp.StartSavedRepositoryBrief(user, choose)
+	require.NoError(t, err)
+	require.NotNil(t, continued.Delivery)
+	assert.Equal(t, read.ChangeID, continued.ChangeID)
+	assert.Equal(t, read.Brief, continued.Brief)
+	assert.Equal(t, read.Attachments, continued.Attachments)
+	assert.Equal(t, read.ArchitectReadAt, continued.ArchitectReadAt)
+	assert.Equal(t, "sent", continued.Delivery.State)
+	assert.Equal(t, new(view.Adoption.ServiceImports.Total), continued.Delivery.KeptServiceImports)
+	cp.work.wait(checkWork)
+	approved, found, err := cp.cards.loadBrief(brief.ChangeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, rerun.OpID, approved.Delivery.ImportCheck)
+	assert.Equal(t, &oldTarget, approved.Delivery.DesignTarget)
+	assert.Equal(t, genhighbay.BriefAction("none"), continued.Action)
+	_, err = cp.StartSavedRepositoryBrief(user, choose)
+	require.NoError(t, err, "replaying the same accepted decision is safe")
+	cp.work.wait(checkWork)
+	require.NoError(t, cp.Close())
+	settled := newControlPlane(t, opts)
+	settled.work.wait(checkWork)
+	reopened, err := settled.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, reopened.Adoption)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("send_request"), reopened.Adoption.NextAction)
+	assert.Equal(t, rerun.OpID, reopened.Adoption.Baseline.OpID)
+	assert.Len(t, reopened.Designing, 1)
+	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+brief.ChangeID))
+	unchanged, err := os.ReadFile(filepath.Join(draft.DraftFolder, design))
+	require.NoError(t, err)
+	assert.Equal(t, draftText, string(unchanged))
+	refresh, err := settled.RefreshStory(guide)
+	if assert.NoError(t, err, "the Architect can refresh the original draft after review") {
+		assert.NotNil(t, refresh.OpID)
+		settled.work.wait(storyRefreshWork)
+	}
+}
 
 // TestAdoptionUpgradesPassingCheck uses Git to distinguish the old tested
 // commit from uncommitted edits. No helper or container should run again.
