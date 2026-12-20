@@ -38090,9 +38090,6 @@ if (workers.length === 0) return;
 let names = new Intl.ListFormat("en").format(workers.map((worker) => buildWorkerName(worker, serviceTitles)));
 return "".concat(names, " ").concat(workers.length === 1 ? "is" : "are", " waiting for you.");
 }
-function workerBlockerForService(blockers, serviceKey, workerHandle) {
-return blockers.find(({ worker }) => worker.role === "builder" && (worker.service_key === serviceKey || workerHandle !== void 0 && workerHandle !== "" && worker.handle === workerHandle));
-}
 function workerBlockerForTester(blockers) {
 return blockers.find(({ worker }) => worker.role === "test_writer");
 }
@@ -38101,9 +38098,9 @@ let current = buildDetailsForTarget(target.target.id, saved);
 if (target.setup.progress.state !== "ready" || current === null) return [];
 let attached = new Set(target.running_attached_workers.map((worker) => worker.service_key));
 return (current.slices ?? []).map((slice) => {
-let onPreviousTarget = slice.adopted_target_id !== void 0 && slice.adopted_target_id !== target.target.id, update = slice.update_state ?? (onPreviousTarget ? "waiting" : void 0), blocker = workerBlockerForService(target.worker_blockers, slice.service_key, slice.worker_handle), hasBlocker = !target.paused && blocker !== void 0 && (blocker.blocker.kind === "needs_attention" || slice.state !== "checked"), detail = sliceStatus[slice.state];
-slice.conflict_paths.length > 0 ? detail = "Resolve conflicts" : hasBlocker ? detail = workerBlockerSummary(blocker.blocker) : update !== void 0 ? detail = updateStatus[update] : (slice.state === "active" || slice.state === "needs_changes") && (target.paused ? detail = attached.has(slice.service_key) ? "Terminal open" : "Paused" : target.phase === "repairing" && (detail = "Repairing"));
-let checked = slice.state === "checked" && update === void 0 && slice.conflict_paths.length === 0 && !hasBlocker, attention = !checked && (slice.conflict_paths.length > 0 || hasBlocker || slice.state === "needs_changes" && target.paused), active = !checked && !attention && !target.paused && (slice.state === "active" || slice.state === "needs_changes" || update === "updating" || update === "rechecking");
+let onPreviousTarget = slice.adopted_target_id !== void 0 && slice.adopted_target_id !== target.target.id, update = slice.update_state ?? (onPreviousTarget ? "waiting" : void 0), blocker = sliceBlocker(target, slice), detail = sliceStatus[slice.state];
+slice.conflict_paths.length > 0 ? detail = "Resolve conflicts" : blocker !== void 0 ? detail = workerBlockerSummary(blocker.blocker) : update !== void 0 ? detail = updateStatus[update] : (slice.state === "active" || slice.state === "needs_changes") && (target.paused ? detail = attached.has(slice.service_key) ? "Terminal open" : "Paused" : target.phase === "repairing" && (detail = "Repairing"));
+let checked = slice.state === "checked" && update === void 0 && slice.conflict_paths.length === 0 && blocker === void 0, attention = !checked && (slice.conflict_paths.length > 0 || blocker !== void 0 || slice.state === "needs_changes" && target.paused), active = !checked && !attention && !target.paused && (slice.state === "active" || slice.state === "needs_changes" || update === "updating" || update === "rechecking");
 return {
 id: slice.service_key,
 title: slice.service_key,
@@ -38113,7 +38110,8 @@ workerHandle: slice.worker_handle,
 conflicts: slice.conflict_paths,
 checked,
 active,
-attention
+attention,
+blocker
 };
 });
 }
@@ -38222,8 +38220,8 @@ if (target === void 0) return;
 let workers = buildStageWorkers(target, saved, roles), subject = activity.find(({ subject: subject2 }) => subject2.type === "build" && subject2.value === target.target.id), reports = /* @__PURE__ */ new Map(), displayed = /* @__PURE__ */ new Set();
 for (let { actor } of subject?.work ?? [])
 actor.type === "agent" ? reports.set(actor.value.handle, actor) : actor.type === "highbay" && actor.value === "build_setup" && target.setup.progress.state === "preparing" && displayed.add(actor);
-let tester = workers.testerStatus?.state !== "reported" && workers.testerStatus?.ready !== !0 && workers.testerRole !== void 0 ? reports.get(workers.testerRole.handle) : void 0;
-tester !== void 0 && displayed.add(tester);
+let tester = workers.testerStatus?.ready === !0 || workers.testerRole === void 0 ? void 0 : reports.get(workers.testerRole.handle), testerReport = workers.testerStatus?.state === "reported" ? void 0 : tester;
+testerReport !== void 0 && displayed.add(testerReport);
 let rows = buildServices(target, saved), services = rows.map((row) => {
 let builder = builderRoleForSlice(roles, row, rows.length), report = builder !== void 0 && (builder.service_key === void 0 ? builder.handle === row.workerHandle || rows.length === 1 : builder.service_key === row.id) && !row.checked ? reports.get(builder.handle) : void 0;
 return report !== void 0 && displayed.add(report), { ...row, builder, activity: report?.value };
@@ -38231,6 +38229,7 @@ return report !== void 0 && displayed.add(report), { ...row, builder, activity: 
 return {
 ...workers,
 testerActivity: tester?.value,
+testerReport: testerReport?.value,
 services,
 displayed,
 working: workingAgentHandles(subject === void 0 ? [] : [subject])
@@ -38295,6 +38294,11 @@ return target.phase === "review_ready" ? "Verification passed" : target.setup.pr
 }
 function buildDetailsForTarget(targetID, details) {
 return details?.state === "started" && details.target_progress?.target.id === targetID ? details : null;
+}
+function sliceBlocker(target, slice) {
+if (target.paused) return;
+let found = target.worker_blockers.find(({ worker }) => worker.role === "builder" && worker.service_key === slice.service_key);
+return found !== void 0 && (found.blocker.kind === "needs_attention" || slice.state !== "checked") ? found : void 0;
 }
 
 var import_react29 = __toESM(require_react());
@@ -121551,6 +121555,7 @@ services,
 testerStatus,
 testerRole,
 testerActivity,
+testerReport,
 testerBlocker,
 verification,
 autoVerifyFailure,
@@ -121639,17 +121644,26 @@ service.conflicts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60
 ] })
 ] }),
 service.activity === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
-BuildWorkerProgress,
+BuildWorkerControls,
 {
 role,
 activity: service.activity,
 actions: workerActions,
 wait,
-label: "Builder checklist",
 offline,
 busy,
+serviceTitles,
+children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+BuildWorkerReport,
+{
+role,
+activity: service.activity,
+label: "Builder checklist",
+offline,
 targetID,
 serviceTitles
+}
+)
 }
 )
 ] });
@@ -121678,17 +121692,26 @@ blockerText === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p
 testFeedback
 ] }),
 testerActivity === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
-BuildWorkerProgress,
+BuildWorkerControls,
 {
 role,
 activity: testerActivity,
 actions: workerActions,
 wait,
-label: "Tester checklist",
 offline,
 busy,
+serviceTitles,
+children: testerReport === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+BuildWorkerReport,
+{
+role,
+activity: testerReport,
+label: "Tester checklist",
+offline,
 targetID,
 serviceTitles
+}
+)
 }
 )
 ] });
@@ -121856,12 +121879,12 @@ case "process_failed":
 return "".concat(name, " couldn\u2019t start. Ask the Tester to check the setup or retry startup.");
 }
 }
-function BuildWorkerProgress({ role, activity, actions, wait, label, offline, busy, targetID, serviceTitles }) {
+function BuildWorkerControls({ role, activity, actions, wait, offline, busy, serviceTitles, children }) {
 let { state } = activity, restart = role === void 0 ? void 0 : agentActivityRestartLabel(
 role,
 state,
 formatSenderName(role.role, role.service_key, serviceTitles)
-), working = agentActivityIsWorking(state), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy, scope = targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID }, steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : void 0, lastReport = state.type === "reported" ? agentReportHeading(state.value.last_report, scope, !0, [], serviceTitles) : agentReportHistoryLine(state, scope, [], serviceTitles);
+), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy;
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
 role === void 0 || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Button, { variant: "secondary", disabled, onClick: () => actions.message(role), children: "Message" }),
@@ -121876,12 +121899,7 @@ children: restart
 }
 ) : null
 ] }),
-lastReport === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
-state.type === "stopped" ? "Stopped \xB7 " : null,
-lastReport
-] }),
-steps === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ProgressChecklist, { label, steps, milestones: role?.milestones, animate: !offline && working }),
-steps !== void 0 || role?.milestones === void 0 || role.milestones.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ProgressChecklist, { label, steps: [], milestones: role.milestones, animate: !offline && working }),
+children,
 state.type === "stopped" || !role?.has_terminal || actions === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Button,
@@ -121895,6 +121913,17 @@ children: actions.visibleTerminal === role.handle ? "Close terminal" : "Open ter
 ),
 wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-note", children: describeWorkerWait(wait, !0, serviceTitles) })
 ] })
+] });
+}
+function BuildWorkerReport({ role, activity, label, offline, targetID, serviceTitles }) {
+let { state } = activity, working = agentActivityIsWorking(state), scope = targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID }, steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : void 0, lastReport = state.type === "reported" ? agentReportHeading(state.value.last_report, scope, !0, [], serviceTitles) : agentReportHistoryLine(state, scope, [], serviceTitles);
+return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
+lastReport === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
+state.type === "stopped" ? "Stopped \xB7 " : null,
+lastReport
+] }),
+steps === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ProgressChecklist, { label, steps, milestones: role?.milestones, animate: !offline && working }),
+steps !== void 0 || role?.milestones === void 0 || role.milestones.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ProgressChecklist, { label, steps: [], milestones: role.milestones, animate: !offline && working })
 ] });
 }
 
@@ -122071,6 +122100,7 @@ services,
 testerStatus,
 testerRole,
 testerActivity,
+testerReport,
 testerBlocker,
 verification,
 autoVerifyFailure,
@@ -122142,7 +122172,7 @@ settled: isChecked
 });
 }
 if (!preparing && testerStatus !== void 0) {
-let isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== void 0), isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active, status = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep2 = isActive ? buildWorkerStep(testerActivity) : void 0;
+let isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== void 0), isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active, status = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep2 = isActive ? buildWorkerStep(testerReport) : void 0;
 rows.push({
 key: "tests",
 kind: "tests",
@@ -122382,6 +122412,7 @@ services,
 testerStatus,
 testerRole,
 testerActivity,
+testerReport,
 testerBlocker,
 verification,
 serviceStartup,
@@ -128872,18 +128903,18 @@ currentDetails,
 testerStatus,
 testerRole,
 testerActivity,
+testerReport,
 services: stageServices
 } = work, loadingSlices = setup.progress.state === "ready" && currentDetails === null && buildError === void 0 && subjectError === null && (openBuild.total_slices ?? 0) > 0, designAddress = (design) => ({
 kind: "change",
 id: openBuild.change_id,
 proposal: { revision: openBuild.request_revision, saved: !0, design }
 }), services = stageServices.map((row) => {
-let service = evaluatedServices.get(row.id), viewKey = evaluation?.services_views[0]?.view_key, rawBlocker = paused ? void 0 : workerBlockerForService(worker_blockers, row.id, row.workerHandle), blocker = rawBlocker !== void 0 && (rawBlocker.blocker.kind === "needs_attention" || !row.checked) ? rawBlocker : void 0;
+let service = evaluatedServices.get(row.id), viewKey = evaluation?.services_views[0]?.view_key;
 return {
 ...row,
 title: service?.title ?? row.title,
-address: service?.container_key === void 0 || viewKey === void 0 ? void 0 : designAddress({ kind: "architecture", viewKey, selection: service.container_key }),
-blocker
+address: service?.container_key === void 0 || viewKey === void 0 ? void 0 : designAddress({ kind: "architecture", viewKey, selection: service.container_key })
 };
 }), testerBlocker = testerStatus?.ready ? void 0 : workerBlockerForTester(worker_blockers), agreedFlowKeys = new Set(evaluation?.proposal_flow_keys), agreedFlows = evaluation?.flows.filter((flow) => agreedFlowKeys.has(flow.key)).map((flow) => ({
 id: flow.key,
@@ -128919,6 +128950,7 @@ services,
 testerStatus,
 testerRole,
 testerActivity,
+testerReport,
 testerBlocker,
 verification,
 serviceStartup: targetProgress.service_startup,

@@ -853,9 +853,13 @@ test("Activity keeps the Tester's recovery after acceptance tests are submitted"
     );
     if (state === "assigned") {
       assert.equal(buildWork.testerActivity, work[0].actor.value);
+      assert.equal(buildWork.testerReport, work[0].actor.value);
       assert.equal(backgroundWork.length, 0);
     } else {
-      assert.equal(buildWork.testerActivity, undefined);
+      // A Tester that submitted still owes work until its tests are accepted:
+      // Build keeps its actions, and its report stays in Activity.
+      assert.equal(buildWork.testerActivity, state === "reported" ? work[0].actor.value : undefined, state);
+      assert.equal(buildWork.testerReport, undefined, state);
       assert.equal(backgroundWork[0]?.work[0], work[0], state);
     }
   }
@@ -9519,7 +9523,7 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
   } } } };
   const html = renderToStaticMarkup(createElement(BuildDetailPane, {
     selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
-    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
+    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity, testerReport: testerActivity,
   }));
   assert.match(html, /class="build-detail-note">Last report [^<·]+</, "the checklist's line names only its time");
   assert.doesNotMatch(html, /earlier/, "an assignment Highbay has not read yet is still this build's");
@@ -9528,14 +9532,14 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
   testerActivity.state.value.last_report.steps = [];
   const headline = renderToStaticMarkup(createElement(BuildDetailPane, {
     selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
-    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
+    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity, testerReport: testerActivity,
   }));
   assert.match(headline, /class="build-detail-note">Last report [^<·]+ · Checking what library members see</,
     "a report without steps names its headline");
   testerActivity.state.value.last_report.subject.value.assignment = "earlier";
   const earlier = renderToStaticMarkup(createElement(BuildDetailPane, {
     selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
-    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
+    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity, testerReport: testerActivity,
   }));
   assert.match(earlier, /Last report [^<·]+ for an earlier build assignment · Checking/,
     "only an assignment Highbay has read as ended is earlier");
@@ -14384,6 +14388,107 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       !detail().textContent.includes("repair in progress") &&
       !detail().textContent.includes("Builders are repairing"),
       "paused during repair never claims repair is in progress");
+
+    // 6d. One Builder checked catalog and now repairs loans, while the Tester
+    //     that already submitted its tests waits on a permission prompt. Both
+    //     go from the server through buildStageWork: Verify names each worker
+    //     once and opens its live row, each row's actions reach that row's
+    //     agent, and the checked catalog row offers no action of its worker.
+    const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
+    const sharedAttempt = {
+      number: 1, run_id: "run-shared", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
+      inputs_current: true, failure_reasons: [{ reason: "Loans returned 500.", service_key: "loans" }],
+    };
+    const sharedTarget = {
+      target: { id: "tgt-shared", agreements: [{ change_id: "chg-lib", request_revision: "r1" }] },
+      paused: false, setup: { progress: { state: "ready" } }, phase: "repairing", running_attached_workers: [],
+      worker_blockers: [
+        { worker: { role: "builder", handle: "builder-1", service_key: "loans" }, blocker: { kind: "needs_attention", reason: "unknown" } },
+        { worker: { role: "test_writer", handle: "tester-1" }, blocker: { kind: "needs_attention", reason: "permission" } },
+      ],
+      verification: { latest_attempt: sharedAttempt, repair_attempt: sharedAttempt },
+    };
+    const sharedSaved = {
+      state: "started", target_progress: sharedTarget,
+      slices: [
+        { id: "catalog", service_key: "catalog", state: "checked", worker_handle: "builder-1", conflict_paths: [] },
+        { id: "loans", service_key: "loans", state: "needs_changes", worker_handle: "builder-1", conflict_paths: [] },
+      ],
+      test_writer: { tests: { state: "reported" } },
+    };
+    const sharedRoles = [
+      {
+        role: "builder", handle: "builder-1", service_key: "loans", active_change_id: "chg-lib", state: "needs_you",
+        attention: "unknown", assignment: "unread", has_terminal: true, terminal_managed: true, availability: "running",
+      },
+      {
+        role: "test_writer", handle: "tester-1", active_change_id: "chg-lib", state: "needs_you",
+        attention: "permission", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running",
+      },
+    ];
+    const sharedActivity = [{ subject: { type: "build", value: "tgt-shared" }, work: [
+      agentActivityFixture("builder-1", "input", [{ title: "Fix loan totals", status: "in_progress" }]),
+      agentActivityFixture("tester-1", "permission", [{ title: "Run the loan examples", status: "done" }]),
+    ] }];
+    const { buildStageWork } = bundleModule("src/features/build/build-model.ts");
+    const actions = [];
+    const sharedAgreement = { id: "chg-lib", title: "Library loans", address: { kind: "change", id: "chg-lib" } };
+    React.act(() => {
+      root.render(React.createElement(WorkspaceBuildStage, {
+        adoption: { state: { evidence: null } }, heading: "Repairing", buildTitle: "Library loans",
+        buildAddress: { kind: "change", id: "chg-lib" }, missingAgreementTitle: false,
+        agreementRow: () => sharedAgreement, included: [sharedAgreement], waitingAgreements: [],
+        work: buildStageWork(sharedTarget, sharedSaved, sharedRoles, sharedActivity),
+        buildDesign: null, testFindings: null, subjectError: null, buildBusy: false, disconnected: false,
+        workspace: {
+          version: "v1",
+          open_build: { change_id: "chg-lib", request_revision: "r1", total_slices: 2, checked_slices: 1, target_progress: sharedTarget },
+          team: { team: "library", channel: "#library", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
+            dismissed_notices: [], recent_messages: [], roles: sharedRoles },
+          designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
+          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
+        },
+        serviceTitles: new Map([["catalog", "Catalog"], ["loans", "Loans"]]),
+        agents: {
+          state: { open: false, tab: "channel", visibleTerminalHandle: undefined, restartRole: false },
+          openChannel: () => {}, focusAgentInChannel: () => {}, openTerminal: () => {}, replyToMessage: () => {},
+          consumeActivityFocus: () => {}, restartTerminal: () => {},
+          toggleTerminal: (role) => actions.push(["terminal", role.handle]),
+          openQuickMessage: (target) => actions.push(["message", target.to, target.serviceKey]),
+        },
+        onNavigate: () => {}, onRefresh: () => {}, onUpdateBuild: () => {},
+      }));
+    });
+    const button = (label) => [...detail().querySelectorAll("button")].find((item) => item.textContent === label);
+    assert.ok(host.querySelector('[id="build-tab-service:catalog"]').textContent.includes("Checked"),
+      "a slice the shared Builder checked earlier stays checked");
+    React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
+    assert.ok(detail().textContent.includes("Builder · Loans and Tester are waiting for you."),
+      "Verify names each waiting worker once, by the service it works on now");
+    assert.deepEqual([...detail().querySelectorAll("button")].map((item) => item.textContent).filter((label) => label.startsWith("Open ")),
+      ["Open loans", "Open Acceptance tests"], "one Open per waiting worker, to its live row");
+    React.act(() => { button("Open loans").click(); });
+    assert.equal(detail().getAttribute("data-build-row"), "service:loans");
+    assert.ok(terminalRow()?.textContent.includes("Waiting for your input."), "the loans row holds the Builder's terminal and reason");
+    React.act(() => { button("Open terminal").click(); });
+    React.act(() => { button("Message").click(); });
+    React.act(() => { host.querySelector('[id="build-tab-service:catalog"]').click(); });
+    assert.ok(detail().textContent.includes("Checked by Builder · Catalog."), "the checked row keeps who checked it");
+    assert.deepEqual([...detail().querySelectorAll("button")].map((item) => item.textContent), ["Builder · Catalog"],
+      "the checked row names who checked it and offers none of that worker's current actions");
+    assert.equal(detail().textContent.includes("Waiting"), false, "and no wait that belongs to loans");
+    React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
+    React.act(() => { button("Open Acceptance tests").click(); });
+    assert.equal(detail().getAttribute("data-build-row"), "tests");
+    assert.equal(detail().querySelector('[aria-label="Tester checklist"]'), null,
+      "the submitted tests replace the Tester's checklist");
+    assert.ok(terminalRow()?.textContent.includes("Needs permission."),
+      "the Tester's terminal and reason stay in its row after it submits");
+    React.act(() => { button("Open terminal").click(); });
+    React.act(() => { button("Message").click(); });
+    assert.deepEqual(actions, [
+      ["terminal", "builder-1"], ["message", "builder", "loans"], ["terminal", "tester-1"], ["message", "test_writer", undefined],
+    ], "each row's actions reach that row's agent");
   } finally {
     if (root !== null) React.act(() => { root.unmount(); });
     dom.window.close();

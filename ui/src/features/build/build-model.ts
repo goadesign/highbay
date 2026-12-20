@@ -79,6 +79,8 @@ export interface BuildServiceSummary {
   checked: boolean;
   active: boolean;
   attention: boolean;
+  // blocker is the worker blocker that applies to this slice (sliceBlocker).
+  blocker?: BuildWorkerBlocker;
 }
 
 // BuildStageListItem identifies one fixed-height row in the List-Detail Build navigation rail.
@@ -182,19 +184,6 @@ export function describeWorkersWaiting(
   return `${names} ${workers.length === 1 ? "is" : "are"} waiting for you.`;
 }
 
-// workerBlockerForService returns the server-reported blocker for one service slice, if any.
-export function workerBlockerForService(
-  blockers: readonly BuildWorkerBlocker[],
-  serviceKey: string,
-  workerHandle?: string,
-): BuildWorkerBlocker | undefined {
-  return blockers.find(({ worker }) =>
-    worker.role === "builder" && (
-      worker.service_key === serviceKey ||
-      (workerHandle !== undefined && workerHandle !== "" && worker.handle === workerHandle)
-    ));
-}
-
 // workerBlockerForTester returns the server-reported blocker for the acceptance test writer, if any.
 export function workerBlockerForTester(blockers: readonly BuildWorkerBlocker[]): BuildWorkerBlocker | undefined {
   return blockers.find(({ worker }) => worker.role === "test_writer");
@@ -208,13 +197,11 @@ export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["b
   return (current.slices ?? []).map((slice) => {
     const onPreviousTarget = slice.adopted_target_id !== undefined && slice.adopted_target_id !== target.target.id;
     const update = slice.update_state ?? (onPreviousTarget ? "waiting" : undefined);
-    const blocker = workerBlockerForService(target.worker_blockers, slice.service_key, slice.worker_handle);
-    const hasBlocker = !target.paused && blocker !== undefined &&
-      (blocker.blocker.kind === "needs_attention" || slice.state !== "checked");
+    const blocker = sliceBlocker(target, slice);
     let detail = sliceStatus[slice.state];
     if (slice.conflict_paths.length > 0) {
       detail = "Resolve conflicts";
-    } else if (hasBlocker) {
+    } else if (blocker !== undefined) {
       detail = workerBlockerSummary(blocker.blocker);
     } else if (update !== undefined) {
       detail = updateStatus[update];
@@ -225,10 +212,11 @@ export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["b
         detail = "Repairing";
       }
     }
-    const checked = slice.state === "checked" && update === undefined && slice.conflict_paths.length === 0 && !hasBlocker;
+    const checked = slice.state === "checked" && update === undefined && slice.conflict_paths.length === 0 &&
+      blocker === undefined;
     const attention = !checked && (
       slice.conflict_paths.length > 0 ||
-      hasBlocker ||
+      blocker !== undefined ||
       (slice.state === "needs_changes" && target.paused)
     );
     const active = !checked && !attention && !target.paused &&
@@ -243,6 +231,7 @@ export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["b
       checked,
       active,
       attention,
+      blocker,
     };
   });
 }
@@ -486,11 +475,13 @@ export function buildStageWork(
       displayed.add(actor);
     }
   }
-  // Once the Tester submits, the saved test status describes Highbay's check.
-  // Leave the Tester's remaining activity in the panel.
-  const showTesterReport = workers.testerStatus?.state !== "reported" && workers.testerStatus?.ready !== true;
-  const tester = showTesterReport && workers.testerRole !== undefined ? reports.get(workers.testerRole.handle) : undefined;
-  if (tester !== undefined) displayed.add(tester);
+  // A Tester that still owes work keeps its actions in Build. Once it
+  // submits, the saved test status describes Highbay's check, so its report
+  // stays in the Activity panel instead.
+  const tester = workers.testerStatus?.ready === true || workers.testerRole === undefined
+    ? undefined : reports.get(workers.testerRole.handle);
+  const testerReport = workers.testerStatus?.state === "reported" ? undefined : tester;
+  if (testerReport !== undefined) displayed.add(testerReport);
   const rows = buildServices(target, saved);
   const services = rows.map((row) => {
     const builder = builderRoleForSlice(roles, row, rows.length);
@@ -504,6 +495,7 @@ export function buildStageWork(
   return {
     ...workers,
     testerActivity: tester?.value,
+    testerReport: testerReport?.value,
     services,
     displayed,
     working: workingAgentHandles(subject === undefined ? [] : [subject]),
@@ -642,4 +634,17 @@ export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgre
 // is displaying. A target can change between the workspace and details reads.
 function buildDetailsForTarget(targetID: string, details: ChangeBuild["build"] | null) {
   return details?.state === "started" && details.target_progress?.target.id === targetID ? details : null;
+}
+
+// sliceBlocker returns the server-reported worker blocker that applies to one
+// service slice. Every Builder blocker names the service its Builder works on
+// now, a working-copy review included, so a slice that Builder checked earlier
+// keeps its saved history and never takes the blocker or its action. A waiting
+// worker applies even to the checked slice it is repairing; any other blocker
+// applies only to a slice not yet checked.
+function sliceBlocker(target: BuildTargetProgress, slice: BuilderSliceProgress): BuildWorkerBlocker | undefined {
+  if (target.paused) return undefined;
+  const found = target.worker_blockers.find(({ worker }) =>
+    worker.role === "builder" && worker.service_key === slice.service_key);
+  return found !== undefined && (found.blocker.kind === "needs_attention" || slice.state !== "checked") ? found : undefined;
 }

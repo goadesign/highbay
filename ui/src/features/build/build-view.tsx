@@ -85,7 +85,10 @@ interface BuildViewProps {
   services: readonly BuildServiceRow[];
   testerStatus?: BuildTesterStatus;
   testerRole?: TeamRoleState;
+  // testerActivity is the Tester's activity while it owes work, for its actions.
   testerActivity?: WorkspaceAgentActivity;
+  // testerReport is that activity while its report shows in Build.
+  testerReport?: WorkspaceAgentActivity;
   testerBlocker?: BuildWorkerBlocker;
   verification?: BuildVerificationProgress;
   autoVerifyFailure?: AutoVerifyFailure;
@@ -352,7 +355,7 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 // BuildView renders the fixed-geometry List-Detail Build workspace.
 export function BuildView({
   targetID, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
-  services, testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure,
+  services, testerStatus, testerRole, testerActivity, testerReport, testerBlocker, verification, autoVerifyFailure,
   serviceStartup, focusStartupReview,
   included, waiting, proposals, discarded, onNavigate,
   offline = false, workerActions, activityFocusHandle, onActivityFocused,
@@ -437,7 +440,7 @@ export function BuildView({
     const isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== undefined);
     const isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active;
     const status: BuildRowStatus = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
-    const currentStep = isActive ? buildWorkerStep(testerActivity) : undefined;
+    const currentStep = isActive ? buildWorkerStep(testerReport) : undefined;
     rows.push({
       key: "tests",
       kind: "tests",
@@ -725,6 +728,7 @@ export function BuildView({
             testerStatus={testerStatus}
             testerRole={testerRole}
             testerActivity={testerActivity}
+            testerReport={testerReport}
             testerBlocker={testerBlocker}
             verification={verification}
             serviceStartup={serviceStartup}

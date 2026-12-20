@@ -7,7 +7,7 @@ import { copyReviewTitle } from "./domain/roles";
 import {
   activeAutoVerifyFailure, buildPreparationSteps,
   buildWorkerName, isStartableBlocker, type buildStageWork,
-  workerBlockerForService, workerBlockerForTester,
+  workerBlockerForTester,
 } from "./features/build/build-model";
 import {
   AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow,
@@ -182,7 +182,7 @@ export function WorkspaceBuildStage({
     }
   }
   const {
-    currentDetails, testerStatus, testerRole, testerActivity, services: stageServices,
+    currentDetails, testerStatus, testerRole, testerActivity, testerReport, services: stageServices,
   } = work;
   const loadingSlices = setup.progress.state === "ready" &&
     currentDetails === null &&
@@ -197,16 +197,12 @@ export function WorkspaceBuildStage({
   const services = stageServices.map((row) => {
     const service = evaluatedServices.get(row.id);
     const viewKey = evaluation?.services_views[0]?.view_key;
-    const rawBlocker = paused ? undefined : workerBlockerForService(worker_blockers, row.id, row.workerHandle);
-    const blocker = rawBlocker !== undefined && (rawBlocker.blocker.kind === "needs_attention" || !row.checked)
-      ? rawBlocker : undefined;
     return {
       ...row,
       title: service?.title ?? row.title,
       address: service?.container_key === undefined || viewKey === undefined
         ? undefined
         : designAddress({ kind: "architecture", viewKey, selection: service.container_key }),
-      blocker,
     };
   });
   const testerBlocker = testerStatus?.ready ? undefined : workerBlockerForTester(worker_blockers);
@@ -255,6 +251,7 @@ export function WorkspaceBuildStage({
       testerStatus={testerStatus}
       testerRole={testerRole}
       testerActivity={testerActivity}
+      testerReport={testerReport}
       testerBlocker={testerBlocker}
       verification={verification}
       serviceStartup={targetProgress.service_startup}
