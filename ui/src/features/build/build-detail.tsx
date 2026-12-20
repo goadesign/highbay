@@ -238,7 +238,7 @@ export function BuildDetailPane({
           <h2 tabIndex={-1} aria-describedby={rowDescription}>Build setup</h2>
         </div>
       </div>
-      {paused ? null : (
+      {paused || offline || setupStopped ? null : (
         <p className="build-detail-note">Your agreement is saved. Highbay is preparing working copies and build agents automatically.</p>
       )}
       <ProgressChecklist

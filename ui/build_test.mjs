@@ -6218,6 +6218,24 @@ test("build preparation steps stream live progress across initial and successor 
   assert.ok(pausedHtml.includes("Build paused") && !pausedHtml.includes("preparing working copies and build agents automatically"),
     "paused preparing build shows the pause in the heading without auto-start wording");
   assert.equal(pausedHtml.includes('data-animated="true"'), false, "paused preparing build stays motionless");
+
+  const stoppedHtml = renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Build setup stopped",
+    phase: "setup_blocked",
+    paused: false,
+    preparationSteps: buildPreparationSteps({ ...baseTarget, setup: { progress: { state: "stopped", reason: "git error" } } }),
+    services: [],
+    included: [],
+    waiting: [],
+    proposals: [],
+    recovery: { reason: "git error", action: "Retry setup", recover: () => {} },
+    busy: false,
+    onNavigate: () => {},
+  }));
+  assert.ok(stoppedHtml.includes("Setup stopped") && stoppedHtml.includes("git error") && stoppedHtml.includes("Retry setup") &&
+    !stoppedHtml.includes("preparing working copies and build agents automatically"),
+    "stopped setup keeps its reason and retry without claiming preparation is ongoing");
+  assert.equal(stoppedHtml.includes('data-animated="true"'), false, "stopped setup stays motionless");
 });
 
 test("live report_progress cards, needs_you banner, 4-stage Chorus delivery tracker, Cmd+J messaging, and B2/B4 fixes", async (t) => {
