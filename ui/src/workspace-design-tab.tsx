@@ -49,7 +49,7 @@ export function WorkspaceDesignTab({
     if (key !== undefined) {
       onNavigate({
         kind: "change", id: subject.changeID,
-        proposal: { revision: subject.revision, decision: key },
+        proposal: { revision: subject.revision, saved: subject.saved, decision: key },
       });
     }
   };

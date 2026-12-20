@@ -85,7 +85,10 @@ interface BuildViewProps {
   services: readonly BuildServiceRow[];
   testerStatus?: BuildTesterStatus;
   testerRole?: TeamRoleState;
+  // testerActivity is the Tester's activity while it owes work, for its actions.
   testerActivity?: WorkspaceAgentActivity;
+  // testerReport is that activity while its report shows in Build.
+  testerReport?: WorkspaceAgentActivity;
   testerBlocker?: BuildWorkerBlocker;
   verification?: BuildVerificationProgress;
   autoVerifyFailure?: AutoVerifyFailure;
@@ -352,7 +355,7 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 // BuildView renders the fixed-geometry List-Detail Build workspace.
 export function BuildView({
   targetID, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
-  services, testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure,
+  services, testerStatus, testerRole, testerActivity, testerReport, testerBlocker, verification, autoVerifyFailure,
   serviceStartup, focusStartupReview,
   included, waiting, proposals, discarded, onNavigate,
   offline = false, workerActions, activityFocusHandle, onActivityFocused,
@@ -421,7 +424,7 @@ export function BuildView({
     const isChecked = service.checked && !isAttention;
     const isActive = !isChecked && !isAttention && !paused && (service.active ?? true);
     const status: BuildRowStatus = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
-    const currentStep = isActive ? buildWorkerStep(service.activity) : undefined;
+    const currentStep = isActive ? buildWorkerStep(service.report) : undefined;
     rows.push({
       key: `service:${service.id}`,
       kind: "service",
@@ -437,7 +440,7 @@ export function BuildView({
     const isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== undefined);
     const isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active;
     const status: BuildRowStatus = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
-    const currentStep = isActive ? buildWorkerStep(testerActivity) : undefined;
+    const currentStep = isActive ? buildWorkerStep(testerReport) : undefined;
     rows.push({
       key: "tests",
       kind: "tests",
@@ -518,7 +521,11 @@ export function BuildView({
       : recoveryKey === undefined ? null : detail?.querySelector<HTMLElement>("[data-activity-recovery]:not(:disabled)");
     const destination = action ?? detail?.querySelector<HTMLElement>("h2");
     detailRequested.current = false;
-    destination?.scrollIntoView?.({ block: recoveryKey === undefined && requestedReview === undefined ? "start" : "center" });
+    // A row opened beside the list keeps the page where the person is reading;
+    // a detail stacked below the list scrolls into view.
+    if (recoveryKey !== undefined || requestedReview !== undefined || detailStacked()) {
+      destination?.scrollIntoView?.({ block: recoveryKey === undefined && requestedReview === undefined ? "start" : "center" });
+    }
     destination?.focus({ preventScroll: true });
     if (recoveryKey !== undefined) {
       if (stickyKey !== recoveryKey) setManualSelection({ targetID, key: recoveryKey });
@@ -607,7 +614,7 @@ export function BuildView({
                     data-build-stage={row.kind}
                     data-checked={row.settled || undefined}
                     onClick={() => {
-                      detailRequested.current = window.matchMedia("(max-width: 860px)").matches;
+                      detailRequested.current = detailStacked();
                       onSelectRow(row.key);
                     }}
                     onKeyDown={(event) => onTabKeyDown(event, index)}
@@ -721,6 +728,7 @@ export function BuildView({
             testerStatus={testerStatus}
             testerRole={testerRole}
             testerActivity={testerActivity}
+            testerReport={testerReport}
             testerBlocker={testerBlocker}
             verification={verification}
             serviceStartup={serviceStartup}
@@ -738,6 +746,10 @@ export function BuildView({
             onVerifyNow={onVerifyNow}
             onApproveStartup={onApproveStartup}
             onMessageTester={onMessageTester}
+            onOpenRow={(key) => {
+              detailRequested.current = true;
+              onSelectRow(key);
+            }}
           />
           {copyReviews?.requests.map(({ review, title, role }) => (
             <Alert key={review.id} variant="warning" data-copy-review={review.id}>
@@ -883,6 +895,13 @@ export function SetAsideDialog({ selection, busy, onClose }: {
     </>}
   </ModalDialog>;
   return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
+}
+
+// detailStacked reports whether the Build detail sits below the list, as
+// build.css arranges at 860px and narrower, so opening a row must bring the
+// detail into view.
+function detailStacked(): boolean {
+  return window.matchMedia("(max-width: 860px)").matches;
 }
 
 // useCalmNow refreshes verification attempt ages while the page is visible.

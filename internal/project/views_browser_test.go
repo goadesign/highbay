@@ -875,12 +875,12 @@ func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 	  "steps":[
 	    {"key":"check","kind":"happens","summary":"Check available stock.","is_outcome":true,"requires_confirmation":false,
 	     "after":[],"assumptions":[],"calls":[],"dispatches":[],"processes":[],"publishes":[]},
-	    {"key":"recheck","branch_label":"Stock changed","kind":"happens","summary":"Recheck available stock.","is_outcome":true,"requires_confirmation":false,
+	    {"key":"recheck","branch_label":"stock_changed","kind":"happens","summary":"Recheck available stock.","is_outcome":true,"requires_confirmation":false,
 	     "after":[],"assumptions":[],"calls":[],"dispatches":[],"processes":[],"publishes":[]}
 	  ],
-	  "branches":[{"label":"Stock changed","step_keys":["recheck"],"diagram_view_key":"stock-recheck"}],
+	  "branches":[{"label":"stock_changed","step_keys":["recheck"],"diagram_view_key":"stock-recheck"}],
 	  "examples":[{"key":"changed","title":"Inventory changed during the check","input":"A second order reserves the last item.",
-	    "expect":"Show that the item is unavailable.","branch_label":"Stock changed","diagram_view_key":"stock-recheck",
+	    "expect":"Show that the item is unavailable.","branch_label":"stock_changed","diagram_view_key":"stock-recheck",
 	    "verification_kind":"deterministic","step_values":{}}]
 	}]`
 	modelJSON, err := json.Marshal(model)

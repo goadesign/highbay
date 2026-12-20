@@ -61,12 +61,13 @@
   gap: 6px;
 }
 
-.proposal-header-tools { display: flex; align-items: center; gap: var(--s2); }
+.proposal-header-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.proposal-header-tools > .workspace-actions { flex: none; max-inline-size: 100%; }
 
 .architect-work-summary {
   display: none;
   min-inline-size: 0;
-  flex: 1 1 auto;
+  flex: 1 1 8ch;
   margin: 0;
   color: var(--muted);
   font-size: 12.5px;
@@ -76,7 +77,6 @@
 @media (max-width: 600px) {
   .design-studio-actions:has(.architect-work-summary) { flex: 1 1 100%; }
   .proposal-header-tools { justify-content: space-between; min-inline-size: 0; inline-size: 100%; }
-  .proposal-header-tools > .ui-button { flex: none; }
   .architect-work-summary { display: grid; }
   .architect-work-summary > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
@@ -364,7 +364,7 @@
   color: var(--muted);
 }
 
-/* Calm independent-review summary with labeled action opening the full record */
+/* Summary of findings the Architect is addressing. */
 .review-summary {
   display: grid;
   gap: var(--s2);
@@ -372,14 +372,6 @@
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface);
-}
-
-.review-summary-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
 }
 
 .review-summary-title {

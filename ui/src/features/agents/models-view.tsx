@@ -52,6 +52,7 @@ function roleStatusLabel(
   const attached = instances.find((instance) => instance.availability === "connected");
   const attachedSession = attached === undefined ? undefined
     : `${formatRoleModelBadge(attached) ?? "attached"} session`;
+  const starting = instances.filter((item) => item.availability === "unknown" && item.state === "starting").length;
   const observed = instances.map((instance) => ({ instance, chip: describeRoleChip(instance, role, [], roleAttention) }));
   const errors = observed.filter(({ chip }) => chip.tone === "error");
   const [firstError] = errors;
@@ -62,6 +63,7 @@ function roleStatusLabel(
     }
     const running = observed.filter(({ instance, chip }) => chip.tone !== "error" && agentIsRunning(instance)).length;
     const labels = running === 0 ? [] : [`${running} running`];
+    if (starting > 0) labels.push(`${starting} starting`);
     const errorCounts = new Map<string, number>();
     for (const { chip } of errors) {
       errorCounts.set(chip.statusLabel, (errorCounts.get(chip.statusLabel) ?? 0) + 1);
@@ -71,13 +73,16 @@ function roleStatusLabel(
     return labels.join(" · ");
   }
   if (attachedSession !== undefined) return `Your ${attachedSession}`;
-  if (instances.some((instance) => instance.availability === "unknown")) {
+  if (instances.some((instance) => instance.availability === "unknown" && instance.state !== "starting")) {
     return "Status unavailable";
   }
   if (role !== "builder") {
     return describeRoleChip(instances[0], role, [], roleAttention).statusLabel;
   }
   const runningInstances = instances.filter((item) => agentIsRunning(item));
+  if (starting > 0) {
+    return runningInstances.length === 0 ? "Starting…" : `${runningInstances.length} running · ${starting} starting`;
+  }
   if (runningInstances.length > 0) {
     if (runningInstances.length === 1 && runningInstances[0].state === "starting") {
       return "Starting…";

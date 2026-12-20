@@ -15,8 +15,8 @@ import type {
   BuildWorkerBlocker, TeamRoleState, VerificationAttempt, WorkspaceActivity, WorkspaceAgentActivity,
 } from "../../types";
 import {
-  describeWorkerBlocker,
-  type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
+  describeWorkerBlocker, describeWorkersWaiting, describeWorkerWait, isStartableBlocker, workerWait,
+  type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus, type WorkerWait,
 } from "./build-model";
 import { ServiceStartupReviewCard } from "./service-startup-review";
 import {
@@ -35,7 +35,10 @@ export interface BuildServiceDetailRow {
   conflicts: readonly string[];
   address?: WorkspaceAddress;
   builder?: TeamRoleState;
+  // activity is the Builder's live activity, for its actions in this row.
   activity?: WorkspaceAgentActivity;
+  // report is that activity while it reports on this build, for its checklist.
+  report?: WorkspaceAgentActivity;
   blocker?: BuildWorkerBlocker;
 }
 
@@ -63,7 +66,10 @@ export interface BuildDetailPaneProps {
   services: readonly BuildServiceDetailRow[];
   testerStatus?: BuildTesterStatus;
   testerRole?: TeamRoleState;
+  // testerActivity is the Tester's activity while it owes work, for its actions.
   testerActivity?: WorkspaceAgentActivity;
+  // testerReport is that activity while its report shows in Build.
+  testerReport?: WorkspaceAgentActivity;
   testerBlocker?: BuildWorkerBlocker;
   verification?: BuildVerificationProgress;
   serviceStartup?: BuildTargetProgress["service_startup"];
@@ -81,6 +87,8 @@ export interface BuildDetailPaneProps {
   onVerifyNow?: () => void;
   onApproveStartup?: (version: string) => void;
   onMessageTester?: () => void;
+  // onOpenRow opens another Build row's detail, as selecting it in the list does.
+  onOpenRow?: (key: string) => void;
 }
 
 // BuildStatusMark renders an accessible non-color-only status icon for each Build stage row.
@@ -183,9 +191,9 @@ function filterServiceFailureReasons(
 export function BuildDetailPane({
   selectedRow, targetID, workerActions, phase, paused, offline, busy, nowMs,
   allReady = false, loadingSlices = false, preparationSteps, services,
-  testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure, hasRecovery,
+  testerStatus, testerRole, testerActivity, testerReport, testerBlocker, verification, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
-  onNavigate, onFocusAgent, onVerifyNow, onApproveStartup, onMessageTester, serviceStartup, startupChanges,
+  onNavigate, onFocusAgent, onVerifyNow, onApproveStartup, onMessageTester, onOpenRow, serviceStartup, startupChanges,
 }: BuildDetailPaneProps) {
   if (selectedRow === undefined) {
     return <p className="build-detail-note">{loadingSlices ? "Loading build progress…" : "Preparing build workspace…"}</p>;
@@ -230,12 +238,13 @@ export function BuildDetailPane({
     // Pin Builder attribution to this slice's own service key so a shared Builder moving
     // to another service never re-labels a completed slice.
     const workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey);
-    const blockerText = service.blocker !== undefined
+    // A worker waiting for the person says why in the last row of its detail,
+    // beside Open terminal when it has one, so the reason appearing or
+    // clearing moves nothing above it. The recovery banner names stopped and
+    // unavailable workers.
+    const wait = service.checked ? undefined : workerWait(service.blocker);
+    const blockerText = service.blocker !== undefined && !(hasRecovery && isStartableBlocker(service.blocker))
       ? describeWorkerBlocker(service.blocker, serviceTitles)
-      : undefined;
-    const errorDetail = service.blocker?.blocker.kind === "needs_attention" &&
-      service.blocker.blocker.reason === "error"
-      ? role?.activity?.trim() || undefined
       : undefined;
     const checkedStatusNote = phase === "review_ready"
       ? "Verification passed."
@@ -280,13 +289,7 @@ export function BuildDetailPane({
           Checked by {workerLabel}. {checkedStatusNote}
         </p>
       ) : <>
-        {blockerText !== undefined && !hasRecovery ? (
-          <p className="build-detail-note">
-            {errorDetail === undefined ? blockerText : `${blockerText} ${errorDetail}`}
-          </p>
-        ) : errorDetail !== undefined ? (
-          <p className="build-detail-note">{errorDetail}</p>
-        ) : null}
+        {blockerText === undefined ? null : <p className="build-detail-note">{blockerText}</p>}
         {serviceFailureAttempt !== undefined ? (
           <VerificationAttemptSummary
             attempt={serviceFailureAttempt}
@@ -309,16 +312,25 @@ export function BuildDetailPane({
           </Alert>
         )}
       </>}
-      {service.activity === undefined ? null : (
-        <BuildWorkerProgress role={role} activity={service.activity} actions={workerActions}
-          label="Builder checklist" offline={offline} busy={busy} targetID={targetID} serviceTitles={serviceTitles} />
+      {service.activity === undefined ? (
+        wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>
+      ) : (
+        <BuildWorkerControls role={role} activity={service.activity} actions={workerActions} wait={wait}
+          offline={offline} busy={busy} serviceTitles={serviceTitles}>
+          {service.report === undefined ? null : (
+            <BuildWorkerReport role={role} activity={service.report} label="Builder checklist"
+              offline={offline} targetID={targetID} serviceTitles={serviceTitles} />
+          )}
+        </BuildWorkerControls>
       )}
     </>;
   }
 
   if (selectedRow.kind === "tests" && testerStatus !== undefined) {
     const role = testerRole;
-    const blockerText = testerBlocker !== undefined
+    // As for a Builder, a waiting Tester says why in its terminal row.
+    const wait = testerStatus.ready ? undefined : workerWait(testerBlocker);
+    const blockerText = testerBlocker !== undefined && !(hasRecovery && isStartableBlocker(testerBlocker))
       ? describeWorkerBlocker(testerBlocker, serviceTitles)
       : undefined;
     return <>
@@ -354,12 +366,19 @@ export function BuildDetailPane({
         </p>
       ) : <>
         {testerStatus.detail === undefined ? null : <p className="build-detail-note">{testerStatus.detail}</p>}
-        {blockerText === undefined || hasRecovery ? null : <p className="build-detail-note">{blockerText}</p>}
+        {blockerText === undefined ? null : <p className="build-detail-note">{blockerText}</p>}
         {testFeedback}
       </>}
-      {testerActivity === undefined ? null : (
-        <BuildWorkerProgress role={role} activity={testerActivity} actions={workerActions}
-          label="Tester checklist" offline={offline} busy={busy} targetID={targetID} serviceTitles={serviceTitles} />
+      {testerActivity === undefined ? (
+        wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>
+      ) : (
+        <BuildWorkerControls role={role} activity={testerActivity} actions={workerActions} wait={wait}
+          offline={offline} busy={busy} serviceTitles={serviceTitles}>
+          {testerReport === undefined ? null : (
+            <BuildWorkerReport role={role} activity={testerReport} label="Tester checklist"
+              offline={offline} targetID={targetID} serviceTitles={serviceTitles} />
+          )}
+        </BuildWorkerControls>
       )}
     </>;
   }
@@ -372,6 +391,21 @@ export function BuildDetailPane({
   const startupReview = attention?.kind === "review" ? attention.review : undefined;
   const blocked = attention?.kind === "blocked" ? attention : undefined;
   const startupNeedsYou = startupReview !== undefined || blocked?.canRetry === true;
+  // A repair can wait on the person: name only the workers whose terminal or
+  // session waits for them, and open each row that says why and holds the action.
+  const waits = [
+    ...services.flatMap(({ id, title, blocker }) =>
+      blocker?.blocker.kind === "needs_attention" ? [{ worker: blocker.worker, key: `service:${id}`, title }] : []),
+    ...(testerBlocker?.blocker.kind === "needs_attention"
+      ? [{ worker: testerBlocker.worker, key: "tests", title: "Acceptance tests" }]
+      : []),
+  ];
+  const waitingNote = describeWorkersWaiting(waits.map(({ worker }) => worker), serviceTitles);
+  const waitingActions = onOpenRow === undefined ? null : waits.map(({ key, title }) => (
+    <React.Fragment key={key}>
+      {" "}<LinkButton variant="text" onClick={() => onOpenRow(key)}>Open {title}</LinkButton>
+    </React.Fragment>
+  ));
   return <>
     <div className="build-detail-head section-heading">
       <div className="build-detail-title">
@@ -463,10 +497,16 @@ export function BuildDetailPane({
       />
     ) : null}
     {!paused && phase === "verification_failed" ? (
-      <p className="build-detail-note">Highbay sends these failures to the Builders for repair.</p>
+      <p className="build-detail-note">
+        Highbay sends these failures to the Builders for repair.{waitingNote === undefined ? null : ` ${waitingNote}`}
+        {waitingActions}
+      </p>
     ) : null}
     {!paused && phase === "repairing" ? (
-      <p className="build-detail-note">Builders are repairing the failure above. Highbay will run verification again once the updated services are checked.</p>
+      <p className="build-detail-note">
+        {waitingNote ?? "Builders are repairing the failure above."} Highbay will run verification again once the updated services are checked.
+        {waitingActions}
+      </p>
     ) : null}
     {autoVerifyFailure !== undefined && !hasRecovery && phase !== "review_ready" ? (
       <Alert variant="warning" role="alert">
@@ -547,30 +587,26 @@ function startupFailureText(
   }
 }
 
-// BuildWorkerProgress keeps the selected report and terminal with its own agent.
-function BuildWorkerProgress({ role, activity, actions, label, offline, busy, targetID, serviceTitles }: {
+// BuildWorkerControls holds the selected worker's actions with that agent:
+// Message and any restart above, then its report when it has one to show, then
+// Open terminal in the last row. While the agent waits for the person, the
+// reason sits beside Open terminal, or is the last line without one.
+function BuildWorkerControls({ role, activity, actions, wait, offline, busy, serviceTitles, children }: {
   role?: TeamRoleState;
   activity: WorkspaceAgentActivity;
   actions?: BuildWorkerActions;
-  label: string;
+  wait?: WorkerWait;
   offline: boolean;
   busy: boolean;
-  targetID?: string;
   serviceTitles?: ReadonlyMap<string, string>;
+  children?: React.ReactNode;
 }) {
   const { state } = activity;
   const restart = role === undefined ? undefined : agentActivityRestartLabel(
     role, state, formatSenderName(role.role, role.service_key, serviceTitles),
   );
-  const working = agentActivityIsWorking(state);
   const needsTerminal = restart === undefined && agentActivityTone(state) === "you";
   const disabled = offline || busy;
-  const scope: WorkspaceActivity["subject"] = targetID === undefined ? { type: "project", value: {} } : { type: "build", value: targetID };
-  // A dated report keeps its checklist under the line that dates it.
-  const steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : undefined;
-  const lastReport = state.type === "reported"
-    ? agentReportHeading(state.value.last_report, scope, true, [], serviceTitles)
-    : agentReportHistoryLine(state, scope, [], serviceTitles);
   return <>
     {role === undefined || actions === undefined ? null : (
       <div className="workspace-actions">
@@ -581,18 +617,44 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, ta
         ) : null}
       </div>
     )}
-    {lastReport === undefined ? null : (
-      <p className="build-detail-note">{state.type === "stopped" ? "Stopped · " : null}{lastReport}</p>
-    )}
-    {steps === undefined ? null : <ProgressChecklist label={label} steps={steps} milestones={role?.milestones} animate={!offline && working} />}
-    {steps !== undefined || role?.milestones === undefined || role.milestones.length === 0 ? null : <ProgressChecklist label={label} steps={[]} milestones={role.milestones} animate={!offline && working} />}
-    {state.type === "stopped" || !role?.has_terminal || actions === undefined ? null : (
+    {children}
+    {state.type === "stopped" || !role?.has_terminal || actions === undefined ? (
+      wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>
+    ) : (
       <div className="workspace-actions">
         <Button variant="secondary" disabled={disabled} data-activity-recovery={needsTerminal ? "" : undefined}
           onClick={(event) => actions.terminal(role, event.currentTarget)}>
           {actions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"}
         </Button>
+        {wait === undefined ? null : <span className="build-detail-note">{describeWorkerWait(wait, true, serviceTitles)}</span>}
       </div>
     )}
+  </>;
+}
+
+// BuildWorkerReport shows the worker's latest report: the line that dates it
+// and its checklist, or the agent's recorded milestones without one.
+function BuildWorkerReport({ role, activity, label, offline, targetID, serviceTitles }: {
+  role?: TeamRoleState;
+  activity: WorkspaceAgentActivity;
+  label: string;
+  offline: boolean;
+  targetID?: string;
+  serviceTitles?: ReadonlyMap<string, string>;
+}) {
+  const { state } = activity;
+  const working = agentActivityIsWorking(state);
+  const scope: WorkspaceActivity["subject"] = targetID === undefined ? { type: "project", value: {} } : { type: "build", value: targetID };
+  // A dated report keeps its checklist under the line that dates it.
+  const steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : undefined;
+  const lastReport = state.type === "reported"
+    ? agentReportHeading(state.value.last_report, scope, true, [], serviceTitles)
+    : agentReportHistoryLine(state, scope, [], serviceTitles);
+  return <>
+    {lastReport === undefined ? null : (
+      <p className="build-detail-note">{state.type === "stopped" ? "Stopped · " : null}{lastReport}</p>
+    )}
+    {steps === undefined ? null : <ProgressChecklist label={label} steps={steps} milestones={role?.milestones} animate={!offline && working} />}
+    {steps !== undefined || role?.milestones === undefined || role.milestones.length === 0 ? null : <ProgressChecklist label={label} steps={[]} milestones={role.milestones} animate={!offline && working} />}
   </>;
 }

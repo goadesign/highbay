@@ -12,7 +12,7 @@ export type WalkPath = { kind: "example" | "branch"; key: string };
 // WalkPosition bookmarks one flow and case, or the scope at the end of a walk.
 export type WalkPosition =
   | { kind: "scope" }
-  | { kind: "flow"; flowKey: string; path?: WalkPath; tick?: number; sequence?: true };
+  | { kind: "flow"; flowKey: string; path?: WalkPath; tick?: number; diagram?: "system" | "sequence" };
 
 // DesignPosition identifies an evaluated record within a proposal or the merged project.
 export type DesignPosition =
@@ -96,7 +96,7 @@ export function workspaceURL(address: WorkspaceAddress): string {
         query.set("flow", walk.flowKey);
         if (walk.path !== undefined) query.set(walk.path.kind, walk.path.key);
         if (walk.tick !== undefined) query.set("tick", String(walk.tick));
-        if (walk.sequence) query.set("diagram", "sequence");
+        if (walk.diagram !== undefined) query.set("diagram", walk.diagram);
       }
       if (address.proposal.design !== undefined) writeDesignPosition(query, address.proposal.design);
     }
@@ -227,7 +227,7 @@ function designFromURL(query: URLSearchParams): DesignPosition | undefined {
   }
 }
 
-// walkFromURL reads the addressed flow, authored path, and recorded tick.
+// walkFromURL reads the flow, authored path, step, and chosen type of diagram.
 function walkFromURL(query: URLSearchParams): WalkPosition | undefined {
   const view = query.get("walk");
   if (view === "scope") return { kind: "scope" };
@@ -238,44 +238,10 @@ function walkFromURL(query: URLSearchParams): WalkPosition | undefined {
   const path: WalkPath | undefined = example ? { kind: "example", key: example } : branch ? { kind: "branch", key: branch } : undefined;
   const rawTick = query.get("tick");
   const tick = rawTick ? Number(rawTick) : Number.NaN;
+  const diagram = query.get("diagram");
   return {
     kind: "flow", flowKey, path,
     tick: Number.isSafeInteger(tick) && tick >= 0 ? tick : undefined,
-    sequence: query.get("diagram") === "sequence" ? true : undefined,
+    diagram: diagram === "sequence" || diagram === "system" ? diagram : undefined,
   };
-}
-
-// createReviewOpenState tracks whether the Independent review record is open
-// beside the work. The record stays open across the Overview → Architecture
-// tab switch (same change and revision); syncAddress closes it when the
-// change or revision changes. An address that names no revision (a deep
-// link before the first in-app navigation) does not count as a revision
-// change: gaining the revision annotation keeps the record open.
-// onChange re-renders the workspace root.
-export function createReviewOpenState(initial: WorkspaceAddress, onChange: () => void) {
-  let open = false;
-  let place = reviewPlaceOf(initial);
-  let revision = reviewRevisionOf(initial);
-  return {
-    get open() { return open; },
-    toggle: () => { open = !open; onChange(); },
-    syncAddress: (address: WorkspaceAddress) => {
-      const nextPlace = reviewPlaceOf(address);
-      const nextRevision = reviewRevisionOf(address);
-      if (nextPlace !== place ||
-        (nextRevision !== undefined && revision !== undefined && nextRevision !== revision)) {
-        open = false;
-      }
-      place = nextPlace;
-      if (nextRevision !== undefined) revision = nextRevision;
-    },
-  };
-}
-
-function reviewPlaceOf(address: WorkspaceAddress): string {
-  return address.kind === "change" ? `change:${address.id}` : address.kind;
-}
-
-function reviewRevisionOf(address: WorkspaceAddress): string | undefined {
-  return address.kind === "change" ? address.proposal?.revision : undefined;
 }

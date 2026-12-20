@@ -418,7 +418,6 @@ export function DecisionImpactRail({
         proposed={preview.proposed}
         diffMarks={preview.diffMarks}
         highlightedKeys={preview.highlightedKeys.size > 0 ? preview.highlightedKeys : undefined}
-        dimUnhighlighted={preview.highlightedKeys.size > 0}
       />
       <WorkspaceLink
         variant="quiet"

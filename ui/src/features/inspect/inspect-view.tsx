@@ -6,6 +6,7 @@ import {
 } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
+import { formatBranchLabel } from "../../domain/roles";
 import {
   Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
   renderMessageMarkdown, type AgreedDiagramExport,
@@ -279,9 +280,10 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   // An exact link from a document can open a branch without filling the
   // Architecture picker with branches the reader did not select.
   const branchView = !embedded && position.viewKey !== undefined ? snapshot.flows.flatMap((flow) =>
-    flow.branches.filter((branch) => branch.diagram_view_key === position.viewKey).map((branch) => ({
-      view_key: branch.diagram_view_key, title: flow.title + " · " + branch.label, scope: branch.label,
-    })),
+    flow.branches.filter((branch) => branch.diagram_view_key === position.viewKey).map((branch) => {
+      const label = formatBranchLabel(branch.label);
+      return { view_key: branch.diagram_view_key, title: flow.title + " · " + label, scope: label };
+    }),
   )[0] : undefined;
   const views = [...listedViews, ...(branchView?.view_key === undefined ? [] :
     [{ ...branchView, view_key: branchView.view_key }])];
@@ -423,7 +425,6 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
           }}
           diffMarks={diagramChanges(snapshot)}
           highlightedKeys={effectiveHighlighted}
-          dimUnhighlighted={effectiveHighlighted !== undefined}
           selection={{
             key,
             onChange: (selection) => {

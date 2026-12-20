@@ -259,11 +259,11 @@ export function messageDeliveryStatus(
     if (blockedReason !== undefined) {
       return { phase: "blocked", sent, agent, queuedCount, readByAgent: false, blockedReason };
     }
-    if (agent.availability === "stopped" || agent.availability === "unknown") {
-      return { phase: "offline", sent, agent, queuedCount, readByAgent: false };
-    }
     if (agent.state === "starting") {
       return { phase: "waking", sent, agent, queuedCount, readByAgent: false };
+    }
+    if (agent.availability === "stopped" || agent.availability === "unknown") {
+      return { phase: "offline", sent, agent, queuedCount, readByAgent: false };
     }
     return { phase: readSeq === undefined ? "read_unknown" : "unread", sent, agent, queuedCount, readByAgent: false };
   }

@@ -324,6 +324,8 @@ type (
 		VisiblePhone        bool                `json:"visible_phone"`
 		VisibleDesktopAfter bool                `json:"visible_desktop_after"`
 		ZoomPreserved       bool                `json:"zoom_preserved"`
+		DesktopReadingFont  float64             `json:"desktop_reading_font_px"`
+		PhoneReadingFont    float64             `json:"phone_reading_font_px"`
 		BoundaryContrast    *uxBoundaryContrast `json:"boundary_contrast,omitempty"`
 		DesktopZoomProbe    *uxScrollReachProbe `json:"desktop_zoom_probe,omitempty"`
 		PhoneScrollProbe    *uxScrollReachProbe `json:"phone_scroll_probe,omitempty"`
@@ -410,15 +412,18 @@ type (
 		RightClip   bool   `json:"right_clip"`
 	}
 
-	// uxDiagramMetric summarizes one embedded diagram SVG's rendered screen typography.
+	// uxDiagramMetric describes the drawing's frame, details and rendered labels.
 	uxDiagramMetric struct {
-		Width            int     `json:"width"`
-		Height           int     `json:"height"`
-		TextNodes        int     `json:"text_nodes"`
-		MaxFontPx        float64 `json:"max_font_px"`
-		MinPrimaryFontPx float64 `json:"min_primary_font_px"`
-		VisibleOnCanvas  bool    `json:"visible_on_canvas"`
-		BoldTextNodes    int     `json:"bold_text_nodes"`
+		Width                int     `json:"width"`
+		Height               int     `json:"height"`
+		TextNodes            int     `json:"text_nodes"`
+		MaxFontPx            float64 `json:"max_font_px"`
+		MinPrimaryFontPx     float64 `json:"min_primary_font_px"`
+		VisibleOnCanvas      bool    `json:"visible_on_canvas"`
+		WholeDrawingOnCanvas bool    `json:"whole_drawing_on_canvas"`
+		FullDetails          bool    `json:"full_details"`
+		VisibleReadAction    bool    `json:"visible_read_action"`
+		BoldTextNodes        int     `json:"bold_text_nodes"`
 	}
 )
 
@@ -853,7 +858,11 @@ func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 			}
 			for _, diag := range m.Diagrams {
 				assert.True(t, diag.VisibleOnCanvas, "%s/%s (%s) diagram pushed off canvas", sc.Scenario, tab.Tab, vpName)
-				if diag.TextNodes > 0 {
+				if tab.Tab == "architecture" {
+					assert.True(t, diag.FullDetails, "architecture (%s) opens with its details visible", vpName)
+					assert.True(t, diag.WholeDrawingOnCanvas, "architecture (%s) opens with the whole drawing in frame", vpName)
+					assert.True(t, diag.VisibleReadAction, "the dense architecture fit (%s) offers a visible reading action", vpName)
+				} else if diag.TextNodes > 0 {
 					assert.GreaterOrEqual(t, diag.MinPrimaryFontPx, 12.0, "%s/%s (%s) diagram primary font %.1fpx below 12px readability floor", sc.Scenario, tab.Tab, vpName, diag.MinPrimaryFontPx)
 				}
 			}
@@ -875,10 +884,15 @@ func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 				assert.NotEmpty(t, m.Diagrams, "%s/overview_multi (%s) multi-service flow must render its sequence diagram", sc.Scenario, vpName)
 			}
 		case "architecture":
+			for vpName, m := range tab.ViewportMetrics {
+				assert.NotEmpty(t, m.Diagrams, "architecture (%s) renders the fitted diagram", vpName)
+			}
 			require.NotNil(t, tab.ResizeZoomCheck, "architecture resize/zoom probe must run")
 			assert.True(t, tab.ResizeZoomCheck.VisiblePhone, "architecture diagram must remain visible after desktop->phone resize")
 			assert.True(t, tab.ResizeZoomCheck.VisibleDesktopAfter, "architecture diagram must remain visible after phone->desktop resize")
 			assert.True(t, tab.ResizeZoomCheck.ZoomPreserved, "user zoom scale must survive desktop->phone->desktop resize (%+v)", tab.ResizeZoomCheck)
+			assert.GreaterOrEqual(t, tab.ResizeZoomCheck.DesktopReadingFont, 12.0, "reading zoom makes desktop primary labels readable")
+			assert.GreaterOrEqual(t, tab.ResizeZoomCheck.PhoneReadingFont, 12.0, "reading zoom makes phone primary labels readable")
 			require.NotNil(t, tab.ResizeZoomCheck.BoundaryContrast, "dark boundary label contrast probe must run")
 			assert.GreaterOrEqual(t, tab.ResizeZoomCheck.BoundaryContrast.Ratio, 4.5, "dark boundary label contrast too low (%+v)", tab.ResizeZoomCheck.BoundaryContrast)
 			require.NotNil(t, tab.ResizeZoomCheck.DesktopZoomProbe, "desktop multi-step zoom probe must run")

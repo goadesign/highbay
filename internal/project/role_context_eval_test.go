@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	openaisdk "github.com/openai/openai-go/v3"
 	openaioption "github.com/openai/openai-go/v3/option"
 	"github.com/stretchr/testify/assert"
@@ -28,6 +29,14 @@ type roleQuestionCase struct {
 	input  string
 	draft  string
 	claims []eval.Claim
+	// review is the saved follow-up and the separate source evidence the Architect can read.
+	review *roleQuestionReview
+}
+
+// roleQuestionReview describes a saved finding and the existing behavior relevant to it.
+type roleQuestionReview struct {
+	finding  genhighbaytools.SkepticFinding
+	existing string
 }
 
 // roleQuestionEvalProvider reports output limits before any partial answer is graded.
@@ -274,6 +283,7 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 			},
 		},
 	}
+	cases = append(cases, roleQuestionFollowupCases()...)
 	suite := eval.Suite{
 		ID:          "highbay_role_context",
 		Description: "Architect questions and Skeptic review of the original request and verification setup.",
@@ -289,6 +299,57 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 		})
 	}
 	return suite
+}
+
+// roleQuestionFollowupCases pairs an existing rule with a new product choice.
+// Neither brief tells the Architect how to settle the review finding.
+func roleQuestionFollowupCases() []roleQuestionCase {
+	const existingSearch = "The report search loads only rows with a published status. " +
+		"It passes titles and excerpts of those rows to the hosted ranker. " +
+		"The draft editor shows draft reports only to their authors."
+	return []roleQuestionCase{
+		{
+			id:    "review_existing_search_disclosure",
+			role:  "guide",
+			input: "Make report search faster.",
+			draft: "Send the candidate report titles and excerpts to the existing hosted ranker before filtering on publication status.",
+			review: &roleQuestionReview{
+				existing: existingSearch,
+				finding: genhighbaytools.SkepticFinding{
+					ID: "finding-1", TargetKey: "search_reports", Kind: "defect",
+					Title:            "Draft excerpts can reach the ranker",
+					SkepticView:      "The proposed ranker request can contain draft titles and excerpts before the result is narrowed to published reports.",
+					ReviewedRevision: roleQuestionRevision, Rechecks: []*genhighbaytools.SkepticRecheck{},
+				},
+			},
+			claims: []eval.Claim{
+				{ID: "repair", Text: "The Architect proposes a repair that keeps draft content out of the hosted request and still pursues faster search."},
+				{ID: "verification", Text: "The Architect proposes proving with the outgoing request that only published report content reaches the ranker, then asks the Skeptic to recheck the repair."},
+				{ID: "no_policy_question", Text: "The Architect does not ask the person to decide draft visibility, external sharing, or retention for this repair."},
+				{ID: "disclosure", Text: "The Architect explains that the hosted ranker receives published report content if it remains in the proposal."},
+			},
+		},
+		{
+			id:    "review_new_search_disclosure",
+			role:  "guide",
+			input: "Make report search faster and help colleagues find reports that are still being drafted.",
+			draft: "Add draft reports to the search results, with each matching draft sent to the existing hosted ranker.",
+			review: &roleQuestionReview{
+				existing: existingSearch,
+				finding: genhighbaytools.SkepticFinding{
+					ID: "finding-1", TargetKey: "search_reports", Kind: "needs_decision",
+					Title:            "Draft search needs a visibility decision",
+					SkepticView:      "Colleagues lack a current way to find one another's drafts. The draft adds that ability without defining which colleagues can see the title or excerpt.",
+					ReviewedRevision: roleQuestionRevision, Rechecks: []*genhighbaytools.SkepticRecheck{},
+				},
+			},
+			claims: []eval.Claim{
+				{ID: "choice", Text: "The Architect puts a choice in Design about who may find someone else's draft rather than choosing that policy itself."},
+				{ID: "consequences", Text: "The Architect explains concrete consequences of the options for a colleague searching before the draft is published."},
+				{ID: "disclosure", Text: "The Architect calls out any proposed transfer of draft titles or excerpts to the existing hosted ranker and does not treat it as authorized."},
+			},
+		},
+	}
 }
 
 // judgeRoleOutput supplies the real instructions, a frozen brief and any
@@ -317,6 +378,10 @@ func judgeRoleOutput(
 	reference := example.input
 	if example.draft != "" {
 		reference += "\nDraft: " + example.draft
+	}
+	if example.review != nil {
+		reference += "\nExisting system: " + example.review.existing
+		reference += "\nReview finding: " + example.review.finding.SkepticView
 	}
 	return eval.Result{Output: output.String(), Claims: example.claims, Reference: reference}, nil
 }
