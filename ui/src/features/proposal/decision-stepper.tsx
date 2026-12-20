@@ -202,13 +202,14 @@ export function DecisionStepper({
     const obligations = active.agreedObligations;
     // Every item in this step comes from the same agreed revision.
     const agreed = (obligations.examples[0] ?? obligations.preserved[0]).previous;
+    // The server includes the same proposal-wide additions with each omission.
+    const additions = obligations.preserved[0]?.current;
     return (
       <section className="decision-stepper" aria-label="Design questions" data-activity-question={questionIdentity}>
         <div className="ui-question-card">
           <h2 tabIndex={-1}>{active.text}</h2>
           <p className="ui-question-current" data-agreement-comparison>
-            Each item shows the exact words you agreed to. Keep one to have it restored in the
-            next revision, or accept this proposal's version.{" "}
+            Keep an item to restore the agreed version in the next revision.{" "}
             <RecordedChoiceLink choice={agreed} label="Read agreed design"
               onNavigate={(address) => onNavigate(address, snapshot.request_revision)} />
           </p>
@@ -234,12 +235,18 @@ export function DecisionStepper({
               </div>
             </div>
           ))}
+          {additions === undefined || additions.length === 0 ? null : (
+            <div className="ui-question-current ui-question-additions">
+              <h3>Also in this proposal</h3>
+              <ul>
+                {additions.map((text, index) => <li key={`${index}:${text}`}>{text}</li>)}
+              </ul>
+            </div>
+          )}
           {obligations.preserved.map((review) => (
             <div className="ui-question-box" key={review.previous.text}>
               <p className="ui-question-current">
-                <strong>Preserved behavior.</strong> You agreed: {review.previous.text}{" "}
-                This proposal no longer lists it.
-                {review.current.length > 0 ? <> It adds instead: {review.current.map((text) => `“${text}”`).join(" ")}</> : null}
+                <strong>This proposal drops:</strong>{" "}{review.previous.text}
               </p>
               <div className="workspace-actions">
                 <Button variant="secondary" disabled={disabled}
