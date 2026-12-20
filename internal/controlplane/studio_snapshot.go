@@ -509,13 +509,8 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	if isLatest && subjectKind == "proposal" {
 		opState, opDiag = c.activeProposalOpState(principal.ID, changeID, wsDir, wsDev, wsIno)
 	}
-	refreshState, _ := effectiveProposalRefreshState(
-		targetRev.systemEval,
-		targetRev.designCommit != "",
-		opState,
-		opDiag,
-	)
-	stale := opState == storyRefreshStateFailed && (targetRev.systemEval != nil || targetRev.designCommit != "")
+	refreshState, _ := effectiveWorkflowRefreshState(workflow, targetRev.designCommit != "", opState, opDiag)
+	stale := opState == storyRefreshStateFailed && (workflow != nil || targetRev.designCommit != "")
 	var extraDiags []*genhighbay.StudioDesignDiagnostic
 	if opDiag != nil {
 		extraDiags = append(extraDiags, opDiag)

@@ -32,7 +32,7 @@ func (c *ControlPlane) importMigration(commit string) (briefRecord, savedAdoptio
 func (c *ControlPlane) agreementMigrationServices(
 	ctx context.Context, revision storedRevision, commit string,
 ) ([]string, error) {
-	if (revision.systemEval == nil && revision.evaluation.ref == nil) || commit == "" {
+	if !revision.evaluation.hasEvaluation(revision.systemEval) || commit == "" {
 		return nil, nil
 	}
 	feature, saved, err := c.importMigration(commit)

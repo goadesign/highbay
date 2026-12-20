@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/designeval"
 )
 
 // revisionDecisionAssessment is shared by Agreement, Needs you, the Studio,
@@ -235,15 +234,8 @@ func (b decisionBasis) acceptChoices(prior storedRevision, decisions []*genhighb
 	}
 }
 
-// assess compares the saved commitments with the evaluated options by their
-// exact wording. A label has no authority to preserve a changed promise.
-func (b decisionBasis) assess(
-	changeID string, evaluation *designeval.SystemEvaluation, answers []*genhighbay.DecisionAnswerState,
-) revisionDecisionAssessment {
-	return b.assessDecisions(changeID, workflowOf(evaluation), answers)
-}
-
-// assessDecisions uses the exact same evaluated Story facts for saved and live drafts.
+// assessDecisions compares the evaluated options with saved commitments by
+// their exact wording, so a reused option label cannot preserve a changed promise.
 func (b decisionBasis) assessDecisions(
 	changeID string, workflow *evaluationWorkflow, answers []*genhighbay.DecisionAnswerState,
 ) revisionDecisionAssessment {

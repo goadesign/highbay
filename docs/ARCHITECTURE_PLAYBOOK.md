@@ -787,6 +787,9 @@ evaluation for the selected revision. Revisions that share a baseline use the
 same stored evidence. During an update, the server writes and syncs the evidence
 before replacing a previous-format card. If conversion stops before replacement,
 the old card still contains its evidence and the next start resumes conversion.
+If a later update changes how service contracts or Story examples are encoded,
+its conversion rebuilds the saved comparison inputs from the retained evaluations
+before comparing them with newly evaluated designs.
 [`cards.go`](../internal/controlplane/cards.go) and
 [`card_evidence.go`](../internal/controlplane/card_evidence.go) own these records.
 

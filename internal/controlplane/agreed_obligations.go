@@ -24,7 +24,7 @@ import (
 // flow examples are reviewed with the Stories, not as card examples.
 func (record storedChangeCard) earlierExampleReviews() []*genhighbay.EarlierExampleReview {
 	result := []*genhighbay.EarlierExampleReview{}
-	if record.proposed == nil || record.proposed.systemEval != nil {
+	if record.proposed == nil || record.proposed.evaluation.hasEvaluation(record.proposed.systemEval) {
 		return result
 	}
 	agreed := record.card

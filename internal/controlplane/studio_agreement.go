@@ -80,6 +80,7 @@ type studioBaseline struct {
 // explicitly waived while pending/running.
 func validateStudioAgreementGate(
 	base storedRevision,
+	workflow *evaluationWorkflow,
 	decisions revisionDecisionAssessment,
 	baseline studioBaseline,
 	serviceChanges []designeval.ServiceChange,
@@ -87,7 +88,7 @@ func validateStudioAgreementGate(
 	opDiag *genhighbay.StudioDesignDiagnostic,
 	waiveSkeptic bool,
 ) (string, error) {
-	if base.systemEval == nil {
+	if workflow == nil {
 		if opState == storyRefreshStateFailed {
 			msg := "system design evaluation failed. Resolve the problem and run refresh_story before confirming Agreement"
 			if opDiag != nil {
@@ -105,7 +106,7 @@ func validateStudioAgreementGate(
 	}
 
 	defaultStatus := skepticStatusDidNotRun
-	if isCompleteStudioDraft(base.systemEval) {
+	if base.evaluation.reviewable(base.systemEval) {
 		defaultStatus = skepticStatusPending
 	}
 	status := cmp.Or(base.skepticStatus, defaultStatus)
@@ -116,23 +117,13 @@ func validateStudioAgreementGate(
 		return "", fmt.Errorf("unknown skeptic_status %q", status)
 	}
 
-	refreshState, allDiagnostics := effectiveProposalRefreshState(
-		base.systemEval,
-		base.designCommit != "",
-		opState,
-		opDiag,
+	refreshState, allDiagnostics := effectiveWorkflowRefreshState(workflow, base.designCommit != "", opState, opDiag)
+	affected := affectedAgreementServices(
+		baseline.state, workflow.Services.Keys(), workflow.Services.NewServiceCode, serviceChanges,
 	)
-	affected := affectedServiceKeys(baseline, base.systemEval, serviceChanges)
-	allDiagnostics = studioPersonDiagnostics(allDiagnostics, affected, unfinishedFlowKeysOf(base.systemEval))
-	readiness := computeStudioAgreementReadiness(
-		base,
-		decisions,
-		baseline.evaluation,
-		serviceChanges,
-		refreshState,
-		allDiagnostics,
-		status,
-		nil,
+	allDiagnostics = studioPersonDiagnostics(allDiagnostics, affected, uniqueUnfinishedFlowKeys(workflow.Flows))
+	readiness := computeAgreementFromWorkflow(
+		base, workflow, decisions, baseline.workflow, serviceChanges, refreshState, allDiagnostics, status, nil,
 	)
 	switch readiness.State {
 	case "blocked":
@@ -152,19 +143,8 @@ func validateStudioAgreementGate(
 	}
 }
 
-// effectiveProposalRefreshState merges a saved revision's SystemEvaluation
-// outcome and diagnostics with any in-progress or failed workspace refresh_story
-// operation so GetStudioSnapshot and ConfirmIntent evaluate identical state.
-func effectiveProposalRefreshState(
-	eval *designeval.SystemEvaluation,
-	hasEvaluatedDesign bool,
-	opState string,
-	opDiag *genhighbay.StudioDesignDiagnostic,
-) (refreshState string, allDiagnostics []*genhighbay.StudioDesignDiagnostic) {
-	return effectiveWorkflowRefreshState(workflowOf(eval), hasEvaluatedDesign, opState, opDiag)
-}
-
-// effectiveWorkflowRefreshState applies the current operation to the saved evaluation outcome.
+// effectiveWorkflowRefreshState merges the saved evaluation outcome and
+// diagnostics with the workspace's current refresh for that proposal.
 func effectiveWorkflowRefreshState(
 	workflow *evaluationWorkflow, hasEvaluatedDesign bool, opState string, opDiag *genhighbay.StudioDesignDiagnostic,
 ) (refreshState string, allDiagnostics []*genhighbay.StudioDesignDiagnostic) {
@@ -187,30 +167,9 @@ func effectiveWorkflowRefreshState(
 	return refreshState, allDiagnostics
 }
 
-// computeStudioAgreementReadiness computes the canonical StudioAgreementReadiness
-// for a proposed revision, ordering blockers by priority: unfinished Design
-// updates, user choices (decision, review_note), evaluation state (evaluation_failed,
-// evaluation_running, evaluation_not_run), then team obligations (defect, diagnostic,
-// missing_specification, missing_flow_or_example), and skeptic_running last
-// only when no other blocker exists.
-func computeStudioAgreementReadiness(
-	base storedRevision,
-	assessment revisionDecisionAssessment,
-	baselineEval *designeval.SystemEvaluation,
-	serviceChanges []designeval.ServiceChange,
-	refreshState string,
-	allDiagnostics []*genhighbay.StudioDesignDiagnostic,
-	skepticStatus string,
-	updateBlocker *genhighbay.StudioAgreementBlocker,
-) *genhighbay.StudioAgreementReadiness {
-	return computeAgreementFromWorkflow(
-		base, flowWorkflowOf(base.systemEval), assessment, workflowOf(baselineEval),
-		serviceChanges, refreshState, allDiagnostics, skepticStatus, updateBlocker,
-	)
-}
-
-// computeAgreementFromWorkflow applies the same Agreement gate for summary
-// and detail callers using the facts owned by the selected revisions.
+// computeAgreementFromWorkflow applies the Agreement gate to the selected
+// revisions. It orders blockers by unfinished updates, the person's choices,
+// evaluation state and team obligations. Pending Skeptic review comes last.
 func computeAgreementFromWorkflow(
 	base storedRevision, workflow *evaluationWorkflow, assessment revisionDecisionAssessment,
 	baseline *evaluationWorkflow, serviceChanges []designeval.ServiceChange, refreshState string,
@@ -500,17 +459,9 @@ func uniqueUnfinishedFlowKeys(flows []*genhighbay.StudioFlow) map[string]bool {
 	return out
 }
 
-// checkStudioFlowOrExampleChange requires a finished Flow and evidence for each
-// affected service. An unchanged contract may reuse an existing finished
-// Flow that exercises the service for a specification or import repair.
-func checkStudioFlowOrExampleChange(
-	baselineEval, afterEval *designeval.SystemEvaluation,
-	serviceChanges []designeval.ServiceChange,
-) error {
-	return checkStudioFlowEvidence(workflowOf(baselineEval), flowWorkflowOf(afterEval), serviceChanges)
-}
-
-// checkStudioFlowEvidence applies the Agreement gate to exact Flow and service facts.
+// checkStudioFlowEvidence requires a finished Flow and evidence for each
+// affected service. An unchanged contract may reuse a finished Flow that
+// exercises the service for a specification or import repair.
 func checkStudioFlowEvidence(before, after *evaluationWorkflow, serviceChanges []designeval.ServiceChange) error {
 	if len(after.ServiceFlows) == 0 {
 		return fmt.Errorf("at least one Goa service contract must be declared before confirming Agreement")
@@ -769,7 +720,7 @@ func (c *ControlPlane) studioComparisonBaseline(
 	targetRev storedRevision,
 	adopting bool,
 ) (studioBaseline, error) {
-	if adopting && (record.systemEval != nil || record.evaluation.ref != nil) {
+	if adopting && record.evaluation.hasEvaluation(record.systemEval) {
 		// Recovery compares an unchanged agreed design with the commit the new
 		// draft came from. Without a usable baseline, it still compares against
 		// the confirmed revision in force.
@@ -818,8 +769,8 @@ func (c *ControlPlane) studioComparisonBaseline(
 	binding := targetRev.baselineEvaluation
 	src := targetRev.baselineDesignCommit
 	commit := targetRev.baselineCommit
-	if eval == nil && binding.ref == nil && targetRev.madeFrom == nil &&
-		(record.baselineEval != nil || record.baselineEvaluation.ref != nil) {
+	if !binding.hasEvaluation(eval) && targetRev.madeFrom == nil &&
+		record.baselineEvaluation.hasEvaluation(record.baselineEval) {
 		eval = record.baselineEval
 		binding = record.baselineEvaluation
 		src = record.baselineDesignCommit

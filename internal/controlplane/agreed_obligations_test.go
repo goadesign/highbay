@@ -367,8 +367,8 @@ func TestKeptExampleAndAcceptedPreservedRemovalClearTheGate(t *testing.T) {
 }
 
 // TestEarlierExampleReviewsSkipStudioProposals checks the derivation
-// boundary directly: a Studio proposal's card examples are not reviewed as
-// agreed obligations, while its preserved behaviors still are.
+// boundary directly: Studio flow examples belong to Story review whether or
+// not a read opens the evaluation. Preserved behaviors still need a decision.
 func TestEarlierExampleReviewsSkipStudioProposals(t *testing.T) {
 	t.Parallel()
 	agreed := &genhighbay.ChangeCard{
@@ -391,6 +391,65 @@ func TestEarlierExampleReviewsSkipStudioProposals(t *testing.T) {
 	}
 	assert.Empty(t, record.earlierExampleReviews())
 	require.Len(t, record.earlierPreservedReviews(), 1)
+
+	cp, _ := obligationsControlPlane(t)
+	ref, err := cp.cards.saveEvaluation(record.proposed.systemEval)
+	require.NoError(t, err)
+	record.proposed.systemEval = nil
+	record.proposed.evaluation.ref = &ref
+	assert.Empty(t, record.earlierExampleReviews(), "workflow readers already know this is a Studio proposal")
+	assert.Equal(t, 1, record.agreedObligationCount(), "only the removed preserved behavior needs a decision")
+	blocker := record.agreedObligationBlocker()
+	require.NotNil(t, blocker)
+	preserved := obligationsPreservedOne
+	assert.Equal(t, &preserved, blocker.TargetKey)
+}
+
+// TestSavedStudioProposalKeepsAgreementReadersConsistent follows one proposal
+// from an agreed Change Card with acceptance examples into Studio Flow review.
+func TestSavedStudioProposalKeepsAgreementReadersConsistent(t *testing.T) {
+	t.Parallel()
+	cp, _ := obligationsControlPlane(t)
+	analysis := obligationsAnalysis()
+	analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
+	card := saveProposedCardFixture(t, cp, agreedOwner, "chg", obligationsSummary, analysis)
+	agreed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Examples: card.Examples,
+		Answers: map[string]string{},
+	})
+	require.NoError(t, err)
+
+	evaluation := baseStudioSystemEval()
+	evaluation.Decisions = nil
+	refresh := seedStudioRefreshOp(t, cp, agreedOwner, "efab0123efab0123efab0123efab0123", "studio-obligations", evaluation)
+	revision := obligationsRevision(
+		agreed.RequestRevision, []*genhighbay.CP1RevisionAnalysisExample{}, []string{"check_01", "check_02"}, nil,
+	)
+	revision.StoryRefreshOpID = &refresh
+	changed, err := cp.ReviseChange(agreedGuide, revision)
+	require.NoError(t, err)
+	require.NotNil(t, changed.ProposedRevision)
+	requestRevision := changed.ProposedRevision.RequestRevision
+
+	overview, err := cp.GetWorkspace(agreedUser)
+	require.NoError(t, err)
+	require.Len(t, overview.ReadyProposals, 1)
+	assert.Equal(t, requestRevision, overview.ReadyProposals[0].RequestRevision)
+	detail := readDecisionSnapshot(t, cp, agreedUser, card.ChangeID, requestRevision)
+	require.NotNil(t, detail.Agreement)
+	require.Equal(t, "skeptic_running", detail.Agreement.State, "%+v", detail.Agreement.Blockers)
+	guideView, err := cp.GetChange(agreedGuide, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, guideView.ProposedRevision)
+	assert.Empty(t, guideView.ProposedRevision.EarlierExampleReviews)
+
+	confirmed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: requestRevision,
+		Answers: map[string]string{}, Examples: []*genhighbay.AcceptanceExample{}, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StatusConfirmed, confirmed.Status)
+	assert.Empty(t, confirmed.Examples)
 }
 
 // assertProposalGateRefuses checks that confirming proposal is refused with

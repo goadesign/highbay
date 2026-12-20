@@ -560,7 +560,7 @@ func (c *ControlPlane) confirm(
 		return storedChangeCard{}, false, err
 	}
 	effectiveSkepticStatus, err := validateStudioAgreementGate(
-		base, decisions, baseline, serviceChanges, opState, opDiag, p.WaiveSkeptic,
+		base, workflow, decisions, baseline, serviceChanges, opState, opDiag, p.WaiveSkeptic,
 	)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
@@ -568,7 +568,7 @@ func (c *ControlPlane) confirm(
 	if err := validateAmbiguityAnswers(existing.Ambiguities, p.Answers); err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}
-	examples, err := validateConfirmedExamples(p.Examples, base.systemEval != nil)
+	examples, err := validateConfirmedExamples(p.Examples, workflow != nil)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(fmt.Errorf("invalid confirmed examples: %w", err))
 	}

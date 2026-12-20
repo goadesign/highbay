@@ -81,6 +81,12 @@ func (b evaluationBinding) hasServiceContracts(eval *designeval.SystemEvaluation
 // cardEvidenceDirectory is private to the same store as the referring card.
 const cardEvidenceDirectory = "evaluations"
 
+// hasEvaluation reports whether a revision has an evaluated design, even
+// when a workflow reader opened only its saved reference.
+func (b evaluationBinding) hasEvaluation(eval *designeval.SystemEvaluation) bool {
+	return eval != nil || b.ref != nil
+}
+
 // saveEvaluation writes and syncs a complete evaluation before any card can
 // refer to it. Historical revisions and baselines can share identical evidence.
 func (s *cardStore) saveEvaluation(eval *designeval.SystemEvaluation) (evaluationReference, error) {

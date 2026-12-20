@@ -89,7 +89,7 @@ func (c *ControlPlane) draftRevisionOrder(
 		if _, merged := finished[revision]; merged || slices.Contains(state.SetAside, buildAgreement(revision)) {
 			continue
 		}
-		if latest.designCommit != "" && (latest.systemEval != nil || latest.evaluation.ref != nil) {
+		if latest.designCommit != "" && latest.evaluation.hasEvaluation(latest.systemEval) {
 			_, inDraft, err := c.designInDraftHistory(ctx, latest, provenance.Start, provenance.Entries)
 			if err != nil {
 				return nil, err

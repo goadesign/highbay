@@ -114,7 +114,7 @@ func TestViewsPageAuthorizesCarriedAnswersAtAgreement(t *testing.T) {
 	assert.Nil(t, findAnswerByKey(unconfirmed.DecisionAnswers, noticeDecision))
 	basis, err := cp.readDecisionBasis(agreedOwner, []changeRevision{{ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision}}, true)
 	require.NoError(t, err)
-	_, deferred := basis.assess("chg-later", evaluation, nil).standing[noticeDecision].AsDecideInPredecessor()
+	_, deferred := basis.assessDecisions("chg-later", workflowOf(evaluation), nil).standing[noticeDecision].AsDecideInPredecessor()
 	assert.True(t, deferred, "stacked work still waits for the person to authorize the Story commitment")
 
 	page := startPageServer(t, cp)
@@ -145,7 +145,7 @@ view.close();
 	assert.Equal(t, &confirmed.RequestRevision, answer.VerifiedAtRevision)
 	basis, err = cp.readDecisionBasis(agreedOwner, []changeRevision{{ChangeID: card.ChangeID, RequestRevision: confirmed.RequestRevision}}, true)
 	require.NoError(t, err)
-	settled, ok := basis.assess("chg-later", evaluation, nil).standing[noticeDecision].AsSettledInPredecessor()
+	settled, ok := basis.assessDecisions("chg-later", workflowOf(evaluation), nil).standing[noticeDecision].AsSettledInPredecessor()
 	require.True(t, ok)
 	assert.Equal(t, noticePromise, settled.Commitment)
 }

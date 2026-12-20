@@ -548,7 +548,8 @@ func designUpdateNeedsStoryRefresh(record storedChangeCard, update savedDesignUp
 	if response.Response.Kind() != genhighbay.QuestionAnswerResponseKindKeep {
 		return false
 	}
-	return record.latest().systemEval != nil
+	revision := record.latest()
+	return revision.evaluation.hasEvaluation(revision.systemEval)
 }
 
 // designUpdateApplyWith names the publishing follow-up for an assigned
