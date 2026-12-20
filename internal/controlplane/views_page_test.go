@@ -150,9 +150,9 @@ proposal().click();
 await until(() => page.text("main h1") === input.summary, "the proposal did not open for review");
 await control(origin, "act", { key: "file-defect" });
 await until(() => !page.$('#highbay-needs-you-toggle'), "the filed defect still invited review from Needs you");
-const reviewRecord = await until(() => Array.from(page.$$("main button")).find((button) => button.textContent.trim() === "Open review record"),
-  "the open proposal did not offer its review record");
-reviewRecord.click();
+const reviewFindings = await until(() => Array.from(page.$$("main button")).find((button) => button.textContent.trim() === "1 review finding"),
+  "the open proposal did not count its recorded review finding");
+reviewFindings.click();
 await until(() => page.text(".dp").includes("Expired approval can trigger rollback"),
   "the defect did not show in the review pane on the open proposal");
 expect(page.$("dialog[open]") === null, "the review record opened as a modal dialog instead of a pane");
