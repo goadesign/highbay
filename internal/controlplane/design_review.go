@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"iter"
@@ -35,6 +36,14 @@ type designEvidenceEntry struct {
 	exampleCount      *int
 	format            string
 	body              func() ([]byte, error)
+}
+
+// designEvidenceRecord preserves the complete identity alongside its selected
+// value, including paths and scopes that did not fit in a catalog page.
+type designEvidenceRecord struct {
+	Key   string          `json:"key,omitempty"`
+	Scope string          `json:"scope,omitempty"`
+	Value json.RawMessage `json:"value"`
 }
 
 // GetDesignOverview returns the exact revision and indexes the design evidence
@@ -254,45 +263,73 @@ func designCatalogPage(
 	return page, nil
 }
 
-// collectDesignReferences charges the generated JSON bytes for each reference.
-// Unusually long names remain available from the item's content.
+// collectDesignReferences charges the encoded reference bytes against the
+// page. Each reference gets the opportunity to fit on a fresh page.
 func collectDesignReferences(
 	section designEvidenceSection, scope *string, start, budget int,
 ) ([]*genhighbay.DesignEvidenceReference, int, error) {
 	items := []*genhighbay.DesignEvidenceReference{}
 	index := -1
+	remaining := budget
 	for entry := range section.entries {
 		index++
 		if index < start || scope != nil && entry.scope != *scope {
 			continue
 		}
-		id := designEntryID(section, index, entry)
-		ref := &genhighbay.DesignEvidenceReference{
-			Kind: section.kind, Reference: encodeCursor(id, int64(index)),
-			Key: designLabel(entry.key), Scope: designLabel(entry.scope), Label: designLabel(entry.label),
-			Verification: entry.verification, ExampleCount: entry.exampleCount,
+		ref, size, err := fitDesignReference(section, index, entry, budget)
+		if err != nil {
+			return nil, 0, err
 		}
-		encoded, err := genhighbay.EncodeDesignEvidenceReference(ref)
+		if size > remaining {
+			return items, index, nil
+		}
+		remaining -= size
+		items = append(items, ref)
+	}
+	return items, section.count, nil
+}
+
+// fitDesignReference preserves the continuation and verification status first,
+// then adds the exact key, scope and label as the encoded page permits.
+func fitDesignReference(
+	section designEvidenceSection, index int, entry designEvidenceEntry, budget int,
+) (*genhighbay.DesignEvidenceReference, int, error) {
+	id := designEntryID(section, index, entry)
+	ref := &genhighbay.DesignEvidenceReference{
+		Kind: section.kind, Reference: encodeCursor(id, int64(index)),
+		Verification: entry.verification, ExampleCount: entry.exampleCount,
+	}
+	encoded, err := genhighbay.EncodeDesignEvidenceReference(ref)
+	if err != nil {
+		return nil, 0, err
+	}
+	size := len(encoded) + 1
+	if size > budget {
+		return nil, 0, errors.New("design index page budget cannot fit an item reference")
+	}
+	for _, candidate := range []struct {
+		field **string
+		value string
+	}{
+		{&ref.Key, entry.key},
+		{&ref.Scope, entry.scope},
+		{&ref.Label, entry.label},
+	} {
+		if candidate.value == "" || len(candidate.value) > budget-size {
+			continue
+		}
+		*candidate.field = &candidate.value
+		encoded, err = genhighbay.EncodeDesignEvidenceReference(ref)
 		if err != nil {
 			return nil, 0, err
 		}
 		if len(encoded)+1 > budget {
-			if len(items) > 0 {
-				return items, index, nil
-			}
-			ref.Key, ref.Scope, ref.Label = nil, nil, nil
-			encoded, err = genhighbay.EncodeDesignEvidenceReference(ref)
-			if err != nil {
-				return nil, 0, err
-			}
-			if len(encoded)+1 > budget {
-				return nil, 0, errors.New("design index page budget cannot fit an item reference")
-			}
+			*candidate.field = nil
+			continue
 		}
-		budget -= len(encoded) + 1
-		items = append(items, ref)
+		size = len(encoded) + 1
 	}
-	return items, section.count, nil
+	return ref, size, nil
 }
 
 // designContentPage checks the owner-issued reference and binds every later
@@ -317,7 +354,20 @@ func designContentPage(
 		if err != nil {
 			return nil, fmt.Errorf("encode selected design evidence: %w", err)
 		}
-		return pageDesignContent(entry.format, body, p.Cursor, id, budget)
+		if !utf8.Valid(body) {
+			return nil, errors.New("design evidence is not valid UTF-8")
+		}
+		if entry.format != "json" {
+			body, err = json.Marshal(string(body))
+			if err != nil {
+				return nil, fmt.Errorf("encode authored design text: %w", err)
+			}
+		}
+		record, err := json.Marshal(designEvidenceRecord{Key: entry.key, Scope: entry.scope, Value: body})
+		if err != nil {
+			return nil, fmt.Errorf("encode design evidence record: %w", err)
+		}
+		return pageDesignContent(entry.format, record, p.Cursor, id, budget)
 	}
 	return nil, genhighbay.MakeConflict(errors.New("referenced evidence changed; reopen the index"))
 }
@@ -326,9 +376,6 @@ func designContentPage(
 func pageDesignContent(
 	format string, body []byte, cursor *string, id string, budget int,
 ) (*genhighbay.DesignEvidenceContent, error) {
-	if !utf8.Valid(body) {
-		return nil, errors.New("design evidence is not valid UTF-8")
-	}
 	sum := sha256.Sum256(body)
 	fingerprint := designDigest(id, hex.EncodeToString(sum[:]))
 	start, err := designContinuation(cursor, fingerprint, len(body))
@@ -399,14 +446,6 @@ func designDigest(fields ...string) string {
 		digest.Write([]byte(field))
 	}
 	return hex.EncodeToString(digest.Sum(nil))
-}
-
-// designLabel leaves large labels for the focused item instead of enlarging an index.
-func designLabel(value string) *string {
-	if value == "" || len(value) > designEvidencePageBytes/64 {
-		return nil
-	}
-	return &value
 }
 
 // studioEvidenceArchitecture selects the same evaluated C4, policies and tool

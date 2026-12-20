@@ -93,10 +93,10 @@ var DesignEvidencePage = Type("DesignEvidencePage", func() {
 
 // DesignEvidenceContent preserves all selected item bytes across consecutive pages.
 var DesignEvidenceContent = Type("DesignEvidenceContent", func() {
-	Description("One page of the selected item's content. Concatenate pages in byte order to reconstruct the original value.")
-	Attribute("format", String, "Format of the complete item.", func() { Enum("json", "markdown", "go") })
-	Attribute("text", String, "Exact text for this byte range. A JSON item may span several pages.")
-	Attribute("total_bytes", Int, "UTF-8 length of the complete item.", func() { Minimum(0) })
+	Description("One page of an evidence record with the item's full key, owning scope when present, and value. Concatenate text pages in byte order before reading the JSON record.")
+	Attribute("format", String, "Format of the record's value. Markdown and Go values carry the exact authored text as a string.", func() { Enum("json", "markdown", "go") })
+	Attribute("text", String, "Exact JSON record bytes for this range. The record may span several pages.")
+	Attribute("total_bytes", Int, "UTF-8 length of the complete JSON record.", func() { Minimum(0) })
 	Attribute("next_cursor", String, "Continuation for this item version. Absent when complete.")
 	Required("format", "text", "total_bytes")
 })
@@ -187,7 +187,7 @@ func studioSkepticStatus() {
 	})
 }
 
-// studioComparisonKind declares the same compared with for full and focused design reads.
+// studioComparisonKind declares the baseline shared by full and focused design reads.
 func studioComparisonKind() {
 	Attribute("compared_with", String, "Comparison baseline used to compute changes: none when viewing repository_head or an initial greenfield Change Card with no prior baseline; base_commit when comparing against the Change Card's starting repository commit; confirmed_revision when comparing a waiting mid-build Proposed Revision against the agreed revision in force.", func() {
 		Enum("none", "base_commit", "confirmed_revision")

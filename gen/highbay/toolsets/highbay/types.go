@@ -2566,11 +2566,12 @@ type (
 	}
 	// DesignEvidenceContent is a nested type used by the generated JSON contract.
 	DesignEvidenceContent = struct {
-		// Format of the complete item.
+		// Format of the record's value. Markdown and Go values carry the exact
+		// authored text as a string.
 		Format string
-		// Exact text for this byte range. A JSON item may span several pages.
+		// Exact JSON record bytes for this range. The record may span several pages.
 		Text string
-		// UTF-8 length of the complete item.
+		// UTF-8 length of the complete JSON record.
 		TotalBytes int
 		// Continuation for this item version. Absent when complete.
 		NextCursor *string

@@ -40137,7 +40137,7 @@ var readDesignDetailResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("detail"), tools.FixedField("value"), tools.FixedField("format")},
 		JSONType:    "string",
-		Description: "Format of the complete item.",
+		Description: "Format of the record's value. Markdown and Go values carry the exact authored text as a string.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("detail"), tools.FixedField("type")},
@@ -40148,7 +40148,7 @@ var readDesignDetailResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("detail"), tools.FixedField("value"), tools.FixedField("text")},
 		JSONType:    "string",
-		Description: "Exact text for this byte range. A JSON item may span several pages.",
+		Description: "Exact JSON record bytes for this range. The record may span several pages.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("detail"), tools.FixedField("type")},
@@ -40159,7 +40159,7 @@ var readDesignDetailResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("detail"), tools.FixedField("value"), tools.FixedField("total_bytes")},
 		JSONType:    "integer",
-		Description: "UTF-8 length of the complete item.",
+		Description: "UTF-8 length of the complete JSON record.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("detail"), tools.FixedField("type")},
@@ -84453,7 +84453,7 @@ func validateReadDesignDetailResultDesignEvidenceContentTransportJSONValue(path 
 		case "format":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Format of the complete item.",
+				typed[key], "Format of the record's value. Markdown and Go values carry the exact authored text as a string.",
 			); err != nil {
 				return err
 			}
@@ -84467,14 +84467,14 @@ func validateReadDesignDetailResultDesignEvidenceContentTransportJSONValue(path 
 		case "text":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact text for this byte range. A JSON item may span several pages.",
+				typed[key], "Exact JSON record bytes for this range. The record may span several pages.",
 			); err != nil {
 				return err
 			}
 		case "total_bytes":
 			if err := validateIntJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "UTF-8 length of the complete item.",
+				typed[key], "UTF-8 length of the complete JSON record.",
 			); err != nil {
 				return err
 			}

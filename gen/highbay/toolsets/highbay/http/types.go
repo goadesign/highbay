@@ -3073,11 +3073,12 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	DesignEvidenceContentTransport struct {
-		// Format of the complete item.
+		// Format of the record's value. Markdown and Go values carry the exact
+		// authored text as a string.
 		Format *string `json:"format"`
-		// Exact text for this byte range. A JSON item may span several pages.
+		// Exact JSON record bytes for this range. The record may span several pages.
 		Text *string `json:"text"`
-		// UTF-8 length of the complete item.
+		// UTF-8 length of the complete JSON record.
 		TotalBytes *int `json:"total_bytes"`
 		// Continuation for this item version. Absent when complete.
 		NextCursor *string `json:"next_cursor,omitempty"`

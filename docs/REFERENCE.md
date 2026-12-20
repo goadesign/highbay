@@ -2617,9 +2617,12 @@ Choose a catalog or item selection.
 - An **item** selection is `{"type":"item","value":{"kind":"...","reference":"...","cursor":"..."}}`
   (`cursor` optional). The reply carries `detail` as
   `{"type":"item","value":{...}}`, with `format`, `text`, and
-  `total_bytes`, plus `next_cursor` when
-  more remains. Each page carries at most 16 KiB of content before
-  transport encoding.
+  `total_bytes`, plus `next_cursor` when more remains. Each page carries
+  up to 16 KiB before transport encoding. Concatenate the `text` pages to
+  read the JSON record. It contains the full `key`, the owning `scope`
+  when applicable, and the exact `value`. For a Markdown or Go file,
+  `key` is the file path and `value` is the authored text. A long key or
+  scope may be absent from the catalog row when the row has room for the reference only.
 
 Pass a returned `next_cursor` unchanged to read the next page. If
 repository HEAD moved, call [`get_studio_snapshot`](#get_studio_snapshot)

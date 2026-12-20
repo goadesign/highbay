@@ -214,9 +214,15 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	content, ok := detail.Detail.AsItem()
 	require.True(t, ok)
 	require.Nil(t, content.NextCursor)
-	node, err := genhighbay.DecodeC4Container([]byte(content.Text))
+	var record struct {
+		Key   string          `json:"key"`
+		Value json.RawMessage `json:"value"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(content.Text), &record))
+	assert.Equal(t, *container.Key, record.Key)
+	node, err := genhighbay.DecodeC4Container(record.Value)
 	require.NoError(t, err)
-	assert.Equal(t, *container.Key, node.ID)
+	assert.Equal(t, record.Key, node.ID)
 	checked := journeyCheck(t, client)
 	require.True(t, checked.Passed, "%s", checked.Message)
 	require.Empty(t, checked.NextActions, "Studio owns the next verification step")

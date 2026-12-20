@@ -2775,14 +2775,16 @@ type DesignEvidenceCatalog struct {
 	Scope *string
 }
 
-// One page of the selected item's content. Concatenate pages in byte order to
-// reconstruct the original value.
+// One page of an evidence record with the item's full key, owning scope when
+// present, and value. Concatenate text pages in byte order before reading the
+// JSON record.
 type DesignEvidenceContent struct {
-	// Format of the complete item.
+	// Format of the record's value. Markdown and Go values carry the exact
+	// authored text as a string.
 	Format string
-	// Exact text for this byte range. A JSON item may span several pages.
+	// Exact JSON record bytes for this range. The record may span several pages.
 	Text string
-	// UTF-8 length of the complete item.
+	// UTF-8 length of the complete JSON record.
 	TotalBytes int
 	// Continuation for this item version. Absent when complete.
 	NextCursor *string
@@ -14752,11 +14754,12 @@ func validatejsonDesignEvidenceCatalogTransport(value *jsonDesignEvidenceCatalog
 
 // jsonDesignEvidenceContentTransport stores JSON fields until they have been validated.
 type jsonDesignEvidenceContentTransport struct {
-	// Format of the complete item.
+	// Format of the record's value. Markdown and Go values carry the exact
+	// authored text as a string.
 	Format *string `json:"format"`
-	// Exact text for this byte range. A JSON item may span several pages.
+	// Exact JSON record bytes for this range. The record may span several pages.
 	Text *string `json:"text"`
-	// UTF-8 length of the complete item.
+	// UTF-8 length of the complete JSON record.
 	TotalBytes *designEvidenceContentIntTransport `json:"total_bytes"`
 	// Continuation for this item version. Absent when complete.
 	NextCursor *string `json:"next_cursor,omitempty"`
@@ -148446,7 +148449,7 @@ func validateDesignEvidenceContentJSONValue(path string, value any, description 
 		case "format":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Format of the complete item.",
+				typed[key], "Format of the record's value. Markdown and Go values carry the exact authored text as a string.",
 			); err != nil {
 				return err
 			}
@@ -148460,14 +148463,14 @@ func validateDesignEvidenceContentJSONValue(path string, value any, description 
 		case "text":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact text for this byte range. A JSON item may span several pages.",
+				typed[key], "Exact JSON record bytes for this range. The record may span several pages.",
 			); err != nil {
 				return err
 			}
 		case "total_bytes":
 			if err := validateAgentPolicyJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "UTF-8 length of the complete item.",
+				typed[key], "UTF-8 length of the complete JSON record.",
 			); err != nil {
 				return err
 			}

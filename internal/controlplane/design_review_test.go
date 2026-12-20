@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -26,7 +27,7 @@ func TestDesignEvidenceContinuation(t *testing.T) {
 	makeIndex := func(revision string, findings []*genhighbay.SkepticFinding) designEvidenceSection {
 		section := evidenceSection("findings", findings, func(f *genhighbay.SkepticFinding) designEvidenceEntry {
 			return evidenceEntry(f.ID, "refunds", f.Title)
-		}, func(f *genhighbay.SkepticFinding) ([]byte, error) { return []byte(f.SkepticView), nil })
+		}, func(f *genhighbay.SkepticFinding) ([]byte, error) { return json.Marshal(f.SkepticView) })
 		return bindDesignEvidence([]designEvidenceSection{section}, "change-1", revision, "")[0]
 	}
 	scope := "refunds"
@@ -54,7 +55,7 @@ func TestDesignEvidenceContinuation(t *testing.T) {
 	page, err := designContentPage(section, want, 26)
 	require.NoError(t, err)
 	require.NotNil(t, page.NextCursor)
-	assert.Equal(t, len(original), page.TotalBytes)
+	total := page.TotalBytes
 	body := page.Text
 	for range len(original) {
 		if page.NextCursor == nil {
@@ -67,7 +68,14 @@ func TestDesignEvidenceContinuation(t *testing.T) {
 		body += page.Text
 	}
 	require.Nil(t, page.NextCursor)
-	assert.Equal(t, original, body)
+	assert.Len(t, body, total)
+	var record designEvidenceRecord
+	require.NoError(t, json.Unmarshal([]byte(body), &record))
+	var value string
+	require.NoError(t, json.Unmarshal(record.Value, &value))
+	assert.Equal(t, original, value)
+	assert.Equal(t, "finding_01", record.Key)
+	assert.Equal(t, scope, record.Scope)
 
 	want.Cursor = nil
 	_, err = designContentPage(makeIndex("revision-2", first), want, 26)
@@ -86,6 +94,63 @@ func TestDesignEvidenceContinuation(t *testing.T) {
 	updated := []*genhighbay.SkepticFinding{&update, first[1], first[2]}
 	_, err = designContentPage(makeIndex("revision-1", updated), want, 26)
 	assertDesignEvidenceConflict(t, err)
+
+	// A normal relative path longer than the old cutoff fits the catalog.
+	// When a smaller page can hold only a reference, the complete path or
+	// service scope still arrives with the selected value.
+	path := "docs/design/" + strings.Repeat("delivery-agreement/contract-examples/", 8) + "review.md"
+	text := "Record the outcome exactly.\n"
+	documents := textEvidence("documents", "markdown", map[string]string{path: text})
+	list, err := designCatalogPage(documents, &genhighbay.DesignEvidenceCatalog{Kind: "documents"}, 1024)
+	require.NoError(t, err)
+	require.Len(t, list.Items, 1)
+	require.NotNil(t, list.Items[0].Key)
+	assert.Equal(t, path, *list.Items[0].Key)
+
+	service := strings.Repeat("service-identifiers-", 20) + "refund"
+	operations := evidenceSection("operations", []string{"Confirm refund"}, func(name string) designEvidenceEntry {
+		return evidenceEntry("confirm", service, name)
+	}, func(name string) ([]byte, error) { return json.Marshal(name) })
+	for _, tc := range []struct {
+		section    designEvidenceSection
+		key, scope string
+		value      string
+	}{
+		{documents, path, "", text},
+		{operations, "confirm", service, "Confirm refund"},
+	} {
+		t.Run(string(tc.section.kind), func(t *testing.T) {
+			list, err := designCatalogPage(tc.section, &genhighbay.DesignEvidenceCatalog{Kind: tc.section.kind}, 150)
+			require.NoError(t, err)
+			require.Len(t, list.Items, 1)
+			assert.Nil(t, list.Items[0].Scope)
+			if tc.section.kind == "documents" {
+				assert.Nil(t, list.Items[0].Key)
+			}
+			query := &genhighbay.DesignEvidenceItem{
+				Kind: tc.section.kind, Reference: list.Items[0].Reference,
+			}
+			var text strings.Builder
+			for range 100 {
+				page, err := designContentPage(tc.section, query, 37)
+				require.NoError(t, err)
+				text.WriteString(page.Text)
+				query.Cursor = page.NextCursor
+				if query.Cursor == nil {
+					assert.Equal(t, page.TotalBytes, text.Len())
+					break
+				}
+			}
+			require.Nil(t, query.Cursor)
+			var record designEvidenceRecord
+			require.NoError(t, json.Unmarshal([]byte(text.String()), &record))
+			var value string
+			require.NoError(t, json.Unmarshal(record.Value, &value))
+			assert.Equal(t, tc.key, record.Key)
+			assert.Equal(t, tc.scope, record.Scope)
+			assert.Equal(t, tc.value, value)
+		})
+	}
 }
 
 // assertDesignEvidenceConflict checks the explicit recovery path for stale references.
