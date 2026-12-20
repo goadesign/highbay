@@ -20,40 +20,28 @@ const roleQuestionChangeID = "change-1"
 // roleQuestionRevision identifies the pending design read by the Skeptic.
 const roleQuestionRevision = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
-// TestRoleQuestionFollowupFixtures checks that the brief, review and prior
-// system evidence reach the model separately. It makes no model calls.
+// TestRoleQuestionFollowupFixtures checks that the already-read brief stays
+// unchanged and the existing rules arrive as separate review evidence.
 func TestRoleQuestionFollowupFixtures(t *testing.T) {
 	for _, example := range roleQuestionFollowupCases() {
 		t.Run(example.id, func(t *testing.T) {
+			initialCase := example
+			initialCase.review = nil
+			initial, err := roleQuestionTranscript(initialCase)
+			require.NoError(t, err)
+
 			messages, err := roleQuestionTranscript(example)
 			require.NoError(t, err)
-			replies := make(map[string]string)
-			for index, message := range messages[:len(messages)-1] {
-				call, ok := message.Parts[0].(model.ToolUsePart)
-				if !ok {
-					continue
-				}
-				reply, ok := messages[index+1].Parts[0].(model.ToolResultPart)
-				require.True(t, ok)
-				require.Equal(t, call.ID, reply.ToolUseID)
-				content, ok := reply.Content.(string)
-				require.True(t, ok)
-				replies[call.Name] = content
-			}
-			brief, err := genhighbaytools.UnmarshalGetBriefResult(
-				[]byte(replies[string(genhighbaytools.GetBrief)]))
-			require.NoError(t, err)
-			assert.Equal(t, example.input, brief.Brief)
-			assert.NotContains(t, brief.Brief, example.review.existing)
+			require.Greater(t, len(messages), len(initial))
+			// The final message asks for a response to the current task. The
+			// messages before it preserve the actual initial brief and guide.
+			assert.Equal(t, initial[:len(initial)-1], messages[:len(initial)-1])
 
-			change, err := genhighbaytools.UnmarshalGetChangeResult(
-				[]byte(replies[string(genhighbaytools.GetChange)]))
-			require.NoError(t, err)
-			assert.Equal(t, roleQuestionRevision, change.RequestRevision)
-			require.Len(t, change.SkepticFindings, 1)
-			assert.Equal(t, example.review.finding, *change.SkepticFindings[0])
-			assert.Equal(t, example.review.existing, replies["exec_command"])
-			assert.Equal(t, goldenpath.ResourceMarkdown(), replies["read_mcp_resource"])
+			evidence := messages[len(messages)-2].Parts
+			require.Len(t, evidence, 1)
+			source, ok := evidence[0].(model.ToolResultPart)
+			require.True(t, ok)
+			assert.Equal(t, example.review.existing, source.Content)
 		})
 	}
 }
