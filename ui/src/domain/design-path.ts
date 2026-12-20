@@ -3,18 +3,31 @@ import type { DesignPosition, WalkPath, WalkPosition } from "./journey";
 import { agreementBlockerPersonText } from "./roles";
 import type { StudioAgreementBlocker, StudioChange, StudioDesignDiagnostic, StudioFlow, StudioSnapshot, TraceTick } from "../types";
 
-// startFlow opens a flow at its first authored case, or at its main path.
+// startFlow opens the flow and lets its evaluated paths determine the default.
 export function startFlow(flow: StudioFlow): Extract<WalkPosition, { kind: "flow" }> {
-  const example = flow.examples[0];
-  return { kind: "flow", flowKey: flow.key, path: example === undefined ? undefined : { kind: "example", key: example.key } };
+  return { kind: "flow", flowKey: flow.key };
 }
 
 // designPath reads a flow's main trace or an exact authored case or branch.
-// A link without a path uses the first authored case when the main trace is absent.
+// A link without a path starts on the evaluated main path, then the first
+// evaluated example or branch in authored order.
 export function designPath(flow: StudioFlow, ticks: TraceTick[], selection?: WalkPath) {
   const flowTicks = ticks.filter((tick) => tick.flow_key === flow.key);
   const main = flowTicks.filter((tick) => tick.branch_label === undefined && tick.example_key === undefined);
-  const path = selection ?? (main.length === 0 ? startFlow(flow).path : undefined);
+  let path = selection;
+  if (path === undefined && main.length === 0) {
+    const example = flow.examples.find((item) => flowTicks.some((tick) =>
+      tick.branch_label === item.branch_label && tick.example_key === item.key,
+    ));
+    if (example !== undefined) {
+      path = { kind: "example", key: example.key };
+    } else {
+      const branch = flow.branches.find((item) => flowTicks.some((tick) =>
+        tick.branch_label === item.label && tick.example_key === undefined,
+      ));
+      if (branch !== undefined) path = { kind: "branch", key: branch.label };
+    }
+  }
   const example = path?.kind === "example" ? flow.examples.find((item) => item.key === path.key) : undefined;
   const branch = path?.kind === "branch" ? flow.branches.find((item) => item.label === path.key) : undefined;
   if (path !== undefined && example === undefined && branch === undefined) return undefined;

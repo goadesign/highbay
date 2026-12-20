@@ -29,30 +29,28 @@ function clampScroll(value: number, max: number): number {
   return Math.min(max, Math.max(0, Math.round(value)));
 }
 
-// computeDiagramFit computes readable initial or whole-diagram layout bounds.
-// Sequence diagrams hold a fixed readable typography scale (~12-16.5px text)
-// regardless of step count, C4 diagrams clamp into a readable band on narrow
-// and wide screens alike, and wide drawings scroll sideways inside their frame
-// instead of shrinking below readable text size.
+// computeDiagramFit frames an opened diagram inside the visible stage.
+// Inline previews keep readable typography and scroll within the frame when
+// their content is larger than the available space.
 export function computeDiagramFit(params: {
   box: DiagramBox;
   width: number;
   height: number;
   sequence: boolean;
-  readable: boolean;
   fitWhole?: boolean;
   insetRight?: number;
 }): DiagramViewportLayout {
-  const { box, width, height, sequence, readable, fitWhole = false, insetRight = 0 } = params;
-  const padding = Math.min(36, width / 4, height / 4);
-  const widthScale = (width - 2 * padding) / box.width;
+  const { box, width, height, sequence, fitWhole = false, insetRight = 0 } = params;
+  const fitWidth = fitWhole && insetRight < width ? width - insetRight : width;
+  const padding = Math.min(36, fitWidth / 4, height / 4);
+  const widthScale = (fitWidth - 2 * padding) / box.width;
   const heightScale = (height - 2 * padding) / box.height;
   const wholeScale = Math.min(widthScale, heightScale);
   const scale = sequence
     ? (fitWhole ? Math.min(wholeScale, SEQUENCE_FIXED_SCALE) : SEQUENCE_FIXED_SCALE)
     : (fitWhole
       ? Math.min(wholeScale, C4_MAX_SCALE)
-      : Math.min(Math.max(wholeScale, readable ? 0.6 : C4_MIN_READABLE_SCALE), C4_MAX_SCALE));
+      : Math.min(Math.max(wholeScale, C4_MIN_READABLE_SCALE), C4_MAX_SCALE));
   const scaledWidth = box.width * scale;
   const scaledHeight = box.height * scale;
   const scrollX = scaledWidth > width - 2 * padding + 1;
@@ -84,17 +82,17 @@ export function computeResizedDiagramState(params: {
   curScrollLeft: number;
   curScrollTop?: number;
   sequence: boolean;
-  readable: boolean;
+  fitWhole?: boolean;
   userZoomed: boolean;
   hasPanned: boolean;
   insetRight?: number;
 }): DiagramViewportLayout {
   const {
     box, width, height, prevWidth, prevHeight, curScale, curTx, curTy,
-    curScrollLeft, curScrollTop = 0, sequence, readable, userZoomed, hasPanned, insetRight = 0,
+    curScrollLeft, curScrollTop = 0, sequence, fitWhole, userZoomed, hasPanned, insetRight = 0,
   } = params;
   if (!userZoomed && !hasPanned) {
-    return computeDiagramFit({ box, width, height, sequence, readable, insetRight });
+    return computeDiagramFit({ box, width, height, sequence, fitWhole, insetRight });
   }
   const padding = Math.min(36, width / 4, height / 4);
   const scale = curScale;

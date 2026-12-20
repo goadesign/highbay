@@ -85,7 +85,7 @@ export function createDesignMarkdownResolvers({
     if (viewKey === undefined) return undefined;
     const branch = flow?.branches.find((item) => item.diagram_view_key === name);
     const walk = flow === undefined ? undefined : flowAddress?.({
-      kind: "flow", flowKey: flow.key, sequence: true,
+      kind: "flow", flowKey: flow.key, diagram: "sequence",
       path: branch === undefined ? undefined : { kind: "branch", key: branch.label },
     });
     if (viewKey === snapshot.system_context_views[0]?.view_key) onSystemContextDiagram?.();

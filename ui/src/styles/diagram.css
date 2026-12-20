@@ -254,6 +254,10 @@
   font: 500 12px/1.3 var(--font);
 }
 
+.ui-diagram-head .model-scale-hint {
+  margin-inline-end: auto;
+}
+
 .model-legend {
   display: flex;
   flex-wrap: wrap;

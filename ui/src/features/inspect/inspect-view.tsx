@@ -423,7 +423,6 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
           }}
           diffMarks={diagramChanges(snapshot)}
           highlightedKeys={effectiveHighlighted}
-          dimUnhighlighted={effectiveHighlighted !== undefined}
           selection={{
             key,
             onChange: (selection) => {

@@ -58,15 +58,17 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
         <WorkspaceLink variant="quiet" address={proposal} onNavigate={onNavigate}>
           {earlier ? "Earlier version · Go to latest" : "‹ Design"}
         </WorkspaceLink>
-        {flowIndex >= 0 ? <p className="walk-where">Flow {flowIndex + 1} of {flows.length}</p> : null}
-        <div className="walk-step-pills">
-          {flows.length > 1 ? flows.map((item, ordinal) => (
-            <WorkspaceLink key={item.key} address={walkAddress(startFlow(item))} label={flowName(item)}
-              current={ordinal === flowIndex} onNavigate={onNavigate}>{ordinal + 1}</WorkspaceLink>
-          )) : null}
-          {hasScope ? <WorkspaceLink address={walkAddress(scope)} current={position.kind === "scope"}
-            onNavigate={onNavigate}>Scope &amp; doc</WorkspaceLink> : null}
-        </div>
+        {flows.length > 1 || hasScope ? (
+          <div className="walk-step-pills" role="group" aria-label="Flows">
+            {flows.length > 1 ? flows.map((item, ordinal) => (
+              <WorkspaceLink key={item.key} address={walkAddress(startFlow(item))}
+                label={`Flow ${ordinal + 1} · ${flowName(item)}`}
+                current={ordinal === flowIndex ? "step" : undefined} onNavigate={onNavigate}>{ordinal + 1}</WorkspaceLink>
+            )) : null}
+            {hasScope ? <WorkspaceLink address={walkAddress(scope)} current={position.kind === "scope" ? "step" : undefined}
+              onNavigate={onNavigate}>Scope &amp; doc</WorkspaceLink> : null}
+          </div>
+        ) : null}
         <div className="walk-bar-end">
           {index === undefined ? null : <WorkspaceLink variant="quiet" address={designAddress({ kind: "document" })}
             onNavigate={onNavigate}>Design doc section →</WorkspaceLink>}
@@ -160,19 +162,35 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
   const path = designPath(flow, snapshot.trace_ticks, position.path);
   const architecture = snapshot.services_views[0];
   const sequenceAvailable = path?.viewKey !== undefined;
-  const sequence = sequenceAvailable && (position.sequence === true || architecture === undefined);
+  const sequence = sequenceAvailable && (position.diagram !== "system" || architecture === undefined);
   const viewKey = sequence ? path?.viewKey : architecture?.view_key;
+  const diagramChoice = useRef<HTMLButtonElement>(null);
+  const restoreDiagramFocus = useRef(false);
+  useEffect(() => {
+    if (!restoreDiagramFocus.current) return;
+    restoreDiagramFocus.current = false;
+    diagramChoice.current?.focus({ preventScroll: true });
+  }, [sequence]);
+
+  const chooseDiagram = (diagram: "system" | "sequence") => {
+    if (sequence === (diagram === "sequence")) return;
+    restoreDiagramFocus.current = true;
+    onPosition({ ...position, diagram });
+  };
   const choose = (selection: typeof position.path) => onPosition({ ...position, path: selection, tick: undefined });
   const activeTick = path?.ticks.find((tick) => tick.tick_index === position.tick);
   const highlighted = path === undefined ? undefined : highlightedPath(flow, activeTick === undefined ? path.ticks : [activeTick]);
-  const standaloneBranches = flow.branches.filter((branch) => !flow.examples.some((example) => example.branch_label === branch.label));
+  const standaloneBranches = flow.branches.filter((branch) =>
+    (path?.branch === branch.label && path.example === undefined) ||
+    !flow.examples.some((example) => example.branch_label === branch.label),
+  );
   const formattedBranch = path?.branch === undefined ? undefined : formatBranchLabel(path.branch);
   const subject = [name, path?.example?.title ?? formattedBranch].filter(Boolean).join(" · ");
   const caseOptions = [
-    ...(path?.hasMainTrace || flow.examples.length === 0 ? [{
+    ...(path?.hasMainTrace ? [{
       key: "__main__",
       label: "Main path",
-      selected: position.path === undefined && path?.example === undefined,
+      selected: path.branch === undefined && path.example === undefined,
       onSelect: () => choose(undefined),
     }] : []),
     ...flow.examples.map((example) => ({
@@ -184,7 +202,7 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
     ...standaloneBranches.map((branch) => ({
       key: "branch:" + branch.label,
       label: formatBranchLabel(branch.label),
-      selected: position.path?.kind === "branch" && path?.branch === branch.label,
+      selected: path?.branch === branch.label && path.example === undefined,
       onSelect: () => choose({ kind: "branch", key: branch.label }),
     })),
   ];
@@ -196,7 +214,10 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
       </div>
       {viewKey === undefined ? null : <a className="walk-pane-link" href="#walk-diagram">View diagram ↓</a>}
       {flow.examples.length > 0 || standaloneBranches.length > 0 ? (
-        <PillSwitch label="Cases and branches" options={caseOptions} />
+        <div className="walk-paths">
+          <span aria-hidden="true">Path</span>
+          <PillSwitch label="Path through this flow" options={caseOptions} />
+        </div>
       ) : null}
       {path === undefined ? <p>This case or branch is unavailable in the selected proposal.</p> : null}
       {path?.example === undefined ? null : (
@@ -250,21 +271,23 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
       label="Resize flow steps and architecture panes"
       primary={storyPane}
       secondary={
-        <section className="walk-architecture" aria-label="Architecture" id="walk-diagram" tabIndex={-1}>
+        <section className="walk-architecture" aria-label={sequence ? "Sequence" : "Architecture"} id="walk-diagram" tabIndex={-1}>
           <div className="walk-diagram-body">
             <DesignDiagram scope={sequence ? name : "Architecture · Services"} snapshot={snapshot} viewKey={viewKey}
               address={designAddress} onNavigate={onNavigate} exportAgreed={exportAgreed}
               headerControls={<>
                 {architecture === undefined || !sequenceAvailable ? null : (
                   <div className="walk-view-toggle" role="group" aria-label="Diagram presentation">
-                    <Button variant="ghost" aria-pressed={!sequence} onClick={() => onPosition({ ...position, sequence: undefined })}>Diagram</Button>
-                    <Button variant="ghost" aria-pressed={sequence} onClick={() => onPosition({ ...position, sequence: true })}>Sequence</Button>
+                    <Button ref={sequence ? undefined : diagramChoice} variant="ghost" aria-pressed={!sequence}
+                      onClick={() => chooseDiagram("system")}>System diagram</Button>
+                    <Button ref={sequence ? diagramChoice : undefined} variant="ghost" aria-pressed={sequence}
+                      onClick={() => chooseDiagram("sequence")}>Sequence</Button>
                   </div>
                 )}
                 <a className="walk-pane-link" href="#walk-steps">↑ Back to steps</a>
               </>}
               arrangement={{ saved: snapshot.layout_json }}
-              presentation={sequence ? "sequence" : undefined} highlightedKeys={sequence ? undefined : highlighted} dimUnhighlighted />
+              presentation={sequence ? "sequence" : undefined} highlightedKeys={sequence ? undefined : highlighted} />
           </div>
         </section>
       }

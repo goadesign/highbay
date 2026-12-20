@@ -4578,6 +4578,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
     font: 500 12px/1.3 var(--font);
   }
+  .ui-diagram-head .model-scale-hint {
+    margin-inline-end: auto;
+  }
   .model-legend {
     display: flex;
     flex-wrap: wrap;
@@ -8107,16 +8110,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-block-end: 1px solid var(--border);
     background: var(--bg);
   }
-  .walk-where {
-    margin: 0;
-    font: 650 13.5px/1.3 var(--font);
-    color: var(--text);
-  }
   .walk-step-pills {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 3px;
+    min-inline-size: 0;
   }
   .walk-step-pills .workspace-link {
     display: inline-grid;
@@ -8145,6 +8144,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .walk-bar-end {
     margin-inline-start: auto;
   }
+  .walk-bar-end .model-launch {
+    margin-block-start: 0;
+  }
   .walk-status {
     margin: var(--s4) var(--s6);
     color: var(--muted);
@@ -8169,6 +8171,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .walk-story-head {
     display: grid;
     gap: 6px;
+  }
+  .walk-paths {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    min-inline-size: 0;
+    color: var(--muted);
+    font: 550 13.5px/1.25 var(--font);
   }
   .walk-story h1 {
     margin: 0;
@@ -8367,7 +8378,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       padding: 6px var(--s4);
       gap: 6px 10px;
     }
-    .walk-step-pills,
     .walk-nav-item small {
       display: none;
     }
@@ -46648,7 +46658,7 @@ query.set("revision", address.proposal.revision), address.proposal.saved && quer
 let receipt = address.proposal.receipt;
 receipt?.kind === "update" ? query.set("answer-update", receipt.updateID) : receipt !== void 0 && query.set("recorded-answer", receipt.decisionKey);
 let walk = address.proposal.walk;
-walk?.kind === "scope" && query.set("walk", "scope"), walk?.kind === "flow" && (query.set("walk", "flow"), query.set("flow", walk.flowKey), walk.path !== void 0 && query.set(walk.path.kind, walk.path.key), walk.tick !== void 0 && query.set("tick", String(walk.tick)), walk.sequence && query.set("diagram", "sequence")), address.proposal.design !== void 0 && writeDesignPosition(query, address.proposal.design);
+walk?.kind === "scope" && query.set("walk", "scope"), walk?.kind === "flow" && (query.set("walk", "flow"), query.set("flow", walk.flowKey), walk.path !== void 0 && query.set(walk.path.kind, walk.path.key), walk.tick !== void 0 && query.set("tick", String(walk.tick)), walk.diagram !== void 0 && query.set("diagram", walk.diagram)), address.proposal.design !== void 0 && writeDesignPosition(query, address.proposal.design);
 }
 return "/views?" + query;
 }
@@ -46758,13 +46768,13 @@ let view = query.get("walk");
 if (view === "scope") return { kind: "scope" };
 let flowKey = query.get("flow");
 if (view !== "flow" || !flowKey) return;
-let example = query.get("example"), branch = query.get("branch"), path = example ? { kind: "example", key: example } : branch ? { kind: "branch", key: branch } : void 0, rawTick = query.get("tick"), tick = rawTick ? Number(rawTick) : Number.NaN;
+let example = query.get("example"), branch = query.get("branch"), path = example ? { kind: "example", key: example } : branch ? { kind: "branch", key: branch } : void 0, rawTick = query.get("tick"), tick = rawTick ? Number(rawTick) : Number.NaN, diagram = query.get("diagram");
 return {
 kind: "flow",
 flowKey,
 path,
 tick: Number.isSafeInteger(tick) && tick >= 0 ? tick : void 0,
-sequence: query.get("diagram") === "sequence" ? !0 : void 0
+diagram: diagram === "sequence" || diagram === "system" ? diagram : void 0
 };
 }
 function createReviewOpenState(initial, onChange) {
@@ -90987,7 +90997,7 @@ function clampScroll(value, max2) {
 return max2 <= 0 ? 0 : Math.min(max2, Math.max(0, Math.round(value)));
 }
 function computeDiagramFit(params) {
-let { box, width, height, sequence, readable, fitWhole = !1, insetRight = 0 } = params, padding = Math.min(36, width / 4, height / 4), widthScale = (width - 2 * padding) / box.width, heightScale = (height - 2 * padding) / box.height, wholeScale = Math.min(widthScale, heightScale), scale = sequence ? fitWhole ? Math.min(wholeScale, 0.75) : 0.75 : Math.min(fitWhole ? wholeScale : Math.max(wholeScale, readable ? 0.6 : 0.62), 0.78), scaledWidth = box.width * scale, scaledHeight = box.height * scale, scrollX = scaledWidth > width - 2 * padding + 1, scrollY = scaledHeight > height - 2 * padding + 1, canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width, canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height, tx = scrollX ? padding - box.x * scale : (width - insetRight) / 2 - (box.x + box.width / 2) * scale, ty = scrollY ? padding - box.y * scale : height / 2 - (box.y + box.height / 2) * scale, scrollLeft = !scrollX || sequence || width < 640 ? 0 : clampScroll((canvasWidth - width) / 2 + insetRight / 2, canvasWidth - width);
+let { box, width, height, sequence, fitWhole = !1, insetRight = 0 } = params, fitWidth = fitWhole && insetRight < width ? width - insetRight : width, padding = Math.min(36, fitWidth / 4, height / 4), widthScale = (fitWidth - 2 * padding) / box.width, heightScale = (height - 2 * padding) / box.height, wholeScale = Math.min(widthScale, heightScale), scale = sequence ? fitWhole ? Math.min(wholeScale, 0.75) : 0.75 : Math.min(fitWhole ? wholeScale : Math.max(wholeScale, 0.62), 0.78), scaledWidth = box.width * scale, scaledHeight = box.height * scale, scrollX = scaledWidth > width - 2 * padding + 1, scrollY = scaledHeight > height - 2 * padding + 1, canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width, canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height, tx = scrollX ? padding - box.x * scale : (width - insetRight) / 2 - (box.x + box.width / 2) * scale, ty = scrollY ? padding - box.y * scale : height / 2 - (box.y + box.height / 2) * scale, scrollLeft = !scrollX || sequence || width < 640 ? 0 : clampScroll((canvasWidth - width) / 2 + insetRight / 2, canvasWidth - width);
 return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop: 0 };
 }
 function computeResizedDiagramState(params) {
@@ -91003,13 +91013,13 @@ curTy,
 curScrollLeft,
 curScrollTop = 0,
 sequence,
-readable,
+fitWhole,
 userZoomed,
 hasPanned,
 insetRight = 0
 } = params;
 if (!userZoomed && !hasPanned)
-return computeDiagramFit({ box, width, height, sequence, readable, insetRight });
+return computeDiagramFit({ box, width, height, sequence, fitWhole, insetRight });
 let padding = Math.min(36, width / 4, height / 4), scale = curScale, scaledWidth = box.width * scale, scaledHeight = box.height * scale, scrollX = scaledWidth > width - 2 * padding + 1, scrollY = scaledHeight > height - 2 * padding + 1, canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width, canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height, visTx = curTx - curScrollLeft, visTy = curTy - curScrollTop, nextVisTx = width / 2 - (prevWidth / 2 - visTx), nextVisTy = height / 2 - (prevHeight / 2 - visTy), tx = scrollX ? padding - box.x * scale : width / 2 - (box.x + box.width / 2) * scale, ty = scrollY ? padding - box.y * scale : height / 2 - (box.y + box.height / 2) * scale, scrollLeft = scrollX ? clampScroll(tx - nextVisTx, canvasWidth - width) : 0, scrollTop = scrollY ? clampScroll(ty - nextVisTy, canvasHeight - height) : 0;
 return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop };
 }
@@ -91051,7 +91061,7 @@ rounded: "M4 2H12Q14 2 14 4V8Q14 10 12 10H4Q2 10 2 8V4Q2 2 4 2Z",
 person: "M6 3A2 2 0 1 0 10 3A2 2 0 1 0 6 3M3 11Q3 7 8 7T13 11Z",
 cylinder: "M3 3Q8 0 13 3V9Q8 12 3 9Z M3 3Q8 6 13 3",
 pipe: "M3 2H12Q16 6 12 10H3Q0 6 3 2Z M12 2Q9 6 12 10"
-}, READABLE_TEXT_FLOOR = 6;
+}, READABLE_TEXT_FLOOR = 6, READABLE_NAME_SIZE = 11.5;
 function DesignDiagram(props) {
 return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
 FittedDiagram,
@@ -91076,9 +91086,7 @@ exportAgreed,
 overlayOpen = !1,
 ...props
 }) {
-let figure = (0, import_react16.useRef)(null), host = (0, import_react16.useRef)(null), scroller = (0, import_react16.useRef)(null), viewer = (0, import_react16.useRef)(null), cardSlot = (0, import_react16.useRef)(null), backdrop = (0, import_react16.useRef)(null), maximizeButton = (0, import_react16.useRef)(null), panned = (0, import_react16.useRef)(!1), userZoomed = (0, import_react16.useRef)(!1), [mode, setMode] = (0, import_react16.useState)(
-arrangement?.editing ? "details" : embedded ? "compact" : "fit"
-), [maximized, setMaximized] = (0, import_react16.useState)(!1), maximizePresence = usePresence2(maximized, backdrop), [ready, setReady] = (0, import_react16.useState)(!1), [smallNames, setSmallNames] = (0, import_react16.useState)(!1), [mobileSheetOpen, setMobileSheetOpen] = (0, import_react16.useState)(!1), [exporting, setExporting] = (0, import_react16.useState)(!1), [resetting, setResetting] = (0, import_react16.useState)(!1), [exportError, setExportError] = (0, import_react16.useState)(null), [previewKey, setPreviewKey] = (0, import_react16.useState)(), [paneInsetRight, setPaneInsetRight] = (0, import_react16.useState)(0), viewportInsetRight = overlayOpen ? paneInsetRight : 0;
+let figure = (0, import_react16.useRef)(null), host = (0, import_react16.useRef)(null), scroller = (0, import_react16.useRef)(null), viewer = (0, import_react16.useRef)(null), cardSlot = (0, import_react16.useRef)(null), backdrop = (0, import_react16.useRef)(null), maximizeButton = (0, import_react16.useRef)(null), panned = (0, import_react16.useRef)(!1), userZoomed = (0, import_react16.useRef)(!1), [fullDetails, setFullDetails] = (0, import_react16.useState)(!0), [maximized, setMaximized] = (0, import_react16.useState)(!1), maximizePresence = usePresence2(maximized, backdrop), [ready, setReady] = (0, import_react16.useState)(!1), [smallNames, setSmallNames] = (0, import_react16.useState)(!1), [mobileSheetOpen, setMobileSheetOpen] = (0, import_react16.useState)(!1), [exporting, setExporting] = (0, import_react16.useState)(!1), [resetting, setResetting] = (0, import_react16.useState)(!1), [exportError, setExportError] = (0, import_react16.useState)(null), [previewKey, setPreviewKey] = (0, import_react16.useState)(), [paneInsetRight, setPaneInsetRight] = (0, import_react16.useState)(0), viewportInsetRight = overlayOpen ? paneInsetRight : 0;
 useClientLayoutEffect(() => {
 if (!overlayOpen) {
 setPaneInsetRight(0);
@@ -91094,7 +91102,7 @@ setPaneInsetRight(Math.min(Math.max(stageRect.right - paneRect.left, 0), stageRe
 };
 return measure(), window.addEventListener("resize", measure), () => window.removeEventListener("resize", measure);
 }, [overlayOpen]);
-let selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, record2 = selectedKey === void 0 ? void 0 : selectionRecord(snapshot.model_json, selectedKey, props.proposed), service = selectedKey === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === selectedKey) ?? snapshot.service_contracts.find((item) => item.service_key === selectedKey), stream = selectedKey === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === selectedKey), pool = selectedKey === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === selectedKey), sequence = props.presentation === "sequence", compact = mode === "compact", effectiveEmbedded = embedded && !maximized, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, legend = (0, import_react16.useMemo)(
+let selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, record2 = selectedKey === void 0 ? void 0 : selectionRecord(snapshot.model_json, selectedKey, props.proposed), service = selectedKey === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === selectedKey) ?? snapshot.service_contracts.find((item) => item.service_key === selectedKey), stream = selectedKey === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === selectedKey), pool = selectedKey === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === selectedKey), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, compact = !arrangement?.editing && (effectiveEmbedded || !fullDetails), fitWhole = !effectiveEmbedded, readableNameSize = effectiveEmbedded ? READABLE_TEXT_FLOOR : READABLE_NAME_SIZE, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, legend = (0, import_react16.useMemo)(
 () => sequence ? void 0 : diagramLegendData(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
 [sequence, snapshot.model_json, props.viewKey, props.diffMarks, props.proposed]
 ), hasSelection = selectedKey !== void 0 && (record2 !== void 0 || service !== void 0 || stream !== void 0 || pool !== void 0), selectedDiffMark = selectedKey === void 0 ? void 0 : props.diffMarks?.[selectedKey], selectionPresence = usePresence2(hasSelection, cardSlot), cardDetails = hasSelection ? { itemKey: selectedKey, record: record2, service, stream, pool, diffMark: selectedDiffMark } : void 0, lastCardDetails = (0, import_react16.useRef)(cardDetails);
@@ -91116,7 +91124,7 @@ let first = focusables[0], last = focusables[focusables.length - 1], active = do
 event.shiftKey ? (active === first || !root.contains(active)) && (event.preventDefault(), last.focus({ preventScroll: !0 })) : (active === last || !root.contains(active)) && (event.preventDefault(), first.focus({ preventScroll: !0 }));
 return;
 }
-event.defaultPrevented || event.key !== "Escape" || hasSelection || (event.preventDefault(), setMaximized(!1), embedded && !sequence && (setReady(!1), setMode("compact")), window.requestAnimationFrame(() => maximizeButton.current?.focus({ preventScroll: !0 })));
+event.defaultPrevented || event.key !== "Escape" || hasSelection || (event.preventDefault(), setMaximized(!1), embedded && !sequence && setReady(!1), window.requestAnimationFrame(() => maximizeButton.current?.focus({ preventScroll: !0 })));
 };
 return document.addEventListener("keydown", onKeyDown), () => {
 window.cancelAnimationFrame(focusFrame), document.removeEventListener("keydown", onKeyDown);
@@ -91124,12 +91132,12 @@ window.cancelAnimationFrame(focusFrame), document.removeEventListener("keydown",
 }, [maximized, hasSelection, embedded, sequence]), useClientLayoutEffect(() => {
 if (!ready) return;
 let stage = host.current, diagram = viewer.current;
-stage === null || diagram === null || (panned.current = !1, userZoomed.current = !1, fitDiagramCentered(stage, scroller.current, diagram, { sequence, readable: mode === "details", insetRight: viewportInsetRight }), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
-}, [maximized, ready, sequence, mode, effectiveEmbedded]), useClientLayoutEffect(() => {
+stage === null || diagram === null || (panned.current = !1, userZoomed.current = !1, fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole, insetRight: viewportInsetRight }), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
+}, [maximized, ready, sequence, compact, effectiveEmbedded]), useClientLayoutEffect(() => {
 if (!ready || panned.current || userZoomed.current) return;
 let stage = host.current, diagram = viewer.current;
-stage === null || diagram === null || (fitDiagramCentered(stage, scroller.current, diagram, { sequence, readable: mode === "details", insetRight: viewportInsetRight }), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
-}, [viewportInsetRight, ready, sequence, mode, effectiveEmbedded]), (0, import_react16.useEffect)(() => {
+stage === null || diagram === null || (fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole, insetRight: viewportInsetRight }), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
+}, [viewportInsetRight, ready, sequence, compact, effectiveEmbedded]), (0, import_react16.useEffect)(() => {
 let stage = host.current;
 if (stage === null) return;
 let dragOrigin = null, onPointerDown = (event) => {
@@ -91139,10 +91147,10 @@ dragOrigin !== null && Math.hypot(event.clientX - dragOrigin.x, event.clientY - 
 }, clearDrag = () => {
 dragOrigin = null;
 }, applyZoom = (factor, cursor) => {
-zoomDiagramCentered(stage, scroller.current, factor, panned.current, sequence, cursor, viewportInsetRight) && (userZoomed.current = !0, (compact || sequence) && setSmallNames(diagramNamesBelow(stage, READABLE_TEXT_FLOOR)), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
+zoomDiagramCentered(stage, scroller.current, factor, panned.current, sequence, cursor, viewportInsetRight) && (userZoomed.current = !0, setSmallNames(diagramNamesBelow(stage, readableNameSize)), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
 }, applyWhole = () => {
 let diagram = viewer.current;
-diagram !== null && (panned.current = !1, userZoomed.current = !1, fitDiagramCentered(stage, scroller.current, diagram, { sequence, readable: !1, fitWhole: !0, insetRight: viewportInsetRight }), (compact || sequence) && setSmallNames(diagramNamesBelow(stage, READABLE_TEXT_FLOOR)), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
+diagram !== null && (panned.current = !1, userZoomed.current = !1, fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: !0, insetRight: viewportInsetRight }), setSmallNames(diagramNamesBelow(stage, readableNameSize)), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
 }, onClickCapture = (event) => {
 if (!(event.target instanceof Element)) return;
 let button = event.target.closest(".mdl-zoom-in, .mdl-zoom-out, .mdl-zoom-whole");
@@ -91158,7 +91166,7 @@ applyZoom(factor, event.deltaY < 0 ? { x: event.clientX - rect.left, y: event.cl
 return stage.addEventListener("pointerdown", onPointerDown, !0), window.addEventListener("pointermove", onPointerMove, !0), window.addEventListener("pointerup", clearDrag, !0), window.addEventListener("pointercancel", clearDrag, !0), stage.addEventListener("click", onClickCapture, !0), stage.addEventListener("keydown", onKeyDownCapture, !0), stage.addEventListener("wheel", onWheelCapture, { capture: !0, passive: !1 }), () => {
 stage.removeEventListener("pointerdown", onPointerDown, !0), window.removeEventListener("pointermove", onPointerMove, !0), window.removeEventListener("pointerup", clearDrag, !0), window.removeEventListener("pointercancel", clearDrag, !0), stage.removeEventListener("click", onClickCapture, !0), stage.removeEventListener("keydown", onKeyDownCapture, !0), stage.removeEventListener("wheel", onWheelCapture, !0);
 };
-}, [sequence, compact, effectiveEmbedded, viewportInsetRight]), (0, import_react16.useEffect)(() => {
+}, [sequence, readableNameSize, effectiveEmbedded, viewportInsetRight]), (0, import_react16.useEffect)(() => {
 let stage = host.current;
 if (stage === null) return;
 panned.current = !1, userZoomed.current = !1;
@@ -91174,37 +91182,15 @@ let box = drawing.getBBox();
 box.height > 0 && box.width > 0 && (stage.style.setProperty("--diagram-aspect", String(box.width / box.height)), sequence && stage.style.setProperty("--sequence-content-height", "".concat(Math.ceil(box.height * 0.75), "px")));
 } catch {
 }
-if (sequence)
-window.requestAnimationFrame(() => {
-viewer.current !== null && host.current !== null && (fitDiagramCentered(host.current, scroller.current, viewer.current, { sequence: !0, readable: !1, insetRight: viewportInsetRight }), setSmallNames(diagramNamesBelow(host.current, READABLE_TEXT_FLOOR)));
-});
-else {
-if (mode === "fit") {
-let canvas = readDiagramCanvas(stage);
-if (canvas !== void 0) {
-let pad = Math.min(36, canvas.width / 4, canvas.height / 4);
-if (Math.min(
-(canvas.width - 2 * pad) / canvas.box.width,
-(canvas.height - 2 * pad) / canvas.box.height
-) < 0.62) {
-setMode("compact");
-return;
+sequence ? window.requestAnimationFrame(() => {
+viewer.current !== null && host.current !== null && (fitDiagramCentered(host.current, scroller.current, viewer.current, { sequence: !0, fitWhole, insetRight: viewportInsetRight }), setSmallNames(diagramNamesBelow(host.current, readableNameSize)));
+}) : fitDiagramCentered(stage, scroller.current, diagram, { sequence: !1, fitWhole, insetRight: viewportInsetRight }), setReady(!0);
 }
-}
-}
-fitDiagramCentered(stage, scroller.current, diagram, { sequence: !1, readable: mode === "details", insetRight: viewportInsetRight });
-}
-if (mode === "fit" && !sequence && diagramNamesBelow(stage, 11.5)) {
-setMode("compact");
-return;
-}
-setReady(!0);
-}
-(compact || sequence) && setSmallNames(diagramNamesBelow(stage, READABLE_TEXT_FLOOR)), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
+setSmallNames(diagramNamesBelow(stage, readableNameSize)), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
 }
 }, observer = new MutationObserver(measure);
 return observer.observe(stage, { subtree: !0, childList: !0, attributes: !0, attributeFilter: ["transform", "class"] }), measure(), () => observer.disconnect();
-}, [mode, sequence, snapshot.model_json, effectiveEmbedded, compact]), (0, import_react16.useEffect)(() => {
+}, [fitWhole, sequence, snapshot.model_json, effectiveEmbedded, compact, readableNameSize]), (0, import_react16.useEffect)(() => {
 if (!ready) return;
 let stage = host.current;
 if (stage === null) return;
@@ -91216,11 +91202,11 @@ lastWidth = width, lastHeight = height, refitDiagramOnResize(stage, scroller.cur
 prevWidth,
 prevHeight,
 sequence,
-readable: mode === "details",
+fitWhole,
 userZoomed: userZoomed.current,
 hasPanned: panned.current,
 insetRight: viewportInsetRight
-}), (compact || sequence) && setSmallNames(diagramNamesBelow(stage, READABLE_TEXT_FLOOR)), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
+}), setSmallNames(diagramNamesBelow(stage, readableNameSize)), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
 }, scheduleResize = () => {
 frame !== 0 && window.cancelAnimationFrame(frame), frame = window.requestAnimationFrame(() => {
 frame = 0, handleResize();
@@ -91229,7 +91215,7 @@ frame = 0, handleResize();
 return typeof ResizeObserver < "u" && (resizeObserver = new ResizeObserver(scheduleResize), resizeObserver.observe(stage)), window.addEventListener("resize", scheduleResize), () => {
 frame !== 0 && window.cancelAnimationFrame(frame), resizeObserver?.disconnect(), window.removeEventListener("resize", scheduleResize);
 };
-}, [ready, maximized, sequence, mode, compact, effectiveEmbedded, viewportInsetRight]), (0, import_react16.useEffect)(() => {
+}, [ready, maximized, sequence, fitWhole, compact, effectiveEmbedded, viewportInsetRight, readableNameSize]), (0, import_react16.useEffect)(() => {
 if (effectiveEmbedded || !hasSelection) return;
 let stage = host.current, slot = cardSlot.current;
 if (stage === null || slot === null) return;
@@ -91288,7 +91274,7 @@ setExporting(!1);
 }
 let toggleMaximize = () => {
 let next = !maximized;
-setMaximized(next), embedded && !sequence && (setReady(!1), setMode(next ? "fit" : "compact")), next || window.requestAnimationFrame(() => maximizeButton.current?.focus({ preventScroll: !0 }));
+setMaximized(next), embedded && !sequence && setReady(!1), next || window.requestAnimationFrame(() => maximizeButton.current?.focus({ preventScroll: !0 }));
 }, displayedCard = cardDetails ?? lastCardDetails.current, selectionCard = selectionPresence.mounted && displayedCard !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
 DiagramSelectionCard,
 {
@@ -91308,7 +91294,7 @@ onClear: () => {
 setMobileSheetOpen(!1), select(void 0);
 }
 }
-) : null;
+) : null, scaleHint = smallNames && !hasSelection ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { className: "model-scale-hint", children: "Zoom in to read the labels" }) : null;
 return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
 maximizePresence.mounted ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
 "div",
@@ -91334,11 +91320,12 @@ role: maximized ? "dialog" : void 0,
 children: [
 effectiveEmbedded ? null : /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "ui-diagram-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("figcaption", { children: scope }),
+scaleHint,
 /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "workspace-actions", children: [
 headerControls,
 useArrangement && arrangement.editing ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Button, { variant: "ghost", disabled: !ready || resetting, onClick: () => void resetArrangement(), children: resetting ? "Resetting\u2026" : "Reset layout" }) : null,
 sequence || arrangement?.editing ? null : /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Button, { variant: "ghost", "aria-pressed": !compact, onClick: () => {
-setReady(!1), setMode(compact ? "details" : "compact");
+setReady(!1), setFullDetails(compact);
 }, children: "Full details" }),
 /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Button, { variant: "ghost", disabled: !ready || exporting, onClick: () => void download(), children: exporting ? "Preparing SVG\u2026" : "Download SVG" }),
 /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(
@@ -91374,13 +91361,13 @@ Te,
 {
 ...props,
 modelJson: snapshot.model_json,
-key: mode,
+key: compact ? "names" : "details",
 ref: viewer,
 icons: !1,
 nameOnly: compact,
 selectedKey: selectedKey ?? null,
 onSelect: (key) => select(key ?? void 0),
-minimumTextSize: compact || sequence ? READABLE_TEXT_FLOOR : void 0,
+minimumTextSize: effectiveEmbedded ? READABLE_TEXT_FLOOR : void 0,
 minimumMarkedStrokeWidth: 1.5,
 layoutJson: useArrangement ? arrangement.saved : void 0,
 onSaveLayout: captureArrangement === void 0 ? void 0 : (view, layout) => {
@@ -91405,7 +91392,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Icon, { name: "maximize"
 effectiveEmbedded ? null : selectionCard
 ] }),
 legend !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(DiagramLegend, { legend, embedded: effectiveEmbedded }) : null,
-(compact || sequence) && smallNames && !hasSelection ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { className: "model-scale-hint", children: "Zoom or select to read names" }) : null,
+effectiveEmbedded ? scaleHint : null,
 exportError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { role: "alert", children: exportError }),
 effectiveEmbedded ? selectionCard : null
 ]
@@ -91477,7 +91464,6 @@ box: canvas.box,
 width: canvas.width,
 height: canvas.height,
 sequence: options.sequence,
-readable: options.readable,
 fitWhole: options.fitWhole,
 insetRight: options.insetRight
 });
@@ -91498,7 +91484,7 @@ curTy,
 curScrollLeft: scroller?.scrollLeft ?? 0,
 curScrollTop: scroller?.scrollTop ?? 0,
 sequence: options.sequence,
-readable: options.readable,
+fitWhole: options.fitWhole,
 userZoomed: options.userZoomed,
 hasPanned: options.hasPanned,
 insetRight: options.insetRight
@@ -91643,7 +91629,7 @@ if (viewKey === void 0) return;
 let branch = flow?.branches.find((item) => item.diagram_view_key === name), walk = flow === void 0 ? void 0 : flowAddress?.({
 kind: "flow",
 flowKey: flow.key,
-sequence: !0,
+diagram: "sequence",
 path: branch === void 0 ? void 0 : { kind: "branch", key: branch.label }
 });
 return viewKey === snapshot.system_context_views[0]?.view_key && onSystemContextDiagram?.(), /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { className: "doc-diagram", children: [
@@ -92252,11 +92238,24 @@ notices
 var import_react21 = __toESM(require_react());
 
 function startFlow(flow) {
-let example = flow.examples[0];
-return { kind: "flow", flowKey: flow.key, path: example === void 0 ? void 0 : { kind: "example", key: example.key } };
+return { kind: "flow", flowKey: flow.key };
 }
 function designPath(flow, ticks, selection) {
-let flowTicks = ticks.filter((tick) => tick.flow_key === flow.key), main = flowTicks.filter((tick) => tick.branch_label === void 0 && tick.example_key === void 0), path = selection ?? (main.length === 0 ? startFlow(flow).path : void 0), example = path?.kind === "example" ? flow.examples.find((item) => item.key === path.key) : void 0, branch = path?.kind === "branch" ? flow.branches.find((item) => item.label === path.key) : void 0;
+let flowTicks = ticks.filter((tick) => tick.flow_key === flow.key), main = flowTicks.filter((tick) => tick.branch_label === void 0 && tick.example_key === void 0), path = selection;
+if (path === void 0 && main.length === 0) {
+let example2 = flow.examples.find((item) => flowTicks.some(
+(tick) => tick.branch_label === item.branch_label && tick.example_key === item.key
+));
+if (example2 !== void 0)
+path = { kind: "example", key: example2.key };
+else {
+let branch2 = flow.branches.find((item) => flowTicks.some(
+(tick) => tick.branch_label === item.label && tick.example_key === void 0
+));
+branch2 !== void 0 && (path = { kind: "branch", key: branch2.label });
+}
+}
+let example = path?.kind === "example" ? flow.examples.find((item) => item.key === path.key) : void 0, branch = path?.kind === "branch" ? flow.branches.find((item) => item.label === path.key) : void 0;
 if (path !== void 0 && example === void 0 && branch === void 0) return;
 let selectedBranch = example?.branch_label ?? branch?.label;
 return {
@@ -125671,8 +125670,7 @@ onClosePreview(), onNavigate(address);
 },
 proposed: preview.proposed,
 diffMarks: preview.diffMarks,
-highlightedKeys: preview.highlightedKeys.size > 0 ? preview.highlightedKeys : void 0,
-dimUnhighlighted: preview.highlightedKeys.size > 0
+highlightedKeys: preview.highlightedKeys.size > 0 ? preview.highlightedKeys : void 0
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)(
@@ -126070,8 +126068,7 @@ viewKey: previewViewKey,
 address: designAddress,
 onNavigate,
 diffMarks: diagramChanges(snapshot),
-highlightedKeys: activeFlow === void 0 || path === void 0 ? void 0 : highlightedPath(activeFlow, path.ticks),
-dimUnhighlighted: !0
+highlightedKeys: activeFlow === void 0 || path === void 0 ? void 0 : highlightedPath(activeFlow, path.ticks)
 }
 )
 ] }),
@@ -131318,7 +131315,6 @@ onChange: editing && !editor?.saving ? editor?.onChange : void 0
 },
 diffMarks: diagramChanges(snapshot),
 highlightedKeys: effectiveHighlighted,
-dimUnhighlighted: effectiveHighlighted !== void 0,
 selection: {
 key,
 onChange: (selection) => {
@@ -132789,19 +132785,13 @@ return qualifier === void 0 ? item.title : "".concat(item.title, " \xB7 ").conca
 return /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(WorkspaceStage, { layout: "walk", view: "walk", children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("nav", { className: "walk-bar", "aria-label": "Walk the design", children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "quiet", address: proposal, onNavigate, children: earlier ? "Earlier version \xB7 Go to latest" : "\u2039 Design" }),
-flowIndex >= 0 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("p", { className: "walk-where", children: [
-"Flow ",
-flowIndex + 1,
-" of ",
-flows.length
-] }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-step-pills", children: [
+flows.length > 1 || hasScope ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-step-pills", role: "group", "aria-label": "Flows", children: [
 flows.length > 1 ? flows.map((item, ordinal) => /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 WorkspaceLink,
 {
 address: walkAddress(startFlow(item)),
-label: flowName(item),
-current: ordinal === flowIndex,
+label: "Flow ".concat(ordinal + 1, " \xB7 ").concat(flowName(item)),
+current: ordinal === flowIndex ? "step" : void 0,
 onNavigate,
 children: ordinal + 1
 },
@@ -132811,12 +132801,12 @@ hasScope ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 WorkspaceLink,
 {
 address: walkAddress(scope),
-current: position.kind === "scope",
+current: position.kind === "scope" ? "step" : void 0,
 onNavigate,
 children: "Scope & doc"
 }
 ) : null
-] }),
+] }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-bar-end", children: [
 index2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 WorkspaceLink,
@@ -132923,11 +132913,19 @@ nextFlow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("sma
 ] });
 }
 function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, exportAgreed, agreementDescribesFlow, designAddress, onNavigate, onPosition, onCorrect }) {
-let path = designPath(flow, snapshot.trace_ticks, position.path), architecture = snapshot.services_views[0], sequenceAvailable = path?.viewKey !== void 0, sequence = sequenceAvailable && (position.sequence === !0 || architecture === void 0), viewKey = sequence ? path?.viewKey : architecture?.view_key, choose = (selection) => onPosition({ ...position, path: selection, tick: void 0 }), activeTick = path?.ticks.find((tick) => tick.tick_index === position.tick), highlighted = path === void 0 ? void 0 : highlightedPath(flow, activeTick === void 0 ? path.ticks : [activeTick]), standaloneBranches = flow.branches.filter((branch) => !flow.examples.some((example) => example.branch_label === branch.label)), formattedBranch = path?.branch === void 0 ? void 0 : formatBranchLabel(path.branch), subject = [name, path?.example?.title ?? formattedBranch].filter(Boolean).join(" \xB7 "), caseOptions = [
-...path?.hasMainTrace || flow.examples.length === 0 ? [{
+let path = designPath(flow, snapshot.trace_ticks, position.path), architecture = snapshot.services_views[0], sequenceAvailable = path?.viewKey !== void 0, sequence = sequenceAvailable && (position.diagram !== "system" || architecture === void 0), viewKey = sequence ? path?.viewKey : architecture?.view_key, diagramChoice = (0, import_react69.useRef)(null), restoreDiagramFocus = (0, import_react69.useRef)(!1);
+(0, import_react69.useEffect)(() => {
+restoreDiagramFocus.current && (restoreDiagramFocus.current = !1, diagramChoice.current?.focus({ preventScroll: !0 }));
+}, [sequence]);
+let chooseDiagram = (diagram) => {
+sequence !== (diagram === "sequence") && (restoreDiagramFocus.current = !0, onPosition({ ...position, diagram }));
+}, choose = (selection) => onPosition({ ...position, path: selection, tick: void 0 }), activeTick = path?.ticks.find((tick) => tick.tick_index === position.tick), highlighted = path === void 0 ? void 0 : highlightedPath(flow, activeTick === void 0 ? path.ticks : [activeTick]), standaloneBranches = flow.branches.filter(
+(branch) => path?.branch === branch.label && path.example === void 0 || !flow.examples.some((example) => example.branch_label === branch.label)
+), formattedBranch = path?.branch === void 0 ? void 0 : formatBranchLabel(path.branch), subject = [name, path?.example?.title ?? formattedBranch].filter(Boolean).join(" \xB7 "), caseOptions = [
+...path?.hasMainTrace ? [{
 key: "__main__",
 label: "Main path",
-selected: position.path === void 0 && path?.example === void 0,
+selected: path.branch === void 0 && path.example === void 0,
 onSelect: () => choose(void 0)
 }] : [],
 ...flow.examples.map((example) => ({
@@ -132939,7 +132937,7 @@ onSelect: () => choose({ kind: "example", key: example.key })
 ...standaloneBranches.map((branch) => ({
 key: "branch:" + branch.label,
 label: formatBranchLabel(branch.label),
-selected: position.path?.kind === "branch" && path?.branch === branch.label,
+selected: path?.branch === branch.label && path.example === void 0,
 onSelect: () => choose({ kind: "branch", key: branch.label })
 }))
 ], storyPane = /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("section", { className: "walk-story", id: "walk-steps", tabIndex: -1, children: [
@@ -132948,7 +132946,10 @@ onSelect: () => choose({ kind: "branch", key: branch.label })
 flow.description === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: flow.description })
 ] }),
 viewKey === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("a", { className: "walk-pane-link", href: "#walk-diagram", children: "View diagram \u2193" }),
-flow.examples.length > 0 || standaloneBranches.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(PillSwitch, { label: "Cases and branches", options: caseOptions }) : null,
+flow.examples.length > 0 || standaloneBranches.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-paths", children: [
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("span", { "aria-hidden": "true", children: "Path" }),
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)(PillSwitch, { label: "Path through this flow", options: caseOptions })
+] }) : null,
 path === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "This case or branch is unavailable in the selected proposal." }) : null,
 path?.example === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-case", children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("p", { children: [
@@ -133002,7 +133003,7 @@ SplitPane,
 storageKey: "highbay:walk-split",
 label: "Resize flow steps and architecture panes",
 primary: storyPane,
-secondary: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("section", { className: "walk-architecture", "aria-label": "Architecture", id: "walk-diagram", tabIndex: -1, children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { className: "walk-diagram-body", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+secondary: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("section", { className: "walk-architecture", "aria-label": sequence ? "Sequence" : "Architecture", id: "walk-diagram", tabIndex: -1, children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { className: "walk-diagram-body", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 DesignDiagram,
 {
 scope: sequence ? name : "Architecture \xB7 Services",
@@ -133013,15 +133014,32 @@ onNavigate,
 exportAgreed,
 headerControls: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(import_jsx_runtime100.Fragment, { children: [
 architecture === void 0 || !sequenceAvailable ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-view-toggle", role: "group", "aria-label": "Diagram presentation", children: [
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)(Button, { variant: "ghost", "aria-pressed": !sequence, onClick: () => onPosition({ ...position, sequence: void 0 }), children: "Diagram" }),
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)(Button, { variant: "ghost", "aria-pressed": sequence, onClick: () => onPosition({ ...position, sequence: !0 }), children: "Sequence" })
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+Button,
+{
+ref: sequence ? void 0 : diagramChoice,
+variant: "ghost",
+"aria-pressed": !sequence,
+onClick: () => chooseDiagram("system"),
+children: "System diagram"
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+Button,
+{
+ref: sequence ? diagramChoice : void 0,
+variant: "ghost",
+"aria-pressed": sequence,
+onClick: () => chooseDiagram("sequence"),
+children: "Sequence"
+}
+)
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("a", { className: "walk-pane-link", href: "#walk-steps", children: "\u2191 Back to steps" })
 ] }),
 arrangement: { saved: snapshot.layout_json },
 presentation: sequence ? "sequence" : void 0,
-highlightedKeys: sequence ? void 0 : highlighted,
-dimUnhighlighted: !0
+highlightedKeys: sequence ? void 0 : highlighted
 }
 ) }) })
 }

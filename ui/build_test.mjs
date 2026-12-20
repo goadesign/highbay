@@ -5779,11 +5779,17 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   // width without changing scale: the diagram pans left, never shrinks.
   // computeDiagramFit and computeCenteredZoomLayout come from the entry bundle above.
   const fitBox = { x: 0, y: 0, width: 400, height: 200 };
-  const plainFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false, readable: false });
-  const insetFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false, readable: false, insetRight: 432 });
+  const plainFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false });
+  const insetFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false, insetRight: 432 });
   assert.equal(insetFit.scrollX, false);
   assert.equal(insetFit.scale, plainFit.scale);
   assert.equal(insetFit.tx, plainFit.tx - 216);
+  const wideBox = { x: 0, y: 0, width: 2400, height: 400 };
+  const fitBesideReview = computeDiagramFit({
+    box: wideBox, width: 1600, height: 800, sequence: false, fitWhole: true, insetRight: 432,
+  });
+  assert.ok(fitBesideReview.tx > 0 && fitBesideReview.tx + wideBox.width * fitBesideReview.scale <= 1600 - 432,
+    "the whole drawing fits in the space beside the review pane");
   const zoomParams = {
     box: fitBox, width: 1600, height: 800, curScale: 1, curTx: 600, curTy: 300,
     curScrollLeft: 0, curScrollTop: 0, factor: 1.5, hasPanned: false, sequence: false,
@@ -10224,15 +10230,59 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   };
   const walkHtml = renderToStaticMarkup(React.createElement(WalkView, walkProps));
   assert.equal(walkHtml.includes("ui-split"), false, "WalkView does not mount an empty SplitPane when no diagram exists");
+  const diagramFlow = { ...simpleFlow, diagram_view_key: "checkout-sequence" };
+  const diagramSnapshot = {
+    ...walkProps.snapshot, flows: [diagramFlow], model_json: "{}", layout_json: "{}",
+    service_contracts: [], services_views: [{ view_key: "checkout-services" }],
+  };
+  const renderWalkDiagram = (position, flow = diagramFlow) => renderToStaticMarkup(React.createElement(WalkView, {
+    ...walkProps, position, flows: [flow], snapshot: { ...diagramSnapshot, flows: [flow] },
+  }));
+  const defaultDiagram = renderWalkDiagram(walkProps.position);
+  assert.ok(defaultDiagram.includes('data-diagram-presentation="sequence"'), "a fresh flow opens its evaluated sequence");
+  const explicitSystem = { ...walkProps.position, diagram: "system" };
+  assert.ok(renderWalkDiagram(explicitSystem).includes("Architecture · Services"), "the reader can choose the system diagram");
+  const noSequence = renderWalkDiagram({ ...walkProps.position, diagram: "sequence" }, simpleFlow);
+  assert.ok(noSequence.includes("Architecture · Services"));
+  assert.equal(noSequence.includes('aria-label="Diagram presentation"'), false, "no switch offers an unavailable sequence");
+  const { addressFromURL, workspaceURL } = bundleModule("src/domain/journey.ts");
+  const walkAddress = { kind: "change", id: walkProps.changeID, proposal: { revision: "rev-1", walk: explicitSystem } };
+  const systemURL = workspaceURL(walkAddress);
+  assert.equal(addressFromURL(new URL(systemURL, "https://example.test").search).proposal.walk.diagram, "system");
+  const sequenceURL = systemURL.replace("diagram=system", "diagram=sequence");
+  assert.equal(addressFromURL(new URL(sequenceURL, "https://example.test").search).proposal.walk.diagram, "sequence");
+  const { designPath, startFlow } = bundleModule("src/domain/design-path.ts");
+  const mainTick = { flow_key: "checkout", tick_index: 0, steps: [] };
+  const exampleTick = { ...mainTick, branch_label: "payment_declined", example_key: "ex1" };
+  const branchTick = { ...mainTick, branch_label: "payment_declined" };
+  assert.equal(startFlow(branchFlow).path, undefined, "a generic link lets the evaluated flow choose its path");
+  assert.equal(designPath(branchFlow, [mainTick, exampleTick]).ticks[0], mainTick, "an evaluated main path opens before examples");
+  assert.equal(designPath(branchFlow, [exampleTick]).ticks[0], exampleTick, "an evaluated example opens when main is absent");
+  assert.equal(designPath({ ...branchFlow, examples: [] }, [branchTick]).ticks[0], branchTick,
+    "a flow with only an evaluated branch opens that branch");
+  assert.equal(designPath(branchFlow, [mainTick, exampleTick], { kind: "example", key: "ex1" }).ticks[0], exampleTick,
+    "a direct case link still opens that case when main is available");
+  assert.equal(designPath(branchFlow, [mainTick], { kind: "example", key: "missing" }), undefined,
+    "a direct link to an unavailable case stays unavailable");
   const duplicateWalkFlows = [{ ...simpleFlow, title: "Checkout", story: "Orders" },
     { ...simpleFlow, key: "retry", title: "Checkout", story: "Orders" }];
   const duplicateWalk = renderToStaticMarkup(React.createElement(WalkView, {
     ...walkProps, flows: duplicateWalkFlows, snapshot: { ...walkProps.snapshot, flows: duplicateWalkFlows },
   }));
   assert.match(duplicateWalk, /<h1>Checkout · Orders · checkout<\/h1>/);
-  assert.match(duplicateWalk, /aria-label="Checkout · Orders · checkout"/);
-  assert.match(duplicateWalk, /aria-label="Checkout · Orders · retry"/);
+  assert.match(duplicateWalk, /aria-label="Flow 1 · Checkout · Orders · checkout"/);
+  assert.match(duplicateWalk, /aria-label="Flow 2 · Checkout · Orders · retry"/);
   assert.match(duplicateWalk, /<small>Checkout · Orders · retry<\/small>/);
+  const manyFlows = Array.from({ length: 16 }, (_, index) => ({
+    ...simpleFlow, key: `flow-${index + 1}`, title: `Scenario ${index + 1}`,
+  }));
+  const manyWalk = renderToStaticMarkup(React.createElement(WalkView, {
+    ...walkProps, position: { kind: "flow", flowKey: "flow-16" },
+    flows: manyFlows, snapshot: { ...walkProps.snapshot, flows: manyFlows },
+  }));
+  assert.match(manyWalk, /aria-label="Flows"/);
+  assert.match(manyWalk, /aria-current="step" aria-label="Flow 16 · Scenario 16"/);
+  assert.doesNotMatch(manyWalk, /Flow 16 of 16/);
   const singleWalk = renderToStaticMarkup(React.createElement(WalkView, {
     ...walkProps, flows: duplicateWalkFlows.slice(0, 1), snapshot: { ...walkProps.snapshot, flows: duplicateWalkFlows },
   }));
@@ -13382,14 +13432,12 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     width: 760,
     height: 460,
     sequence: true,
-    readable: false,
   });
   const wideSeqPhone = layoutMod.computeDiagramFit({
     box: { x: 0, y: 0, width: 920, height: 480 },
     width: 358,
     height: 360,
     sequence: true,
-    readable: false,
   });
   assert.equal(narrowSeqDesktop.scale, 0.75, "short sequence holds fixed 0.75x readable scale");
   assert.equal(wideSeqPhone.scale, 0.75, "wide phone sequence keeps fixed 0.75x scale instead of shrinking unreadable");
@@ -13402,7 +13450,6 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     width: 358,
     height: 350,
     sequence: false,
-    readable: false,
   });
   assert.equal(c4Phone.scale, 0.62, "narrow C4 diagram floors at readable 0.62x scale (>= 12px titles)");
   assert.equal(c4Phone.scrollX, true, "wide phone C4 scrolls horizontally inside its frame");
@@ -13420,11 +13467,19 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     curTy: 40,
     curScrollLeft: 0,
     sequence: false,
-    readable: false,
     userZoomed: false,
     hasPanned: false,
   });
   assert.equal(resizedAuto.scale, 0.62, "unzoomed desktop->phone resize re-fits cleanly for phone");
+  const resizedWhole = layoutMod.computeResizedDiagramState({
+    box: { x: 0, y: 0, width: 700, height: 900 },
+    width: 358, height: 350, prevWidth: 1360, prevHeight: 530,
+    curScale: 0.5, curTx: 380, curTy: 40, curScrollLeft: 0,
+    sequence: true, fitWhole: true, userZoomed: false, hasPanned: false,
+  });
+  assert.ok(resizedWhole.scale < 0.5);
+  assert.equal(resizedWhole.scrollX, false, "an opened wide sequence stays fitted after a passive resize");
+  assert.equal(resizedWhole.scrollY, false, "an opened tall sequence stays fitted after a passive resize");
 
   const resizedZoomedPhone = layoutMod.computeResizedDiagramState({
     box: { x: 0, y: 0, width: 700, height: 520 },
@@ -13437,7 +13492,6 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     curTy: 20,
     curScrollLeft: 0,
     sequence: false,
-    readable: false,
     userZoomed: true,
     hasPanned: false,
   });
@@ -13455,7 +13509,6 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     curTy: resizedZoomedPhone.ty,
     curScrollLeft: resizedZoomedPhone.scrollLeft,
     sequence: false,
-    readable: false,
     userZoomed: true,
     hasPanned: false,
   });
@@ -13466,7 +13519,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   //     and preserves the exact diagram point under a wheel cursor.
   const zoomBox = { x: 100, y: 50, width: 700, height: 520 };
   let zoomState = layoutMod.computeDiagramFit({
-    box: zoomBox, width: 1360, height: 530, sequence: false, readable: false,
+    box: zoomBox, width: 1360, height: 530, sequence: false,
   });
   for (let i = 0; i < 6; i++) {
     const next = layoutMod.computeCenteredZoomLayout({

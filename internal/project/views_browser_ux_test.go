@@ -410,15 +410,18 @@ type (
 		RightClip   bool   `json:"right_clip"`
 	}
 
-	// uxDiagramMetric summarizes one embedded diagram SVG's rendered screen typography.
+	// uxDiagramMetric describes the drawing's frame, details and rendered labels.
 	uxDiagramMetric struct {
-		Width            int     `json:"width"`
-		Height           int     `json:"height"`
-		TextNodes        int     `json:"text_nodes"`
-		MaxFontPx        float64 `json:"max_font_px"`
-		MinPrimaryFontPx float64 `json:"min_primary_font_px"`
-		VisibleOnCanvas  bool    `json:"visible_on_canvas"`
-		BoldTextNodes    int     `json:"bold_text_nodes"`
+		Width                int     `json:"width"`
+		Height               int     `json:"height"`
+		TextNodes            int     `json:"text_nodes"`
+		MaxFontPx            float64 `json:"max_font_px"`
+		MinPrimaryFontPx     float64 `json:"min_primary_font_px"`
+		VisibleOnCanvas      bool    `json:"visible_on_canvas"`
+		WholeDrawingOnCanvas bool    `json:"whole_drawing_on_canvas"`
+		FullDetails          bool    `json:"full_details"`
+		VisibleScaleHint     bool    `json:"visible_scale_hint"`
+		BoldTextNodes        int     `json:"bold_text_nodes"`
 	}
 )
 
@@ -853,7 +856,11 @@ func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 			}
 			for _, diag := range m.Diagrams {
 				assert.True(t, diag.VisibleOnCanvas, "%s/%s (%s) diagram pushed off canvas", sc.Scenario, tab.Tab, vpName)
-				if diag.TextNodes > 0 {
+				if tab.Tab == "architecture" {
+					assert.True(t, diag.FullDetails, "architecture (%s) opens with its details visible", vpName)
+					assert.True(t, diag.WholeDrawingOnCanvas, "architecture (%s) opens with the whole drawing in frame", vpName)
+					assert.True(t, diag.VisibleScaleHint, "the dense architecture fit (%s) offers a visible zoom hint", vpName)
+				} else if diag.TextNodes > 0 {
 					assert.GreaterOrEqual(t, diag.MinPrimaryFontPx, 12.0, "%s/%s (%s) diagram primary font %.1fpx below 12px readability floor", sc.Scenario, tab.Tab, vpName, diag.MinPrimaryFontPx)
 				}
 			}
@@ -875,6 +882,9 @@ func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 				assert.NotEmpty(t, m.Diagrams, "%s/overview_multi (%s) multi-service flow must render its sequence diagram", sc.Scenario, vpName)
 			}
 		case "architecture":
+			for vpName, m := range tab.ViewportMetrics {
+				assert.NotEmpty(t, m.Diagrams, "architecture (%s) renders the fitted diagram", vpName)
+			}
 			require.NotNil(t, tab.ResizeZoomCheck, "architecture resize/zoom probe must run")
 			assert.True(t, tab.ResizeZoomCheck.VisiblePhone, "architecture diagram must remain visible after desktop->phone resize")
 			assert.True(t, tab.ResizeZoomCheck.VisibleDesktopAfter, "architecture diagram must remain visible after phone->desktop resize")

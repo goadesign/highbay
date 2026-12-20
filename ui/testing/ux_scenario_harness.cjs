@@ -712,6 +712,7 @@ async function collectMetrics(tab) {
         const stage = svg.closest(".ui-design-diagram-stage");
         const drawing = svg.querySelector("g.zoom");
         let visibleOnCanvas = true;
+        let wholeDrawingOnCanvas = false;
         if (stage && drawing) {
           const sr = stage.getBoundingClientRect();
           const dr = drawing.getBoundingClientRect();
@@ -720,7 +721,10 @@ async function collectMetrics(tab) {
           const needW = Math.min(dr.width * 0.55, sr.width * 0.45);
           const needH = Math.min(dr.height * 0.55, sr.height * 0.45);
           visibleOnCanvas = dr.width > 0 && dr.height > 0 && overlapW >= needW && overlapH >= needH;
+          wholeDrawingOnCanvas = dr.width > 0 && dr.height > 0 &&
+            overlapW >= dr.width - 2 && overlapH >= dr.height - 2;
         }
+        const hint = stage?.closest("figure")?.querySelector(".model-scale-hint")?.getBoundingClientRect();
         diagrams.push({
           width: Math.round(r.width),
           height: Math.round(r.height),
@@ -728,6 +732,9 @@ async function collectMetrics(tab) {
           max_font_px: Math.round(maxFontPx * 10) / 10,
           min_primary_font_px: minPrimaryFontPx === Infinity ? 0 : Math.round(minPrimaryFontPx * 10) / 10,
           visible_on_canvas: visibleOnCanvas,
+          whole_drawing_on_canvas: wholeDrawingOnCanvas,
+          full_details: Boolean(stage && stage.dataset.modelCompact !== "true"),
+          visible_scale_hint: Boolean(hint && hint.height > 0 && hint.top >= 0 && hint.bottom <= innerHeight),
           bold_text_nodes: boldCount,
         });
       }
@@ -3517,6 +3524,7 @@ async function requireArchitectModelStatus(tab, status) {
 // loudly if any expected tab cannot be opened.
 async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes) {
   const tabReports = [];
+  let selectedFlowURL;
   const tabsToVisit = [
     { key: "overview", pattern: /^(overview|all flows)$/i, readyExpr: "document.querySelector('.fl-body, .overview-flows, main h2') !== null" },
     { key: "design_doc", pattern: /^design doc$/i, readyExpr: "document.querySelector('.doc-nav, .doc-paper') !== null" },
@@ -3643,10 +3651,17 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       );
       await setViewportAndTheme(tab, viewports[0], themes[0]);
       await waitForPaint(tab);
-      for (let i = 0; i < 6; i++) {
-        await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-in")?.click(), true`);
-      }
-      await waitForPaint(tab);
+      const zoomForReading = async (steps) => {
+        for (let i = 0; i < steps; i++) {
+          await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-in").click(), true`);
+        }
+        await waitForPaint(tab);
+        const { diagrams } = await collectMetrics(tab);
+        if (!diagrams.some((diagram) => diagram.min_primary_font_px >= 12)) {
+          throw new Error("Manual zoom did not make the fitted diagram readable: " + JSON.stringify(diagrams));
+        }
+      };
+      await zoomForReading(8);
       const desktopZoomProbe = await evaluate(
         tab,
         `(() => {
@@ -3706,6 +3721,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       await setViewportAndTheme(tab, viewports[1], themes[0]);
       await sleep(80);
       await waitForPaint(tab);
+      await zoomForReading(10);
       const phoneScrollProbe = await evaluate(
         tab,
         `(() => {
@@ -3755,6 +3771,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
           };
         })()`
       );
+      await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-whole").click(), true`);
       await setViewportAndTheme(tab, viewports[0], themes[0]);
       await sleep(80);
       await waitForPaint(tab);
@@ -3772,6 +3789,30 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
         desktop_zoom_probe: desktopZoomProbe,
         phone_scroll_probe: phoneScrollProbe,
       };
+    }
+    if (item.key === "architecture" && selectedFlowURL !== undefined) {
+      const architectureURL = await evaluate(tab, "location.href");
+      const focused = new URL(architectureURL);
+      const flow = new URL(selectedFlowURL).searchParams.get("flow");
+      if (!flow) throw new Error("The open flow has no URL key");
+      focused.searchParams.set("diagram", "services");
+      focused.searchParams.set("flow", flow);
+      await navigate(tab, focused.href);
+      const highlighted = ".ui-design-diagram-stage g.node.mdl-highlighted";
+      if ((await until(tab, `document.querySelector(${JSON.stringify(highlighted)}) !== null`)).timed_out) {
+        throw new Error("The selected flow was not highlighted on the services diagram");
+      }
+      const neighbors = await evaluate(tab, `Array.from(
+        document.querySelectorAll(".ui-design-diagram-stage g.node:not(.mdl-highlighted)"),
+        (node) => ({ label: node.querySelector("text[data-field=name]")?.textContent, opacity: getComputedStyle(node).opacity })
+      ).filter((node) => node.label)`);
+      if (neighbors.length === 0 || neighbors.some((node) => node.opacity !== "1")) {
+        throw new Error("An open flow must keep other services readable: " + JSON.stringify(neighbors));
+      }
+      await navigate(tab, architectureURL);
+      if ((await until(tab, item.readyExpr)).timed_out) {
+        throw new Error("The architecture diagram did not restore after checking the highlighted flow");
+      }
     }
     let storyHeadings = null;
     let outlineLevels = null;
@@ -3831,6 +3872,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       if (multiReady.timed_out) {
         throw new Error(`${scenarioName}: multi-service flow in All flows did not render its sequence diagram`);
       }
+      selectedFlowURL = await evaluate(tab, "location.href");
       await waitForPaint(tab);
       const multiMeasured = await measureAndCaptureViewports(
         tab,
