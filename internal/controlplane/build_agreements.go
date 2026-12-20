@@ -262,7 +262,7 @@ func (c *ControlPlane) mergedPredecessorInDraftHistory(
 	if predSeq := predCard.revisionDraftSeq(pred.RequestRevision); recordSeq != 0 && predSeq != 0 && recordSeq <= predSeq {
 		return false, nil
 	}
-	accepted, found, err := predCard.revisionAt(pred.RequestRevision)
+	accepted, found, err := predCard.revisionMetadataAt(pred.RequestRevision)
 	if err != nil || !found {
 		return false, err
 	}

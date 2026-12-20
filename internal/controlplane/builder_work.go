@@ -394,7 +394,7 @@ func lastClosedBuilderBuild(state projectBuilds) *finishedBuild {
 // ownsClosedBuilderBuild resolves the closure's Change Card owner under the
 // existing card lock before any outcome is disclosed.
 func (c *ControlPlane) ownsClosedBuilderBuild(build *finishedBuild, owner string) (bool, error) {
-	record, found, err := c.cards.load(build.ChangeID)
+	record, found, err := c.cards.loadWorkflow(build.ChangeID)
 	return found && record.owner == owner, err
 }
 

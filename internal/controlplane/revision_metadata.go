@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 )
 
 // savedArchitecture retains the evaluated facts a preview cannot derive from
@@ -32,15 +33,23 @@ type savedArchitecture struct {
 // or a complete saved design. It checks metadata independently of today's
 // guide draft, so a later Drop cannot invalidate an earlier revision.
 func validateRevisionMetadata(
-	architecture *savedArchitecture, designCommit string, madeFrom *madeFromSnapshot,
+	architecture *savedArchitecture, architectureDigest, designCommit string,
+	madeFrom *madeFromSnapshot, evaluation *evaluationReference,
 ) error {
-	if architecture == nil && designCommit == "" && madeFrom == nil {
+	if architecture == nil && architectureDigest == "" && designCommit == "" && madeFrom == nil {
 		return nil
 	}
-	if architecture == nil || designCommit == "" || madeFrom == nil {
+	if (architecture == nil && architectureDigest == "") || designCommit == "" || madeFrom == nil {
 		return errors.New("architecture, design_commit and made_from must be present together")
 	}
-	if !cardFileDigestPattern.MatchString(architecture.DesignDigest) {
+	if architectureDigest != "" && (architecture != nil || evaluation == nil) {
+		return errors.New("a referenced architecture must come from its saved design evaluation")
+	}
+	digest := architectureDigest
+	if architecture != nil {
+		digest = architecture.DesignDigest
+	}
+	if !cardFileDigestPattern.MatchString(digest) {
 		return errors.New("architecture has an invalid design digest")
 	}
 	if !isDesignCommit(designCommit) {
@@ -49,6 +58,23 @@ func validateRevisionMetadata(
 	if err := validateMadeFromSnapshot(*madeFrom); err != nil {
 		return fmt.Errorf("saved provenance: %w", err)
 	}
+	if architecture == nil {
+		return nil
+	}
+	return validateArchitecture(architecture)
+}
+
+// architectureFromEvaluation selects the exact topology used by the preview.
+func architectureFromEvaluation(digest string, eval *designeval.SystemEvaluation) *savedArchitecture {
+	result := eval.Result
+	return &savedArchitecture{
+		DesignDigest: digest, SystemName: result.SystemName,
+		Containers: result.Containers, Edges: result.Edges, AgentPolicies: result.AgentPolicies, Tools: result.Tools,
+	}
+}
+
+// validateArchitecture checks that every saved topology item can be displayed.
+func validateArchitecture(architecture *savedArchitecture) error {
 	// A pointer slice may be empty, but an explicit null item is not an
 	// evaluated declaration and would make later consumers dereference nil.
 	for _, item := range architecture.Containers {

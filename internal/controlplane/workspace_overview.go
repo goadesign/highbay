@@ -265,6 +265,10 @@ func (c *ControlPlane) appendProposalRequests(
 ) error {
 	revision := record.latest()
 	card := revision.card
+	workflow, err := record.revisionWorkflow(revision)
+	if err != nil {
+		return err
+	}
 	// A queued choice already records the user's response. An update's open
 	// question has its own request in Needs you.
 	handled := make(map[string]bool)
@@ -304,14 +308,14 @@ func (c *ControlPlane) appendProposalRequests(
 		})
 	}
 	c.mu.RLock()
-	assessment, err := c.assessRevisionDecisions(record, revision)
+	assessment, err := c.assessWorkflowDecisions(record, revision, workflow)
 	c.mu.RUnlock()
 	if err != nil {
 		return err
 	}
 	questionBlocksAgreement := false
-	if revision.systemEval != nil {
-		for _, decision := range revision.systemEval.Decisions {
+	if workflow != nil {
+		for _, decision := range workflow.Decisions {
 			if decision == nil {
 				continue
 			}
@@ -381,22 +385,25 @@ func (c *ControlPlane) appendProposalRequests(
 	if opState == storyRefreshStateRunning || opState == storyRefreshStateFailed {
 		return nil
 	}
-	if revision.systemEval != nil {
-		refreshState, diagnostics := effectiveProposalRefreshState(revision.systemEval, revision.designCommit != "", "", nil)
+	if workflow != nil {
+		refreshState, diagnostics := effectiveWorkflowRefreshState(workflow, revision.designCommit != "", "", nil)
 		c.mu.RLock()
 		baseline, err := c.studioAgreementBaseline(ctx, record, revision, record.proposed != nil)
 		c.mu.RUnlock()
 		if err != nil {
 			return err
 		}
-		serviceChanges, err := c.agreementServiceChanges(ctx, baseline, revision)
+		serviceChanges, err := c.agreementServiceChanges(ctx, baseline, revision, workflow)
 		if err != nil {
 			return err
 		}
-		affected := affectedServiceKeys(baseline, revision.systemEval, serviceChanges)
-		diagnostics = studioPersonDiagnostics(diagnostics, affected, unfinishedFlowKeysOf(revision.systemEval))
-		readiness := computeStudioAgreementReadiness(
-			revision, assessment, baseline.evaluation, serviceChanges, refreshState, diagnostics, revision.skepticStatus, nil,
+		affected := affectedAgreementServices(
+			baseline.state, workflow.Services.Keys(), workflow.Services.NewServiceCode, serviceChanges,
+		)
+		diagnostics = studioPersonDiagnostics(diagnostics, affected, uniqueUnfinishedFlowKeys(workflow.Flows))
+		readiness := computeAgreementFromWorkflow(
+			revision, workflow, assessment, baseline.workflow, serviceChanges,
+			refreshState, diagnostics, revision.skepticStatus, nil,
 		)
 		if readiness.State == "blocked" {
 			return nil

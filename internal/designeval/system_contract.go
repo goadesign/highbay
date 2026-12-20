@@ -5,15 +5,12 @@
 package designeval
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"maps"
-	"net/url"
 	"os"
 	"path"
 	"slices"
@@ -318,55 +315,7 @@ func AffectedServices(
 // change or a newly reserved project placement requires fresh evidence, even
 // when the contract was committed before the implementation was assigned.
 func ChangedServices(before, after *SystemEvaluation, paths []string) []ServiceChange {
-	if after == nil {
-		return nil
-	}
-	afterBySvc := make(map[string]*genhighbay.StudioServiceContract, len(after.ServiceContracts))
-	for _, sc := range after.ServiceContracts {
-		afterBySvc[sc.ServiceKey] = sc
-	}
-	beforeBySvc := make(map[string]*genhighbay.StudioServiceContract)
-	if before != nil {
-		for _, sc := range before.ServiceContracts {
-			beforeBySvc[sc.ServiceKey] = sc
-		}
-	}
-
-	changes := make(map[string]ServiceChange)
-	for svc, afterContract := range afterBySvc {
-		beforeContract, existed := beforeBySvc[svc]
-		if !existed || !sameServiceSliceInputs(before, beforeContract, after, afterContract) {
-			changes[svc] = ServiceChange{ServiceKey: svc}
-		}
-	}
-	for _, svc := range after.NewServiceCode {
-		location := after.ServiceLocations[svc]
-		if location.Composition == importguard.ProjectComposition &&
-			(before == nil || before.ServiceLocations[svc] != location) {
-			changes[svc] = ServiceChange{ServiceKey: svc}
-		}
-	}
-
-	for _, p := range paths {
-		parts := strings.Split(p, "/")
-		switch {
-		case authoredServiceKey(p) != "":
-			if svc := authoredServiceKey(p); afterBySvc[svc] != nil {
-				changes[svc] = ServiceChange{ServiceKey: svc}
-			}
-		case len(parts) == 3 && parts[0] == "docs" && parts[1] == "design" && strings.HasSuffix(parts[2], ".md"):
-			svc := strings.TrimSuffix(parts[2], ".md")
-			if _, affected := changes[svc]; afterBySvc[svc] != nil && !affected {
-				changes[svc] = ServiceChange{ServiceKey: svc, CanReuseFlow: true}
-			}
-		}
-	}
-
-	result := make([]ServiceChange, 0, len(changes))
-	for _, svc := range slices.Sorted(maps.Keys(changes)) {
-		result = append(result, changes[svc])
-	}
-	return result
+	return CompareServiceInputs(ServiceInputsOf(before), ServiceInputsOf(after), paths)
 }
 
 // AuthoredServiceChanges attributes changed authored paths to the services
@@ -491,72 +440,6 @@ func hasHiddenSegment(cleanPath string) bool {
 	return false
 }
 
-// sameServiceSliceInputs reports whether beforeContract and afterContract have
-// identical C4 container fingerprints, evaluated StudioServiceContract
-// declarations (transports, methods, agents, tools, streams, pools, isolated
-// clients), structural cross-container calls, and Flow Examples touching this
-// service or its hosted Areas.
-func sameServiceSliceInputs(
-	before *SystemEvaluation, beforeContract *genhighbay.StudioServiceContract,
-	after *SystemEvaluation, afterContract *genhighbay.StudioServiceContract,
-) bool {
-	var beforeKey, afterKey string
-	if beforeContract.ContainerKey != nil {
-		beforeKey = *beforeContract.ContainerKey
-	}
-	if afterContract.ContainerKey != nil {
-		afterKey = *afterContract.ContainerKey
-	}
-	if beforeKey != afterKey {
-		return false
-	}
-	if afterKey != "" && before.Structural.Containers[beforeKey] != after.Structural.Containers[afterKey] {
-		return false
-	}
-	if !jsonValueEqual(beforeContract, afterContract) {
-		return false
-	}
-	genKey := "ServiceGenerated:" + afterContract.ServiceKey
-	beforeGen := before.Declarations[genKey]
-	afterGen := after.Declarations[genKey]
-	if beforeGen != "" && afterGen != "" && beforeGen != afterGen {
-		return false
-	}
-	if afterKey != "" && !sameContainerCalls(before.Structural.Calls, after.Structural.Calls, afterKey) {
-		return false
-	}
-	return jsonValueEqual(
-		serviceFlowExamples(before, beforeContract),
-		serviceFlowExamples(after, afterContract),
-	)
-}
-
-// sameContainerCalls reports whether every Structural.Calls entry involving
-// containerKey (as caller or callee) matches between before and after.
-func sameContainerCalls(beforeCalls, afterCalls map[string]CallSnap, containerKey string) bool {
-	token := url.QueryEscape(containerKey)
-	involves := func(call string) bool {
-		caller, remaining, _ := strings.Cut(call, callSnapSeparator)
-		target, _, _ := strings.Cut(remaining, callSnapSeparator)
-		return caller == token || target == token
-	}
-	for k, v := range beforeCalls {
-		if involves(k) {
-			if afterV, ok := afterCalls[k]; !ok || afterV != v {
-				return false
-			}
-		}
-	}
-	for k := range afterCalls {
-		if involves(k) {
-			if _, ok := beforeCalls[k]; !ok {
-				return false
-			}
-		}
-	}
-	return true
-}
-
 // serviceFlowExamples collects the ordered Flow Examples of every Flow whose
 // steps host an Area in sc.AreaKeys or call sc.ServiceKey.
 func serviceFlowExamples(
@@ -592,13 +475,6 @@ func serviceFlowExamples(
 		}
 	}
 	return out
-}
-
-// jsonValueEqual compares two serializable contract values by canonical JSON bytes.
-func jsonValueEqual(a, b any) bool {
-	ab, errA := json.Marshal(a)
-	bb, errB := json.Marshal(b)
-	return errA == nil && errB == nil && bytes.Equal(ab, bb)
 }
 
 // hasHiddenOrTestdataSegment reports whether cleanPath contains a hidden or testdata segment.

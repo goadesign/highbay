@@ -294,7 +294,7 @@ func TestDecisionAssessmentUsesLatestUnagreedAnswer(t *testing.T) {
 					},
 				},
 			}}
-			assessment := basis.assess(changeID, &designeval.SystemEvaluation{
+			assessment := basis.assessDecisions(changeID, &evaluationWorkflow{
 				Decisions: []*genhighbay.StudioDecision{decision},
 			}, []*genhighbay.DecisionAnswerState{current})
 			assert.Equal(t, test.want, assessment.standing[key].Kind())

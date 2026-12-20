@@ -431,7 +431,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 ) (*studioDesign, error) {
 	changeID := *p.ChangeID
 	c.mu.RLock()
-	record, err := c.ownedStudioCard(principal.ID, changeID)
+	record, err := c.ownedCardWorkflow(principal.ID, changeID)
 	if err != nil {
 		c.mu.RUnlock()
 		return nil, err
@@ -452,7 +452,13 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		c.mu.RUnlock()
 		return nil, err
 	}
-	assessment, err := c.assessRevisionDecisions(record, targetRev)
+	workflow, err := record.revisionWorkflow(targetRev)
+	if err != nil {
+		c.mu.RUnlock()
+		return nil, err
+	}
+	targetRev.evaluation.workflow = workflow
+	assessment, err := c.assessWorkflowDecisions(record, targetRev, workflow)
 	if err != nil {
 		c.mu.RUnlock()
 		return nil, err
@@ -462,6 +468,12 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	baseline, err := c.studioComparisonBaseline(ctx, record, targetRev, adopting)
 	c.mu.RUnlock()
 	if err != nil {
+		return nil, err
+	}
+	if err := c.cards.readRevisionDetail(&targetRev); err != nil {
+		return nil, err
+	}
+	if err := c.cards.readBoundEvaluation(&baseline.evaluation, &baseline.binding); err != nil {
 		return nil, err
 	}
 	var baselineAuthored map[string]string
@@ -497,13 +509,8 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	if isLatest && subjectKind == "proposal" {
 		opState, opDiag = c.activeProposalOpState(principal.ID, changeID, wsDir, wsDev, wsIno)
 	}
-	refreshState, _ := effectiveProposalRefreshState(
-		targetRev.systemEval,
-		targetRev.designCommit != "",
-		opState,
-		opDiag,
-	)
-	stale := opState == storyRefreshStateFailed && (targetRev.systemEval != nil || targetRev.designCommit != "")
+	refreshState, _ := effectiveWorkflowRefreshState(workflow, targetRev.designCommit != "", opState, opDiag)
+	stale := opState == storyRefreshStateFailed && (workflow != nil || targetRev.designCommit != "")
 	var extraDiags []*genhighbay.StudioDesignDiagnostic
 	if opDiag != nil {
 		extraDiags = append(extraDiags, opDiag)
@@ -550,7 +557,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	// person-visible list, scoped by this revision's stored baseline:
 	// documentation for affected services only and unfinished-Flow draft
 	// notes removed. Agreement readiness consumes the identical list below.
-	serviceChanges, err := c.agreementServiceChanges(ctx, baseline, targetRev)
+	serviceChanges, err := c.agreementServiceChanges(ctx, baseline, targetRev, workflow)
 	if err != nil {
 		return nil, err
 	}
@@ -559,10 +566,11 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		res.Diagnostics, affected, unfinishedFlowKeysOf(targetRev.systemEval),
 	)
 	if subjectKind == "proposal" && !historical {
-		res.Agreement = computeStudioAgreementReadiness(
+		res.Agreement = computeAgreementFromWorkflow(
 			targetRev,
+			workflow,
 			assessment,
-			baseline.evaluation,
+			baseline.workflow,
 			serviceChanges,
 			refreshState,
 			res.Diagnostics,
@@ -661,22 +669,6 @@ func (c *ControlPlane) storyOpStateAt(
 	return op.state, op.diagnostic
 }
 
-// ownedStudioCard reads a Change Card for both the snapshot and source index.
-// The caller holds the control plane's read lock while choosing a revision.
-func (c *ControlPlane) ownedStudioCard(owner, changeID string) (storedChangeCard, error) {
-	record, exists, err := c.cards.load(changeID)
-	if err != nil {
-		return storedChangeCard{}, err
-	}
-	if !exists {
-		return storedChangeCard{}, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", changeID))
-	}
-	if record.owner != owner {
-		return storedChangeCard{}, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", owner, changeID))
-	}
-	return record, nil
-}
-
 // studioRevisionAt resolves the exact saved revision or the latest design.
 // For an archived revision it selects that revision's diagram layouts on the
 // locally loaded card, so readers see the same design and layout.
@@ -717,26 +709,15 @@ func studioRevisionAt(record *storedChangeCard, requestRevision *string) (studio
 			targetRev.card = &card
 			subjectKind = "confirmed"
 		case hasArchive:
-			file := archived.Revision
-			card, stories, err := decodeRevision(
-				changeID, record.owner, file.Card, file.DesignCommit, file.DesignDeps,
-				file.Stories, file.SkepticStatus, file.SkepticFindings,
-			)
+			selected, _, err := record.revisionMetadataAt(want)
 			if err != nil {
 				return studioRevisionSelection{}, err
 			}
-			targetRev = storedRevision{
-				card: card, designCommit: file.DesignCommit, designDeps: file.DesignDeps, stories: stories,
-				architecture: file.Architecture, systemEval: file.SystemEval, madeFrom: file.MadeFrom,
-				baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit,
-				baselineEval: file.BaselineEval, skepticStatus: file.SkepticStatus,
-				skepticFindings: file.SkepticFindings, decisionAnswers: file.DecisionAnswers,
-				agreedLayoutJSON: string(archived.AgreedLayout),
-			}
+			targetRev = selected
 			record.diagramLayouts = archived.Layouts
 			historical = true
 			subjectKind = "proposal"
-			if card.Status == StatusConfirmed {
+			if targetRev.card.Status == StatusConfirmed {
 				subjectKind = "confirmed"
 			}
 		default:

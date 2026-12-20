@@ -192,13 +192,16 @@ func (c *ControlPlane) savedDesignEvidence(
 	switch kind {
 	case "architecture_summary", "containers", "relationships", "agent_policies", "agent_tools":
 		c.mu.RLock()
-		record, err := c.ownedStudioCard(principal.ID, revision.ChangeID)
+		record, err := c.ownedCardWorkflow(principal.ID, revision.ChangeID)
 		c.mu.RUnlock()
 		if err != nil {
 			return nil, err
 		}
 		selected, err := studioRevisionAt(&record, &revision.RequestRevision)
 		if err != nil {
+			return nil, err
+		}
+		if err := c.cards.readRevisionDetail(&selected.revision); err != nil {
 			return nil, err
 		}
 		return bindDesignEvidence(architectureEvidence(studioEvidenceArchitecture(

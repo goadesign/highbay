@@ -180,7 +180,7 @@ func (c *ControlPlane) scanEditableDesigns(ctx context.Context) {
 			c.recordEditableDesignFailure(ctx, err)
 			continue
 		}
-		record, err := decodeCardBytes(name, name, false, raw)
+		record, err := c.cards.decodeStoredCard(name, name, false, raw)
 		if err != nil {
 			c.recordEditableDesignFailure(ctx, err)
 			continue

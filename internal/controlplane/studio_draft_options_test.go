@@ -11,7 +11,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
-	"github.com/goadesign/highbay/internal/designeval"
 )
 
 // TestStudioDraftOptionUsesCurrentCommitment checks a renamed option and an
@@ -238,7 +237,7 @@ func TestAssessAppliedFinalizedDraftAnswer(t *testing.T) {
 				Key: key, FlowKey: "expired", Prompt: "What happens to expired invitations?",
 				Options: test.options,
 			}
-			assessment := (decisionBasis{}).assess("chg", &designeval.SystemEvaluation{
+			assessment := (decisionBasis{}).assessDecisions("chg", &evaluationWorkflow{
 				Decisions: []*genhighbay.StudioDecision{decision},
 			}, []*genhighbay.DecisionAnswerState{test.answer})
 			applied := assessment.appliedInDraft(decision)

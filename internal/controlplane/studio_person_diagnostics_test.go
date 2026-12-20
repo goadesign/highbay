@@ -189,10 +189,13 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 		personDiag("missing_service_doc", "intake", "missing intake"),
 	})
 	base := storedRevision{systemEval: eval}
+	workflow := agreementWorkflowOf(eval)
+	baselineWorkflow := workflowOf(personTestEval(nil))
 	_, err := validateStudioAgreementGate(
 		base,
+		workflow,
 		revisionDecisionAssessment{},
-		studioBaseline{state: baselineEvaluated, evaluation: personTestEval(nil)},
+		studioBaseline{state: baselineEvaluated, workflow: baselineWorkflow},
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},
 		"", nil, false,
 	)
@@ -209,8 +212,8 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},
 	)
 	filtered := studioPersonDiagnostics(eval.Diagnostics, affected, unfinishedFlowKeysOf(eval))
-	readiness := computeStudioAgreementReadiness(
-		base, revisionDecisionAssessment{}, personTestEval(nil),
+	readiness := computeAgreementFromWorkflow(
+		base, workflow, revisionDecisionAssessment{}, baselineWorkflow,
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},
 		storyRefreshStateSucceeded, filtered, skepticStatusDidNotRun, nil,
 	)
@@ -237,8 +240,9 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 	})
 	_, err = validateStudioAgreementGate(
 		storedRevision{systemEval: docEval},
+		agreementWorkflowOf(docEval),
 		revisionDecisionAssessment{},
-		studioBaseline{state: baselineEvaluated, evaluation: noFlowBaseline},
+		studioBaseline{state: baselineEvaluated, workflow: workflowOf(noFlowBaseline)},
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},
 		"", nil, false,
 	)

@@ -272,7 +272,7 @@ func (c *ControlPlane) testWriterWorkInputs(
 	if err != nil || state.Current == nil {
 		return provenance, hasProvenance, err == nil, err
 	}
-	record, found, err := c.cards.load(state.Current.ChangeID)
+	record, found, err := c.cards.loadWorkflow(state.Current.ChangeID)
 	return provenance, hasProvenance, found && record.owner == principal.ID, err
 }
 

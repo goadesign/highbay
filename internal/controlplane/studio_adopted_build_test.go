@@ -559,7 +559,7 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
 		diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))
-		readiness := computeStudioAgreementReadiness(storedRevision{systemEval: &unresolved},
+		readiness := computeAgreementFromWorkflow(storedRevision{}, flowWorkflowOf(&unresolved),
 			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, diagnostics, "", nil)
 		assert.Equal(t, "blocked", readiness.State)
 		require.NotEmpty(t, readiness.Blockers)
@@ -584,7 +584,7 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		err = cp.resolveProposalServices(t.Context(), repo, "", ambiguous, resolved)
 		require.NoError(t, err)
 		assert.Equal(t, second, resolved.ServiceLocations["alpha"].Command)
-		readiness = computeStudioAgreementReadiness(storedRevision{systemEval: resolved},
+		readiness = computeAgreementFromWorkflow(storedRevision{}, flowWorkflowOf(resolved),
 			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, resolved.Diagnostics, "", nil)
 		assert.Equal(t, "ready", readiness.State)
 	})
@@ -908,7 +908,7 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			require.NoError(t, err)
 			assert.NotContains(t, unresolved.ServiceLocations, "beta")
 			diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))
-			readiness := computeStudioAgreementReadiness(storedRevision{systemEval: &unresolved},
+			readiness := computeAgreementFromWorkflow(storedRevision{}, flowWorkflowOf(&unresolved),
 				revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, diagnostics, "", nil)
 			assert.Equal(t, "blocked", readiness.State)
 			require.NotEmpty(t, readiness.Blockers)

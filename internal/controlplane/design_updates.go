@@ -607,24 +607,21 @@ func designAnswerPosition(update *savedDesignUpdate, key string) (*genhighbay.De
 func (record storedChangeCard) designAnswerState(
 	accepted *genhighbay.DesignAnswer,
 ) (*genhighbay.DecisionAnswerState, *pendingDecisionOptionCheck, error) {
-	revision := record.latest()
-	if revision.card.RequestRevision != accepted.SeenRevision {
-		revision = record.revisionInForce()
+	revision, found, err := record.revisionMetadataAt(accepted.SeenRevision)
+	if err != nil {
+		return nil, nil, err
 	}
-	if revision.card.RequestRevision != accepted.SeenRevision {
-		archived, ok := record.designHistory[accepted.SeenRevision]
-		if !ok {
-			return nil, nil, errors.New("the saved decision revision is missing")
-		}
-		revision = storedRevision{
-			card: &genhighbay.ChangeCard{RequestRevision: accepted.SeenRevision}, systemEval: archived.Revision.SystemEval,
-			decisionAnswers: archived.Revision.DecisionAnswers,
-		}
+	if !found {
+		return nil, nil, errors.New("the saved decision revision is missing")
 	}
-	if revision.systemEval == nil {
+	workflow, err := record.revisionWorkflow(revision)
+	if err != nil {
+		return nil, nil, err
+	}
+	if workflow == nil {
 		return nil, nil, errors.New("the saved decision revision has no evaluated decisions")
 	}
-	decision := findDecision(revision.systemEval.Decisions, accepted.DecisionKey)
+	decision := findDecision(workflow.Decisions, accepted.DecisionKey)
 	if decision == nil {
 		return nil, nil, errors.New("the decision is missing from its saved revision")
 	}
@@ -637,7 +634,7 @@ func (record storedChangeCard) designAnswerState(
 	default:
 		return nil, nil, errors.New("the saved decision selection is invalid")
 	}
-	return prepareDecisionAnswer(revision, decision, answer)
+	return prepareDecisionAnswer(revision, *workflow.Structural, decision, answer)
 }
 
 // answersForUpdate returns the accepted choices and any later answer to the

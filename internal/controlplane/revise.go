@@ -276,11 +276,14 @@ func (r storedChangeCard) revisionInForce() storedRevision {
 		designDeps:           r.designDeps,
 		stories:              r.stories,
 		architecture:         r.architecture,
+		architectureDigest:   r.architectureDigest,
 		systemEval:           r.systemEval,
+		evaluation:           r.evaluation,
 		madeFrom:             r.madeFrom,
 		baselineCommit:       r.baselineCommit,
 		baselineDesignCommit: r.baselineDesignCommit,
 		baselineEval:         r.baselineEval,
+		baselineEvaluation:   r.baselineEvaluation,
 		skepticStatus:        r.skepticStatus,
 		skepticPass:          r.skepticPass,
 		skepticFindings:      r.skepticFindings,
@@ -394,7 +397,9 @@ func (c *ControlPlane) saveRevision(
 		latest := current.latest()
 		next.designCommit, next.designDeps, next.stories = latest.designCommit, latest.designDeps, latest.stories
 		next.architecture, next.systemEval, next.madeFrom = latest.architecture, latest.systemEval, latest.madeFrom
+		next.architectureDigest, next.evaluation = latest.architectureDigest, latest.evaluation
 		next.baselineCommit, next.baselineDesignCommit, next.baselineEval = latest.baselineCommit, latest.baselineDesignCommit, latest.baselineEval
+		next.baselineEvaluation = latest.baselineEvaluation
 		next.card.Stories = storySummaryItemsOrNil(next.stories)
 		next.card.BasedOn = revisionReferences(changeRevisions(latest.card.BasedOn))
 	} else {
@@ -513,15 +518,19 @@ func (c *ControlPlane) saveRevision(
 	saved := storedChangeCard{
 		card:                 next.card,
 		owner:                principal.ID,
+		store:                c.cards,
 		designCommit:         next.designCommit,
 		designDeps:           next.designDeps,
 		stories:              next.stories,
 		architecture:         next.architecture,
+		architectureDigest:   next.architectureDigest,
 		systemEval:           next.systemEval,
+		evaluation:           next.evaluation,
 		madeFrom:             next.madeFrom,
 		baselineCommit:       next.baselineCommit,
 		baselineDesignCommit: next.baselineDesignCommit,
 		baselineEval:         next.baselineEval,
+		baselineEvaluation:   next.baselineEvaluation,
 		skepticStatus:        next.skepticStatus,
 		skepticPass:          next.skepticPass,
 		skepticFindings:      next.skepticFindings,

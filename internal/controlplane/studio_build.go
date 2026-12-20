@@ -48,7 +48,7 @@ const (
 // isStudioBuildCard reports whether record carries an evaluated 4-layer System
 // Studio topology whose build is governed by highbay/base-<n>-g<k> and slices.
 func isStudioBuildCard(record storedChangeCard) bool {
-	return record.systemEval != nil && len(record.systemEval.ServiceContracts) > 0
+	return record.evaluation.hasServiceContracts(record.systemEval)
 }
 
 // studioWorkerCount implements the locked §0.3 / §3.2 cardinality rule:
@@ -347,7 +347,7 @@ func (c *ControlPlane) startStudioBuild(
 		if err != nil {
 			return nil, recordBuildError(span, err, "read the migration's service imports")
 		}
-		if len(migrationServices(issues, revision.systemEval)) == 0 {
+		if len(migrationServices(issues, evaluatedServiceKeys(revision.systemEval))) == 0 {
 			return nil, genhighbay.MakeUnprocessable(errors.New(
 				"No service contracts, specifications, flows, or examples changed from the base commit; revise the Change Card before starting a build.",
 			))
@@ -632,7 +632,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	if err != nil {
 		return "", nil, err
 	}
-	if services := migrationServices(issues, revision.systemEval); len(services) > 0 {
+	if services := migrationServices(issues, evaluatedServiceKeys(revision.systemEval)); len(services) > 0 {
 		affected = append(affected, services...)
 		slices.Sort(affected)
 		affected = slices.Compact(affected)

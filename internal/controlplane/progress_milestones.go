@@ -259,7 +259,7 @@ func (c *ControlPlane) progressMilestoneFacts(
 			continue
 		}
 		seen[id] = true
-		record, found, err := c.cards.load(id)
+		record, found, err := c.cards.loadWorkflow(id)
 		if err != nil {
 			_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.read_card_for_milestones")
 			span.RecordError(err)

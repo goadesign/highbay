@@ -283,7 +283,7 @@ func architectOwesCardWork(records []storedChangeCard) bool {
 			continue
 		}
 		latest := rec.latest()
-		if !isCompleteStudioDraft(latest.systemEval) {
+		if !latest.evaluation.reviewable(latest.systemEval) {
 			continue
 		}
 		switch latest.skepticStatus {

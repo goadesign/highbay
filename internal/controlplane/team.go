@@ -746,7 +746,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				continue
 			}
 			latest := rec.latest()
-			if !isCompleteStudioDraft(latest.systemEval) {
+			if !latest.evaluation.reviewable(latest.systemEval) {
 				continue
 			}
 			switch latest.skepticStatus {
@@ -790,7 +790,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	if loadErr == nil && found {
 		var record storedChangeCard
 		var exists bool
-		record, exists, loadErr = c.cards.load(saved.ChangeID)
+		record, exists, loadErr = c.cards.loadWorkflow(saved.ChangeID)
 		if loadErr == nil && (!exists || record.owner != c.team.Owner) {
 			loadErr = errors.New("open build has no owned change card")
 		}

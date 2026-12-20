@@ -117,7 +117,7 @@ func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, 
 			return storedChangeCard{}, nil, false, roleAttentionContext{}, err
 		}
 		if active {
-			record, found, err := c.cards.load(build.ChangeID)
+			record, found, err := c.cards.loadWorkflow(build.ChangeID)
 			if err != nil {
 				return storedChangeCard{}, nil, false, roleAttentionContext{}, err
 			}
