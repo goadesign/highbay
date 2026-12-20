@@ -799,6 +799,10 @@ type Service interface {
 	// folder. Highbay reads only that regular file from the commit, within the 1
 	// MiB document read limit.
 	GetRepositoryDocument(context.Context, *GetRepositoryDocumentPayload) (res *GetRepositoryDocumentResult, err error)
+	// Read one regular Markdown reference from an owned design revision's saved
+	// repository baseline. The browser sends the baseline commit it saw so Highbay
+	// can refuse a read if the saved baseline changed.
+	GetRevisionRepositoryDocument(context.Context, *GetRevisionRepositoryDocumentPayload) (res *GetRevisionRepositoryDocumentResult, err error)
 	// Return the evaluated design for repository HEAD or an exact saved revision
 	// of a change, including previously applied Design updates.
 	GetStudioSnapshot(context.Context, *GetStudioSnapshotPayload) (res *StudioSnapshot, err error)
@@ -903,7 +907,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [131]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [132]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -3574,6 +3578,27 @@ type GetRepositoryFindingFilePayload struct {
 	Selection RepositoryFindingFileSelection
 	// The exact path of a regular file in the finding preview or list.
 	Path RepositoryFindingFilePath
+}
+
+// GetRevisionRepositoryDocumentPayload is the payload type of the highbay
+// service get_revision_repository_document method.
+type GetRevisionRepositoryDocumentPayload struct {
+	// Change Card whose saved design links to the reference.
+	ChangeID string
+	// Exact design version whose repository baseline supplies the file.
+	RequestRevision string
+	// Document baseline commit shown by the saved design. Highbay compares it with
+	// the revision's own commit before reading.
+	ExpectedCommit RepositoryCommit
+	// Markdown path relative to the project folder.
+	Path string
+}
+
+// GetRevisionRepositoryDocumentResult is the result type of the highbay
+// service get_revision_repository_document method.
+type GetRevisionRepositoryDocumentResult struct {
+	// Committed UTF-8 Markdown for the selected file.
+	Markdown string
 }
 
 // GetServiceImportFilePayload is the payload type of the highbay service
@@ -7078,6 +7103,10 @@ type StudioSnapshot struct {
 	// Read-only repository Markdown paths at head_commit for the user in Current
 	// design.
 	RepositoryDocuments *RepositoryDocumentCatalog
+	// The owned saved design's repository baseline to check when opening linked
+	// Markdown. Omitted for Current design and a saved design without a committed
+	// baseline.
+	RepositoryDocumentCommit *RepositoryCommit
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified bool
@@ -26624,6 +26653,10 @@ type jsonStudioSnapshotTransport struct {
 	// Read-only repository Markdown paths at head_commit for the user in Current
 	// design.
 	RepositoryDocuments *jsonRepositoryDocumentCatalogTransport `json:"repository_documents,omitempty"`
+	// The owned saved design's repository baseline to check when opening linked
+	// Markdown. Omitted for Current design and a saved design without a committed
+	// baseline.
+	RepositoryDocumentCommit *jsonRepositoryCommitTransport `json:"repository_document_commit,omitempty"`
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified *bool `json:"head_verified"`
@@ -26821,6 +26854,9 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 		if err2 := validatejsonRepositoryDocumentCatalogTransport(value.RepositoryDocuments); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if value.RepositoryDocumentCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.repository_document_commit", string(*value.RepositoryDocumentCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.DependencyFloorBlock != nil {
 		if err2 := validatejsonDependencyFloorBlockTransport(value.DependencyFloorBlock); err2 != nil {
@@ -40859,6 +40895,9 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 		if err2 := validateRepositoryDocumentCatalogOriginal(value.RepositoryDocuments); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if value.RepositoryDocumentCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.repository_document_commit", string(*value.RepositoryDocumentCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if value.DependencyFloorBlock != nil {
 		if err2 := validateDependencyFloorBlockOriginal(value.DependencyFloorBlock); err2 != nil {
@@ -99113,6 +99152,10 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 			ComparedWith:        &in.ComparedWith,
 			BaseCommit:          in.BaseCommit,
 		}
+		if in.RepositoryDocumentCommit != nil {
+			repositoryDocumentCommit := jsonRepositoryCommitTransport(*in.RepositoryDocumentCommit)
+			body.RepositoryDocumentCommit = &repositoryDocumentCommit
+		}
 		body.BasedOn = make([]*jsonChangeRevisionTransport, len(in.BasedOn))
 		for i, val := range in.BasedOn {
 			if val == nil {
@@ -99313,6 +99356,10 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 			SkepticStatus:       &in.SkepticStatus,
 			ComparedWith:        &in.ComparedWith,
 			BaseCommit:          in.BaseCommit,
+		}
+		if in.RepositoryDocumentCommit != nil {
+			repositoryDocumentCommit := jsonRepositoryCommitTransport(*in.RepositoryDocumentCommit)
+			body.RepositoryDocumentCommit = &repositoryDocumentCommit
 		}
 		body.BasedOn = make([]*jsonChangeRevisionTransport, len(in.BasedOn))
 		for i, val := range in.BasedOn {
@@ -99518,6 +99565,10 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 			SkepticStatus:       *body.SkepticStatus,
 			ComparedWith:        *body.ComparedWith,
 			BaseCommit:          body.BaseCommit,
+		}
+		if body.RepositoryDocumentCommit != nil {
+			repositoryDocumentCommit := RepositoryCommit(*body.RepositoryDocumentCommit)
+			out.RepositoryDocumentCommit = &repositoryDocumentCommit
 		}
 		out.BasedOn = make([]*ChangeRevision, len(body.BasedOn))
 		for i, val := range body.BasedOn {
@@ -162826,6 +162877,13 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "repository_document_commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The owned saved design's repository baseline to check when opening linked Markdown. Omitted for Current design and a saved design without a committed baseline.",
+			); err != nil {
+				return err
+			}
 		case "repository_documents":
 			if err := validateArchitectBriefJSONValue34(
 				generatedJSONChildPath(path, key, false),
@@ -162926,6 +162984,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				"pulse_pools",
 				"pulse_streams",
 				"refresh_state",
+				"repository_document_commit",
 				"repository_documents",
 				"request_revision",
 				"service_contracts",
@@ -187534,6 +187593,11 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, active map[any]b
 		}
 		if suffix, err := checkArchitectBriefRepositoryDocumentCatalogValue(in.RepositoryDocuments, active); err != nil {
 			return generatedJSONChildPath("", "repository_documents", false) + suffix, err
+		}
+		if in.RepositoryDocumentCommit != nil {
+			if suffix, err := checkArchitectBriefRepositoryCommitValue(*in.RepositoryDocumentCommit, active); err != nil {
+				return generatedJSONChildPath("", "repository_document_commit", false) + suffix, err
+			}
 		}
 		if suffix, err := checkArchitectBriefDependencyFloorBlockValue(in.DependencyFloorBlock, active); err != nil {
 			return generatedJSONChildPath("", "dependency_floor_block", false) + suffix, err

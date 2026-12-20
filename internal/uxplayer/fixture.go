@@ -101,6 +101,14 @@ func writeFixture(
 			files[name] = content
 		}
 	}
+	if scenario == "answer-receipt" {
+		files["docs/pickup-reference.md"] = "# Pickup reference\n\n## Hours & holidays\n\n" +
+			strings.Repeat("Check the pickup desk's posted hours before visiting.\n\n", 12) +
+			"See [desk instructions](handbook/desk.md#pickup-steps) or [the old schedule](handbook/desk.md#old-schedule). " +
+			"Read [holiday exceptions](#hours--holidays-1) before visiting.\n\n" +
+			"## Hours & holidays\n\nThe desk closes on public holidays.\n"
+		files["docs/handbook/desk.md"] = "# Pickup desk\n\n## Pickup steps\n\nBring your reservation number to the desk.\n"
+	}
 	if scenario == reopenArchitectScenario {
 		files["go.mod"] = "module example.com/library\n\ngo 1.27\n"
 		files["main.go"] = `package main

@@ -3513,6 +3513,13 @@ type GetRepositoryDocumentResponseBody struct {
 	Markdown string `form:"markdown" json:"markdown" xml:"markdown"`
 }
 
+// GetRevisionRepositoryDocumentResponseBody is the type of the "highbay"
+// service "get_revision_repository_document" endpoint HTTP response body.
+type GetRevisionRepositoryDocumentResponseBody struct {
+	// Committed UTF-8 Markdown for the selected file.
+	Markdown string `form:"markdown" json:"markdown" xml:"markdown"`
+}
+
 // GetStudioSnapshotResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body.
 type GetStudioSnapshotResponseBody struct {
@@ -3534,6 +3541,10 @@ type GetStudioSnapshotResponseBody struct {
 	// Read-only repository Markdown paths at head_commit for the user in Current
 	// design.
 	RepositoryDocuments *RepositoryDocumentCatalogResponseBody `form:"repository_documents,omitempty" json:"repository_documents,omitempty" xml:"repository_documents,omitempty"`
+	// The owned saved design's repository baseline to check when opening linked
+	// Markdown. Omitted for Current design and a saved design without a committed
+	// baseline.
+	RepositoryDocumentCommit *string `form:"repository_document_commit,omitempty" json:"repository_document_commit,omitempty" xml:"repository_document_commit,omitempty"`
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified bool `form:"head_verified" json:"head_verified" xml:"head_verified"`
@@ -12109,6 +12120,82 @@ type GetRepositoryDocumentUnprocessableResponseBody struct {
 // service "get_repository_document" endpoint HTTP response body for the
 // "forbidden" error.
 type GetRepositoryDocumentForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRevisionRepositoryDocumentNotFoundResponseBody is the type of the
+// "highbay" service "get_revision_repository_document" endpoint HTTP response
+// body for the "not_found" error.
+type GetRevisionRepositoryDocumentNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRevisionRepositoryDocumentConflictResponseBody is the type of the
+// "highbay" service "get_revision_repository_document" endpoint HTTP response
+// body for the "conflict" error.
+type GetRevisionRepositoryDocumentConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRevisionRepositoryDocumentUnprocessableResponseBody is the type of the
+// "highbay" service "get_revision_repository_document" endpoint HTTP response
+// body for the "unprocessable" error.
+type GetRevisionRepositoryDocumentUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRevisionRepositoryDocumentForbiddenResponseBody is the type of the
+// "highbay" service "get_revision_repository_document" endpoint HTTP response
+// body for the "forbidden" error.
+type GetRevisionRepositoryDocumentForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -39980,6 +40067,16 @@ func NewGetRepositoryDocumentResponseBody(res *highbay.GetRepositoryDocumentResu
 	return body
 }
 
+// NewGetRevisionRepositoryDocumentResponseBody builds the HTTP response body
+// from the result of the "get_revision_repository_document" endpoint of the
+// "highbay" service.
+func NewGetRevisionRepositoryDocumentResponseBody(res *highbay.GetRevisionRepositoryDocumentResult) *GetRevisionRepositoryDocumentResponseBody {
+	body := &GetRevisionRepositoryDocumentResponseBody{
+		Markdown: res.Markdown,
+	}
+	return body
+}
+
 // NewGetStudioSnapshotResponseBody builds the HTTP response body from the
 // result of the "get_studio_snapshot" endpoint of the "highbay" service.
 func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSnapshotResponseBody {
@@ -39998,6 +40095,10 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		SkepticStatus:       res.SkepticStatus,
 		ComparedWith:        res.ComparedWith,
 		BaseCommit:          res.BaseCommit,
+	}
+	if res.RepositoryDocumentCommit != nil {
+		repositoryDocumentCommit := string(*res.RepositoryDocumentCommit)
+		body.RepositoryDocumentCommit = &repositoryDocumentCommit
 	}
 	if res.BasedOn != nil {
 		body.BasedOn = make([]*ChangeRevisionResponseBody, len(res.BasedOn))
@@ -48001,6 +48102,66 @@ func NewGetRepositoryDocumentForbiddenResponseBody(res *goa.ServiceError) *GetRe
 	return body
 }
 
+// NewGetRevisionRepositoryDocumentNotFoundResponseBody builds the HTTP
+// response body from the result of the "get_revision_repository_document"
+// endpoint of the "highbay" service.
+func NewGetRevisionRepositoryDocumentNotFoundResponseBody(res *goa.ServiceError) *GetRevisionRepositoryDocumentNotFoundResponseBody {
+	body := &GetRevisionRepositoryDocumentNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRevisionRepositoryDocumentConflictResponseBody builds the HTTP
+// response body from the result of the "get_revision_repository_document"
+// endpoint of the "highbay" service.
+func NewGetRevisionRepositoryDocumentConflictResponseBody(res *goa.ServiceError) *GetRevisionRepositoryDocumentConflictResponseBody {
+	body := &GetRevisionRepositoryDocumentConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRevisionRepositoryDocumentUnprocessableResponseBody builds the HTTP
+// response body from the result of the "get_revision_repository_document"
+// endpoint of the "highbay" service.
+func NewGetRevisionRepositoryDocumentUnprocessableResponseBody(res *goa.ServiceError) *GetRevisionRepositoryDocumentUnprocessableResponseBody {
+	body := &GetRevisionRepositoryDocumentUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRevisionRepositoryDocumentForbiddenResponseBody builds the HTTP
+// response body from the result of the "get_revision_repository_document"
+// endpoint of the "highbay" service.
+func NewGetRevisionRepositoryDocumentForbiddenResponseBody(res *goa.ServiceError) *GetRevisionRepositoryDocumentForbiddenResponseBody {
+	body := &GetRevisionRepositoryDocumentForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetStudioSnapshotNotFoundResponseBody builds the HTTP response body from
 // the result of the "get_studio_snapshot" endpoint of the "highbay" service.
 func NewGetStudioSnapshotNotFoundResponseBody(res *goa.ServiceError) *GetStudioSnapshotNotFoundResponseBody {
@@ -50253,6 +50414,18 @@ func NewReviewVerificationPayload(runID string) *highbay.ReviewVerificationPaylo
 func NewGetRepositoryDocumentPayload(commit string, path string) *highbay.GetRepositoryDocumentPayload {
 	v := &highbay.GetRepositoryDocumentPayload{}
 	v.Commit = highbay.RepositoryCommit(commit)
+	v.Path = path
+
+	return v
+}
+
+// NewGetRevisionRepositoryDocumentPayload builds a highbay service
+// get_revision_repository_document endpoint payload.
+func NewGetRevisionRepositoryDocumentPayload(changeID string, requestRevision string, expectedCommit string, path string) *highbay.GetRevisionRepositoryDocumentPayload {
+	v := &highbay.GetRevisionRepositoryDocumentPayload{}
+	v.ChangeID = changeID
+	v.RequestRevision = requestRevision
+	v.ExpectedCommit = highbay.RepositoryCommit(expectedCommit)
 	v.Path = path
 
 	return v

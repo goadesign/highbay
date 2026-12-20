@@ -16800,7 +16800,7 @@ test("person-facing copy removes internal plumbing words", () => {
 // B93: the Current design landing carries no tab, resolves to the first tab
 // with content, and empty tabs show no dead search chrome.
 
-function bundleForTest(entry) {
+function bundleForTest(entry, globals = {}) {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, entry)],
     bundle: true, platform: "node", format: "cjs", write: false,
@@ -16810,7 +16810,7 @@ function bundleForTest(entry) {
   const uiRequireLocal = createRequire(path.join(dirname, "package.json"));
   vm.runInNewContext(bundle.outputFiles[0].text, {
     module, exports: module.exports, require: (name) => uiRequireLocal(name),
-    AbortController, URL, URLSearchParams, console,
+    AbortController, URL, URLSearchParams, console, ...globals,
   });
   return module.exports;
 }
@@ -17538,6 +17538,90 @@ test("the typed dependency notice explains a failed check on source and contract
       assert.match(rootElement.textContent, /Update design dependencies/);
       assert.doesNotMatch(rootElement.textContent, /This design could not be evaluated\./);
     }
+  } finally { await cleanup(); }
+});
+
+test("Back restores a repository link when its proposal becomes an earlier version", () => {
+  const { JSDOM } = createRequire(import.meta.url)("jsdom");
+  const { window } = new JSDOM(`<main data-document-reading-file="docs/design/pickup.md" style="overflow-y:auto">
+    <a data-document-link href="/views?change=library&revision=one&view=document&file=README.md&repository-document=first">Pickup</a>
+  </main>`, { url: "http://localhost/views?change=library&revision=one&view=document" });
+  try {
+    const { document } = window;
+    Object.defineProperty(document, "scrollingElement", { value: document.documentElement });
+    const { documentReadingPlace, restoreDocumentReadingPlace, setDocumentReadingReturn } = bundleForTest(
+      "src/ui/document-reading-place.ts",
+      { window, document, HTMLAnchorElement: window.HTMLAnchorElement, getComputedStyle: window.getComputedStyle },
+    );
+    const region = document.querySelector("main");
+    const link = region.querySelector("a");
+    link.focus();
+    region.scrollTop = 140;
+    const state = { documentReadingPlace: documentReadingPlace(link.href) };
+    link.blur();
+    region.scrollTop = 0;
+    link.href = "/views?change=library&revision=one&version=saved&view=document&file=README.md&repository-document=first";
+    setDocumentReadingReturn(state);
+    assert.equal(restoreDocumentReadingPlace(region), true);
+    assert.equal(document.activeElement, link);
+    assert.equal(region.scrollTop, 140);
+  } finally { window.close(); }
+});
+
+test("an open repository reference requires a deliberate reopen when its saved baseline changes", async () => {
+  const first = "1".repeat(40);
+  const second = "2".repeat(40);
+  const revision = "3".repeat(64);
+  const change = "change-queue";
+  const doc = "docs/queue.md";
+  const other = "docs/other.md";
+  let late;
+  let lateSignal;
+  let opened;
+  const reads = [];
+  const request = (_name, input, signal) => {
+    reads.push(input);
+    if (input.path === other) {
+      lateSignal = signal;
+      return new Promise((resolve) => { late = resolve; });
+    }
+    const markdown = input.expected_commit === first ? "# Earlier queue instructions" : "# Updated queue instructions";
+    return Promise.resolve({ ok: true, result: { markdown } });
+  };
+  const props = (baseline, shown, file = doc) => ({
+    snapshot: {
+      change_id: change, request_revision: revision, subject_kind: "proposal", repository_document_commit: baseline,
+      flows: [], service_contracts: [], system_context_views: [],
+      design_docs: { files: [], markdown_files: {}, source_files: {}, decision_docs: {}, service_docs: {} },
+    },
+    position: { kind: "document", file, repositoryCommit: shown },
+    address: (design) => ({ kind: "change", id: change, proposal: { revision, saved: true, design } }),
+    request, onNavigate: (address) => { opened = address; }, onRefresh: () => {},
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/design-document.tsx", "DesignDocument", props(first, first),
+  );
+  try {
+    assert.match(rootElement.textContent, /Earlier queue instructions/);
+    await rerender(props(second, first));
+    assert.doesNotMatch(rootElement.textContent, /Earlier queue instructions/);
+    assert.equal(reads.length, 1, "a new baseline cannot replace the opened document automatically");
+    assert.match(rootElement.querySelector(".doc-paper [role=status]")?.textContent ?? "", /different version of the repository/);
+    const recovery = rootElement.querySelector(".doc-paper [role=status] a");
+    assert.equal(recovery?.textContent, "Reopen document");
+    recovery.click();
+    assert.equal(opened.proposal.revision, revision);
+    assert.equal(opened.proposal.design.repositoryCommit, second);
+    await rerender(props(second, second));
+    assert.match(rootElement.textContent, /Updated queue instructions/);
+
+    await rerender(props(second, second, other));
+    assert.equal(lateSignal.aborted, false);
+    await rerender(props(first, second, other));
+    assert.equal(lateSignal.aborted, true);
+    late({ ok: true, result: { markdown: "# Arrived too late" } });
+    await rerender(props(first, second, other));
+    assert.doesNotMatch(rootElement.textContent, /Arrived too late/);
   } finally { await cleanup(); }
 });
 

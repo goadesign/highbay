@@ -6245,6 +6245,137 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   return before;
 }
 
+// Follow repository references from a saved proposal and return to both the
+// nested link and the original paragraph in the same proposal version.
+async function readSavedProposalReferences(tab, inspection, viewports, themes, captureDir) {
+  const inspectionParams = new URL(inspection).searchParams;
+  const revision = inspectionParams.get("revision");
+  const saved = inspectionParams.get("version");
+  if (!revision) throw new Error("The proposal document did not address an exact revision");
+  const reference = "document.querySelector('.doc-paper a[href*=\"file=docs%2Fpickup-reference.md\"]')";
+  const repeated = "document.querySelector('.doc-paper a[href*=\"section=hours--holidays-1\"]')";
+  const desk = "document.querySelector('.doc-paper a[href*=\"section=pickup-steps\"]')";
+  const missing = "document.querySelector('.doc-paper a[href*=\"section=old-schedule\"]')";
+  const headingIsFocused = (id) => "document.activeElement?.id === " + JSON.stringify("design-section-" + id);
+  const scope = (commit) => "new URLSearchParams(location.search).get('revision') === " + JSON.stringify(revision) +
+    " && new URLSearchParams(location.search).get('repository-document') === " + JSON.stringify(commit);
+
+  async function ready(expression, message) {
+    if ((await until(tab, expression)).timed_out) throw new Error(message);
+  }
+  async function place(link) {
+    await evaluate(tab, "(" + link + ").scrollIntoView({ block: 'center' })");
+    await waitForPaint(tab);
+    return evaluate(tab, "(" + link + ").getBoundingClientRect().top");
+  }
+  async function backTo(link, top, description) {
+    await evaluate(tab, "history.back()");
+    await ready("document.activeElement === (" + link + ") && " +
+      "Math.abs((" + link + ").getBoundingClientRect().top - " + JSON.stringify(top) + ") <= 2",
+      "Back did not restore the " + description + " link and reading position");
+  }
+  const desktop = viewports.find((viewport) => !viewport.mobile) ?? viewports[0];
+  const phone = viewports.find((viewport) => viewport.mobile);
+  for (const viewport of [desktop, phone].filter(Boolean)) {
+    await setViewportAndTheme(tab, viewport, themes[0]);
+    async function capture(state) {
+      if (!captureDir || viewport !== desktop) return;
+      for (const size of viewports) {
+        for (const theme of themes) {
+          await setViewportAndTheme(tab, size, theme);
+          const dimensions = await evaluate(tab, `(() => {
+            const paper = document.querySelector(".doc-paper");
+            const box = paper?.getBoundingClientRect();
+            const linkOutside = Array.from(paper?.querySelectorAll("a[data-document-link]") ?? []).some(link => {
+              const rect = link.getBoundingClientRect();
+              return rect.width > 0 && (rect.left < 0 || rect.right > innerWidth + 1);
+            });
+            return { left: box?.left, right: box?.right, viewport: innerWidth,
+              pageWidth: document.documentElement.scrollWidth, linkOutside };
+          })()`);
+          const prefix = saved === null ? "current-" : "";
+          await capturePNG(tab, path.join(captureDir, "answer-receipt", prefix + state + "-" + size.name + "-" + theme + ".png"));
+          if (dimensions.left === undefined || dimensions.left < 0 || dimensions.right > dimensions.viewport + 1 ||
+              dimensions.pageWidth > dimensions.viewport + 1 || dimensions.linkOutside) {
+            throw new Error(state + " overflowed at " + size.name + " in " + theme + ": " + JSON.stringify(dimensions));
+          }
+        }
+      }
+      await setViewportAndTheme(tab, viewport, themes[0]);
+    }
+    await navigate(tab, inspection);
+    await ready("document.querySelector('.doc-paper')?.textContent.includes('Members collect a hold')",
+      "The source proposal did not open before following its reference");
+    await capture("proposal-repository-link");
+    await ready("Boolean(" + reference + ")", "The saved proposal did not link to its committed pickup reference");
+    const originTop = await place(reference);
+    const referenceURL = await evaluate(tab, "(" + reference + ").href");
+    const commit = new URL(referenceURL).searchParams.get("repository-document");
+    if (!commit || new URL(referenceURL).searchParams.get("version") !== saved) {
+      throw new Error("The reference link did not preserve the saved design and document baseline");
+    }
+    await evaluate(tab, "(" + reference + ").click()");
+    await ready(scope(commit) + " && " + headingIsFocused("hours-holidays"),
+      "The committed reference did not open at its exact repository heading");
+    const versionLink = await evaluate(tab, `(() => {
+      const eyebrow = document.querySelector(".design-studio-eyebrow");
+      return { text: eyebrow?.textContent.trim(), href: eyebrow?.querySelector("a")?.href };
+    })()`);
+    if (saved === null && versionLink.text?.includes("Agreed version")) {
+      throw new Error("A reference made the unagreed proposal look agreed");
+    }
+    if (versionLink.href && new URL(versionLink.href).searchParams.has("repository-document")) {
+      throw new Error("Go to latest carried the previous repository document binding");
+    }
+    await capture("saved-repository-reference");
+    const repeatTop = await place(repeated);
+    await evaluate(tab, "(" + repeated + ").click()");
+    await ready(scope(commit) + " && " + headingIsFocused("hours-holidays-1"),
+      "The repeated repository heading did not open its exact second section");
+    await backTo(repeated, repeatTop, "repeated heading");
+    const nestedTop = await place(desk);
+    await evaluate(tab, "(" + desk + ").click()");
+    await ready(scope(commit) + " && " + headingIsFocused("pickup-steps") +
+      " && document.querySelector('.doc-paper').textContent.includes('Bring your reservation number')",
+      "The nested reference did not read from the same saved repository baseline");
+    await capture("nested-repository-reference");
+    await backTo(desk, nestedTop, "nested");
+    await evaluate(tab, "(" + missing + ").click()");
+    await ready(scope(commit) + " && document.querySelector('.doc-paper [role=status]')?.textContent.includes('linked section is missing') && " +
+      "document.querySelector('.doc-paper').textContent.includes('Bring your reservation number')",
+      "A missing section must keep the committed document readable and explain the missing target");
+    await capture("repository-section-missing");
+    await evaluate(tab, "history.back()");
+    await ready("document.activeElement === (" + missing + ")", "Back did not restore the missing-section link");
+    await backTo(reference, originTop, "original proposal");
+    await evaluate(tab, "history.forward()");
+    await ready(scope(commit) + " && Boolean(" + desk + ")", "Forward did not reopen the saved repository reference");
+    await navigate(tab, referenceURL);
+    await ready(scope(commit) + " && " + headingIsFocused("hours-holidays"),
+      "A direct reference reopened a different design, baseline, or heading");
+
+    const stale = new URL(referenceURL);
+    stale.searchParams.set("repository-document", "a".repeat(40));
+    await navigate(tab, stale.href);
+    const reopen = "Array.from(document.querySelectorAll('.doc-paper [role=status] a')).find(link => link.textContent === 'Reopen document')";
+    const staleNotice = "document.querySelector('.doc-paper [role=status]')?.textContent.includes(" +
+      "'This design now uses a different version of the repository.') && Boolean(" + reopen + ")";
+    await ready(staleNotice, "The stale reference did not explain the changed repository version and offer to reopen");
+    await capture("repository-reference-stale");
+    const markdown = "Array.from(document.querySelectorAll('.doc-mode a')).find(link => link.textContent === 'Markdown')";
+    await evaluate(tab, "(" + markdown + ").click()");
+    await ready("(" + markdown + ").getAttribute('aria-current') !== null && " + staleNotice +
+      " && document.querySelector('.doc-markdown-source') === null",
+      "The stale Markdown tab did not keep the repository warning and recovery action visible");
+    await capture("repository-markdown-stale");
+    await evaluate(tab, "(" + reopen + ").click()");
+    await ready(scope(commit) + " && " + headingIsFocused("hours-holidays") +
+      " && document.querySelector('.doc-markdown-source')?.textContent.includes('## Hours & holidays')",
+      "Reopening the stale Markdown did not restore the committed source and focus its heading");
+    await capture("saved-repository-markdown");
+  }
+}
+
 // Check the finalized proposal and its recorded answers at every capture
 // size and theme, including when the run does not save screenshots.
 async function captureFinalizedAnswers(tab, viewports, themes, captureDir) {
@@ -7362,6 +7493,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
 
   if (scenarioName === "answer-receipt") {
     await captureFinalizedAnswers(tab, viewports, themes, captureDir);
+    const latest = new URL(await evaluate(tab, "location.href"));
+    const currentInspection = new URL(inspectionReference);
+    const latestRevision = latest.searchParams.get("revision");
+    if (!latestRevision) throw new Error("The current proposal did not expose its revision");
+    currentInspection.searchParams.set("revision", latestRevision);
+    currentInspection.searchParams.delete("version");
+    await readSavedProposalReferences(tab, currentInspection.href, viewports, themes, captureDir);
     await navigate(tab, inspectionReference);
     const source = new URL(inspectionReference);
     const saved = await until(tab, `new URLSearchParams(location.search).get('revision') === ${JSON.stringify(source.searchParams.get("revision"))} &&
@@ -7370,6 +7508,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       document.getElementById('design-section-pickup-instructions') !== null`);
     if (saved.timed_out) throw new Error("A newer proposal retargeted the posted inspection reference: " +
       await evaluate(tab, "JSON.stringify({ route: location.search, visible: document.querySelector('main')?.innerText.slice(0, 400) })"));
+    await readSavedProposalReferences(tab, inspectionReference, viewports, themes, captureDir);
   }
 
   // Explore post-scenario views (failing loudly if any expected surface is missing).

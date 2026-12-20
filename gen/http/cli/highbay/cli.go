@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -458,6 +458,12 @@ func ParseEndpoint(
 		highbayGetRepositoryDocumentCommitFlag = new(cliStringFlag)
 		highbayGetRepositoryDocumentPathFlag   = new(cliStringFlag)
 
+		highbayGetRevisionRepositoryDocumentFlags               = flag.NewFlagSet("get-revision-repository-document", flag.ExitOnError)
+		highbayGetRevisionRepositoryDocumentChangeIDFlag        = new(cliStringFlag)
+		highbayGetRevisionRepositoryDocumentRequestRevisionFlag = new(cliStringFlag)
+		highbayGetRevisionRepositoryDocumentExpectedCommitFlag  = new(cliStringFlag)
+		highbayGetRevisionRepositoryDocumentPathFlag            = new(cliStringFlag)
+
 		highbayGetStudioSnapshotFlags               = flag.NewFlagSet("get-studio-snapshot", flag.ExitOnError)
 		highbayGetStudioSnapshotChangeIDFlag        = new(cliStringFlag)
 		highbayGetStudioSnapshotRequestRevisionFlag = new(cliStringFlag)
@@ -667,6 +673,10 @@ func ParseEndpoint(
 	highbayReviewVerificationFlags.Var(highbayReviewVerificationRunIDFlag, "run-id", "Verification run identifier returned by verify_change.")
 	highbayGetRepositoryDocumentFlags.Var(highbayGetRepositoryDocumentCommitFlag, "commit", "")
 	highbayGetRepositoryDocumentFlags.Var(highbayGetRepositoryDocumentPathFlag, "path", "")
+	highbayGetRevisionRepositoryDocumentFlags.Var(highbayGetRevisionRepositoryDocumentChangeIDFlag, "change-id", "Change Card whose saved design links to the reference.")
+	highbayGetRevisionRepositoryDocumentFlags.Var(highbayGetRevisionRepositoryDocumentRequestRevisionFlag, "request-revision", "")
+	highbayGetRevisionRepositoryDocumentFlags.Var(highbayGetRevisionRepositoryDocumentExpectedCommitFlag, "expected-commit", "")
+	highbayGetRevisionRepositoryDocumentFlags.Var(highbayGetRevisionRepositoryDocumentPathFlag, "path", "")
 	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotChangeIDFlag, "change-id", "")
 	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotRequestRevisionFlag, "request-revision", "")
 	highbayGetStudioSourceIndexFlags.Var(highbayGetStudioSourceIndexBodyFlag, "body", "")
@@ -825,6 +835,7 @@ func ParseEndpoint(
 	highbayApproveServiceStartupFlags.Usage = highbayApproveServiceStartupUsage
 	highbayReviewVerificationFlags.Usage = highbayReviewVerificationUsage
 	highbayGetRepositoryDocumentFlags.Usage = highbayGetRepositoryDocumentUsage
+	highbayGetRevisionRepositoryDocumentFlags.Usage = highbayGetRevisionRepositoryDocumentUsage
 	highbayGetStudioSnapshotFlags.Usage = highbayGetStudioSnapshotUsage
 	highbayGetStudioSourceIndexFlags.Usage = highbayGetStudioSourceIndexUsage
 	highbayAnswerDecisionsFlags.Usage = highbayAnswerDecisionsUsage
@@ -1247,6 +1258,9 @@ func ParseEndpoint(
 			case "get-repository-document":
 				epf = highbayGetRepositoryDocumentFlags
 
+			case "get-revision-repository-document":
+				epf = highbayGetRevisionRepositoryDocumentFlags
+
 			case "get-studio-snapshot":
 				epf = highbayGetStudioSnapshotFlags
 
@@ -1665,6 +1679,9 @@ func ParseEndpoint(
 			case "get-repository-document":
 				endpoint = c.GetRepositoryDocument()
 				data, err = highbayc.BuildGetRepositoryDocumentPayload(highbayGetRepositoryDocumentCommitFlag.value, highbayGetRepositoryDocumentPathFlag.value)
+			case "get-revision-repository-document":
+				endpoint = c.GetRevisionRepositoryDocument()
+				data, err = highbayc.BuildGetRevisionRepositoryDocumentPayload(highbayGetRevisionRepositoryDocumentChangeIDFlag.value, highbayGetRevisionRepositoryDocumentRequestRevisionFlag.value, highbayGetRevisionRepositoryDocumentExpectedCommitFlag.value, highbayGetRevisionRepositoryDocumentPathFlag.value)
 			case "get-studio-snapshot":
 				endpoint = c.GetStudioSnapshot()
 				data, err = highbayc.BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeIDFlag.value, highbayGetStudioSnapshotRequestRevisionFlag.value)
@@ -2046,6 +2063,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    approve-service-startup: The project owner approves the proposal open in Build. Highbay records that version as the project's current setup when both the target and proposal still match.`)
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
 	fmt.Fprintln(os.Stderr, `    get-repository-document: Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected path relative to the project folder. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.`)
+	fmt.Fprintln(os.Stderr, `    get-revision-repository-document: Read one regular Markdown reference from an owned design revision's saved repository baseline. The browser sends the baseline commit it saw so Highbay can refuse a read if the saved baseline changed.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-source-index: Read definitions and references in the authored Go files of the exact design already open in the browser.`)
 	fmt.Fprintln(os.Stderr, `    answer-decisions: Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.`)
@@ -4108,6 +4126,30 @@ func highbayGetRepositoryDocumentUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-repository-document --commit \"273aa572c4ad8a7c826ad96e7fe80362717bc3e310324d4ce1482b471f11be01\" --path \"5\"")
+}
+
+func highbayGetRevisionRepositoryDocumentUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-revision-repository-document", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -request-revision STRING")
+	fmt.Fprint(os.Stderr, " -expected-commit STRING")
+	fmt.Fprint(os.Stderr, " -path STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read one regular Markdown reference from an owned design revision's saved repository baseline. The browser sends the baseline commit it saw so Highbay can refuse a read if the saved baseline changed.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card whose saved design links to the reference.`)
+	fmt.Fprintln(os.Stderr, `    -request-revision STRING: `)
+	fmt.Fprintln(os.Stderr, `    -expected-commit STRING: `)
+	fmt.Fprintln(os.Stderr, `    -path STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-revision-repository-document --change-id \"l\" --request-revision \"3c8afea088615a4ecc6a69e3707aaee1eb0a582ed7ee303966c0c0e791c98052\" --expected-commit \"5ffb84ce1913c5adb7a2b5c487688f053cc7d39384cc3d143d9f949e89c984d8\" --path \"ha\"")
 }
 
 func highbayGetStudioSnapshotUsage() {

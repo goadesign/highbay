@@ -240,10 +240,11 @@ To review the real UI interactively without LLMs or Docker, run:
 | `CheckInstalledAgentsButton` | Check which coding agents and launch options are available from Models, Discover or Build. |
 | `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Check installed agents. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
-| `headingIDs` | Give a design document's headings their section ids in document order, the ids every link into the document uses. |
+| `headingIDs`, `resolveDocumentSection` | Give a design document's headings their section IDs in document order and resolve exact links from repository Markdown to those IDs. |
+| `documentReadingPlace`, `setDocumentReadingReturn`, `isReturningToDocument`, `restoreDocumentReadingPlace` | Save a document link's focus and scroll in its browser history entry and restore them when Back or Forward reopens that document. |
 | `DesignCheckLocation` | Show where a design check found its problem, opening the design's document at the section around the line when the design in view holds it and no edit of that document is shown in its place. |
 | `DocumentEdits` | Read the person's unsent or sent edit of a design document, which the document view shows in place of the checked text. |
-| `DesignMarkdown`, `createDesignMarkdownResolvers` | Render read-only design Markdown with `@symbol` chips, relative design/source links, generated provenance bands, and embedded evaluated diagrams, or reuse the same resolvers in `DesignDocument`. |
+| `DesignMarkdown`, `createDesignMarkdownResolvers` | Render read-only design Markdown with `@symbol` chips, links to design files and saved repository references, generated provenance bands, and evaluated diagrams. Use the same resolvers in `DesignDocument`. |
 | `SplitPane` | Render a resizable desktop two-pane layout with pointer drag, keyboard resizing, double-click reset, persistence, and mobile single-column collapse. |
 | `Icon` | Add a decorative shape to an already named control. |
 | `ModalDialog` | Open a centered dialog or right-hand side sheet using the browser's modal behavior. |

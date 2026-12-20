@@ -1,10 +1,11 @@
 // Shared design-document Markdown renderer resolving @symbol chips, relative
 // design/source links, generated provenance blocks, and embedded evaluated diagrams.
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { documentParts } from "../domain/document-text";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../domain/journey";
 import type { StudioSnapshot } from "../types";
 import { DesignDiagram } from "./design-diagram";
+import { restoreDocumentReadingPlace } from "./document-reading-place";
 import { Icon } from "./icon";
 import { renderMessageMarkdown, type MarkdownOptions, type MarkdownSymbolKind } from "./message-markdown";
 import { WorkspaceLink } from "./workspace-bar";
@@ -16,6 +17,7 @@ export interface DesignMarkdownResolverParams {
   onNavigate: (address: WorkspaceAddress) => void;
   flowAddress?: (position: Extract<WalkPosition, { kind: "flow" }>) => WorkspaceAddress;
   onSystemContextDiagram?: () => void;
+  repositoryCommit?: string;
 }
 
 export interface DesignMarkdownResolvers {
@@ -39,23 +41,28 @@ export interface DesignMarkdownProps {
 // createDesignMarkdownResolvers builds the single set of link, @symbol chip, and
 // evaluated-diagram resolvers shared by Design doc, Walk, and Proposal surfaces.
 export function createDesignMarkdownResolvers({
-  file, snapshot, address, onNavigate, flowAddress, onSystemContextDiagram,
+  file, snapshot, address, onNavigate, flowAddress, onSystemContextDiagram, repositoryCommit,
 }: DesignMarkdownResolverParams): DesignMarkdownResolvers {
   const docs = snapshot.design_docs;
-  const view = (targetFile?: string, section?: string): WorkspaceAddress =>
-    address({ kind: "document", file: targetFile, section });
+  const baseline = repositoryCommit ?? snapshot.repository_document_commit;
 
   const link: NonNullable<MarkdownOptions["link"]> = (label, destination, key) => {
-    const target = file === undefined ? undefined : documentLink(file, destination, docs.markdown_files, docs.source_files);
-    return target === undefined ? undefined : (
-      <WorkspaceLink
-        key={key}
-        address={target.source ? address({ kind: "source", file: target.file }) : view(target.file, target.section)}
-        onNavigate={onNavigate}
-      >
-        {label}
-      </WorkspaceLink>
-    );
+    const target = file === undefined ? undefined : documentLink(file, destination);
+    if (target === undefined) return undefined;
+    let next: WorkspaceAddress;
+    if (Object.hasOwn(docs.source_files, target.file)) {
+      next = address({ kind: "source", file: target.file });
+    } else if (Object.hasOwn(docs.markdown_files, target.file) || snapshot.repository_documents?.paths.includes(target.file)) {
+      next = address({ kind: "document", ...target });
+    } else if (baseline !== undefined && repositoryMarkdownLink(target.file)) {
+      next = address({ kind: "document", ...target, repositoryCommit: baseline });
+    } else {
+      return undefined;
+    }
+    const savedReference = next.kind === "change" && next.proposal?.design?.kind === "document" &&
+      next.proposal.design.repositoryCommit !== undefined;
+    return <WorkspaceLink key={key} address={next} onNavigate={onNavigate}
+      documentLink={savedReference || repositoryCommit !== undefined}>{label}</WorkspaceLink>;
   };
 
   const symbol: NonNullable<MarkdownOptions["symbol"]> = (kind, target, key) => {
@@ -118,6 +125,8 @@ export function DesignMarkdown({
   markdown, file, snapshot, address, onNavigate, flowAddress,
   diagrams = true, baseHeadingLevel = 2, surface = "document",
 }: DesignMarkdownProps) {
+  const documentRegion = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => { restoreDocumentReadingPlace(documentRegion.current); });
   const resolvers = createDesignMarkdownResolvers({ file, snapshot, address, onNavigate, flowAddress });
   const heading: NonNullable<MarkdownOptions["heading"]> = (_label, level, key, content) => {
     if (surface === "document" && baseHeadingLevel === 2 && level === 1) {
@@ -128,7 +137,8 @@ export function DesignMarkdown({
   };
 
   return (
-    <div className="doc-paper" data-doc-surface={surface === "card" ? "card" : undefined}>
+    <div ref={documentRegion} className="doc-paper" data-document-reading-file={file}
+      data-doc-surface={surface === "card" ? "card" : undefined}>
       {documentParts(markdown).map((part) => {
         const authored = part.kind === "authored";
         const content = authored
@@ -255,18 +265,24 @@ function resolveDesignSymbol(
   }
 }
 
-// documentLink links only files in this evaluation using repository-relative addresses.
-function documentLink(file: string, destination: string, markdown: Record<string, string>, source: Record<string, string>) {
+// documentLink resolves portable references relative to the displayed file.
+function documentLink(file: string, destination: string) {
   if (/^(?:[^/#]+:|\/|\\)/.test(destination)) return undefined;
   try {
     const url = new URL(destination, "https://project.invalid/" + file);
     if (url.origin !== "https://project.invalid" || url.search !== "") return undefined;
-    const path = decodeURIComponent(url.pathname.slice(1));
-    const goSource = Object.hasOwn(source, path);
-    return !goSource && !Object.hasOwn(markdown, path) ? undefined : {
-      file: path, section: url.hash === "" ? undefined : decodeURIComponent(url.hash.slice(1)), source: goSource,
+    return {
+      file: decodeURIComponent(url.pathname.slice(1)),
+      section: url.hash === "" ? undefined : decodeURIComponent(url.hash.slice(1)),
     };
   } catch {
     return undefined;
   }
+}
+
+// repositoryMarkdownLink recognizes relative links that can open a repository
+// reference. The owner read decides whether the path is an eligible file.
+function repositoryMarkdownLink(file: string): boolean {
+  return file.endsWith(".md") && (!file.includes("/") ||
+    file.startsWith("docs/") && !file.startsWith("docs/design/"));
 }

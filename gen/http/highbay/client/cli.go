@@ -3557,6 +3557,67 @@ func BuildGetRepositoryDocumentPayload(highbayGetRepositoryDocumentCommit *strin
 	return v, nil
 }
 
+// BuildGetRevisionRepositoryDocumentPayload builds the payload for the highbay
+// get_revision_repository_document endpoint from CLI flags.
+func BuildGetRevisionRepositoryDocumentPayload(highbayGetRevisionRepositoryDocumentChangeID *string, highbayGetRevisionRepositoryDocumentRequestRevision *string, highbayGetRevisionRepositoryDocumentExpectedCommit *string, highbayGetRevisionRepositoryDocumentPath *string) (*highbay.GetRevisionRepositoryDocumentPayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayGetRevisionRepositoryDocumentChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayGetRevisionRepositoryDocumentChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var requestRevision string
+	{
+		if highbayGetRevisionRepositoryDocumentRequestRevision == nil {
+			return nil, fmt.Errorf("missing required flag --request-revision")
+		}
+		requestRevision = *highbayGetRevisionRepositoryDocumentRequestRevision
+		err = goa.MergeErrors(err, goa.ValidatePattern("request_revision", requestRevision, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var expectedCommit string
+	{
+		if highbayGetRevisionRepositoryDocumentExpectedCommit == nil {
+			return nil, fmt.Errorf("missing required flag --expected-commit")
+		}
+		expectedCommit = *highbayGetRevisionRepositoryDocumentExpectedCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("expected_commit", expectedCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var path string
+	{
+		if highbayGetRevisionRepositoryDocumentPath == nil {
+			return nil, fmt.Errorf("missing required flag --path")
+		}
+		path = *highbayGetRevisionRepositoryDocumentPath
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetRevisionRepositoryDocumentPayload{}
+	v.ChangeID = changeID
+	v.RequestRevision = requestRevision
+	v.ExpectedCommit = highbay.RepositoryCommit(expectedCommit)
+	v.Path = path
+
+	return v, nil
+}
+
 // BuildGetStudioSnapshotPayload builds the payload for the highbay
 // get_studio_snapshot endpoint from CLI flags.
 func BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeID *string, highbayGetStudioSnapshotRequestRevision *string) (*highbay.GetStudioSnapshotPayload, error) {

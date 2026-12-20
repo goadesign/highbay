@@ -59,3 +59,36 @@ func repositoryDocumentMethod() {
 		})
 	})
 }
+
+// revisionRepositoryDocumentMethod reads a reference from a saved design's repository baseline.
+func revisionRepositoryDocumentMethod() {
+	Method("get_revision_repository_document", func() {
+		Description("Read one regular Markdown reference from an owned design revision's saved repository baseline. The browser sends the baseline commit it saw so Highbay can refuse a read if the saved baseline changed.")
+		Payload(func() {
+			Attribute("change_id", String, "Change Card whose saved design links to the reference.", func() { MinLength(1) })
+			Attribute("request_revision", String, "Exact design version whose repository baseline supplies the file.", func() {
+				Pattern("^[0-9a-f]{64}$")
+			})
+			Attribute("expected_commit", RepositoryCommit, "Document baseline commit shown by the saved design. Highbay compares it with the revision's own commit before reading.")
+			Attribute("path", String, "Markdown path relative to the project folder.", func() { MinLength(1) })
+			Required("change_id", "request_revision", "expected_commit", "path")
+		})
+		Result(func() {
+			Attribute("markdown", String, "Committed UTF-8 Markdown for the selected file.")
+			Required("markdown")
+		})
+		Error("not_found", ErrorResult, "The request, its committed repository baseline, or the regular Markdown file is unavailable.")
+		Error("conflict", ErrorResult, "The saved revision is unavailable or its document baseline changed. Reopen the saved design to read its references.")
+		Error("unprocessable", ErrorResult, "The committed file exceeds the document read limit or is not UTF-8 text.")
+		HTTP(func() {
+			GET("/changes/{change_id}/studio/repository-document")
+			Param("request_revision")
+			Param("expected_commit")
+			Param("path")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+		})
+	})
+}

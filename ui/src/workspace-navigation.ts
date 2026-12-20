@@ -6,6 +6,7 @@
 import { addressFromURL, workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import type { StudioSnapshot } from "./types";
 import type { ProposalArrival, SelectedChangeContent } from "./workspace-route";
+import { documentReadingPlace, setDocumentReadingReturn } from "./ui";
 
 // WorkspaceNavigationHost bridges navigation to the app shell state:
 // the current address and selected change content, the loaded merged
@@ -32,6 +33,13 @@ export interface WorkspaceNavigationHost {
 export interface WorkspaceNavigationOptions {
   arrival?: ProposalArrival;
   comparisonRevision?: string;
+}
+
+// replaceFollowedProposalAddress keeps a Back or Forward return in the same
+// history entry when its source is pinned to an earlier version.
+export function replaceFollowedProposalAddress(address: WorkspaceAddress) {
+  const saved = address.kind === "change" && address.proposal?.saved === true;
+  window.history.replaceState(saved ? window.history.state : null, "", workspaceURL(address));
 }
 
 // createWorkspaceNavigation builds the address-change functions for one
@@ -62,10 +70,13 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
     if (workspaceURL(next) !== workspaceURL(address)) {
       // The live proposal address may omit its revision. Record the exact
       // comparison on that entry without changing which address Back reopens.
-      if (comparisonRevision !== undefined || window.history.state !== null) {
-        window.history.replaceState(comparisonRevision === undefined ? null : { comparisonRevision }, "");
+      const place = documentReadingPlace(workspaceURL(next));
+      if (comparisonRevision !== undefined || place !== undefined || window.history.state !== null) {
+        window.history.replaceState(comparisonRevision === undefined && place === undefined
+          ? null : { comparisonRevision, documentReadingPlace: place }, "");
       }
       window.history.pushState(null, "", workspaceURL(next));
+      setDocumentReadingReturn();
     }
     host.setAddress(next);
     if (next.kind !== "project") host.clearMergeNotice();
@@ -100,6 +111,7 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
     const previous = host.getAddress();
     const next = addressFromURL(window.location.search);
     const state: unknown = window.history.state;
+    setDocumentReadingReturn(state);
     const revision = typeof state === "object" && state !== null && "comparisonRevision" in state
       ? state.comparisonRevision : undefined;
     host.setAddress(next);

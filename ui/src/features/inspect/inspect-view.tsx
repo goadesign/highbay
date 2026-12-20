@@ -87,10 +87,14 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
       onResolveLanding?.(address(firstContentDesignPosition(snapshot)));
     }
   }, [position === undefined, subject === undefined]);
-  const back: WorkspaceAddress = subject === undefined ? { kind: "project" } :
-    historical && subject.latestRevision !== undefined ? {
-      kind: "change", id: subject.changeID, proposal: { revision: subject.latestRevision, design: resolved },
-    } : { kind: "change", id: subject.changeID, proposal: saved ? undefined : { revision: subject.revision } };
+  // A different revision must open its own design rather than reuse a
+  // repository address that was authorized for the version on screen.
+  const latestPosition: DesignPosition = resolved.kind === "document" && resolved.repositoryCommit !== undefined
+    ? { kind: "document" } : resolved;
+  const latestAddress: WorkspaceAddress | undefined = subject?.latestRevision === undefined ? undefined :
+    { kind: "change", id: subject.changeID, proposal: { revision: subject.latestRevision, design: latestPosition } };
+  const back: WorkspaceAddress = latestAddress ??
+    (subject === undefined ? { kind: "project" } : { kind: "change", id: subject.changeID });
   const navigation: { label: string; view: DesignPosition }[] = [
     { label: subject === undefined ? "All flows" : "Overview", view: { kind: "overview" } },
     { label: "Architecture", view: { kind: "architecture" } },
@@ -147,11 +151,11 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
             <WorkspaceLink variant="quiet" address={back} title={subject.title} onNavigate={onNavigate}>
               Earlier version · Go to latest
             </WorkspaceLink>
-          ) : saved ? (
-            subject.latestRevision !== undefined && subject.latestRevision !== subject.revision ? (
+          ) : saved && snapshot.subject_kind === "confirmed" ? (
+            latestAddress !== undefined && subject.latestRevision !== subject.revision ? (
               <WorkspaceLink
                 variant="quiet"
-                address={{ kind: "change", id: subject.changeID, proposal: { revision: subject.latestRevision, design: resolved } }}
+                address={latestAddress}
                 title={subject.title}
                 onNavigate={onNavigate}
               >

@@ -11764,6 +11764,131 @@ func EncodeGetRepositoryDocumentError(encoder func(context.Context, http.Respons
 	}
 }
 
+// EncodeGetRevisionRepositoryDocumentResponse returns an encoder for responses
+// returned by the highbay get_revision_repository_document endpoint.
+func EncodeGetRevisionRepositoryDocumentResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.GetRevisionRepositoryDocumentResult)
+		enc := encoder(ctx, w)
+		body := NewGetRevisionRepositoryDocumentResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetRevisionRepositoryDocumentRequest returns a decoder for requests
+// sent to the highbay get_revision_repository_document endpoint.
+func DecodeGetRevisionRepositoryDocumentRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetRevisionRepositoryDocumentPayload, error) {
+	return func(r *http.Request) (*highbay.GetRevisionRepositoryDocumentPayload, error) {
+		var payload *highbay.GetRevisionRepositoryDocumentPayload
+		var (
+			changeID        string
+			requestRevision string
+			expectedCommit  string
+			path            string
+			err             error
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		qp := r.URL.Query()
+		requestRevision = qp.Get("request_revision")
+		if requestRevision == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("request_revision", requestRevision, "^[0-9a-f]{64}$"))
+		expectedCommit = qp.Get("expected_commit")
+		if expectedCommit == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("expected_commit", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("expected_commit", expectedCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		path = qp.Get("path")
+		if path == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("path", "query string"))
+		}
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetRevisionRepositoryDocumentPayload(changeID, requestRevision, expectedCommit, path)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetRevisionRepositoryDocumentError returns an encoder for errors
+// returned by the get_revision_repository_document highbay endpoint.
+func EncodeGetRevisionRepositoryDocumentError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetRevisionRepositoryDocumentNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetRevisionRepositoryDocumentConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetRevisionRepositoryDocumentUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetRevisionRepositoryDocumentForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeGetStudioSnapshotResponse returns an encoder for responses returned by
 // the highbay get_studio_snapshot endpoint.
 func EncodeGetStudioSnapshotResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {

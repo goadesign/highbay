@@ -181,6 +181,8 @@ var operationRoles = map[string][]CallerKind{
 	"get_skeptic_assignment":    {CallerSkeptic},
 	"record_dissent_response":   {CallerGuide},
 	"save_diagram_layout":       {CallerUser}, "write_baseline_layout": {CallerUser},
+
+	"get_revision_repository_document": {CallerUser},
 }
 
 // OperationAllowed reports the same policy used by both transports and tool listing.
@@ -357,6 +359,7 @@ func applyOperationPolicy(
 	e.ReadDesignDetail = wrap("read_design_detail", e.ReadDesignDetail)
 	e.GetStudioSourceIndex = wrap("get_studio_source_index", e.GetStudioSourceIndex)
 	e.GetRepositoryDocument = wrap("get_repository_document", e.GetRepositoryDocument)
+	e.GetRevisionRepositoryDocument = wrap("get_revision_repository_document", e.GetRevisionRepositoryDocument)
 	e.SubmitDesignUpdate = wrap("submit_design_update", e.SubmitDesignUpdate)
 	e.OpenDesignDocument = wrap("open_design_document", e.OpenDesignDocument)
 	e.CancelDesignUpdate = wrap("cancel_design_update", e.CancelDesignUpdate)

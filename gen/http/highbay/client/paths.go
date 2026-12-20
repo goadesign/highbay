@@ -559,6 +559,11 @@ func GetRepositoryDocumentHighbayPath() string {
 	return "/studio/repository-document"
 }
 
+// GetRevisionRepositoryDocumentHighbayPath returns the URL path to the highbay service get_revision_repository_document HTTP endpoint.
+func GetRevisionRepositoryDocumentHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/studio/repository-document", changeID)
+}
+
 // GetStudioSnapshotHighbayPath returns the URL path to the highbay service get_studio_snapshot HTTP endpoint.
 func GetStudioSnapshotHighbayPath() string {
 	return "/studio/snapshot"

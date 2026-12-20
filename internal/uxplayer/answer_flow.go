@@ -186,7 +186,8 @@ func takeAnswerFlow(ctx context.Context, ws *workspace) error {
 func evaluateDraftBeforeAnswers(ctx context.Context, ws *workspace) error {
 	draft, err := prepareReservationDraft(ctx, ws, "docs/design/reservation-pickup.md",
 		"# Picking up reservations\n\n## Pickup instructions\n\n"+
-			strings.Repeat("Members collect a hold at the pickup desk and confirm the reservation before taking the book. ", 4)+"\n\n"+
+			strings.Repeat("Members collect a hold at the pickup desk and confirm the reservation before taking the book. ", 4)+
+			"Read the [pickup reference](../pickup-reference.md#hours--holidays) for opening hours.\n\n"+
 			strings.Repeat("The label \\`@all\\` & the pickup date are printed on the reservation slip. ", 4)+"\n")
 	if err != nil {
 		return err

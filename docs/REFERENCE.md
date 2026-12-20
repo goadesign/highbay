@@ -1191,6 +1191,7 @@ all act for that owner.
 | [`read_design_detail`](#read_design_detail) | ✓ | ✓ | ✓ | ✓ | | | MCP tool |
 | [`get_studio_source_index`](#get_studio_source_index) | ✓ | | | | | | HTTP |
 | [`get_repository_document`](#get_repository_document) | ✓ | | | | | | HTTP |
+| [`get_revision_repository_document`](#get_revision_repository_document) | ✓ | | | | | | HTTP |
 | [`answer_decisions`](#answer_decisions) | ✓ | | | | | | HTTP |
 | [`submit_design_review`](#submit_design_review) | | | ✓ | | | | MCP tool and HTTP |
 | [`save_diagram_layout`](#save_diagram_layout) | ✓ | | | | | | HTTP |
@@ -2595,6 +2596,7 @@ source files, and step-through data.
 | `design_docs` | The Markdown files under `docs/design/` with their contents and `@symbol` references, and, read-only, the design's Go source. |
 | `embedded_design_changes` | Added, changed, and removed files matched by the design's Go embed directives. Shows paths, byte sizes, and complete short text previews where they fit. Includes a count of changed files beyond the response budget. |
 | `repository_documents` | For a committed repository design, the paths of regular Markdown files at the top of the project folder and under its `docs/`, excluding `docs/design/`. A failed scan reports `unavailable`. Read a file through [`get_repository_document`](#get_repository_document). |
+| `repository_document_commit` | For the owner reading a saved design, the repository commit that supplied its linked references, when available. Use it as `expected_commit` through [`get_revision_repository_document`](#get_revision_repository_document). |
 
 | Refusal | When |
 | --- | --- |
@@ -2675,6 +2677,21 @@ Highbay reads the committed regular file and returns its `markdown`.
 | --- | --- |
 | `not_found` (`404`) | The path is outside Repository docs or the commit has no regular Markdown file there. |
 | `conflict` (`409`) | Repository `HEAD` moved. Refresh Current design and select the document again. |
+| `unprocessable` (`422`) | The file exceeds the 1 MiB read limit or is not UTF-8 text. |
+
+#### `get_revision_repository_document`
+
+The browser sends `GET /changes/{change_id}/studio/repository-document` with the
+displayed `request_revision`, `expected_commit` from the saved design, and the
+linked `path` relative to the project folder. Highbay selects the owned
+revision's repository baseline and checks that it matches `expected_commit`.
+It reads one eligible regular Markdown file and returns its `markdown` using
+the same path and size rules as [`get_repository_document`](#get_repository_document).
+
+| Refusal | When |
+| --- | --- |
+| `not_found` (`404`) | The request, its committed repository baseline, or the eligible regular Markdown file is unavailable. |
+| `conflict` (`409`) | The revision is unavailable or its document baseline changed. Reopen the saved design to read its references. |
 | `unprocessable` (`422`) | The file exceeds the 1 MiB read limit or is not UTF-8 text. |
 
 #### `export_agreed_design_view`
