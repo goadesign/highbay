@@ -14447,7 +14447,11 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         buildAddress: { kind: "change", id: "chg-lib" }, missingAgreementTitle: false,
         agreementRow: () => sharedAgreement, included: [sharedAgreement], waitingAgreements: [],
         work: buildStageWork(sharedTarget, sharedSaved, sharedRoles, sharedActivity),
-        buildDesign: null, testFindings: null, subjectError: null, buildBusy: false, disconnected: false,
+        buildDesign: { targetID: "tgt-shared", snapshot: {
+          service_contracts: [{ service_key: "catalog", title: "Catalog" }, { service_key: "loans", title: "Loans" }],
+          flows: [], areas: [], services_views: [], proposal_flow_keys: [],
+        } },
+        testFindings: null, subjectError: null, buildBusy: false, disconnected: false,
         workspace: {
           version: "v1",
           open_build: { change_id: "chg-lib", request_revision: "r1", total_slices: 2, checked_slices: 1, target_progress: sharedTarget },
@@ -14474,8 +14478,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.ok(detail().textContent.includes("Builder · Loans and Tester are waiting for you."),
       "Verify names each waiting worker once, by the service it works on now");
     assert.deepEqual([...detail().querySelectorAll("button")].map((item) => item.textContent).filter((label) => label.startsWith("Open ")),
-      ["Open loans", "Open Acceptance tests"], "one Open per waiting worker, to its live row");
-    React.act(() => { button("Open loans").click(); });
+      ["Open Loans", "Open Acceptance tests"], "one Open per waiting worker, to its live row");
+    React.act(() => { button("Open Loans").click(); });
     assert.equal(detail().getAttribute("data-build-row"), "service:loans");
     assert.ok(terminalRow()?.textContent.includes("Waiting for your input."), "the loans row holds the Builder's terminal and reason");
     React.act(() => { button("Open terminal").click(); });
