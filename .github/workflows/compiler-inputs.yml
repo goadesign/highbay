@@ -62,12 +62,10 @@ jobs:
         id: compiler-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
-          # Start from the newest compiled packages for this toolchain and
-          # image family, so only packages whose inputs changed compile. Go
-          # keys each entry by its inputs; go commands trim entries unused for
-          # five days, at most once a day, which bounds growth only on a
-          # best-effort basis. No earlier module archive is carried forward.
-          reuse-compatible: build
+          # On a changed key, macOS starts from the previous compatible
+          # compiled archive to fit the runner budget. Linux compiles from an
+          # empty cache so the new archive contains only the current closure.
+          reuse-compatible: ${{ runner.os == 'macOS' && 'build' || 'false' }}
       - name: Prepare the complete native compiler closure when an archive is missing
         if: steps.compiler-cache.outputs.build-hit != 'true' || steps.compiler-cache.outputs.modules-hit != 'true'
         run: |
