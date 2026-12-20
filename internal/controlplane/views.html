@@ -2906,6 +2906,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       padding-block: var(--s7) 56px;
     }
   }
+  @media (max-width: 480px) {
+    .workspace-main[data-view=build] {
+      padding-block-start: var(--s4);
+    }
+  }
   @media (min-width: 861px) and (max-width: 1040px) {
     .workspace-main[data-layout=split] {
       grid-template-columns: minmax(0, 1fr) 280px;
@@ -9475,22 +9480,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .build-stage-header {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-rows: auto 44px;
       gap: var(--s2);
     }
-    .build-stage-title {
-      display: contents;
-    }
     .build-stage-title > h1 {
-      grid-column: 1 / -1;
+      display: grid;
+      align-items: center;
       min-block-size: 2lh;
     }
-    .build-stage-title > .ui-badge {
-      grid-area: 2 / 1;
-      justify-self: start;
-    }
     .build-stage-actions {
-      grid-area: 2 / 2;
       justify-content: flex-end;
       align-items: center;
       gap: var(--s1);
@@ -9498,6 +9495,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .build-stage-actions > :is(.ui-button, .workspace-link) {
       min-block-size: 44px;
       padding-inline: var(--s2);
+    }
+    .build-list > li > .ui-button {
+      min-block-size: 48px;
+      padding-block: 6px;
     }
   }
   @media (pointer: coarse) {
@@ -38058,6 +38059,10 @@ if (state?.type !== "current" || !agentActivityIsWorking(state)) return;
 let step = agentReportStep({ steps: state.value.steps });
 return step.title === void 0 ? { title: "Working" } : { title: step.title, count: step.count };
 }
+function buildWorkerSummary(phase, activity) {
+let state = activity?.state;
+return state?.type === "current" && state.value.status === "between_steps" ? "".concat(phase, " \xB7 Between steps") : phase;
+}
 var preparingHeadings = {
 prepare_base: "Generating service contracts and code",
 carry_work: "Carrying checked services forward",
@@ -38125,6 +38130,7 @@ workerHandle: slice.worker_handle,
 conflicts: slice.conflict_paths,
 checked,
 active,
+rechecking: update === "rechecking",
 attention,
 blocker
 };
@@ -121526,7 +121532,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 "span",
 {
 className: "build-status-mark",
-"data-status": status,
+"data-status": status === "active" && !animated ? "pending" : status,
 "data-check-settling": settling || void 0,
 "data-animated": status === "active" && animated || void 0,
 "aria-hidden": "true",
@@ -121617,16 +121623,13 @@ startupChanges
 }) {
 if (selectedRow === void 0)
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: loadingSlices ? "Loading build progress\u2026" : "Preparing build workspace\u2026" });
-let setupStopped = phase === "setup_blocked", activeFailureAttempt = verification?.repair_attempt ?? (verification?.latest_attempt.state === "failed" || verification?.latest_attempt.state === "not_completed" ? verification.latest_attempt : void 0);
+let rowDescription = "build-tab-description-".concat(selectedRow.key), setupStopped = phase === "setup_blocked", activeFailureAttempt = verification?.repair_attempt ?? (verification?.latest_attempt.state === "failed" || verification?.latest_attempt.state === "not_completed" ? verification.latest_attempt : void 0);
 if (selectedRow.kind === "prepare")
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "build-detail-head", children: /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(BuildStatusMark, { status: selectedRow.status, animated: selectedRow.pulse }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, children: "Build setup" })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: setupStopped ? "warning" : "accent", children: setupStopped ? "Stopped" : "Preparing" })
-] }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, "aria-describedby": rowDescription, children: "Build setup" })
+] }) }),
 paused ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: "Your agreement is saved. Highbay is preparing working copies and build agents automatically." }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 ProgressChecklist,
@@ -121642,28 +121645,25 @@ animate: !offline && !paused && !setupStopped
 if (selectedRow.kind === "service") {
 let service = services.find((item) => "service:".concat(item.id) === selectedRow.key);
 if (service === void 0) return null;
-let role = service.builder, serviceBadgeLabel = service.checked ? "Checked" : service.detail, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), wait = service.checked ? void 0 : workerWait(service.blocker), blockerText = service.blocker !== void 0 && !(hasRecovery && isStartableBlocker(service.blocker)) ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, checkedStatusNote = phase === "review_ready" ? "Verification passed." : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.", serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
+let role = service.builder, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), wait = service.checked ? void 0 : workerWait(service.blocker), blockerText = service.blocker !== void 0 && !(hasRecovery && isStartableBlocker(service.blocker)) ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, checkedStatusNote = phase === "review_ready" ? void 0 : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.", serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
 ...activeFailureAttempt,
 failure_reasons: filterServiceFailureReasons(activeFailureAttempt.failure_reasons, service.id, flowServices)
 } : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "build-detail-head", children: /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(BuildStatusMark, { status: selectedRow.status, animated: selectedRow.pulse }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, children: service.address === void 0 ? service.title : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(WorkspaceLink, { variant: "quiet", address: service.address, onNavigate, children: service.title }) })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: service.checked ? "success" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default", children: serviceBadgeLabel })
-] }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, "aria-describedby": rowDescription, children: service.address === void 0 ? service.title : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(WorkspaceLink, { variant: "quiet", address: service.address, onNavigate, children: service.title }) })
+] }) }),
 role === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-worker", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(RoleAvatar, { role: "builder" }),
 onFocusAgent === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-worker-name", children: workerLabel }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(LinkButton, { variant: "quiet", onClick: () => onFocusAgent(role), children: workerLabel }),
 !service.checked && role.availability === "connected" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-model", children: "in your session" }) : null
 ] }),
-service.checked ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
+service.checked ? role !== void 0 && checkedStatusNote === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
 "Checked by ",
 workerLabel,
-". ",
-checkedStatusNote
+".",
+checkedStatusNote === void 0 ? null : " ".concat(checkedStatusNote)
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
 blockerText === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: blockerText }),
 serviceFailureAttempt !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
@@ -121711,13 +121711,10 @@ serviceTitles
 if (selectedRow.kind === "tests" && testerStatus !== void 0) {
 let role = testerRole, wait = testerStatus.ready ? void 0 : workerWait(testerBlocker), blockerText = testerBlocker !== void 0 && !(hasRecovery && isStartableBlocker(testerBlocker)) ? describeWorkerBlocker(testerBlocker, serviceTitles) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "build-detail-head", children: /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(BuildStatusMark, { status: selectedRow.status, animated: selectedRow.pulse }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, children: "Acceptance tests" })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: testerStatus.ready ? "success" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default", children: testerStatus.label })
-] }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, "aria-describedby": rowDescription, children: "Acceptance tests" })
+] }) }),
 role === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-worker", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(RoleAvatar, { role: "test_writer" }),
 onFocusAgent === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-worker-name", children: "Tester" }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(LinkButton, { variant: "quiet", onClick: () => onFocusAgent(role), children: "Tester" }),
@@ -121725,7 +121722,7 @@ onFocusAgent === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", 
 ] }),
 testerStatus.ready ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
 "Acceptance tests are accepted. ",
-phase === "review_ready" ? "Verification passed." : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification."
+phase === "review_ready" ? null : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification."
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
 testerStatus.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: testerStatus.detail }),
 blockerText === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: blockerText }),
@@ -121770,13 +121767,13 @@ return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragm
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-head section-heading", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(BuildStatusMark, { status: selectedRow.status, animated: selectedRow.pulse }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, children: "Verify" })
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, "aria-describedby": rowDescription, children: "Verify" })
 ] }),
 phase !== "review_ready" && blocked === void 0 && verdict !== void 0 && (latest?.state === "failed" || latest?.state === "not_completed" || repair !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(WorkspaceLink, { variant: "accent", address: verdict, onNavigate, children: [
 "Review result ",
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Icon, { name: "arrow" })
 ] }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: selectedRow.status === "done" ? "success" : selectedRow.status === "failed" ? "destructive" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default", children: startupNeedsYou ? "Needs you" : selectedRow.summary })
+startupNeedsYou ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: "warning", children: "Needs you" }) : null
 ] }),
 startupReview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 ServiceStartupReviewCard,
@@ -121808,7 +121805,7 @@ phase === "review_ready" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("secti
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: latest !== void 0 && latest.number > 1 ? "All assembled services and acceptance tests passed after repair. Review the result or try the running services before merging." : "All assembled services and acceptance tests passed. Review the result or try the running services before merging." }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "workspace-actions", children: verdict === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(WorkspaceLink, { variant: "primary", address: verdict, onNavigate, children: [
-"Review verified build ",
+"Review result ",
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Icon, { name: "arrow" })
 ] }) })
 ] }) : null,
@@ -121850,8 +121847,8 @@ waitingNote === void 0 ? null : " ".concat(waitingNote),
 waitingActions
 ] }) : null,
 !paused && phase === "repairing" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
-waitingNote ?? "Builders are repairing the failure above.",
-" Highbay will run verification again once the updated services are checked.",
+waitingNote === void 0 ? null : "".concat(waitingNote, " "),
+"Highbay will run verification again once the updated services are checked.",
 waitingActions
 ] }) : null,
 autoVerifyFailure !== void 0 && !hasRecovery && phase !== "review_ready" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(Alert, { variant: "warning", role: "alert", children: [
@@ -122204,10 +122201,10 @@ rows.push({
 key: "service:".concat(service.id),
 kind: "service",
 title: service.title,
-summary: isChecked ? "Checked" : service.detail,
+summary: isChecked ? "Checked" : isActive ? buildWorkerSummary(service.detail, service.report) : service.detail,
 currentStep: currentStep2,
 status,
-pulse: currentStep2 !== void 0 && !offline,
+pulse: isActive && !offline && (service.rechecking === !0 || currentStep2 !== void 0),
 settled: isChecked
 });
 }
@@ -122217,7 +122214,7 @@ rows.push({
 key: "tests",
 kind: "tests",
 title: "Acceptance tests",
-summary: testerStatus.ready ? "Tests accepted" : testerStatus.label,
+summary: isActive ? buildWorkerSummary(testerStatus.label, testerReport) : testerStatus.label,
 currentStep: currentStep2,
 status,
 pulse: status === "active" && !offline && (currentStep2 !== void 0 || testerStatus.state === "reported"),

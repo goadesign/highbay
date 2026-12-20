@@ -9491,7 +9491,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   assert.ok(verifyingHtml.includes("Verifying fix for Run #1") && verifyingHtml.includes("Catalog stock check returned 500"),
     "running re-verification keeps the Run #1 failure reason visible until it passes");
 
-  // Passing build renders an in-place Completion Hero with one primary Review verified build CTA
+  // Passing build renders its exact run with one primary Review result action
   // (trying services lives exclusively in Validate as the final step).
   const passedHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Verification passed",
@@ -9512,8 +9512,8 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     busy: false,
   }));
   assert.ok(passedHtml.includes('class="build-hero"') && passedHtml.includes("Verification passed on Run #2") &&
-    passedHtml.includes("Review verified build") && !passedHtml.includes("Try it live"),
-    "review_ready renders the in-place Build Completion Hero with Review verified build only");
+    passedHtml.includes("Review result") && !passedHtml.includes("Try it live"),
+    "the completed build names the exact run and offers Review result");
 
   // defaultSelectedBuildRow follows active phase and prioritizes blocked workers.
   assert.equal(defaultSelectedBuildRow([
@@ -12528,7 +12528,8 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     }],
     offline: false,
   }));
-  assert.ok(activeWorkerHtml.includes('class="build-status-mark" data-status="active"'));
+  assert.match(activeWorkerHtml, /id="build-tab-service:orders"[^>]*><span class="build-status-mark" data-status="pending"/,
+    "an assigned service has a waiting mark before Highbay observes current work");
   assert.equal(activeWorkerHtml.includes('data-animated="true"'), false,
     "the saved Build task stays neutral while the activity panel shows live work");
 
@@ -12536,12 +12537,19 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     ...prepBase,
     phase: "implementing",
     preparationSteps: [],
-    services: [{ id: "orders", title: "Orders", detail: "Building", checked: false, active: true, conflicts: [], builder: undefined }],
+    services: [{
+      id: "orders", title: "Orders", detail: "Building", checked: false, active: true, conflicts: [],
+      report: agentActivityFixture("builder-orders", "between_steps", [
+        { title: "Read the build target", status: "done" }, { title: "Run the unit tests", status: "pending" },
+      ]).actor.value,
+    }],
     testerStatus: { state: "assigned", label: "Writing tests", ready: false, active: true, attention: false },
     offline: false,
   }));
   assert.equal(idleWaitingHtml.includes('data-animated="true"'), false,
     "BuildView stays motionless while waiting for workers");
+  assert.ok(idleWaitingHtml.includes("Building · Between steps"),
+    "an observed turn pause keeps the assigned phase and distinguishes it from live work");
 
   const attachedWorkerHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
     ...prepBase,

@@ -2428,9 +2428,8 @@ async function visitFailedResult(tab, origin, captureDir, scenarioName, viewport
   const clicked = await evaluate(
     tab,
     `(() => {
-      const link = Array.from(document.querySelectorAll("a, button")).find((el) =>
-        /^(review result|review verified build|review & ship|validate)$/i.test((el.textContent || "").trim())
-      );
+      const link = Array.from(document.querySelectorAll('main[data-view="build"] a')).find((el) =>
+        el.textContent.trim() === "Review result");
       if (link) { link.click(); return (link.textContent || "").trim(); }
       return "";
     })()`
@@ -2506,18 +2505,22 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
   const opened = await evaluate(
     tab,
     `(() => {
-      const target = Array.from(document.querySelectorAll("a, button")).find((el) =>
-        /^(review result|review verified build|review & ship|review and ship|validate)$/i.test((el.textContent || "").trim())
-      );
-      if (!target) return "";
-      const txt = (target.textContent || "").trim();
-      target.click();
-      return txt;
+      const target = Array.from(document.querySelectorAll('main[data-view="build"] a')).find((link) =>
+        link.textContent.trim() === "Review result");
+      if (!target?.search.includes("verdict=")) return "";
+      document.getElementById("highbay-needs-you-toggle")?.click();
+      return target.href;
     })()`
   );
   if (!opened) {
     throw new Error("verify-repair-recovery: could not open Validate from Build completion");
   }
+  const review = `Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-row a"))
+    .find(link => link.href === ${JSON.stringify(opened)} && link.textContent.includes("Verification passed"))`;
+  if ((await until(tab, `Boolean(${review})`)).timed_out) {
+    throw new Error("verify-repair-recovery: Needs you must offer the same passed run as Review result");
+  }
+  await evaluate(tab, `(${review}).click()`);
   const mergeReady = await until(
     tab,
     `Array.from(document.querySelectorAll("button")).some((b) => /approve and merge/i.test((b.textContent || "").trim()))`,
@@ -6535,10 +6538,20 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         .some(button => button.textContent.trim() === "Open terminal")`);
       if (stageTerminal) throw new Error("Verify duplicated the terminal action from Activity and Needs you");
       await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
-      const needsYou = await until(tab, `Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-row button"))
-        .some(button => /Builder.*loans/.test(button.textContent))`);
+      const needsYouWorker = `Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-row button"))
+        .find(button => /Builder.*loans/.test(button.textContent))`;
+      const needsYou = await until(tab, `Boolean(${needsYouWorker})`);
       if (needsYou.timed_out) throw new Error("Needs you must include the same blocked Loans Builder");
-      await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+      await evaluate(tab, `(${needsYouWorker}).click()`);
+      const terminal = await until(tab, `(() => {
+        const title = document.getElementById("build-tab-service:loans")?.getAttribute("aria-label");
+        const pane = document.querySelector("#highbay-agents[data-terminal] .workspace-terminal");
+        return pane?.getAttribute("aria-label") === "Builder · " + title + " terminal" &&
+          pane.querySelector(".xterm-rows")?.textContent.includes("Highbay scripted agent");
+      })()`);
+      if (terminal.timed_out) throw new Error("Needs you must open the blocked Loans Builder's terminal");
+      await evaluate(tab, 'document.getElementById("highbay-terminal-back").click()');
+      await closeAgentsDock(tab);
       // The repair waits on the person: Verify names the Builder whose terminal
       // waits for them and opens its row, which says why beside its terminal.
       const waiting = await until(tab, `(() => {
@@ -7055,7 +7068,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         const retained = await until(tab, `(() => {
           const detail = document.getElementById("build-stage-detail");
           return detail?.getAttribute("aria-labelledby") === ${JSON.stringify(id)} &&
-            detail.querySelectorAll('[aria-label="Builder checklist"] [data-work-step]').length === 6;
+            detail.querySelectorAll('[aria-label="Builder checklist"] [data-work-step]').length === 6 &&
+            document.getElementById(${JSON.stringify(id)})?.textContent.includes("Repairing · Between steps") &&
+            detail.querySelector(".build-detail-head .build-status-mark")?.dataset.status === "pending";
         })()`);
         if (retained.timed_out) throw new Error(`the idle ${id} must keep its own repair checklist`);
       }

@@ -502,27 +502,17 @@
   .build-stage-header {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto 44px;
     gap: var(--s2);
   }
 
-  .build-stage-title {
-    display: contents;
-  }
-
   .build-stage-title > h1 {
-    grid-column: 1 / -1;
-    /* A second line can fit without moving the actions or saved result. */
+    /* A second line can fit without moving the list or its saved result. */
+    display: grid;
+    align-items: center;
     min-block-size: 2lh;
   }
 
-  .build-stage-title > .ui-badge {
-    grid-area: 2 / 1;
-    justify-self: start;
-  }
-
   .build-stage-actions {
-    grid-area: 2 / 2;
     justify-content: flex-end;
     align-items: center;
     gap: var(--s1);
@@ -531,6 +521,11 @@
   .build-stage-actions > :is(.ui-button, .workspace-link) {
     min-block-size: 44px;
     padding-inline: var(--s2);
+  }
+
+  .build-list > li > .ui-button {
+    min-block-size: 48px;
+    padding-block: 6px;
   }
 }
 

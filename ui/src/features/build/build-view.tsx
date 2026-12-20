@@ -16,7 +16,7 @@ import {
   BuildDetailPane, BuildStatusMark, type BuildServiceDetailRow, type BuildWorkerActions,
 } from "./build-detail";
 import {
-  buildVerifySummary, buildWorkerStep, defaultSelectedBuildRow,
+  buildVerifySummary, buildWorkerStep, buildWorkerSummary, defaultSelectedBuildRow,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
 import {
@@ -429,10 +429,10 @@ export function BuildView({
       key: `service:${service.id}`,
       kind: "service",
       title: service.title,
-      summary: isChecked ? "Checked" : service.detail,
+      summary: isChecked ? "Checked" : isActive ? buildWorkerSummary(service.detail, service.report) : service.detail,
       currentStep,
       status,
-      pulse: currentStep !== undefined && !offline,
+      pulse: isActive && !offline && (service.rechecking === true || currentStep !== undefined),
       settled: isChecked,
     });
   }
@@ -445,7 +445,7 @@ export function BuildView({
       key: "tests",
       kind: "tests",
       title: "Acceptance tests",
-      summary: testerStatus.ready ? "Tests accepted" : testerStatus.label,
+      summary: isActive ? buildWorkerSummary(testerStatus.label, testerReport) : testerStatus.label,
       currentStep,
       status,
       pulse: status === "active" && !offline && (currentStep !== undefined || testerStatus.state === "reported"),

@@ -31,6 +31,7 @@ export interface BuildServiceDetailRow {
   detail: string;
   checked: boolean;
   active?: boolean;
+  rechecking?: boolean;
   attention?: boolean;
   conflicts: readonly string[];
   address?: WorkspaceAddress;
@@ -98,8 +99,9 @@ export function BuildStatusMark({ status, animated, settle = false }: {
   settle?: boolean;
 }) {
   const settling = useCheckSettling(status === "done", settle);
+  const mark = status === "active" && !animated ? "pending" : status;
   return (
-    <span className="build-status-mark" data-status={status} data-check-settling={settling || undefined}
+    <span className="build-status-mark" data-status={mark} data-check-settling={settling || undefined}
       data-animated={status === "active" && animated || undefined} aria-hidden="true">
       {status === "done" ? <Icon name="check" />
         : status === "failed" ? <Icon name="close" />
@@ -199,6 +201,7 @@ export function BuildDetailPane({
     return <p className="build-detail-note">{loadingSlices ? "Loading build progress…" : "Preparing build workspace…"}</p>;
   }
 
+  const rowDescription = `build-tab-description-${selectedRow.key}`;
   const setupStopped = phase === "setup_blocked";
   // Persistent repair cause: keep the failed attempt that triggered repair visible
   // on both Verify and active repair service panes so failures never vanish mid-repair.
@@ -213,9 +216,8 @@ export function BuildDetailPane({
       <div className="build-detail-head">
         <div className="build-detail-title">
           <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
-          <h2 tabIndex={-1}>Build setup</h2>
+          <h2 tabIndex={-1} aria-describedby={rowDescription}>Build setup</h2>
         </div>
-        <Badge variant={setupStopped ? "warning" : "accent"}>{setupStopped ? "Stopped" : "Preparing"}</Badge>
       </div>
       {paused ? null : (
         <p className="build-detail-note">Your agreement is saved. Highbay is preparing working copies and build agents automatically.</p>
@@ -234,7 +236,6 @@ export function BuildDetailPane({
     const service = services.find((item) => `service:${item.id}` === selectedRow.key);
     if (service === undefined) return null;
     const role = service.builder;
-    const serviceBadgeLabel = service.checked ? "Checked" : service.detail;
     // Pin Builder attribution to this slice's own service key so a shared Builder moving
     // to another service never re-labels a completed slice.
     const workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey);
@@ -247,7 +248,7 @@ export function BuildDetailPane({
       ? describeWorkerBlocker(service.blocker, serviceTitles)
       : undefined;
     const checkedStatusNote = phase === "review_ready"
-      ? "Verification passed."
+      ? undefined
       : phase === "verifying"
         ? "Verification is running."
         : phase === "verification_failed"
@@ -263,15 +264,12 @@ export function BuildDetailPane({
       <div className="build-detail-head">
         <div className="build-detail-title">
           <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
-          <h2 tabIndex={-1}>
+          <h2 tabIndex={-1} aria-describedby={rowDescription}>
             {service.address === undefined
               ? service.title
               : <WorkspaceLink variant="quiet" address={service.address} onNavigate={onNavigate}>{service.title}</WorkspaceLink>}
           </h2>
         </div>
-        <Badge variant={service.checked ? "success" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
-          {serviceBadgeLabel}
-        </Badge>
       </div>
       {role === undefined ? null : (
         <div className="build-detail-worker">
@@ -285,9 +283,11 @@ export function BuildDetailPane({
         </div>
       )}
       {service.checked ? (
-        <p className="build-detail-note">
-          Checked by {workerLabel}. {checkedStatusNote}
-        </p>
+        role !== undefined && checkedStatusNote === undefined ? null : (
+          <p className="build-detail-note">
+            Checked by {workerLabel}.{checkedStatusNote === undefined ? null : ` ${checkedStatusNote}`}
+          </p>
+        )
       ) : <>
         {blockerText === undefined ? null : <p className="build-detail-note">{blockerText}</p>}
         {serviceFailureAttempt !== undefined ? (
@@ -337,11 +337,8 @@ export function BuildDetailPane({
       <div className="build-detail-head">
         <div className="build-detail-title">
           <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
-          <h2 tabIndex={-1}>Acceptance tests</h2>
+          <h2 tabIndex={-1} aria-describedby={rowDescription}>Acceptance tests</h2>
         </div>
-        <Badge variant={testerStatus.ready ? "success" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
-          {testerStatus.label}
-        </Badge>
       </div>
       {role === undefined ? null : (
         <div className="build-detail-worker">
@@ -357,7 +354,7 @@ export function BuildDetailPane({
       {testerStatus.ready ? (
         <p className="build-detail-note">
           Acceptance tests are accepted. {phase === "review_ready"
-            ? "Verification passed."
+            ? null
             : phase === "verifying"
               ? "Verification is running."
               : phase === "verification_failed"
@@ -410,15 +407,13 @@ export function BuildDetailPane({
     <div className="build-detail-head section-heading">
       <div className="build-detail-title">
         <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
-        <h2 tabIndex={-1}>Verify</h2>
+        <h2 tabIndex={-1} aria-describedby={rowDescription}>Verify</h2>
       </div>
       {phase !== "review_ready" && blocked === undefined && verdict !== undefined &&
           (latest?.state === "failed" || latest?.state === "not_completed" || repair !== undefined) ? (
         <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result <Icon name="arrow" /></WorkspaceLink>
       ) : null}
-      <Badge variant={selectedRow.status === "done" ? "success" : selectedRow.status === "failed" ? "destructive" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
-        {startupNeedsYou ? "Needs you" : selectedRow.summary}
-      </Badge>
+      {startupNeedsYou ? <Badge variant="warning">Needs you</Badge> : null}
     </div>
     {startupReview === undefined ? null : (
       <ServiceStartupReviewCard review={startupReview} changes={startupChanges} busy={busy || offline} serviceTitles={serviceTitles}
@@ -451,7 +446,7 @@ export function BuildDetailPane({
         <div className="workspace-actions">
           {verdict === undefined ? null : (
             <WorkspaceLink variant="primary" address={verdict} onNavigate={onNavigate}>
-              Review verified build <Icon name="arrow" />
+              Review result <Icon name="arrow" />
             </WorkspaceLink>
           )}
         </div>
@@ -504,7 +499,8 @@ export function BuildDetailPane({
     ) : null}
     {!paused && phase === "repairing" ? (
       <p className="build-detail-note">
-        {waitingNote ?? "Builders are repairing the failure above."} Highbay will run verification again once the updated services are checked.
+        {waitingNote === undefined ? null : `${waitingNote} `}
+        Highbay will run verification again once the updated services are checked.
         {waitingActions}
       </p>
     ) : null}

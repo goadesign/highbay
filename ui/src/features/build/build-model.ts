@@ -81,6 +81,7 @@ export interface BuildServiceSummary {
   conflicts: readonly string[];
   checked: boolean;
   active: boolean;
+  rechecking: boolean;
   attention: boolean;
   // blocker is the worker blocker that applies to this slice (sliceBlocker).
   blocker?: BuildWorkerBlocker;
@@ -104,6 +105,12 @@ export function buildWorkerStep(activity: WorkspaceAgentActivity | undefined): B
   if (state?.type !== "current" || !agentActivityIsWorking(state)) return undefined;
   const step = agentReportStep({ steps: state.value.steps });
   return step.title === undefined ? { title: "Working" } : { title: step.title, count: step.count };
+}
+
+// buildWorkerSummary keeps the assigned phase visible when the worker is between steps.
+export function buildWorkerSummary(phase: string, activity: WorkspaceAgentActivity | undefined): string {
+  const state = activity?.state;
+  return state?.type === "current" && state.value.status === "between_steps" ? `${phase} · Between steps` : phase;
 }
 
 const preparingHeadings: Record<BuildSetupStepRow["key"], string> = {
@@ -233,6 +240,7 @@ export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["b
       conflicts: slice.conflict_paths,
       checked,
       active,
+      rechecking: update === "rechecking",
       attention,
       blocker,
     };
