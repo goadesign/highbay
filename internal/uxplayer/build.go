@@ -24,14 +24,14 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 	if err := ws.passBaseline(ctx); err != nil {
 		return err
 	}
-	draft, err := ws.refresh(ctx)
+	folder, err := ws.draftFolder(ctx)
 	if err != nil {
 		return err
 	}
-	if err := ws.editLibraryDraft(draft); err != nil {
+	if err := ws.editLibraryDraft(folder); err != nil {
 		return err
 	}
-	draft, err = ws.refresh(ctx)
+	draft, err := ws.refresh(ctx)
 	if err != nil {
 		return err
 	}
@@ -530,14 +530,14 @@ func proposeBuildUpdate(ctx context.Context, ws *workspace, summary string) erro
 
 // refreshLibraryFlowTitle evaluates a library draft with one revised flow.
 func (ws *workspace) refreshLibraryFlowTitle(ctx context.Context, service, title string) (*genhighbay.StoryRefresh, error) {
-	draft, err := ws.refresh(ctx)
+	folder, err := ws.draftFolder(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := ws.editLibraryDraft(draft); err != nil {
+	if err := ws.editLibraryDraft(folder); err != nil {
 		return nil, err
 	}
-	story := filepath.Join(draft.DraftFolder, "design", "stories", "story.go")
+	story := filepath.Join(folder, "design", "stories", "story.go")
 	words, err := os.ReadFile(story)
 	if err != nil {
 		return nil, err
@@ -595,6 +595,28 @@ func (ws *workspace) passBaseline(ctx context.Context) error {
 	return nil
 }
 
+// draftFolder returns the Architect draft folder through UpdateDraft without
+// evaluating the design. Scripted library projects own their project folder
+// and expect no outside design changes, so any file the update would take or
+// merge, or any correction it reports, fails the scenario.
+func (ws *workspace) draftFolder(ctx context.Context) (string, error) {
+	result, err := invoke[genhighbay.DraftUpdateResult](ctx, ws.guide.UpdateDraft(), nil)
+	if err != nil {
+		return "", err
+	}
+	if len(result.ToCorrect) > 0 {
+		first := result.ToCorrect[0]
+		return "", fmt.Errorf("draft update reported corrections although no outside edits are expected: %s (%s): %s", first.Folder, first.Path, first.Problem)
+	}
+	if len(result.Taken) > 0 || len(result.Merged) > 0 {
+		return "", fmt.Errorf("draft update unexpectedly took %v or merged %v although no outside edits are expected", result.Taken, result.Merged)
+	}
+	if result.DraftFolder == "" {
+		return "", errors.New("draft update did not return a draft folder")
+	}
+	return result.DraftFolder, nil
+}
+
 // refresh waits for Highbay's own evaluation of the checked-in or draft design.
 func (ws *workspace) refresh(ctx context.Context) (*genhighbay.StoryRefresh, error) {
 	value, err := invoke[genhighbay.StoryRefresh](ctx, ws.guide.RefreshStory(), nil)
@@ -622,11 +644,7 @@ func (ws *workspace) refresh(ctx context.Context) (*genhighbay.StoryRefresh, err
 
 // editLibraryDraft writes the two contracts and new flows in the guide's
 // private draft. The main repository stays at its committed design.
-func (ws *workspace) editLibraryDraft(draft *genhighbay.StoryRefresh) error {
-	folder := draft.DraftFolder
-	if folder == "" {
-		return errors.New("the refresh did not return an Architect draft folder")
-	}
+func (ws *workspace) editLibraryDraft(folder string) error {
 	for _, service := range libraryServices(ws.run.name) {
 		file := filepath.Join(folder, "services", service, "design", "design.go")
 		if err := os.WriteFile(file, []byte(serviceSource(service, true)), 0o600); err != nil {

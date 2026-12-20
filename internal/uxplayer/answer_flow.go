@@ -128,14 +128,14 @@ func reviewAnswerFlow(ctx context.Context, ws *workspace) error {
 
 // prepareReservationQuestions evaluates library Story with two open Decisions.
 func (ws *workspace) prepareReservationQuestions(ctx context.Context) (*genhighbay.StoryRefresh, error) {
-	draft, err := ws.refresh(ctx)
+	folder, err := ws.draftFolder(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := ws.editLibraryDraft(draft); err != nil {
+	if err := ws.editLibraryDraft(folder); err != nil {
 		return nil, err
 	}
-	story := filepath.Join(draft.DraftFolder, "design", "stories", "story.go")
+	story := filepath.Join(folder, "design", "stories", "story.go")
 	words, err := os.ReadFile(story)
 	if err != nil {
 		return nil, err
@@ -237,11 +237,11 @@ func publishAnswerFlow(ctx context.Context, ws *workspace) error {
 // options the person picked, with the same labels and concrete commitments,
 // so the saved answers meet the finalized design.
 func finalizeAnswerFlow(ctx context.Context, ws *workspace) error {
-	draft, err := ws.refresh(ctx)
+	folder, err := ws.draftFolder(ctx)
 	if err != nil {
 		return err
 	}
-	story := filepath.Join(draft.DraftFolder, "design", "stories", "story.go")
+	story := filepath.Join(folder, "design", "stories", "story.go")
 	words, err := os.ReadFile(story)
 	if err != nil {
 		return err
@@ -280,11 +280,11 @@ func finalizeAnswerFlow(ctx context.Context, ws *workspace) error {
 func prepareReservationDraft(
 	ctx context.Context, ws *workspace, path, words string,
 ) (*genhighbay.StoryRefresh, error) {
-	draft, err := ws.refresh(ctx)
+	folder, err := ws.draftFolder(ctx)
 	if err != nil {
 		return nil, err
 	}
-	path = filepath.Join(draft.DraftFolder, path)
+	path = filepath.Join(folder, path)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
