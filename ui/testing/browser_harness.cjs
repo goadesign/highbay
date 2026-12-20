@@ -5188,10 +5188,10 @@ async function runObligationsScenario(dt, input, facts) {
   for (const target of input.obligations_targets || []) {
     const proposal = new URL("/views", input.origin);
     proposal.searchParams.set("change", target.change_id);
-    proposal.searchParams.set("revision", target.revision);
     if (target.answer_label) {
       await checkAgreementNavigation(tab, proposal, target, false, input.capture_directory);
     }
+    proposal.searchParams.set("revision", target.revision);
     proposal.searchParams.set("decision", "earlier-agreements");
     await checkAgreementNavigation(tab, proposal, target, true);
     await until(tab, `document.querySelector(".decision-stepper h2")?.textContent === ${JSON.stringify(target.heading)}`);
@@ -5236,20 +5236,25 @@ async function runObligationsScenario(dt, input, facts) {
         await captureBriefScreens(tab, input.capture_directory, "obligations-" + target.name + "-answered", null);
       }
     }
+    if (target.replace_proposal) {
+      proposal.searchParams.delete("decision");
+      proposal.searchParams.delete("revision");
+      await checkAgreementNavigation(tab, proposal, target, false, undefined, true);
+    }
   }
 }
 
 // checkAgreementNavigation follows the comparison link with the keyboard and
-// returns to its exact question. Inline questions also expose the proposal's
-// document in the ordinary navigation, including at 200% text size on a phone.
-async function checkAgreementNavigation(tab, proposal, target, focused, captureDirectory) {
+// returns to its exact question. A replacement proposal can render the same
+// link, but it cannot claim focus from the previous revision.
+async function checkAgreementNavigation(tab, proposal, target, focused, captureDirectory, replaceProposal = false) {
   await setViewport(tab, 390, 667, true);
   await navigate(tab, proposal.href);
   const comparison = 'document.querySelector("[data-agreement-comparison] a")';
   if ((await until(tab, `${comparison}?.textContent === "Read agreed design"`)).timed_out) {
     throw new Error("The comparison did not offer the agreed design");
   }
-  if (!focused) {
+  if (!focused && !replaceProposal) {
     const tabs = await evaluate(tab, `(() => {
       const nav = document.querySelector('nav[aria-label="Design studio"]');
       const links = [...nav.querySelectorAll('a')];
@@ -5274,18 +5279,64 @@ async function checkAgreementNavigation(tab, proposal, target, focused, captureD
   const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...enter }, tab.sessionId);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...enter }, tab.sessionId);
-  const agreed = await until(tab, `(() => {
+  const showsSavedAgreement = `(() => {
     const address = new URL(location.href);
     return address.searchParams.get("version") === "saved" &&
       address.searchParams.get("revision") === ${JSON.stringify(target.agreed_revision)} &&
       document.querySelector('main[data-view="inspect"][data-section="overview"]') !== null;
-  })()`);
-  if (agreed.timed_out) throw new Error("The comparison did not open its exact saved agreement");
+  })()`;
+  if ((await until(tab, showsSavedAgreement)).timed_out) {
+    throw new Error("The comparison did not open its exact saved agreement");
+  }
+  let replacementRevision;
+  if (replaceProposal) {
+    const response = await fetch(new URL("/__test/replace-agreement-proposal", proposal), { method: "POST" });
+    replacementRevision = await response.text();
+    if (!response.ok || !replacementRevision || replacementRevision === target.revision) {
+      throw new Error("Could not publish the newer proposal: " + replacementRevision);
+    }
+  }
   await evaluate(tab, "history.back(), true");
-  const returned = await until(tab, `location.href === ${JSON.stringify(proposal.href)} &&
+  if (replacementRevision !== undefined) {
+    const replaced = await until(tab, `location.href === ${JSON.stringify(proposal.href)} &&
+      ${comparison} !== null && new URL(${comparison}.href).searchParams.get("revision") === ${JSON.stringify(target.agreed_revision)} &&
+      [...document.querySelectorAll('nav[aria-label="Design studio"] a')].some(link =>
+        link.textContent === "Design doc" && new URL(link.href).searchParams.get("revision") === ${JSON.stringify(replacementRevision)})`);
+    if (replaced.timed_out) throw new Error("Back did not open the newer live proposal");
+    if (await evaluate(tab, `document.activeElement === ${comparison}`)) {
+      throw new Error("Back focused a comparison from a proposal the person had not opened");
+    }
+    return;
+  }
+  const returnedToComparison = `location.href === ${JSON.stringify(proposal.href)} &&
+    ${comparison} !== null`;
+  const focusedComparison = `${returnedToComparison} &&
     document.activeElement === ${comparison} && ${comparison}.getBoundingClientRect().top >= 0 &&
-    ${comparison}.getBoundingClientRect().bottom <= window.innerHeight`);
-  if (returned.timed_out) throw new Error("Back did not restore the visible comparison link and its focus");
+    ${comparison}.getBoundingClientRect().bottom <= window.innerHeight`;
+  if ((await until(tab, focusedComparison)).timed_out) {
+    throw new Error("Back did not restore the visible comparison link and its focus");
+  }
+  if (!focused) {
+    await evaluate(tab, "history.forward(), true");
+    if ((await until(tab, showsSavedAgreement)).timed_out) {
+      throw new Error("Forward did not reopen the exact saved agreement");
+    }
+    await evaluate(tab, "history.back(), true");
+    if ((await until(tab, focusedComparison)).timed_out) {
+      throw new Error("Back after Forward lost the comparison's focus");
+    }
+    await evaluate(tab, `document.querySelector('nav[aria-label="Design studio"] a[href*="view=document"]').click(), true`);
+    if ((await until(tab, `document.querySelector('main[data-view="inspect"][data-section="document"]') !== null`)).timed_out) {
+      throw new Error("The Design doc tab did not open the proposal's document");
+    }
+    await evaluate(tab, "history.back(), true");
+    if ((await until(tab, returnedToComparison)).timed_out) {
+      throw new Error("Back from the Design doc tab did not reopen the proposal");
+    }
+    if (await evaluate(tab, `history.state !== null || document.activeElement === ${comparison}`)) {
+      throw new Error("Opening Design doc reused the comparison link's history marker");
+    }
+  }
   await setViewport(tab, 1440, 900);
 }
 

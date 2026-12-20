@@ -125347,7 +125347,14 @@ return /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("section", { className: "de
 /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("p", { className: "ui-question-current", "data-agreement-comparison": !0, children: [
 "Each item shows the exact words you agreed to. Keep one to have it restored in the next revision, or accept this proposal's version.",
 " ",
-/* @__PURE__ */ (0, import_jsx_runtime75.jsx)(RecordedChoiceLink, { choice: agreed, label: "Read agreed design", onNavigate })
+/* @__PURE__ */ (0, import_jsx_runtime75.jsx)(
+RecordedChoiceLink,
+{
+choice: agreed,
+label: "Read agreed design",
+onNavigate: (address) => onNavigate(address, snapshot.request_revision)
+}
+)
 ] }),
 obligations.examples.map((review) => /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("div", { className: "ui-question-box", children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("p", { className: "ui-question-current", children: [
@@ -128202,20 +128209,20 @@ reloadPage
 }
 
 function createWorkspaceNavigation(host) {
-function navigate(next, content = null, arrival) {
+function navigate(next, content = null, { arrival, comparisonRevision } = {}) {
 host.clearAnswerHandoff(), host.setProposalArrival(arrival);
 let address = host.getAddress(), currentWalk = address.kind === "change" ? address.proposal?.walk : void 0, nextWalk = next.kind === "change" ? next.proposal?.walk : void 0, inspect = address.kind === "change" && address.proposal?.design !== void 0 || next.kind === "change" && next.proposal?.design !== void 0, sameRevision = next.kind === "change" && content?.brief.change_id === next.id && next.proposal !== void 0 && (next.proposal.revision === content.design?.revision.request_revision || next.proposal.design !== void 0 && next.proposal.revision === content.earlierDesign?.request_revision), sameDesignRead = (currentWalk !== void 0 || nextWalk !== void 0 || inspect) && sameRevision, sameMergedRead = address.kind === "project-design" && next.kind === "project-design" && host.getMergedDesign() !== null, sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" && currentWalk.flowKey === nextWalk.flowKey;
-workspaceURL(next) !== workspaceURL(address) && window.history.pushState(null, "", workspaceURL(next)), host.setAddress(next), next.kind !== "project" && host.clearMergeNotice(), host.setSelected(next.kind === "change" && next.proposal?.saved === !0 && !sameRevision ? null : content), host.clearNavigationErrors(), host.clearWakeMessage(), host.render(), sameWalkFlow || host.focusStage(), !sameDesignRead && !sameMergedRead && host.refresh();
+workspaceURL(next) !== workspaceURL(address) && ((comparisonRevision !== void 0 || window.history.state !== null) && window.history.replaceState(comparisonRevision === void 0 ? null : { comparisonRevision }, ""), window.history.pushState(null, "", workspaceURL(next))), host.setAddress(next), next.kind !== "project" && host.clearMergeNotice(), host.setSelected(next.kind === "change" && next.proposal?.saved === !0 && !sameRevision ? null : content), host.clearNavigationErrors(), host.clearWakeMessage(), host.render(), sameWalkFlow || host.focusStage(), !sameDesignRead && !sameMergedRead && host.refresh();
 }
 function replaceAddress(next) {
 workspaceURL(next) !== workspaceURL(host.getAddress()) && window.history.replaceState(null, "", workspaceURL(next)), host.setAddress(next), host.render();
 }
 function onPopState() {
-let previous = host.getAddress(), next = addressFromURL(window.location.search);
-host.setAddress(next), host.setProposalArrival(previous.kind === "change" && previous.proposal?.saved === !0 && previous.proposal.design?.kind === "overview" && next.kind === "change" && next.id === previous.id && next.proposal !== void 0 && next.proposal.saved !== !0 && next.proposal.design === void 0 && next.proposal.walk === void 0 ? {
+let previous = host.getAddress(), next = addressFromURL(window.location.search), state = window.history.state, revision = typeof state == "object" && state !== null && "comparisonRevision" in state ? state.comparisonRevision : void 0;
+host.setAddress(next), host.setProposalArrival(typeof revision == "string" && previous.kind === "change" && previous.proposal?.saved === !0 && previous.proposal.design?.kind === "overview" && next.kind === "change" && next.id === previous.id ? {
 kind: "agreement-comparison",
 changeID: next.id,
-revision: next.proposal.revision,
+revision,
 agreedRevision: previous.proposal.revision
 } : void 0), host.setSelected(null), host.clearReadErrors(), host.resetCompanionSession(), host.clearWakeMessage(), host.render(), host.refresh();
 }
@@ -133662,7 +133669,7 @@ walkFlows,
 onWalk: (walkPos) => onNavigate({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } }, selected),
 designAddress: (designPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: designPos } }),
 overviewAddress: next,
-onNavigate: (nextAddress) => onNavigate(nextAddress, selected),
+onNavigate: (nextAddress, comparisonRevision) => onNavigate(nextAddress, selected, { comparisonRevision }),
 onOpenChannel: askAboutPendingAnswer,
 onOpenUpdate: (id) => companion.showDesignUpdates(changeID, id),
 disabled: proposalDisabled,
@@ -134052,14 +134059,15 @@ if (addTo !== void 0 && (await updateBuild({ operation: "add_to_build", payload:
 return;
 if (address === before && !showsOpenBuild(address, workspace?.open_build)) {
 let openBuild = workspace?.open_build, members2 = openBuild?.target_progress?.target.agreements ?? (openBuild === void 0 ? void 0 : [openBuild]);
-if (members2 !== void 0 && (addTo === void 0 || buildError === void 0))
-navigate(addressForBuildTarget(members2), null, addTo === void 0 ? {
+if (members2 !== void 0 && (addTo === void 0 || buildError === void 0)) {
+let arrival = addTo === void 0 ? {
 kind: "agreed",
 changeID: agreement.change_id,
 revision: agreement.request_revision,
 from: source
-} : void 0);
-else {
+} : void 0;
+navigate(addressForBuildTarget(members2), null, { arrival });
+} else {
 let startError = buildError;
 navigate({ kind: "change", id: agreement.change_id, proposal: { revision: agreement.request_revision } }), buildError = startError;
 }
@@ -134098,7 +134106,7 @@ return result.ok ? await refresh() : render(), result;
 if (result.ok) {
 operation === "defer_proposal" && workspace === previousWorkspace && "designing" in result.result && (workspace = result.result);
 let arrival = completedProposalArrival(operation, before, next, previousProposal, workspace?.open_build, source);
-navigate(next, null, arrival);
+navigate(next, null, { arrival });
 } else
 result.status === 409 && await refresh(), address === before && selected?.newerProposal === void 0 && (proposalError = result.message), render();
 return result;

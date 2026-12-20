@@ -27,6 +27,13 @@ export interface WorkspaceNavigationHost {
   refresh(): void;
 }
 
+// WorkspaceNavigationOptions describes focus on arrival or on return to an
+// agreement comparison. A return names the proposal the reader actually saw.
+export interface WorkspaceNavigationOptions {
+  arrival?: ProposalArrival;
+  comparisonRevision?: string;
+}
+
 // createWorkspaceNavigation builds the address-change functions for one
 // views page instance from its host bridge.
 export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
@@ -34,7 +41,10 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
   // the answer handoff and read errors, swaps the selected change content,
   // focuses the stage, and refreshes server state unless the move stays
   // within the already-loaded design or proposal read.
-  function navigate(next: WorkspaceAddress, content: SelectedChangeContent | null = null, arrival?: ProposalArrival) {
+  function navigate(
+    next: WorkspaceAddress, content: SelectedChangeContent | null = null,
+    { arrival, comparisonRevision }: WorkspaceNavigationOptions = {},
+  ) {
     host.clearAnswerHandoff();
     host.setProposalArrival(arrival);
     const address = host.getAddress();
@@ -50,6 +60,11 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
     const sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" &&
       currentWalk.flowKey === nextWalk.flowKey;
     if (workspaceURL(next) !== workspaceURL(address)) {
+      // The live proposal address may omit its revision. Record the exact
+      // comparison on that entry without changing which address Back reopens.
+      if (comparisonRevision !== undefined || window.history.state !== null) {
+        window.history.replaceState(comparisonRevision === undefined ? null : { comparisonRevision }, "");
+      }
       window.history.pushState(null, "", workspaceURL(next));
     }
     host.setAddress(next);
@@ -84,12 +99,14 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
   function onPopState() {
     const previous = host.getAddress();
     const next = addressFromURL(window.location.search);
+    const state: unknown = window.history.state;
+    const revision = typeof state === "object" && state !== null && "comparisonRevision" in state
+      ? state.comparisonRevision : undefined;
     host.setAddress(next);
-    host.setProposalArrival(previous.kind === "change" && previous.proposal?.saved === true &&
-      previous.proposal.design?.kind === "overview" && next.kind === "change" && next.id === previous.id &&
-      next.proposal !== undefined && next.proposal.saved !== true &&
-      next.proposal.design === undefined && next.proposal.walk === undefined
-      ? { kind: "agreement-comparison", changeID: next.id, revision: next.proposal.revision,
+    host.setProposalArrival(typeof revision === "string" && previous.kind === "change" &&
+      previous.proposal?.saved === true && previous.proposal.design?.kind === "overview" &&
+      next.kind === "change" && next.id === previous.id
+      ? { kind: "agreement-comparison", changeID: next.id, revision,
         agreedRevision: previous.proposal.revision }
       : undefined);
     host.setSelected(null);

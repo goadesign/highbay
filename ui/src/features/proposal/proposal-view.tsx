@@ -72,7 +72,7 @@ interface ProposalViewProps {
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   // overviewAddress opens this proposal itself, on the version the view shows.
   overviewAddress: WorkspaceAddress;
-  onNavigate: (address: WorkspaceAddress) => void;
+  onNavigate: (address: WorkspaceAddress, comparisonRevision?: string) => void;
   onOpenChannel?: () => void;
   onOpenUpdate: (id: string) => void;
   onDecision: (key: string | undefined) => void;

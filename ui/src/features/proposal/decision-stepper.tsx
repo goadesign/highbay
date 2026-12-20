@@ -157,7 +157,7 @@ interface DecisionStepperProps {
   onPreview: (option: RevisionOption, trigger: HTMLButtonElement) => void;
   onDraft: (draft: QuestionDraft) => void;
   onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"]) => void;
-  onNavigate: (address: WorkspaceAddress) => void;
+  onNavigate: (address: WorkspaceAddress, comparisonRevision?: string) => void;
   onSkip?: () => void;
   onBack?: () => void;
   onLeaveRemoval?: () => void;
@@ -209,7 +209,8 @@ export function DecisionStepper({
           <p className="ui-question-current" data-agreement-comparison>
             Each item shows the exact words you agreed to. Keep one to have it restored in the
             next revision, or accept this proposal's version.{" "}
-            <RecordedChoiceLink choice={agreed} label="Read agreed design" onNavigate={onNavigate} />
+            <RecordedChoiceLink choice={agreed} label="Read agreed design"
+              onNavigate={(address) => onNavigate(address, snapshot.request_revision)} />
           </p>
           {obligations.examples.map((review) => (
             <div className="ui-question-box" key={review.previous.example_id}>

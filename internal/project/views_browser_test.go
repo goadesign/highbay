@@ -73,6 +73,8 @@ type (
 		// AnswerLabel, when set, is the response button the scenario clicks
 		// after capturing the step, then captures the settled step.
 		AnswerLabel string `json:"answer_label,omitempty"`
+		// ReplaceProposal publishes another proposal while the saved agreement is open.
+		ReplaceProposal bool `json:"replace_proposal,omitempty"`
 	}
 
 	// browserFacts mirrors browser_harness.cjs stdout with DisallowUnknownFields.

@@ -8,6 +8,8 @@ package project
 
 import (
 	"context"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -52,7 +54,7 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 		func(agreed *genhighbay.ChangeCard) *genhighbay.CP1RevisionAnalysis {
 			return &genhighbay.CP1RevisionAnalysis{
 				Summary: "Refunds up to $50 are instant.", QuestionEdits: []*genhighbay.AmbiguityEdit{},
-				Examples:           revisionExamples(agreed, 0),
+				Examples:           revisionExamples(agreed.Examples, 0),
 				RemovedExampleIds:  []string{},
 				PreservedBehaviors: []string{"Refund emails arrive within a minute.", "Store credit never expires."},
 			}
@@ -79,7 +81,7 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 			"Manager approvals are recorded for a year.",
 		},
 		func(agreed *genhighbay.ChangeCard) *genhighbay.CP1RevisionAnalysis {
-			edited := revisionExamples(agreed, 0)[0]
+			edited := revisionExamples(agreed.Examples, 0)[0]
 			edited.ExpectedOutcome = "Instant store credit, emailed to the customer"
 			return &genhighbay.CP1RevisionAnalysis{
 				Summary: "Refunds over $50 need a manager.", QuestionEdits: []*genhighbay.AmbiguityEdit{},
@@ -88,6 +90,11 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 				PreservedBehaviors: []string{"Manager approvals are recorded for a year."},
 			}
 		})
+
+	five, err := cp.GetChange(guide, &genhighbay.GetChangePayload{ChangeID: fiveID})
+	require.NoError(t, err)
+	require.NotNil(t, five.ProposedRevision)
+	installAgreementReplacement(t, vp, cp, guide, fiveID, five.ProposedRevision)
 
 	link, err := vp.link()
 	require.NoError(t, err)
@@ -98,7 +105,7 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 			{Name: "one", ChangeID: oneID, Revision: oneRevision, AgreedRevision: oneAgreed,
 				Heading: "This revision changes 1 thing you agreed to", AnswerLabel: "Accept dropping it"},
 			{Name: "five", ChangeID: fiveID, Revision: fiveRevision, AgreedRevision: fiveAgreed,
-				Heading: "This revision changes 5 things you agreed to"},
+				Heading: "This revision changes 5 things you agreed to", ReplaceProposal: true},
 		},
 		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
@@ -115,6 +122,42 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 	assert.Equal(t, 0, facts.Obligations.Answered[0].Boxes, "accepting the only obligation settles the step")
 	assert.False(t, facts.Obligations.Answered[0].HasKeep)
 	browser.stopAndCheck(t)
+}
+
+// installAgreementReplacement lets the test publish a newer proposal while the
+// reader has the saved agreement open. The newer proposal reviews the same
+// earlier obligations, so the link target alone cannot identify the opener.
+func installAgreementReplacement(
+	t *testing.T, vp *viewsProject, cp *controlplane.ControlPlane, guide context.Context,
+	changeID string, proposal *genhighbay.ProposedRevision,
+) {
+	t.Helper()
+	upstream := *vp.handler.Load()
+	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/__test/replace-agreement-proposal" {
+			upstream.ServeHTTP(w, r)
+			return
+		}
+		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: changeID, RequestRevision: proposal.RequestRevision,
+			Prompt:       "Refunds over $50 need supervisor approval.",
+			RevisionNote: "Clarify who approves refunds over $50.",
+			Analysis: &genhighbay.CP1RevisionAnalysis{
+				Summary: "Refunds over $50 need supervisor approval.", QuestionEdits: []*genhighbay.AmbiguityEdit{},
+				Examples:           revisionExamples(proposal.Examples, 0),
+				RemovedExampleIds:  []string{},
+				PreservedBehaviors: proposal.PreservedBehaviors,
+			},
+		})
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if _, err := io.WriteString(w, revised.ProposedRevision.RequestRevision); err != nil {
+			t.Errorf("write replacement proposal revision: %v", err)
+		}
+	})
+	vp.handler.Store(&routed)
 }
 
 // seedObligationsChange agrees one change from brief, examples, and preserved
@@ -153,10 +196,10 @@ func seedObligationsChange(
 
 // revisionExamples copies the agreed examples at indexes as kept revision
 // examples under their agreed IDs.
-func revisionExamples(agreed *genhighbay.ChangeCard, indexes ...int) []*genhighbay.CP1RevisionAnalysisExample {
+func revisionExamples(agreed []*genhighbay.AcceptanceExample, indexes ...int) []*genhighbay.CP1RevisionAnalysisExample {
 	examples := make([]*genhighbay.CP1RevisionAnalysisExample, 0, len(indexes))
 	for _, index := range indexes {
-		example := agreed.Examples[index]
+		example := agreed[index]
 		id := example.ID
 		examples = append(examples, &genhighbay.CP1RevisionAnalysisExample{
 			PriorID: &id, Scenario: example.Scenario, InputSummary: example.InputSummary,
