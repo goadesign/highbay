@@ -5617,6 +5617,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
       updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
     walkFlows: [],
     onWalk: () => {},
@@ -7743,6 +7744,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
       updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
     walkFlows: [],
     onWalk: () => {},
@@ -10298,6 +10300,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       includes: [],
       newServiceCode: [],
       waitingForProposals: false,
+      coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-orders", revision: "rev-1" },
       onNavigate: () => {},
       onAgree: () => {},
     },
@@ -10834,6 +10837,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
         code: "new",
       }],
       waitingForProposals: false,
+      coverage: { flows: baseSnapshot.flows, affectedFlowKeys: new Set(baseSnapshot.flows.map((flow) => flow.key)), changeID: "chg-orders", revision: "rev-1" },
       onNavigate: noop,
       onAgree: noop,
     },

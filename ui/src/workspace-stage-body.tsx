@@ -18,7 +18,7 @@ import { ProjectHome, type ProjectMergeNotice } from "./features/project/project
 import { DependencyUpdate } from "./features/project/adoption-panel";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
 import { ProposalReadFallback, ProposalVersionNotice, ProposalView } from "./features/proposal/proposal-view";
-import { ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
+import { agreementUnfinishedFlows, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
 import { SentWalkCorrection, WalkCorrection, WalkView } from "./features/walk/walk-view";
 import { InspectView } from "./features/inspect/inspect-view";
@@ -761,6 +761,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       launchChoices: target === undefined ? launchChoices : undefined,
       updating: target !== undefined,
       includes,
+      coverage: { flows: design.snapshot.flows, affectedFlowKeys: walkFlowKeys, changeID, ...shownVersion, walk },
       waitingForProposals,
       onNavigate,
       holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
@@ -808,6 +809,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           flows={walk.kind === "flow" && !walkFlowKeys.has(walk.flowKey) ? design.snapshot.flows : walkFlows}
           snapshot={design.snapshot}
           agreement={(closing) => <ProposalAgreement {...agreement} prominent={closing} />}
+          agreementDescribesFlow={walk.kind === "flow" && agreementUnfinishedFlows(agreement).some((flow) => flow.key === walk.flowKey)}
           disabled={proposalDisabled}
           note={inlineNote === null ? sentNote === null ? revisionNotice : (
             <SentWalkCorrection words={sentNote.words} onOpenChannel={agents.openChannel} />

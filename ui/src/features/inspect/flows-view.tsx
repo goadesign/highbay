@@ -318,7 +318,7 @@ export function FlowsView({
                         }}
                         onNavigate={onNavigate}
                       >
-                        Open numbered trace <Icon name="arrow" />
+                        {activeFlow.complete ? "Open numbered trace" : "Walk this flow"} <Icon name="arrow" />
                       </WorkspaceLink>
                     )}
                     <WorkspaceLink
@@ -330,6 +330,10 @@ export function FlowsView({
                     </WorkspaceLink>
                   </div>
                 </div>
+
+                {activeFlow.complete ? null : (
+                  <p className="fl-sum">Highbay won’t generate a test for this unfinished flow.</p>
+                )}
 
                 {activeServices.length > 0 || activeFlow.branches.length > 0 || activeFlow.examples.length > 0 || activeQuestions.length > 0 ? (
                   <div className="fl-meta">

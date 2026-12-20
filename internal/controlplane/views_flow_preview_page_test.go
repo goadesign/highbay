@@ -65,3 +65,118 @@ overview.close();
 walk.close();
 `)
 }
+
+// TestViewsPageExplainsUnfinishedFlowTests opens the exact changed example and
+// keeps the earlier unfinished flow out of the current agreement decision.
+func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	baseline, evaluation := baseStudioSystemEval(), baseStudioSystemEval()
+	baseline.Decisions, evaluation.Decisions = nil, nil
+	finished := evaluation.Flows[0]
+	finished.Title = "Respond to an incident"
+	finished.Examples = []*genhighbay.StudioFlowExample{{
+		Key: "after_hours", Title: "After-hours response", Input: "The responder confirms a rollback.",
+		Expect: "The canary rolls back.", VerificationKind: "deterministic", StepValues: map[string]string{},
+	}}
+	older := &genhighbay.StudioFlow{Key: "archive_report", Title: "Archive the incident report", Story: finished.Story}
+	draft := &genhighbay.StudioFlow{Key: "notify_on_call", Title: finished.Title, Story: finished.Story}
+	escalation := &genhighbay.StudioFlow{Key: "escalate_page", Title: "Escalate an unacknowledged page", Story: finished.Story}
+	baseline.Flows = append(baseline.Flows, draft, older)
+	changed := *draft
+	changed.Examples = []*genhighbay.StudioFlowExample{{
+		Key: "after_hours", Title: "After-hours response", Input: "The incident starts at midnight.",
+		Expect: "The primary responder gets the page.", VerificationKind: "deterministic", StepValues: map[string]string{},
+	}}
+	evaluation.Flows = append(evaluation.Flows, &changed, escalation, older)
+	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("4", 32), "unfinished-flow", evaluation)
+	card, err := proposeWithBriefFixture(t, cp, asCaller(pageOwner, CallerGuide), "Clarify rollback and on-call notification.", &genhighbay.ProposeChangePayload{
+		ChangeID: "incident-notification", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	cp.mu.Lock()
+	stored, found, err := cp.cards.load(card.ChangeID)
+	if err == nil && found {
+		stored.baselineEval = baseline
+		if stored.madeFrom.projectCommit() == "" {
+			stored.madeFrom.Start.ProjectCommit = strings.Repeat("a", 40)
+		}
+		stored.baselineCommit = stored.madeFrom.projectCommit()
+		stored.skepticStatus = skepticStatusRunning
+		err = cp.cards.save(stored)
+	}
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	snapshot := readDecisionSnapshot(t, cp, asCaller(pageOwner, CallerUser), card.ChangeID, card.RequestRevision)
+	require.ElementsMatch(t, []string{finished.Key, changed.Key, escalation.Key}, snapshot.ProposalFlowKeys)
+
+	server := startPageServer(t, cp)
+	runPageScript(t, server, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision}, `
+const search = "?change=" + input.change + "&revision=" + input.revision;
+const page = await openPage(origin, { link: input.link, search });
+const completed = await until(() => page.$('section[aria-label="Cases to check"]'), "the finished case did not open");
+expect(completed.textContent.includes("The canary rolls back.") && !completed.textContent.includes("midnight"),
+  "the unfinished notification was presented as a case Highbay will check");
+const unfinished = page.$('section[aria-label="Excluded from generated tests"]');
+expect(unfinished?.textContent.includes("midnight") && !unfinished.textContent.includes("Archive the incident report"),
+  "the excluded cases did not distinguish changed and unchanged flows");
+const correction = (section) => Array.from(section.querySelectorAll('button')).find((button) => button.textContent === "Change what happens");
+const draftBox = (section) => section.querySelector('.row-request-slot textarea');
+const finishedWords = "Record the standby region before rollback.";
+const unfinishedWords = "Page the secondary responder if the primary is unavailable.";
+correction(completed).click();
+page.type(await until(() => draftBox(completed), "the finished example correction did not open"), finishedWords);
+correction(unfinished).click();
+const unfinishedBox = await until(() => draftBox(unfinished), "the unfinished example correction did not open");
+expect(unfinishedBox.value === "", "a shared title and example key opened the other flow's draft");
+page.type(unfinishedBox, unfinishedWords);
+const showExcluded = () => page.$('.proposal-agreement-coverage button[aria-expanded]');
+expect(showExcluded()?.textContent === "2 unfinished flows", "agreement did not summarize the changed unfinished flows");
+const early = page.$$('main button').find((button) => button.textContent === "Agree before the review finishes");
+early.click();
+const modal = await until(() => page.$('#workspace-agree-early[open]'), "the early agreement dialog did not open");
+const modalFlows = modal.querySelector('.proposal-agreement-coverage button[aria-expanded]');
+modalFlows.click();
+await until(() => modalFlows.getAttribute('aria-expanded') === "true", "the unfinished flows did not open in early agreement");
+expect(modal.querySelector('a[href*="example=after_hours"]') !== null &&
+  modal.querySelector('a[href*="flow=escalate_page"]').textContent === "Escalate an unacknowledged page",
+  "early agreement did not link the exact example and the unfinished flow without an example");
+modal.querySelector('[data-primary-action="true"]').click();
+await until(() => !page.$('#workspace-agree-early[open]'), "waiting did not close the dialog");
+expect(showExcluded()?.getAttribute('aria-expanded') === "false", "the dialog left the inline list open");
+showExcluded().click();
+await until(() => showExcluded().getAttribute('aria-expanded') === "true", "the inline list did not open");
+const noticeLink = page.$('.proposal-agreement a[href*="example=after_hours"]');
+expect(noticeLink?.textContent.startsWith("Respond to an incident · ") && noticeLink.textContent.endsWith("notify_on_call"),
+  "agreement did not distinguish the linked flow from the finished flow with the same title");
+expect(new URL(noticeLink.href).searchParams.get('revision') === input.revision, "agreement linked a different proposal version");
+noticeLink.click();
+await until(() => page.text('.walk-case').includes("gets the page"), "the linked example did not open");
+expect(page.text('.proposal-agreement-coverage').includes("this unfinished flow") &&
+  !page.text('.walk-story').includes("This path has no evaluated steps yet."), "the Walk agreement did not explain why the flow is skipped");
+showExcluded().click();
+await until(() => showExcluded().getAttribute('aria-expanded') === "true", "Walk did not show the other unfinished flow");
+expect(page.$('.proposal-agreement-coverage a[href*="flow=escalate_page"]') !== null &&
+  page.$('.proposal-agreement-coverage a[href*="flow=notify_on_call"]') === null, "Walk linked back to the example already on screen");
+expect(page.$$('main button').some((button) => button.textContent === "Change what happens"), "the example lost its correction action");
+page.win.history.back();
+await until(() => page.$('section[aria-label="Excluded from generated tests"]'), "Back did not return to the proposal");
+const returned = page.$('section[aria-label="Excluded from generated tests"]');
+if (!draftBox(returned)) correction(returned).click();
+expect((await until(() => draftBox(returned), "the original unfinished draft did not reopen")).value === unfinishedWords,
+  "Back lost or changed the exact unfinished example draft");
+const returnedCompleted = page.$('section[aria-label="Cases to check"]');
+correction(returnedCompleted).click();
+expect((await until(() => draftBox(returnedCompleted), "the finished draft did not reopen")).value === finishedWords,
+  "the unfinished example draft replaced the finished example draft");
+const inspected = await openPage(origin, { search: search + "&version=saved&view=overview&flow=archive_report", storage: page.win.localStorage });
+await until(() => inspected.text('.fl-detail').includes("Archive the incident report"), "the older flow did not open in Inspect");
+expect(inspected.text('.fl-detail').includes("Highbay won’t generate a test for this unfinished flow"), "the older flow lost its own unfinished status");
+expect(!inspected.$('.proposal-agreement'), "reading an older flow recreated the current agreement action");
+expect(page.sent("POST", "/changes/confirm").length === 0, "reading test coverage agreed to the proposal");
+expect(page.sent("POST", "/team/messages").length === 0, "navigation sent an unsent correction draft");
+inspected.close();
+page.close();
+`)
+}

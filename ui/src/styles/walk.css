@@ -63,6 +63,11 @@
   justify-content: end;
 }
 
+.walk-bar-end .proposal-agreement-coverage {
+  flex-basis: 100%;
+  margin-block-end: var(--s1);
+}
+
 .walk-status {
   margin: var(--s4) var(--s6);
   color: var(--muted);

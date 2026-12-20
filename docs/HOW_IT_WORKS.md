@@ -311,6 +311,11 @@ remove the question or ask the Architect to restore your earlier choice.
 When Highbay evaluates a draft for the open proposal, the activity panel
 shows that work while you keep reading the saved design. If the checks block
 agreement, use **View design checks** beside **Agree and build** to see why.
+When the proposal changes an unfinished flow, the agreement action links to
+that flow so you can see what Highbay will skip when it generates tests.
+The proposal groups examples from those flows under **Excluded from generated
+tests**. Use **Change what happens** to ask the Architect to finish the flow,
+or leave it unfinished when you agree to the proposal.
 
 When the proposal includes a **System boundary**, it describes what the
 project takes responsibility for and what it relies on from other systems.

@@ -1,8 +1,10 @@
 // Agreement always refers to the proposal the person is reading.
 import React, { useId, useState } from "react";
 import { Button, Ledger, LedgerRow, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
-import type { WorkspaceAddress } from "../../domain/journey";
-import type { ServicePlacement, StudioAgreementReadiness } from "../../types";
+import { startFlow } from "../../domain/design-path";
+import { flowTitleQualifiers } from "../../domain/flow-titles";
+import type { WalkPosition, WorkspaceAddress } from "../../domain/journey";
+import type { ServicePlacement, StudioAgreementReadiness, StudioFlow } from "../../types";
 
 // ProposalAgreementProps ties both agreement choices to the proposal on screen.
 export interface ProposalAgreementProps {
@@ -15,6 +17,14 @@ export interface ProposalAgreementProps {
   launchChoices: React.ReactNode;
   updating: boolean;
   includes: readonly { id: string; title: string; address: WorkspaceAddress }[];
+  coverage: {
+    flows: readonly StudioFlow[];
+    affectedFlowKeys: ReadonlySet<string>;
+    changeID: string;
+    revision: string;
+    saved?: true;
+    walk?: WalkPosition;
+  };
   newServiceCode: readonly (ServicePlacement & { title: string })[];
   waitingForProposals: boolean;
   holdFirst: boolean;
@@ -26,13 +36,23 @@ export interface ProposalAgreementProps {
   reassurance?: string;
 }
 
+// agreementUnfinishedFlows lists affected flows when the person has an agreement choice.
+export function agreementUnfinishedFlows({ state, blocker, coverage }: ProposalAgreementProps): StudioFlow[] {
+  return blocker === undefined && (state === "ready" || state === "skeptic_running")
+    ? coverage.flows.filter((flow) => coverage.affectedFlowKeys.has(flow.key) && !flow.complete) : [];
+}
+
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
-export function ProposalAgreement({
-  state, prominent, disabled, pending = false, blocker, launchUnavailable, launchChoices, updating, includes, newServiceCode, waitingForProposals,
-  holdFirst, onNavigate, onAgree, onHold, walkAction, moreActions, reassurance,
-}: ProposalAgreementProps) {
+export function ProposalAgreement(props: ProposalAgreementProps) {
+  const {
+    state, prominent, disabled, pending = false, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waitingForProposals,
+    holdFirst, onNavigate, onAgree, onHold, walkAction, moreActions, reassurance,
+  } = props;
   const [earlyAgreement, setEarlyAgreement] = useState(false);
+  const [showUnfinishedFlows, setShowUnfinishedFlows] = useState(false);
   const blockerID = useId();
+  const coverageID = useId();
+  const flowListID = useId();
   const earlier = <>
     {includes.length === 0 ? null : <div className="workspace-actions">
       <span>Includes</span>
@@ -42,8 +62,53 @@ export function ProposalAgreement({
   </>;
   const ready = state === "ready" && blocker === undefined;
   const reviewing = state === "skeptic_running" && blocker === undefined;
+  const { flows, changeID, revision, saved, walk } = coverage;
+  const unfinishedFlows = agreementUnfinishedFlows(props);
+  const qualifiers = flowTitleQualifiers(flows, (flow) => flow.key);
+  const describesCoverage = unfinishedFlows.length > 0 ? coverageID : undefined;
+  const currentFlowKey = walk?.kind === "flow" ? walk.flowKey : undefined;
+  const otherFlows = unfinishedFlows.filter((flow) => flow.key !== currentFlowKey);
+  const currentUnfinished = otherFlows.length < unfinishedFlows.length;
+  const closeEarlyAgreement = () => {
+    setShowUnfinishedFlows(false);
+    setEarlyAgreement(false);
+  };
+  const openUnfinishedFlow = (address: WorkspaceAddress) => {
+    closeEarlyAgreement();
+    onNavigate(address);
+  };
+  const flowLink = (flow: StudioFlow) => {
+    const qualifier = qualifiers.get(flow);
+    const title = qualifier === undefined ? flow.title : `${flow.title} · ${qualifier}`;
+    return <WorkspaceLink address={{ kind: "change", id: changeID, proposal: { revision, saved, walk: startFlow(flow) } }}
+      onNavigate={openUnfinishedFlow}>{title}</WorkspaceLink>;
+  };
+  const firstUnfinished = unfinishedFlows[0];
+  const listLabel = currentUnfinished
+    ? `${otherFlows.length} other ${otherFlows.length === 1 ? "flow" : "flows"}`
+    : `${otherFlows.length} unfinished flows`;
+  const coverageNote = describesCoverage === undefined || firstUnfinished === undefined ? null : (
+    <div className="proposal-agreement-coverage">
+      <p id={coverageID}>
+        {unfinishedFlows.length === 1 ? currentUnfinished
+          ? "Highbay won’t generate a test for this unfinished flow."
+          : <>Highbay won’t generate a test for {flowLink(firstUnfinished)}.</> : <>
+          Highbay won’t generate tests for {currentUnfinished ? "this unfinished flow or " : ""}
+          <LinkButton variant="text" aria-controls={flowListID} aria-expanded={showUnfinishedFlows}
+            onClick={() => setShowUnfinishedFlows(!showUnfinishedFlows)}>{listLabel}</LinkButton>.
+        </>}
+      </p>
+      {unfinishedFlows.length < 2 ? null : (
+        <div id={flowListID} className="proposal-agreement-flow-list" hidden={!showUnfinishedFlows}>
+          <Ledger label="Unfinished flows">
+            {otherFlows.map((flow) => <LedgerRow key={flow.key}>{flowLink(flow)}</LedgerRow>)}
+          </Ledger>
+        </div>
+      )}
+    </div>
+  );
   const hold = !ready || onHold === undefined ? null : <Button variant={holdFirst ? prominent ? "primary" : "secondary" : "ghost"}
-    disabled={disabled} onClick={onHold}>
+    disabled={disabled} aria-describedby={describesCoverage} onClick={onHold}>
     Agree for after this build
   </Button>;
   const preferHold = holdFirst && hold !== null;
@@ -52,9 +117,10 @@ export function ProposalAgreement({
       {updating ? "Agree and update build" : "Agree and build"}
     </Button>
   ) : ready ? <Button variant={preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary"}
-    disabled={disabled || launchUnavailable} onClick={() => onAgree(false)}>
+    disabled={disabled || launchUnavailable} aria-describedby={describesCoverage} onClick={() => onAgree(false)}>
     {pending ? (updating ? "Updating build…" : "Starting build…") : (updating ? "Agree and update build" : "Agree and build")}
-  </Button> : reviewing ? <Button variant="secondary" disabled={disabled} onClick={() => setEarlyAgreement(true)}>
+  </Button> : reviewing ? <Button variant="secondary" disabled={disabled} aria-describedby={describesCoverage}
+    onClick={() => { setShowUnfinishedFlows(false); setEarlyAgreement(true); }}>
     Agree before the review finishes
   </Button> : null;
   const agreementAction = preferHold ? hold : agree;
@@ -63,6 +129,7 @@ export function ProposalAgreement({
   if (agree === null && walkAction === undefined && moreActions === undefined && newServiceCode.length === 0) return null;
 
   return <div className="proposal-agreement">
+    {reviewing && earlyAgreement ? null : coverageNote}
     {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
       {walkFirst ? walkAction : agreementAction}
       {walkFirst ? agreementAction : walkAction}
@@ -97,14 +164,14 @@ export function ProposalAgreement({
       </Ledger>
     )}
     <ModalDialog id="workspace-agree-early" open={reviewing && earlyAgreement} title="Agree before the review finishes?"
-      onClose={() => setEarlyAgreement(false)} footer={<>
-        <Button variant="secondary" disabled={disabled || launchUnavailable}
-          onClick={() => { setEarlyAgreement(false); onAgree(true); }}>Agree now</Button>
-        <Button variant="primary" onClick={() => setEarlyAgreement(false)}>Wait for the review</Button>
+      onClose={closeEarlyAgreement} footer={<>
+        <Button variant="secondary" disabled={disabled || launchUnavailable} aria-describedby={describesCoverage}
+          onClick={() => { closeEarlyAgreement(); onAgree(true); }}>Agree now</Button>
+        <Button variant="primary" onClick={closeEarlyAgreement}>Wait for the review</Button>
       </>}>
       <p>The independent review continues while {updating ? "the build takes the update" : "the build starts"}.</p>
-      <p>If the review finds an issue afterwards, the build keeps going and you see the issue in Validate, before you approve.</p>
-      <p>You can pause the build at any time.</p>
+      <p>Findings appear in Validate before you approve. You can pause the build at any time.</p>
+      {earlyAgreement ? coverageNote : null}
       {launchChoices}
     </ModalDialog>
   </div>;
