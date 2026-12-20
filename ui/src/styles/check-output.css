@@ -47,6 +47,7 @@
 }
 
 .check-output-context {
+  column-gap: var(--s4);
   color: var(--muted);
 }
 
@@ -182,6 +183,18 @@
   display: flex;
   justify-content: space-between;
   inline-size: 100%;
+  column-gap: var(--s2);
+  padding-block: var(--s2);
+  color: var(--text);
+}
+
+.baseline-test-failure-list li > button:only-child code {
+  background: transparent;
+  padding: 0;
+}
+
+.baseline-test-failure-list li > button:only-child svg {
+  flex: none;
 }
 
 .baseline-test-failure-list li[data-returned] {

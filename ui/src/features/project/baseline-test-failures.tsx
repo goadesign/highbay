@@ -70,10 +70,10 @@ export function BaselineTestFailures({ evidence, disabled, returned, onLoad, onR
   );
 }
 
-// CodeIdentifier prefers wrapping after a slash and preserves the exact
-// identifier when the person selects and copies it.
+// CodeIdentifier wraps at slashes and underscores while preserving the exact
+// text for selection and copying.
 export function CodeIdentifier({ value }: { value: string }) {
-  return <code>{value.split("/").map((part, index) => (
-    <React.Fragment key={index}>{index === 0 ? null : <>/<wbr /></>}{part}</React.Fragment>
+  return <code>{value.split(/([/_])/).map((part, index) => (
+    part === "/" || part === "_" ? <React.Fragment key={index}>{part}<wbr /></React.Fragment> : part
   ))}</code>;
 }

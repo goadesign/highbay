@@ -11857,6 +11857,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s2);
   }
   .check-output-context {
+    column-gap: var(--s4);
     color: var(--muted);
   }
   .check-output-package {
@@ -11971,6 +11972,16 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: flex;
     justify-content: space-between;
     inline-size: 100%;
+    column-gap: var(--s2);
+    padding-block: var(--s2);
+    color: var(--text);
+  }
+  .baseline-test-failure-list li > button:only-child code {
+    background: transparent;
+    padding: 0;
+  }
+  .baseline-test-failure-list li > button:only-child svg {
+    flex: none;
   }
   .baseline-test-failure-list li[data-returned] {
     background: var(--accent-soft);
@@ -119653,13 +119664,10 @@ page?.next_cursor === void 0 && error62 === null ? null : /* @__PURE__ */ (0, im
 ] });
 }
 function CodeIdentifier({ value }) {
-return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("code", { children: value.split("/").map((part, index2) => /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_react31.default.Fragment, { children: [
-index2 === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_jsx_runtime53.Fragment, { children: [
-"/",
+return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("code", { children: value.split(/([/_])/).map((part, index2) => part === "/" || part === "_" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_react31.default.Fragment, { children: [
+part,
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("wbr", {})
-] }),
-part
-] }, index2)) });
+] }, index2) : part) });
 }
 
 var import_react32 = __toESM(require_react());
