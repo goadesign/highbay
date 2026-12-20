@@ -130,8 +130,21 @@
 }
 
 .ui-question-current[data-agreement-comparison] .workspace-link {
+  margin-inline-start: var(--s1);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.ui-question-additions h3 {
+  margin: 0;
+  color: var(--text);
+  font: 650 14px/1.4 var(--font);
+}
+
+.ui-question-additions ul {
+  margin-block: var(--s1) 0;
+  padding-inline-start: 1.25em;
+  overflow-wrap: anywhere;
 }
 
 .ui-question-box {

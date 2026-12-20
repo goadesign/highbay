@@ -85,9 +85,13 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 			edited.ExpectedOutcome = "Instant store credit, emailed to the customer"
 			return &genhighbay.CP1RevisionAnalysis{
 				Summary: "Refunds over $50 need a manager.", QuestionEdits: []*genhighbay.AmbiguityEdit{},
-				Examples:           []*genhighbay.CP1RevisionAnalysisExample{edited},
-				RemovedExampleIds:  []string{agreed.Examples[1].ID, agreed.Examples[2].ID},
-				PreservedBehaviors: []string{"Manager approvals are recorded for a year."},
+				Examples:          []*genhighbay.CP1RevisionAnalysisExample{edited},
+				RemovedExampleIds: []string{agreed.Examples[1].ID, agreed.Examples[2].ID},
+				PreservedBehaviors: []string{
+					"Manager approvals are recorded for a year.",
+					"Store credit never expires.",
+					"Refund notices include the order number.",
+				},
 			}
 		})
 
@@ -121,6 +125,9 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 	assert.Equal(t, "one", facts.Obligations.Answered[0].Name)
 	assert.Equal(t, 0, facts.Obligations.Answered[0].Boxes, "accepting the only obligation settles the step")
 	assert.False(t, facts.Obligations.Answered[0].HasKeep)
+	assert.Contains(t, facts.Obligations.Answered[0].Receipt, "Cross-tenant order lookups return 404 Not Found.")
+	assert.Contains(t, facts.Obligations.Answered[0].Receipt, "Accept dropping it")
+	assert.NotContains(t, facts.Obligations.Answered[0].Receipt, "Store credit never expires.")
 	browser.stopAndCheck(t)
 }
 

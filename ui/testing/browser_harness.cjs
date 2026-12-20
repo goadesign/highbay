@@ -5239,7 +5239,8 @@ async function runObligationsScenario(dt, input, facts) {
       // The step unmounts once the saved receipt replaces it; waiting on the
       // rows themselves (not the button label, which the receipt also shows)
       // is the settled state.
-      const settledWait = await until(tab, `document.querySelectorAll(".decision-stepper .ui-question-box").length === 0`);
+      const settledWait = await until(tab, `document.querySelector(".answer-receipt") !== null &&
+        document.querySelectorAll(".decision-stepper .ui-question-box").length === 0`);
       if (settledWait.timed_out) throw new Error("obligations step did not settle after answering: " + target.answer_label);
       const settled = await evaluate(tab, `(() => {
         const text = document.querySelector(".decision-stepper")?.textContent ?? "";
@@ -5248,7 +5249,8 @@ async function runObligationsScenario(dt, input, facts) {
           hasKeep: text.includes("Keep this example") || text.includes("Keep this behavior"),
         };
       })()`);
-      facts.obligations.answered.push({ name: target.name, boxes: settled.boxes, has_keep: settled.hasKeep });
+      const receipt = await evaluate(tab, 'document.querySelector(".answer-receipt").textContent');
+      facts.obligations.answered.push({ name: target.name, boxes: settled.boxes, has_keep: settled.hasKeep, receipt });
       if (input.capture_directory) {
         await captureBriefScreens(tab, input.capture_directory, "obligations-" + target.name + "-answered", null);
       }
