@@ -72,7 +72,7 @@ interface ProposalViewProps {
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   // overviewAddress opens this proposal itself, on the version the view shows.
   overviewAddress: WorkspaceAddress;
-  onNavigate: (address: WorkspaceAddress) => void;
+  onNavigate: (address: WorkspaceAddress, comparisonRevision?: string) => void;
   onOpenChannel?: () => void;
   onOpenUpdate: (id: string) => void;
   onDecision: (key: string | undefined) => void;
@@ -275,7 +275,8 @@ export function ProposalView({
   const showInlineStepper = activeQuestionKey !== undefined && laterAnswer === undefined;
   const activeQuestion = questions.find((item) => item.key === activeQuestionKey);
   const removingQuestion = activeQuestion?.removal !== undefined || activeQuestion?.earlierAnswerReview?.change === "removed";
-  const readAgreed = decisionKey === undefined || !removingQuestion ? onOpenAgreed : undefined;
+  const comparingAgreement = showInlineStepper && activeQuestion?.agreedObligations !== undefined;
+  const readAgreed = !comparingAgreement && (decisionKey === undefined || !removingQuestion) ? onOpenAgreed : undefined;
   const previewOption = preview?.decision === activeQuestionKey
     ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option)
     : undefined;

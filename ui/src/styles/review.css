@@ -129,6 +129,11 @@
   color: var(--text);
 }
 
+.ui-question-current[data-agreement-comparison] .workspace-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .ui-question-box {
   background: var(--surface);
   border: 1px solid var(--border);

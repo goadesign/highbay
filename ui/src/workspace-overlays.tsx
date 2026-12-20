@@ -24,7 +24,7 @@ import {
   canInspectTerminal, formatSenderName, isConfigurableAgentRole,
   serverRoleAttentionByHandle, type RoleAttentionMap,
 } from "./domain/roles";
-import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
+import { changeRevisionKey, workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import type { BrowserSession, ChangeCard, StudioSnapshot, TeamRoleState, UpdateStatusResult, WorkspaceActivity as ObservedActivity, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import { WorkspaceActivity, type AnswerHandoff } from "./workspace-activity";
@@ -151,14 +151,27 @@ export interface WorkspaceOverlaysProps {
   onRender: () => void;
 }
 
-// ProposalArrivalFocus waits for the saved Work or Build card to render and focuses it once.
-function ProposalArrivalFocus({ proposalArrival, workspace }: {
+// ProposalArrivalFocus waits for a card or a comparison link to render and focuses it once.
+function ProposalArrivalFocus({ proposalArrival, workspace, selected }: {
   proposalArrival: ProposalArrival;
   workspace: WorkspaceOverview;
+  selected: SelectedChangeContent | null;
 }) {
   const focusedArrival = useRef<ProposalArrival | undefined>(undefined);
   useLayoutEffect(() => {
     if (focusedArrival.current === proposalArrival) return;
+    if (proposalArrival.kind === "agreement-comparison") {
+      if (selected?.brief.change_id !== proposalArrival.changeID ||
+          selected.design?.revision.request_revision !== proposalArrival.revision) return;
+      const previous = workspaceURL({ kind: "change", id: proposalArrival.changeID,
+        proposal: { revision: proposalArrival.agreedRevision, saved: true, design: { kind: "overview" } } });
+      const link = document.querySelector<HTMLAnchorElement>("[data-agreement-comparison] a");
+      if (link === null || link.getAttribute("href") !== previous) return;
+      focusedArrival.current = proposalArrival;
+      link.scrollIntoView?.({ block: "nearest" });
+      link.focus({ preventScroll: true });
+      return;
+    }
     const revision = changeRevisionKey({ change_id: proposalArrival.changeID, request_revision: proposalArrival.revision });
     const target = Array.from(document.querySelectorAll<HTMLElement>("[data-proposal-arrival]"))
       .find((element) => element.dataset.proposalArrival === `${proposalArrival.kind}:${revision}`);
@@ -183,7 +196,7 @@ function ProposalArrivalFocus({ proposalArrival, workspace }: {
         duration: 240, easing: getComputedStyle(target).getPropertyValue("--ease-decel").trim(),
       });
     }
-  }, [proposalArrival, workspace]);
+  }, [proposalArrival, workspace, selected]);
   return null;
 }
 
@@ -256,7 +269,8 @@ export function WorkspaceOverlays({
 
   return (
     <>
-      {proposalArrival === undefined ? null : <ProposalArrivalFocus proposalArrival={proposalArrival} workspace={workspace} />}
+      {proposalArrival === undefined ? null : <ProposalArrivalFocus proposalArrival={proposalArrival}
+        workspace={workspace} selected={selected} />}
       <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />
       {evidence?.kind === "output" ? (
         <BaselineOutputPane
