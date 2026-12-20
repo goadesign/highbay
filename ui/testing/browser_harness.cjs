@@ -5004,6 +5004,7 @@ async function checkBriefReadingAcrossFirstRead(dt, tab, input, id) {
   const discover = await openTab(dt);
   await setViewport(discover, 390, 844, true);
   await navigate(discover, discoverURL);
+  await checkPhoneActivityEntrance(discover);
   if ((await until(discover, pendingStatus)).timed_out) throw new Error("Discover did not put delivery status above the submitted words");
   const statusFits = await evaluate(discover, `(() => {
     const status = ${deliveryStatus};
@@ -5035,6 +5036,35 @@ async function checkBriefReadingAcrossFirstRead(dt, tab, input, id) {
     if (before.positions.some((top, index) => Math.abs(top - after.positions[index]) > 2)) {
       throw new Error(`${label} moved the reader's words or attachment: ${JSON.stringify({ before, after })}`);
     }
+  }
+}
+
+// Jump to the end of a long request while the phone Activity shelf enters.
+// Finishing its actual transitions must keep the attachment and scroll limit in place.
+async function checkPhoneActivityEntrance(tab) {
+  const observed = await until(tab, `(() => {
+    const activity = document.querySelector(".workspace-activity-panel");
+    const attachment = document.querySelector(".brief-original .brief-files li");
+    const transitions = activity?.getAnimations() ?? [];
+    if (!attachment || !transitions.some(animation => animation.transitionProperty === "opacity")) return null;
+    const body = document.body;
+    const originalScroll = body.scrollTop;
+    for (const transition of transitions) {
+      transition.pause();
+      transition.currentTime = 0;
+    }
+    const range = () => body.scrollHeight - body.clientHeight;
+    body.scrollTop = range();
+    const entering = { range: range(), attachmentTop: attachment.getBoundingClientRect().top };
+    for (const transition of transitions) transition.finish();
+    const settled = { range: range(), attachmentTop: attachment.getBoundingClientRect().top };
+    body.scrollTop = originalScroll;
+    return { entering, settled };
+  })()`);
+  if (observed.timed_out) throw new Error("The phone Activity shelf did not start its entry fade");
+  const { entering, settled } = observed.value;
+  if (entering.range !== settled.range || Math.abs(entering.attachmentTop - settled.attachmentTop) > 2) {
+    throw new Error("The phone Activity shelf moved the end of the request during entry: " + JSON.stringify(observed.value));
   }
 }
 
