@@ -172,3 +172,24 @@ func designReviewMethods() {
 		Tool("read_design_detail", "Open an item from get_studio_snapshot or preview_architecture or browse one collection for the same exact target. Use a service scope to find only its operations or types. Follow next_cursor until the relevant evidence is complete.")
 	})
 }
+
+// studioRefreshState declares the same refresh state for full and focused design reads.
+func studioRefreshState() {
+	Attribute("refresh_state", String, "Latest system design evaluation state.", func() {
+		Enum("none", "running", "succeeded", "succeeded_with_diagnostics", "failed")
+	})
+}
+
+// studioSkepticStatus declares the same skeptic status for full and focused design reads.
+func studioSkepticStatus() {
+	Attribute("skeptic_status", String, "Skeptic review state for this revision.", func() {
+		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
+	})
+}
+
+// studioComparisonKind declares the same compared with for full and focused design reads.
+func studioComparisonKind() {
+	Attribute("compared_with", String, "Comparison baseline used to compute changes: none when viewing repository_head or an initial greenfield Change Card with no prior baseline; base_commit when comparing against the Change Card's starting repository commit; confirmed_revision when comparing a waiting mid-build Proposed Revision against the agreed revision in force.", func() {
+		Enum("none", "base_commit", "confirmed_revision")
+	})
+}
