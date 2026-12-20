@@ -109,7 +109,7 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
       )}
       {onAsk === undefined ? null : (
         <Button variant="ghost" onClick={() => onAsk({
-          kind: "contracts", serviceKey: service.service_key, exposure: method?.exposure_key,
+          kind: "contracts", serviceKey: service.service_key, exposure: method?.exposure_key, typeKey: selectedType?.type_key,
         }, method === undefined ? service.title : `${service.title} · ${method.name} (${exposureLabels[method.kind]})`)}>
           Ask Architect
         </Button>

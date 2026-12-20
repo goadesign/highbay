@@ -784,10 +784,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           exportAgreed={exportAgreed}
           onQuestion={(position, subject) => companion.openDesignNote(changeID, subject, {
             kind: "inspection",
-            label: position.kind === "contracts" ? "Contract" : "Design document",
-            location: workspaceURL({ kind: "change", id: changeID, proposal: {
-              revision: requestRevision, saved: address.proposal?.saved, design: position,
-            } }),
+            revision: requestRevision,
+            saved: address.proposal?.saved,
+            position,
           })}
           subject={{
             title: design.revision.summary, changeID, revision: requestRevision, saved: address.proposal.saved,

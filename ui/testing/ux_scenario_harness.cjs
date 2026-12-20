@@ -5339,6 +5339,86 @@ async function checkQuestionArrival(tab, label, expanded) {
   if (obstruction !== null) throw new Error(`answer-receipt: ${label}: ${obstruction}`);
 }
 
+// exerciseInspectionQuestion shares an intentionally selected passage from a saved proposal.
+async function exerciseInspectionQuestion(tab, proposalURL, viewports, themes, captureDir) {
+  const doc = new URL(proposalURL);
+  const revision = doc.searchParams.get("revision");
+  doc.search = new URLSearchParams({ change: doc.searchParams.get("change"), revision, view: "document", file: "docs/design/reservation-pickup.md" });
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await navigate(tab, doc.href);
+  const paragraphs = "document.querySelectorAll('.doc-paper [data-document-paragraph]')";
+  const ready = await until(tab, `${paragraphs}.length === 2 && document.querySelector('.doc-outline a') !== null`);
+  if (ready.timed_out) throw new Error("The proposal's two authored pickup paragraphs did not open");
+  await evaluate(tab, `(() => {
+    const first = (${paragraphs})[0];
+    const control = document.querySelector('.doc-outline a');
+    window.getSelection().setBaseAndExtent(first, 0, control, control.childNodes.length);
+  })()`);
+  const recovery = await until(tab, `document.querySelector('.document-selection-notice')?.textContent.includes('Select only authored design text') &&
+    document.querySelector('.document-question button') === null`);
+  if (recovery.timed_out) throw new Error("Crossing into a navigation control did not explain how to select a passage");
+
+  const passage = await evaluate(tab, `(() => {
+    const [first, last] = ${paragraphs};
+    const selected = window.getSelection();
+    selected.setBaseAndExtent(last, last.childNodes.length, first, 0);
+    return selected.toString();
+  })()`);
+  if (!passage.includes("Members collect a hold") || !passage.includes("The label `@all` & the pickup date")) {
+    throw new Error("The selection did not span both authored paragraphs");
+  }
+  const ask = await until(tab, "document.querySelector('.document-question button')?.textContent === 'Ask Architect'");
+  if (ask.timed_out) throw new Error("Reselecting authored text did not restore Ask Architect");
+  await evaluate(tab, "document.querySelector('.document-question button').click()");
+  const modal = "document.querySelector('#workspace-design-note[open]')";
+  const preview = await until(tab, `${modal}?.querySelector('blockquote')?.textContent === ${JSON.stringify(passage)} &&
+    ${modal}?.innerText.includes('the selected passage will appear in Project channel')`);
+  if (preview.timed_out) throw new Error("The send dialog did not show exactly what it shares and where");
+  const phone = viewports.filter(viewport => viewport.mobile).at(-1) ?? viewports[0];
+  await setViewportAndTheme(tab, phone, themes[0]);
+  const inputVisible = await evaluate(tab, `(() => {
+    const body = ${modal}.querySelector('.highbay-modal-body').getBoundingClientRect();
+    const input = ${modal}.querySelector('textarea').getBoundingClientRect();
+    return input.height > 0 && input.top >= body.top && input.bottom <= body.bottom + 1;
+  })()`);
+  if (!inputVisible) throw new Error("The long passage hid the question editor on the phone");
+  if (captureDir) {
+    for (const viewport of viewports) {
+      for (const theme of themes) {
+        await setViewportAndTheme(tab, viewport, theme);
+        await capturePNG(tab, path.join(captureDir, "answer-receipt", `inspection-question-${viewport.name}-${theme}.png`));
+      }
+    }
+  }
+  const question = "Which pickup obligation applies after a retry?\n".repeat(80).slice(0, 3000);
+  await evaluate(tab, `${modal}.querySelector('textarea').focus()`);
+  await tab.dt.send("Input.insertText", { text: question }, tab.sessionId);
+  const postedRequest = tab.dt.waitForEvent(event => event.sessionId === tab.sessionId &&
+    event.method === "Network.requestWillBeSent" && event.params.request.method === "POST" &&
+    new URL(event.params.request.url).pathname === "/team/messages", "sending the inspection question");
+  await evaluate(tab, `${modal}.querySelector('button[type=submit]').click()`);
+  const { requestId } = (await postedRequest).params;
+  const { postData } = await tab.dt.send("Network.getRequestPostData", { requestId }, tab.sessionId);
+  const { text, context } = JSON.parse(postData);
+  if (text !== question || context.type !== "design_note" || context.value.quotation !== passage) {
+    throw new Error("The send did not preserve the complete question and selected passage separately");
+  }
+  const reference = new URL(context.value.reference.slice("Design document: ".length), doc.origin);
+  if (reference.searchParams.get("revision") !== revision || reference.searchParams.get("version") !== "saved" ||
+      reference.searchParams.get("file") !== doc.searchParams.get("file") ||
+      reference.searchParams.get("section") !== "pickup-instructions") {
+    throw new Error("The inspection question did not retain the exact saved document section");
+  }
+  const sent = await until(tab, "document.querySelector('#highbay-workspace-status')?.textContent === 'Question sent to the Architect.'");
+  if (sent.timed_out) throw new Error("Project channel did not accept the complete inspection question");
+  const { body } = await tab.dt.send("Network.getResponseBody", { requestId }, tab.sessionId);
+  const message = JSON.parse(body);
+  if (message.mentions.length !== 1 || message.mentions[0].role !== "guide" || message.text.includes("@all")) {
+    throw new Error("The selected passage routed the question to another role");
+  }
+  return reference.href;
+}
+
 // openWithoutOverlay checks the old surface has left on the first frame of a handoff.
 async function openWithoutOverlay(tab, action, overlay, failure) {
   const remained = await evaluate(tab, `new Promise(resolve => {
@@ -6107,6 +6187,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   }
 
   // Step 0 (initial rendered state).
+  let inspectionReference;
   if (scenarioName !== "answer-receipt") await recordStep(state, "initial", null, "", "");
 
   // Step through every subsequent milestone cleanly.
@@ -6702,7 +6783,16 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
     if (scenarioName === "answer-receipt" && state.step_name === "architect-revised-proposal") {
       await keepAndReopenProposal(tab, viewports, themes);
+      const proposalURL = await evaluate(tab, "location.href");
       answerBefore = await exerciseAnswerReceipt(tab, viewports, themes);
+      // A second reader can ask about the just-viewed design without moving
+      // the first reader's saved answers or its reading position.
+      const reader = await openTab(tab.dt);
+      try {
+        inspectionReference = await exerciseInspectionQuestion(reader, proposalURL, viewports, themes, captureDir);
+      } finally {
+        await closeTab(reader);
+      }
     }
     if (scenarioName === "build-turn-pause" && (state.step_name === "first-update-ready" || state.step_name === "second-update-ready")) {
       const observed = await exerciseBuildUpdate(tab, state.step_name === "second-update-ready", viewports, themes, captureDir, origin);
@@ -6775,6 +6865,14 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
 
   if (scenarioName === "answer-receipt") {
     await captureFinalizedAnswers(tab, viewports, themes, captureDir);
+    await navigate(tab, inspectionReference);
+    const source = new URL(inspectionReference);
+    const saved = await until(tab, `new URLSearchParams(location.search).get('revision') === ${JSON.stringify(source.searchParams.get("revision"))} &&
+      new URLSearchParams(location.search).get('version') === 'saved' &&
+      document.querySelector('.doc-paper p')?.textContent.includes('Members collect a hold') &&
+      document.getElementById('design-section-pickup-instructions') !== null`);
+    if (saved.timed_out) throw new Error("A newer proposal retargeted the posted inspection reference: " +
+      await evaluate(tab, "JSON.stringify({ route: location.search, visible: document.querySelector('main')?.innerText.slice(0, 400) })"));
   }
 
   // Explore post-scenario views (failing loudly if any expected surface is missing).

@@ -393,9 +393,13 @@ export function WorkspaceOverlays({
           </Button>
         }
       >
-        {designNote === null ? null : (
+        {designNote?.context.kind !== "inspection" ? null : (
           <>
-            <blockquote>{designNote.subject}</blockquote>
+            <p>{designNote.context.position.kind === "document" ?
+              "Your question and the selected passage will appear in Project channel." :
+              "Your question and this contract reference will appear in Project channel."}</p>
+            <blockquote className="document-question-quote message-markdown-quote" tabIndex={0}
+              aria-label={designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract"}>{designNote.subject}</blockquote>
             {newerProposal === undefined ? null : (
               <ProposalVersionNotice onReview={() => {
                 companion.closeDesignNote();
@@ -411,6 +415,7 @@ export function WorkspaceOverlays({
             >
               <Textarea
                 aria-label="Question"
+                placeholder="Write your question"
                 value={designNote.words}
                 rows={4}
                 maxLength={3000}

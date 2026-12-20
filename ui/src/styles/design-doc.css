@@ -430,6 +430,7 @@
   opacity: 0;
   min-block-size: 28px;
   padding: 0 6px;
+  user-select: none;
 }
 
 .document-paragraph:hover > .ui-button,
@@ -440,6 +441,18 @@
 .document-question {
   grid-column: 1 / -1;
   margin-block-start: 4px;
+  user-select: none;
+}
+
+.document-selection-notice {
+  color: var(--muted);
+}
+
+.document-question-quote {
+  max-block-size: min(28dvh, 12rem);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .document-paragraph-editor {

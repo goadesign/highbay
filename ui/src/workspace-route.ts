@@ -3,7 +3,7 @@ import type { QuestionDraft } from "./ui";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion } from "./domain/corrections";
-import { changeRevisionKey, workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
+import { changeRevisionKey, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
 import type {
   BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DesignUpdate,
@@ -23,7 +23,7 @@ export const decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this 
 export type DesignNoteContext =
   | { kind: "correction"; version: CorrectionVersion; target: CorrectionTarget }
   | { kind: "walk"; location: string }
-  | { kind: "inspection"; location: string; label: "Design document" | "Contract" };
+  | { kind: "inspection"; revision: string; saved?: true; position: Extract<DesignPosition, { kind: "document" | "contracts" }> };
 
 export interface DesignNoteDraft {
   key: string;

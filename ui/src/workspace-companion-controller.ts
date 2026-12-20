@@ -6,6 +6,7 @@ import type {
 import type { LiveTrialDraft, TrialModelDraft } from "./features/verdict/live-trial-panel";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { correctionDraftKey, correctionReference } from "./domain/corrections";
+import { workspaceURL, type DesignPosition } from "./domain/journey";
 import type { DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
 
 export interface CompanionControllerHost {
@@ -155,8 +156,27 @@ export function createCompanionController(host: CompanionControllerHost) {
   }
 
   function openDesignNote(changeID: string, subject: string, context: DesignNoteContext) {
-    const key = context.kind === "correction" ? correctionDraftKey(host.draftScope, changeID, context.version, context.target) :
-      draftKey(host.draftScope, "design-note:") + (context.kind === "walk" ? context.location : context.location + ":" + subject);
+    let key: string;
+    switch (context.kind) {
+      case "correction":
+        key = correctionDraftKey(host.draftScope, changeID, context.version, context.target);
+        break;
+      case "walk":
+        key = draftKey(host.draftScope, "design-note:") + context.location;
+        break;
+      case "inspection": {
+        // Preserve the existing draft key when the sent reference gains a saved version, section, or type.
+        const { position } = context;
+        const design: DesignPosition = position.kind === "document" ? { kind: "document", file: position.file } :
+          { kind: "contracts", serviceKey: position.serviceKey, exposure: position.exposure };
+        const location = workspaceURL({ kind: "change", id: changeID, proposal: {
+          revision: context.revision, saved: context.saved, design,
+        } });
+        key = draftKey(host.draftScope, "design-note:") + location + ":" +
+          (position.kind === "document" ? subject.trim() : subject);
+        break;
+      }
+    }
     state.designNote = { key, changeID, subject, words: storedValue(key) ?? "", error: null, context };
     host.render();
   }
@@ -180,14 +200,17 @@ export function createCompanionController(host: CompanionControllerHost) {
     note.error = null;
     host.render();
     const context = note.context;
-    const text = context.kind === "inspection" ? note.words + "\n\n> " + note.subject.replaceAll("\n", "\n> ") +
-      "\n\n" + context.label + ": " + context.location : note.words;
-    const correction = context.kind === "walk" ? { reference: `Design in view: ${context.location}&version=saved`, quotation: "" } :
-      context.kind === "correction" ? correctionReference(note.changeID, context.version, context.target, note.subject) : undefined;
+    const reference = context.kind === "walk" ? { reference: `Design in view: ${context.location}&version=saved`, quotation: "" } :
+      context.kind === "correction" ? correctionReference(note.changeID, context.version, context.target, note.subject) : {
+        reference: (context.position.kind === "document" ? "Design document: " : "Contract: ") + workspaceURL({
+          kind: "change", id: note.changeID, proposal: { revision: context.revision, saved: true, design: context.position },
+        }),
+        quotation: note.subject,
+      };
     const result = await host.request("send_team_message", {
       to: "guide",
-      text,
-      context: correction === undefined ? undefined : { type: "design_note", value: correction },
+      text: note.words,
+      context: { type: "design_note", value: reference },
       attachments: [],
     });
     state.sendingDesignNote = false;

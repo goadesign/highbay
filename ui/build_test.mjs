@@ -7134,6 +7134,58 @@ test("a posted person reply clears the send draft when saving the answer fails",
   assert.equal(sends.length, 2, "the Activity composer has no draft to resend");
 });
 
+test("inspection questions preserve existing drafts and send the selected source separately", async () => {
+  const passage = "Budget `@all` requests & record the outcome.\n\n".repeat(14);
+  const question = "How does this work after a retry?\n".repeat(100).slice(0, 3000);
+  const file = "docs/design/refunds.md";
+  const legacyKey = "highbay.original.design-note:/views?change=refunds&revision=design-1&view=document&file=docs%2Fdesign%2Frefunds.md:" + passage.trim();
+  const storage = new Map([[legacyKey, question]]);
+  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage);
+  const sent = [];
+  let refuse = true;
+  const controller = createCompanionController({
+    draftScope: "original", request: async (op, payload) => {
+      assert.equal(op, "send_team_message");
+      sent.push(payload);
+      return refuse ? { ok: false, kind: "server", status: 422, message: "Your draft is still in the editor." } : { ok: true };
+    }, canAct: () => true,
+    render() {}, announceStatus() {}, openChannel() {},
+  });
+  const inspection = { kind: "inspection", revision: "design-1", position: { kind: "document", file, section: "retry-window" } };
+  controller.openDesignNote("refunds", passage, inspection);
+  assert.equal(controller.state.designNote.words, question);
+  assert.deepEqual(sent, [], "opening the question shares nothing");
+  await controller.sendDesignNote();
+  assert.equal(sent[0].to, "guide");
+  assert.equal(sent[0].text, question);
+  assert.equal(sent[0].context.type, "design_note");
+  assert.equal(sent[0].context.value.quotation, passage);
+  const documentURL = new URL(sent[0].context.value.reference.slice("Design document: ".length), "http://fixture");
+  assert.deepEqual(Object.fromEntries(documentURL.searchParams), {
+    change: "refunds", revision: "design-1", version: "saved", view: "document", file, section: "retry-window",
+  });
+  assert.equal(controller.state.designNote.error, "Your draft is still in the editor.");
+  controller.closeDesignNote();
+  controller.openDesignNote("refunds", passage, inspection);
+  assert.equal(controller.state.designNote.words, question);
+  refuse = false;
+  await controller.sendDesignNote();
+  assert.equal(storage.has(legacyKey), false);
+
+  controller.openDesignNote("refunds", "Checkout · submit (HTTP)", {
+    kind: "inspection", revision: "design-1", position: { kind: "contracts", serviceKey: "checkout", exposure: "submit-http", typeKey: "receipt.v2" },
+  });
+  controller.draftDesignNote("Which field identifies the receipt?");
+  await controller.sendDesignNote();
+  const sentContract = sent.at(-1);
+  assert.equal(sentContract.text, "Which field identifies the receipt?");
+  assert.equal(sentContract.context.value.quotation, "Checkout · submit (HTTP)");
+  const contractURL = new URL(sentContract.context.value.reference.slice("Contract: ".length), "http://fixture");
+  assert.deepEqual(Object.fromEntries(contractURL.searchParams), {
+    change: "refunds", revision: "design-1", version: "saved", view: "contracts", service: "checkout", exposure: "submit-http", type: "receipt.v2",
+  });
+});
+
 test("design corrections keep separate drafts for identical titles and preserve newer edits", async () => {
   const legacyKey = "highbay.original.design-note:orders:Notify customers";
   const storage = new Map([

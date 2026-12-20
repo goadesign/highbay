@@ -6923,6 +6923,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     opacity: 0;
     min-block-size: 28px;
     padding: 0 6px;
+    user-select: none;
   }
   .document-paragraph:hover > .ui-button,
   .document-paragraph:focus-within > .ui-button {
@@ -6931,6 +6932,16 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .document-question {
     grid-column: 1 / -1;
     margin-block-start: 4px;
+    user-select: none;
+  }
+  .document-selection-notice {
+    color: var(--muted);
+  }
+  .document-question-quote {
+    max-block-size: min(28dvh, 12rem);
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
   .document-paragraph-editor {
     display: grid;
@@ -121069,7 +121080,24 @@ let updated = await host.request(operation, payload);
 return state.trialCommit === candidateCommit && ((updated.ok || updated.status === 409) && await host.refresh(), state.trialCommit === candidateCommit && (updated.ok ? (state.trialNotice = notice, operation === "configure_model" && state.trialDraftCommit === candidateCommit && modelDraftMatchesPayload(state.trialDraft.modelDraft, payload) ? state.trialDraft = { ...state.trialDraft, modelDraft: null } : operation === "send_team_message" && state.trialDraftCommit === candidateCommit && "text" in payload && state.trialDraft.words === payload.text && (state.trialDraft = { ...state.trialDraft, words: "" })) : updated.kind !== "session" && (state.trialActionError = updated.message))), state.trialPending = !1, host.render(), updated.ok;
 }
 function openDesignNote(changeID, subject, context) {
-let key = context.kind === "correction" ? correctionDraftKey(host.draftScope, changeID, context.version, context.target) : draftKey(host.draftScope, "design-note:") + (context.kind === "walk" ? context.location : context.location + ":" + subject);
+let key;
+switch (context.kind) {
+case "correction":
+key = correctionDraftKey(host.draftScope, changeID, context.version, context.target);
+break;
+case "walk":
+key = draftKey(host.draftScope, "design-note:") + context.location;
+break;
+case "inspection": {
+let { position } = context, design = position.kind === "document" ? { kind: "document", file: position.file } : { kind: "contracts", serviceKey: position.serviceKey, exposure: position.exposure }, location = workspaceURL({ kind: "change", id: changeID, proposal: {
+revision: context.revision,
+saved: context.saved,
+design
+} });
+key = draftKey(host.draftScope, "design-note:") + location + ":" + (position.kind === "document" ? subject.trim() : subject);
+break;
+}
+}
 state.designNote = { key, changeID, subject, words: storedValue(key) ?? "", error: null, context }, host.render();
 }
 function draftDesignNote(words) {
@@ -121082,10 +121110,17 @@ async function sendDesignNote() {
 let note = state.designNote;
 if (note === null || note.words.trim() === "" || state.sendingDesignNote || !host.canAct()) return;
 state.sendingDesignNote = !0, note.error = null, host.render();
-let context = note.context, text = context.kind === "inspection" ? note.words + "\n\n> " + note.subject.replaceAll("\n", "\n> ") + "\n\n" + context.label + ": " + context.location : note.words, correction = context.kind === "walk" ? { reference: "Design in view: ".concat(context.location, "&version=saved"), quotation: "" } : context.kind === "correction" ? correctionReference(note.changeID, context.version, context.target, note.subject) : void 0, result = await host.request("send_team_message", {
+let context = note.context, reference = context.kind === "walk" ? { reference: "Design in view: ".concat(context.location, "&version=saved"), quotation: "" } : context.kind === "correction" ? correctionReference(note.changeID, context.version, context.target, note.subject) : {
+reference: (context.position.kind === "document" ? "Design document: " : "Contract: ") + workspaceURL({
+kind: "change",
+id: note.changeID,
+proposal: { revision: context.revision, saved: !0, design: context.position }
+}),
+quotation: note.subject
+}, result = await host.request("send_team_message", {
 to: "guide",
-text,
-context: correction === void 0 ? void 0 : { type: "design_note", value: correction },
+text: note.words,
+context: { type: "design_note", value: reference },
 attachments: []
 });
 state.sendingDesignNote = !1, result.ok ? (storedValue(note.key) === note.words && saveStoredValue(note.key, null), state.designNote === note && (state.designNote = null), host.announceStatus(context.kind === "inspection" ? "Question sent to the Architect." : "Correction sent to the Architect."), context.kind === "walk" ? state.sentWalkNote = { location: context.location, words: note.words } : host.openChannel()) : note.error = result.message, host.render();
@@ -127517,8 +127552,17 @@ disabled: !canSendInspectionQuestion,
 children: companionState.sendingDesignNote ? "Sending\u2026" : "Send to Architect"
 }
 ),
-children: designNote === null ? null : /* @__PURE__ */ (0, import_jsx_runtime83.jsxs)(import_jsx_runtime83.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime83.jsx)("blockquote", { children: designNote.subject }),
+children: designNote?.context.kind !== "inspection" ? null : /* @__PURE__ */ (0, import_jsx_runtime83.jsxs)(import_jsx_runtime83.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime83.jsx)("p", { children: designNote.context.position.kind === "document" ? "Your question and the selected passage will appear in Project channel." : "Your question and this contract reference will appear in Project channel." }),
+/* @__PURE__ */ (0, import_jsx_runtime83.jsx)(
+"blockquote",
+{
+className: "document-question-quote message-markdown-quote",
+tabIndex: 0,
+"aria-label": designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract",
+children: designNote.subject
+}
+),
 newerProposal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime83.jsx)(ProposalVersionNotice, { onReview: () => {
 companion.closeDesignNote(), onNavigate({ kind: "change", id: designNote.changeID, proposal: { revision: newerProposal } });
 } }),
@@ -127533,6 +127577,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime83.jsx)(
 Textarea,
 {
 "aria-label": "Question",
+placeholder: "Write your question",
 value: designNote.words,
 rows: 4,
 maxLength: 3e3,
@@ -128952,7 +128997,8 @@ service.doc_file === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime89.js
 onAsk === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime89.jsx)(Button, { variant: "ghost", onClick: () => onAsk({
 kind: "contracts",
 serviceKey: service.service_key,
-exposure: method?.exposure_key
+exposure: method?.exposure_key,
+typeKey: selectedType?.type_key
 }, method === void 0 ? service.title : "".concat(service.title, " \xB7 ").concat(method.name, " (").concat(exposureLabels[method.kind], ")")), children: "Ask Architect" })
 ] }), openType = (key, label) => /* @__PURE__ */ (0, import_jsx_runtime89.jsx)(
 WorkspaceLink,
@@ -129738,9 +129784,18 @@ link,
 symbol: symbol2,
 image: position.format !== void 0 || authored && display !== evaluated ? void 0 : image,
 paragraph: !authored || editor === void 0 && onAsk === void 0 || file2 === void 0 ? void 0 : (firstLine, pastLastLine, key, pBody) => {
-let paragraph = "".concat(part.start, "-").concat(firstLine), canEdit = editor !== void 0 && !editor.disabled, start = editor === void 0 ? void 0 : part.start + lines[firstLine].start, end = editor === void 0 ? void 0 : part.start + lines[pastLastLine - 1].end;
+let paragraph = "".concat(snapshot.request_revision, ":").concat(file2, ":").concat(part.start, "-").concat(firstLine), canEdit = editor !== void 0 && !editor.disabled, start = editor === void 0 ? void 0 : part.start + lines[firstLine].start, end = editor === void 0 ? void 0 : part.start + lines[pastLastLine - 1].end;
 return active?.kind === "paragraph" && active.start === start ? paragraphEditor(key) : /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("div", { className: "document-paragraph", children: [
-/* @__PURE__ */ (0, import_jsx_runtime91.jsx)("p", { "data-document-paragraph": paragraph, "data-document-offset": start, tabIndex: start === void 0 ? void 0 : -1, children: pBody }),
+/* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
+"p",
+{
+"data-document-paragraph": paragraph,
+"data-document-offset": start,
+"data-document-section": display === evaluated ? headings.at(-1)?.id : void 0,
+tabIndex: start === void 0 ? void 0 : -1,
+children: pBody
+}
+),
 canEdit && editable !== void 0 && start !== void 0 && end !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
 Button,
 {
@@ -129760,12 +129815,14 @@ children: /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Icon, { name: "edit" })
 }
 ) : null,
 pending && active === void 0 && start !== void 0 && end !== void 0 && changedAt !== void 0 && changedAt >= start && changedAt <= end ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("small", { className: "document-pending", role: "status", children: "Pending update" }) : null,
-passage?.key !== paragraph || onAsk === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("div", { className: "document-question", children: /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
+passage?.key !== paragraph || onAsk === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("div", { className: "document-question", children: passage.words === null ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("p", { className: "document-selection-notice", role: "status", children: "Select only authored design text to ask the Architect." }) : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
 Button,
 {
 variant: "secondary",
 onPointerDown: (event) => event.preventDefault(),
-onClick: () => onAsk(file2, passage.words),
+onClick: () => {
+passage.words !== null && onAsk(file2, passage.words, passage.section);
+},
 children: "Ask Architect"
 }
 ) })
@@ -129830,8 +129887,22 @@ setEditingAgreement(!1);
 }, [snapshot.request_revision]), (0, import_react62.useEffect)(() => {
 if (onAsk === void 0 || position.format !== void 0) return;
 let rememberSelection = () => {
-let selected = document.getSelection(), words = selected?.toString().trim(), start = selected?.anchorNode, paragraph = (start instanceof Element ? start : start?.parentElement)?.closest("[data-document-paragraph]"), key = paragraph?.getAttribute("data-document-paragraph"), end = selected?.focusNode;
-setPassage(key != null && paragraph !== null && paragraph !== void 0 && article.current?.contains(paragraph) && end !== null && end !== void 0 && article.current.contains(end) && words !== void 0 && words !== "" ? { key, words } : void 0);
+let selected = document.getSelection();
+if (selected === null || selected.rangeCount !== 1 || selected.isCollapsed) {
+setPassage(void 0);
+return;
+}
+let words = selected.toString(), range = selected.getRangeAt(0), start = selectedParagraph(range.startContainer), end = selectedParagraph(range.endContainer), paragraph = end ?? start, key = paragraph?.dataset.documentParagraph;
+if (key === void 0 || !article.current?.contains(paragraph ?? null) || words.trim() === "") {
+setPassage(void 0);
+return;
+}
+let root = range.commonAncestorContainer, otherContent = (root instanceof Element ? root : root.parentElement)?.querySelectorAll(".doc-derived, .document-paragraph-editor, .document-pending, button, input, select, textarea"), crossesOtherContent = Array.from(otherContent ?? []).some((element) => range.intersectsNode(element) && getComputedStyle(element).userSelect !== "none");
+if (start === null || end === null || !article.current.contains(start) || !article.current.contains(end) || crossesOtherContent) {
+setPassage({ key, words: null });
+return;
+}
+setPassage({ key, words, section: start.dataset.documentSection });
 };
 return document.addEventListener("selectionchange", rememberSelection), () => document.removeEventListener("selectionchange", rememberSelection);
 }, [onAsk, position.format]), tabHasContent(snapshot, "document") ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("div", { className: "doc-stage", children: /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
@@ -130102,6 +130173,9 @@ sections = order.flatMap((story) => [
 } else
 sections = flows.flatMap(renderFlow);
 return ["# Flows", "<!-- highbay:generated flows -->", ...sections.filter(Boolean), "<!-- /highbay:generated -->"].join("\n\n") + "\n";
+}
+function selectedParagraph(node2) {
+return (node2 instanceof Element ? node2 : node2.parentElement)?.closest("[data-document-paragraph]") ?? null;
 }
 function documentReferences(snapshot, from) {
 let docs = snapshot.design_docs, references = [], seen = /* @__PURE__ */ new Set(), add = (title, kind, insertText) => {
@@ -130864,7 +130938,7 @@ request,
 onRefresh,
 flowAddress: subject === void 0 || saved ? void 0 : (walk) => ({ kind: "change", id: subject.changeID, proposal: { revision: subject.revision, walk } }),
 onNavigate,
-onAsk: onQuestion === void 0 ? void 0 : (file2, passage) => onQuestion({ kind: "document", file: file2 }, passage),
+onAsk: onQuestion === void 0 ? void 0 : (file2, passage, section2) => onQuestion({ kind: "document", file: file2, section: section2 }, passage),
 editing: documentEditing
 }
 ) : null,
@@ -133318,12 +133392,9 @@ historical: address.proposal.saved === !0 && !currentDesign,
 exportAgreed,
 onQuestion: (position, subject) => companion.openDesignNote(changeID, subject, {
 kind: "inspection",
-label: position.kind === "contracts" ? "Contract" : "Design document",
-location: workspaceURL({ kind: "change", id: changeID, proposal: {
 revision: requestRevision,
 saved: address.proposal?.saved,
-design: position
-} })
+position
 }),
 subject: {
 title: design.revision.summary,

@@ -333,8 +333,10 @@ Open **Design doc** on the current proposal. Use the pencil beside a paragraph
 to edit it in place, or open **Markdown** to edit the authored text of the file.
 Highbay saves the words as a pending update. Generated sections stay readable
 while you edit. **Copy path** gives you the proposal's editable file for your
-own editor. Select a passage and use **Ask Architect** to send a question with
-the passage and its revision to the Project channel.
+own editor. Select a passage and use **Ask Architect**. The dialog shows the
+passage that will accompany your question in Project channel. The message
+includes the address of the revision you were reading. That address still opens
+the same revision after a newer one is saved.
 
 When the current design has already been agreed, **Edit document** opens the
 editable text. **Read agreed design** returns to the saved version.

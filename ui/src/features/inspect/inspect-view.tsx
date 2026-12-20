@@ -212,7 +212,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
             flowAddress={subject === undefined || saved ? undefined :
               (walk) => ({ kind: "change", id: subject.changeID, proposal: { revision: subject.revision, walk } })}
             onNavigate={onNavigate} onAsk={onQuestion === undefined ? undefined :
-              (file, passage) => onQuestion({ kind: "document", file }, passage)} editing={documentEditing} /> : null}
+              (file, passage, section) => onQuestion({ kind: "document", file, section }, passage)} editing={documentEditing} /> : null}
           {resolved.kind === "changes" ? (
             <DesignChanges
               changes={snapshot.changes}
