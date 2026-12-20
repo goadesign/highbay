@@ -12801,7 +12801,7 @@ var require_react_dom_production = __commonJS({
 * This source code is licensed under the MIT license found in the
 * LICENSE file in the root directory of this source tree.
 */
-var React102 = require_react();
+var React103 = require_react();
 function formatProdErrorMessage(code) {
 var url2 = "https://react.dev/errors/" + code;
 if (1 < arguments.length) {
@@ -12840,7 +12840,7 @@ containerInfo,
 implementation
 };
 }
-var ReactSharedInternals = React102.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+var ReactSharedInternals = React103.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
 function getCrossOriginStringAs(as2, input2) {
 if (as2 === "font") return "";
 if (typeof input2 == "string")
@@ -12972,7 +12972,7 @@ var require_react_dom_client_production = __commonJS({
 * This source code is licensed under the MIT license found in the
 * LICENSE file in the root directory of this source tree.
 */
-var Scheduler = require_scheduler(), React102 = require_react(), ReactDOM5 = require_react_dom();
+var Scheduler = require_scheduler(), React103 = require_react(), ReactDOM5 = require_react_dom();
 function formatProdErrorMessage(code) {
 var url2 = "https://react.dev/errors/" + code;
 if (1 < arguments.length) {
@@ -13127,7 +13127,7 @@ return getComponentNameFromType(type(innerType));
 }
 return null;
 }
-var isArrayImpl = Array.isArray, ReactSharedInternals = React102.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM5.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, sharedNotPendingObject = {
+var isArrayImpl = Array.isArray, ReactSharedInternals = React103.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM5.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, sharedNotPendingObject = {
 pending: !1,
 data: null,
 method: null,
@@ -22300,7 +22300,7 @@ for (var i2 = 0; i2 < queuedExplicitHydrationTargets.length && updatePriority !=
 queuedExplicitHydrationTargets.splice(i2, 0, target), i2 === 0 && attemptExplicitHydrationTarget(target);
 }
 };
-var isomorphicReactPackageVersion$jscomp$inline_1785 = React102.version;
+var isomorphicReactPackageVersion$jscomp$inline_1785 = React103.version;
 if (isomorphicReactPackageVersion$jscomp$inline_1785 !== "19.1.0")
 throw Error(
 formatProdErrorMessage(
@@ -37771,7 +37771,7 @@ return {
 role,
 title,
 statusLabel: describeRoleError(roleState.availability),
-detail: roleState.activity ?? null,
+detail: null,
 tone: "error",
 isActive: !1,
 needsAttention: attention === "error",
@@ -38065,20 +38065,29 @@ return "Unavailable";
 }
 }
 function describeWorkerBlocker(item, serviceTitles) {
-let name = buildWorkerName(item.worker, serviceTitles);
 switch (item.blocker.kind) {
 case "ended_managed":
-return "".concat(name, " stopped before finishing.");
+return "".concat(buildWorkerName(item.worker, serviceTitles), " stopped before finishing.");
 case "unavailable":
-return "".concat(name, " is unavailable.");
+return "".concat(buildWorkerName(item.worker, serviceTitles), " is unavailable.");
 case "needs_attention":
-return item.blocker.reason === "first_turn_without_tools" ? firstTurnWithoutTools(name) : item.blocker.reason === "unknown" ? void 0 : describeRoleAttention(item.blocker.reason) + ".";
 case "working_copy_review":
 return;
 }
 }
-function workerBlockerForService(blockers, serviceKey, workerHandle) {
-return blockers.find(({ worker }) => worker.role === "builder" && (worker.service_key === serviceKey || workerHandle !== void 0 && workerHandle !== "" && worker.handle === workerHandle));
+function workerWait(item) {
+return item?.blocker.kind === "needs_attention" ? { worker: item.worker, blocker: item.blocker } : void 0;
+}
+function describeWorkerWait({ worker, blocker }, besideTerminal, serviceTitles) {
+return blocker.reason === "first_turn_without_tools" ? firstTurnWithoutTools(buildWorkerName(worker, serviceTitles)) : blocker.reason === "unknown" ? besideTerminal ? "Waiting for your input." : "Waiting for your input in its terminal." : describeRoleAttention(blocker.reason) + ".";
+}
+function isStartableBlocker({ blocker }) {
+return blocker.kind === "ended_managed" || blocker.kind === "unavailable";
+}
+function describeWorkersWaiting(workers, serviceTitles) {
+if (workers.length === 0) return;
+let names = new Intl.ListFormat("en").format(workers.map((worker) => buildWorkerName(worker, serviceTitles)));
+return "".concat(names, " ").concat(workers.length === 1 ? "is" : "are", " waiting for you.");
 }
 function workerBlockerForTester(blockers) {
 return blockers.find(({ worker }) => worker.role === "test_writer");
@@ -38088,9 +38097,9 @@ let current = buildDetailsForTarget(target.target.id, saved);
 if (target.setup.progress.state !== "ready" || current === null) return [];
 let attached = new Set(target.running_attached_workers.map((worker) => worker.service_key));
 return (current.slices ?? []).map((slice) => {
-let onPreviousTarget = slice.adopted_target_id !== void 0 && slice.adopted_target_id !== target.target.id, update = slice.update_state ?? (onPreviousTarget ? "waiting" : void 0), blocker = workerBlockerForService(target.worker_blockers, slice.service_key, slice.worker_handle), hasBlocker = !target.paused && blocker !== void 0 && (blocker.blocker.kind === "needs_attention" || slice.state !== "checked"), detail = sliceStatus[slice.state];
-slice.conflict_paths.length > 0 ? detail = "Resolve conflicts" : hasBlocker ? detail = workerBlockerSummary(blocker.blocker) : update !== void 0 ? detail = updateStatus[update] : (slice.state === "active" || slice.state === "needs_changes") && (target.paused ? detail = attached.has(slice.service_key) ? "Terminal open" : "Paused" : target.phase === "repairing" && (detail = "Repairing"));
-let checked = slice.state === "checked" && update === void 0 && slice.conflict_paths.length === 0 && !hasBlocker, attention = !checked && (slice.conflict_paths.length > 0 || hasBlocker || slice.state === "needs_changes" && target.paused), active = !checked && !attention && !target.paused && (slice.state === "active" || slice.state === "needs_changes" || update === "updating" || update === "rechecking");
+let onPreviousTarget = slice.adopted_target_id !== void 0 && slice.adopted_target_id !== target.target.id, update = slice.update_state ?? (onPreviousTarget ? "waiting" : void 0), blocker = sliceBlocker(target, slice), detail = sliceStatus[slice.state];
+slice.conflict_paths.length > 0 ? detail = "Resolve conflicts" : blocker !== void 0 ? detail = workerBlockerSummary(blocker.blocker) : update !== void 0 ? detail = updateStatus[update] : (slice.state === "active" || slice.state === "needs_changes") && (target.paused ? detail = attached.has(slice.service_key) ? "Terminal open" : "Paused" : target.phase === "repairing" && (detail = "Repairing"));
+let checked = slice.state === "checked" && update === void 0 && slice.conflict_paths.length === 0 && blocker === void 0, attention = !checked && (slice.conflict_paths.length > 0 || blocker !== void 0 || slice.state === "needs_changes" && target.paused), active = !checked && !attention && !target.paused && (slice.state === "active" || slice.state === "needs_changes" || update === "updating" || update === "rechecking");
 return {
 id: slice.service_key,
 title: slice.service_key,
@@ -38100,7 +38109,8 @@ workerHandle: slice.worker_handle,
 conflicts: slice.conflict_paths,
 checked,
 active,
-attention
+attention,
+blocker
 };
 });
 }
@@ -38201,23 +38211,26 @@ slices.filter((slice) => slice.state !== "checked" || slice.conflict_paths.lengt
 return phase === "repairing" ? { label: "Repairing", attention: !1, pulse } : phase === "verification_failed" ? { label: "Repairing", attention: !1, pulse } : { label: openBuild.checked_slices !== void 0 && openBuild.total_slices !== void 0 && openBuild.total_slices > 1 ? "Building \xB7 ".concat(openBuild.checked_slices, " of ").concat(openBuild.total_slices) : "Building", attention: !1, pulse };
 }
 function buildStageWorkers(target, saved, roles) {
-let buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id)), currentDetails = buildDetailsForTarget(target.target.id, saved), usesTester = currentDetails !== null && currentDetails.test_writer.tests.state !== "not_used", baseTesterStatus = target.setup.progress.state === "ready" ? buildTesterStatus(currentDetails, usesTester) : void 0, testerRole = baseTesterStatus !== void 0 ? roles.find((role) => role.role === "test_writer" && (role.progress?.change_id !== void 0 && buildChangeIDs.has(role.progress.change_id) || role.active_change_id !== void 0 && buildChangeIDs.has(role.active_change_id))) ?? roles.find((role) => role.role === "test_writer" && role.assignment !== "no_work") ?? roles.find((role) => role.role === "test_writer") : void 0, serverTesterBlocker = workerBlockerForTester(target.worker_blockers), blockedTester = baseTesterStatus !== void 0 && !baseTesterStatus.ready && !baseTesterStatus.attention && !target.paused && serverTesterBlocker !== void 0 ? workerBlockerSummary(serverTesterBlocker.blocker) : void 0, testerStatus = blockedTester === void 0 || baseTesterStatus === void 0 ? baseTesterStatus : { ...baseTesterStatus, label: blockedTester, active: !1, attention: !0 };
-return { currentDetails, usesTester, testerStatus, testerRole };
+let buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id)), currentDetails = buildDetailsForTarget(target.target.id, saved), usesTester = currentDetails !== null && currentDetails.test_writer.tests.state !== "not_used", baseTesterStatus = target.setup.progress.state === "ready" ? buildTesterStatus(currentDetails, usesTester) : void 0, serverTesterBlocker = workerBlockerForTester(target.worker_blockers), testerBlocker = baseTesterStatus?.ready === !0 ? void 0 : serverTesterBlocker, testerRole = baseTesterStatus !== void 0 ? roles.find((role) => role.role === "test_writer" && role.handle === testerBlocker?.worker.handle) ?? roles.find((role) => role.role === "test_writer" && (role.progress?.change_id !== void 0 && buildChangeIDs.has(role.progress.change_id) || role.active_change_id !== void 0 && buildChangeIDs.has(role.active_change_id))) ?? roles.find((role) => role.role === "test_writer" && role.assignment !== "no_work") ?? roles.find((role) => role.role === "test_writer") : void 0, blockedTester = baseTesterStatus !== void 0 && !baseTesterStatus.ready && !baseTesterStatus.attention && !target.paused && serverTesterBlocker !== void 0 ? workerBlockerSummary(serverTesterBlocker.blocker) : void 0, testerStatus = blockedTester === void 0 || baseTesterStatus === void 0 ? baseTesterStatus : { ...baseTesterStatus, label: blockedTester, active: !1, attention: !0 };
+return { currentDetails, usesTester, testerStatus, testerRole, testerBlocker };
 }
 function buildStageWork(target, saved, roles, activity) {
 if (target === void 0) return;
-let workers = buildStageWorkers(target, saved, roles), subject = activity.find(({ subject: subject2 }) => subject2.type === "build" && subject2.value === target.target.id), reports = /* @__PURE__ */ new Map(), displayed = /* @__PURE__ */ new Set();
+let workers = buildStageWorkers(target, saved, roles), subject = activity.find(({ subject: subject2 }) => subject2.type === "build" && subject2.value === target.target.id), live = new Map(activity.flatMap(({ work }) => work.flatMap(({ actor }) => actor.type === "agent" ? [[actor.value.handle, actor.value]] : []))), reports = /* @__PURE__ */ new Map(), displayed = /* @__PURE__ */ new Set();
 for (let { actor } of subject?.work ?? [])
 actor.type === "agent" ? reports.set(actor.value.handle, actor) : actor.type === "highbay" && actor.value === "build_setup" && target.setup.progress.state === "preparing" && displayed.add(actor);
-let tester = workers.testerStatus?.state !== "reported" && workers.testerStatus?.ready !== !0 && workers.testerRole !== void 0 ? reports.get(workers.testerRole.handle) : void 0;
-tester !== void 0 && displayed.add(tester);
-let rows = buildServices(target, saved), services = rows.map((row) => {
-let builder = builderRoleForSlice(roles, row, rows.length), report = builder !== void 0 && (builder.service_key === void 0 ? builder.handle === row.workerHandle || rows.length === 1 : builder.service_key === row.id) && !row.checked ? reports.get(builder.handle) : void 0;
-return report !== void 0 && displayed.add(report), { ...row, builder, activity: report?.value };
+let { testerRole, testerBlocker } = workers, tester = workers.testerStatus?.ready === !0 || testerRole === void 0 ? void 0 : reports.get(testerRole.handle), testerReport = workers.testerStatus?.state === "reported" ? void 0 : tester;
+testerReport !== void 0 && displayed.add(testerReport);
+let testerActivity = tester?.value ?? (testerRole !== void 0 && testerBlocker?.worker.handle === testerRole.handle ? live.get(testerRole.handle) : void 0), rows = buildServices(target, saved), services = rows.map((row) => {
+let blocked = row.blocker === void 0 ? void 0 : roles.find(({ handle }) => handle === row.blocker?.worker.handle), builder = blocked ?? builderRoleForSlice(roles, row, rows.length), report = (blocked !== void 0 || builder !== void 0 && (builder.service_key === void 0 ? builder.handle === row.workerHandle || rows.length === 1 : builder.service_key === row.id)) && builder !== void 0 && !row.checked ? reports.get(builder.handle) : void 0;
+report !== void 0 && displayed.add(report);
+let activity2 = report?.value ?? (blocked === void 0 ? void 0 : live.get(blocked.handle));
+return { ...row, builder, activity: activity2, report: report?.value };
 });
 return {
 ...workers,
-testerActivity: tester?.value,
+testerActivity,
+testerReport: testerReport?.value,
 services,
 displayed,
 working: workingAgentHandles(subject === void 0 ? [] : [subject])
@@ -38282,6 +38295,11 @@ return target.phase === "review_ready" ? "Verification passed" : target.setup.pr
 }
 function buildDetailsForTarget(targetID, details) {
 return details?.state === "started" && details.target_progress?.target.id === targetID ? details : null;
+}
+function sliceBlocker(target, slice) {
+if (target.paused) return;
+let found = target.worker_blockers.find(({ worker }) => worker.role === "builder" && worker.service_key === slice.service_key);
+return found !== void 0 && (found.blocker.kind === "needs_attention" || slice.state !== "checked") ? found : void 0;
 }
 
 var import_react28 = __toESM(require_react());
@@ -93143,15 +93161,13 @@ children: dismissing ? "Dismissing\u2026" : "Dismiss"
 }
 if (request.type === "agent") {
 let req = request.value, role = roles.find((item2) => item2.handle === req.handle), name = formatSenderName(req.role, req.service_key, serviceTitles, singleServiceKey);
-if (req.kind === "error" || req.kind === "first_turn_without_tools") {
-let detail = req.kind === "error" && role?.activity !== void 0 && role.activity !== "" ? role.activity : req.summary;
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("li", { className: "needs-you-tray-item", "data-kind": "error", children: [
+return req.kind === "error" || req.kind === "first_turn_without_tools" ? /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("li", { className: "needs-you-tray-item", "data-kind": "error", children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "needs-you-tray-meta", children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(RoleAvatar, { role: req.role }),
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("strong", { children: name }),
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Badge, { variant: "warning", children: agentRequestLabels[req.kind] })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { className: "needs-you-tray-detail", children: detail }),
+/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { className: "needs-you-tray-detail", children: req.summary }),
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("div", { className: "needs-you-tray-actions", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
 Button,
 {
@@ -93163,9 +93179,7 @@ closeForAction(), onOpenRecovery(req.handle);
 children: "Open activity"
 }
 ) })
-] }, itemKey);
-}
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("li", { className: "needs-you-tray-row", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(LinkButton, { onClick: () => {
+] }, itemKey) : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("li", { className: "needs-you-tray-row", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(LinkButton, { onClick: () => {
 closeForAction(), role !== void 0 && role.has_terminal ? onOpenAgent(role) : role !== void 0 ? onFocusAgent(role) : onOpenChannel();
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "needs-you-tray-copy", children: [
@@ -121318,9 +121332,11 @@ controller.signal.aborted || (result.ok ? source !== void 0 && result.result.hea
 return { state, observe, reset, retry, selectionChanged };
 }
 
-var import_react55 = __toESM(require_react());
+var import_react56 = __toESM(require_react());
 
-var import_react36 = __toESM(require_react()), import_react_dom3 = __toESM(require_react_dom());
+var import_react37 = __toESM(require_react()), import_react_dom3 = __toESM(require_react_dom());
+
+var import_react36 = __toESM(require_react());
 
 var import_react35 = __toESM(require_react());
 var import_jsx_runtime59 = __toESM(require_jsx_runtime()), list = new Intl.ListFormat("en", { type: "conjunction" });
@@ -121558,6 +121574,7 @@ services,
 testerStatus,
 testerRole,
 testerActivity,
+testerReport,
 testerBlocker,
 verification,
 autoVerifyFailure,
@@ -121573,6 +121590,7 @@ onFocusAgent,
 onVerifyNow,
 onApproveStartup,
 onMessageTester,
+onOpenRow,
 serviceStartup,
 startupChanges
 }) {
@@ -121603,7 +121621,7 @@ animate: !offline && !paused && !setupStopped
 if (selectedRow.kind === "service") {
 let service = services.find((item) => "service:".concat(item.id) === selectedRow.key);
 if (service === void 0) return null;
-let role = service.builder, serviceBadgeLabel = service.checked ? "Checked" : service.detail, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), blockerText = service.blocker !== void 0 ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, errorDetail = service.blocker?.blocker.kind === "needs_attention" && service.blocker.blocker.reason === "error" && role?.activity?.trim() || void 0, checkedStatusNote = phase === "review_ready" ? "Verification passed." : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.", serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
+let role = service.builder, serviceBadgeLabel = service.checked ? "Checked" : service.detail, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), wait = service.checked ? void 0 : workerWait(service.blocker), blockerText = service.blocker !== void 0 && !(hasRecovery && isStartableBlocker(service.blocker)) ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, checkedStatusNote = phase === "review_ready" ? "Verification passed." : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.", serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
 ...activeFailureAttempt,
 failure_reasons: filterServiceFailureReasons(activeFailureAttempt.failure_reasons, service.id, flowServices)
 } : void 0;
@@ -121626,7 +121644,7 @@ workerLabel,
 ". ",
 checkedStatusNote
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
-blockerText !== void 0 && !hasRecovery ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: errorDetail === void 0 ? blockerText : "".concat(blockerText, " ").concat(errorDetail) }) : errorDetail !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: errorDetail }) : null,
+blockerText === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: blockerText }),
 serviceFailureAttempt !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 VerificationAttemptSummary,
 {
@@ -121644,23 +121662,33 @@ service.conflicts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("ul", { className: "build-conflicts", "aria-label": "Conflicting files", children: service.conflicts.map((file2) => /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { children: displayFilePath(file2) }) }, file2)) })
 ] })
 ] }),
-service.activity === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
-BuildWorkerProgress,
+service.activity === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+BuildWorkerControls,
 {
 role,
 activity: service.activity,
 actions: workerActions,
-label: "Builder checklist",
+wait,
 offline,
 busy,
+serviceTitles,
+children: service.report === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+BuildWorkerReport,
+{
+role,
+activity: service.report,
+label: "Builder checklist",
+offline,
 targetID,
 serviceTitles
+}
+)
 }
 )
 ] });
 }
 if (selectedRow.kind === "tests" && testerStatus !== void 0) {
-let role = testerRole, blockerText = testerBlocker !== void 0 ? describeWorkerBlocker(testerBlocker, serviceTitles) : void 0;
+let role = testerRole, wait = testerStatus.ready ? void 0 : workerWait(testerBlocker), blockerText = testerBlocker !== void 0 && !(hasRecovery && isStartableBlocker(testerBlocker)) ? describeWorkerBlocker(testerBlocker, serviceTitles) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
@@ -121679,25 +121707,44 @@ testerStatus.ready ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { class
 phase === "review_ready" ? "Verification passed." : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification."
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
 testerStatus.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: testerStatus.detail }),
-blockerText === void 0 || hasRecovery ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: blockerText }),
+blockerText === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: blockerText }),
 testFeedback
 ] }),
-testerActivity === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
-BuildWorkerProgress,
+testerActivity === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+BuildWorkerControls,
 {
 role,
 activity: testerActivity,
 actions: workerActions,
-label: "Tester checklist",
+wait,
 offline,
 busy,
+serviceTitles,
+children: testerReport === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+BuildWorkerReport,
+{
+role,
+activity: testerReport,
+label: "Tester checklist",
+offline,
 targetID,
 serviceTitles
 }
 )
+}
+)
 ] });
 }
-let latest = verification?.latest_attempt, repair = verification?.repair_attempt, startup = paused ? void 0 : serviceStartup?.progress, attention = startupAttention(phase, paused, serviceStartup, latest), startupReview = attention?.kind === "review" ? attention.review : void 0, blocked = attention?.kind === "blocked" ? attention : void 0, startupNeedsYou = startupReview !== void 0 || blocked?.canRetry === !0;
+let latest = verification?.latest_attempt, repair = verification?.repair_attempt, startup = paused ? void 0 : serviceStartup?.progress, attention = startupAttention(phase, paused, serviceStartup, latest), startupReview = attention?.kind === "review" ? attention.review : void 0, blocked = attention?.kind === "blocked" ? attention : void 0, startupNeedsYou = startupReview !== void 0 || blocked?.canRetry === !0, waits = [
+...services.flatMap(({ id, title, blocker }) => blocker?.blocker.kind === "needs_attention" ? [{ worker: blocker.worker, key: "service:".concat(id), title }] : []),
+...testerBlocker?.blocker.kind === "needs_attention" ? [{ worker: testerBlocker.worker, key: "tests", title: "Acceptance tests" }] : []
+], waitingNote = describeWorkersWaiting(waits.map(({ worker }) => worker), serviceTitles), waitingActions = onOpenRow === void 0 ? null : waits.map(({ key, title }) => /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_react36.default.Fragment, { children: [
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(LinkButton, { variant: "text", onClick: () => onOpenRow(key), children: [
+"Open ",
+title
+] })
+] }, key));
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-head section-heading", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
@@ -121776,8 +121823,16 @@ serviceTitles,
 flowLabels
 }
 ) : null,
-!paused && phase === "verification_failed" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: "Highbay sends these failures to the Builders for repair." }) : null,
-!paused && phase === "repairing" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: "Builders are repairing the failure above. Highbay will run verification again once the updated services are checked." }) : null,
+!paused && phase === "verification_failed" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
+"Highbay sends these failures to the Builders for repair.",
+waitingNote === void 0 ? null : " ".concat(waitingNote),
+waitingActions
+] }) : null,
+!paused && phase === "repairing" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
+waitingNote ?? "Builders are repairing the failure above.",
+" Highbay will run verification again once the updated services are checked.",
+waitingActions
+] }) : null,
 autoVerifyFailure !== void 0 && !hasRecovery && phase !== "review_ready" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(Alert, { variant: "warning", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { children: [
 "Automatic verification could not start: ",
@@ -121843,12 +121898,12 @@ case "process_failed":
 return "".concat(name, " couldn\u2019t start. Ask the Tester to check the setup or retry startup.");
 }
 }
-function BuildWorkerProgress({ role, activity, actions, label, offline, busy, targetID, serviceTitles }) {
+function BuildWorkerControls({ role, activity, actions, wait, offline, busy, serviceTitles, children }) {
 let { state } = activity, restart = role === void 0 ? void 0 : agentActivityRestartLabel(
 role,
 state,
 formatSenderName(role.role, role.service_key, serviceTitles)
-), working = agentActivityIsWorking(state), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy, scope = targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID }, steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : void 0, lastReport = state.type === "reported" ? agentReportHeading(state.value.last_report, scope, !0, [], serviceTitles) : agentReportHistoryLine(state, scope, [], serviceTitles);
+), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy;
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
 role === void 0 || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Button, { variant: "secondary", disabled, onClick: () => actions.message(role), children: "Message" }),
@@ -121863,13 +121918,9 @@ children: restart
 }
 ) : null
 ] }),
-lastReport === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
-state.type === "stopped" ? "Stopped \xB7 " : null,
-lastReport
-] }),
-steps === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ProgressChecklist, { label, steps, milestones: role?.milestones, animate: !offline && working }),
-steps !== void 0 || role?.milestones === void 0 || role.milestones.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ProgressChecklist, { label, steps: [], milestones: role.milestones, animate: !offline && working }),
-state.type === "stopped" || !role?.has_terminal || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+children,
+state.type === "stopped" || !role?.has_terminal || actions === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "workspace-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Button,
 {
 variant: "secondary",
@@ -121878,7 +121929,20 @@ disabled,
 onClick: (event) => actions.terminal(role, event.currentTarget),
 children: actions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"
 }
-) })
+),
+wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-note", children: describeWorkerWait(wait, !0, serviceTitles) })
+] })
+] });
+}
+function BuildWorkerReport({ role, activity, label, offline, targetID, serviceTitles }) {
+let { state } = activity, working = agentActivityIsWorking(state), scope = targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID }, steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : void 0, lastReport = state.type === "reported" ? agentReportHeading(state.value.last_report, scope, !0, [], serviceTitles) : agentReportHistoryLine(state, scope, [], serviceTitles);
+return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
+lastReport === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
+state.type === "stopped" ? "Stopped \xB7 " : null,
+lastReport
+] }),
+steps === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ProgressChecklist, { label, steps, milestones: role?.milestones, animate: !offline && working }),
+steps !== void 0 || role?.milestones === void 0 || role.milestones.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ProgressChecklist, { label, steps: [], milestones: role.milestones, animate: !offline && working })
 ] });
 }
 
@@ -121943,7 +122007,7 @@ flows.length,
 ] });
 }
 function ProjectBuildBand({ current, waiting, preparing, onNavigate, busy = !1, onStart }) {
-let [changeToSetAside, setChangeToSetAside] = (0, import_react36.useState)(), groups = [
+let [changeToSetAside, setChangeToSetAside] = (0, import_react37.useState)(), groups = [
 { title: "Agreed for the next build", agreements: waiting, start: onStart },
 { title: "Preparing the next build", agreements: preparing }
 ];
@@ -121981,7 +122045,7 @@ start === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, 
 ] });
 }
 function BuildRequestsView({ build, included, setAside, busy, onNavigate }) {
-let [selection, select] = (0, import_react36.useState)();
+let [selection, select] = (0, import_react37.useState)();
 return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(WorkspaceStage, { children: /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(StageLead, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(WorkspaceLink, { address: build ?? { kind: "project" }, onNavigate, children: build === void 0 ? "Back to Work" : "Back to Build" }) }),
@@ -122001,7 +122065,7 @@ onSetAside: busy ? void 0 : select
 ] });
 }
 function ProjectSetAside({ agreements, onNavigate, busy }) {
-let [open2, setOpen] = (0, import_react36.useState)(!1);
+let [open2, setOpen] = (0, import_react37.useState)(!1);
 return agreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("section", { className: "project-band", "aria-label": "Set aside", children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(Button, { variant: "ghost", "aria-expanded": open2, "aria-controls": "project-set-aside", onClick: () => setOpen(!open2), children: [
 "Set aside (",
@@ -122055,6 +122119,7 @@ services,
 testerStatus,
 testerRole,
 testerActivity,
+testerReport,
 testerBlocker,
 verification,
 autoVerifyFailure,
@@ -122088,15 +122153,15 @@ recovery,
 controls,
 busy
 }) {
-let [checkingCopy, setCheckingCopy] = (0, import_react36.useState)(), [changeToSetAside, setChangeToSetAside] = (0, import_react36.useState)(), [buildToRebuild, setBuildToRebuild] = (0, import_react36.useState)(), [manualSelection, setManualSelection] = (0, import_react36.useState)(null), [focusPinned, setFocusPinned] = (0, import_react36.useState)(null), tabRefs = (0, import_react36.useRef)({}), detailRef = (0, import_react36.useRef)(null), detailRequested = (0, import_react36.useRef)(!1), startupReviewFocused = (0, import_react36.useRef)(!1), railRef = (0, import_react36.useRef)(null), railLayout = (0, import_react36.useRef)(void 0);
-(0, import_react36.useLayoutEffect)(() => {
+let [checkingCopy, setCheckingCopy] = (0, import_react37.useState)(), [changeToSetAside, setChangeToSetAside] = (0, import_react37.useState)(), [buildToRebuild, setBuildToRebuild] = (0, import_react37.useState)(), [manualSelection, setManualSelection] = (0, import_react37.useState)(null), [focusPinned, setFocusPinned] = (0, import_react37.useState)(null), tabRefs = (0, import_react37.useRef)({}), detailRef = (0, import_react37.useRef)(null), detailRequested = (0, import_react37.useRef)(!1), startupReviewFocused = (0, import_react37.useRef)(!1), railRef = (0, import_react37.useRef)(null), railLayout = (0, import_react37.useRef)(void 0);
+(0, import_react37.useLayoutEffect)(() => {
 let rail = railRef.current;
 if (rail === null) return;
 let previous = railLayout.current, items = rail.querySelectorAll(".build-waiting > h2, .build-proposal-card, .build-agreement-card"), positions = /* @__PURE__ */ new Map();
 for (let item of items) positions.set(item, item.offsetTop);
 let width = rail.offsetWidth;
 railLayout.current = { width, positions }, !(previous === void 0 || previous.width !== width) && animateLiveLayout(previous.positions, positions, rail, "--dur-medium", "--ease-decel");
-}), (0, import_react36.useEffect)(() => {
+}), (0, import_react37.useEffect)(() => {
 focusPinned === null || detailRef.current === null || typeof document > "u" || detailRef.current.contains(document.activeElement) || setFocusPinned(null);
 });
 let rebuild = controls?.rebuild === void 0 ? void 0 : { title: controls.title, ...controls.rebuild }, addWaiting = onAddWaiting === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, { variant: "secondary", disabled: busy, onClick: onAddWaiting, children: "Add to this build now" }), nowMs = useCalmNow(!offline), preparing = preparationSteps.length > 0, setupStopped = phase === "setup_blocked", rows = [];
@@ -122113,7 +122178,7 @@ settled: !1
 });
 }
 for (let service of services) {
-let isAttention = !paused && (service.blocker !== void 0 || !service.checked && (service.attention === !0 || service.conflicts.length > 0)), isChecked = service.checked && !isAttention, isActive = !isChecked && !isAttention && !paused && (service.active ?? !0), status = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep2 = isActive ? buildWorkerStep(service.activity) : void 0;
+let isAttention = !paused && (service.blocker !== void 0 || !service.checked && (service.attention === !0 || service.conflicts.length > 0)), isChecked = service.checked && !isAttention, isActive = !isChecked && !isAttention && !paused && (service.active ?? !0), status = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep2 = isActive ? buildWorkerStep(service.report) : void 0;
 rows.push({
 key: "service:".concat(service.id),
 kind: "service",
@@ -122126,7 +122191,7 @@ settled: isChecked
 });
 }
 if (!preparing && testerStatus !== void 0) {
-let isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== void 0), isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active, status = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep2 = isActive ? buildWorkerStep(testerActivity) : void 0;
+let isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== void 0), isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active, status = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep2 = isActive ? buildWorkerStep(testerReport) : void 0;
 rows.push({
 key: "tests",
 kind: "tests",
@@ -122138,7 +122203,7 @@ pulse: status === "active" && !offline && (currentStep2 !== void 0 || testerStat
 settled: testerStatus.ready
 });
 }
-let servicesChecked = services.length > 0 && services.every((service) => service.checked), allReady = servicesChecked && (testerStatus === void 0 || testerStatus.ready), startupReview = serviceStartup?.progress, startupChanges = (0, import_react36.useMemo)(() => startupReview?.state === "update_review" ? compareStartup(startupReview.proposal, startupReview.previous) : void 0, [startupReview]);
+let servicesChecked = services.length > 0 && services.every((service) => service.checked), allReady = servicesChecked && (testerStatus === void 0 || testerStatus.ready), startupReview = serviceStartup?.progress, startupChanges = (0, import_react37.useMemo)(() => startupReview?.state === "update_review" ? compareStartup(startupReview.proposal, startupReview.previous) : void 0, [startupReview]);
 if (!preparing && !setupStopped && !(loadingSlices && verification === void 0 && phase === "implementing")) {
 let verifyMeta = buildVerifySummary(
 phase,
@@ -122160,7 +122225,7 @@ settled: verifyMeta.settled
 });
 }
 let stickyKey = manualSelection !== null && manualSelection.targetID === targetID ? manualSelection.key : void 0, focusKey = focusPinned !== null && focusPinned.targetID === targetID ? focusPinned.key : void 0, requestedReview = copyReviews?.requests.find(({ handle }) => handle === activityFocusHandle), recoveryService = activityFocusHandle === void 0 ? void 0 : services.find((service) => service.activity?.handle === activityFocusHandle || service.id === requestedReview?.serviceKey), recoveryKey = recoveryService !== void 0 ? "service:".concat(recoveryService.id) : activityFocusHandle !== void 0 && testerActivity?.handle === activityFocusHandle ? "tests" : void 0, pinnedKey = recoveryKey ?? stickyKey ?? focusKey, activeKey = pinnedKey !== void 0 && rows.some((row) => row.key === pinnedKey) ? pinnedKey : defaultSelectedBuildRow(rows, phase), selectedRow = rows.find((row) => row.key === activeKey) ?? rows[0];
-(0, import_react36.useLayoutEffect)(() => {
+(0, import_react37.useLayoutEffect)(() => {
 if (!focusStartupReview) {
 startupReviewFocused.current = !1;
 return;
@@ -122172,11 +122237,11 @@ return;
 }
 let heading2 = detailRef.current?.querySelector("[data-service-startup-review]");
 heading2 != null && (startupReviewFocused.current = !0, heading2.scrollIntoView({ block: "start" }), heading2.focus({ preventScroll: !0 }));
-}), (0, import_react36.useLayoutEffect)(() => {
+}), (0, import_react37.useLayoutEffect)(() => {
 let detail = detailRef.current;
 if (!busy && checkingCopy !== void 0 && (document.activeElement === document.body && (detail?.querySelector('[data-copy-review="'.concat(checkingCopy, '"] [data-copy-review-check]')) ?? detail?.querySelector("h2"))?.focus({ preventScroll: !0 }), setCheckingCopy(void 0)), requestedReview !== void 0 && loadingSlices || requestedReview === void 0 && recoveryKey === void 0 && !detailRequested.current) return;
 let destination = (requestedReview !== void 0 ? detail?.querySelector('[data-copy-review="'.concat(requestedReview.review.id, '"] [data-primary-action="true"]:not(:disabled)')) : recoveryKey === void 0 ? null : detail?.querySelector("[data-activity-recovery]:not(:disabled)")) ?? detail?.querySelector("h2");
-detailRequested.current = !1, destination?.scrollIntoView?.({ block: recoveryKey === void 0 && requestedReview === void 0 ? "start" : "center" }), destination?.focus({ preventScroll: !0 }), recoveryKey !== void 0 && stickyKey !== recoveryKey && setManualSelection({ targetID, key: recoveryKey }), (recoveryKey !== void 0 || requestedReview !== void 0) && onActivityFocused?.();
+detailRequested.current = !1, (recoveryKey !== void 0 || requestedReview !== void 0 || detailStacked()) && destination?.scrollIntoView?.({ block: recoveryKey === void 0 && requestedReview === void 0 ? "start" : "center" }), destination?.focus({ preventScroll: !0 }), recoveryKey !== void 0 && stickyKey !== recoveryKey && setManualSelection({ targetID, key: recoveryKey }), (recoveryKey !== void 0 || requestedReview !== void 0) && onActivityFocused?.();
 });
 let onSelectRow = (key) => {
 setFocusPinned(null), setManualSelection({ targetID, key });
@@ -122241,7 +122306,7 @@ tabIndex: selected ? 0 : -1,
 "data-build-stage": row.kind,
 "data-checked": row.settled || void 0,
 onClick: () => {
-detailRequested.current = window.matchMedia("(max-width: 860px)").matches, onSelectRow(row.key);
+detailRequested.current = detailStacked(), onSelectRow(row.key);
 },
 onKeyDown: (event) => onTabKeyDown(event, index2),
 children: [
@@ -122366,6 +122431,7 @@ services,
 testerStatus,
 testerRole,
 testerActivity,
+testerReport,
 testerBlocker,
 verification,
 serviceStartup,
@@ -122382,7 +122448,10 @@ onNavigate,
 onFocusAgent,
 onVerifyNow,
 onApproveStartup,
-onMessageTester
+onMessageTester,
+onOpenRow: (key) => {
+detailRequested.current = !0, onSelectRow(key);
+}
 },
 selectedRow?.key
 ),
@@ -122489,7 +122558,7 @@ onSelect: () => onSelect({ title: item.title, endsBuild: index2 === 0, hasDepend
 );
 }
 function BuildActionMenu({ label, action, disabled, onSelect }) {
-let pending = (0, import_react36.useRef)(void 0);
+let pending = (0, import_react37.useRef)(void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
 DropdownMenu2,
 {
@@ -122531,9 +122600,12 @@ selection.hasDependentChanges ? " You\u2019ll review the requests that depend on
 );
 return typeof document > "u" ? dialog : (0, import_react_dom3.createPortal)(dialog, document.body);
 }
+function detailStacked() {
+return window.matchMedia("(max-width: 860px)").matches;
+}
 function useCalmNow(active) {
-let [nowMs, setNowMs] = (0, import_react36.useState)(() => Date.now());
-return (0, import_react36.useEffect)(() => {
+let [nowMs, setNowMs] = (0, import_react37.useState)(() => Date.now());
+return (0, import_react37.useEffect)(() => {
 if (!active || typeof window > "u") return;
 setNowMs(Date.now());
 let timer = window.setInterval(() => {
@@ -122543,19 +122615,19 @@ return () => window.clearInterval(timer);
 }, [active]), nowMs;
 }
 
+var import_react41 = __toESM(require_react());
+
 var import_react40 = __toESM(require_react());
 
-var import_react39 = __toESM(require_react());
-
-var import_react37 = __toESM(require_react());
+var import_react38 = __toESM(require_react());
 var import_jsx_runtime62 = __toESM(require_jsx_runtime()), previewFileCount = 5, pageFileCount = 8, fileChangeBadgeVariant = {
 added: "success",
 modified: "warning",
 deleted: "destructive"
 };
 function ReviewFileGroup({ heading, files, note, tone, disabled, onOpen }) {
-let headingID2 = (0, import_react37.useId)(), resultsID = (0, import_react37.useId)(), input2 = (0, import_react37.useRef)(null), [expanded, setExpanded] = (0, import_react37.useState)(!1), [query, setQuery] = (0, import_react37.useState)(""), [page, setPage] = (0, import_react37.useState)(0), large = files.length > previewFileCount, showFinder = large && expanded, filtering = showFinder && query !== "", matches = filtering ? matchingFiles(files, query) : files, lastPage = Math.max(0, Math.ceil(matches.length / pageFileCount) - 1), currentPage = Math.min(page, lastPage), start = currentPage * pageFileCount, shown = showFinder ? matches.slice(start, start + pageFileCount) : large ? files.slice(0, previewFileCount) : files, groups = filePathGroups(shown, filePath);
-return (0, import_react37.useLayoutEffect)(() => {
+let headingID2 = (0, import_react38.useId)(), resultsID = (0, import_react38.useId)(), input2 = (0, import_react38.useRef)(null), [expanded, setExpanded] = (0, import_react38.useState)(!1), [query, setQuery] = (0, import_react38.useState)(""), [page, setPage] = (0, import_react38.useState)(0), large = files.length > previewFileCount, showFinder = large && expanded, filtering = showFinder && query !== "", matches = filtering ? matchingFiles(files, query) : files, lastPage = Math.max(0, Math.ceil(matches.length / pageFileCount) - 1), currentPage = Math.min(page, lastPage), start = currentPage * pageFileCount, shown = showFinder ? matches.slice(start, start + pageFileCount) : large ? files.slice(0, previewFileCount) : files, groups = filePathGroups(shown, filePath);
+return (0, import_react38.useLayoutEffect)(() => {
 showFinder && input2.current?.focus({ preventScroll: !0 });
 }, [showFinder]), /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("section", { className: "repair-file-group", "data-tone": tone, "aria-labelledby": headingID2, children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("h3", { id: headingID2, children: [
@@ -122626,10 +122698,10 @@ label === query ? matches.unshift(file2) : (label.toLowerCase().includes(folded)
 return matches;
 }
 
-var import_react38 = __toESM(require_react());
+var import_react39 = __toESM(require_react());
 var import_jsx_runtime63 = __toESM(require_jsx_runtime()), fileHeader = "diff --git ", ordinaryIndexHeader = /^index [0-9a-f]{4,64}\.\.[0-9a-f]{4,64}(?: 100644)?$/;
 function SavedPatch({ title, text, complete, fileNames, files, onOpenFile }) {
-let id = (0, import_react38.useId)(), [view, setView] = (0, import_react38.useState)("files"), raw = view === "raw" ? patchLines(text) : void 0, loaded = complete ? text : text.slice(0, text.lastIndexOf("\n") + 1);
+let id = (0, import_react39.useId)(), [view, setView] = (0, import_react39.useState)("files"), raw = view === "raw" ? patchLines(text) : void 0, loaded = complete ? text : text.slice(0, text.lastIndexOf("\n") + 1);
 return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "saved-patch", children: [
 /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(PillSwitch, { label: "Show the changes", options: [
 { key: "files", label: "Files", selected: view === "files", onSelect: () => setView("files") },
@@ -122801,7 +122873,7 @@ onOpenOutput,
 onOpenBaselineOutput,
 onRefresh
 }) {
-let headingID2 = (0, import_react39.useId)(), confirmID = (0, import_react39.useId)(), status = repairStatusSummary(repair), dependencyUpdate = repair.reason.type === "dependency_floor", startingCheck = repairStartingBaseline(repair), underwayCheck = underway ? startingCheck : void 0, baseShort = shortCommit(repair.base_commit), candidate = repair.candidate, sharedProof = sharedOriginalTestProof(candidate), candidateShort = shortCommit(candidate?.commit), partitioned = candidate === void 0 ? null : partitionRepairFiles(candidate.changed_files), hasModifiedOrDeletedTests = partitioned !== null && partitioned.tests.some((file2) => file2.change !== "added"), confirmKey = repairConfirmationKey(repair), needsConfirmation = candidate !== void 0 && requiresDeliberateRepairConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, canApproveNow = repair.state === "ready_for_approval" && repair.approval.type === "available" && candidate !== void 0, showUnavailableReason = repair.state === "ready_for_approval" && repair.approval.type === "unavailable", showResume = repair.worker_action !== "none", showDiscard = canDiscardTestRepair(repair), busy = disabled || pending !== null, checkingCandidate = candidate?.candidate_check.state === "running", canOpenDiff = repair.diff_available, showTopResume = !canApproveNow && showResume, showTopDiscard = !canApproveNow && showDiscard, showTopActions = startingCheck !== void 0 || showTopResume || canOpenDiff || showTopDiscard, totalChangedFiles = candidate?.changed_files.length ?? 0, openFile = (path) => {
+let headingID2 = (0, import_react40.useId)(), confirmID = (0, import_react40.useId)(), status = repairStatusSummary(repair), dependencyUpdate = repair.reason.type === "dependency_floor", startingCheck = repairStartingBaseline(repair), underwayCheck = underway ? startingCheck : void 0, baseShort = shortCommit(repair.base_commit), candidate = repair.candidate, sharedProof = sharedOriginalTestProof(candidate), candidateShort = shortCommit(candidate?.commit), partitioned = candidate === void 0 ? null : partitionRepairFiles(candidate.changed_files), hasModifiedOrDeletedTests = partitioned !== null && partitioned.tests.some((file2) => file2.change !== "added"), confirmKey = repairConfirmationKey(repair), needsConfirmation = candidate !== void 0 && requiresDeliberateRepairConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, canApproveNow = repair.state === "ready_for_approval" && repair.approval.type === "available" && candidate !== void 0, showUnavailableReason = repair.state === "ready_for_approval" && repair.approval.type === "unavailable", showResume = repair.worker_action !== "none", showDiscard = canDiscardTestRepair(repair), busy = disabled || pending !== null, checkingCandidate = candidate?.candidate_check.state === "running", canOpenDiff = repair.diff_available, showTopResume = !canApproveNow && showResume, showTopDiscard = !canApproveNow && showDiscard, showTopActions = startingCheck !== void 0 || showTopResume || canOpenDiff || showTopDiscard, totalChangedFiles = candidate?.changed_files.length ?? 0, openFile = (path) => {
 candidate !== void 0 && onOpenFile({ repair_id: repair.repair_id, candidate_commit: candidate.commit, path });
 };
 return /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(
@@ -122936,7 +123008,7 @@ onOpenOutput
 }
 )
 ] }),
-partitioned !== null ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_react39.default.Fragment, { children: [
+partitioned !== null ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_react40.default.Fragment, { children: [
 partitioned.tests.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
 ReviewFileGroup,
 {
@@ -123017,10 +123089,10 @@ onReload,
 onOpenFile,
 onCloseFile
 }) {
-let commitShort = shortCommit(diff.candidateCommit ?? void 0), stale = diff.staleCandidate, files = (0, import_react39.useMemo)(() => new Set(diff.files.map((file2) => file2.path)), [diff.files]), bodyRef = (0, import_react39.useRef)(null), backRef = (0, import_react39.useRef)(null), patchPlace = (0, import_react39.useRef)(void 0), openPath = diff.source?.file.path, openFile = (path) => {
+let commitShort = shortCommit(diff.candidateCommit ?? void 0), stale = diff.staleCandidate, files = (0, import_react40.useMemo)(() => new Set(diff.files.map((file2) => file2.path)), [diff.files]), bodyRef = (0, import_react40.useRef)(null), backRef = (0, import_react40.useRef)(null), patchPlace = (0, import_react40.useRef)(void 0), openPath = diff.source?.file.path, openFile = (path) => {
 patchPlace.current = { opener: document.activeElement, scrollTop: bodyRef.current?.scrollTop ?? 0 }, onOpenFile(path);
 };
-(0, import_react39.useLayoutEffect)(() => {
+(0, import_react40.useLayoutEffect)(() => {
 let body = bodyRef.current;
 if (openPath !== void 0) {
 body !== null && (body.scrollTop = 0), backRef.current?.focus();
@@ -123120,7 +123192,7 @@ onRetryArchitect,
 onNavigate,
 onRefresh
 }) {
-let headingID2 = (0, import_react40.useId)(), confirmID = (0, import_react40.useId)(), serviceNoticeID = (0, import_react40.useId)(), cleanup = migration.cleanup, activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : void 0, restoreOriginalFolder = migration.state === "original_folder_required", showCheckoutMoved = migration.state === "checkout_changed", retainedCleanup = activeCleanup ?? ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== void 0 ? cleanup : void 0), status = activeCleanup !== void 0 && migration.state === "cleanup" ? cleanupStatusSummary(activeCleanup, migration.target_branch) : migrationStatusSummary(migration, failedBaselineCommit), startShort = shortCommit(migration.starting_commit), migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit), candidate = retainedCleanup?.candidate, candidateShort = shortCommit(candidate?.commit), busy = disabled || pending !== null, canApproveCleanup = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "available" && candidate !== void 0, showUnavailableApproval = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "unavailable", showCleanupResume = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.worker_action !== "none", showCleanupDiscard = activeCleanup !== void 0 && canDiscardLegacyCleanup(activeCleanup), canOpenCleanupDiff = retainedCleanup?.diff_available === !0, showCleanupChoice = migration.state === "cleanup" && activeCleanup === void 0, retiredCount = candidate?.retired_files.length ?? 0, partitionedRetired = candidate === void 0 ? null : partitionRetiredFiles(candidate.retired_files), openRetiredSource = (path) => {
+let headingID2 = (0, import_react41.useId)(), confirmID = (0, import_react41.useId)(), serviceNoticeID = (0, import_react41.useId)(), cleanup = migration.cleanup, activeCleanup = isActiveLegacyCleanup(cleanup) ? cleanup : void 0, restoreOriginalFolder = migration.state === "original_folder_required", showCheckoutMoved = migration.state === "checkout_changed", retainedCleanup = activeCleanup ?? ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== void 0 ? cleanup : void 0), status = activeCleanup !== void 0 && migration.state === "cleanup" ? cleanupStatusSummary(activeCleanup, migration.target_branch) : migrationStatusSummary(migration, failedBaselineCommit), startShort = shortCommit(migration.starting_commit), migrationShort = shortCommit(migration.migration_commit), featureShort = shortCommit(migration.feature_commit), candidate = retainedCleanup?.candidate, candidateShort = shortCommit(candidate?.commit), busy = disabled || pending !== null, canApproveCleanup = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "available" && candidate !== void 0, showUnavailableApproval = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.state === "ready_for_approval" && activeCleanup.approval.type === "unavailable", showCleanupResume = activeCleanup !== void 0 && migration.state === "cleanup" && activeCleanup.worker_action !== "none", showCleanupDiscard = activeCleanup !== void 0 && canDiscardLegacyCleanup(activeCleanup), canOpenCleanupDiff = retainedCleanup?.diff_available === !0, showCleanupChoice = migration.state === "cleanup" && activeCleanup === void 0, retiredCount = candidate?.retired_files.length ?? 0, partitionedRetired = candidate === void 0 ? null : partitionRetiredFiles(candidate.retired_files), openRetiredSource = (path) => {
 retainedCleanup === void 0 || candidate === void 0 || onOpenCleanupSource(
 { cleanup_id: retainedCleanup.cleanup_id, candidate_commit: candidate.commit, path },
 retainedCleanup.base_commit
@@ -123313,7 +123385,7 @@ children: "View Story verification report"
 ) })
 ] })
 ] }),
-partitionedRetired === null ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_react40.default.Fragment, { children: [
+partitionedRetired === null ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_react41.default.Fragment, { children: [
 partitionedRetired.tests.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
 ReviewFileGroup,
 {
@@ -123483,7 +123555,7 @@ check2.diagnostic !== void 0 && check2.diagnostic !== "" ? ": ".concat(check2.di
 );
 }
 
-var import_react41 = __toESM(require_react());
+var import_react42 = __toESM(require_react());
 var import_jsx_runtime67 = __toESM(require_jsx_runtime()), fileKindLabel = {
 absent: "File absent",
 executable: "Executable file",
@@ -123505,8 +123577,8 @@ onOpenSource,
 onBackToComparison,
 onOpenSavedDiff
 }) {
-let comparison = file2.status === "ready" ? file2.comparison : void 0, showingSource = source !== void 0, deleted = comparison?.change === "deleted", body = (0, import_react41.useRef)(null), backButton = (0, import_react41.useRef)(null), fullFileButton = (0, import_react41.useRef)(null), comparisonScroll = (0, import_react41.useRef)(void 0);
-return (0, import_react41.useLayoutEffect)(() => {
+let comparison = file2.status === "ready" ? file2.comparison : void 0, showingSource = source !== void 0, deleted = comparison?.change === "deleted", body = (0, import_react42.useRef)(null), backButton = (0, import_react42.useRef)(null), fullFileButton = (0, import_react42.useRef)(null), comparisonScroll = (0, import_react42.useRef)(void 0);
+return (0, import_react42.useLayoutEffect)(() => {
 showingSource ? (backButton.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0)) : comparisonScroll.current !== void 0 && (fullFileButton.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = comparisonScroll.current), comparisonScroll.current = void 0);
 }, [showingSource]), /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
 DetailPane,
@@ -123565,11 +123637,11 @@ let { lines, finalNewline } = patchLines(patch);
 return /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(SourceCode, { label: "Diff for ".concat(path), lines, finalNewline });
 }
 
-var import_react42 = __toESM(require_react());
+var import_react43 = __toESM(require_react());
 var import_jsx_runtime68 = __toESM(require_jsx_runtime());
 function RepositoryFindingFiles({ files, selected, request, disabled, onOpen, onRecheck }) {
-let { selection, preview } = files, [list2, setList] = (0, import_react42.useState)({}), { read } = list2;
-(0, import_react42.useEffect)(() => {
+let { selection, preview } = files, [list2, setList] = (0, import_react43.useState)({}), { read } = list2;
+(0, import_react43.useEffect)(() => {
 if (read?.state !== "loading") return;
 let controller = new AbortController();
 return request("list_repository_finding_files", { selection, cursor: read.cursor }, controller.signal).then((result) => {
@@ -123638,10 +123710,10 @@ finalNewline
 ] });
 }
 
-var import_react43 = __toESM(require_react());
+var import_react44 = __toESM(require_react());
 var import_jsx_runtime69 = __toESM(require_jsx_runtime());
 function SupportInfo({ open: open2, session, workspace, changes, buildStatus, traces, refreshing, refreshed, error: error62, disabled, onClose, onRefresh }) {
-let [copyResult, setCopyResult] = (0, import_react43.useState)(), included = workspace.open_build?.target_progress?.target.agreements ?? [], waiting = new Set([...workspace.waiting_agreements, ...workspace.preparing_agreements].map((item) => item.change_id)), active = /* @__PURE__ */ new Set([...workspace.designing.map((item) => item.change_id), ...included.map((item) => item.change_id), ...waiting]), bands = [
+let [copyResult, setCopyResult] = (0, import_react44.useState)(), included = workspace.open_build?.target_progress?.target.agreements ?? [], waiting = new Set([...workspace.waiting_agreements, ...workspace.preparing_agreements].map((item) => item.change_id)), active = /* @__PURE__ */ new Set([...workspace.designing.map((item) => item.change_id), ...included.map((item) => item.change_id), ...waiting]), bands = [
 included.length > 0 ? "".concat(included.length, " in build") : "",
 workspace.designing.length > 0 ? "".concat(workspace.designing.length, " designing") : "",
 waiting.size > 0 ? "".concat(waiting.size, " waiting") : ""
@@ -123697,7 +123769,7 @@ refreshed ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("p", { role: "status",
 ] });
 }
 
-var import_react44 = __toESM(require_react());
+var import_react45 = __toESM(require_react());
 var import_jsx_runtime70 = __toESM(require_jsx_runtime());
 function safeHttpsUrl(url2) {
 if (url2 === void 0 || url2 === "")
@@ -123723,7 +123795,7 @@ onInstall,
 onCheckRestart,
 onReload
 }) {
-let [confirmReload, setConfirmReload] = (0, import_react44.useState)(!1), offerAvailable = available !== null && available.update_available ? available : null;
+let [confirmReload, setConfirmReload] = (0, import_react45.useState)(!1), offerAvailable = available !== null && available.update_available ? available : null;
 if (progress === null && !uiBuildChanged && offerAvailable === null)
 return null;
 let busy = progress?.kind === "installing" || progress?.kind === "restarting", ready = progress?.kind === "ready", showReload = ready || progress?.kind === "conflict" || progress === null && uiBuildChanged, canAutoUpdate = offerAvailable?.can_auto_update ?? !1, releaseHref = safeHttpsUrl(offerAvailable?.release_url), variant = progress?.kind === "error" || progress?.kind === "restart_failed" || progress?.kind === "conflict" ? "warning" : "default", message;
@@ -123824,9 +123896,9 @@ children: /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("ul", { children: select
 ] });
 }
 
-var import_react46 = __toESM(require_react());
+var import_react47 = __toESM(require_react());
 
-var import_react45 = __toESM(require_react());
+var import_react46 = __toESM(require_react());
 var import_jsx_runtime71 = __toESM(require_jsx_runtime());
 function DeliveryStatusLine({
 tracker,
@@ -123839,7 +123911,7 @@ recovery,
 compact = !1,
 inChannel = !1
 }) {
-let { phase, agent, queuedCount, sent } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), errorID = (0, import_react45.useId)(), messageKey = teamMessageRefKey(teamMessageToRef(sent)), start = phase === "offline" && canStartRoleSession(agent) ? startRole : void 0, starting = start !== void 0 && matchesStart(start.pending, agent.role, agent.service_key, messageKey), failure2 = start?.failure, error62 = failure2 != null && matchesStart(failure2.target, agent.role, agent.service_key, messageKey) ? failure2.message : void 0, animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking"), countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", showRecovery = recovery !== void 0 && !offline && phase === "unread" && agent.state === "waiting" && agent.has_terminal, summary;
+let { phase, agent, queuedCount, sent } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), errorID = (0, import_react46.useId)(), messageKey = teamMessageRefKey(teamMessageToRef(sent)), start = phase === "offline" && canStartRoleSession(agent) ? startRole : void 0, starting = start !== void 0 && matchesStart(start.pending, agent.role, agent.service_key, messageKey), failure2 = start?.failure, error62 = failure2 != null && matchesStart(failure2.target, agent.role, agent.service_key, messageKey) ? failure2.message : void 0, animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking"), countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", showRecovery = recovery !== void 0 && !offline && phase === "unread" && agent.state === "waiting" && agent.has_terminal, summary;
 switch (phase) {
 case "waking":
 summary = "".concat(countPrefix, " \xB7 Starting the ").concat(name, "\u2026");
@@ -123911,8 +123983,8 @@ error62
 );
 }
 function UnreadDeliveryHelp({ summary, name, agent, recovery: { composer, openTerminal } }) {
-let trigger = (0, import_react45.useRef)(null);
-return (0, import_react45.useLayoutEffect)(() => {
+let trigger = (0, import_react46.useRef)(null);
+return (0, import_react46.useLayoutEffect)(() => {
 let button = trigger.current;
 return () => {
 button !== null && button.ownerDocument.activeElement === button && focusDeliveryComposer(composer.current);
@@ -123967,10 +124039,10 @@ onSend,
 onOpenChannel,
 startRole
 }) {
-let titleID = (0, import_react45.useId)(), shortcutID = (0, import_react45.useId)(), inputRef = (0, import_react45.useRef)(null), onCloseRef = (0, import_react45.useRef)(onClose);
+let titleID = (0, import_react46.useId)(), shortcutID = (0, import_react46.useId)(), inputRef = (0, import_react46.useRef)(null), onCloseRef = (0, import_react46.useRef)(onClose);
 onCloseRef.current = onClose;
-let wasBusyRef = (0, import_react45.useRef)(busy), builders = roles.filter((role) => role.role === "builder"), tester = roles.find((role) => role.role === "test_writer"), suggestions = contextualQuickPrompts(stage, working.size > 0), canSend = !busy && !disabled && words.trim() !== "";
-if ((0, import_react45.useEffect)(() => {
+let wasBusyRef = (0, import_react46.useRef)(busy), builders = roles.filter((role) => role.role === "builder"), tester = roles.find((role) => role.role === "test_writer"), suggestions = contextualQuickPrompts(stage, working.size > 0), canSend = !busy && !disabled && words.trim() !== "";
+if ((0, import_react46.useEffect)(() => {
 if (!open2) return;
 inputRef.current?.focus({ preventScroll: !0 });
 let onEscape = (event) => {
@@ -123979,7 +124051,7 @@ event.defaultPrevented || event.key !== "Escape" || document.querySelector("[dat
 return document.addEventListener("keydown", onEscape), () => {
 document.removeEventListener("keydown", onEscape);
 };
-}, [open2]), (0, import_react45.useEffect)(() => {
+}, [open2]), (0, import_react46.useEffect)(() => {
 let finishedSend = wasBusyRef.current && !busy;
 wasBusyRef.current = busy, open2 && finishedSend && window.requestAnimationFrame(() => inputRef.current?.focus());
 }, [busy, open2]), !open2) return null;
@@ -124135,12 +124207,12 @@ onWords,
 onFiles,
 onSend
 }) {
-let mentionListID = (0, import_react46.useId)(), roles = team?.roles ?? [], allMessages = conversation?.messages.filter((item) => item.sender_role !== "service" || personQuestionMessageKeys?.has(teamMessageRefKey(teamMessageToRef(item))) === !0) ?? [], showAudience = conversation !== null && allMessages.length === 0 && readError === null, [firstVisibleID, setFirstVisibleID] = (0, import_react46.useState)(readingPosition.firstVisibleID), [seenID, setSeenID] = (0, import_react46.useState)(readingPosition.seenID), [following, setFollowing] = (0, import_react46.useState)(readingPosition.following), [hasOffscreenLatest, setHasOffscreenLatest] = (0, import_react46.useState)(
+let mentionListID = (0, import_react47.useId)(), roles = team?.roles ?? [], allMessages = conversation?.messages.filter((item) => item.sender_role !== "service" || personQuestionMessageKeys?.has(teamMessageRefKey(teamMessageToRef(item))) === !0) ?? [], showAudience = conversation !== null && allMessages.length === 0 && readError === null, [firstVisibleID, setFirstVisibleID] = (0, import_react47.useState)(readingPosition.firstVisibleID), [seenID, setSeenID] = (0, import_react47.useState)(readingPosition.seenID), [following, setFollowing] = (0, import_react47.useState)(readingPosition.following), [hasOffscreenLatest, setHasOffscreenLatest] = (0, import_react47.useState)(
 readingPosition.hasOffscreenLatest ?? !readingPosition.following
-), [fileError, setFileError] = (0, import_react46.useState)(null), [caret, setCaret] = (0, import_react46.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react46.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react46.useState)(), [highlightedID, setHighlightedID] = (0, import_react46.useState)(null), picker = (0, import_react46.useRef)(null), composer = (0, import_react46.useRef)(null), mentionList = (0, import_react46.useRef)(null), focusedSeq = (0, import_react46.useRef)(0), focusedMsgSeq = (0, import_react46.useRef)(0), sendSeq = (0, import_react46.useRef)(0), followSeqRef = (0, import_react46.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react46.useRef)(null), remembered = (0, import_react46.useRef)(readingPosition), earlierHeight = (0, import_react46.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, seenIndex = seenID === void 0 ? -1 : allMessages.findIndex((item) => item.id === seenID), unseen = seenIndex === -1 ? 0 : allMessages.length - seenIndex - 1, replyName = channelReplyName(allMessages, conversation?.channel, replyTo, personQuestionByRefKey), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
-(0, import_react46.useEffect)(() => {
+), [fileError, setFileError] = (0, import_react47.useState)(null), [caret, setCaret] = (0, import_react47.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react47.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react47.useState)(), [highlightedID, setHighlightedID] = (0, import_react47.useState)(null), picker = (0, import_react47.useRef)(null), composer = (0, import_react47.useRef)(null), mentionList = (0, import_react47.useRef)(null), focusedSeq = (0, import_react47.useRef)(0), focusedMsgSeq = (0, import_react47.useRef)(0), sendSeq = (0, import_react47.useRef)(0), followSeqRef = (0, import_react47.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react47.useRef)(null), remembered = (0, import_react47.useRef)(readingPosition), earlierHeight = (0, import_react47.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, seenIndex = seenID === void 0 ? -1 : allMessages.findIndex((item) => item.id === seenID), unseen = seenIndex === -1 ? 0 : allMessages.length - seenIndex - 1, replyName = channelReplyName(allMessages, conversation?.channel, replyTo, personQuestionByRefKey), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
+(0, import_react47.useEffect)(() => {
 active && focusSeq > focusedSeq.current && (composer.current?.focus({ preventScroll: !0 }), focusedSeq.current = focusSeq);
-}, [focusSeq, active]), (0, import_react46.useLayoutEffect)(() => {
+}, [focusSeq, active]), (0, import_react47.useLayoutEffect)(() => {
 if (!active || conversation === null || focusMessageSeq <= focusedMsgSeq.current) return;
 if (focusMessageID == null) {
 focusedMsgSeq.current = focusMessageSeq;
@@ -124170,11 +124242,11 @@ setFollowing(!offscreen), setHasOffscreenLatest(offscreen), remembered.current.f
 scrollToTarget();
 let frame = window.requestAnimationFrame(scrollToTarget);
 return () => window.cancelAnimationFrame(frame);
-}, [active, conversation, firstVisibleID, focusMessageID, focusMessageMode, focusMessageSeq]), (0, import_react46.useEffect)(() => {
+}, [active, conversation, firstVisibleID, focusMessageID, focusMessageMode, focusMessageSeq]), (0, import_react47.useEffect)(() => {
 if (highlightedID === null) return;
 let targetID = highlightedID, timer = window.setTimeout(() => setHighlightedID((cur) => cur === targetID ? null : cur), 2600);
 return () => window.clearTimeout(timer);
-}, [highlightedID]), (0, import_react46.useLayoutEffect)(() => () => onRememberReading(remembered.current), [onRememberReading]), (0, import_react46.useLayoutEffect)(() => {
+}, [highlightedID]), (0, import_react47.useLayoutEffect)(() => () => onRememberReading(remembered.current), [onRememberReading]), (0, import_react47.useLayoutEffect)(() => {
 let nextFollowSeq = readingPosition.followSeq ?? 0;
 if (nextFollowSeq <= followSeqRef.current) return;
 followSeqRef.current = nextFollowSeq, sendSeq.current++, setHighlightedID(null), setFollowing(!0), setHasOffscreenLatest(!1), setFirstVisibleID(null), setSeenID(readingPosition.seenID ?? latest);
@@ -124187,12 +124259,12 @@ following: !0,
 hasOffscreenLatest: !1,
 followSeq: nextFollowSeq
 };
-}, [active, latest, readingPosition]), (0, import_react46.useLayoutEffect)(() => {
+}, [active, latest, readingPosition]), (0, import_react47.useLayoutEffect)(() => {
 let pane = scroller.current;
 active && pane !== null && !remembered.current.following && (pane.scrollTop = remembered.current.scrollTop);
 }, [active]);
 let deliveryPhase = deliveryTracker?.phase, messageCount = allMessages.length;
-(0, import_react46.useLayoutEffect)(() => {
+(0, import_react47.useLayoutEffect)(() => {
 let pane = scroller.current;
 if (!active || pane === null) return;
 let nextOffscreen = hasOffscreenLatest;
@@ -124204,7 +124276,7 @@ following,
 hasOffscreenLatest: following ? !1 : nextOffscreen,
 followSeq: followSeqRef.current
 };
-}, [active, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, seenID, start]), (0, import_react46.useEffect)(() => {
+}, [active, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, seenID, start]), (0, import_react47.useEffect)(() => {
 let pane = scroller.current;
 if (!active || pane === null || typeof ResizeObserver > "u") return;
 let observer = new ResizeObserver(() => {
@@ -124264,7 +124336,7 @@ detail: kind === "test_repair" ? "Repairs failing tests" : "Removes legacy code"
 }),
 { key: "all", role: "service", recipient: { to: "team", broadcast: !0 }, label: "@all", insert: "@all", detail: "Notify every active agent" }
 ], textBeforeCaret = words.slice(0, Math.min(caret, words.length)), mentionMatch = /(?:^|[\s([{"'])@([a-zA-Z0-9_·.-]*)$/.exec(textBeforeCaret), mentionAt = mentionMatch === null ? void 0 : textBeforeCaret.length - mentionMatch[1].length - 1, mentionQuery = mentionMatch?.[1].toLowerCase().trim(), matchingMentions = busy || disabled || mentionQuery === void 0 || dismissedMentionAt === mentionAt ? [] : allCandidates.filter((candidate) => candidate.label.toLowerCase().includes(mentionQuery) || candidate.insert.toLowerCase().includes(mentionQuery) || candidate.detail.toLowerCase().includes(mentionQuery)), mentionsOpen = active && matchingMentions.length > 0, firstMentionKey = matchingMentions[0]?.key, selectedMentionIndex = matchingMentions.findIndex((candidate) => candidate.key === activeMentionKey), selectedMention = matchingMentions[selectedMentionIndex];
-(0, import_react46.useLayoutEffect)(() => {
+(0, import_react47.useLayoutEffect)(() => {
 active && activeMentionKey === null && firstMentionKey !== void 0 && setActiveMentionKey(firstMentionKey);
 }, [active, activeMentionKey, firstMentionKey]);
 function selectMention(index2) {
@@ -124305,7 +124377,7 @@ setFirstVisibleID(target.id), nextStart === 0 && window.requestAnimationFrame(()
 document.getElementById("channel-message-" + target.id)?.focus({ preventScroll: !0 });
 });
 }
-let pendingMenuAction = (0, import_react46.useRef)(void 0);
+let pendingMenuAction = (0, import_react47.useRef)(void 0);
 function showReplyTarget(target) {
 let index2 = allMessages.findIndex((item) => item.id === target.id);
 setFollowing(!1), remembered.current.following = !1, index2 < start && setFirstVisibleID(target.id), setHighlightedID(target.id);
@@ -124319,7 +124391,7 @@ setFollowing(!offscreen), setHasOffscreenLatest(offscreen), remembered.current.f
 }
 });
 }
-let showJumpToLatest = active && !following && (hasOffscreenLatest || unseen > 0), jumpButton = (0, import_react46.useRef)(null), jumpPresence = usePresence2(showJumpToLatest, jumpButton);
+let showJumpToLatest = active && !following && (hasOffscreenLatest || unseen > 0), jumpButton = (0, import_react47.useRef)(null), jumpPresence = usePresence2(showJumpToLatest, jumpButton);
 return /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "workspace-channel", children: [
 readError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "channel-offline", role: "status", children: [
 readError,
@@ -124730,7 +124802,7 @@ secondRole === "skeptic" ? "review" : "verification",
 ] });
 }
 
-var import_react47 = __toESM(require_react());
+var import_react48 = __toESM(require_react());
 
 var exampleReviewLabel = {
 keep: "Keep this example",
@@ -124747,13 +124819,13 @@ not_applied: "Not applied",
 cancelled: "Cancelled"
 };
 function DesignUpdates(props) {
-(0, import_react47.useEffect)(() => {
+(0, import_react48.useEffect)(() => {
 if (!props.open || props.selected === void 0) return;
 let row = document.getElementById("design-update-" + props.selected);
 row?.focus(), row?.scrollIntoView({ block: "center" });
 }, [props.open, props.selected]);
-let previousAddressRef = (0, import_react47.useRef)(props.address), previewKeptRef = (0, import_react47.useRef)(!1);
-(0, import_react47.useEffect)(() => {
+let previousAddressRef = (0, import_react48.useRef)(props.address), previewKeptRef = (0, import_react48.useRef)(!1);
+(0, import_react48.useEffect)(() => {
 let previous = previousAddressRef.current;
 if (previousAddressRef.current = props.address, !(previous === void 0 || props.address === void 0) && addressStageKey(previous) !== addressStageKey(props.address)) {
 if (previewKeptRef.current) {
@@ -124822,8 +124894,8 @@ return { tone: "", label: STATUS[status.state] };
 }
 }
 function UpdateRow({ item, controls }) {
-let [readText, setReadText] = (0, import_react47.useState)(!1), heading = (0, import_react47.useRef)(null), focusedControl = (0, import_react47.useRef)(null), { input: input2, source, status, update_id: id } = item, current = isCurrentUpdate(item), pill = statusPill(item);
-(0, import_react47.useLayoutEffect)(() => {
+let [readText, setReadText] = (0, import_react48.useState)(!1), heading = (0, import_react48.useRef)(null), focusedControl = (0, import_react48.useRef)(null), { input: input2, source, status, update_id: id } = item, current = isCurrentUpdate(item), pill = statusPill(item);
+(0, import_react48.useLayoutEffect)(() => {
 let focused = focusedControl.current;
 focused === null || document.activeElement !== document.body || (focused.isConnected ? focused : heading.current)?.focus({ preventScroll: !0 });
 }, [current]);
@@ -124995,7 +125067,7 @@ children: "Keep Architect\u2019s version"
 }
 }
 
-var import_react53 = __toESM(require_react());
+var import_react54 = __toESM(require_react());
 
 function flowTitleQualifiers(flows, flowKey) {
 let titleCounts = /* @__PURE__ */ new Map(), storyCounts = /* @__PURE__ */ new Map();
@@ -125012,7 +125084,7 @@ qualifiers.set(flow, sharedStory ? "".concat(flow.story, " \xB7 ").concat(flowKe
 return qualifiers;
 }
 
-var import_react48 = __toESM(require_react());
+var import_react49 = __toESM(require_react());
 
 function buildDecisionDiagramPreview(snapshot, decision, option) {
 let topology = parseModelTopology(snapshot.model_json), elements = [], relationships = [], diffMarks = {}, highlighted = /* @__PURE__ */ new Set(), impactLines = [], addedElements = /* @__PURE__ */ new Set(), titleFor = (key) => {
@@ -125595,13 +125667,13 @@ designAddress,
 onNavigate,
 fallback
 }) {
-let narrow = useNarrowViewport(), preview = (0, import_react48.useMemo)(
+let narrow = useNarrowViewport(), preview = (0, import_react49.useMemo)(
 () => decision === void 0 ? void 0 : buildDecisionDiagramPreview(snapshot, decision, option),
 [snapshot, decision, option]
-), closeRef = (0, import_react48.useRef)(null), canShowPreview = previewOpen && preview !== void 0 && preview.viewKey !== void 0;
-(0, import_react48.useEffect)(() => {
+), closeRef = (0, import_react49.useRef)(null), canShowPreview = previewOpen && preview !== void 0 && preview.viewKey !== void 0;
+(0, import_react49.useEffect)(() => {
 canShowPreview && window.requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: !0 }));
-}, [canShowPreview, narrow]), (0, import_react48.useEffect)(() => {
+}, [canShowPreview, narrow]), (0, import_react49.useEffect)(() => {
 if (!canShowPreview || narrow) return;
 let onKeyDown = (event) => {
 event.defaultPrevented || event.key !== "Escape" || (event.preventDefault(), onClosePreview());
@@ -125673,7 +125745,7 @@ children: previewBody
 ] });
 }
 
-var import_react49 = __toESM(require_react());
+var import_react50 = __toESM(require_react());
 var import_jsx_runtime76 = __toESM(require_jsx_runtime());
 function agreementUnfinishedFlows({ state, blocker, coverage }) {
 return blocker === void 0 && (state === "ready" || state === "skeptic_running") ? coverage.flows.filter((flow) => coverage.affectedFlowKeys.has(flow.key) && !flow.complete) : [];
@@ -125699,9 +125771,9 @@ onHold,
 walkAction,
 moreActions,
 reassurance
-} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, [controls, setControls] = (0, import_react49.useState)({ revision, reviewing, early: !1, expanded: !1 });
+} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, [controls, setControls] = (0, import_react50.useState)({ revision, reviewing, early: !1, expanded: !1 });
 (controls.revision !== revision || controls.reviewing !== reviewing) && setControls({ revision, reviewing, early: !1, expanded: !1 });
-let earlyOpen = reviewing && controls.early, blockerID = (0, import_react49.useId)(), coverageID = (0, import_react49.useId)(), flowListID = (0, import_react49.useId)(), earlier = /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(import_jsx_runtime76.Fragment, { children: [
+let earlyOpen = reviewing && controls.early, blockerID = (0, import_react50.useId)(), coverageID = (0, import_react50.useId)(), flowListID = (0, import_react50.useId)(), earlier = /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(import_jsx_runtime76.Fragment, { children: [
 includes.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("span", { children: "Includes" }),
 includes.map(({ id, title, address }) => /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(WorkspaceLink, { address, onNavigate, children: title }, id))
@@ -125852,7 +125924,7 @@ children(choices.some(({ commitment }) => commitment === void 0))
 ] });
 }
 
-var import_react50 = __toESM(require_react());
+var import_react51 = __toESM(require_react());
 var import_jsx_runtime78 = __toESM(require_jsx_runtime());
 function ProposalPreview({
 snapshot,
@@ -125872,7 +125944,7 @@ actions,
 architectWork,
 detailPane
 }) {
-let [picked, setPicked] = (0, import_react50.useState)(), [showUnchanged, setShowUnchanged] = (0, import_react50.useState)(!1), changed = new Set(flows.map(({ key }) => key)), unchanged = snapshot.flows.filter(({ key }) => !changed.has(key)), caseFlows = flows.filter((item) => item.examples.length > 0), flowName = (flow) => [flow.title, qualifiers.get(flow)].filter(Boolean).join(" \xB7 "), caseSections = [
+let [picked, setPicked] = (0, import_react51.useState)(), [showUnchanged, setShowUnchanged] = (0, import_react51.useState)(!1), changed = new Set(flows.map(({ key }) => key)), unchanged = snapshot.flows.filter(({ key }) => !changed.has(key)), caseFlows = flows.filter((item) => item.examples.length > 0), flowName = (flow) => [flow.title, qualifiers.get(flow)].filter(Boolean).join(" \xB7 "), caseSections = [
 { title: "Cases to check", flows: caseFlows.filter((flow) => flow.complete) },
 {
 title: "Excluded from generated tests",
@@ -126083,7 +126155,7 @@ flow.examples.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsx
 ] });
 }
 
-var import_react51 = __toESM(require_react());
+var import_react52 = __toESM(require_react());
 var import_jsx_runtime79 = __toESM(require_jsx_runtime());
 function savedReceiptChoices(receipt, update, snapshot) {
 let choices = /* @__PURE__ */ new Map();
@@ -126158,7 +126230,7 @@ onOpenChannel,
 onOpenUpdate,
 onNavigate
 }) {
-let narrow = useNarrowViewport(), [draft, setDraft] = (0, import_react51.useState)(), status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], linkSlots = narrow ? 2 : 3, visibleLinks = links.length > linkSlots ? links.slice(0, linkSlots - 1) : links, remaining = links.length - visibleLinks.length, failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", failedChoices = failure2 === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
+let narrow = useNarrowViewport(), [draft, setDraft] = (0, import_react52.useState)(), status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], linkSlots = narrow ? 2 : 3, visibleLinks = links.length > linkSlots ? links.slice(0, linkSlots - 1) : links, remaining = links.length - visibleLinks.length, failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", failedChoices = failure2 === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
 async function openDraft(choice, storage, words) {
 let opened = { choice, storage, words, loading: draftActions !== void 0, sending: !1 };
 setDraft(opened);
@@ -126309,10 +126381,10 @@ let labels = [...counts].map(([kind, keys]) => "".concat(keys.size, " ").concat(
 return "Applied \xB7 changed " + new Intl.ListFormat(void 0, { type: "conjunction" }).format(labels);
 }
 
-var import_react52 = __toESM(require_react());
+var import_react53 = __toESM(require_react());
 var import_jsx_runtime80 = __toESM(require_jsx_runtime());
 function UnsentAnswer({ draft, disabled, onSend }) {
-let [state, setState] = (0, import_react52.useState)("idle");
+let [state, setState] = (0, import_react53.useState)("idle");
 if (state === "discarded") return null;
 let words = draft.choice.startsWith("option:") ? draft.choice.slice(7) : draft.words, discard = () => {
 let saved = readProposalAnswer(draft.key);
@@ -126430,11 +126502,11 @@ onDraftNote,
 onCancelNote,
 onSendNote
 }) {
-let [declining, setDeclining] = (0, import_react53.useState)(!1), [detail, setDetail] = (0, import_react53.useState)(), toggleDetail = (kind) => {
+let [declining, setDeclining] = (0, import_react54.useState)(!1), [detail, setDetail] = (0, import_react54.useState)(), toggleDetail = (kind) => {
 reviewOpen && onToggleReview(), setDetail((current) => current === kind ? void 0 : kind);
 }, toggleReview = () => {
 reviewOpen || setDetail(void 0), onToggleReview();
-}, [flowKey, setFlowKey] = (0, import_react53.useState)(), [inlineDrafts, setInlineDrafts] = (0, import_react53.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react53.useState)(), [preview, setPreview] = (0, import_react53.useState)(), previewTriggerRef = (0, import_react53.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), canAgree = snapshot.agreement?.state === "ready", firstWalk = snapshot.compared_with === "none", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), fixes = findings.filter((item) => !repairIDs.has(item.id) && item.addressed_by_decision_key === void 0 && item.rechecks.at(-1)?.outcome === "passed").length, editScope = JSON.stringify([revision.request_revision, receipt]), openEdit = answerEdit?.scope === editScope ? answerEdit : void 0, editingAnswer = openEdit?.key, laterAnswer = openEdit?.later, questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), removedAnswers = readProposalRevisionDrafts(draftScope, changeID, revision.request_revision).filter((draft2) => !questions.some((item) => item.key === draft2.decisionKey)), stagedQuestion = questions.find((item) => {
+}, [flowKey, setFlowKey] = (0, import_react54.useState)(), [inlineDrafts, setInlineDrafts] = (0, import_react54.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react54.useState)(), [preview, setPreview] = (0, import_react54.useState)(), previewTriggerRef = (0, import_react54.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), canAgree = snapshot.agreement?.state === "ready", firstWalk = snapshot.compared_with === "none", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), fixes = findings.filter((item) => !repairIDs.has(item.id) && item.addressed_by_decision_key === void 0 && item.rechecks.at(-1)?.outcome === "passed").length, editScope = JSON.stringify([revision.request_revision, receipt]), openEdit = answerEdit?.scope === editScope ? answerEdit : void 0, editingAnswer = openEdit?.key, laterAnswer = openEdit?.later, questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), removedAnswers = readProposalRevisionDrafts(draftScope, changeID, revision.request_revision).filter((draft2) => !questions.some((item) => item.key === draft2.decisionKey)), stagedQuestion = questions.find((item) => {
 let key = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, item.key), saved = inlineDrafts[key] ?? readProposalAnswer(key);
 return saved.choice !== "" || saved.words !== "";
 }), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0 && laterAnswer === void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = !(showInlineStepper && activeQuestion?.agreedObligations !== void 0) && (decisionKey === void 0 || !removingQuestion) ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, questionFlowKey = activeQuestion?.decision?.flow_key, questionFlow = questionFlowKey === void 0 ? void 0 : snapshot.flows.find((item) => item.key === questionFlowKey), flow = snapshot.flows.find((item) => item.key === flowKey), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
@@ -126591,7 +126663,7 @@ onLeaveRemoval: decisionKey === void 0 ? void 0 : () => onNavigate(designAddress
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "assumptions", onClick: () => toggleDetail("assumptions"), children: assumptions.length === 1 ? "1 assumption" : "".concat(assumptions.length, " assumptions") }, "assumptions")
 ), findings.length > 0 && metadataItems.push(
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", "aria-pressed": reviewOpen, onClick: () => toggleReview(), children: fixes === 0 ? "Review record" : fixes === 1 ? "1 review fix" : "".concat(fixes, " review fixes") }, "review")
-), privateSources != null && metadataItems.push(/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(import_react53.default.Fragment, { children: privateSources }, "sources"));
+), privateSources != null && metadataItems.push(/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(import_react54.default.Fragment, { children: privateSources }, "sources"));
 let declineDialog = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 ModalDialog,
 {
@@ -126995,7 +127067,7 @@ if (!(index2 < 0))
 return (unanswered[index2 + 1] ?? unanswered.find((item) => item.key !== currentKey))?.key;
 }
 
-var import_react54 = __toESM(require_react());
+var import_react55 = __toESM(require_react());
 var import_jsx_runtime82 = __toESM(require_jsx_runtime()), openedResultKey = "highbay.activity-panel.opened-result", phoneQuery = "(max-width: 600px)", designCheckHandle = "design_check", designCheckSteps = {
 reading_draft: "Reading the draft",
 compiling: "Compiling the design",
@@ -127004,15 +127076,15 @@ finding_service_code: "Finding each service\u2019s code",
 finishing: "Finishing the check"
 };
 function WorkspaceActivity(props) {
-let restoreActivity = (0, import_react54.useRef)(storedValue(activityPreferenceKey) === "open"), offeredRepair = (0, import_react54.useRef)(void 0), keyboard = useStageKeyboard(), [openedResult, setOpenedResult] = (0, import_react54.useState)(() => storedValue(openedResultKey)), handoffDot = (0, import_react54.useRef)(null), [questionVisit, setQuestionVisit] = (0, import_react54.useState)({ address: "" });
-(0, import_react54.useEffect)(() => {
+let restoreActivity = (0, import_react55.useRef)(storedValue(activityPreferenceKey) === "open"), offeredRepair = (0, import_react55.useRef)(void 0), keyboard = useStageKeyboard(), [openedResult, setOpenedResult] = (0, import_react55.useState)(() => storedValue(openedResultKey)), handoffDot = (0, import_react55.useRef)(null), [questionVisit, setQuestionVisit] = (0, import_react55.useState)({ address: "" });
+(0, import_react55.useEffect)(() => {
 function onStorage(event) {
 (event.key === openedResultKey || event.key === null) && setOpenedResult(storedValue(openedResultKey));
 }
 return window.addEventListener("storage", onStorage), () => window.removeEventListener("storage", onStorage);
 }, []);
 let { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props, { open: expanded, tab } = agents.state, terminalSelected = agents.state.terminal !== null, url2 = workspaceURL(address), target = workspace.open_build?.target_progress?.target, onBuild = target !== void 0 && showsOpenBuild(address, workspace.open_build), openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : void 0, visible = openRunID !== void 0 ? "verification:" + openRunID : onBuild ? "build:" + target.id : address.kind === "change" ? "change:" + address.id : "project";
-(0, import_react54.useEffect)(() => {
+(0, import_react55.useEffect)(() => {
 let handoff2 = props.answerHandoff;
 if (handoff2 === void 0) return;
 observed.some(({ work }) => work.some(({ actor }) => actor.type === "design_update" && actor.value.update_id === handoff2.updateID)) && !agents.state.open && !window.matchMedia(phoneQuery).matches && agents.openActivity();
@@ -127028,7 +127100,7 @@ motion = handoffDot.current.animate([
 return () => {
 window.cancelAnimationFrame(frame), motion?.cancel();
 };
-}, [props.answerHandoff]), (0, import_react54.useEffect)(() => {
+}, [props.answerHandoff]), (0, import_react55.useEffect)(() => {
 openRunID === void 0 || openedResult === openRunID || observed.some(({ subject, work }) => subject.type === "verification" && subject.value.run_id === openRunID && work.some(({ actor }) => actor.type === "highbay" && actor.value === "verification_passed")) && acknowledgeResult(openRunID);
 }, [observed, openedResult, openRunID]);
 let latestChat = /* @__PURE__ */ new Map();
@@ -127103,7 +127175,7 @@ state: { type: "current", value: { status: "waiting_to_open", steps: [] } }
 }, latestChat.get(delivery.agent.handle)) : void 0;
 deliveryOnly !== void 0 && groups.push({ id: "delivery", title: void 0, onPage: !1, presented: [deliveryOnly] });
 let requestedFocus = props.agents.state.activityFocusHandle, focusHandle = observed.some(({ work }) => work.some(({ actor }) => actor.type === "agent" && actor.value.handle === requestedFocus)) ? requestedFocus : null;
-(0, import_react54.useEffect)(() => {
+(0, import_react55.useEffect)(() => {
 if (!expanded || tab !== "activity" || terminalSelected || focusHandle !== null || !window.matchMedia(phoneQuery).matches) return;
 function followBuildDetail(event) {
 event.target instanceof HTMLElement && event.target.closest(".build-detail") !== null && agents.collapse();
@@ -127134,7 +127206,7 @@ subjectID: id,
 title,
 role: item.role
 })), terminalEntry = details.some(({ role }) => role.actions?.some(({ id }) => id === "terminal")) ? void 0 : props.stageAgents.find((role) => role.has_terminal) ?? workspace.team.roles.find((role) => role.has_terminal), stageNames = props.stageAgents.map((role) => formatSenderName(role.role, role.service_key, props.serviceTitles, props.singleServiceKey)), stageWorkMessage = stageNames.length === 0 ? void 0 : stageNames.length === 1 ? "The ".concat(stageNames[0], "\u2019s work is on this page.") : "This page shows work from ".concat(new Intl.ListFormat("en").format(stageNames), ".");
-(0, import_react54.useLayoutEffect)(() => {
+(0, import_react55.useLayoutEffect)(() => {
 let question = document.querySelector("[data-activity-question]")?.dataset.activityQuestion, newVisit = questionVisit.address !== url2 || question !== void 0 && question !== questionVisit.question;
 if (newVisit && setQuestionVisit({ address: url2, question }), newVisit && question !== void 0 && (expanded || restoreActivity.current) && tab === "activity" && !terminalSelected && focusHandle === null && window.matchMedia(phoneQuery).matches) {
 restoreActivity.current = !1, agents.collapse();
@@ -127227,8 +127299,8 @@ terminalSelected ? props.terminals : null
 ] });
 }
 function useStageKeyboard() {
-let [visible, setVisible] = (0, import_react54.useState)(!1);
-return (0, import_react54.useEffect)(() => {
+let [visible, setVisible] = (0, import_react55.useState)(!1);
+return (0, import_react55.useEffect)(() => {
 let viewport = window.visualViewport;
 if (viewport == null) return;
 let update = () => setVisible(window.matchMedia(phoneQuery).matches && isNarrowEditableFocused() && document.activeElement?.closest("main") != null && Math.ceil(viewport.height * viewport.scale) < window.innerHeight);
@@ -127347,8 +127419,8 @@ role: { ...roleView, settled: state.type === "idle" && roleView.error == null }
 };
 }
 function AgentMessageComposer({ name, role, agents, latest, draft, disabled }) {
-let field = (0, import_react54.useRef)(null), form = (0, import_react54.useRef)(null), canSend = !disabled && !draft.sending && draft.words.trim() !== "", parent = draft.parent;
-(0, import_react54.useEffect)(() => {
+let field = (0, import_react55.useRef)(null), form = (0, import_react55.useRef)(null), canSend = !disabled && !draft.sending && draft.words.trim() !== "", parent = draft.parent;
+(0, import_react55.useEffect)(() => {
 field.current?.focus();
 }, []);
 function afterClose() {
@@ -127448,7 +127520,7 @@ onInstallUpdate,
 onCheckUpdateRestart,
 onReloadPage
 }) {
-let copyUnsent = (0, import_react55.useRef)(null), readBlocked = sessionStatus === "active" && readError !== null;
+let copyUnsent = (0, import_react56.useRef)(null), readBlocked = sessionStatus === "active" && readError !== null;
 return /* @__PURE__ */ (0, import_jsx_runtime83.jsxs)(import_jsx_runtime83.Fragment, { children: [
 sessionStatus === "ended" ? /* @__PURE__ */ (0, import_jsx_runtime83.jsx)(SessionEndedNotice, { unsavedLines, fileNames, copyButtonRef: copyUnsent }) : null,
 readBlocked && readError.workspaceReplaced ? /* @__PURE__ */ (0, import_jsx_runtime83.jsxs)("div", { className: "recovery-banner recovery-stack", role: "status", children: [
@@ -127503,8 +127575,8 @@ onReload: onReloadPage
 ] });
 }
 function ProposalArrivalFocus({ proposalArrival, workspace, selected }) {
-let focusedArrival = (0, import_react55.useRef)(void 0);
-return (0, import_react55.useLayoutEffect)(() => {
+let focusedArrival = (0, import_react56.useRef)(void 0);
+return (0, import_react56.useLayoutEffect)(() => {
 if (focusedArrival.current === proposalArrival) return;
 if (proposalArrival.kind === "agreement-comparison") {
 if (selected?.brief.change_id !== proposalArrival.changeID || selected.design?.revision.request_revision !== proposalArrival.revision) return;
@@ -128000,7 +128072,7 @@ disabled,
 serviceTitles,
 singleServiceKey
 }) {
-let switcher = import_react55.default.useRef(null), agentsState = agents.state, terminalRole = roles.find((item) => item.handle === agentsState.terminal?.handle) ?? agentsState.terminal;
+let switcher = import_react56.default.useRef(null), agentsState = agents.state, terminalRole = roles.find((item) => item.handle === agentsState.terminal?.handle) ?? agentsState.terminal;
 if (terminalRole === null) return null;
 let eligibleTerminals = roles.filter((item) => item.handle === terminalRole.handle || canInspectTerminal(item));
 eligibleTerminals.some((item) => item.handle === terminalRole.handle) || eligibleTerminals.push(terminalRole);
@@ -128269,7 +128341,7 @@ agreedRevision: previous.proposal.revision
 return { navigate, replaceAddress, onPopState };
 }
 
-var import_react56 = __toESM(require_react());
+var import_react57 = __toESM(require_react());
 
 var import_jsx_runtime84 = __toESM(require_jsx_runtime());
 function ArchitectWork({ work, showChecklist = !1, onMessage, onTerminal }) {
@@ -128349,7 +128421,7 @@ onCancelNote,
 onSendNote,
 onRefresh
 }) {
-let direction = brief.outcomes?.direction, revision = brief.outcomes?.revision, version2 = revision === void 0 ? void 0 : { kind: "discover", revision }, read = brief.architect_read_at !== void 0 || direction !== void 0, hasDesign = designAddress !== void 0, requestLeads = direction === void 0 && !hasDesign, blockedByTests = !hasDesign && adoption?.next_action === "fix_tests", repositoryHeading = hasDesign ? void 0 : repositorySetupHeading(adoption?.next_action), activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, landedMigrationReady = postMigrationReady && migration.migration_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", migrationCheckoutChanged = heldByMigration && (migration.state === "checkout_changed" || migration.state === "original_folder_required"), heldImportReview = heldByMigration && importReview !== void 0, adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, noticeID = (0, import_react56.useId)(), notice = postMigrationReady ? void 0 : designStartNotice(adoption, {
+let direction = brief.outcomes?.direction, revision = brief.outcomes?.revision, version2 = revision === void 0 ? void 0 : { kind: "discover", revision }, read = brief.architect_read_at !== void 0 || direction !== void 0, hasDesign = designAddress !== void 0, requestLeads = direction === void 0 && !hasDesign, blockedByTests = !hasDesign && adoption?.next_action === "fix_tests", repositoryHeading = hasDesign ? void 0 : repositorySetupHeading(adoption?.next_action), activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, landedMigrationReady = postMigrationReady && migration.migration_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", migrationCheckoutChanged = heldByMigration && (migration.state === "checkout_changed" || migration.state === "original_folder_required"), heldImportReview = heldByMigration && importReview !== void 0, adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, noticeID = (0, import_react57.useId)(), notice = postMigrationReady ? void 0 : designStartNotice(adoption, {
 migration: check2 === void 0 && (!postMigrationReady && heldByMigration || startSavedLabel === "Start migration"),
 commit: staleDelivery ? currentCommitShort : void 0
 }), waitingOnAdoption = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !read && (delivery === void 0 || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), architectNeedsStart = brief.architect_read_at !== void 0 && !hasDesign && !waitingOnAdoption && sent && architect !== void 0 && canStartRoleSession(architect), showManualRetry = !architectStopped && brief.action === "retry" && (waitingOnAdoption || !running), showSend = showManualRetry || sending && !running && !architectStopped, underway = !hasDesign && waitingOnAdoption ? baselineRepairUnderway(testRepair, adoption) : void 0, settledRepair = !hasDesign && waitingOnAdoption ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : void 0, setupHeading = underway !== void 0 ? "Highbay is fixing the failing tests" : check2 !== void 0 ? adoptionReadinessBadge(check2).label : heldByMigration && (activeRepair === void 0 || migration.state !== "waiting_for_baseline") ? migrationHeadingForBrief(migration, brief.action, blockedByTests) : activeRepair !== void 0 ? repairHeadingForBrief(activeRepair) : canStartSaved ? void 0 : repositoryHeading, repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : void 0, repairLeads = setupHeading === void 0 && requestLeads && !read && repairResult !== void 0, earlierStartingCheck = hasDesign ? void 0 : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline), previousBaseline = hasDesign ? void 0 : adoption?.previous_baseline, showEarlierBaseline = previousBaseline !== void 0 && previousBaseline.op_id !== earlierStartingCheck?.op_id && previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id, showRepairHistory = !repairLeads && settledRepair !== void 0, showEarlierRepair = showRepairHistory || earlierStartingCheck !== void 0, original = /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
@@ -128589,7 +128661,7 @@ delivery.service.value.package_dir === "." ? "the module root" : /* @__PURE__ */
 ] });
 }
 function BriefSources({ sources }) {
-let [open2, setOpen] = (0, import_react56.useState)(!1);
+let [open2, setOpen] = (0, import_react57.useState)(!1);
 return sources === void 0 || sources.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(LinkButton, { variant: "text", onClick: () => setOpen(!0), children: "Where the Architect looked" }),
 /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
@@ -128610,7 +128682,7 @@ source.read_at === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)
 ] });
 }
 
-var import_react57 = __toESM(require_react());
+var import_react58 = __toESM(require_react());
 var import_jsx_runtime86 = __toESM(require_jsx_runtime()), copyStatus = {
 " ": "",
 M: "Modified",
@@ -128627,11 +128699,11 @@ conflict: "The index has unresolved entries for this file.",
 metadata_only: "The file\u2019s metadata changed. Its text is unchanged."
 };
 function WorkingCopyFilesPane({ review, request, onClose }) {
-let [search, setSearch] = (0, import_react57.useState)(""), [query, setQuery] = (0, import_react57.useState)(""), [page, setPage] = (0, import_react57.useState)(), [selection, setSelection] = (0, import_react57.useState)(), [missingPath, setMissingPath] = (0, import_react57.useState)(), [file2, setFile] = (0, import_react57.useState)(), [busy, setBusy] = (0, import_react57.useState)(!0), [error62, setError] = (0, import_react57.useState)(), [stale, setStale] = (0, import_react57.useState)(!1), requestRef = (0, import_react57.useRef)(null), opener = (0, import_react57.useRef)(null), searchInput = (0, import_react57.useRef)(null), body = (0, import_react57.useRef)(null), back = (0, import_react57.useRef)(null), listScrollTop = (0, import_react57.useRef)(0), beginRead = (0, import_react57.useCallback)(() => {
+let [search, setSearch] = (0, import_react58.useState)(""), [query, setQuery] = (0, import_react58.useState)(""), [page, setPage] = (0, import_react58.useState)(), [selection, setSelection] = (0, import_react58.useState)(), [missingPath, setMissingPath] = (0, import_react58.useState)(), [file2, setFile] = (0, import_react58.useState)(), [busy, setBusy] = (0, import_react58.useState)(!0), [error62, setError] = (0, import_react58.useState)(), [stale, setStale] = (0, import_react58.useState)(!1), requestRef = (0, import_react58.useRef)(null), opener = (0, import_react58.useRef)(null), searchInput = (0, import_react58.useRef)(null), body = (0, import_react58.useRef)(null), back = (0, import_react58.useRef)(null), listScrollTop = (0, import_react58.useRef)(0), beginRead = (0, import_react58.useCallback)(() => {
 requestRef.current?.abort();
 let controller = new AbortController();
 return requestRef.current = controller, setError(void 0), setStale(!1), setBusy(!0), controller.signal;
-}, []), openFile = (0, import_react57.useCallback)(async (label, key, revision, trigger) => {
+}, []), openFile = (0, import_react58.useCallback)(async (label, key, revision, trigger) => {
 opener.current = trigger, listScrollTop.current = body.current?.scrollTop ?? 0;
 let signal = beginRead();
 setFile(void 0), setSelection(label);
@@ -128642,7 +128714,7 @@ revision,
 file: key
 }, signal);
 signal.aborted || (setBusy(!1), outcome.ok ? setFile(outcome.result) : (setError(outcome.message), setStale(outcome.status === 403 || outcome.status === 404 || outcome.status === 409)));
-}, [beginRead, request, review.target_id, review.review_id]), loadPage = (0, import_react57.useCallback)(async (searchText, cursor, lastCheckPath) => {
+}, [beginRead, request, review.target_id, review.review_id]), loadPage = (0, import_react58.useCallback)(async (searchText, cursor, lastCheckPath) => {
 let signal = beginRead();
 cursor === void 0 && (setPage(void 0), setMissingPath(void 0));
 let outcome = await request("list_build_working_copy_files", {
@@ -128665,7 +128737,7 @@ match === void 0 ? setMissingPath(lastCheckPath) : openFile(displayFilePath(matc
 }
 }
 }, [beginRead, openFile, request, review.target_id, review.review_id]);
-(0, import_react57.useEffect)(() => (opener.current = null, setSelection(void 0), setFile(void 0), setSearch(""), setQuery(""), loadPage("", void 0, review.lastCheckPath), () => requestRef.current?.abort()), [loadPage, review]), (0, import_react57.useLayoutEffect)(() => {
+(0, import_react58.useEffect)(() => (opener.current = null, setSelection(void 0), setFile(void 0), setSearch(""), setQuery(""), loadPage("", void 0, review.lastCheckPath), () => requestRef.current?.abort()), [loadPage, review]), (0, import_react58.useLayoutEffect)(() => {
 if (selection !== void 0)
 back.current?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = 0);
 else if (opener.current !== null) {
@@ -128822,7 +128894,7 @@ notice: buildError ?? subjectError ?? void 0
 /* @__PURE__ */ (0, import_jsx_runtime87.jsx)(WorkspaceLink, { address: { kind: "project" }, onNavigate, children: "Open project" })
 ] });
 }
-let { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress, startableBlockers = worker_blockers.filter(({ blocker }) => blocker.kind === "ended_managed" || blocker.kind === "unavailable"), copyReviews = worker_blockers.flatMap(({ blocker, worker }) => blocker.kind === "working_copy_review" ? [{
+let { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress, startableBlockers = worker_blockers.filter(isStartableBlocker), copyReviews = worker_blockers.flatMap(({ blocker, worker }) => blocker.kind === "working_copy_review" ? [{
 review: blocker,
 title: copyReviewTitle(worker.service_key, serviceTitles, singleServiceKey),
 handle: worker.handle,
@@ -128889,20 +128961,21 @@ currentDetails,
 testerStatus,
 testerRole,
 testerActivity,
+testerReport,
+testerBlocker,
 services: stageServices
 } = work, loadingSlices = setup.progress.state === "ready" && currentDetails === null && buildError === void 0 && subjectError === null && (openBuild.total_slices ?? 0) > 0, designAddress = (design) => ({
 kind: "change",
 id: openBuild.change_id,
 proposal: { revision: openBuild.request_revision, saved: !0, design }
 }), services = stageServices.map((row) => {
-let service = evaluatedServices.get(row.id), viewKey = evaluation?.services_views[0]?.view_key, rawBlocker = paused ? void 0 : workerBlockerForService(worker_blockers, row.id, row.workerHandle), blocker = rawBlocker !== void 0 && (rawBlocker.blocker.kind === "needs_attention" || !row.checked) ? rawBlocker : void 0;
+let service = evaluatedServices.get(row.id), viewKey = evaluation?.services_views[0]?.view_key;
 return {
 ...row,
 title: service?.title ?? row.title,
-address: service?.container_key === void 0 || viewKey === void 0 ? void 0 : designAddress({ kind: "architecture", viewKey, selection: service.container_key }),
-blocker
+address: service?.container_key === void 0 || viewKey === void 0 ? void 0 : designAddress({ kind: "architecture", viewKey, selection: service.container_key })
 };
-}), testerBlocker = testerStatus?.ready ? void 0 : workerBlockerForTester(worker_blockers), agreedFlowKeys = new Set(evaluation?.proposal_flow_keys), agreedFlows = evaluation?.flows.filter((flow) => agreedFlowKeys.has(flow.key)).map((flow) => ({
+}), agreedFlowKeys = new Set(evaluation?.proposal_flow_keys), agreedFlows = evaluation?.flows.filter((flow) => agreedFlowKeys.has(flow.key)).map((flow) => ({
 id: flow.key,
 story: flow.story,
 title: flow.title,
@@ -128936,6 +129009,7 @@ services,
 testerStatus,
 testerRole,
 testerActivity,
+testerReport,
 testerBlocker,
 verification,
 serviceStartup: targetProgress.service_startup,
@@ -129026,11 +129100,11 @@ payload: { agreements: readyAgreements, base: { kind: "current_target", target_i
 );
 }
 
-var import_react64 = __toESM(require_react());
+var import_react65 = __toESM(require_react());
+
+var import_react60 = __toESM(require_react());
 
 var import_react59 = __toESM(require_react());
-
-var import_react58 = __toESM(require_react());
 var import_jsx_runtime88 = __toESM(require_jsx_runtime()), exposureLabels = {
 http: "HTTP",
 http_sse: "HTTP event stream",
@@ -129066,7 +129140,7 @@ type.media_type === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime88.jsx
 ] });
 }
 function ToolRecord({ tool }) {
-let [open2, setOpen] = (0, import_react58.useState)(!1);
+let [open2, setOpen] = (0, import_react59.useState)(!1);
 return /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("dt", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("code", { children: tool.name }),
@@ -129179,7 +129253,7 @@ pulse_pool: "Job pool",
 mcp: "MCP"
 };
 function ContractsView({ snapshot, position, address, onNavigate, onAsk }) {
-let [search, setSearch] = (0, import_react59.useState)(""), term = search.trim().toLowerCase(), matches = (value) => value.toLowerCase().includes(term), matchingServices = snapshot.service_contracts.flatMap((service2) => {
+let [search, setSearch] = (0, import_react60.useState)(""), term = search.trim().toLowerCase(), matches = (value) => value.toLowerCase().includes(term), matchingServices = snapshot.service_contracts.flatMap((service2) => {
 let serviceMatch = matches(service2.title) || matches(service2.service_key) || service2.publishes.some((event) => matches("".concat(event.stream_key, ".").concat(event.topic))) || service2.subscribes.some((event) => matches("".concat(event.stream_key, ".").concat(event.topic))), methods = serviceMatch ? service2.methods : service2.methods.filter(
 (method2) => matches(method2.name) || matches(exposureLabels[method2.kind])
 );
@@ -129824,18 +129898,18 @@ service.agent_tools.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime
 ] });
 }
 
-var import_react61 = __toESM(require_react());
+var import_react62 = __toESM(require_react());
 
-var import_react60 = __toESM(require_react());
+var import_react61 = __toESM(require_react());
 var import_jsx_runtime90 = __toESM(require_jsx_runtime());
 function DesignParagraph({ words, references, preview, disabled, onChange, onDone, label = "Edit paragraph" }) {
-let field = (0, import_react60.useRef)(null), id = (0, import_react60.useId)(), [caret, setCaret] = (0, import_react60.useState)(words.length), [selectionEnd, setSelectionEnd] = (0, import_react60.useState)(words.length), [active, setActive] = (0, import_react60.useState)(0), [dismissed, setDismissed] = (0, import_react60.useState)(), selectedWords = words.slice(caret, selectionEnd), reference = /(?:^|\s)@([^@\n]*)$/.exec(words.slice(0, caret)), mark = reference === null ? void 0 : caret - reference[1].length - 1, query = reference?.[1].toLowerCase().trim(), choices = disabled || caret !== selectionEnd || query === void 0 || dismissed === mark ? [] : references.filter(
+let field = (0, import_react61.useRef)(null), id = (0, import_react61.useId)(), [caret, setCaret] = (0, import_react61.useState)(words.length), [selectionEnd, setSelectionEnd] = (0, import_react61.useState)(words.length), [active, setActive] = (0, import_react61.useState)(0), [dismissed, setDismissed] = (0, import_react61.useState)(), selectedWords = words.slice(caret, selectionEnd), reference = /(?:^|\s)@([^@\n]*)$/.exec(words.slice(0, caret)), mark = reference === null ? void 0 : caret - reference[1].length - 1, query = reference?.[1].toLowerCase().trim(), choices = disabled || caret !== selectionEnd || query === void 0 || dismissed === mark ? [] : references.filter(
 ({ title, kind, insertText }) => title.toLowerCase().includes(query) || kind.toLowerCase().includes(query) || insertText.toLowerCase().includes(query)
 ).slice(0, 8), selected = Math.min(active, choices.length - 1);
-(0, import_react60.useEffect)(() => {
+(0, import_react61.useEffect)(() => {
 let input2 = field.current;
 input2 !== null && (input2.focus(), input2.setSelectionRange(input2.value.length, input2.value.length));
-}, []), (0, import_react60.useEffect)(() => {
+}, []), (0, import_react61.useEffect)(() => {
 selected >= 0 && document.getElementById(id + "-" + selected)?.scrollIntoView({ block: "nearest" });
 }, [id, selected]);
 function insert(choice) {
@@ -129925,10 +129999,10 @@ navigator.platform.startsWith("Mac") ? "\u2318\u21B5" : "Ctrl+Enter",
 
 var import_jsx_runtime91 = __toESM(require_jsx_runtime()), generatedFlowsPath = "docs/design/flows.md";
 function DesignDocument({ snapshot, position, address, onNavigate, flowAddress, editing, onAsk, request, onRefresh }) {
-let [activeParagraph, setActiveParagraph] = (0, import_react61.useState)(), [editingAgreement, setEditingAgreement] = (0, import_react61.useState)(!1), [passage, setPassage] = (0, import_react61.useState)(), [outlineFilter, setOutlineFilter] = (0, import_react61.useState)({ query: "" }), [repositoryRead, setRepositoryRead] = (0, import_react61.useState)(), [readAttempt, setReadAttempt] = (0, import_react61.useState)(0), refresh = (0, import_react61.useRef)(onRefresh);
+let [activeParagraph, setActiveParagraph] = (0, import_react62.useState)(), [editingAgreement, setEditingAgreement] = (0, import_react62.useState)(!1), [passage, setPassage] = (0, import_react62.useState)(), [outlineFilter, setOutlineFilter] = (0, import_react62.useState)({ query: "" }), [repositoryRead, setRepositoryRead] = (0, import_react62.useState)(), [readAttempt, setReadAttempt] = (0, import_react62.useState)(0), refresh = (0, import_react62.useRef)(onRefresh);
 refresh.current = onRefresh;
-let article = (0, import_react61.useRef)(null), openingSection = (0, import_react61.useRef)(!1), docs = snapshot.design_docs, hasGeneratedFlows = snapshot.flows.length > 0 && !Object.hasOwn(docs.markdown_files, generatedFlowsPath), firstDocument = docs.has_modular_index ? "docs/design/index.md" : docs.files[0] ?? (hasGeneratedFlows ? generatedFlowsPath : void 0), file2 = position.file ?? firstDocument, repositoryDocs = snapshot.repository_documents, referencePaths = repositoryDocs?.paths ?? [], repositoryPath = position.file !== void 0 && referencePaths.includes(position.file) ? position.file : void 0, repositoryCommit = repositoryPath === void 0 ? void 0 : repositoryDocs?.commit, repositoryKey = repositoryCommit === void 0 ? void 0 : "".concat(repositoryCommit, ":").concat(repositoryPath), referenceRead = repositoryRead?.key === repositoryKey ? repositoryRead : void 0, referenceFailure = referenceRead !== void 0 && "status" in referenceRead ? referenceRead : void 0;
-(0, import_react61.useEffect)(() => {
+let article = (0, import_react62.useRef)(null), openingSection = (0, import_react62.useRef)(!1), docs = snapshot.design_docs, hasGeneratedFlows = snapshot.flows.length > 0 && !Object.hasOwn(docs.markdown_files, generatedFlowsPath), firstDocument = docs.has_modular_index ? "docs/design/index.md" : docs.files[0] ?? (hasGeneratedFlows ? generatedFlowsPath : void 0), file2 = position.file ?? firstDocument, repositoryDocs = snapshot.repository_documents, referencePaths = repositoryDocs?.paths ?? [], repositoryPath = position.file !== void 0 && referencePaths.includes(position.file) ? position.file : void 0, repositoryCommit = repositoryPath === void 0 ? void 0 : repositoryDocs?.commit, repositoryKey = repositoryCommit === void 0 ? void 0 : "".concat(repositoryCommit, ":").concat(repositoryPath), referenceRead = repositoryRead?.key === repositoryKey ? repositoryRead : void 0, referenceFailure = referenceRead !== void 0 && "status" in referenceRead ? referenceRead : void 0;
+(0, import_react62.useEffect)(() => {
 if (repositoryKey === void 0 || repositoryCommit === void 0 || repositoryPath === void 0) return;
 let controller = new AbortController();
 return request("get_repository_document", { commit: repositoryCommit, path: repositoryPath }, controller.signal).then((result) => {
@@ -129947,7 +130021,7 @@ flowAddress,
 onSystemContextDiagram: () => {
 renderedSystemContext = !0;
 }
-}), referenceFile = active?.file, references = (0, import_react61.useMemo)(() => referenceFile === void 0 ? [] : documentReferences(snapshot, referenceFile), [snapshot, referenceFile]), paragraphEditor = (key) => active === void 0 || editor === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)(import_react61.default.Fragment, { children: [
+}), referenceFile = active?.file, references = (0, import_react62.useMemo)(() => referenceFile === void 0 ? [] : documentReferences(snapshot, referenceFile), [snapshot, referenceFile]), paragraphEditor = (key) => active === void 0 || editor === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)(import_react62.default.Fragment, { children: [
 pending ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("small", { className: "document-pending", role: "status", children: "Pending update" }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
 DesignParagraph,
@@ -129977,7 +130051,7 @@ active.finish(), setActiveParagraph(void 0);
 let id = nextHeadingID(label), parentLabel;
 level <= 1 ? (currentH2 = void 0, currentH3 = void 0) : level === 2 ? (currentH2 = label, currentH3 = void 0) : level === 3 ? (parentLabel = currentH2, currentH3 = label) : parentLabel = currentH3 ?? currentH2, headings.push({ id, label, level, parentLabel, partStart, offset: offset4 });
 let targeted = position.section === id || void 0;
-return level === 1 ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("h2", { className: "doc-h1", id: sectionID(id), tabIndex: -1, "data-jump-highlight": targeted, children: content }, key) : import_react61.default.createElement("h".concat(Math.min(level, 6)), {
+return level === 1 ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("h2", { className: "doc-h1", id: sectionID(id), tabIndex: -1, "data-jump-highlight": targeted, children: content }, key) : import_react62.default.createElement("h".concat(Math.min(level, 6)), {
 id: sectionID(id),
 key,
 tabIndex: -1,
@@ -130043,7 +130117,7 @@ children: "Ask Architect"
 return !authored && !generatedFlows ? /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("div", { className: "doc-derived", children: [
 /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("span", { className: "doc-source", children: "Generated" }),
 body
-] }, part.start) : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(import_react61.default.Fragment, { children: body }, part.start);
+] }, part.start) : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(import_react62.default.Fragment, { children: body }, part.start);
 }), serviceEntries = snapshot.service_contracts.flatMap((service) => {
 let serviceFile = docs.service_docs[service.service_key];
 return serviceFile !== void 0 && Object.hasOwn(docs.markdown_files, serviceFile) ? [{ key: service.service_key, title: service.title, file: serviceFile }] : [];
@@ -130070,7 +130144,7 @@ label: item.name,
 group: ["Repository docs", folder === "." ? "Project folder" : folder]
 }))).flat()
 ], hasSelectedDocOption = file2 !== void 0 && mobileDocOptions.some((opt) => opt.value === file2), sourceHeading = headings.find(({ id }) => id === position.section), systemDiagram = position.format === void 0 && file2 === "docs/design/index.md" && !renderedSystemContext && snapshot.system_context_views.length > 0 ? image("System context", "diagrams/system-context.svg", "system-context") : null;
-(0, import_react61.useEffect)(() => {
+(0, import_react62.useEffect)(() => {
 if (position.section === void 0) return;
 let heading = document.getElementById(sectionID(position.section));
 if (heading !== null)
@@ -130091,11 +130165,11 @@ content.slice(0, offset4),
 content.slice(end)
 ] });
 }
-return (0, import_react61.useEffect)(() => {
+return (0, import_react62.useEffect)(() => {
 setActiveParagraph(void 0);
-}, [file2, position.format]), (0, import_react61.useEffect)(() => {
+}, [file2, position.format]), (0, import_react62.useEffect)(() => {
 setEditingAgreement(!1);
-}, [snapshot.request_revision]), (0, import_react61.useEffect)(() => {
+}, [snapshot.request_revision]), (0, import_react62.useEffect)(() => {
 if (onAsk === void 0 || position.format !== void 0) return;
 let rememberSelection = () => {
 let selected = document.getSelection();
@@ -130264,7 +130338,7 @@ let checked = part.kind === "authored" ? void 0 : checkedGenerated[sourceGenerat
 return part.kind === "generated" ? /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("div", { className: "doc-source-lock", "data-document-offset": part.start, children: [
 /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("span", { className: "doc-source", children: "Generated \xB7 Read-only" }),
 /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("pre", { tabIndex: 0, children: /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("code", { children: sourceText(content, part.start) }) })
-] }, index2) : /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)(import_react61.default.Fragment, { children: [
+] }, index2) : /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)(import_react62.default.Fragment, { children: [
 pending && changedAt !== void 0 && changedAt >= part.start && changedAt <= part.end ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("small", { className: "document-pending", role: "status", children: "Pending update" }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
 Textarea,
@@ -130423,7 +130497,7 @@ let title = (file2.split("/").at(-1) ?? file2).replace(/\.md$/, "").replaceAll("
 return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
-var import_react62 = __toESM(require_react());
+var import_react63 = __toESM(require_react());
 var import_jsx_runtime92 = __toESM(require_jsx_runtime());
 function FlowsView({
 snapshot,
@@ -130435,18 +130509,18 @@ overviewViewKey,
 address,
 onNavigate
 }) {
-let [search, setSearch] = (0, import_react62.useState)(""), term = search.trim().toLowerCase(), qualifiers = (0, import_react62.useMemo)(() => flowTitleQualifiers(snapshot.flows, (flow) => flow.key), [snapshot.flows]), flowName = (flow) => {
+let [search, setSearch] = (0, import_react63.useState)(""), term = search.trim().toLowerCase(), qualifiers = (0, import_react63.useMemo)(() => flowTitleQualifiers(snapshot.flows, (flow) => flow.key), [snapshot.flows]), flowName = (flow) => {
 let qualifier = qualifiers.get(flow);
 return qualifier === void 0 ? flow.title : "".concat(flow.title, " \xB7 ").concat(qualifier);
-}, areaByKey = (0, import_react62.useMemo)(
+}, areaByKey = (0, import_react63.useMemo)(
 () => new Map(snapshot.areas.map((area) => [area.key, area])),
 [snapshot.areas]
-), serviceByContainer = (0, import_react62.useMemo)(() => {
+), serviceByContainer = (0, import_react63.useMemo)(() => {
 let map2 = /* @__PURE__ */ new Map();
 for (let svc of snapshot.service_contracts)
 svc.container_key !== void 0 && map2.set(svc.container_key, svc);
 return map2;
-}, [snapshot.service_contracts]), openQuestionsByFlow = (0, import_react62.useMemo)(() => {
+}, [snapshot.service_contracts]), openQuestionsByFlow = (0, import_react63.useMemo)(() => {
 let byFlow = /* @__PURE__ */ new Map();
 for (let decision of snapshot.decisions) {
 if (decision.flow_key === void 0 || !openDecisionKeys?.has(decision.key)) continue;
@@ -130454,12 +130528,12 @@ let questions = byFlow.get(decision.flow_key);
 questions === void 0 ? byFlow.set(decision.flow_key, [decision]) : questions.push(decision);
 }
 return byFlow;
-}, [snapshot.decisions, openDecisionKeys]), hasMultipleStories = (0, import_react62.useMemo)(() => {
+}, [snapshot.decisions, openDecisionKeys]), hasMultipleStories = (0, import_react63.useMemo)(() => {
 let seen = /* @__PURE__ */ new Set(), list2 = [];
 for (let flow of snapshot.flows)
 seen.has(flow.story) || (seen.add(flow.story), list2.push(flow.story));
 return list2;
-}, [snapshot.flows]).length > 1, multiViews = (0, import_react62.useMemo)(
+}, [snapshot.flows]).length > 1, multiViews = (0, import_react63.useMemo)(
 () => multiParticipantSequenceViews(snapshot.model_json),
 [snapshot.model_json]
 ), flowServices = (flow) => {
@@ -130472,16 +130546,16 @@ let svc = serviceByContainer.get(containerKey);
 svc === void 0 || seen.has(svc.service_key) || (seen.add(svc.service_key), list2.push({ key: svc.service_key, title: svc.title }));
 }
 return list2;
-}, matchingFlows = (0, import_react62.useMemo)(() => term === "" ? snapshot.flows : snapshot.flows.filter((flow) => {
+}, matchingFlows = (0, import_react63.useMemo)(() => term === "" ? snapshot.flows : snapshot.flows.filter((flow) => {
 if (flow.title.toLowerCase().includes(term) || flow.story.toLowerCase().includes(term) || qualifiers.get(flow)?.toLowerCase().includes(term) || flow.description?.toLowerCase().includes(term) || flow.steps.some((step) => step.summary.toLowerCase().includes(term)) || flow.branches.some((branch) => formatBranchLabel(branch.label).toLowerCase().includes(term)) || flow.examples.some((ex) => ex.title.toLowerCase().includes(term))) return !0;
 let openQuestions = openQuestionsByFlow.get(flow.key) ?? [];
 return openQuestions.length > 0 && ("question".includes(term) || openQuestions.some((q3) => q3.prompt.toLowerCase().includes(term))) ? !0 : flowServices(flow).some(
 (svc) => svc.title.toLowerCase().includes(term) || svc.key.toLowerCase().includes(term)
 );
-}), [snapshot.flows, term, qualifiers, areaByKey, serviceByContainer, openQuestionsByFlow]), nothingMatched = term !== "" && matchingFlows.length === 0, activeFlow = selectedFlowKey === void 0 ? snapshot.flows[0] : snapshot.flows.find((flow) => flow.key === selectedFlowKey), activeServices = activeFlow === void 0 ? [] : flowServices(activeFlow), stepsByKey = (0, import_react62.useMemo)(
+}), [snapshot.flows, term, qualifiers, areaByKey, serviceByContainer, openQuestionsByFlow]), nothingMatched = term !== "" && matchingFlows.length === 0, activeFlow = selectedFlowKey === void 0 ? snapshot.flows[0] : snapshot.flows.find((flow) => flow.key === selectedFlowKey), activeServices = activeFlow === void 0 ? [] : flowServices(activeFlow), stepsByKey = (0, import_react63.useMemo)(
 () => new Map((activeFlow?.steps ?? []).map((step) => [step.key, step])),
 [activeFlow]
-), matchingGroups = (0, import_react62.useMemo)(() => {
+), matchingGroups = (0, import_react63.useMemo)(() => {
 if (!hasMultipleStories) return [{ story: "", flows: matchingFlows }];
 let byStory = /* @__PURE__ */ new Map(), order = [];
 for (let flow of matchingFlows) {
@@ -130733,33 +130807,33 @@ example.expect
 ) }) : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("div", { className: "fl-body", children: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { className: "fl-none", children: designChecked(snapshot) ? "Flows describe how a request moves through your services. The Architect adds them when a change needs one." : "Flows appear once Highbay has checked this design." }) });
 }
 
-var import_react63 = __toESM(require_react());
+var import_react64 = __toESM(require_react());
 var import_jsx_runtime93 = __toESM(require_jsx_runtime()), pageSize = 40;
 function SourceView({ snapshot, position, address, onNavigate, request, onRefresh }) {
-let [read, setRead] = (0, import_react63.useState)(), [attempt, setAttempt] = (0, import_react63.useState)(0), [search, setSearch] = (0, import_react63.useState)(), [outlineOpen, setOutlineOpen] = (0, import_react63.useState)(!1), [jumpTick, setJumpTick] = (0, import_react63.useState)(0), code = (0, import_react63.useRef)(null), refresh = (0, import_react63.useRef)(onRefresh);
+let [read, setRead] = (0, import_react64.useState)(), [attempt, setAttempt] = (0, import_react64.useState)(0), [search, setSearch] = (0, import_react64.useState)(), [outlineOpen, setOutlineOpen] = (0, import_react64.useState)(!1), [jumpTick, setJumpTick] = (0, import_react64.useState)(0), code = (0, import_react64.useRef)(null), refresh = (0, import_react64.useRef)(onRefresh);
 refresh.current = onRefresh;
-let searchField = (0, import_react63.useRef)(null), searchButton = (0, import_react63.useRef)(null), searchOpener = (0, import_react63.useRef)(null), lastJump = (0, import_react63.useRef)(void 0), files = snapshot.design_docs.source_files, fileNames = (0, import_react63.useMemo)(() => Object.keys(files).filter((file3) => file3.endsWith(".go")).sort(), [files]), head = snapshot.subject_kind === "repository_head" ? snapshot.head_commit : void 0, change = snapshot.subject_kind === "repository_head" ? void 0 : snapshot.change_id, revision = snapshot.request_revision, target = (0, import_react63.useMemo)(() => {
+let searchField = (0, import_react64.useRef)(null), searchButton = (0, import_react64.useRef)(null), searchOpener = (0, import_react64.useRef)(null), lastJump = (0, import_react64.useRef)(void 0), files = snapshot.design_docs.source_files, fileNames = (0, import_react64.useMemo)(() => Object.keys(files).filter((file3) => file3.endsWith(".go")).sort(), [files]), head = snapshot.subject_kind === "repository_head" ? snapshot.head_commit : void 0, change = snapshot.subject_kind === "repository_head" ? void 0 : snapshot.change_id, revision = snapshot.request_revision, target = (0, import_react64.useMemo)(() => {
 if (head !== void 0) return { type: "head_commit", value: head };
 if (change !== void 0 && revision !== void 0)
 return { type: "revision", value: { change_id: change, request_revision: revision } };
-}, [head, change, revision]), hasSource = tabHasContent(snapshot, "source"), key = JSON.stringify(target), activeRead = read?.key === key ? read : void 0, index2 = activeRead !== void 0 && "index" in activeRead ? activeRead.index : void 0, failure2 = activeRead !== void 0 && "status" in activeRead ? activeRead.status : void 0, declaration = position.declaration, resolved = declaration === void 0 || index2 === void 0 ? void 0 : findDeclaration(index2, declaration), waitingForDefaultFile = declaration === void 0 && position.file === void 0 && activeRead === void 0 && target !== void 0, fallbackFile = waitingForDefaultFile ? void 0 : defaultSourceFile(index2, fileNames), file2 = resolved?.file ?? position.file ?? fallbackFile, text = file2 !== void 0 && fileNames.includes(file2) ? files[file2] : void 0, line = resolved?.line ?? position.line, column = resolved?.column ?? position.column, tokens = (0, import_react63.useMemo)(() => text === void 0 ? [] : tokenizeSource(text), [text]), outline = (0, import_react63.useMemo)(() => sourceOutline(index2, file2), [index2, file2]), references = (0, import_react63.useMemo)(() => {
+}, [head, change, revision]), hasSource = tabHasContent(snapshot, "source"), key = JSON.stringify(target), activeRead = read?.key === key ? read : void 0, index2 = activeRead !== void 0 && "index" in activeRead ? activeRead.index : void 0, failure2 = activeRead !== void 0 && "status" in activeRead ? activeRead.status : void 0, declaration = position.declaration, resolved = declaration === void 0 || index2 === void 0 ? void 0 : findDeclaration(index2, declaration), waitingForDefaultFile = declaration === void 0 && position.file === void 0 && activeRead === void 0 && target !== void 0, fallbackFile = waitingForDefaultFile ? void 0 : defaultSourceFile(index2, fileNames), file2 = resolved?.file ?? position.file ?? fallbackFile, text = file2 !== void 0 && fileNames.includes(file2) ? files[file2] : void 0, line = resolved?.line ?? position.line, column = resolved?.column ?? position.column, tokens = (0, import_react64.useMemo)(() => text === void 0 ? [] : tokenizeSource(text), [text]), outline = (0, import_react64.useMemo)(() => sourceOutline(index2, file2), [index2, file2]), references = (0, import_react64.useMemo)(() => {
 let locations = /* @__PURE__ */ new Map();
 for (let link of index2?.references ?? [])
 link.use.file === file2 && locations.set("".concat(link.use.line, ":").concat(link.use.column), link.definition);
 return locations;
 }, [index2, file2]);
-(0, import_react63.useEffect)(() => {
+(0, import_react64.useEffect)(() => {
 if (!hasSource || target === void 0) return;
 let controller = new AbortController();
 return request("get_studio_source_index", { target }, controller.signal).then((result) => {
 controller.signal.aborted || (result.ok && sameSourceTarget(result.result.target, target) ? setRead({ key, index: result.result }) : (setRead({ key, status: result.ok ? 409 : result.status }), (result.ok || result.status === 409) && refresh.current()));
 }), () => controller.abort();
 }, [attempt, hasSource, key, request, target]);
-let openSearch = (0, import_react63.useCallback)((query = "") => {
+let openSearch = (0, import_react64.useCallback)((query = "") => {
 let active = document.activeElement;
 searchOpener.current = active instanceof HTMLElement && active.closest(".goa-source") !== null ? active : searchButton.current, setSearch({ query, page: 0 });
 }, []);
-(0, import_react63.useEffect)(() => {
+(0, import_react64.useEffect)(() => {
 if (!hasSource) return;
 let searchShortcut = (event) => {
 event.defaultPrevented || !event.metaKey && !event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() === "k" && (event.target instanceof HTMLElement && event.target.closest(".xterm, input, textarea, [contenteditable]") !== null || document.querySelector("dialog[open]") === null && (event.preventDefault(), openSearch()));
@@ -130767,9 +130841,9 @@ event.defaultPrevented || !event.metaKey && !event.ctrlKey || event.altKey || ev
 return window.addEventListener("keydown", searchShortcut), () => window.removeEventListener("keydown", searchShortcut);
 }, [hasSource, openSearch]);
 let searching = search !== void 0;
-(0, import_react63.useEffect)(() => {
+(0, import_react64.useEffect)(() => {
 searching && searchField.current?.focus();
-}, [searching]), (0, import_react63.useEffect)(() => {
+}, [searching]), (0, import_react64.useEffect)(() => {
 if (line === void 0 || file2 === void 0) {
 lastJump.current = void 0, code.current !== null && (code.current.scrollTop = 0);
 return;
@@ -130790,7 +130864,7 @@ let jump = ({ file: file3, line: line2, column: column2 }) => address({ kind: "s
 function openLocation(next) {
 lastJump.current = void 0, setJumpTick((value) => value + 1), setSearch(void 0), setOutlineOpen(!1), onNavigate(next);
 }
-let term = search?.query.trim().toLowerCase() ?? "", matches = (0, import_react63.useMemo)(() => term === "" ? [] : findSource(files, fileNames, term), [files, fileNames, term]), page = search?.page ?? 0, shown = matches.slice(page * pageSize, (page + 1) * pageSize), resultCount = matches.length === 0 ? "No matching file or line." : matches.length === 1 ? "1 match" : matches.length <= pageSize ? "".concat(matches.length, " matches") : "".concat(page * pageSize + 1, "\u2013").concat(page * pageSize + shown.length, " of ").concat(matches.length, " matches"), searchTitle = "Find in Goa source";
+let term = search?.query.trim().toLowerCase() ?? "", matches = (0, import_react64.useMemo)(() => term === "" ? [] : findSource(files, fileNames, term), [files, fileNames, term]), page = search?.page ?? 0, shown = matches.slice(page * pageSize, (page + 1) * pageSize), resultCount = matches.length === 0 ? "No matching file or line." : matches.length === 1 ? "1 match" : matches.length <= pageSize ? "".concat(matches.length, " matches") : "".concat(page * pageSize + 1, "\u2013").concat(page * pageSize + shown.length, " of ").concat(matches.length, " matches"), searchTitle = "Find in Goa source";
 if (!hasSource)
 return /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("section", { className: "goa-source-empty", "aria-label": "Goa source", children: [
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("p", { children: "This design has no saved Goa source." }),
@@ -131049,7 +131123,7 @@ onResolveLanding,
 reviewOpen
 }) {
 let saved = historical ? !0 : subject?.saved, resolved = position ?? firstContentDesignPosition(snapshot), address = (design) => subject === void 0 ? { kind: "project-design", design } : { kind: "change", id: subject.changeID, proposal: { revision: subject.revision, saved, design } };
-(0, import_react64.useEffect)(() => {
+(0, import_react65.useEffect)(() => {
 position === void 0 && subject === void 0 && onResolveLanding?.(address(firstContentDesignPosition(snapshot)));
 }, [position === void 0, subject === void 0]);
 let back = subject === void 0 ? { kind: "project" } : historical && subject.latestRevision !== void 0 ? {
@@ -131194,8 +131268,8 @@ reviewOpen
 ] });
 }
 function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, exportAgreed, embedded = !1, reviewOpen = !1 }) {
-let [editing, setEditing] = (0, import_react64.useState)(!1), [focusSelectionToken, setFocusSelectionToken] = (0, import_react64.useState)(0), findServiceRef = (0, import_react64.useRef)(null), suppressFindCloseFocusRef = (0, import_react64.useRef)(!1), returnFocusToFindRef = (0, import_react64.useRef)(!1);
-(0, import_react64.useEffect)(() => {
+let [editing, setEditing] = (0, import_react65.useState)(!1), [focusSelectionToken, setFocusSelectionToken] = (0, import_react65.useState)(0), findServiceRef = (0, import_react65.useRef)(null), suppressFindCloseFocusRef = (0, import_react65.useRef)(!1), returnFocusToFindRef = (0, import_react65.useRef)(!1);
+(0, import_react65.useEffect)(() => {
 setEditing(!1);
 }, [position.viewKey]);
 let listedViews = architectureViews(snapshot, embedded), architectureEmpty = position.viewKey === void 0 && (embedded ? listedViews.length === 0 : !tabHasContent(snapshot, "architecture")), branchView = !embedded && position.viewKey !== void 0 ? snapshot.flows.flatMap(
@@ -131735,9 +131809,9 @@ changeID
 );
 }
 
-var import_react67 = __toESM(require_react());
+var import_react68 = __toESM(require_react());
 
-var import_react65 = __toESM(require_react());
+var import_react66 = __toESM(require_react());
 
 function verificationHeading(run) {
 if (run.state.type === "running") return "Verification is running";
@@ -131976,7 +132050,7 @@ running.environment === void 0 ? "" : " (".concat(formatVerificationEnvironment(
 running.environment === void 0 ? "" : " (".concat(formatVerificationEnvironment(running.environment), ")"),
 "."
 ] }),
-services.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("code", { children: running.url }) }) : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("dl", { className: "trial-services", children: services.map((item) => /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)(import_react65.default.Fragment, { children: [
+services.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("code", { children: running.url }) }) : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("dl", { className: "trial-services", children: services.map((item) => /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)(import_react66.default.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("dt", { children: item.service_key }),
 /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("dd", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("code", { children: item.url }),
@@ -132170,7 +132244,7 @@ onChange: (event) => setDraft({ ...choice, model: event.target.value })
 ] });
 }
 
-var import_react66 = __toESM(require_react());
+var import_react67 = __toESM(require_react());
 var import_jsx_runtime98 = __toESM(require_jsx_runtime());
 function CheckAgainButton({ onCheckAgain, pending, currentRunID, resultRunID }) {
 return /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(Button, { variant: "secondary", disabled: pending, onClick: onCheckAgain, children: pending ? "Starting check\u2026" : currentRunID !== void 0 && resultRunID !== void 0 && currentRunID !== resultRunID ? "Check current build" : "Check again" });
@@ -132333,8 +132407,8 @@ foldedLines.map((line) => /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { c
 }) }));
 }
 function CopyTechnicalDetails({ result }) {
-let { binary_digests: digests } = result.review, completed = result.state.type === "completed" ? result.state.value : void 0, [copyState, setCopyState] = (0, import_react66.useState)("idle");
-(0, import_react66.useEffect)(() => {
+let { binary_digests: digests } = result.review, completed = result.state.type === "completed" ? result.state.value : void 0, [copyState, setCopyState] = (0, import_react67.useState)("idle");
+(0, import_react67.useEffect)(() => {
 if (copyState === "idle") return;
 let timer = setTimeout(() => setCopyState("idle"), 2e3);
 return () => clearTimeout(timer);
@@ -132391,7 +132465,7 @@ offline,
 pending,
 error: error62
 }) {
-let [confirmPrevious, setConfirmPrevious] = (0, import_react67.useState)(), activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, { approval, story_context: story } = result.review, passed = result.state.type === "completed" && result.state.value.report.passed, environment = result.state.type === "completed" ? result.state.value.environment : void 0, environmentNote = environment === "scripted-model" ? "These tests used scripted model replies. A live trial can show how the configured model responds." : environment === "sim" || environment === "simulation" || environment === "test" ? "These tests used simulated dependencies. Real dependencies can respond differently." : void 0, approvalSaved = approval.state === "recorded" || approval.state === "unverified", checksOnly = passed && story.state === "recorded" && story.checked_services.length > 0 && story.changed_flow_keys.length === 0, running = result.state.type === "running" && merged === void 0 ? result.state.value : void 0, heading = merged !== void 0 ? "Merged into ".concat(merged.branch) : running !== void 0 ? "Checking your build" : approvalSaved ? onMerge === void 0 ? "Approval on record" : "Approved. Merge pending." : checksOnly ? "Existing checks and tests passed" : verificationHeading(result), showTryTab = liveTrial !== void 0 || activeTab === "try", tabs = [
+let [confirmPrevious, setConfirmPrevious] = (0, import_react68.useState)(), activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, { approval, story_context: story } = result.review, passed = result.state.type === "completed" && result.state.value.report.passed, environment = result.state.type === "completed" ? result.state.value.environment : void 0, environmentNote = environment === "scripted-model" ? "These tests used scripted model replies. A live trial can show how the configured model responds." : environment === "sim" || environment === "simulation" || environment === "test" ? "These tests used simulated dependencies. Real dependencies can respond differently." : void 0, approvalSaved = approval.state === "recorded" || approval.state === "unverified", checksOnly = passed && story.state === "recorded" && story.checked_services.length > 0 && story.changed_flow_keys.length === 0, running = result.state.type === "running" && merged === void 0 ? result.state.value : void 0, heading = merged !== void 0 ? "Merged into ".concat(merged.branch) : running !== void 0 ? "Checking your build" : approvalSaved ? onMerge === void 0 ? "Approval on record" : "Approved. Merge pending." : checksOnly ? "Existing checks and tests passed" : verificationHeading(result), showTryTab = liveTrial !== void 0 || activeTab === "try", tabs = [
 { id: "overview", label: "Overview", target: verdictBase }
 ];
 showTryTab && tabs.push({ id: "try", label: "Try it live", target: tryAddress }), tabs.push({ id: "evidence", label: "Evidence & runs", target: evidenceAddress });
@@ -132741,7 +132815,7 @@ children: confirmPrevious === void 0 ? null : /* @__PURE__ */ (0, import_jsx_run
 ] });
 }
 
-var import_react68 = __toESM(require_react());
+var import_react69 = __toESM(require_react());
 var import_jsx_runtime100 = __toESM(require_jsx_runtime());
 function WalkView({ changeID, revision, saved, earlier, position, flows, snapshot, agreement, agreementDescribesFlow, note, disabled, exportAgreed, onNavigate, onCorrect }) {
 let proposal = {
@@ -132994,8 +133068,8 @@ dimUnhighlighted: !0
 );
 }
 function WalkCorrection({ subject, words, saving, disabled, error: error62, onWords, onCancel, onSend }) {
-let formRef = (0, import_react68.useRef)(null), textareaRef = (0, import_react68.useRef)(null), canSend = !disabled && !saving && words.trim() !== "";
-return (0, import_react68.useEffect)(() => {
+let formRef = (0, import_react69.useRef)(null), textareaRef = (0, import_react69.useRef)(null), canSend = !disabled && !saving && words.trim() !== "";
+return (0, import_react69.useEffect)(() => {
 textareaRef.current?.focus(), (formRef.current ?? textareaRef.current)?.scrollIntoView({ block: "nearest" });
 }, []), /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(
 "form",

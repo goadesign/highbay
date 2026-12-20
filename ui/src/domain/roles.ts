@@ -522,7 +522,7 @@ export function describeRoleChip(
       role,
       title,
       statusLabel: describeRoleError(roleState.availability),
-      detail: roleState.activity ?? null,
+      detail: null,
       tone: "error",
       isActive: false,
       needsAttention: attention === "error",

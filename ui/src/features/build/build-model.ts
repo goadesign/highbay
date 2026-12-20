@@ -11,6 +11,12 @@ import type {
   WorkspaceAgentActivity, WorkspaceOpenBuild,
 } from "../../types";
 
+// WorkerWait is the server-reported blocker of a worker waiting for the person.
+export type WorkerWait = {
+  worker: BuildWorker;
+  blocker: Extract<BuildWorkerBlocker["blocker"], { kind: "needs_attention" }>;
+};
+
 const sliceStatus: Record<BuilderSliceProgress["state"], string> = {
   queued: "Waiting",
   active: "Building",
@@ -44,7 +50,10 @@ export interface BuildStageWorkers {
   currentDetails: Extract<ChangeBuild["build"], { state: "started" }> | null;
   usesTester: boolean;
   testerStatus?: BuildTesterStatus;
+  // testerRole is the Tester a blocker names, else the build's Tester.
   testerRole?: TeamRoleState;
+  // testerBlocker is the server-reported Tester blocker while tests are not ready.
+  testerBlocker?: BuildWorkerBlocker;
 }
 
 // WorkspaceBuildBarStatus describes the top-bar build pill's text, tone, and
@@ -73,6 +82,8 @@ export interface BuildServiceSummary {
   checked: boolean;
   active: boolean;
   attention: boolean;
+  // blocker is the worker blocker that applies to this slice (sliceBlocker).
+  blocker?: BuildWorkerBlocker;
 }
 
 // BuildStageListItem identifies one fixed-height row in the List-Detail Build navigation rail.
@@ -125,33 +136,55 @@ export function workerBlockerSummary(blocker: BuildWorkerBlocker["blocker"]): st
   }
 }
 
-// describeWorkerBlocker explains why a worker is stopped or unavailable.
+// describeWorkerBlocker explains why a worker is stopped or unavailable. A
+// worker waiting for the person says why with describeWorkerWait instead.
 export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: ReadonlyMap<string, string>): string | undefined {
-  const name = buildWorkerName(item.worker, serviceTitles);
   switch (item.blocker.kind) {
     case "ended_managed":
-      return `${name} stopped before finishing.`;
+      return `${buildWorkerName(item.worker, serviceTitles)} stopped before finishing.`;
     case "unavailable":
-      return `${name} is unavailable.`;
+      return `${buildWorkerName(item.worker, serviceTitles)} is unavailable.`;
     case "needs_attention":
-      if (item.blocker.reason === "first_turn_without_tools") return firstTurnWithoutTools(name);
-      return item.blocker.reason === "unknown" ? undefined : describeRoleAttention(item.blocker.reason) + ".";
     case "working_copy_review":
       return undefined;
   }
 }
 
-// workerBlockerForService returns the server-reported blocker for one service slice, if any.
-export function workerBlockerForService(
-  blockers: readonly BuildWorkerBlocker[],
-  serviceKey: string,
-  workerHandle?: string,
-): BuildWorkerBlocker | undefined {
-  return blockers.find(({ worker }) =>
-    worker.role === "builder" && (
-      worker.service_key === serviceKey ||
-      (workerHandle !== undefined && workerHandle !== "" && worker.handle === workerHandle)
-    ));
+// workerWait returns the blocker of a worker that waits for the person.
+export function workerWait(item: BuildWorkerBlocker | undefined): WorkerWait | undefined {
+  return item?.blocker.kind === "needs_attention" ? { worker: item.worker, blocker: item.blocker } : undefined;
+}
+
+// describeWorkerWait explains why a worker waits for the person. A reported
+// reason reads as reported. Without one, the worker waits for input in its
+// terminal: beside its Open terminal action no more needs saying, and
+// elsewhere the sentence names the terminal, for example for a Tester whose
+// submitted tests the detail shows in place of its checklist.
+export function describeWorkerWait(
+  { worker, blocker }: WorkerWait,
+  besideTerminal: boolean,
+  serviceTitles?: ReadonlyMap<string, string>,
+): string {
+  if (blocker.reason === "first_turn_without_tools") return firstTurnWithoutTools(buildWorkerName(worker, serviceTitles));
+  if (blocker.reason === "unknown") return besideTerminal ? "Waiting for your input." : "Waiting for your input in its terminal.";
+  return describeRoleAttention(blocker.reason) + ".";
+}
+
+// isStartableBlocker reports a stopped or unavailable worker, which the Build
+// recovery banner names with its Start the agents action.
+export function isStartableBlocker({ blocker }: BuildWorkerBlocker): boolean {
+  return blocker.kind === "ended_managed" || blocker.kind === "unavailable";
+}
+
+// describeWorkersWaiting names the workers whose terminal or session holds
+// their part of the build on the person. It says nothing about the others.
+export function describeWorkersWaiting(
+  workers: readonly BuildWorker[],
+  serviceTitles?: ReadonlyMap<string, string>,
+): string | undefined {
+  if (workers.length === 0) return undefined;
+  const names = new Intl.ListFormat("en").format(workers.map((worker) => buildWorkerName(worker, serviceTitles)));
+  return `${names} ${workers.length === 1 ? "is" : "are"} waiting for you.`;
 }
 
 // workerBlockerForTester returns the server-reported blocker for the acceptance test writer, if any.
@@ -167,13 +200,11 @@ export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["b
   return (current.slices ?? []).map((slice) => {
     const onPreviousTarget = slice.adopted_target_id !== undefined && slice.adopted_target_id !== target.target.id;
     const update = slice.update_state ?? (onPreviousTarget ? "waiting" : undefined);
-    const blocker = workerBlockerForService(target.worker_blockers, slice.service_key, slice.worker_handle);
-    const hasBlocker = !target.paused && blocker !== undefined &&
-      (blocker.blocker.kind === "needs_attention" || slice.state !== "checked");
+    const blocker = sliceBlocker(target, slice);
     let detail = sliceStatus[slice.state];
     if (slice.conflict_paths.length > 0) {
       detail = "Resolve conflicts";
-    } else if (hasBlocker) {
+    } else if (blocker !== undefined) {
       detail = workerBlockerSummary(blocker.blocker);
     } else if (update !== undefined) {
       detail = updateStatus[update];
@@ -184,10 +215,11 @@ export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["b
         detail = "Repairing";
       }
     }
-    const checked = slice.state === "checked" && update === undefined && slice.conflict_paths.length === 0 && !hasBlocker;
+    const checked = slice.state === "checked" && update === undefined && slice.conflict_paths.length === 0 &&
+      blocker === undefined;
     const attention = !checked && (
       slice.conflict_paths.length > 0 ||
-      hasBlocker ||
+      blocker !== undefined ||
       (slice.state === "needs_changes" && target.paused)
     );
     const active = !checked && !attention && !target.paused &&
@@ -202,6 +234,7 @@ export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["b
       checked,
       active,
       attention,
+      blocker,
     };
   });
 }
@@ -407,15 +440,17 @@ export function buildStageWorkers(
   const baseTesterStatus = target.setup.progress.state === "ready"
     ? buildTesterStatus(currentDetails, usesTester)
     : undefined;
+  const serverTesterBlocker = workerBlockerForTester(target.worker_blockers);
+  const testerBlocker = baseTesterStatus?.ready === true ? undefined : serverTesterBlocker;
   const testerRole = baseTesterStatus !== undefined
-    ? roles.find((role) =>
+    ? roles.find((role) => role.role === "test_writer" && role.handle === testerBlocker?.worker.handle)
+        ?? roles.find((role) =>
         role.role === "test_writer" && (
           (role.progress?.change_id !== undefined && buildChangeIDs.has(role.progress.change_id)) ||
           (role.active_change_id !== undefined && buildChangeIDs.has(role.active_change_id))
         )) ?? roles.find((role) => role.role === "test_writer" && role.assignment !== "no_work")
         ?? roles.find((role) => role.role === "test_writer")
     : undefined;
-  const serverTesterBlocker = workerBlockerForTester(target.worker_blockers);
   const blockedTester = baseTesterStatus !== undefined && !baseTesterStatus.ready && !baseTesterStatus.attention &&
     !target.paused && serverTesterBlocker !== undefined
     ? workerBlockerSummary(serverTesterBlocker.blocker)
@@ -423,7 +458,7 @@ export function buildStageWorkers(
   const testerStatus = blockedTester === undefined || baseTesterStatus === undefined
     ? baseTesterStatus
     : { ...baseTesterStatus, label: blockedTester, active: false, attention: true };
-  return { currentDetails, usesTester, testerStatus, testerRole };
+  return { currentDetails, usesTester, testerStatus, testerRole, testerBlocker };
 }
 
 // buildStageWork attaches each reported checklist to its exact current build
@@ -437,6 +472,12 @@ export function buildStageWork(
   if (target === undefined) return undefined;
   const workers = buildStageWorkers(target, saved, roles);
   const subject = activity.find(({ subject }) => subject.type === "build" && subject.value === target.target.id);
+  // Highbay files each agent's live activity under one subject. Before a
+  // worker reads its assignment that subject is Project, not this build, so a
+  // worker the build reports waiting takes its actions from wherever its
+  // activity is. Only a report on this build is shown in Build.
+  const live = new Map(activity.flatMap(({ work }) => work.flatMap(({ actor }) =>
+    actor.type === "agent" ? [[actor.value.handle, actor.value] as const] : [])));
   const reports = new Map<string, Extract<WorkspaceActivityWork["actor"], { type: "agent" }>>();
   const displayed = new Set<WorkspaceActivityWork["actor"]>();
   for (const { actor } of subject?.work ?? []) {
@@ -445,24 +486,34 @@ export function buildStageWork(
       displayed.add(actor);
     }
   }
-  // Once the Tester submits, the saved test status describes Highbay's check.
-  // Leave the Tester's remaining activity in the panel.
-  const showTesterReport = workers.testerStatus?.state !== "reported" && workers.testerStatus?.ready !== true;
-  const tester = showTesterReport && workers.testerRole !== undefined ? reports.get(workers.testerRole.handle) : undefined;
-  if (tester !== undefined) displayed.add(tester);
+  // A Tester that still owes work keeps its actions in Build. Once it
+  // submits, the saved test status describes Highbay's check, so its report
+  // stays in the Activity panel instead.
+  const { testerRole, testerBlocker } = workers;
+  const tester = workers.testerStatus?.ready === true || testerRole === undefined
+    ? undefined : reports.get(testerRole.handle);
+  const testerReport = workers.testerStatus?.state === "reported" ? undefined : tester;
+  if (testerReport !== undefined) displayed.add(testerReport);
+  const testerActivity = tester?.value ??
+    (testerRole !== undefined && testerBlocker?.worker.handle === testerRole.handle ? live.get(testerRole.handle) : undefined);
   const rows = buildServices(target, saved);
   const services = rows.map((row) => {
-    const builder = builderRoleForSlice(roles, row, rows.length);
-    const assigned = builder !== undefined && (builder.service_key === undefined
+    // The Builder a blocker names is the one working on this service now.
+    const blocked = row.blocker === undefined ? undefined
+      : roles.find(({ handle }) => handle === row.blocker?.worker.handle);
+    const builder = blocked ?? builderRoleForSlice(roles, row, rows.length);
+    const assigned = blocked !== undefined || (builder !== undefined && (builder.service_key === undefined
       ? builder.handle === row.workerHandle || rows.length === 1
-      : builder.service_key === row.id);
-    const report = assigned && !row.checked ? reports.get(builder.handle) : undefined;
+      : builder.service_key === row.id));
+    const report = assigned && builder !== undefined && !row.checked ? reports.get(builder.handle) : undefined;
     if (report !== undefined) displayed.add(report);
-    return { ...row, builder, activity: report?.value };
+    const activity = report?.value ?? (blocked === undefined ? undefined : live.get(blocked.handle));
+    return { ...row, builder, activity, report: report?.value };
   });
   return {
     ...workers,
-    testerActivity: tester?.value,
+    testerActivity,
+    testerReport: testerReport?.value,
     services,
     displayed,
     working: workingAgentHandles(subject === undefined ? [] : [subject]),
@@ -601,4 +652,18 @@ export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgre
 // is displaying. A target can change between the workspace and details reads.
 function buildDetailsForTarget(targetID: string, details: ChangeBuild["build"] | null) {
   return details?.state === "started" && details.target_progress?.target.id === targetID ? details : null;
+}
+
+// sliceBlocker returns the server-reported worker blocker that applies to one
+// service slice. Every Builder blocker names the service its Builder works on
+// now, a working-copy review included, so a slice that Builder checked earlier
+// keeps its saved history and never takes the blocker or its action. A worker
+// waiting for the person applies even to a checked slice, because between
+// slices the server names the last one that Builder checked; any other blocker
+// applies only to a slice not yet checked.
+function sliceBlocker(target: BuildTargetProgress, slice: BuilderSliceProgress): BuildWorkerBlocker | undefined {
+  if (target.paused) return undefined;
+  const found = target.worker_blockers.find(({ worker }) =>
+    worker.role === "builder" && worker.service_key === slice.service_key);
+  return found !== undefined && (found.blocker.kind === "needs_attention" || slice.state !== "checked") ? found : undefined;
 }
