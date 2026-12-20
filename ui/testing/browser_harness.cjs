@@ -2874,23 +2874,43 @@ async function checkManagedLaunchRefusal(tab, input) {
   }
   await captureBriefScreens(tab, input.capture_directory, "channel-start-refused");
   await setViewport(tab, 1440, 900);
-  await evaluate(tab, 'document.getElementById("highbay-dock-close").click(), true');
-  if ((await until(tab, '!document.querySelector("#highbay-agents[data-state=open]")')).timed_out) {
-    throw new Error("Project channel stayed open after closing Agents");
+  const activityTab = 'document.querySelector("#highbay-agents [role=tab][aria-controls$=content-activity]")';
+  const activityRole = 'document.querySelector(\'#highbay-agents[data-tab="activity"] [data-activity-role][aria-label="Architect"]\')';
+  const activityStart = `(${activityRole})?.querySelector("[data-activity-recovery]")`;
+  const activityRefusal = `(${activityRole})?.querySelector('[role="alert"]')?.textContent.startsWith("Couldn't start Architect.")`;
+  await evaluate(tab, `(${activityTab}).focus(), true`);
+  if ((await until(tab, `(${activityStart})?.textContent.trim() === "Start"`)).timed_out) {
+    throw new Error("Activity did not have a Start control for the stopped Architect");
   }
-  const toggleQuickMessage = `document.dispatchEvent(new KeyboardEvent("keydown", { key: "j", ctrlKey: true, bubbles: true }))`;
-  await evaluate(tab, toggleQuickMessage);
+  const toggleQuickMessage = async () => {
+    const key = { key: "j", code: "KeyJ", windowsVirtualKeyCode: 74, modifiers: 2 };
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...key }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...key }, tab.sessionId);
+  };
+  await toggleQuickMessage();
   if ((await until(tab, refusedReceipt(quickReceipt))).timed_out) {
     throw new Error("Quick message did not show the same unread message and Start refusal");
   }
+  if (!await evaluate(tab, `(${activityStart})?.getClientRects().length > 0 && !(${activityRefusal})`)) {
+    throw new Error("Quick message and the visible Activity row both reported the delivery refusal");
+  }
   await captureBriefScreens(tab, input.capture_directory, "quick-message-start-refused");
+  await setViewport(tab, 1440, 900);
+  await toggleQuickMessage();
+  await evaluate(tab, `(${activityStart}).click(), true`);
+  if ((await until(tab, activityRefusal)).timed_out) throw new Error("Activity lost its own Start refusal");
+  await toggleQuickMessage();
+  if ((await until(tab, `(${receiptButton(quickReceipt)})?.textContent.trim() === "Start Architect" &&
+    !(${quickReceipt}).querySelector('[role="alert"]') && (${activityRefusal})`)).timed_out) {
+    throw new Error("Quick message repeated the refusal from Activity's Start control");
+  }
   await configureLaunch(false);
   await evaluate(tab, `(${receiptButton(quickReceipt)}).click(), true`);
   if ((await until(tab, `(${quickReceipt}) !== null && !(${receiptButton(quickReceipt)}) &&
     !(${quickReceipt}).querySelector('[role="alert"]')`)).timed_out) {
     throw new Error("A successful Start did not clear its failure and remove the retry control");
   }
-  await evaluate(tab, toggleQuickMessage);
+  await toggleQuickMessage();
 }
 
 // Open a named result at that test's cursor, or the full retained run.

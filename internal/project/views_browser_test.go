@@ -1038,11 +1038,22 @@ func checkFirstBriefInBrowser(t *testing.T) {
 		}
 		refuse := r.URL.Query().Get("refuse") == "true"
 		if refuse {
+			// Keep a real saved report so the stopped role still has a row
+			// in Activity while the person opens Quick message.
+			handle := server.guide(record, roles).Handle
+			server.state.mu.Lock()
+			session := server.state.sessions[handle]
+			server.state.mu.Unlock()
+			if err := server.RecordRoleProgress("guide", handle, session.Program, session.Terminal,
+				&genhighbay.TeamRoleProgress{Stage: "designing", Headline: "Checking parcel arrivals"}, nil); err != nil {
+				http.Error(w, err.Error(), http.StatusConflict)
+				return
+			}
 			// The person sent this to the running Architect before trying
 			// to restart it. It remains unread when the replacement fails.
 			_, err := chorus.PostMessage(r.Context(), &genchorus.PostMessagePayload{
 				Swarm: record.Team, Sender: userHandle(record), Kind: "human",
-				To: "#" + record.Team, Text: "@" + server.guide(record, roles).Handle + " Please check the parcel brief.",
+				To: "#" + record.Team, Text: "@" + handle + " Please check the parcel brief.",
 			})
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)

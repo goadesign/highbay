@@ -49,11 +49,10 @@ export function DeliveryStatusLine({
   const errorID = useId();
   const messageKey = teamMessageRefKey(teamMessageToRef(sent));
   const start = phase === "offline" && canStartRoleSession(agent) ? startRole : undefined;
-  const starting = start !== undefined && matchesStart(start.pending, agent.role, agent.service_key) &&
-    start.pending.deliveryMessageKey === messageKey;
+  const starting = start !== undefined && matchesStart(start.pending, agent.role, agent.service_key, messageKey);
   const failure = start?.failure;
-  const error = failure != null && matchesStart(failure.target, agent.role, agent.service_key) &&
-    failure.target.deliveryMessageKey === messageKey ? failure.message : undefined;
+  const error = failure != null && matchesStart(failure.target, agent.role, agent.service_key, messageKey)
+    ? failure.message : undefined;
   const animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking");
   const countPrefix = queuedCount > 1 ? `${queuedCount} messages sent` : "Sent";
 

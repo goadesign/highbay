@@ -45263,8 +45263,8 @@ children: list2
 
 var import_react11 = __toESM(require_react());
 
-function matchesStart(action, role, serviceKey) {
-return action?.kind === "start" && action.role === role && action.serviceKey === serviceKey;
+function matchesStart(action, role, serviceKey, deliveryMessageKey) {
+return action?.kind === "start" && action.role === role && action.serviceKey === serviceKey && action.deliveryMessageKey === deliveryMessageKey;
 }
 var CLIENT_NAMES = {
 claude: "Claude Code",
@@ -123567,7 +123567,7 @@ startRole,
 compact = !1,
 inChannel = !1
 }) {
-let { phase, agent, queuedCount, sent } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), errorID = (0, import_react46.useId)(), messageKey = teamMessageRefKey(teamMessageToRef(sent)), start = phase === "offline" && canStartRoleSession(agent) ? startRole : void 0, starting = start !== void 0 && matchesStart(start.pending, agent.role, agent.service_key) && start.pending.deliveryMessageKey === messageKey, failure2 = start?.failure, error62 = failure2 != null && matchesStart(failure2.target, agent.role, agent.service_key) && failure2.target.deliveryMessageKey === messageKey ? failure2.message : void 0, animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking"), countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", summary;
+let { phase, agent, queuedCount, sent } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), errorID = (0, import_react46.useId)(), messageKey = teamMessageRefKey(teamMessageToRef(sent)), start = phase === "offline" && canStartRoleSession(agent) ? startRole : void 0, starting = start !== void 0 && matchesStart(start.pending, agent.role, agent.service_key, messageKey), failure2 = start?.failure, error62 = failure2 != null && matchesStart(failure2.target, agent.role, agent.service_key, messageKey) ? failure2.message : void 0, animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking"), countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", summary;
 switch (phase) {
 case "waking":
 summary = "".concat(countPrefix, " \xB7 Starting the ").concat(name, "\u2026");

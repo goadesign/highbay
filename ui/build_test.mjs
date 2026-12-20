@@ -11286,11 +11286,14 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     },
   }));
   assert.match(renderReceipt(offlineTracker), /Starting Builder · Billing…/);
+  const modelsBilling = () => renderModels(stoppedBuilder).find((row) => row.includes("Builder · Billing stopped"));
+  assert.match(modelsBilling(), />Start Builder · Billing</, "a delivery start is pending only in its receipt");
   await deliveryStart;
   const failedReceipt = renderReceipt(offlineTracker);
   assert.match(failedReceipt, /Sent · Builder · Billing isn’t running/);
   assert.match(failedReceipt, />Start Builder · Billing</);
   assert.match(failedReceipt, /role="alert">Couldn&#x27;t start Builder · Billing\. Could not read launch options/);
+  assert.doesNotMatch(modelsBilling(), /Could not read launch options/, "Models never repeats the receipt's refusal");
   assert.doesNotMatch(renderReceipt({
     ...offlineTracker, sent: { ...msgToBuilder, id: "#shop:11", seq: 11 },
   }), /Could not read launch options/);

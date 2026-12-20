@@ -27,11 +27,14 @@ export interface AgentRestartFailure {
   message: string;
 }
 
-// matchesStart identifies the Start control for the same role and service.
+// matchesStart keeps launch feedback with the same role, service, and message
+// when the person used Start beside a sent message.
 export function matchesStart(
   action: ModelAction | null, role: TeamRoleState["role"], serviceKey: string | undefined,
-): action is Extract<ModelAction, { kind: "start" }> {
-  return action?.kind === "start" && action.role === role && action.serviceKey === serviceKey;
+  deliveryMessageKey?: string,
+): boolean {
+  return action?.kind === "start" && action.role === role && action.serviceKey === serviceKey &&
+    action.deliveryMessageKey === deliveryMessageKey;
 }
 
 // CLIENT_NAMES maps every supported coding-agent client key to its product name.
