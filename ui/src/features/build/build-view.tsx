@@ -16,7 +16,7 @@ import {
   BuildDetailPane, BuildStatusMark, type BuildServiceDetailRow, type BuildWorkerActions,
 } from "./build-detail";
 import {
-  buildVerifySummary, buildWorkerStep, defaultSelectedBuildRow,
+  buildVerifySummary, buildWorkerStep, buildWorkerSummary, defaultSelectedBuildRow,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
 import {
@@ -429,10 +429,10 @@ export function BuildView({
       key: `service:${service.id}`,
       kind: "service",
       title: service.title,
-      summary: isChecked ? "Checked" : service.detail,
+      summary: isChecked ? "Checked" : isActive ? buildWorkerSummary(service.detail, service.report) : service.detail,
       currentStep,
       status,
-      pulse: currentStep !== undefined && !offline,
+      pulse: isActive && !offline && (service.rechecking === true || currentStep !== undefined),
       settled: isChecked,
     });
   }
@@ -445,7 +445,7 @@ export function BuildView({
       key: "tests",
       kind: "tests",
       title: "Acceptance tests",
-      summary: testerStatus.ready ? "Tests accepted" : testerStatus.label,
+      summary: isActive ? buildWorkerSummary(testerStatus.label, testerReport) : testerStatus.label,
       currentStep,
       status,
       pulse: status === "active" && !offline && (currentStep !== undefined || testerStatus.state === "reported"),
@@ -453,6 +453,10 @@ export function BuildView({
     });
   }
   const servicesChecked = services.length > 0 && services.every((service) => service.checked);
+  const awaitingRepairChecks = phase === "repairing" && !paused && !offline && services.length > 0 &&
+    !servicesChecked && services.every(service => service.checked || (service.blocker === undefined &&
+      service.rechecking !== true && service.report?.state.type === "current" &&
+      service.report.state.value.status === "between_steps"));
   const allReady = servicesChecked && (testerStatus === undefined || testerStatus.ready);
   const startupReview = serviceStartup?.progress;
   const startupChanges = useMemo(() => startupReview?.state === "update_review"
@@ -557,6 +561,7 @@ export function BuildView({
         <div className="build-stage-title">
           <h1>{heading}</h1>
           {paused && heading !== "Build paused" ? <Badge variant="default">Paused</Badge> : null}
+          {awaitingRepairChecks ? <p className="build-stage-note">Waiting for the Builders’ repair checks.</p> : null}
         </div>
         <div className="build-stage-actions">
           {phase === "review_ready" && selectedRow?.kind !== "verify" && verdict !== undefined ? (

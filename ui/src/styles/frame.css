@@ -641,6 +641,10 @@ body {
   .workspace-main:not([data-layout="overview"]) { padding-block: var(--s7) 56px; }
 }
 
+@media (max-width: 480px) {
+  .workspace-main[data-view="build"] { padding-block-start: var(--s2); }
+}
+
 @media (min-width: 861px) and (max-width: 1040px) {
   .workspace-main[data-layout="split"] { grid-template-columns: minmax(0, 1fr) 280px; gap: 28px; }
 }

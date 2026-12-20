@@ -2906,6 +2906,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       padding-block: var(--s7) 56px;
     }
   }
+  @media (max-width: 480px) {
+    .workspace-main[data-view=build] {
+      padding-block-start: var(--s2);
+    }
+  }
   @media (min-width: 861px) and (max-width: 1040px) {
     .workspace-main[data-layout=split] {
       grid-template-columns: minmax(0, 1fr) 280px;
@@ -9071,6 +9076,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s3);
     min-inline-size: 0;
   }
+  .build-stage-note {
+    margin: 0;
+    color: var(--muted);
+    font: 500 13px/1.3 var(--font);
+  }
   .build-stage-actions {
     display: flex;
     flex-wrap: wrap;
@@ -9246,6 +9256,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .build-detail:has(.startup-recovery-steps) {
     align-self: start;
+    min-block-size: 0;
+  }
+  .build-detail[data-settled=true][data-build-row^="service:"] {
     min-block-size: 0;
   }
   .build-detail-head {
@@ -9487,7 +9500,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-rows: auto 44px;
-      gap: var(--s2);
+      column-gap: var(--s2);
+      row-gap: 0;
+      margin-block-end: var(--s2);
     }
     .build-stage-title {
       display: contents;
@@ -9500,6 +9515,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       grid-area: 2 / 1;
       justify-self: start;
     }
+    .build-stage-title > .build-stage-note {
+      grid-area: 2 / 1;
+      align-self: center;
+    }
     .build-stage-actions {
       grid-area: 2 / 2;
       justify-content: flex-end;
@@ -9509,6 +9528,19 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .build-stage-actions > :is(.ui-button, .workspace-link) {
       min-block-size: 44px;
       padding-inline: var(--s2);
+    }
+    .build-list > li > .ui-button {
+      min-block-size: 44px;
+      padding-block: var(--s1);
+    }
+    .build-list {
+      gap: var(--s1);
+    }
+    .build-detail {
+      gap: var(--s2);
+    }
+    .build-detail-head {
+      padding-block-end: var(--s2);
     }
   }
   @media (pointer: coarse) {
@@ -38069,6 +38101,10 @@ if (state?.type !== "current" || !agentActivityIsWorking(state)) return;
 let step = agentReportStep({ steps: state.value.steps });
 return step.title === void 0 ? { title: "Working" } : { title: step.title, count: step.count };
 }
+function buildWorkerSummary(phase, activity) {
+let state = activity?.state;
+return state?.type === "current" && state.value.status === "between_steps" ? "Between steps" : phase;
+}
 var preparingHeadings = {
 prepare_base: "Generating service contracts and code",
 carry_work: "Carrying checked services forward",
@@ -38136,6 +38172,7 @@ workerHandle: slice.worker_handle,
 conflicts: slice.conflict_paths,
 checked,
 active,
+rechecking: update === "rechecking",
 attention,
 blocker
 };
@@ -93239,7 +93276,7 @@ proposal: {
 revision: request.value.request_revision,
 decision: request.type === "question" ? request.value.decision_key : void 0
 }
-}, badgeVariant = request.type === "design_update" ? "warning" : request.type === "question" ? "accent" : "success", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Verification passed" : "Ready to agree.";
+}, badgeVariant = request.type === "design_update" ? "warning" : request.type === "question" ? "accent" : "success", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Verification passed. Review result" : "Ready to agree.";
 return /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("li", { className: "needs-you-tray-row", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(
 WorkspaceLink,
 {
@@ -121537,7 +121574,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 "span",
 {
 className: "build-status-mark",
-"data-status": status,
+"data-status": status === "active" && !animated ? "pending" : status,
 "data-check-settling": settling || void 0,
 "data-animated": status === "active" && animated || void 0,
 "aria-hidden": "true",
@@ -121551,6 +121588,14 @@ if (resolved !== void 0 && resolved !== "") return resolved;
 let words = flowKey.replace(/[_-]+/g, " ").trim();
 return words === "" ? flowKey : words[0].toUpperCase() + words.slice(1);
 }
+function failureTargetLabel(failure2, serviceTitles, flowLabels) {
+let flow = failure2.flow_key === void 0 ? void 0 : formatFailureFlowLabel(failure2.flow_key, flowLabels), key = failure2.service_key;
+if (key === void 0) return flow;
+let title = serviceTitles?.get(key) ?? key, service = [...serviceTitles ?? []].some(([id, name]) => id !== key && name === title) ? "".concat(title, " (").concat(key, ")") : title;
+if (flow === void 0) return service;
+let prefix = "".concat(title, " \xB7 ");
+return "".concat(service, " \xB7 ").concat(flow.startsWith(prefix) ? flow.slice(prefix.length) : flow);
+}
 function VerificationAttemptSummary({
 attempt,
 label,
@@ -121560,7 +121605,11 @@ showAge = !0,
 serviceTitles,
 flowLabels
 }) {
-let acceptedMs = Date.parse(attempt.accepted_at), age = showAge && Number.isFinite(acceptedMs) ? formatRelativeTime(acceptedMs, nowMs) : "";
+let acceptedMs = Date.parse(attempt.accepted_at), age = showAge && Number.isFinite(acceptedMs) ? formatRelativeTime(acceptedMs, nowMs) : "", failures = [];
+for (let failure2 of attempt.failure_reasons) {
+let group = failures.at(-1), previous = group?.[0];
+group !== void 0 && previous !== void 0 && failure2.reason === previous.reason && !failure2.reason.endsWith("\u2026") && (failure2.service_key !== void 0 || failure2.flow_key !== void 0) && (previous.service_key !== void 0 || previous.flow_key !== void 0) ? group.push(failure2) : failures.push([failure2]);
+}
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("section", { className: "build-attempt-card", "data-tone": tone, role: tone === "failed" ? "alert" : void 0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-attempt-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("h3", { className: "build-attempt-title", children: [
@@ -121569,26 +121618,17 @@ return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("section", { className: "b
 ] }),
 age === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("time", { className: "build-attempt-age", children: age })
 ] }),
-attempt.failure_reasons.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("ul", { className: "build-failure-list", children: attempt.failure_reasons.map((item, index2) => {
-let serviceLabel = item.service_key === void 0 ? void 0 : serviceTitles?.get(item.service_key) ?? item.service_key, flowLabel = item.flow_key === void 0 ? void 0 : formatFailureFlowLabel(item.flow_key, flowLabels), showServiceBadge = serviceLabel !== void 0 && (flowLabel === void 0 || !flowLabel.startsWith("".concat(serviceLabel, " \xB7 ")));
+failures.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("ul", { className: "build-failure-list", children: failures.map((group, index2) => {
+let labels = group.flatMap((item) => failureTargetLabel(item, serviceTitles, flowLabels) ?? []);
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("li", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { children: item.reason }),
-showServiceBadge || flowLabel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("span", { className: "build-failure-meta", children: [
-showServiceBadge ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: "outline", children: serviceLabel }) : null,
-flowLabel === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: "outline", children: flowLabel })
-] }) : null
-] }, "".concat(index2, "-").concat(item.reason));
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { children: group[0].reason }),
+labels.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-failure-meta", children: labels.map((label2, position) => /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: "outline", children: label2 }, "".concat(position, "-").concat(label2))) }) : null
+] }, "".concat(index2, "-").concat(group[0].reason));
 }) })
 ] });
 }
 function filterServiceFailureReasons(reasons, serviceID, flowServices) {
-let matched = reasons.filter((item) => {
-if (item.service_key !== void 0) return item.service_key === serviceID;
-if (item.flow_key === void 0) return !0;
-let touched = flowServices?.get(item.flow_key);
-return touched === void 0 || touched.size === 0 ? !0 : touched.has(serviceID);
-});
-return matched.length > 0 ? matched : reasons;
+return reasons.filter((item) => item.service_key !== void 0 ? item.service_key === serviceID : item.flow_key !== void 0 && flowServices?.get(item.flow_key)?.has(serviceID) === !0);
 }
 function BuildDetailPane({
 selectedRow,
@@ -121628,17 +121668,14 @@ startupChanges
 }) {
 if (selectedRow === void 0)
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: loadingSlices ? "Loading build progress\u2026" : "Preparing build workspace\u2026" });
-let setupStopped = phase === "setup_blocked", activeFailureAttempt = verification?.repair_attempt ?? (verification?.latest_attempt.state === "failed" || verification?.latest_attempt.state === "not_completed" ? verification.latest_attempt : void 0);
+let rowDescription = "build-tab-description-".concat(selectedRow.key), setupStopped = phase === "setup_blocked", activeFailureAttempt = verification?.repair_attempt ?? (verification?.latest_attempt.state === "failed" || verification?.latest_attempt.state === "not_completed" ? verification.latest_attempt : void 0);
 if (selectedRow.kind === "prepare")
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "build-detail-head", children: /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(BuildStatusMark, { status: selectedRow.status, animated: selectedRow.pulse }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, children: "Build setup" })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: setupStopped ? "warning" : "accent", children: setupStopped ? "Stopped" : "Preparing" })
-] }),
-paused ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: "Your agreement is saved. Highbay is preparing working copies and build agents automatically." }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, "aria-describedby": rowDescription, children: "Build setup" })
+] }) }),
+paused || offline || setupStopped ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: "Your agreement is saved. Highbay is preparing working copies and build agents automatically." }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 ProgressChecklist,
 {
@@ -121653,42 +121690,49 @@ animate: !offline && !paused && !setupStopped
 if (selectedRow.kind === "service") {
 let service = services.find((item) => "service:".concat(item.id) === selectedRow.key);
 if (service === void 0) return null;
-let role = service.builder, serviceBadgeLabel = service.checked ? "Checked" : service.detail, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), wait = service.checked ? void 0 : workerWait(service.blocker), blockerText = service.blocker !== void 0 && !(hasRecovery && isStartableBlocker(service.blocker)) ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, checkedStatusNote = phase === "review_ready" ? "Verification passed." : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.", serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
+let role = service.builder, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), wait = service.checked ? void 0 : workerWait(service.blocker), blockerText = service.blocker !== void 0 && !(hasRecovery && isStartableBlocker(service.blocker)) ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, checkedStatusNote = phase === "review_ready" ? void 0 : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.", serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
 ...activeFailureAttempt,
 failure_reasons: filterServiceFailureReasons(activeFailureAttempt.failure_reasons, service.id, flowServices)
 } : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "build-detail-head", children: /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(BuildStatusMark, { status: selectedRow.status, animated: selectedRow.pulse }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, children: service.address === void 0 ? service.title : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(WorkspaceLink, { variant: "quiet", address: service.address, onNavigate, children: service.title }) })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: service.checked ? "success" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default", children: serviceBadgeLabel })
-] }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, "aria-describedby": rowDescription, children: service.address === void 0 ? service.title : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(WorkspaceLink, { variant: "quiet", address: service.address, onNavigate, children: service.title }) })
+] }) }),
 role === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-worker", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(RoleAvatar, { role: "builder" }),
 onFocusAgent === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-worker-name", children: workerLabel }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(LinkButton, { variant: "quiet", onClick: () => onFocusAgent(role), children: workerLabel }),
 !service.checked && role.availability === "connected" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-model", children: "in your session" }) : null
 ] }),
-service.checked ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
+service.checked ? role !== void 0 && checkedStatusNote === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
 "Checked by ",
 workerLabel,
-". ",
-checkedStatusNote
+".",
+checkedStatusNote === void 0 ? null : " ".concat(checkedStatusNote)
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
 blockerText === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: blockerText }),
-serviceFailureAttempt !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+serviceFailureAttempt === void 0 ? null : serviceFailureAttempt.failure_reasons.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 VerificationAttemptSummary,
 {
 attempt: serviceFailureAttempt,
-label: paused ? "Verification failure from Run #".concat(serviceFailureAttempt.number) : "Repairing verification failure from Run #".concat(serviceFailureAttempt.number),
+label: "Failure from Run #".concat(serviceFailureAttempt.number),
 tone: "failed",
 nowMs,
 showAge: !1,
 serviceTitles,
 flowLabels
 }
-) : null,
+) : verdict?.kind === "verdict" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
+"See the full report for Run #",
+serviceFailureAttempt.number,
+".",
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(WorkspaceLink, { variant: "accent", address: {
+kind: "verdict",
+id: verdict.id,
+runID: serviceFailureAttempt.run_id
+}, onNavigate, children: "Review result" })
+] }) : null,
 service.conflicts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(Alert, { variant: "warning", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { children: "Conflicting files to resolve:" }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("ul", { className: "build-conflicts", "aria-label": "Conflicting files", children: service.conflicts.map((file2) => /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { children: displayFilePath(file2) }) }, file2)) })
@@ -121722,13 +121766,10 @@ serviceTitles
 if (selectedRow.kind === "tests" && testerStatus !== void 0) {
 let role = testerRole, wait = testerStatus.ready ? void 0 : workerWait(testerBlocker), blockerText = testerBlocker !== void 0 && !(hasRecovery && isStartableBlocker(testerBlocker)) ? describeWorkerBlocker(testerBlocker, serviceTitles) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "build-detail-head", children: /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(BuildStatusMark, { status: selectedRow.status, animated: selectedRow.pulse }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, children: "Acceptance tests" })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: testerStatus.ready ? "success" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default", children: testerStatus.label })
-] }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, "aria-describedby": rowDescription, children: "Acceptance tests" })
+] }) }),
 role === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-worker", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(RoleAvatar, { role: "test_writer" }),
 onFocusAgent === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-worker-name", children: "Tester" }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(LinkButton, { variant: "quiet", onClick: () => onFocusAgent(role), children: "Tester" }),
@@ -121736,7 +121777,7 @@ onFocusAgent === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", 
 ] }),
 testerStatus.ready ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
 "Acceptance tests are accepted. ",
-phase === "review_ready" ? "Verification passed." : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification."
+phase === "review_ready" ? null : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification."
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
 testerStatus.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: testerStatus.detail }),
 blockerText === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: blockerText }),
@@ -121781,13 +121822,13 @@ return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragm
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-head section-heading", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(BuildStatusMark, { status: selectedRow.status, animated: selectedRow.pulse }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, children: "Verify" })
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, "aria-describedby": rowDescription, children: "Verify" })
 ] }),
 phase !== "review_ready" && blocked === void 0 && verdict !== void 0 && (latest?.state === "failed" || latest?.state === "not_completed" || repair !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(WorkspaceLink, { variant: "accent", address: verdict, onNavigate, children: [
 "Review result ",
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Icon, { name: "arrow" })
 ] }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: selectedRow.status === "done" ? "success" : selectedRow.status === "failed" ? "destructive" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default", children: startupNeedsYou ? "Needs you" : selectedRow.summary })
+startupNeedsYou ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: "warning", children: "Needs you" }) : null
 ] }),
 startupReview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 ServiceStartupReviewCard,
@@ -121819,7 +121860,7 @@ phase === "review_ready" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("secti
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: latest !== void 0 && latest.number > 1 ? "All assembled services and acceptance tests passed after repair. Review the result or try the running services before merging." : "All assembled services and acceptance tests passed. Review the result or try the running services before merging." }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "workspace-actions", children: verdict === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(WorkspaceLink, { variant: "primary", address: verdict, onNavigate, children: [
-"Review verified build ",
+"Review result ",
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Icon, { name: "arrow" })
 ] }) })
 ] }) : null,
@@ -121838,7 +121879,7 @@ repair !== void 0 && phase !== "review_ready" ? /* @__PURE__ */ (0, import_jsx_r
 VerificationAttemptSummary,
 {
 attempt: repair,
-label: latest?.state === "running" ? "Verifying fix for Run #".concat(repair.number) : paused ? "Run #".concat(repair.number, " failed") : "Run #".concat(repair.number, " failed \u2014 repairing"),
+label: latest?.state === "running" ? "Verifying fix for Run #".concat(repair.number) : "Run #".concat(repair.number, " failed"),
 tone: "failed",
 nowMs,
 serviceTitles,
@@ -121848,7 +121889,7 @@ flowLabels
 VerificationAttemptSummary,
 {
 attempt: latest,
-label: latest.state === "not_completed" ? "Verification did not finish \xB7 Run #".concat(latest.number) : "Verification failed \xB7 Run #".concat(latest.number),
+label: latest.state === "not_completed" ? "Verification did not finish \xB7 Run #".concat(latest.number) : "Run #".concat(latest.number),
 tone: "failed",
 nowMs,
 serviceTitles,
@@ -121861,8 +121902,8 @@ waitingNote === void 0 ? null : " ".concat(waitingNote),
 waitingActions
 ] }) : null,
 !paused && phase === "repairing" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
-waitingNote ?? "Builders are repairing the failure above.",
-" Highbay will run verification again once the updated services are checked.",
+waitingNote === void 0 ? null : "".concat(waitingNote, " "),
+"Highbay will run verification again once the updated services are checked.",
 waitingActions
 ] }) : null,
 autoVerifyFailure !== void 0 && !hasRecovery && phase !== "review_ready" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(Alert, { variant: "warning", role: "alert", children: [
@@ -122215,10 +122256,10 @@ rows.push({
 key: "service:".concat(service.id),
 kind: "service",
 title: service.title,
-summary: isChecked ? "Checked" : service.detail,
+summary: isChecked ? "Checked" : isActive ? buildWorkerSummary(service.detail, service.report) : service.detail,
 currentStep: currentStep2,
 status,
-pulse: currentStep2 !== void 0 && !offline,
+pulse: isActive && !offline && (service.rechecking === !0 || currentStep2 !== void 0),
 settled: isChecked
 });
 }
@@ -122228,14 +122269,14 @@ rows.push({
 key: "tests",
 kind: "tests",
 title: "Acceptance tests",
-summary: testerStatus.ready ? "Tests accepted" : testerStatus.label,
+summary: isActive ? buildWorkerSummary(testerStatus.label, testerReport) : testerStatus.label,
 currentStep: currentStep2,
 status,
 pulse: status === "active" && !offline && (currentStep2 !== void 0 || testerStatus.state === "reported"),
 settled: testerStatus.ready
 });
 }
-let servicesChecked = services.length > 0 && services.every((service) => service.checked), allReady = servicesChecked && (testerStatus === void 0 || testerStatus.ready), startupReview = serviceStartup?.progress, startupChanges = (0, import_react37.useMemo)(() => startupReview?.state === "update_review" ? compareStartup(startupReview.proposal, startupReview.previous) : void 0, [startupReview]);
+let servicesChecked = services.length > 0 && services.every((service) => service.checked), awaitingRepairChecks = phase === "repairing" && !paused && !offline && services.length > 0 && !servicesChecked && services.every((service) => service.checked || service.blocker === void 0 && service.rechecking !== !0 && service.report?.state.type === "current" && service.report.state.value.status === "between_steps"), allReady = servicesChecked && (testerStatus === void 0 || testerStatus.ready), startupReview = serviceStartup?.progress, startupChanges = (0, import_react37.useMemo)(() => startupReview?.state === "update_review" ? compareStartup(startupReview.proposal, startupReview.previous) : void 0, [startupReview]);
 if (!preparing && !setupStopped && !(loadingSlices && verification === void 0 && phase === "implementing")) {
 let verifyMeta = buildVerifySummary(
 phase,
@@ -122290,7 +122331,8 @@ return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragm
 /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("header", { className: "build-stage-header", children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "build-stage-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h1", { children: heading }),
-paused && heading !== "Build paused" ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Badge, { variant: "default", children: "Paused" }) : null
+paused && heading !== "Build paused" ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Badge, { variant: "default", children: "Paused" }) : null,
+awaitingRepairChecks ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { className: "build-stage-note", children: "Waiting for the Builders\u2019 repair checks." }) : null
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "build-stage-actions", children: [
 phase === "review_ready" && selectedRow?.kind !== "verify" && verdict !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(WorkspaceLink, { variant: "primary", address: verdict, onNavigate, children: [
