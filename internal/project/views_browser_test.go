@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -255,8 +256,7 @@ type (
 			FrameID   string `json:"frame_id"`
 			IsDefault bool   `json:"is_default"`
 		} `json:"contexts"`
-		Requests []observedRequest `json:"requests"`
-		Console  []string          `json:"console"`
+		Console []string `json:"console"`
 	}
 
 	// observedFrame describes one DevTools frame and its isolated-world inspection.
@@ -1138,8 +1138,18 @@ func checkViewsSessionInBrowser(t *testing.T) {
 	require.NoError(t, err)
 	second, err := replacement.link()
 	require.NoError(t, err)
+	// Only the iframe's URL carries this query. Record what reached the server
+	// before the real handler decides whether to send the Views page.
+	const framingQuery = "framing_probe=1"
+	var framingMu sync.Mutex
+	var framedDestinations []string
 	original := vp.handler.Load()
 	var switcher http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == "/views" && r.URL.RawQuery == framingQuery {
+			framingMu.Lock()
+			framedDestinations = append(framedDestinations, r.Header.Get("Sec-Fetch-Dest"))
+			framingMu.Unlock()
+		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/replace-project" {
 			vp.handler.Store(replacement.handler.Load())
 			assert.NoError(t, json.NewEncoder(w).Encode([]string{first, second}))
@@ -1149,7 +1159,7 @@ func checkViewsSessionInBrowser(t *testing.T) {
 	})
 	vp.handler.Store(&switcher)
 
-	other := startOtherOrigin(t, origin+"/views")
+	other := startOtherOrigin(t, origin+"/views?"+framingQuery)
 	browser := startBrowser(t, executable, t.TempDir())
 	facts := driveBrowser(t, node, harness, browserInput{
 		DevTools:         browser.devtools,
@@ -1221,17 +1231,19 @@ func checkViewsSessionInBrowser(t *testing.T) {
 	})
 
 	t.Run("framing is refused", func(t *testing.T) {
-		framed := requestsTo(facts.Framing.Requests, http.MethodGet, "/views")
-		if assert.Len(t, framed, 1) {
-			assert.Equal(t, "iframe", framed[0].SentHeaders["sec-fetch-dest"])
+		framingMu.Lock()
+		if assert.Len(t, framedDestinations, 1, "requests for the iframe URL received by the project server") {
+			assert.Equal(t, "iframe", framedDestinations[0], "Sec-Fetch-Dest received by the project server")
 		}
+		framingMu.Unlock()
 		for _, frame := range facts.Framing.Frames {
 			assert.NotEqual(t, origin, frame.SecurityOrigin)
 			if frame.ParentID != "" && assert.NotNil(t, frame.View) {
 				assert.False(t, frame.View.HasViewsRoot)
 			}
 		}
-		assert.True(t, containsText(facts.Framing.Console, "frame-ancestors"))
+		assert.True(t, containsText(facts.Framing.Console, "frame-ancestors"),
+			"Chromium did not report a framing refusal: %v", facts.Framing.Console)
 	})
 
 	t.Run("other origins cannot read or confirm changes", func(t *testing.T) {
