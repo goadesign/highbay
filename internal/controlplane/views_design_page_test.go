@@ -295,10 +295,21 @@ const question = await until(() => reopened.$('textarea[aria-label="Question"]')
 reopened.type(question, "Where does the incident ID come from?");
 reopened.$("button[form=workspace-design-note-form]").click();
 await until(() => reopened.text("#highbay-workspace-status") === "Question sent to the Architect.", "the question was not sent");
-const message = reopened.sent("POST", "/team/messages")[0].body;
-expect(message.to === "guide" && message.text.includes("Where does the incident ID come from?") &&
-  message.text.includes("> Reject a report without an incident ID.") && message.text.includes("revision=" + input.agreed) &&
-  message.text.includes("file=docs%2Fdesign%2Fintake.md"), "the question did not retain the selected passage and saved document");
+const posted = reopened.sent("POST", "/team/messages");
+expect(posted.length === 1, "the Architect question was posted more than once");
+const message = posted[0].body;
+expect(message.to === "guide" && message.text === "Where does the incident ID come from?",
+  "the request text did not preserve exactly the person's question to the Architect");
+expect(message.context?.type === "design_note" &&
+  message.context.value.quotation === "Reject a report without an incident ID.", "the typed design note lost the selected passage");
+const documentReference = message.context.value.reference;
+expect(documentReference.startsWith("Design document: "), "the note did not identify a design document");
+const documentURL = new reopened.win.URL(documentReference.slice("Design document: ".length), origin);
+const documentQuery = documentURL.searchParams;
+expect(documentURL.pathname === "/views" && documentQuery.get("change") === input.change &&
+  documentQuery.get("revision") === input.agreed && documentQuery.get("version") === "saved" &&
+  documentQuery.get("view") === "document" && documentQuery.get("file") === "docs/design/intake.md" &&
+  documentQuery.get("section") === "failed-reports", "the question did not link the exact section in the saved document");
 expect(reopened.win.location.search.includes("revision=" + input.agreed), "asking changed the addressed revision");
 reopened.close();
 agreedContracts.close();
@@ -856,7 +867,8 @@ const ask = await until(() => ct.$$(".ct-doc button").find((entry) => entry.text
   "the contract did not offer an exact Architect question");
 ask.click();
 const question = await until(() => ct.$('#workspace-design-note[open] textarea'), "the contract question did not open");
-expect(ct.text('#workspace-design-note blockquote').includes("Timeline"), "the question lost the selected operation");
+const operationQuotation = ct.text('#workspace-design-note blockquote');
+expect(operationQuotation.includes("Timeline"), "the question lost the selected operation");
 ct.type(question, "Can a caller resume this stream?");
 ct.$("#workspace-design-note-close").click();
 await until(() => !ct.$("#workspace-design-note[open]"), "the question did not close");
@@ -866,10 +878,21 @@ const reopenedQuestion = await until(() => ct.$('#workspace-design-note[open] te
 expect(reopenedQuestion.value === "Can a caller resume this stream?", "the question draft was discarded");
 ct.$("button[form=workspace-design-note-form]").click();
 await until(() => ct.text("#highbay-workspace-status") === "Question sent to the Architect.", "the question was not sent");
-const sentQuestion = ct.sent("POST", "/team/messages")[0].body;
-expect(sentQuestion.to === "guide" && sentQuestion.text.includes("revision=" + input.revision) &&
-  sentQuestion.text.includes("service=intake") && sentQuestion.text.includes("exposure=http_sse%2FTimeline"),
-  "the question did not identify the exact evaluated contract");
+const postedQuestions = ct.sent("POST", "/team/messages");
+expect(postedQuestions.length === 1, "the Architect question was posted more than once");
+const sentQuestion = postedQuestions[0].body;
+expect(sentQuestion.to === "guide" && sentQuestion.text === "Can a caller resume this stream?",
+  "the request text did not preserve exactly the person's question to the Architect");
+expect(sentQuestion.context?.type === "design_note" && sentQuestion.context.value.quotation === operationQuotation,
+  "the typed design note lost the operation shown in the question");
+const contractReference = sentQuestion.context.value.reference;
+expect(contractReference.startsWith("Contract: "), "the note did not identify a contract");
+const contractURL = new ct.win.URL(contractReference.slice("Contract: ".length), origin);
+const contractQuery = contractURL.searchParams;
+expect(contractURL.pathname === "/views" && contractQuery.get("change") === input.change &&
+  contractQuery.get("revision") === input.revision && contractQuery.get("version") === "saved" &&
+  contractQuery.get("view") === "contracts" && contractQuery.get("service") === "intake" &&
+  contractQuery.get("exposure") === "http_sse/Timeline", "the question did not link the exact evaluated contract");
 
 // 6. Clients it uses links container_key ("intake_edge") to service "intake".
 const cmdr = await openPage(origin, {
