@@ -7236,6 +7236,7 @@ test("design corrections keep separate drafts for identical titles and preserve 
   assert.match(sent[0].context.value.reference, /revision=design-1/);
   assert.match(sent[0].context.value.reference, /flow=notify-sender/);
   assert.equal(sent[0].context.type, "design_note");
+  assert.equal(sent[0].context.value.quotation, "Notify customers");
   assert.equal(sent[0].text, "Notify by email.");
   assert.equal(storage.get(legacyKey), "Check the delivery address.");
   assert.equal(earlierWords("design-1").join("\n"), "Check the delivery address.");
@@ -7253,6 +7254,7 @@ test("design corrections keep separate drafts for identical titles and preserve 
     first.draftDesignNote("Make this path explicit.");
     await first.sendDesignNote();
     assert.equal(sent.at(-1).text, "Make this path explicit.");
+    assert.equal(sent.at(-1).context.value.quotation, "Notify customers");
     const reference = sent.at(-1).context.value.reference.split("Design in view: ")[1];
     const address = addressFromURL(new URL(reference, "http://fixture").search);
     assert.equal(address.proposal.saved, true, "opening the reference stays on the revision sent");
@@ -7284,9 +7286,10 @@ test("design corrections keep separate drafts for identical titles and preserve 
   const stepKey = "record-arrival-scan";
   const title = "Confirm the consignee and delivery location before keeping the parcel arrival scan";
   const story = "Manage changes to parcel delivery details from warehouse staff across regional offices";
-  const step = "Compare the driver's arrival scan against the latest depot transfer, flag any missing record and keep the previous verified location until the warehouse replies.";
+  const step = "Compare the driver's arrival scan with the latest transfer, flag missing records for `@all` & keep the verified location until the warehouse replies.";
+  const subject = `${title} · ${story} · ${flowKey} · ${step}`;
   const words = "Keep the confirmed arrival time.\n".repeat(100).slice(0, 3000);
-  first.openDesignNote(changeID, `${title} · ${story} · ${flowKey} · ${step}`, {
+  first.openDesignNote(changeID, subject, {
     kind: "correction", version: { kind: "proposal", revision }, target: ["step", flowKey, stepKey],
   });
   first.draftDesignNote(words);
@@ -7295,9 +7298,21 @@ test("design corrections keep separate drafts for identical titles and preserve 
   const location = workspaceURL({ kind: "change", id: changeID, proposal: {
     revision, saved: true, walk: { kind: "flow", flowKey },
   } });
-  assert.ok([...payload.text].length <= 3500, "the complete correction and exact target fit the request");
+  assert.equal([...payload.text].length, 3000, "the editor's full-length correction fits the request");
   assert.equal(payload.text, words);
-  assert.deepEqual({ ...payload.context.value }, { reference: `Design in view: ${location}\nStep key: ${stepKey}`, quotation: "" });
+  assert.deepEqual({ ...payload.context.value }, { reference: `Design in view: ${location}\nStep key: ${stepKey}`, quotation: subject });
+
+  const exampleKey = "arrival-without-scan";
+  const exampleSubject = `${title} · Record the missing scan`;
+  first.openDesignNote(changeID, exampleSubject, {
+    kind: "correction", version: { kind: "proposal", revision }, target: ["example", flowKey, exampleKey],
+  });
+  first.draftDesignNote("Tell the warehouse about the missing scan.");
+  await first.sendDesignNote();
+  const exampleReference = sent.at(-1).context.value;
+  const exampleURL = new URL(exampleReference.reference.slice("Design in view: ".length), "http://fixture");
+  assert.equal(addressFromURL(exampleURL.search).proposal.walk.path?.key, exampleKey);
+  assert.equal(exampleReference.quotation, exampleSubject);
 
   const assumption = "Send `@all` a reminder & record the scan.\n".repeat(100);
   first.openDesignNote(changeID, `${title} · ${step}\n${assumption}`, {

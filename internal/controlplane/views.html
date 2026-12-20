@@ -91927,7 +91927,7 @@ flowKey: key,
 path: kind === "example" ? { kind: "example", key: child } : void 0
 }
 } }), reference = "Design in view: ".concat(address);
-return kind === "step" ? { reference: "".concat(reference, "\nStep key: ").concat(child), quotation: "" } : kind === "assumption" ? { reference: "".concat(reference, "\nAssumption on step: ").concat(child), quotation: target[3] } : { reference, quotation: "" };
+return kind === "step" ? { reference: "".concat(reference, "\nStep key: ").concat(child), quotation: subject } : kind === "assumption" ? { reference: "".concat(reference, "\nAssumption on step: ").concat(child), quotation: target[3] } : { reference, quotation: subject };
 }
 
 var import_jsx_runtime38 = __toESM(require_jsx_runtime()), designStages = ["Outcomes", "Flows", "Backward check", "System boundary", "Architecture"];
@@ -121110,7 +121110,7 @@ async function sendDesignNote() {
 let note = state.designNote;
 if (note === null || note.words.trim() === "" || state.sendingDesignNote || !host.canAct()) return;
 state.sendingDesignNote = !0, note.error = null, host.render();
-let context = note.context, reference = context.kind === "walk" ? { reference: "Design in view: ".concat(context.location, "&version=saved"), quotation: "" } : context.kind === "correction" ? correctionReference(note.changeID, context.version, context.target, note.subject) : {
+let context = note.context, reference = context.kind === "walk" ? { reference: "Design in view: ".concat(context.location, "&version=saved"), quotation: note.subject } : context.kind === "correction" ? correctionReference(note.changeID, context.version, context.target, note.subject) : {
 reference: (context.position.kind === "document" ? "Design document: " : "Contract: ") + workspaceURL({
 kind: "change",
 id: note.changeID,

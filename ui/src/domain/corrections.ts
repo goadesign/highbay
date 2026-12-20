@@ -73,7 +73,7 @@ export function* earlierCorrectionKeys(matches: (key: string) => boolean): Itera
   }
 }
 
-// correctionReference gives the Architect the version and exact item behind a note.
+// correctionReference quotes the subject the person saw and identifies its saved row.
 export function correctionReference(changeID: string, version: CorrectionVersion, target: CorrectionTarget, subject: string): DesignNoteReference {
   const [kind, key, child] = target;
   if (version.kind === "discover") {
@@ -86,7 +86,7 @@ export function correctionReference(changeID: string, version: CorrectionVersion
       path: kind === "example" ? { kind: "example", key: child } : undefined },
   } });
   const reference = `Design in view: ${address}`;
-  if (kind === "step") return { reference: `${reference}\nStep key: ${child}`, quotation: "" };
+  if (kind === "step") return { reference: `${reference}\nStep key: ${child}`, quotation: subject };
   if (kind === "assumption") return { reference: `${reference}\nAssumption on step: ${child}`, quotation: target[3] };
-  return { reference, quotation: "" };
+  return { reference, quotation: subject };
 }

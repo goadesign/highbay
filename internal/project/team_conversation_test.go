@@ -242,6 +242,7 @@ func TestDesignNoteMessage(t *testing.T) {
 	_, _, err = messageText(&payload, guide, skeptic, roles, "", false, nil, nil)
 	assert.Equal(t, "unprocessable", errorName(err))
 	assert.ErrorContains(t, err, "message and its design reference are too long")
+	assert.ErrorContains(t, err, "copy it before selecting a shorter passage")
 }
 
 // TestMessageTextResolvesRoleMentions follows a user's role names through the

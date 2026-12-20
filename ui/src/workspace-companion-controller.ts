@@ -200,7 +200,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     note.error = null;
     host.render();
     const context = note.context;
-    const reference = context.kind === "walk" ? { reference: `Design in view: ${context.location}&version=saved`, quotation: "" } :
+    const reference = context.kind === "walk" ? { reference: `Design in view: ${context.location}&version=saved`, quotation: note.subject } :
       context.kind === "correction" ? correctionReference(note.changeID, context.version, context.target, note.subject) : {
         reference: (context.position.kind === "document" ? "Design document: " : "Contract: ") + workspaceURL({
           kind: "change", id: note.changeID, proposal: { revision: context.revision, saved: true, design: context.position },

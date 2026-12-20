@@ -17,7 +17,8 @@ import (
 )
 
 // TestViewsPageWalksEvaluatedPaths drives the saved case, parallel group, and
-// alternate branch through the real proposal and snapshot handlers.
+// alternate branch through the real proposal and snapshot handlers. It sends
+// a correction on the selected branch while a newer proposal is still unseen.
 func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{}
@@ -26,6 +27,7 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	evaluation := baseStudioSystemEval()
 	evaluation.Decisions, evaluation.ModelJSON = nil, ""
 	flow := evaluation.Flows[0]
+	flow.Title = "Review `@all` alerts & decide on rollback"
 	first, finished := flow.Steps[0], flow.Steps[1]
 	inspectLogs, inspectDeploy, refused := *finished, *finished, *finished
 	inspectLogs.Key, inspectLogs.Summary, inspectLogs.IsOutcome = "read_logs", "Read recent errors", false
@@ -60,7 +62,22 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	})
 	require.NoError(t, err)
 	ps := startPageServer(t, cp)
-	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision}, `
+	ps.act("revise-walk", func() {
+		nextEvaluation, nextFlow := *evaluation, *flow
+		nextFlow.Title = "Review the current deployment"
+		nextEvaluation.Flows = []*genhighbay.StudioFlow{&nextFlow}
+		nextOp := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("b", 32), "revised-walk", &nextEvaluation)
+		_, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+			RevisionNote:     "Rename the flow after reviewing the deployment.",
+			StoryRefreshOpID: &nextOp, Analysis: studioCP1RevisionAnalysis(card.Examples),
+		})
+		assert.NoError(t, err)
+	})
+	runPageScript(t, ps, map[string]any{
+		"change": card.ChangeID, "revision": card.RequestRevision,
+		"subject": flow.Title + " · " + *refused.BranchLabel,
+	}, `
 const page = await openPage(origin, { link: input.link, search: "?change=" + input.change + "&revision=" + input.revision });
 const button = (text) => page.$$("main button").find((entry) => entry.textContent.trim().startsWith(text));
 const walk = await until(() => button("Walk the design"), "the proposal did not offer the walk");
@@ -77,10 +94,37 @@ const search = page.win.location.search;
 const query = new page.win.URLSearchParams(search);
 expect(query.get("revision") === input.revision && query.get("branch") === "Approval expired", "the walk lost its exact address");
 expect(page.sent("POST", "/changes/confirm").length === 0, "reading the walk agreed to a proposal");
-const reopened = await openPage(origin, { search, storage: page.win.localStorage });
-await until(() => reopened.text("main").includes("Ask for another approval"), "reloading lost the selected alternate branch");
-reopened.close();
+const storage = page.win.localStorage;
 page.close();
+const updates = "GET /change-updates";
+await control(origin, "hold", { key: updates });
+const reopened = await openPage(origin, { search, storage });
+await until(() => reopened.text("main").includes("Ask for another approval"), "reloading lost the selected alternate branch");
+const correct = await until(() => reopened.$$("main button").find((entry) => entry.textContent === "Change what happens"),
+  "the saved branch did not offer a correction");
+correct.click();
+const textarea = await until(() => reopened.$(".walk-note textarea"), "the branch correction did not open");
+const words = "Show who may renew this approval.\n".repeat(100).slice(0, 3000);
+reopened.type(textarea, words);
+expect(reopened.text(".walk-note small").includes(input.subject), "the correction did not show the selected branch subject");
+await control(origin, "wait-held", { key: updates });
+await control(origin, "act", { key: "revise-walk" });
+const send = reopened.$(".walk-note button[type=submit]");
+expect(!send.disabled, "the stale browser already saw the newer proposal");
+send.click();
+await until(() => reopened.text("#highbay-workspace-status") === "Correction sent to the Architect.", "the stale correction was not sent");
+const posted = reopened.sent("POST", "/team/messages");
+expect(posted.length === 1 && posted[0].body.to === "guide" && posted[0].body.text === words,
+  "the correction did not send the exact person's words once to the Architect");
+const note = posted[0].body.context;
+expect(note.type === "design_note" && note.value.quotation === input.subject,
+  "the correction lost the original branch subject after another proposal was saved");
+const reference = new reopened.win.URL(note.value.reference.slice("Design in view: ".length), origin).searchParams;
+expect(reference.get("revision") === input.revision && reference.get("version") === "saved" &&
+  reference.get("branch") === query.get("branch") && reference.get("flow") === query.get("flow"),
+  "the correction did not keep the reviewed revision and exact branch");
+await control(origin, "release", { key: updates });
+reopened.close();
 `)
 }
 

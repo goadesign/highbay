@@ -334,7 +334,8 @@ func messageText(
 	tooLong := "the message with its context is too long; shorten it and send it again"
 	if _, isDesignNote := p.Context.AsDesignNote(); isDesignNote {
 		limit = designNotePostLimit
-		tooLong = "Your message and its design reference are too long for Project channel. Your draft is still in the editor."
+		tooLong = "Your message and its design reference are too long for Project channel. " +
+			"Shorten your message, or copy it before selecting a shorter passage."
 	}
 	if utf8.RuneCountInString(message) > limit {
 		return "", nil, genhighbay.MakeUnprocessable(errors.New(tooLong))
