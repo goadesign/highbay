@@ -274,7 +274,10 @@ export function ProposalView({
   const questionFlowKey = activeQuestion?.decision?.flow_key;
   const questionFlow = questionFlowKey === undefined ? undefined
     : snapshot.flows.find((item) => item.key === questionFlowKey);
-  const flow = questionFlowKey === undefined ? snapshot.flows.find((item) => item.key === flowKey) : questionFlow;
+  // The flow list opens only the flow the person picked. The question's flow
+  // stays beside the question, so the list never repeats it and All flows
+  // always returns to the list.
+  const flow = snapshot.flows.find((item) => item.key === flowKey);
   const questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey);
   const followingQuestion = questionIndex < 0 ? undefined : unanswered[questionIndex + 1];
   const skipQuestion = followingQuestion === undefined ? undefined : () => onDecision(followingQuestion.key);

@@ -4108,6 +4108,37 @@ async function checkDesignCheckOnBrief(tab, origin, captureDir) {
   }
 }
 
+// checkQuestionFlowList opens a flow from the proposal's flow list while a
+// question about that flow is open, then returns with All flows. The list
+// shows only what the person picked: the question's flow stays beside the
+// question and is not repeated, and the question stays open throughout.
+async function checkQuestionFlowList(tab) {
+  const flowTitle = "Check a reservation after the pickup deadline";
+  const section = `Array.from(document.querySelectorAll("main .proposal-section"))
+    .find((node) => node.querySelector('ul[aria-label="Flows"]') !== null ||
+      Array.from(node.querySelectorAll(".section-heading button")).some((button) => button.textContent.trim() === "All flows"))`;
+  const shows = (heading, listed) => `(() => {
+    const flows = ${section};
+    return document.querySelector(".ui-question-card") !== null &&
+      document.querySelector('aside.stage-rail[aria-label="This is about"]')?.innerText.includes(${JSON.stringify(flowTitle)}) === true &&
+      flows?.querySelector(".section-heading h2")?.textContent.trim() === ${JSON.stringify(heading)} &&
+      (flows.querySelector('ul[aria-label="Flows"]') !== null) === ${listed};
+  })()`;
+  const heading = `(${section})?.querySelector(".section-heading h2")?.textContent.trim() ?? null`;
+  if ((await until(tab, shows("Flows", true))).timed_out) {
+    throw new Error("answer-receipt: with a question about a flow open, the proposal must list every flow instead of repeating the flow beside the question: " +
+      JSON.stringify(await evaluate(tab, heading)));
+  }
+  await evaluate(tab, `(${section}).querySelector('button[aria-label=${JSON.stringify(flowTitle)}]').click()`);
+  if ((await until(tab, shows(flowTitle, false))).timed_out) {
+    throw new Error("answer-receipt: choosing a flow from the list did not open it while answering: " + JSON.stringify(await evaluate(tab, heading)));
+  }
+  await evaluate(tab, `Array.from((${section}).querySelectorAll(".section-heading button")).find((button) => button.textContent.trim() === "All flows").click()`);
+  if ((await until(tab, shows("Flows", true))).timed_out) {
+    throw new Error("answer-receipt: All flows did not return to the flow list while answering: " + JSON.stringify(await evaluate(tab, heading)));
+  }
+}
+
 // holdProposalOverviews delays two real workspace responses after the browser
 // reads the running evaluation. The next proposal publication can then happen
 // between the first workspace read and the Change Card read that follows it.
@@ -6265,6 +6296,10 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   while (!state.done) {
     // 1. Perform any user browser gesture required BEFORE advancing the server milestone,
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
+    if (scenarioName === "answer-receipt" && state.step_name === "proposal-with-choices") {
+      await setViewportAndTheme(tab, primaryVP, primaryTheme);
+      await checkQuestionFlowList(tab);
+    }
     if (scenarioName === "answer-receipt" && state.step_name === "answers-taken") {
       await checkAnswerPickup(tab, viewports, themes, true);
       await changeTakenAnswer(tab);

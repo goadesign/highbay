@@ -7799,6 +7799,10 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     }));
     const wholeFlow = html.match(/<a\b[^>]*>Read the whole flow /)?.[0];
     assert.ok(wholeFlow?.includes(`flow=${linkedDecision.flow_key}`), "a linked question opens its own flow on either route");
+    if (!focused) {
+      assert.ok(html.includes('class="ui-ledger" aria-label="Flows"') && !html.includes(">All flows<"),
+        "the flow list opens only the flow the person picks, never repeating the question's flow");
+    }
   }
 
   const existing = snap.flows[0];
