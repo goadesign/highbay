@@ -5359,6 +5359,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     export { agreementBlockerPersonText } from "./src/domain/roles.ts";
     export { AnswerReceipt } from "./src/features/proposal/answer-receipt.tsx";
     export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
+    export { WorkspaceDesignTab } from "./src/workspace-design-tab.tsx";
+    export { workspaceURL } from "./src/domain/journey.ts";
     export { createAdoptionController } from "./src/workspace-adoption-controller.ts";
     export { createReviewOpenState } from "./src/workspace-review.ts";
     export { computeCenteredZoomLayout, computeDiagramFit } from "./src/ui/diagram-layout.ts";
@@ -5784,6 +5786,23 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     assert.match(reviewed, /Open findings[\s\S]*Specify when the hold ends/);
   }
   assert.doesNotMatch(restingHtml, /\d+ review findings?/);
+  const { WorkspaceDesignTab, workspaceURL } = module.exports;
+  const reviewVisits = [];
+  const savedReview = WorkspaceDesignTab({
+    snapshot: mixedReview,
+    position: { kind: "architecture" },
+    subject: { title: "Saved reservation design", changeID: "chg-1", revision: "r1", saved: true },
+    reviewOpen: true,
+    onToggleReview: () => reviewVisits.push("closed"),
+    onNavigate: (address) => reviewVisits.push(workspaceURL(address)),
+  });
+  const overlay = savedReview.props.children.find((child) => child.props.place === "overlay");
+  overlay.props.children.props.onOpenLinkedQuestion("q1");
+  assert.equal(reviewVisits[0], "closed");
+  const linkedQuestion = new URL(reviewVisits[1], "https://example.test").searchParams;
+  assert.equal(linkedQuestion.get("revision"), "r1");
+  assert.equal(linkedQuestion.get("decision"), "q1");
+  assert.equal(linkedQuestion.get("version"), "saved", "a saved finding links to the question on that saved version");
   // The record survives gaining a revision annotation (a deep link opened
   // without one, then an in-app navigation naming it) and closes on a
   // real revision or change switch.

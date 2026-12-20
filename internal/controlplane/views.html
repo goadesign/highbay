@@ -131348,7 +131348,7 @@ let openReviewDecision = (key) => {
 onToggleReview(), key !== void 0 && onNavigate({
 kind: "change",
 id: subject.changeID,
-proposal: { revision: subject.revision, decision: key }
+proposal: { revision: subject.revision, saved: subject.saved, decision: key }
 });
 };
 return /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(import_jsx_runtime95.Fragment, { children: [
