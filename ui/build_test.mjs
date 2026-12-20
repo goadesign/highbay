@@ -1062,6 +1062,12 @@ test("markdown renderer supports CommonMark/GFM blocks, safe inline italics, sym
   );
   assert.ok(chatHtml.includes("Line one<br/>Line two"), "channel chat softBreak: br must keep line breaks");
 
+  const quoted = renderToStaticMarkup(renderMessageMarkdown(
+    "> Copy \\`&#64;all\\` &amp; &amp;#64;  \n> &#32;&#9;Path\\: send\\-note",
+  ));
+  assert.ok(quoted.includes("Copy `@all` &amp; &amp;#64;<br/> \tPath: send-note"));
+  assert.equal(renderToStaticMarkup(renderMessageMarkdown("`&#64;`")), "<p><code>&amp;#64;</code></p>");
+
   // Multi-block list items (continuation paragraphs & indented code fences after blank lines),
   // 4-space indented code blocks, dedented fenced blocks, and <https://...> autolinks.
   const listParagraphs = [];
@@ -7140,11 +7146,16 @@ test("design corrections keep separate drafts for identical titles and preserve 
   const earlierWords = (revision) => [...earlierCorrectionKeys(earlierCorrectionFilter("original", "orders",
     { kind: "proposal", revision }))].map((key) => storage.get(key));
   const sent = [];
+  let refuseNext = false;
   const open = (flowKey, revision = "design-1") => {
     const controller = createCompanionController({
       draftScope: "original", request: async (op, payload) => {
         assert.equal(op, "send_team_message");
         sent.push(payload);
+        if (refuseNext) {
+          refuseNext = false;
+          return { ok: false, kind: "server", status: 422, message: "The correction is too long." };
+        }
         return { ok: true };
       }, canAct: () => true,
       render() {}, announceStatus() {}, openChannel() {},
@@ -7170,10 +7181,10 @@ test("design corrections keep separate drafts for identical titles and preserve 
   assert.equal(open("notify-sender").state.designNote.words, "Notify the sender too.");
   assert.equal(open("notify-recipient").state.designNote.words, "Notify by post.");
   assert.equal(sent.length, 1);
-  assert.match(sent[0].text, /revision=design-1/);
-  assert.match(sent[0].text, /flow=notify-sender/);
-  assert.match(sent[0].text, /Notify by email\./);
-  assert.equal(sent[0].context, undefined);
+  assert.match(sent[0].context.value.reference, /revision=design-1/);
+  assert.match(sent[0].context.value.reference, /flow=notify-sender/);
+  assert.equal(sent[0].context.type, "design_correction");
+  assert.equal(sent[0].text, "Notify by email.");
   assert.equal(storage.get(legacyKey), "Check the delivery address.");
   assert.equal(earlierWords("design-1").join("\n"), "Check the delivery address.");
   assert.equal(earlierWords("design-2").sort().join("\n"),
@@ -7189,14 +7200,14 @@ test("design corrections keep separate drafts for identical titles and preserve 
     assert.equal(first.state.designNote.words, "", "each Walk position owns its draft, including the main path");
     first.draftDesignNote("Make this path explicit.");
     await first.sendDesignNote();
-    assert.match(sent.at(-1).text, /Make this path explicit\./);
-    const reference = sent.at(-1).text.split("Design in view: ")[1];
+    assert.equal(sent.at(-1).text, "Make this path explicit.");
+    const reference = sent.at(-1).context.value.reference.split("Design in view: ")[1];
     const address = addressFromURL(new URL(reference, "http://fixture").search);
     assert.equal(address.proposal.saved, true, "opening the reference stays on the revision sent");
     assert.equal(address.proposal.walk.path?.kind, path?.kind, "the message preserves the Walk path kind");
     assert.equal(address.proposal.walk.path?.key, path?.key, "the message points to the exact Walk path");
     assert.equal(address.proposal.walk.flowKey, "notify-sender");
-    assert.ok(!sent.at(-1).text.includes("@all"), "the generated path cannot create a channel mention");
+    assert.ok(!reference.includes("@all"), "the generated path preserves literal keys as URL parameters");
   }
 
   const savedWalk = (changeID, revision, flowKey) => workspaceURL({ kind: "change", id: changeID, proposal: {
@@ -7233,17 +7244,23 @@ test("design corrections keep separate drafts for identical titles and preserve 
     revision, saved: true, walk: { kind: "flow", flowKey },
   } });
   assert.ok([...payload.text].length <= 3500, "the complete correction and exact target fit the request");
-  assert.equal(payload.text, `${words}\n\nDesign in view: ${location}\nStep key: ${stepKey}`);
-  assert.equal(payload.context, undefined, "the saved reference is the only generated context");
+  assert.equal(payload.text, words);
+  assert.deepEqual({ ...payload.context.value }, { reference: `Design in view: ${location}\nStep key: ${stepKey}`, quotation: "" });
 
-  const assumption = "Send @all a reminder & record the scan.";
+  const assumption = "Send `@all` a reminder & record the scan.\n".repeat(100);
   first.openDesignNote(changeID, `${title} · ${step}\n${assumption}`, {
     kind: "correction", version: { kind: "proposal", revision }, target: ["assumption", flowKey, stepKey, assumption],
   });
-  first.draftDesignNote("Only alert the assigned person.");
+  first.draftDesignNote(words);
+  refuseNext = true;
   await first.sendDesignNote();
-  assert.equal(sent.at(-1).text, `Only alert the assigned person.\n\nDesign in view: ${location}\n` +
-    `Step key: ${stepKey}\nAssumption: Send &#64;all a reminder &amp; record the scan.`);
+  const rejected = sent.at(-1);
+  assert.equal(rejected.text, words);
+  assert.equal(rejected.context.value.reference, `Design in view: ${location}\nAssumption on step: ${stepKey}`);
+  assert.equal(rejected.context.value.quotation, assumption);
+  assert.equal(first.state.designNote.error, "The correction is too long.");
+  assert.equal(first.state.designNote.words, words, "a refused send retains all typed words");
+  assert.equal(storage.get(first.state.designNote.key), words, "the refused draft still survives reopening");
 });
 
 test("earlier correction recovery reads drafts on demand and shows one at a time", async () => {

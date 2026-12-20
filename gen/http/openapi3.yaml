@@ -26075,7 +26075,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: Neither non-blank text nor an attachment was supplied, the selected guide client is not installed or does not support the requested options, a worker recipient or role mention cannot identify one registered worker, the message with its context and attachment manifest exceeds Chorus''s 4,000-character limit, a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide, or a revise_answers context carries no answer or answers a question the revision does not ask.'
+                    description: 'unprocessable: The message lacks text or an attachment, a design correction lacks the person''s words, the selected guide client cannot launch, a worker recipient or mention does not identify one worker, the composed message exceeds its limit (4,000 characters, or Chorus''s 16,000 characters for a design correction), an authoring or correction context targets someone other than the Architect, or a revise_answers context answers no question or a question the revision does not ask.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -42975,6 +42975,28 @@ components:
                 - answer
                 - selection
                 - seen_revision
+        DesignCorrection:
+            type: object
+            properties:
+                quotation:
+                    type: string
+                    description: The original wording of the saved item when the reference alone does not identify it. Empty when no quotation is needed.
+                    example: pu6
+                    maxLength: 16000
+                reference:
+                    type: string
+                    description: The saved version and exact row or path the person was reading, including its keys or address when needed.
+                    example: n5a
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    minLength: 1
+                    maxLength: 16000
+            description: The exact saved item addressed by a person's correction. The workspace supplies this as plain context for the Architect to read alongside the person's words. It does not grant permission to act on the item.
+            example:
+                quotation: pu6
+                reference: n5a
+            required:
+                - reference
+                - quotation
         DesignSnapshot:
             type: object
             properties:
@@ -52608,6 +52630,17 @@ components:
                                     - story_flow
                             value:
                                 $ref: '#/components/schemas/StoryFlowRef'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - design_correction
+                            value:
+                                $ref: '#/components/schemas/DesignCorrection'
                           required:
                             - type
                             - value

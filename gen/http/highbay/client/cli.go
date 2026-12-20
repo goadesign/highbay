@@ -715,6 +715,13 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 							err = goa.MergeErrors(err, err2)
 						}
 					}
+				case "design_correction":
+					actual, _ := body.Context.AsDesignCorrection()
+					if actual != nil {
+						if err2 := validateDesignCorrectionRequestBody(actual, "body.context.value"); err2 != nil {
+							err = goa.MergeErrors(err, err2)
+						}
+					}
 				case "live_target":
 					actual, _ := body.Context.AsLiveTarget()
 					if actual != nil {
@@ -786,6 +793,15 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 			}
 			u := v.Context
 			u.SetStoryFlow((*highbay.StoryFlowRef)(obj))
+			v.Context = u
+		case "design_correction":
+			actual, _ := body.Context.AsDesignCorrection()
+			var obj *highbay.DesignCorrection
+			if actual != nil {
+				obj = marshalDesignCorrectionRequestBodyToHighbayDesignCorrection(actual)
+			}
+			u := v.Context
+			u.SetDesignCorrection((*highbay.DesignCorrection)(obj))
 			v.Context = u
 		case "live_target":
 			actual, _ := body.Context.AsLiveTarget()

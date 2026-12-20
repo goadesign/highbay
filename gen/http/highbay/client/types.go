@@ -18351,6 +18351,16 @@ type StoryFlowRefRequestBody struct {
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 }
 
+// DesignCorrectionRequestBody is used to define fields on request body types.
+type DesignCorrectionRequestBody struct {
+	// The saved version and exact row or path the person was reading, including
+	// its keys or address when needed.
+	Reference string `form:"reference" json:"reference" xml:"reference"`
+	// The original wording of the saved item when the reference alone does not
+	// identify it. Empty when no quotation is needed.
+	Quotation string `form:"quotation" json:"quotation" xml:"quotation"`
+}
+
 // LiveTargetTrialRefRequestBody is used to define fields on request body types.
 type LiveTargetTrialRefRequestBody struct {
 	// The target that assembled the candidate when it belongs to a build target.
@@ -31205,6 +31215,7 @@ type TeamMessageSubjectRequestBody struct {
 	reviseAnswers       *DraftAmbiguityAnswersRequestBody
 	architectureElement *ArchitectureElementRefRequestBody
 	storyFlow           *StoryFlowRefRequestBody
+	designCorrection    *DesignCorrectionRequestBody
 	liveTarget          *LiveTargetTrialRefRequestBody
 }
 
@@ -31220,6 +31231,8 @@ const (
 	TeamMessageSubjectRequestBodyKindArchitectureElement TeamMessageSubjectRequestBodyKind = "architecture_element"
 	// TeamMessageSubjectRequestBodyKindStoryFlow identifies the story_flow branch.
 	TeamMessageSubjectRequestBodyKindStoryFlow TeamMessageSubjectRequestBodyKind = "story_flow"
+	// TeamMessageSubjectRequestBodyKindDesignCorrection identifies the design_correction branch.
+	TeamMessageSubjectRequestBodyKindDesignCorrection TeamMessageSubjectRequestBodyKind = "design_correction"
 	// TeamMessageSubjectRequestBodyKindLiveTarget identifies the live_target branch.
 	TeamMessageSubjectRequestBodyKindLiveTarget TeamMessageSubjectRequestBodyKind = "live_target"
 )
@@ -31325,6 +31338,30 @@ func (u *TeamMessageSubjectRequestBody) SetStoryFlow(v *StoryFlowRefRequestBody)
 	}
 }
 
+// NewTeamMessageSubjectRequestBodyDesignCorrection constructs TeamMessageSubjectRequestBody with the design_correction branch set.
+func NewTeamMessageSubjectRequestBodyDesignCorrection(v *DesignCorrectionRequestBody) TeamMessageSubjectRequestBody {
+	return TeamMessageSubjectRequestBody{
+		kind:             TeamMessageSubjectRequestBodyKindDesignCorrection,
+		designCorrection: v,
+	}
+}
+
+// AsDesignCorrection returns the value when the design_correction branch is selected.
+func (u TeamMessageSubjectRequestBody) AsDesignCorrection() (_ *DesignCorrectionRequestBody, ok bool) {
+	if u.kind != TeamMessageSubjectRequestBodyKindDesignCorrection {
+		return
+	}
+	return u.designCorrection, true
+}
+
+// SetDesignCorrection selects the design_correction branch and stores v.
+func (u *TeamMessageSubjectRequestBody) SetDesignCorrection(v *DesignCorrectionRequestBody) {
+	*u = TeamMessageSubjectRequestBody{
+		kind:             TeamMessageSubjectRequestBodyKindDesignCorrection,
+		designCorrection: v,
+	}
+}
+
 // NewTeamMessageSubjectRequestBodyLiveTarget constructs TeamMessageSubjectRequestBody with the live_target branch set.
 func NewTeamMessageSubjectRequestBodyLiveTarget(v *LiveTargetTrialRefRequestBody) TeamMessageSubjectRequestBody {
 	return TeamMessageSubjectRequestBody{
@@ -31365,6 +31402,7 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+			string(TeamMessageSubjectRequestBodyKindDesignCorrection),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	case TeamMessageSubjectRequestBodyKindRefineChange:
@@ -31387,6 +31425,11 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
 		}
 		return u.storyFlow, nil
+	case TeamMessageSubjectRequestBodyKindDesignCorrection:
+		if u.designCorrection == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
+		}
+		return u.designCorrection, nil
 	case TeamMessageSubjectRequestBodyKindLiveTarget:
 		if u.liveTarget == nil {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
@@ -31398,6 +31441,7 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+			string(TeamMessageSubjectRequestBodyKindDesignCorrection),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	}
@@ -31458,6 +31502,12 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStoryFlow(v)
+	case string(TeamMessageSubjectRequestBodyKindDesignCorrection):
+		var v *DesignCorrectionRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDesignCorrection(v)
 	case string(TeamMessageSubjectRequestBodyKindLiveTarget):
 		var v *LiveTargetTrialRefRequestBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -31473,6 +31523,7 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+			string(TeamMessageSubjectRequestBodyKindDesignCorrection),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	}
@@ -34995,6 +35046,15 @@ func NewSendTeamMessageRequestBody(p *highbay.SendTeamMessagePayload) *SendTeamM
 			}
 			u := contextValue
 			u.SetStoryFlow((*StoryFlowRefRequestBody)(obj))
+			contextValue = u
+		case "design_correction":
+			actual, _ := p.Context.AsDesignCorrection()
+			var obj *DesignCorrectionRequestBody
+			if actual != nil {
+				obj = marshalHighbayDesignCorrectionToDesignCorrectionRequestBody(actual)
+			}
+			u := contextValue
+			u.SetDesignCorrection((*DesignCorrectionRequestBody)(obj))
 			contextValue = u
 		case "live_target":
 			actual, _ := p.Context.AsLiveTarget()
@@ -89772,6 +89832,38 @@ func ValidateStoryFlowRefRequestBody(body *StoryFlowRefRequestBody) (err error) 
 func validateStoryFlowRefRequestBody(body *StoryFlowRefRequestBody, path string) (err error) {
 	if utf8.RuneCountInString(body.Story) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".story", body.Story, utf8.RuneCountInString(body.Story), 1, true))
+	}
+	return
+}
+
+// ValidateDesignCorrectionRequestBody runs the validations defined on
+// DesignCorrection
+func ValidateDesignCorrectionRequestBody(body *DesignCorrectionRequestBody) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.reference", body.Reference, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(body.Reference) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", body.Reference, utf8.RuneCountInString(body.Reference), 1, true))
+	}
+	if utf8.RuneCountInString(body.Reference) > 16000 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", body.Reference, utf8.RuneCountInString(body.Reference), 16000, false))
+	}
+	if utf8.RuneCountInString(body.Quotation) > 16000 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.quotation", body.Quotation, utf8.RuneCountInString(body.Quotation), 16000, false))
+	}
+	return
+}
+
+// validateDesignCorrectionRequestBody checks DesignCorrection and reports
+// errors using the path supplied by its caller
+func validateDesignCorrectionRequestBody(body *DesignCorrectionRequestBody, path string) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".reference", body.Reference, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(body.Reference) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reference", body.Reference, utf8.RuneCountInString(body.Reference), 1, true))
+	}
+	if utf8.RuneCountInString(body.Reference) > 16000 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reference", body.Reference, utf8.RuneCountInString(body.Reference), 16000, false))
+	}
+	if utf8.RuneCountInString(body.Quotation) > 16000 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".quotation", body.Quotation, utf8.RuneCountInString(body.Quotation), 16000, false))
 	}
 	return
 }

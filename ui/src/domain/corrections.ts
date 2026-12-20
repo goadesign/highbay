@@ -1,4 +1,5 @@
 import { draftKey } from "../browser-storage";
+import type { DesignCorrection } from "../types";
 import type { DesignNoteDraft } from "../workspace-route";
 import { addressFromURL, workspaceURL } from "./journey";
 
@@ -73,25 +74,19 @@ export function* earlierCorrectionKeys(matches: (key: string) => boolean): Itera
 }
 
 // correctionReference gives the Architect the version and exact item behind a note.
-export function correctionReference(changeID: string, version: CorrectionVersion, target: CorrectionTarget, subject: string): string {
+export function correctionReference(changeID: string, version: CorrectionVersion, target: CorrectionTarget, subject: string): DesignCorrection {
   const [kind, key, child] = target;
   if (version.kind === "discover") {
     const row = kind === "outcome" ? `outcome ${key}` : "system scope";
-    return `Discover v${version.revision}, ${row} (${changeID})\n${referenceText(subject)}`;
+    return { reference: `Discover v${version.revision}, ${row} (${changeID})`, quotation: subject };
   }
-  if (kind === "scope" || kind === "outcome") return `Proposal revision ${version.revision}.`;
+  if (kind === "scope" || kind === "outcome") return { reference: `Proposal revision ${version.revision}.`, quotation: "" };
   const address = workspaceURL({ kind: "change", id: changeID, proposal: {
     revision: version.revision, saved: true, walk: { kind: "flow", flowKey: key,
       path: kind === "example" ? { kind: "example", key: child } : undefined },
   } });
   const reference = `Design in view: ${address}`;
-  if (kind === "step") return `${reference}\nStep key: ${referenceText(child)}`;
-  if (kind === "assumption") return `${reference}\nStep key: ${referenceText(child)}\nAssumption: ${referenceText(target[3])}`;
-  return reference;
-}
-
-// referenceText keeps saved design words readable in Markdown without routing
-// mentions from those words in Chorus. The person's typed note stays separate.
-function referenceText(words: string): string {
-  return words.replaceAll("&", "&amp;").replaceAll("@", "&#64;");
+  if (kind === "step") return { reference: `${reference}\nStep key: ${child}`, quotation: "" };
+  if (kind === "assumption") return { reference: `${reference}\nAssumption on step: ${child}`, quotation: target[3] };
+  return { reference, quotation: "" };
 }

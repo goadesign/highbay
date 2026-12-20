@@ -2738,6 +2738,18 @@ type DesignAnswer struct {
 	SeenRevision string
 }
 
+// The exact saved item addressed by a person's correction. The workspace
+// supplies this as plain context for the Architect to read alongside the
+// person's words. It does not grant permission to act on the item.
+type DesignCorrection struct {
+	// The saved version and exact row or path the person was reading, including
+	// its keys or address when needed.
+	Reference string
+	// The original wording of the saved item when the reference alone does not
+	// identify it. Empty when no quotation is needed.
+	Quotation string
+}
+
 // Exact files of one Go module containing a Goa/Goa-AI design package at
 // design/. Paths are clean, relative to the module root, and name only .go,
 // go.mod and go.sum files; go.mod, go.sum and at least one design/*.go file
@@ -14460,6 +14472,44 @@ func validatejsonDesignAnswerTransport(value *jsonDesignAnswerTransport) (err er
 	return err
 }
 
+// jsonDesignCorrectionTransport stores JSON fields until they have been validated.
+type jsonDesignCorrectionTransport struct {
+	// The saved version and exact row or path the person was reading, including
+	// its keys or address when needed.
+	Reference *string `json:"reference"`
+	// The original wording of the saved item when the reference alone does not
+	// identify it. Empty when no quotation is needed.
+	Quotation *string `json:"quotation"`
+}
+
+// validatejsonDesignCorrectionTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignCorrectionTransport(value *jsonDesignCorrectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
+	}
+	if value.Quotation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("quotation", "body"))
+	}
+	if value.Reference != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reference", *value.Reference, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Reference) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *value.Reference, utf8.RuneCountInString(*value.Reference), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Reference) > 16000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *value.Reference, utf8.RuneCountInString(*value.Reference), 16000, false))
+		}
+	}
+	if value.Quotation != nil {
+		if utf8.RuneCountInString(*value.Quotation) > 16000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.quotation", *value.Quotation, utf8.RuneCountInString(*value.Quotation), 16000, false))
+		}
+	}
+	return err
+}
+
 // jsonDesignSnapshotTransport stores JSON fields until they have been validated.
 type jsonDesignSnapshotTransport struct {
 	// File contents keyed by module-relative path, such as design/design.go or
@@ -21580,6 +21630,13 @@ func validatejsonSendTeamMessagePayloadTransport(value *jsonSendTeamMessagePaylo
 				actual, _ := value.Context.AsStoryFlow()
 				if actual != nil {
 					if err2 := validatejsonStoryFlowRefTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "design_correction":
+				actual, _ := value.Context.AsDesignCorrection()
+				if actual != nil {
+					if err2 := validatejsonDesignCorrectionTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -36709,6 +36766,21 @@ func validateDeclineRevisionPayloadOriginal(value *DeclineRevisionPayload) (err 
 	return err
 }
 
+// validateDesignCorrectionOriginal checks the original typed value before JSON conversion.
+func validateDesignCorrectionOriginal(value *DesignCorrection) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.reference", value.Reference, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(value.Reference) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reference", value.Reference, utf8.RuneCountInString(value.Reference), 1, true))
+	}
+	if utf8.RuneCountInString(value.Reference) > 16000 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reference", value.Reference, utf8.RuneCountInString(value.Reference), 16000, false))
+	}
+	if utf8.RuneCountInString(value.Quotation) > 16000 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.quotation", value.Quotation, utf8.RuneCountInString(value.Quotation), 16000, false))
+	}
+	return err
+}
+
 // validateDesignSnapshotOriginal checks the original typed value before JSON conversion.
 func validateDesignSnapshotOriginal(value *DesignSnapshot) (err error) {
 	if value.Files == nil {
@@ -38352,6 +38424,13 @@ func validateSendTeamMessagePayloadOriginal(value *SendTeamMessagePayload) (err 
 				actual, _ := value.Context.AsStoryFlow()
 				if actual != nil {
 					if err2 := validateStoryFlowRefOriginal(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "design_correction":
+				actual, _ := value.Context.AsDesignCorrection()
+				if actual != nil {
+					if err2 := validateDesignCorrectionOriginal(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -51696,6 +51775,7 @@ type jsonTeamMessageSubjectTransport struct {
 	ReviseAnswers       *jsonDraftAmbiguityAnswersTransport
 	ArchitectureElement *jsonArchitectureElementRefTransport
 	StoryFlow           *jsonStoryFlowRefTransport
+	DesignCorrection    *jsonDesignCorrectionTransport
 	LiveTarget          *jsonLiveTargetTrialRefTransport
 }
 
@@ -51707,6 +51787,7 @@ const (
 	jsonTeamMessageSubjectTransportKindReviseAnswers       jsonTeamMessageSubjectTransportKind = "revise_answers"
 	jsonTeamMessageSubjectTransportKindArchitectureElement jsonTeamMessageSubjectTransportKind = "architecture_element"
 	jsonTeamMessageSubjectTransportKindStoryFlow           jsonTeamMessageSubjectTransportKind = "story_flow"
+	jsonTeamMessageSubjectTransportKindDesignCorrection    jsonTeamMessageSubjectTransportKind = "design_correction"
 	jsonTeamMessageSubjectTransportKindLiveTarget          jsonTeamMessageSubjectTransportKind = "live_target"
 )
 
@@ -51791,6 +51872,25 @@ func (u *jsonTeamMessageSubjectTransport) SetStoryFlow(value *jsonStoryFlowRefTr
 	u.StoryFlow = value
 }
 
+// newjsonTeamMessageSubjectTransportDesignCorrection creates jsonTeamMessageSubjectTransport with its design_correction branch selected.
+func newjsonTeamMessageSubjectTransportDesignCorrection(value *jsonDesignCorrectionTransport) jsonTeamMessageSubjectTransport {
+	return jsonTeamMessageSubjectTransport{kind: jsonTeamMessageSubjectTransportKindDesignCorrection, DesignCorrection: value}
+}
+
+// AsDesignCorrection returns the design_correction branch when it is selected.
+func (u jsonTeamMessageSubjectTransport) AsDesignCorrection() (_ *jsonDesignCorrectionTransport, ok bool) {
+	if u.kind != jsonTeamMessageSubjectTransportKindDesignCorrection {
+		return
+	}
+	return u.DesignCorrection, true
+}
+
+// SetDesignCorrection selects the design_correction branch.
+func (u *jsonTeamMessageSubjectTransport) SetDesignCorrection(value *jsonDesignCorrectionTransport) {
+	u.kind = jsonTeamMessageSubjectTransportKindDesignCorrection
+	u.DesignCorrection = value
+}
+
 // newjsonTeamMessageSubjectTransportLiveTarget creates jsonTeamMessageSubjectTransport with its live_target branch selected.
 func newjsonTeamMessageSubjectTransportLiveTarget(value *jsonLiveTargetTrialRefTransport) jsonTeamMessageSubjectTransport {
 	return jsonTeamMessageSubjectTransport{kind: jsonTeamMessageSubjectTransportKindLiveTarget, LiveTarget: value}
@@ -51833,6 +51933,11 @@ func (u jsonTeamMessageSubjectTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonTeamMessageSubjectTransport")
 		}
 		return nil
+	case jsonTeamMessageSubjectTransportKindDesignCorrection:
+		if u.DesignCorrection == nil {
+			return goa.MissingFieldError("value", "jsonTeamMessageSubjectTransport")
+		}
+		return nil
 	case jsonTeamMessageSubjectTransportKindLiveTarget:
 		if u.LiveTarget == nil {
 			return goa.MissingFieldError("value", "jsonTeamMessageSubjectTransport")
@@ -51841,7 +51946,7 @@ func (u jsonTeamMessageSubjectTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "jsonTeamMessageSubjectTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonTeamMessageSubjectTransportKindRefineChange), string(jsonTeamMessageSubjectTransportKindReviseAnswers), string(jsonTeamMessageSubjectTransportKindArchitectureElement), string(jsonTeamMessageSubjectTransportKindStoryFlow), string(jsonTeamMessageSubjectTransportKindLiveTarget)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonTeamMessageSubjectTransportKindRefineChange), string(jsonTeamMessageSubjectTransportKindReviseAnswers), string(jsonTeamMessageSubjectTransportKindArchitectureElement), string(jsonTeamMessageSubjectTransportKindStoryFlow), string(jsonTeamMessageSubjectTransportKindDesignCorrection), string(jsonTeamMessageSubjectTransportKindLiveTarget)})
 	}
 }
 
@@ -51860,6 +51965,8 @@ func (u jsonTeamMessageSubjectTransport) MarshalJSON() ([]byte, error) {
 		value = u.ArchitectureElement
 	case jsonTeamMessageSubjectTransportKindStoryFlow:
 		value = u.StoryFlow
+	case jsonTeamMessageSubjectTransportKindDesignCorrection:
+		value = u.DesignCorrection
 	case jsonTeamMessageSubjectTransportKindLiveTarget:
 		value = u.LiveTarget
 	default:
@@ -51934,6 +52041,15 @@ func (u *jsonTeamMessageSubjectTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonTeamMessageSubjectTransportKindStoryFlow
 		u.StoryFlow = value
+	case string(jsonTeamMessageSubjectTransportKindDesignCorrection):
+		var value *jsonDesignCorrectionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTeamMessageSubjectTransportKindDesignCorrection
+		u.DesignCorrection = value
 	case string(jsonTeamMessageSubjectTransportKindLiveTarget):
 		var value *jsonLiveTargetTrialRefTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -51944,7 +52060,7 @@ func (u *jsonTeamMessageSubjectTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonTeamMessageSubjectTransportKindLiveTarget
 		u.LiveTarget = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonTeamMessageSubjectTransportKindRefineChange), string(jsonTeamMessageSubjectTransportKindReviseAnswers), string(jsonTeamMessageSubjectTransportKindArchitectureElement), string(jsonTeamMessageSubjectTransportKindStoryFlow), string(jsonTeamMessageSubjectTransportKindLiveTarget)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonTeamMessageSubjectTransportKindRefineChange), string(jsonTeamMessageSubjectTransportKindReviseAnswers), string(jsonTeamMessageSubjectTransportKindArchitectureElement), string(jsonTeamMessageSubjectTransportKindStoryFlow), string(jsonTeamMessageSubjectTransportKindDesignCorrection), string(jsonTeamMessageSubjectTransportKindLiveTarget)})
 	}
 	return u.Validate()
 }
@@ -67443,6 +67559,92 @@ func DecodeDesignAnswer(data []byte) (out *DesignAnswer, err error) {
 			Answer:       *body.Answer,
 			Selection:    *body.Selection,
 			SeenRevision: *body.SeenRevision,
+		}
+	}
+	return out, nil
+}
+
+// EncodeDesignCorrection turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignCorrection(in *DesignCorrection) ([]byte, error) {
+	if err := checkDesignCorrectionValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignCorrection JSON: %w", err)
+	}
+	if err := validateDesignCorrectionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignCorrection value: %w", err)
+	}
+	var body *jsonDesignCorrectionTransport
+	{
+		body = &jsonDesignCorrectionTransport{
+			Reference: &in.Reference,
+			Quotation: &in.Quotation,
+		}
+	}
+	if err := validatejsonDesignCorrectionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignCorrection JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignCorrection JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignCorrectionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignCorrectionValue(in *DesignCorrection) error {
+	if err := checkDesignCorrectionValue(in); err != nil {
+		return fmt.Errorf("validate DesignCorrection value: %w", err)
+	}
+	if err := validateDesignCorrectionOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignCorrection value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignCorrection")
+	}
+
+	var body *jsonDesignCorrectionTransport
+	{
+		body = &jsonDesignCorrectionTransport{
+			Reference: &in.Reference,
+			Quotation: &in.Quotation,
+		}
+	}
+	if err := validatejsonDesignCorrectionTransport(body); err != nil {
+		return fmt.Errorf("validate DesignCorrection value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignCorrection checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignCorrection(data []byte) (out *DesignCorrection, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignCorrection JSON: %w", err)
+	}
+	if err := validateDesignCorrectionJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignCorrection JSON: %w", err)
+	}
+	var body *jsonDesignCorrectionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignCorrection JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignCorrection JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignCorrection JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignCorrectionTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignCorrection JSON: %w", err)
+	}
+	{
+		out = &DesignCorrection{
+			Reference: *body.Reference,
+			Quotation: *body.Quotation,
 		}
 	}
 	return out, nil
@@ -85152,6 +85354,15 @@ func EncodeSendTeamMessagePayload(in *SendTeamMessagePayload) ([]byte, error) {
 				u := contextValue
 				u.SetStoryFlow((*jsonStoryFlowRefTransport)(obj))
 				contextValue = u
+			case "design_correction":
+				actual, _ := in.Context.AsDesignCorrection()
+				var obj *jsonDesignCorrectionTransport
+				if actual != nil {
+					obj = encodeDesignCorrectionToDesignCorrectionTransport(actual)
+				}
+				u := contextValue
+				u.SetDesignCorrection((*jsonDesignCorrectionTransport)(obj))
+				contextValue = u
 			case "live_target":
 				actual, _ := in.Context.AsLiveTarget()
 				var obj *jsonLiveTargetTrialRefTransport
@@ -85252,6 +85463,15 @@ func ValidateSendTeamMessagePayloadValue(in *SendTeamMessagePayload) error {
 				}
 				u := contextValue
 				u.SetStoryFlow((*jsonStoryFlowRefTransport)(obj))
+				contextValue = u
+			case "design_correction":
+				actual, _ := in.Context.AsDesignCorrection()
+				var obj *jsonDesignCorrectionTransport
+				if actual != nil {
+					obj = encodeDesignCorrectionToDesignCorrectionTransport(actual)
+				}
+				u := contextValue
+				u.SetDesignCorrection((*jsonDesignCorrectionTransport)(obj))
 				contextValue = u
 			case "live_target":
 				actual, _ := in.Context.AsLiveTarget()
@@ -85356,6 +85576,15 @@ func DecodeSendTeamMessagePayload(data []byte) (out *SendTeamMessagePayload, err
 				}
 				u := out.Context
 				u.SetStoryFlow((*StoryFlowRef)(obj))
+				out.Context = u
+			case "design_correction":
+				actual, _ := body.Context.AsDesignCorrection()
+				var obj *DesignCorrection
+				if actual != nil {
+					obj = decodeDesignCorrectionTransportToDesignCorrection(actual)
+				}
+				u := out.Context
+				u.SetDesignCorrection((*DesignCorrection)(obj))
 				out.Context = u
 			case "live_target":
 				actual, _ := body.Context.AsLiveTarget()
@@ -112432,6 +112661,15 @@ func decodeDesignAnswerTransportToDesignAnswer(v *jsonDesignAnswerTransport) *De
 	return res
 }
 
+func decodeDesignCorrectionTransportToDesignCorrection(v *jsonDesignCorrectionTransport) *DesignCorrection {
+	res := &DesignCorrection{
+		Reference: *v.Reference,
+		Quotation: *v.Quotation,
+	}
+
+	return res
+}
+
 func decodeDesignSnapshotTransportToDesignSnapshot(v *jsonDesignSnapshotTransport) *DesignSnapshot {
 	res := &DesignSnapshot{}
 	res.Files = make(map[string]string, len(v.Files))
@@ -119823,6 +120061,15 @@ func encodeDesignAnswerToDesignAnswerTransport2(v *DesignAnswer) *jsonDesignAnsw
 		Answer:       &v.Answer,
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignCorrectionToDesignCorrectionTransport(v *DesignCorrection) *jsonDesignCorrectionTransport {
+	res := &jsonDesignCorrectionTransport{
+		Reference: &v.Reference,
+		Quotation: &v.Quotation,
 	}
 
 	return res
@@ -145399,6 +145646,50 @@ func validateDeclineRevisionPayloadJSONValue(path string, value any, description
 	return nil
 }
 
+// validateDesignCorrectionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignCorrectionJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "quotation":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The original wording of the saved item when the reference alone does not identify it. Empty when no quotation is needed.",
+			); err != nil {
+				return err
+			}
+		case "reference":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The saved version and exact row or path the person was reading, including its keys or address when needed.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"quotation",
+				"reference",
+			})
+		}
+	}
+	return nil
+}
+
 // validateDesignSnapshotJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateDesignSnapshotJSONValue(path string, value any, description string) error {
 	field := path
@@ -152704,6 +152995,8 @@ func validateSendTeamMessagePayloadJSONValue5(path string, value any, descriptio
 		return validateArchitectureElementRefJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "story_flow":
 		return validateSendTeamMessagePayloadJSONValue6(generatedJSONChildPath(path, "value", false), branch, "")
+	case "design_correction":
+		return validateDesignCorrectionJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "live_target":
 		return validateLiveTargetTrialRefJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
@@ -174413,6 +174706,39 @@ func checkDesignAnswerValue(in *DesignAnswer) error {
 	return nil
 }
 
+// checkDesignCorrectionValue checks text and cycles before conversion.
+func checkDesignCorrectionValue(in *DesignCorrection) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkDesignCorrectionDesignCorrectionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignCorrectionDesignCorrectionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDesignCorrectionDesignCorrectionValue(in *DesignCorrection, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Reference)) {
+			return generatedJSONChildPath("", "reference", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Quotation)) {
+			return generatedJSONChildPath("", "quotation", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
 // checkDesignSnapshotValue checks text and cycles before conversion.
 func checkDesignSnapshotValue(in *DesignSnapshot) error {
 	if in == nil {
@@ -179546,6 +179872,12 @@ func checkSendTeamMessagePayloadSendTeamMessagePayloadValue(in *SendTeamMessageP
 		if branch1, ok := in.Context.AsStoryFlow(); ok {
 			_ = branch1
 			if suffix, err := checkSendTeamMessagePayloadStoryFlowRefValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "context", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Context.AsDesignCorrection(); ok {
+			_ = branch1
+			if suffix, err := checkDesignCorrectionDesignCorrectionValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "context", false), "value", false) + suffix, err
 			}
 		}

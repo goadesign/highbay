@@ -11434,6 +11434,7 @@ type TeamMessageSubject struct {
 	reviseAnswers       *DraftAmbiguityAnswers
 	architectureElement *ArchitectureElementRef
 	storyFlow           *StoryFlowRef
+	designCorrection    *DesignCorrection
 	liveTarget          *LiveTargetTrialRef
 }
 
@@ -11449,6 +11450,8 @@ const (
 	TeamMessageSubjectKindArchitectureElement TeamMessageSubjectKind = "architecture_element"
 	// TeamMessageSubjectKindStoryFlow identifies the story_flow branch.
 	TeamMessageSubjectKindStoryFlow TeamMessageSubjectKind = "story_flow"
+	// TeamMessageSubjectKindDesignCorrection identifies the design_correction branch.
+	TeamMessageSubjectKindDesignCorrection TeamMessageSubjectKind = "design_correction"
 	// TeamMessageSubjectKindLiveTarget identifies the live_target branch.
 	TeamMessageSubjectKindLiveTarget TeamMessageSubjectKind = "live_target"
 )
@@ -11554,6 +11557,30 @@ func (u *TeamMessageSubject) SetStoryFlow(v *StoryFlowRef) {
 	}
 }
 
+// NewTeamMessageSubjectDesignCorrection constructs TeamMessageSubject with the design_correction branch set.
+func NewTeamMessageSubjectDesignCorrection(v *DesignCorrection) TeamMessageSubject {
+	return TeamMessageSubject{
+		kind:             TeamMessageSubjectKindDesignCorrection,
+		designCorrection: v,
+	}
+}
+
+// AsDesignCorrection returns the value when the design_correction branch is selected.
+func (u TeamMessageSubject) AsDesignCorrection() (_ *DesignCorrection, ok bool) {
+	if u.kind != TeamMessageSubjectKindDesignCorrection {
+		return
+	}
+	return u.designCorrection, true
+}
+
+// SetDesignCorrection selects the design_correction branch and stores v.
+func (u *TeamMessageSubject) SetDesignCorrection(v *DesignCorrection) {
+	*u = TeamMessageSubject{
+		kind:             TeamMessageSubjectKindDesignCorrection,
+		designCorrection: v,
+	}
+}
+
 // NewTeamMessageSubjectLiveTarget constructs TeamMessageSubject with the live_target branch set.
 func NewTeamMessageSubjectLiveTarget(v *LiveTargetTrialRef) TeamMessageSubject {
 	return TeamMessageSubject{
@@ -11594,6 +11621,7 @@ func (u TeamMessageSubject) Value() (any, error) {
 			string(TeamMessageSubjectKindReviseAnswers),
 			string(TeamMessageSubjectKindArchitectureElement),
 			string(TeamMessageSubjectKindStoryFlow),
+			string(TeamMessageSubjectKindDesignCorrection),
 			string(TeamMessageSubjectKindLiveTarget),
 		})
 	case TeamMessageSubjectKindRefineChange:
@@ -11616,6 +11644,11 @@ func (u TeamMessageSubject) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubject")
 		}
 		return u.storyFlow, nil
+	case TeamMessageSubjectKindDesignCorrection:
+		if u.designCorrection == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubject")
+		}
+		return u.designCorrection, nil
 	case TeamMessageSubjectKindLiveTarget:
 		if u.liveTarget == nil {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubject")
@@ -11627,6 +11660,7 @@ func (u TeamMessageSubject) Value() (any, error) {
 			string(TeamMessageSubjectKindReviseAnswers),
 			string(TeamMessageSubjectKindArchitectureElement),
 			string(TeamMessageSubjectKindStoryFlow),
+			string(TeamMessageSubjectKindDesignCorrection),
 			string(TeamMessageSubjectKindLiveTarget),
 		})
 	}
@@ -11687,6 +11721,12 @@ func (u *TeamMessageSubject) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStoryFlow(v)
+	case string(TeamMessageSubjectKindDesignCorrection):
+		var v *DesignCorrection
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDesignCorrection(v)
 	case string(TeamMessageSubjectKindLiveTarget):
 		var v *LiveTargetTrialRef
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -11702,6 +11742,7 @@ func (u *TeamMessageSubject) UnmarshalJSON(data []byte) error {
 			string(TeamMessageSubjectKindReviseAnswers),
 			string(TeamMessageSubjectKindArchitectureElement),
 			string(TeamMessageSubjectKindStoryFlow),
+			string(TeamMessageSubjectKindDesignCorrection),
 			string(TeamMessageSubjectKindLiveTarget),
 		})
 	}

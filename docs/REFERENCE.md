@@ -4860,13 +4860,22 @@ when directly mentioned or when an `@all` message addresses a registered
 Skeptic. Supply `guide_choice` to select the Architect's client, or let Highbay use the
 saved choice or discover an installed default. One optional `context`
 can ask the Architect to revise an existing Change Card (`refine_change`),
-include answers (`revise_answers`), or identify an architecture element
+include answers (`revise_answers`), identify a correction target
+(`design_correction`), or identify an architecture element
 (`architecture_element`) or Story flow (`story_flow`). The two revision
-contexts require `to: "guide"`. The architecture and flow contexts can go
-to any recipient. A successful request returns the posted message.
+contexts and the correction context require `to: "guide"`. The architecture
+and flow contexts can go to any recipient. A successful request returns the
+posted message.
 An invalid selection or context returns `422`, such as `service_key targets
 only a builder worker` or `multiple service-scoped builders are registered;
 specify service_key to message one`.
+
+A `design_correction` carries a `reference` to the saved item and its original
+`quotation` when the reference alone is insufficient. Send the person's
+correction in non-blank `text`. Highbay preserves the original wording and
+resolves recipient mentions only from `text`. The complete correction must fit
+in one 16,000-character Chorus message. If it does not fit, Highbay returns
+`422` before posting or starting an agent, and the browser keeps the draft.
 
 When Chorus or Herdr Core cannot accept the request, it returns `503`.
 When a reply to a person question posts to Chorus but Highbay cannot save

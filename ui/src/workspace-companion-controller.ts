@@ -180,13 +180,14 @@ export function createCompanionController(host: CompanionControllerHost) {
     note.error = null;
     host.render();
     const context = note.context;
-    const text = context.kind === "walk" ? note.words + "\n\nDesign in view: " + context.location + "&version=saved" :
-      context.kind === "inspection" ? note.words + "\n\n> " + note.subject.replaceAll("\n", "\n> ") +
-        "\n\n" + context.label + ": " + context.location :
-        note.words + "\n\n" + correctionReference(note.changeID, context.version, context.target, note.subject);
+    const text = context.kind === "inspection" ? note.words + "\n\n> " + note.subject.replaceAll("\n", "\n> ") +
+      "\n\n" + context.label + ": " + context.location : note.words;
+    const correction = context.kind === "walk" ? { reference: `Design in view: ${context.location}&version=saved`, quotation: "" } :
+      context.kind === "correction" ? correctionReference(note.changeID, context.version, context.target, note.subject) : undefined;
     const result = await host.request("send_team_message", {
       to: "guide",
       text,
+      context: correction === undefined ? undefined : { type: "design_correction", value: correction },
       attachments: [],
     });
     state.sendingDesignNote = false;
