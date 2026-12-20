@@ -359,7 +359,7 @@ export function NeedsYouTray({
                     : request.type === "question"
                       ? request.value.prompt
                       : request.type === "verdict"
-                        ? "Review result"
+                        ? "Verification passed. Review result"
                         : "Ready to agree.";
                   return (
                     <li key={itemKey} className="needs-you-tray-row">

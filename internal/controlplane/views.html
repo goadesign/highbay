@@ -93276,7 +93276,7 @@ proposal: {
 revision: request.value.request_revision,
 decision: request.type === "question" ? request.value.decision_key : void 0
 }
-}, badgeVariant = request.type === "design_update" ? "warning" : request.type === "question" ? "accent" : "success", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Review result" : "Ready to agree.";
+}, badgeVariant = request.type === "design_update" ? "warning" : request.type === "question" ? "accent" : "success", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Verification passed. Review result" : "Ready to agree.";
 return /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("li", { className: "needs-you-tray-row", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(
 WorkspaceLink,
 {
@@ -121675,7 +121675,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragm
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(BuildStatusMark, { status: selectedRow.status, animated: selectedRow.pulse }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("h2", { tabIndex: -1, "aria-describedby": rowDescription, children: "Build setup" })
 ] }) }),
-paused ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: "Your agreement is saved. Highbay is preparing working copies and build agents automatically." }),
+paused || offline || setupStopped ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: "Your agreement is saved. Highbay is preparing working copies and build agents automatically." }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 ProgressChecklist,
 {

@@ -2529,6 +2529,46 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
   if ((await until(tab, `Boolean(${review})`)).timed_out) {
     throw new Error("verify-repair-recovery: Needs you must offer the same passed run as Review result");
   }
+  const trayDetail = "Verification passed. Review result";
+  const trayCopy = await evaluate(tab, `(() => {
+    const link = (${review});
+    return {
+      title: link.querySelector(".needs-you-tray-meta strong")?.innerText.trim(),
+      detail: link.querySelector(".needs-you-tray-detail")?.innerText.trim(),
+    };
+  })()`);
+  if (trayCopy.detail !== trayDetail) {
+    throw new Error(`verify-repair-recovery: Needs you must name the passed outcome, got ${JSON.stringify(trayCopy.detail)}`);
+  }
+  const { result: { objectId } } = await tab.dt.send("Runtime.evaluate", { expression: review }, tab.sessionId);
+  const { nodes: [accessibleLink] } = await tab.dt.send("Accessibility.getPartialAXTree", {
+    objectId, fetchRelatives: false,
+  }, tab.sessionId);
+  await tab.dt.send("Runtime.releaseObject", { objectId }, tab.sessionId);
+  const name = accessibleLink?.name?.value;
+  if (!trayCopy.title || accessibleLink?.role?.value !== "link" || name !== `Validate ${trayCopy.title} ${trayDetail}`) {
+    throw new Error(`verify-repair-recovery: Needs you link must announce Validate, the request, and the passed result, got ${JSON.stringify(name)}`);
+  }
+
+  const activeThemes = captureDir ? themes : [themes[0]];
+  for (const vp of viewports) {
+    for (const theme of activeThemes) {
+      await setViewportAndTheme(tab, vp, theme);
+      const fits = await evaluate(tab, `(() => {
+        const detail = (${review})?.querySelector(".needs-you-tray-detail");
+        if (!detail) return false;
+        const text = document.createRange();
+        text.selectNodeContents(detail);
+        const box = detail.getBoundingClientRect();
+        return box.width > 0 && box.left >= -1 && box.right <= innerWidth + 1 &&
+          box.top >= -1 && box.bottom <= innerHeight + 1 && Array.from(text.getClientRects()).every((line) =>
+            line.left >= box.left - 1 && line.right <= box.right + 1 && line.bottom <= box.bottom + 1);
+      })()`);
+      if (!fits) throw new Error(`verify-repair-recovery: passed Needs you wording clipped on ${vp.name} ${theme}`);
+      if (captureDir) await capturePNG(tab, path.join(captureDir, scenarioName, `needs-you-verdict-${vp.name}-${theme}.png`));
+    }
+  }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
   await evaluate(tab, `(${review}).click()`);
   const mergeReady = await until(
     tab,
