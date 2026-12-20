@@ -208,7 +208,8 @@ the draft:
    `succeeded`, or `failed` with a diagnostic. A system's evaluation connects
    the Story, the C4 model, the contracts and the design doc, and reports each
    reference that does not resolve as a diagnostic; `get_studio_snapshot`
-   returns the whole result. The server keeps one evaluation per project in
+   returns the bounded overview, and `read_design_detail` returns the
+   whole result in pages. The server keeps one evaluation per project in
    memory. A refresh returns the running or succeeded evaluation while the
    draft and the server's record of what the draft was made from are
    unchanged; a change to either, or a failed evaluation, starts a new one.

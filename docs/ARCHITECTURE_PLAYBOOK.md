@@ -210,7 +210,7 @@ The project's team has four roles. Each name below is followed by the role's
 name on the wire, which tool policies and records use:
 
 - **The Architect** (`guide`) is the agent the user talks to. Working in its `.highbay-draft` copy inside the project folder (never in the project folder itself), it writes the four design parts, evaluates the draft with `refresh_story`, and proposes and revises Change Cards. It declares each open choice as a **Decision** on a flow or step, with options that state their structural changes.
-- **The Skeptic** (`skeptic`) is an independent, read-only reviewer. Highbay starts it when the Architect proposes or revises a change whose evaluation reports no diagnostic that blocks agreement and, when the Story has flows, at least one finished flow. It prefers a different coding-agent family from the Architect's, works in a private folder outside the project, reads the evaluated design with `get_studio_snapshot`, and records its review notes with `submit_design_review`. Its instructions and tool permissions make it read-only. Like every agent, it runs with the user's operating system permissions.
+- **The Skeptic** (`skeptic`) is an independent, read-only reviewer. Highbay starts it when the Architect proposes or revises a change whose evaluation reports no diagnostic that blocks agreement and, when the Story has flows, at least one finished flow. It prefers a different coding-agent family from the Architect's, works in a private folder outside the project, reads the evaluated design overview with `get_studio_snapshot` and its exact parts with `read_design_detail`, and records its review notes with `submit_design_review`. Its instructions and tool permissions make it read-only. Like every agent, it runs with the user's operating system permissions.
 - **The Builders** (`builder`) write the hand-written code of the services a build changes. Each Builder works on one service at a time, a **slice**, on the branch `highbay/build-<n>-<service_key>`. A build has 0 to 4 Builders.
 - **The Tester** (`test_writer`) writes one scenario test per finished flow in the `eval/` module, in its own working copy.
 
@@ -668,7 +668,7 @@ and a plain-English fix:
 | `client_package_name` | An external system a service calls cannot give its client a valid Go package name: the derived name is not a valid identifier, a `clientPackage` Prop is empty, or two called systems derive the same package name in one caller. An external system with no declared `Key()` takes its package name from its display name. Failures coalesce to one diagnostic per system (or per colliding pair), carrying the system names, calling services, and attempted package; the Architect reads the design-DSL instruction, while the person reads which system the Architect will name. |
 
 The Architect and Skeptic read the design evaluation through
-`get_studio_snapshot`. Its `agreement` field gives the readiness and blockers.
+`get_studio_snapshot`. Its `agreement_state` field gives the readiness state.
 The Agreement gate in
 [`studio_agreement.go`](../internal/controlplane/studio_agreement.go) computes
 that answer, and `confirm_intent` applies the same gate. For a new change to
