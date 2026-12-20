@@ -4,10 +4,13 @@ package project
 
 import (
 	"fmt"
+	"testing"
 
 	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/goldenpath"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"goa.design/goa-ai/runtime/agent/model"
 )
 
@@ -16,6 +19,32 @@ const roleQuestionChangeID = "change-1"
 
 // roleQuestionRevision identifies the pending design read by the Skeptic.
 const roleQuestionRevision = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+// TestRoleQuestionFollowupFixtures checks that the already-read brief stays
+// unchanged and the existing rules arrive as separate review evidence.
+func TestRoleQuestionFollowupFixtures(t *testing.T) {
+	for _, example := range roleQuestionFollowupCases() {
+		t.Run(example.id, func(t *testing.T) {
+			initialCase := example
+			initialCase.review = nil
+			initial, err := roleQuestionTranscript(initialCase)
+			require.NoError(t, err)
+
+			messages, err := roleQuestionTranscript(example)
+			require.NoError(t, err)
+			require.Greater(t, len(messages), len(initial))
+			// The final message asks for a response to the current task. The
+			// messages before it preserve the actual initial brief and guide.
+			assert.Equal(t, initial[:len(initial)-1], messages[:len(initial)-1])
+
+			evidence := messages[len(messages)-2].Parts
+			require.Len(t, evidence, 1)
+			source, ok := evidence[0].(model.ToolResultPart)
+			require.True(t, ok)
+			assert.Equal(t, example.review.existing, source.Content)
+		})
+	}
+}
 
 // roleQuestionTranscript starts with the real role launch and assignment, then
 // replays the reads that precede a proposal or review. It evaluates the role's
@@ -58,6 +87,14 @@ func roleQuestionTranscript(example roleQuestionCase) ([]*model.Message, error) 
 	}
 	if example.role == "guide" {
 		messages = appendRoleQuestionReadingGuide(messages)
+		if example.review != nil {
+			messages, err = appendRoleQuestionFollowup(messages, example)
+			if err != nil {
+				return nil, err
+			}
+			instruction = "Explain how you would respond to the saved review in plain English. " +
+				"State your next action and any choice you would put to the person. This replay ends before you save."
+		}
 	} else {
 		messages, err = appendRoleQuestionSnapshot(messages, example.draft)
 		if err != nil {
@@ -65,6 +102,33 @@ func roleQuestionTranscript(example roleQuestionCase) ([]*model.Message, error) 
 		}
 	}
 	return append(messages, roleQuestionUserMessage(instruction)), nil
+}
+
+// appendRoleQuestionFollowup replays what the Architect reads after a saved
+// review, including a source read of the existing system outside the brief.
+func appendRoleQuestionFollowup(messages []*model.Message, example roleQuestionCase) ([]*model.Message, error) {
+	messages = append(messages, roleQuestionUserMessage(assignmentNotice(controlplane.AssignmentGeneration{
+		Role: "guide", NoticeKind: controlplane.NoticeSkepticFollowup, ChangeID: roleQuestionChangeID,
+	})))
+	reviewed := "reviewed"
+	messages, err := appendRoleQuestionTool(
+		messages, string(genhighbaytools.GetChange), &genhighbaytools.GetChangePayload{ChangeID: roleQuestionChangeID},
+		&genhighbaytools.GetChangeResult{
+			ChangeID: roleQuestionChangeID, RequestRevision: roleQuestionRevision, Status: "needs_confirmation",
+			Prompt: example.input, Summary: "Change report search", SkepticStatus: &reviewed,
+			SkepticFindings: []*genhighbaytools.SkepticFinding{&example.review.finding},
+		},
+		genhighbaytools.MarshalGetChangePayload, genhighbaytools.MarshalGetChangeResult,
+	)
+	if err != nil {
+		return nil, err
+	}
+	messages, err = appendRoleQuestionSnapshot(messages, example.draft)
+	if err != nil {
+		return nil, err
+	}
+	return appendRoleQuestionExchange(messages, "exec_command", []byte(`{"cmd":"cat docs/report-search.md"}`),
+		example.review.existing), nil
 }
 
 // appendRoleQuestionReviewReads supplies the pending change the Skeptic is assigned.
